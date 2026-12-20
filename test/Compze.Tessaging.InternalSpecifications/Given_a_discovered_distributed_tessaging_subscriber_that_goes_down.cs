@@ -28,18 +28,18 @@ using Compze.UnitOfWork;
 namespace Compze.Tessaging.InternalSpecifications;
 
 ///<summary>
-/// Queue-while-down on the distributed tier (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>): a publisher that has met a
-/// subscribing peer keeps its tevents for it while the peer is down — in memory, in order, nothing persisted anywhere — and the
+/// Queue-while-down on the distributed tier (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>): a publisher that has discovered a
+/// subscribing peer queues its tevents for it while the peer is down — in memory, in order, nothing persisted anywhere — and the
 /// peer's next connection drains them on its return. The subscriber lives in its own host so it can go down and return while
-/// the publisher stays up; identity is the subscriber's <see cref="EndpointId"/>, which its next incarnation keeps — one
+/// the publisher stays up; identity is the subscriber's <see cref="EndpointId"/>, which its next instance retains — one
 /// declaration, several endpoint instances across the incarnations.
 ///</summary>
 ///<remarks>An internal specification because "down" is a fact about the publisher's router, not about anything a consumer can
 /// observe: queueing begins when the connection drops and draining begins when it returns, so every step here has to wait for
-/// <see cref="ITessagingRouter.HasLiveConnectionTo"/> to say so. A consumer never asks that — waiting sends, <c>RequirePeers</c>
+/// <see cref="ITessagingRouter.HasLiveConnectionTo"/> to say so. A consumer never queries that — waiting sends, <c>RequirePeers</c>
 /// and readiness exist precisely so an application never has to — and its predecessor among the black-box specifications proved
-/// what pretending costs: it waited instead on the peer being <em>remembered</em>, which is true before the connection exists.</remarks>
-public class Given_a_met_distributed_tessaging_subscriber_that_goes_down : UniversalTestBase
+/// what pretending costs: it waited instead on the peer being <em>known</em>, which is true before the connection exists.</remarks>
+public class Given_a_discovered_distributed_tessaging_subscriber_that_goes_down : UniversalTestBase
 {
    static readonly WaitTimeout HandlerTimeout = WaitTimeout.Seconds(30);
 
@@ -52,12 +52,12 @@ public class Given_a_met_distributed_tessaging_subscriber_that_goes_down : Unive
    //Shared across the subscriber's incarnations: whichever incarnation receives a tevent records it here, so the assertion reads
    //one uninterrupted sequence across the downtime.
    readonly IThreadGate _subscriberTeventHandlerGate = IThreadGate.NewOpen(HandlerTimeout, "subscriberBestEffortTeventHandler");
-   readonly ConcurrentQueue<INumberTevent.Published> _teventsHandledOnTheSubscriber = new();
+   readonly ConcurrentQueue<INumberTevent.Published> _handledSubscriberTevents = new();
 
-   public Given_a_met_distributed_tessaging_subscriber_that_goes_down()
+   public Given_a_discovered_distributed_tessaging_subscriber_that_goes_down()
    {
 
-      _publisherHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentParticipatingInTheSpecificationsRegistry(_registry.Registry));
+      _publisherHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new SpecificationRegistryEnvironment(_registry.Registry));
       _publisherEndpoint = _publisherHost.RegisterEndpoint(new PublisherEndpointDeclaration());
 
       _subscriberHost = CreateSubscriberHost();
@@ -65,7 +65,7 @@ public class Given_a_met_distributed_tessaging_subscriber_that_goes_down : Unive
 
    IEndpointHost CreateSubscriberHost()
    {
-      var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentParticipatingInTheSpecificationsRegistry(_registry.Registry));
+      var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new SpecificationRegistryEnvironment(_registry.Registry));
       _subscriberEndpoint = host.RegisterEndpoint(new SubscriberEndpointDeclaration(this));
       return host;
    }
@@ -83,15 +83,15 @@ public class Given_a_met_distributed_tessaging_subscriber_that_goes_down : Unive
       public static string Name => "QueueWhileDownSubscriberEndpoint";
       public static EndpointId Id { get; } = new(Guid.Parse("7B7E51D5-2E1A-4E0C-9C11-6C0F5B1D2A43"));
 
-      readonly Given_a_met_distributed_tessaging_subscriber_that_goes_down _specification;
-      internal SubscriberEndpointDeclaration(Given_a_met_distributed_tessaging_subscriber_that_goes_down specification) => _specification = specification;
+      readonly Given_a_discovered_distributed_tessaging_subscriber_that_goes_down _specification;
+      internal SubscriberEndpointDeclaration(Given_a_discovered_distributed_tessaging_subscriber_that_goes_down specification) => _specification = specification;
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
          .ForTevent((INumberTevent.Published tevent) =>
           {
-             _specification._teventsHandledOnTheSubscriber.Enqueue(tevent);
+             _specification._handledSubscriberTevents.Enqueue(tevent);
              _specification._subscriberTeventHandlerGate.AwaitPassThrough();
           });
    }
@@ -111,21 +111,21 @@ public class Given_a_met_distributed_tessaging_subscriber_that_goes_down : Unive
 
    [PCT] public async Task tevents_published_while_the_subscriber_is_down_are_delivered_in_order_when_it_returns()
    {
-      await MeetTheSubscriberDeliveringTeventOneThenTakeItDownAsync();
+      await DiscoverSubscriberDeliverFirstTeventAndStopSubscriberAsync();
 
-      2.Through(4).ForEach(PublishOnThePublisherEndpointInATransaction);
+      2.Through(4).ForEach(PublishTransactionally);
 
       //Return: a new incarnation of the subscriber - same EndpointId, new process-equivalent host - and the queue drains to it.
       _subscriberHost = CreateSubscriberHost();
       await _subscriberHost.StartAsync();
 
       await _subscriberTeventHandlerGate.AwaitPassedThroughCountEqualToAsync(4);
-      _teventsHandledOnTheSubscriber.Select(it => it.SequenceNumber).SequenceEqual(1.Through(4)).Must().BeTrue();
+      _handledSubscriberTevents.Select(it => it.SequenceNumber).SequenceEqual(1.Through(4)).Must().BeTrue();
    }
 
    [PCT] public async Task the_publish_that_would_exceed_10_000_queued_tevents_for_the_down_subscriber_fails_loud_naming_the_peer_and_the_bound()
    {
-      await MeetTheSubscriberDeliveringTeventOneThenTakeItDownAsync();
+      await DiscoverSubscriberDeliverFirstTeventAndStopSubscriberAsync();
 
       _publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
       {
@@ -145,7 +145,7 @@ public class Given_a_met_distributed_tessaging_subscriber_that_goes_down : Unive
 
    [PCT] public async Task a_unit_of_work_that_rolls_back_releases_the_queue_slots_its_publishes_reserved()
    {
-      await MeetTheSubscriberDeliveringTeventOneThenTakeItDownAsync();
+      await DiscoverSubscriberDeliverFirstTeventAndStopSubscriberAsync();
 
       //A unit of work reserving the subscriber's entire queue bound rolls back...
       Invoking(() => _publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
@@ -164,35 +164,35 @@ public class Given_a_met_distributed_tessaging_subscriber_that_goes_down : Unive
       });
    }
 
-   ///<summary>The shared given: the publisher meets the subscriber (proven by tevent 1 arriving), then the subscriber goes<br/>
+   ///<summary>The shared given: the publisher discovers the subscriber (proven by tevent 1 arriving), then the subscriber goes<br/>
    /// down — it retracts its announcement while still serving, so the publisher's router drops the connection cleanly and no<br/>
    /// delivery can be in flight at a failure moment; only then does the subscriber's host go away.</summary>
-   async Task MeetTheSubscriberDeliveringTeventOneThenTakeItDownAsync()
+   async Task DiscoverSubscriberDeliverFirstTeventAndStopSubscriberAsync()
    {
-      await AwaitThePublisherConnectedToTheSubscriberAsync();
-      PublishOnThePublisherEndpointInATransaction(sequenceNumber: 1);
+      await AwaitPublisherConnectionAsync();
+      PublishTransactionally(sequenceNumber: 1);
       await _subscriberTeventHandlerGate.AwaitPassedThroughCountEqualToAsync(1);
 
       _registry.Registry.RetractEndpointAddress(SubscriberEndpointDeclaration.Id, _subscriberEndpoint.Address!);
-      await AwaitThePublisherDisconnectedFromTheSubscriberAsync();
+      await AwaitPublisherDisconnectionAsync();
       await _subscriberHost.DisposeAsync();
    }
 
-   void PublishOnThePublisherEndpointInATransaction(int sequenceNumber) =>
+   void PublishTransactionally(int sequenceNumber) =>
       _publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
          unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SequencedBestEffortTevent { SequenceNumber = sequenceNumber }));
 
    ///<summary>Queueing begins when the connection drops and draining when it returns, so each step waits for the connection to
    /// be in the state that step is about.</summary>
-   async Task AwaitThePublisherConnectedToTheSubscriberAsync() =>
-      (await PublishersRouter.TryAwaitRoutingConditionAsync(() => PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublishersRouterPatience))
+   async Task AwaitPublisherConnectionAsync() =>
+      (await PublishersRouter.TryAwaitRoutingConditionAsync(() => PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublisherRouterTimeout))
         .Must().Be(true, "the publisher's router connects to the subscriber");
 
-   async Task AwaitThePublisherDisconnectedFromTheSubscriberAsync() =>
-      (await PublishersRouter.TryAwaitRoutingConditionAsync(() => !PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublishersRouterPatience))
+   async Task AwaitPublisherDisconnectionAsync() =>
+      (await PublishersRouter.TryAwaitRoutingConditionAsync(() => !PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublisherRouterTimeout))
         .Must().Be(true, "the publisher's router drops its connection to the subscriber");
 
-   static readonly WaitTimeout PublishersRouterPatience = WaitTimeout.Seconds(30);
+   static readonly WaitTimeout PublisherRouterTimeout = WaitTimeout.Seconds(30);
 
    ITessagingRouter PublishersRouter => _publisherEndpoint.ServiceLocator.Resolve<ITessagingRouter>();
 }

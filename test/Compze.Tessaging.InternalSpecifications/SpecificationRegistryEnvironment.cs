@@ -14,10 +14,10 @@ namespace Compze.Tessaging.InternalSpecifications;
 /// the ones that need several hosts to find each other, where each host having its own registry would leave them blind.</remarks>
 ///<remarks>No domain database is bound: this environment hosts the database-less best-effort tier, and an exactly-once endpoint
 /// built in it fails loud at the foundation assert naming the missing declaration.</remarks>
-class EnvironmentParticipatingInTheSpecificationsRegistry : IEndpointEnvironment
+class SpecificationRegistryEnvironment : IEndpointEnvironment
 {
    readonly InterprocessEndpointRegistry _registry;
-   internal EnvironmentParticipatingInTheSpecificationsRegistry(InterprocessEndpointRegistry registry) => _registry = registry;
+   internal SpecificationRegistryEnvironment(InterprocessEndpointRegistry registry) => _registry = registry;
 
    public void Configure(EndpointBuilder endpointBuilder)
    {

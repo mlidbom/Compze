@@ -25,10 +25,10 @@ namespace Compze.Tessaging.InternalSpecifications;
 ///<summary>
 /// Queue-before-first-contact on the distributed tier (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>): a publisher that
 /// requires a peer by <see cref="EndpointId"/> (<c>RequirePeers</c>) holds everything published before that peer's first
-/// advertisement, and the subset matching the peer's subscriptions delivers, in order, when the peer is first met — so startup
+/// advertisement, and the subset matching the peer's subscriptions delivers, in order, when the peer is first discovered — so startup
 /// ordering stops mattering and nothing a required peer should see is lost to the discovery race.
 ///</summary>
-public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_never_met : UniversalTestBase
+public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_never_discovered : UniversalTestBase
 {
    static readonly WaitTimeout HandlerTimeout = WaitTimeout.Seconds(30);
 
@@ -38,12 +38,12 @@ public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_neve
    IEndpointHost? _subscriberHost;
 
    readonly IThreadGate _subscriberTeventHandlerGate = IThreadGate.NewOpen(HandlerTimeout, "requiredSubscriberBestEffortTeventHandler");
-   readonly ConcurrentQueue<INumberTevent.Published> _teventsHandledOnTheSubscriber = new();
+   readonly ConcurrentQueue<INumberTevent.Published> _handledSubscriberTevents = new();
 
-   public Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_never_met()
+   public Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_never_discovered()
    {
 
-      _publisherHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentParticipatingInTheSpecificationsRegistry(_registry.Registry));
+      _publisherHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new SpecificationRegistryEnvironment(_registry.Registry));
       _publisherEndpoint = _publisherHost.RegisterEndpoint(new PublisherEndpointDeclaration());
    }
 
@@ -63,15 +63,15 @@ public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_neve
       public static string Name => "FirstContactRequiredSubscriberEndpoint";
       public static EndpointId Id { get; } = new(Guid.Parse("94F7A3C8-1D5E-4B26-8C09-E57B20D84A61"));
 
-      readonly Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_never_met _specification;
-      internal SubscriberEndpointDeclaration(Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_never_met specification) => _specification = specification;
+      readonly Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_never_discovered _specification;
+      internal SubscriberEndpointDeclaration(Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_never_discovered specification) => _specification = specification;
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
          .ForTevent((INumberTevent.Published tevent) =>
           {
-             _specification._teventsHandledOnTheSubscriber.Enqueue(tevent);
+             _specification._handledSubscriberTevents.Enqueue(tevent);
              _specification._subscriberTeventHandlerGate.AwaitPassThrough();
           });
    }
@@ -89,24 +89,24 @@ public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_neve
    {
       //The required peer does not exist yet - no process hosts it, no registry lists it - and the publishes still succeed:
       //everything is held for the declared EndpointId.
-      1.Through(3).ForEach(PublishOnThePublisherEndpointInATransaction);
+      1.Through(3).ForEach(PublishTransactionally);
 
       //The required peer arrives, is discovered, and receives everything published before it existed - in publish order.
       _subscriberHost = CreateSubscriberHost();
       await _subscriberHost.StartAsync();
 
       await _subscriberTeventHandlerGate.AwaitPassedThroughCountEqualToAsync(3);
-      _teventsHandledOnTheSubscriber.Select(it => it.SequenceNumber).SequenceEqual(1.Through(3)).Must().BeTrue();
+      _handledSubscriberTevents.Select(it => it.SequenceNumber).SequenceEqual(1.Through(3)).Must().BeTrue();
    }
 
    IEndpointHost CreateSubscriberHost()
    {
-      var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentParticipatingInTheSpecificationsRegistry(_registry.Registry));
+      var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new SpecificationRegistryEnvironment(_registry.Registry));
       host.RegisterEndpoint(new SubscriberEndpointDeclaration(this));
       return host;
    }
 
-   void PublishOnThePublisherEndpointInATransaction(int sequenceNumber) =>
+   void PublishTransactionally(int sequenceNumber) =>
       _publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
          unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SequencedBestEffortTevent { SequenceNumber = sequenceNumber }));
 

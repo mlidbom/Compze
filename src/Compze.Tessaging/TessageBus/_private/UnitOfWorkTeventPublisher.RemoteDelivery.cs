@@ -30,7 +30,7 @@ partial class UnitOfWorkTeventPublisher
          internal override Task DeliverAsync(CancellationToken cancellationToken) => _leg.PublishTransactionallyAsync(_wrappedTevent, cancellationToken);
       }
 
-      ///<summary>A remotable tevent's whose type declares no exactly-once guarantee: handed to the best-effort leg, which sends it on<br/>
+      ///<summary>A remotable tevent's whose type declares no exactly-once guarantee: passed to the best-effort leg, which sends it on<br/>
       /// commit.</summary>
       internal sealed class BestEffort : RemoteDelivery
       {

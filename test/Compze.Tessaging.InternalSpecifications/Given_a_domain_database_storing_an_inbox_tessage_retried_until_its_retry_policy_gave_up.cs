@@ -20,22 +20,22 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>A tessage's failing time, how long its handling has been failing, is recorded with each failed try and carries<br/>
+///<summary>A tessage's failing duration, how long its handling has been failing, is recorded with each failed handling attempt and carries<br/>
 /// across restarts: an endpoint's next process goes on from it rather than giving the tessage its whole time to retry<br/>
 /// again. So a tessage whose handling had failed for all of them when the endpoint's previous process stopped is marked failed<br/>
-/// at its first failed try in the next one. The previous process is scripted through the inbox sql layer: the tessage is<br/>
-/// admitted, and a failed try is recorded with a failing time of the endpoint's whole time to retry.</summary>
-public class Given_a_domain_database_remembering_an_inbox_tessage_retried_until_its_retry_policy_gave_up : UniversalTestBase
+/// at its first failed handling attempt in the next one. The previous process is scripted through the inbox sql layer: the tessage is<br/>
+/// admitted, and a failed handling attempt is recorded with a failing duration of the endpoint's whole time to retry.</summary>
+public class Given_a_domain_database_storing_an_inbox_tessage_retried_until_its_retry_policy_gave_up : UniversalTestBase
 {
-   static readonly EndpointId PreviousSendersPeerEndpointId = new(Guid.Parse("5E1C7A93-2B64-4F08-9D35-C1A7B48E260F"));
-   static readonly TimeSpan TheEndpointsMaxTimeToRetry = TimeSpan.FromMinutes(1);
+   static readonly EndpointId PreviousSenderId = new(Guid.Parse("5E1C7A93-2B64-4F08-9D35-C1A7B48E260F"));
+   static readonly TimeSpan EndpointRetryTimeout = TimeSpan.FromMinutes(1);
 
    readonly TestingEndpointHost _host;
    readonly ExactlyOnceEndpoint _restartedEndpoint;
    readonly IThreadGate _tommandHandlerThreadGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "TommandHandlerThreadGate");
    EndpointHandlingFailure _handlingFailure = null!;
 
-   public Given_a_domain_database_remembering_an_inbox_tessage_retried_until_its_retry_policy_gave_up()
+   public Given_a_domain_database_storing_an_inbox_tessage_retried_until_its_retry_policy_gave_up()
    {
       _host = MatrixEndpointHost.Create();
       _restartedEndpoint = _host.RegisterEndpoint(new RestartedEndpointDeclaration(this));
@@ -46,15 +46,15 @@ public class Given_a_domain_database_remembering_an_inbox_tessage_retried_until_
       public static string Name => "Restarted";
       public static EndpointId Id => new(Guid.Parse("C03B5D86-9E21-4A7F-B8D4-6F12E07A93C5"));
 
-      readonly Given_a_domain_database_remembering_an_inbox_tessage_retried_until_its_retry_policy_gave_up _specification;
-      internal RestartedEndpointDeclaration(Given_a_domain_database_remembering_an_inbox_tessage_retried_until_its_retry_policy_gave_up specification) => _specification = specification;
+      readonly Given_a_domain_database_storing_an_inbox_tessage_retried_until_its_retry_policy_gave_up _specification;
+      internal RestartedEndpointDeclaration(Given_a_domain_database_storing_an_inbox_tessage_retried_until_its_retry_policy_gave_up specification) => _specification = specification;
 
-      protected override RetryPolicy RetryPolicy => RetryPolicy.GiveUpAfter(TheEndpointsMaxTimeToRetry);
+      protected override RetryPolicy RetryPolicy => RetryPolicy.GiveUpAfter(EndpointRetryTimeout);
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand(async (MyExactlyOnceTommandWhoseHandlerKeepsFailing _) =>
+         .ForTommand(async (PersistentlyFailingTommand _) =>
           {
              await _specification._tommandHandlerThreadGate.AwaitPassThroughAsync();
              throw new IntentionalHandlerFailureException();
@@ -66,26 +66,26 @@ public class Given_a_domain_database_remembering_an_inbox_tessage_retried_until_
       var inbox = _restartedEndpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
       await inbox.InitAsync();
 
-      var tommand = new MyExactlyOnceTommandWhoseHandlerKeepsFailing();
+      var tommand = new PersistentlyFailingTommand();
       var serializedTommand = _restartedEndpoint.ServiceLocator.Resolve<TessagingSerializer>().SerializeTessage(tommand);
       var tommandTypeId = _restartedEndpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType());
 
-      var position = new DeliveryStreamPosition(PreviousSendersPeerEndpointId, sequenceNumber: 1, predecessorSequenceNumber: 0);
+      var position = new DeliveryStreamPosition(PreviousSenderId, sequenceNumber: 1, predecessorSequenceNumber: 0);
       var batch = new InboxBatch([(tommand.Id, tommandTypeId, serializedTommand, position)]);
       (await inbox.AdmitAsync(batch)).NewTessages.Must().Be(1);
-      (await inbox.RecordFailedHandlingAttemptAsync(tommand.Id, exceptionStackTrace: "", exceptionMessage: "The previous process's last failed try", exceptionType: "", failingDuration: TheEndpointsMaxTimeToRetry, CancellationToken.None))
+      (await inbox.RecordFailedHandlingAttemptAsync(tommand.Id, exceptionStackTrace: "", exceptionMessage: "The previous process's last failed handling attempt", exceptionType: "", failingDuration: EndpointRetryTimeout, CancellationToken.None))
         .Must().Be(1);
 
       await _host.StartAsync();
-      _handlingFailure = await _host.AwaitHandlingFailureAsync<MyExactlyOnceTommandWhoseHandlerKeepsFailing>();
+      _handlingFailure = await _host.AwaitHandlingFailureAsync<PersistentlyFailingTommand>();
       await _host.DisposeAsync();
    }
 
-   //Were the failing time not carried across the restart, the endpoint would make three tries at once, and then wait to try again.
-   [PCT] public void the_endpoint_marks_the_tessage_failed_at_its_first_failed_try() => _tommandHandlerThreadGate.Passed.Must().Be(1);
+   //Were the failing duration not carried across the restart, the endpoint would make three immediate handling attempts, and then wait to retry.
+   [PCT] public void the_endpoint_marks_the_tessage_failed_at_its_first_failed_handling_attempt() => _tommandHandlerThreadGate.Passed.Must().Be(1);
    [PCT] public void the_tessage_is_marked_failed_with_the_handlers_failure() => _handlingFailure.Exception.GetType().Name.Must().Be(nameof(IntentionalHandlerFailureException));
 
    class IntentionalHandlerFailureException() : Exception("Intentional failure of the tommand's handler");
 }
 
-public class MyExactlyOnceTommandWhoseHandlerKeepsFailing : Remotable.ExactlyOnce.Tommand;
+public class PersistentlyFailingTommand : Remotable.ExactlyOnce.Tommand;

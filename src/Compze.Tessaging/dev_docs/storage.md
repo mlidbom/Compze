@@ -155,5 +155,5 @@ rules; `test/Compze.Tests.Integration/Tessaging/Given_two_exactly_once_endpoints
 proves two endpoints conversing exactly-once inside one domain database, the catalog listing both, and the
 catalog's identity rules;
 `Given_two_hosts_each_starting_an_endpoint_with_the_same_name_and_id.cs` and
-`Given_a_domain_database_remembering_a_crashed_processes_catalog_entry.cs` pin the lock refusal and the
+`Given_a_domain_database_storing_a_crashed_process_catalog_entry.cs` pin the lock refusal and the
 crash-recovery start — the lock, not the lingering bookkeeping, decides.

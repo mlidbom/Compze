@@ -22,6 +22,6 @@ public sealed class OutsideStep(int number) : IAtLeastOnceTommand
    public bool NoEndpointCanDeserializeIt
    {
       get => _failDeserialization;
-      set => _failDeserialization = value ? throw IntentionalDeserializationFailureException.OfATommandNoEndpointCanDeserialize() : value;
+      set => _failDeserialization = value ? throw IntentionalDeserializationFailureException.CreateForUndeserializableTommand() : value;
    }
 }

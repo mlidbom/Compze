@@ -20,7 +20,7 @@ namespace Compze.Tessaging.InternalSpecifications;
 
 public partial class When_delivery_is_interrupted
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+   static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(20);
    static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
    enum At { BeforeReceipt, AfterReceipt, BeforeSenderMark, AfterSenderMark }
 
@@ -41,9 +41,9 @@ public partial class When_delivery_is_interrupted
       await sendersHost.StartAsync();
       await receiversHost.StartAsync();
       var storage = sender.ServiceLocator.Resolve<Outbox.ITessageStorage>();
-      var first = new MyExactlyOnceTommandWhoseHandlerKeepsFailing();
-      var second = new MyExactlyOnceTommandWhoseHandlerKeepsFailing();
-      var third = new MyExactlyOnceTommandWhoseHandlerKeepsFailing();
+      var first = new PersistentlyFailingTommand();
+      var second = new PersistentlyFailingTommand();
+      var third = new PersistentlyFailingTommand();
       var names = new Dictionary<TessageId, string> { [first.Id] = "first", [second.Id] = "second", [third.Id] = "third" };
       await SaveAndNumberAsync(first, second);
       await AssertBacklogAsync((first.Id, 1), (second.Id, 2));
@@ -54,7 +54,7 @@ public partial class When_delivery_is_interrupted
       var exchanges = new ConcurrentQueue<string>();
       var poster = sender.ServiceLocator.Resolve<ITransportMessagePoster>();
       var discovery = sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>();
-      var firstPoster = Posting.OfExactlyOnceTessages(async (batch, address, token) =>
+      var firstPoster = Posting.ForExactlyOnceTessages(async (batch, address, token) =>
       {
          exchanges.Enqueue(Described(batch));
          if(boundary == At.BeforeReceipt) await InterruptReplyAsync(token);
@@ -77,14 +77,14 @@ public partial class When_delivery_is_interrupted
          firstConnection.StartDelivery();
          try
          {
-            await reached.Task.WaitAsync(Patience);
+            await reached.Task.WaitAsync(TestTimeout);
             firstConnection.RequestDeliveryStop();
             var joined = firstConnection.AwaitDeliveryStoppedAsync();
             if(boundary is At.BeforeSenderMark or At.AfterSenderMark) joined.IsCompleted.Must().BeFalse();
             var owed = await storage.GetUndeliveredTessagesForEndpointAsync(Receiver.Id, CancellationToken.None);
             owed.Select(row => row.TessageId).Must().SequenceEqual(boundary == At.AfterSenderMark ? [] : [first.Id, second.Id]);
             finishMark.TrySetResult();
-            await joined.WaitAsync(Patience);
+            await joined.WaitAsync(TestTimeout);
          }
          finally { finishMark.TrySetResult(); }
       }
@@ -93,7 +93,7 @@ public partial class When_delivery_is_interrupted
       if(boundary is At.BeforeReceipt or At.AfterReceipt) await AssertBacklogAsync((first.Id, 1), (second.Id, 2), (third.Id, 3));
       else await AssertBacklogAsync((third.Id, 3));
 
-      var replay = Posting.OfExactlyOnceTessages(async (batch, address, token) =>
+      var replay = Posting.ForExactlyOnceTessages(async (batch, address, token) =>
       {
          exchanges.Enqueue(Described(batch));
          await poster.PostAsync(batch, address, token);
@@ -109,14 +109,14 @@ public partial class When_delivery_is_interrupted
       await using var next = DeliveryStreamConnection.New(sender, target.Address!, replay, discovery, queues, recoveredStorage);
       await next.InitAsync(CancellationToken.None);
       next.StartDelivery();
-      await thirdRecorded.Task.WaitAsync(Patience);
-      await receiver.ThreeTommands.Task.WaitAsync(Patience);
+      await thirdRecorded.Task.WaitAsync(TestTimeout);
+      await receiver.ThreeTommands.Task.WaitAsync(TestTimeout);
       receiver.Commits.Must().SequenceEqual([first.Id, second.Id, third.Id]);
       exchanges.Must().SequenceEqual(boundary is At.BeforeReceipt or At.AfterReceipt ? ["first second", "first second third"] : ["first second", "third"]);
       (await storage.GetUndeliveredTessagesForEndpointAsync(Receiver.Id, CancellationToken.None)).Must().BeEmpty();
 
       //Numbered before a stream starts, so that the stream loads them as its backlog, and its first exchange carries them all.
-      async Task SaveAndNumberAsync(params MyExactlyOnceTommandWhoseHandlerKeepsFailing[] tommands)
+      async Task SaveAndNumberAsync(params PersistentlyFailingTommand[] tommands)
       {
          foreach(var tommand in tommands) TransactionScopeBX.Execute(() => storage.SaveTessage(storage.CreateWireRepresentation(tommand, tommand.Id), [Receiver.Id]));
          await storage.NumberCommittedTessagesAsync(maxCount: tommands.Length, CancellationToken.None);
@@ -140,7 +140,7 @@ public partial class When_delivery_is_interrupted
       async Task HoldMarkAsync()
       {
          reached.SetResult();
-         await finishMark.Task.WaitAsync(Patience);
+         await finishMark.Task.WaitAsync(TestTimeout);
       }
    }
 
@@ -160,7 +160,7 @@ public partial class When_delivery_is_interrupted
       internal TaskCompletionSource ThreeTommands { get; } = Signal();
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) =>
-         handle.ForTommand((MyExactlyOnceTommandWhoseHandlerKeepsFailing tommand, IUnitOfWorkResolver work) =>
+         handle.ForTommand((PersistentlyFailingTommand tommand, IUnitOfWorkResolver work) =>
          {
             work.OnCommittedSuccessfully(() =>
             {

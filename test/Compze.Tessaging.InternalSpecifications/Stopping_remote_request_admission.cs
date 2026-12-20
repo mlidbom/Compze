@@ -50,42 +50,42 @@ public class Stopping_remote_request_admission
       await exchange;
    }
 
-   [PCT] public async Task a_mapped_tuery_with_no_registered_handler_is_refused_before_execution()
+   [PCT] public async Task a_mapped_tuery_with_no_registered_handler_is_rejected_before_execution()
    {
       await using var host = MatrixEndpointHost.Create();
       var receiver = host.RegisterEndpoint(new Receiver());
       await host.StartAsync();
       var request = new TransportRequest(TransportRequestKind.TypermediaTuery, TessageId.New(),
-         receiver.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(TueryOnlyADownPeerServes)), "{}", budget: new RemoteCallBudget(Typermedia.RemoteCallDeadline.Minutes(1), TimeProvider.System));
-      var answer = await DispatchAsync(receiver, request);
-      answer.Outcome.Must().Be(TransportOutcome.RefusedBeforeExecution);
-      answer.FailureType.Must().Be(typeof(Engine.Exceptions.NoHandlerException).FullName!);
+         receiver.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(DisconnectedPeerTuery)), "{}", budget: new RemoteCallBudget(Typermedia.RemoteCallDeadline.Minutes(1), TimeProvider.System));
+      var response = await DispatchAsync(receiver, request);
+      response.Outcome.Must().Be(TransportOutcome.RefusedBeforeExecution);
+      response.FailureType.Must().Be(typeof(Engine.Exceptions.NoHandlerException).FullName!);
    }
 
-   [PCT] public async Task an_unknown_payload_type_or_an_unreadable_body_is_refused_before_handler_lookup()
+   [PCT] public async Task an_unknown_payload_type_or_an_unreadable_body_is_rejected_before_handler_lookup()
    {
       await using var host = MatrixEndpointHost.Create();
       var receiver = host.RegisterEndpoint(new Receiver());
       await host.StartAsync();
-      var mappedType = receiver.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(TueryOnlyADownPeerServes)).CanonicalString;
+      var mappedType = receiver.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(DisconnectedPeerTuery)).CanonicalString;
       foreach(var (typeId, body) in new[] { (Guid.NewGuid().ToString(), "{}"), (mappedType, "incomplete JSON") })
       {
-         var request = new TransportRequest(TransportRequestKind.TypermediaTuery, TessageId.New(), typeId, nameof(TueryOnlyADownPeerServes),
+         var request = new TransportRequest(TransportRequestKind.TypermediaTuery, TessageId.New(), typeId, nameof(DisconnectedPeerTuery),
                                             body, budget: new RemoteCallBudget(Typermedia.RemoteCallDeadline.Minutes(1), TimeProvider.System));
-         var answer = await DispatchAsync(receiver, request);
-         answer.Outcome.Must().Be(TransportOutcome.RefusedBeforeExecution);
-         answer.FailureType.Must().NotBe(typeof(Engine.Exceptions.NoHandlerException).FullName!);
+         var response = await DispatchAsync(receiver, request);
+         response.Outcome.Must().Be(TransportOutcome.RefusedBeforeExecution);
+         response.FailureType.Must().NotBe(typeof(Engine.Exceptions.NoHandlerException).FullName!);
       }
    }
 
    static async Task<TransportResponse> DispatchAsync(BestEffortEndpoint receiver, TransportRequest request)
    {
-      TransportResponse? answer = null;
+      TransportResponse? response = null;
       await receiver.ServiceLocator.Resolve<TransportRequestHandlerMap>().DispatchRemoteAsync(request, reply =>
       {
-         answer = reply;
+         response = reply;
          return Task.CompletedTask;
       }, CancellationToken.None);
-      return answer!;
+      return response!;
    }
 }

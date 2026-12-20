@@ -18,15 +18,15 @@ namespace Compze.Tessaging.InternalSpecifications;
 /// internals can report one. The engine of a plain container stops on it, as an endpoint does.</summary>
 public class When_a_fatal_failure_is_reported_in_the_engine_of_a_plain_container : UniversalTestBase
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+   static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(15);
    readonly IOException _fatalFailure = new("The engine's own machinery failed.");
    readonly ConcurrentQueue<int> _observedSequenceNumbers = new();
    readonly IDependencyInjectionContainer _container;
-   Exception? _whatStoppedFaultedWith;
-   InvalidOperationException? _refusalOfAPublishAfterwards;
-   Exception? _whatAWaitForNoTessagesInFlightThrew;
-   Exception? _whatAStopAfterwardsThrew;
-   Exception? _whatDisposingTheContainerThrew;
+   Exception? _stoppedException;
+   InvalidOperationException? _subsequentPublicationRejection;
+   Exception? _drainException;
+   Exception? _subsequentStopException;
+   Exception? _containerDisposalException;
 
    public When_a_fatal_failure_is_reported_in_the_engine_of_a_plain_container()
    {
@@ -44,14 +44,14 @@ public class When_a_fatal_failure_is_reported_in_the_engine_of_a_plain_container
       Publish(1);
       await Engine.AwaitNoTessagesInFlightAsync();
       _container.RootResolver.Resolve<FatalFailures>().Report(_fatalFailure);
-      _whatStoppedFaultedWith = await FailureOf(() => Engine.Stopped.WaitAsync(Patience));
+      _stoppedException = await FailureOf(() => Engine.Stopped.WaitAsync(TestTimeout));
 
       try { Publish(2); }
-      catch(InvalidOperationException refusal) { _refusalOfAPublishAfterwards = refusal; }
+      catch(InvalidOperationException rejection) { _subsequentPublicationRejection = rejection; }
 
-      _whatAWaitForNoTessagesInFlightThrew = await FailureOf(() => Engine.AwaitNoTessagesInFlightAsync());
-      _whatAStopAfterwardsThrew = await FailureOf(() => Engine.StopAsync());
-      _whatDisposingTheContainerThrew = await FailureOf(() => _container.DisposeAsync().AsTask());
+      _drainException = await FailureOf(() => Engine.AwaitNoTessagesInFlightAsync());
+      _subsequentStopException = await FailureOf(() => Engine.StopAsync());
+      _containerDisposalException = await FailureOf(() => _container.DisposeAsync().AsTask());
    }
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
@@ -64,16 +64,16 @@ public class When_a_fatal_failure_is_reported_in_the_engine_of_a_plain_container
    }
 
    [PCT] public void its_Stopped_task_faults_with_the_fatal_failure() =>
-      _whatStoppedFaultedWith.Must().Satisfy(it => it is StoppedOnFatalFailureException stop && stop.Flatten().InnerExceptions.Contains(_fatalFailure));
+      _stoppedException.Must().Satisfy(it => it is StoppedOnFatalFailureException stop && stop.Flatten().InnerExceptions.Contains(_fatalFailure));
 
-   [PCT] public void a_unit_of_work_that_would_begin_publishing_afterwards_is_refused_naming_the_engine() =>
-      _refusalOfAPublishAfterwards.Must().NotBeNull().Actual.Message.Must().Contain("The LocalTessagingEngine of the container has stopped");
+   [PCT] public void a_unit_of_work_that_would_start_publishing_afterwards_is_rejected_naming_the_engine() =>
+      _subsequentPublicationRejection.Must().NotBeNull().Actual.Message.Must().Contain("The LocalTessagingEngine of the container has stopped");
 
-   [PCT] public void a_wait_for_no_tessages_in_flight_throws_the_fatal_stop() => _whatAWaitForNoTessagesInFlightThrew.Must().Be(_whatStoppedFaultedWith);
+   [PCT] public void a_wait_for_no_tessages_in_flight_throws_the_fatal_stop() => _drainException.Must().Be(_stoppedException);
 
-   [PCT] public void a_stop_afterwards_throws_the_fatal_stop() => _whatAStopAfterwardsThrew.Must().Be(_whatStoppedFaultedWith);
+   [PCT] public void a_stop_afterwards_throws_the_fatal_stop() => _subsequentStopException.Must().Be(_stoppedException);
 
-   [PCT] public void disposing_the_container_throws_nothing_more() => _whatDisposingTheContainerThrew.Must().BeNull();
+   [PCT] public void disposing_the_container_throws_nothing_more() => _containerDisposalException.Must().BeNull();
 
    [PCT] public void the_observer_has_observed_the_tevent_committed_before_the_failure() => _observedSequenceNumbers.Must().SequenceEqual([1]);
 }

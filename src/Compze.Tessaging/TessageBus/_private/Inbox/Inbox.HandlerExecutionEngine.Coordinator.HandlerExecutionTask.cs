@@ -275,7 +275,7 @@ partial class Inbox
 
             TimeSpan GetRetryDelay(Exception failure)
             {
-               var delay = _retrySchedule.DelayAfterAnotherFailure();
+               var delay = _retrySchedule.RecordFailureAndGetRetryDelay();
                if(_retryPolicy.GetRemainingRetryDuration(_failureHistory.FailingDuration) is {} timeLeft && timeLeft <= delay)
                {
                   delay = timeLeft;

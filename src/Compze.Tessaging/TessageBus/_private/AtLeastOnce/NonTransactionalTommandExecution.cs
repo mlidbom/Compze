@@ -71,7 +71,7 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
 
    async Task<AttemptState> RecordFailureAsync(AttemptState begun, Exception exception, TommandHandlingAttemptLifetime lifetime, bool timedOut)
    {
-      var failure = begun.Failed(HandlingFailure.FromException(exception), lifetime.Elapsed, lifetime.EndedUtc, timedOut);
+      var failure = begun.WithFailure(HandlingFailure.FromException(exception), lifetime.Elapsed, lifetime.EndedUtc, timedOut);
       await _runner.Journal.RecordFailureAsync(_input.TessageId, begun, failure).caf();
       _runner.Administration.PublishTessageHandlingAttemptFailed(CreateFailureDescription(failure), exception);
       return failure;
@@ -82,12 +82,12 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       stopping.ThrowIfCancellationRequested();
       //The policy sees the original input even if the failed handler changed its copy; the same input is available after a restart.
       var tommand = _runner.ReadTommand(_input);
-      var decision = _registration.Decide(tommand, failure.FailureOf(tommand.Id));
+      var decision = _registration.Decide(tommand, failure.CreateFailedAttempt(tommand.Id));
       if(decision.Delay is {} delay)
       {
          var retry = failure.RetryAfter(delay);
          await _runner.Journal.RetryAsync(tommand.Id, failure, retry).caf();
-         LogRetry($"Handling tommand {tommand.Id}, sent by endpoint {_sender}, failed. It is retried in {delay}: {failure.FailedHandlingAttempts} handling attempts of it have failed, for {failure.FailingTime}.");
+         LogRetry($"Handling tommand {tommand.Id}, sent by endpoint {_sender}, failed. It is retried in {delay}: {failure.FailedHandlingAttempts} handling attempts of it have failed, for {failure.FailingDuration}.");
          return new Outcome(retry.RetryDueUtc);
       }
 
@@ -95,7 +95,7 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       var result = _registration.OnGivingUp(tommand, new GivingUpContext(lastFailure, _runner.Clock.TimeProvider))._assert().NotNull();
       var utc = _runner.Clock.UtcNowToStore;
       await _runner.Journal.CompleteAsync(_input, failure, result, utc).caf();
-      LogMarkedFailed($"Marked tommand {tommand.Id}, sent by endpoint {_sender}, failed: its retry policy gave up on it after {failure.FailedHandlingAttempts} failed handling attempts, for {failure.FailingTime}.");
+      LogMarkedFailed($"Marked tommand {tommand.Id}, sent by endpoint {_sender}, failed: its retry policy gave up on it after {failure.FailedHandlingAttempts} failed handling attempts, for {failure.FailingDuration}.");
       _runner.Administration.PublishTessageMarkedFailed(CreateFailureDescription(failure), utc, lastFailure);
       return new Outcome(terminalFailure: originalException ?? new InvalidOperationException(lastFailure.ToString()));
 
@@ -113,5 +113,5 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       }
    }
 
-   FailingTessage CreateFailureDescription(AttemptState failed) => new(_input.TessageId, _sender, _input.TessageTypeId.Type, _tommand, failed.FailedHandlingAttempts, failed.FailingTime);
+   FailingTessage CreateFailureDescription(AttemptState failed) => new(_input.TessageId, _sender, _input.TessageTypeId.Type, _tommand, failed.FailedHandlingAttempts, failed.FailingDuration);
 }

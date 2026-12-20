@@ -38,7 +38,7 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
    IExactlyOnceTeventHandlerRegistrar RegisterExactlyOnceTeventHandler<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTevent : ITevent
    {
       AssertUsedOnlyInsideItsCallback();
-      AssertSubscriptionDemandsExactlyOnceDelivery<TTevent>();
+      AssertExactlyOnceSubscription<TTevent>();
       _registrations.AddTeventHandler(handler, order, transactionTimeout);
       return this;
    }
@@ -52,19 +52,19 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
    IBestEffortTeventHandlerRegistrar RegisterBestEffortTeventHandler<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTevent : ITevent
    {
       AssertUsedOnlyInsideItsCallback();
-      AssertSubscriptionDoesNotDemandExactlyOnceDelivery<TTevent>();
+      AssertBestEffortSubscription<TTevent>();
       _registrations.AddTeventHandler(handler, order, transactionTimeout);
       return this;
    }
 
-   static void AssertSubscriptionDemandsExactlyOnceDelivery<TTevent>() where TTevent : ITevent =>
-      State.Assert(SubscriptionDemandsExactlyOnceDelivery<TTevent>(),
+   static void AssertExactlyOnceSubscription<TTevent>() where TTevent : ITevent =>
+      State.Assert(IsExactlyOnceSubscription<TTevent>(),
                    $"A subscription to {typeof(TTevent).FullName} does not demand exactly-once delivery, so it belongs in {nameof(BestEffortTevents)} or RegisterBestEffortTeventHandlers.");
 
-   static void AssertSubscriptionDoesNotDemandExactlyOnceDelivery<TTevent>() where TTevent : ITevent =>
-      State.Assert(!SubscriptionDemandsExactlyOnceDelivery<TTevent>(),
+   static void AssertBestEffortSubscription<TTevent>() where TTevent : ITevent =>
+      State.Assert(!IsExactlyOnceSubscription<TTevent>(),
                    $"A subscription to {typeof(TTevent).FullName} demands exactly-once delivery, so it belongs in {nameof(ExactlyOnceTevents)} or RegisterExactlyOnceTeventHandlers.");
 
-   static bool SubscriptionDemandsExactlyOnceDelivery<TTevent>() where TTevent : ITevent =>
+   static bool IsExactlyOnceSubscription<TTevent>() where TTevent : ITevent =>
       PublisherTevent.WrapperTypeMatchingAllWrappingsOf(typeof(TTevent)).Is<IPublisherTevent<IExactlyOnceTevent>>();
 }

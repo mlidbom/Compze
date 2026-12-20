@@ -34,22 +34,22 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_wait_for_the
    protected Given_an_exactly_once_endpoint_whose_handlers_wait_for_their_token_to_be_cancelled()
    {
       _host = MatrixEndpointHost.Create();
-      _endpoint = _host.RegisterEndpoint(new TheEndpoint(this));
+      _endpoint = _host.RegisterEndpoint(new TestEndpoint(this));
    }
 
-   ///<summary>The tessage types whose handlers gave up when the token they were handed was cancelled.</summary>
-   protected IReadOnlyList<string> TypesOfTheTessagesWhoseHandlersWereCancelled => [.. _cancelledHandlers];
+   ///<summary>The tessage types whose handlers gave up when their cancellation token was cancelled.</summary>
+   protected IReadOnlyList<string> CancelledHandlerTessageTypes => [.. _cancelledHandlers];
 
    protected IIndependentTommandSender IndependentTommandSender => _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>();
    protected IIndependentTeventPublisher IndependentTeventPublisher => _endpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>();
 
-   protected async Task InUnitOfWorkAsync(Func<IUnitOfWorkResolver, Task> work) =>
+   protected async Task ExecuteInUnitOfWorkAsync(Func<IUnitOfWorkResolver, Task> work) =>
       await _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(work);
 
    ///<summary>Runs <paramref name="sendOrPublish"/> with a token, cancels the token once a handler has begun waiting for its<br/>
-   /// cancellation, and answers the <see cref="OperationCanceledException"/> the send or publish then threw: null when it threw<br/>
+   /// cancellation, and returns the <see cref="OperationCanceledException"/> the send or publish then threw: null when it threw<br/>
    /// none.</summary>
-   protected async Task<OperationCanceledException?> WhatItThrowsWhenItsTokenIsCancelledWhileTheHandlerWaitsAsync(Func<CancellationToken, Task> sendOrPublish)
+   protected async Task<OperationCanceledException?> CaptureExceptionOnHandlerCancellationAsync(Func<CancellationToken, Task> sendOrPublish)
    {
       using var token = new CancellationTokenSource();
       var running = sendOrPublish(token.Token);
@@ -70,7 +70,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_wait_for_the
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   async Task WaitForTheCancellationAsync(object tessage, CancellationToken cancellationToken)
+   async Task AwaitCancellationAsync(object tessage, CancellationToken cancellationToken)
    {
       await _handlersStarted.AwaitPassThroughAsync(CancellationToken.None);
       try
@@ -82,108 +82,108 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_wait_for_the
          _cancelledHandlers.Enqueue(tessage.GetType().Name);
          throw;
       }
-      throw new TimeoutException($"The token handed to the handler of {tessage.GetType().Name} was not cancelled within a minute.");
+      throw new TimeoutException($"The token passed to the handler of {tessage.GetType().Name} was not cancelled within a minute.");
    }
 
    public class when_an_independent_send_of_a_tommand_it_handles_has_its_token_cancelled_while_the_handler_waits : Given_an_exactly_once_endpoint_whose_handlers_wait_for_their_token_to_be_cancelled
    {
-      OperationCanceledException? _whatTheSendThrew;
+      OperationCanceledException? _sendException;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _whatTheSendThrew = await WhatItThrowsWhenItsTokenIsCancelledWhileTheHandlerWaitsAsync(
-                                async token => await IndependentTommandSender.SendAsync(new TommandWhoseHandlerWaitsForItsCancellation(), token));
+         _sendException = await CaptureExceptionOnHandlerCancellationAsync(
+                                async token => await IndependentTommandSender.SendAsync(new CancellationWaitingTommand(), token));
       }
 
       [PCT] public void the_tommands_handler_is_cancelled() =>
-         TypesOfTheTessagesWhoseHandlersWereCancelled.Must().SequenceEqual([nameof(TommandWhoseHandlerWaitsForItsCancellation)]);
+         CancelledHandlerTessageTypes.Must().SequenceEqual([nameof(CancellationWaitingTommand)]);
 
-      [PCT] public void the_send_throws_an_OperationCanceledException() => _whatTheSendThrew.Must().NotBeNull();
+      [PCT] public void the_send_throws_an_OperationCanceledException() => _sendException.Must().NotBeNull();
    }
 
    public class when_a_send_within_a_unit_of_work_of_a_tommand_it_handles_has_its_token_cancelled_while_the_handler_waits : Given_an_exactly_once_endpoint_whose_handlers_wait_for_their_token_to_be_cancelled
    {
-      OperationCanceledException? _whatTheSendThrew;
+      OperationCanceledException? _sendException;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _whatTheSendThrew = await WhatItThrowsWhenItsTokenIsCancelledWhileTheHandlerWaitsAsync(
-                                async token => await InUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(new TommandWhoseHandlerWaitsForItsCancellation(), token)));
+         _sendException = await CaptureExceptionOnHandlerCancellationAsync(
+                                async token => await ExecuteInUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(new CancellationWaitingTommand(), token)));
       }
 
       [PCT] public void the_tommands_handler_is_cancelled() =>
-         TypesOfTheTessagesWhoseHandlersWereCancelled.Must().SequenceEqual([nameof(TommandWhoseHandlerWaitsForItsCancellation)]);
+         CancelledHandlerTessageTypes.Must().SequenceEqual([nameof(CancellationWaitingTommand)]);
 
-      [PCT] public void the_send_throws_an_OperationCanceledException() => _whatTheSendThrew.Must().NotBeNull();
+      [PCT] public void the_send_throws_an_OperationCanceledException() => _sendException.Must().NotBeNull();
    }
 
    public class when_an_independent_publish_of_a_tevent_it_handles_has_its_token_cancelled_while_the_handler_waits : Given_an_exactly_once_endpoint_whose_handlers_wait_for_their_token_to_be_cancelled
    {
-      OperationCanceledException? _whatThePublishThrew;
+      OperationCanceledException? _publicationException;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _whatThePublishThrew = await WhatItThrowsWhenItsTokenIsCancelledWhileTheHandlerWaitsAsync(
-                                   async token => await IndependentTeventPublisher.PublishAsync(new TeventWhoseHandlerWaitsForItsCancellation(), token));
+         _publicationException = await CaptureExceptionOnHandlerCancellationAsync(
+                                   async token => await IndependentTeventPublisher.PublishAsync(new CancellationWaitingTevent(), token));
       }
 
       [PCT] public void the_tevents_handler_is_cancelled() =>
-         TypesOfTheTessagesWhoseHandlersWereCancelled.Must().SequenceEqual([nameof(TeventWhoseHandlerWaitsForItsCancellation)]);
+         CancelledHandlerTessageTypes.Must().SequenceEqual([nameof(CancellationWaitingTevent)]);
 
-      [PCT] public void the_publish_throws_an_OperationCanceledException() => _whatThePublishThrew.Must().NotBeNull();
+      [PCT] public void the_publish_throws_an_OperationCanceledException() => _publicationException.Must().NotBeNull();
    }
 
    public class when_a_publish_within_a_unit_of_work_of_a_tevent_it_handles_has_its_token_cancelled_while_the_handler_waits : Given_an_exactly_once_endpoint_whose_handlers_wait_for_their_token_to_be_cancelled
    {
-      OperationCanceledException? _whatThePublishThrew;
+      OperationCanceledException? _publicationException;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _whatThePublishThrew = await WhatItThrowsWhenItsTokenIsCancelledWhileTheHandlerWaitsAsync(
-                                   async token => await InUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new TeventWhoseHandlerWaitsForItsCancellation(), token)));
+         _publicationException = await CaptureExceptionOnHandlerCancellationAsync(
+                                   async token => await ExecuteInUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new CancellationWaitingTevent(), token)));
       }
 
       [PCT] public void the_tevents_handler_is_cancelled() =>
-         TypesOfTheTessagesWhoseHandlersWereCancelled.Must().SequenceEqual([nameof(TeventWhoseHandlerWaitsForItsCancellation)]);
+         CancelledHandlerTessageTypes.Must().SequenceEqual([nameof(CancellationWaitingTevent)]);
 
-      [PCT] public void the_publish_throws_an_OperationCanceledException() => _whatThePublishThrew.Must().NotBeNull();
+      [PCT] public void the_publish_throws_an_OperationCanceledException() => _publicationException.Must().NotBeNull();
    }
 
    public class when_a_tommand_no_endpoint_handles_is_sent_with_a_cancelled_token : Given_an_exactly_once_endpoint_whose_handlers_wait_for_their_token_to_be_cancelled
    {
-      TimeSpan _timeTheSendTook;
+      TimeSpan _sendDuration;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
          var sendStartedAt = Stopwatch.GetTimestamp();
-         await InvokingAsync(async () => await IndependentTommandSender.SendAsync(new TommandNoEndpointHandles(), new CancellationToken(canceled: true)))
+         await InvokingAsync(async () => await IndependentTommandSender.SendAsync(new UnhandledTommand(), new CancellationToken(canceled: true)))
               .Must().ThrowAsync<OperationCanceledException>();
-         _timeTheSendTook = Stopwatch.GetElapsedTime(sendStartedAt);
+         _sendDuration = Stopwatch.GetElapsedTime(sendStartedAt);
       }
 
-      //A send whose token didn't reach the wait would wait out the endpoint's 30 second handler-availability patience.
-      [PCT] public void the_send_gives_up_without_waiting_for_a_receiver_to_bind_the_tommand_to() => _timeTheSendTook.Must().BeLessThan(TimeSpan.FromSeconds(10));
+      //A send whose token didn't reach the wait would wait out the endpoint's 30 second handler availability timeout.
+      [PCT] public void the_send_gives_up_without_waiting_for_a_receiver_to_bind_the_tommand_to() => _sendDuration.Must().BeLessThan(TimeSpan.FromSeconds(10));
    }
 
-   class TheEndpoint : ExactlyOnceEndpointDeclaration<TheEndpoint>, IEndpointIdentity
+   class TestEndpoint : ExactlyOnceEndpointDeclaration<TestEndpoint>, IEndpointIdentity
    {
       public static string Name => "CancellableHandlers";
       public static EndpointId Id => new(Guid.Parse("C4E7A2B9-5D18-4F63-9A0E-71B3D6C84F25"));
 
       readonly Given_an_exactly_once_endpoint_whose_handlers_wait_for_their_token_to_be_cancelled _specification;
-      internal TheEndpoint(Given_an_exactly_once_endpoint_whose_handlers_wait_for_their_token_to_be_cancelled specification) => _specification = specification;
+      internal TestEndpoint(Given_an_exactly_once_endpoint_whose_handlers_wait_for_their_token_to_be_cancelled specification) => _specification = specification;
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((TommandWhoseHandlerWaitsForItsCancellation tommand, IUnitOfWorkResolver _, CancellationToken cancellationToken) => _specification.WaitForTheCancellationAsync(tommand, cancellationToken));
+         .ForTommand((CancellationWaitingTommand tommand, IUnitOfWorkResolver _, CancellationToken cancellationToken) => _specification.AwaitCancellationAsync(tommand, cancellationToken));
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((ICancellationTevent.WhoseHandlerWaitsForIt tevent, IUnitOfWorkResolver _, CancellationToken cancellationToken) => _specification.WaitForTheCancellationAsync(tevent, cancellationToken));
+         .ForTevent((ICancellationTevent.WithCancellationWaitingHandler tevent, IUnitOfWorkResolver _, CancellationToken cancellationToken) => _specification.AwaitCancellationAsync(tevent, cancellationToken));
    }
 }

@@ -19,10 +19,10 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
 static class BestEffortTeventDeliveryRegistrar
 {
-   ///<summary><paramref name="requiredPeers"/> and <paramref name="peersWithOfflineQueueingDisabled"/> are captured by reference and read when<br/>
+   ///<summary><paramref name="requiredPeers"/> and <paramref name="unqueuedPeers"/> are captured by reference and read when<br/>
    /// the container builds — after the composition's <c>RequirePeers</c>/<c>DoNotQueueTeventsFor</c> declarations, which the<br/>
    /// distributed Tessaging feature collects into them.</summary>
-   public static IComponentRegistrar BestEffortTeventDelivery(this IComponentRegistrar registrar, IReadOnlyList<EndpointId> requiredPeers, IReadOnlyList<EndpointId> peersWithOfflineQueueingDisabled, BestEffortSubscriptionDeclarations subscriptions)
+   public static IComponentRegistrar BestEffortTeventDelivery(this IComponentRegistrar registrar, IReadOnlyList<EndpointId> requiredPeers, IReadOnlyList<EndpointId> unqueuedPeers, BestEffortSubscriptionDeclarations subscriptions)
       => registrar.Register(Singleton.For<SubscriptionNotificationRetry>().CreatedBy((TimeProvider clock) => new SubscriptionNotificationRetry(clock)))
                   .Register(Singleton.For<SubscriptionNotificationHandlers>()
                                      .CreatedBy((IScopeFactory scopes, EndpointInstance instance, SubscriptionNotificationRetry retry)
@@ -31,7 +31,7 @@ static class BestEffortTeventDeliveryRegistrar
                                      .CreatedBy((EndpointInstance instance, SubscriptionNotificationHandlers handlers, ITypeMap map, SubscriptionNotificationRetry retry)
                                                    => new BestEffortAttachments(instance, handlers, map, retry)))
                   .Register(Singleton.For<BestEffortTeventQueues>()
-                                     .CreatedBy((ITypeMap typeMap, ITessagesInFlightTracker tessagesInFlightTracker) => new BestEffortTeventQueues(requiredPeers, peersWithOfflineQueueingDisabled, typeMap, tessagesInFlightTracker)))
+                                     .CreatedBy((ITypeMap typeMap, ITessagesInFlightTracker tessagesInFlightTracker) => new BestEffortTeventQueues(requiredPeers, unqueuedPeers, typeMap, tessagesInFlightTracker)))
                   //The stream factory grants the router's connections their best-effort delivery streams, each draining its peer's queue - the same wiring idiom as the exactly-once stream factory the outbox registers.
                   .Register(Singleton.For<TessagingConnection.BestEffortDeliveryStream.Factory>()
                                      .CreatedBy((BestEffortTeventQueues queues, BestEffortAttachments attachments) => new TessagingConnection.BestEffortDeliveryStream.Factory(queues, attachments)))

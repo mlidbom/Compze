@@ -31,10 +31,10 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
    [PCT] public async Task the_typed_tevent_page_and_lookup_all_return_the_concrete_inner_tevent()
    {
       var (administration, tevent) = await PublishAndAwaitFailureAsync();
-      var page = await administration.GetAsync(EndpointAdministration.FailedTessagesOf<TeventWhoseHandlersAllGiveUpTheirPlace>());
+      var page = await administration.GetAsync(EndpointAdministration.FailedTessagesOf<UnorderedTevent>());
       page.FailedTessages.Single().Tessage.Number.Must().Be(42);
-      var byId = await administration.GetAsync(EndpointAdministration.FailedTessageWithId<TeventWhoseHandlersAllGiveUpTheirPlace>(tevent.Id));
-      ((Option<FailedTessage<TeventWhoseHandlersAllGiveUpTheirPlace>>.Some)byId).Value.Tessage.Number.Must().Be(42);
+      var byId = await administration.GetAsync(EndpointAdministration.FailedTessageWithId<UnorderedTevent>(tevent.Id));
+      ((Option<FailedTessage<UnorderedTevent>>.Some)byId).Value.Tessage.Number.Must().Be(42);
    }
 
    [PCT] public async Task reopening_without_the_inner_type_mapping_preserves_untyped_reads_and_replay()
@@ -53,23 +53,23 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
       (await administration.GetAsync(EndpointAdministration.FailedTessages)).FailedTessages.Single().Id.Must().Be(tevent.Id);
       var untyped = await administration.GetAsync(EndpointAdministration.FailedTessageWithId(tevent.Id));
       ((Option<FailedTessage>.Some)untyped).Value.Retry.Must().NotBeNull();
-      (await administration.GetAsync(EndpointAdministration.FailedTessagesOf<TeventWhoseHandlersAllGiveUpTheirPlace>())).FailedTessages.Must().BeEmpty();
-      var typed = await administration.GetAsync(EndpointAdministration.FailedTessageWithId<TeventWhoseHandlersAllGiveUpTheirPlace>(tevent.Id));
-      typed.Must().BeExactType<Option<FailedTessage<TeventWhoseHandlersAllGiveUpTheirPlace>>.None>();
+      (await administration.GetAsync(EndpointAdministration.FailedTessagesOf<UnorderedTevent>())).FailedTessages.Must().BeEmpty();
+      var typed = await administration.GetAsync(EndpointAdministration.FailedTessageWithId<UnorderedTevent>(tevent.Id));
+      typed.Must().BeExactType<Option<FailedTessage<UnorderedTevent>>.None>();
    }
 
-   async Task<(IAdministrationNavigator Administration, TeventWhoseHandlersAllGiveUpTheirPlace Tevent)> PublishAndAwaitFailureAsync()
+   async Task<(IAdministrationNavigator Administration, UnorderedTevent Tevent)> PublishAndAwaitFailureAsync()
    {
       _host = MatrixEndpointHost.Create(_rootContainer);
       var observed = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
       var publisher = _host.RegisterEndpoint(new Publisher());
       var receiver = _host.RegisterEndpoint(new Receiver(observed));
-      var tevent = new TeventWhoseHandlersAllGiveUpTheirPlace(42);
+      var tevent = new UnorderedTevent(42);
       await _host.StartAsync();
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       await publisher.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new PublisherTevent<IExactlyOnceTevent>(tevent));
       (await observed.Task.WaitAsync(TimeSpan.FromSeconds(30))).Must().Be(42);
-      (await _host.AwaitHandlingFailureAsync<TeventWhoseHandlersAllGiveUpTheirPlace>()).Exception.Must().BeExactType<IntentionalHandlerFailureException>();
+      (await _host.AwaitHandlingFailureAsync<UnorderedTevent>()).Exception.Must().BeExactType<IntentionalHandlerFailureException>();
 
       var administration = receiver.ServiceLocator.Resolve<ITessagingAdministration>().Navigator;
       return (administration, tevent);
@@ -111,7 +111,7 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
          .ForTevent((IExactlyOnceTevent _, IUnitOfWorkResolver _) => throw new IntentionalHandlerFailureException(42, 1));
       protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) => observe
-         .ForTevent((ITessageMarkedFailed<TeventWhoseHandlersAllGiveUpTheirPlace> marked, IScopeResolver _) =>
+         .ForTevent((ITessageMarkedFailed<UnorderedTevent> marked, IScopeResolver _) =>
          {
             _observed.TrySetResult(marked.Tessage.Number);
             return Task.CompletedTask;

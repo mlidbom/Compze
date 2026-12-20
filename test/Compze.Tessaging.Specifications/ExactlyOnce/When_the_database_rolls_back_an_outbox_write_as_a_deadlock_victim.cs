@@ -19,7 +19,7 @@ public class When_the_database_rolls_back_an_outbox_write_as_a_deadlock_victim()
       await StartHostAsync();
       using(var failure = await InjectedDatabaseCommandFailure.InjectDeadlockOnNextCommandAsync(SendersDatabase, matches))
       {
-         await SendInOneUnitOfWorkAsync(1, 2);
+         await SendInUnitOfWorkAsync(1, 2);
          await failure.Injected.WaitAsync(TimeSpan.FromSeconds(30));
          await failure.Retried.WaitAsync(TimeSpan.FromSeconds(30));
          await SendAsync(3);
