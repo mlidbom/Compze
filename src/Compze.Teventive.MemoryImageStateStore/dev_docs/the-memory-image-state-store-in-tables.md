@@ -108,7 +108,7 @@ storage holds it until disposed.** The lock is the one an exactly-once endpoint 
   change to the rows, such as a conversion: Cloyt converts an installation's databases at an upgrade so. It takes the same
   lock, recording the batch's purpose as the holder, and advances the generation as a first load does, so a former holder
   whose session died writes nothing beside it. Then it runs the batch on the lock's session, through
-  `IDatabaseProcessLocks.TryRunHoldingAsync`, before any keepalive starts, so nothing else runs a command on the session.
+  `IDatabaseProcessLocks.TryRunWithLockHeldAsync`, before any keepalive starts, so nothing else runs a command on the session.
   Afterwards it releases the lock and ends the session, never pooling it: the batch may leave anything on it. If the
   batch throws, ending the session releases the lock. Each engine's SQL-layer registration registers `ITaggregateTables`,
   apart from `IMemoryImageStateStore`: the lock covers the database whatever classes it keeps, so a program converting

@@ -317,14 +317,14 @@ interface ITessagingSqlLayer
       /// live process holds it, recording this process as its holder in the same act. Null when another live process holds it — the<br/>
       /// claim is rejected immediately: the holder holding proves it alive, so there is nothing to wait for. Disposing the<br/>
       /// returned hold releases the lock for the endpoint's next process; the holding process dying releases it too, through<br/>
-      /// the infrastructure. <paramref name="onLockLostWhileHeld"/> reports the one way the lock can be lost without being<br/>
+      /// the infrastructure. <paramref name="onLockLost"/> reports the one way the lock can be lost without being<br/>
       /// released: the holding database session dying under a live holder — the domain database unreachable from this process.</summary>
-      Task<IAsyncDisposable?> TryTakeProcessLockAsync(string lockName, string purpose, Action<Exception> onLockLostWhileHeld);
+      Task<IAsyncDisposable?> TryTakeProcessLockAsync(string lockName, string purpose, Action<Exception> onLockLost);
 
       ///<summary>Requests handover when another process holds the lock. A separate request lock serializes requesters and<br/>
       /// allows <see cref="FindProcessLockRequesterAsync"/> to identify the current requester. Both waits share<br/>
       /// <paramref name="timeout"/>. <paramref name="cancellationToken"/> cancels the wait.</summary>
-      Task<ProcessLockHandoverResult> TryTakeProcessLockWithHandoverAsync(string lockName, string purpose, WaitTimeout timeout, Action<Exception> onLockLostWhileHeld, CancellationToken cancellationToken);
+      Task<ProcessLockHandoverResult> TryTakeProcessLockWithHandoverAsync(string lockName, string purpose, WaitTimeout timeout, Action<Exception> onLockLost, CancellationToken cancellationToken);
 
       ///<summary>Returns the requester, its purpose, machine and request time, or null if no process is requesting the lock.<br/>
       /// <paramref name="cancellationToken"/> cancels connection setup and the query.</summary>

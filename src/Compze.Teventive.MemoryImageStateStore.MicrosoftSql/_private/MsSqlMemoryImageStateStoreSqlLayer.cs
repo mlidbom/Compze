@@ -28,7 +28,7 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    internal MsSqlMemoryImageStateStoreSqlLayer(IMsSqlConnectionPool connectionPool, MsSqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks)
    {
       _connectionPool = connectionPool;
-      _loadConnectionPool = connectionPool.APoolOfItsOwn(IMemoryImageStateStoreSqlLayer.LoadConnectionApplicationName, maxPoolSize: 1);
+      _loadConnectionPool = connectionPool.CreateDedicatedPool(IMemoryImageStateStoreSqlLayer.LoadConnectionApplicationName, maxPoolSize: 1);
       _schemaManager = schemaManager;
       _processLocks = processLocks;
    }
@@ -37,7 +37,7 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _processLocks.TryTake(Schema.TablesLock, purpose, waitTimeout, onLockLost, session => onOwnershipAcquired(TakeOwnership(session)));
 
    public Task<bool> TryRunWithTablesLockedAsync(string purpose, WaitTimeout waitTimeout, Func<DbConnection, Task> batch, CancellationToken cancellationToken) =>
-      _processLocks.TryRunHoldingAsync(Schema.TablesLock, purpose, waitTimeout, async session =>
+      _processLocks.TryRunWithLockHeldAsync(Schema.TablesLock, purpose, waitTimeout, async session =>
       {
          await TakeOwnershipAsync(session).caf();
          await batch(session).caf();
@@ -92,13 +92,13 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       }
    }
 
-   public string? FindTablesLockHolder() => _processLocks.HolderOf(Schema.TablesLock);
+   public string? FindTablesLockHolder() => _processLocks.FindRecordedHolder(Schema.TablesLock);
 
-   public Task<string?> FindTablesLockHolderAsync() => _processLocks.HolderOfAsync(Schema.TablesLock);
+   public Task<string?> FindTablesLockHolderAsync() => _processLocks.FindRecordedHolderAsync(Schema.TablesLock);
 
-   public string GetDatabaseDescription() => _processLocks.TheirDatabase();
+   public string GetDatabaseDescription() => _processLocks.GetDatabaseDescription();
 
-   public Task<string> GetDatabaseDescriptionAsync() => _processLocks.TheirDatabaseAsync();
+   public Task<string> GetDatabaseDescriptionAsync() => _processLocks.GetDatabaseDescriptionAsync();
 
    ///<remarks>The shared table lock, held until the transaction ends, waits for outstanding writes and prevents changes to the rows.</remarks>
    public void ReadAll(IReadOnlyList<string> typeIds, Action<TaggregateRow> eachRow)

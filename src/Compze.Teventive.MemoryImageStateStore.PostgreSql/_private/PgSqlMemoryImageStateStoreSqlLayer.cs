@@ -34,7 +34,7 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    internal PgSqlMemoryImageStateStoreSqlLayer(IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks)
    {
       _connectionPool = connectionPool;
-      _loadConnectionPool = connectionPool.APoolOfItsOwn(IMemoryImageStateStoreSqlLayer.LoadConnectionApplicationName, maxPoolSize: 1);
+      _loadConnectionPool = connectionPool.CreateDedicatedPool(IMemoryImageStateStoreSqlLayer.LoadConnectionApplicationName, maxPoolSize: 1);
       _schemaManager = schemaManager;
       _processLocks = processLocks;
    }
@@ -43,7 +43,7 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _processLocks.TryTake(Schema.TablesLock, purpose, waitTimeout, onLockLost, session => onOwnershipAcquired(TakeOwnership(session)));
 
    public Task<bool> TryRunWithTablesLockedAsync(string purpose, WaitTimeout waitTimeout, Func<DbConnection, Task> batch, CancellationToken cancellationToken) =>
-      _processLocks.TryRunHoldingAsync(Schema.TablesLock, purpose, waitTimeout, async session =>
+      _processLocks.TryRunWithLockHeldAsync(Schema.TablesLock, purpose, waitTimeout, async session =>
       {
          await TakeOwnershipAsync(session).caf();
          await batch(session).caf();
@@ -69,13 +69,13 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    static DbCommand CreateTakeOwnershipCommand(DbConnection session) =>
       session.CreateCommand().SetCommandText($"SELECT nextval('{Schema.Ownership}') FROM pg_advisory_xact_lock({AdmissionLockKey})");
 
-   public string? FindTablesLockHolder() => _processLocks.HolderOf(Schema.TablesLock);
+   public string? FindTablesLockHolder() => _processLocks.FindRecordedHolder(Schema.TablesLock);
 
-   public Task<string?> FindTablesLockHolderAsync() => _processLocks.HolderOfAsync(Schema.TablesLock);
+   public Task<string?> FindTablesLockHolderAsync() => _processLocks.FindRecordedHolderAsync(Schema.TablesLock);
 
-   public string GetDatabaseDescription() => _processLocks.TheirDatabase();
+   public string GetDatabaseDescription() => _processLocks.GetDatabaseDescription();
 
-   public Task<string> GetDatabaseDescriptionAsync() => _processLocks.TheirDatabaseAsync();
+   public Task<string> GetDatabaseDescriptionAsync() => _processLocks.GetDatabaseDescriptionAsync();
 
    public void ReadAll(IReadOnlyList<string> typeIds, Action<TaggregateRow> eachRow)
    {

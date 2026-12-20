@@ -105,8 +105,8 @@ live holder's lease went stale and a claimant legitimately split the endpoint ac
   itself proof of a live holder, so there is nothing to wait out.
 - **Unless the endpoint hands over between processes** (`ExactlyOnceEndpointBuilder.EnableProcessHandover`): then the
   claimant requests handover by holding a separate **handover request lock**, a process lock alongside
-  the endpoint's lock (`IDatabaseProcessLocks.TryTakeAskingItsHolderAsync`), and waits. The holder polls for a request every 500 ms
-  with one statement that takes no lock (`WhoAsksForAsync`: `pg_locks`, `IS_USED_LOCK`, `APPLOCK_TEST`), and on receiving
+  the endpoint's lock (`IDatabaseProcessLocks.TryTakeWithHandoverAsync`), and waits. The holder polls for a request every 500 ms
+  with one statement that takes no lock (`FindHandoverRequesterAsync`: `pg_locks`, `IS_USED_LOCK`, `APPLOCK_TEST`), and on receiving
   a request, stops, disposes its container, and releases the lock last. The claimant releases its request lock with a statement
   before it holds the endpoint, so that it never finds its own request. The design and its walk through the guarantees:
   [an exactly-once endpoint hands over between processes](DONE/an-exactly-once-endpoint-hands-over-between-processes.md).

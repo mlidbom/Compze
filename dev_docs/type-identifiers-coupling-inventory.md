@@ -86,7 +86,7 @@ gone: any serializer built on System.Text.Json's own polymorphism needs the same
 
 What the 14 internal members do for them:
 
-- **Connections to the domain database, from a pool of their own:** `IMsSqlConnectionPool.APoolOfItsOwn`, and its
+- **Connections to the domain database, from a pool of their own:** `IMsSqlConnectionPool.CreateDedicatedPool`, and its
   counterparts. The interner commits on its own, outside the ambient transaction, often inside a unit of work; from the
   units of work's pool, it would wait for a connection that only units of work waiting for its lock can release.
   Compze.Sql's `ConnectionSource` opens the connections either from a configured connection string or through a DbPool

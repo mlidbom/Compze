@@ -186,10 +186,10 @@ Of its internals: each backend uses 14 to 37 internal members, 77 of 35 types in
 | `IDbConnectionPool`, 9 members, `ICompzeDbConnection`, 3, each engine's pool and connection type | All 12 |
 | `DbCommandBX`, 6 members; each engine's parameter extensions, 5; `SqlExceptions.IsDeadlockVictim` and `IsPrimaryKeyViolation`; `SqlCommandBX.ExecuteCancellableScalarAsync` | All 12; the last by SQL Server's Tessaging |
 | Each engine's schema contribution registrar, and `…SqlLayerSchemaManager.EnsureSchemaInitialized` | All 12 |
-| `IDatabaseProcessLocks`, 9 members, `AskingTake`, `IDatabaseProcessLockHold`, and each engine's registrar | Tessaging and the memory image state store |
-| `IMsSqlConnectionPool.APoolOfItsOwn` and its counterparts | The memory image state store |
+| `IDatabaseProcessLocks`, 9 members, `HandoverTakeOutcome`, `IDatabaseProcessLockHold`, and each engine's registrar | Tessaging and the memory image state store |
+| `IMsSqlConnectionPool.CreateDedicatedPool` and its counterparts | The memory image state store |
 | Each engine's `…TypeIdInternerOnTheDomainDatabase()` | DocumentDb, Tessaging and the tevent store |
-| `PooledDomainDatabase.NumberOfAnEndpointJoining` | Tessaging, which numbers its tables per endpoint in a test pool |
+| `PooledDomainDatabase.GetOrAssignEndpointNumber` | Tessaging, which numbers its tables per endpoint in a test pool |
 
 A grant across fprojs makes every change to those internals a breaking release for Compze, which then has to take Compze.Sql
 at exact versions. So the ways out are:
@@ -207,7 +207,7 @@ at exact versions. So the ways out are:
 - **The interner's database:** the three `…TypeIdInternerOnTheDomainDatabaseRegistrar` and `…DomainDatabaseOfTheTypeIdInterner`
   make Compze.Sql depend on the type identifiers' fproj. That is no cycle while the interner runs on its own copies; if it
   is ever to run on Compze.Sql's packages, this wiring moves into Compze first.
-- **Endpoints:** `NumberOfAnEndpointJoining`, and the declarations' documentation, speak of Compze's endpoints.
+- **Endpoints:** `GetOrAssignEndpointNumber`, and the declarations' documentation, speak of Compze's endpoints.
 
 ## Specifications
 

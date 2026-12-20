@@ -45,20 +45,20 @@ partial class MySqlEndpointCatalogSqlLayer(IMySqlConnectionPool connectionFactor
                    .AddDateTime2Parameter(Catalog.CreatedUtc, utcNow)
                    .ExecuteNonQueryAsync().caf()).caf();
 
-   public async Task<IAsyncDisposable?> TryTakeProcessLockAsync(string lockName, string purpose, Action<Exception> onLockLostWhileHeld) =>
-      await _processLocks.TryTakeAsync(lockName, purpose, WaitTimeout.Zero, onLockLostWhileHeld).caf();
+   public async Task<IAsyncDisposable?> TryTakeProcessLockAsync(string lockName, string purpose, Action<Exception> onLockLost) =>
+      await _processLocks.TryTakeAsync(lockName, purpose, WaitTimeout.Zero, onLockLost).caf();
 
-   public async Task<string?> FindProcessLockHolderAsync(string lockName) => await _processLocks.HolderOfAsync(lockName).caf();
+   public async Task<string?> FindProcessLockHolderAsync(string lockName) => await _processLocks.FindRecordedHolderAsync(lockName).caf();
 
-   public async Task<string> GetDatabaseDescriptionAsync() => await _processLocks.TheirDatabaseAsync().caf();
+   public async Task<string> GetDatabaseDescriptionAsync() => await _processLocks.GetDatabaseDescriptionAsync().caf();
 
-   public async Task<ITessagingSqlLayer.ProcessLockHandoverResult> TryTakeProcessLockWithHandoverAsync(string lockName, string purpose, WaitTimeout timeout, Action<Exception> onLockLostWhileHeld, CancellationToken cancellationToken)
+   public async Task<ITessagingSqlLayer.ProcessLockHandoverResult> TryTakeProcessLockWithHandoverAsync(string lockName, string purpose, WaitTimeout timeout, Action<Exception> onLockLost, CancellationToken cancellationToken)
    {
-      var lockResult = await _processLocks.TryTakeAskingItsHolderAsync(lockName, purpose, timeout, onLockLostWhileHeld, cancellationToken).caf();
-      return new ITessagingSqlLayer.ProcessLockHandoverResult(lockResult.Hold, lockResult.TimeItAsked);
+      var lockResult = await _processLocks.TryTakeWithHandoverAsync(lockName, purpose, timeout, onLockLost, cancellationToken).caf();
+      return new ITessagingSqlLayer.ProcessLockHandoverResult(lockResult.Hold, lockResult.RequestDuration);
    }
 
-   public async Task<string?> FindProcessLockRequesterAsync(string lockName, CancellationToken cancellationToken) => await _processLocks.WhoAsksForAsync(lockName, cancellationToken).caf();
+   public async Task<string?> FindProcessLockRequesterAsync(string lockName, CancellationToken cancellationToken) => await _processLocks.FindHandoverRequesterAsync(lockName, cancellationToken).caf();
 
    async Task<IReadOnlyList<ITessagingSqlLayer.EndpointCatalogEntry>> ReadEntriesAsync(string filterClause, Action<MySqlCommand> addFilterParameter) =>
       await _connectionFactory.ReadRowsAsync(

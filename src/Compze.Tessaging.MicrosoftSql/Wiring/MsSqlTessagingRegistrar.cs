@@ -25,7 +25,7 @@ public static class MsSqlTessagingRegistrar
    public static IComponentRegistrar MsSqlTessagingSqlLayer(this IComponentRegistrar registrar) =>
       registrar.MsSqlTypeIdInterner()
                .MsSqlDatabaseProcessLocks()
-               .RegisterEndpointTableNumbering((PooledDomainDatabase database, EndpointId endpoint) => database.NumberOfAnEndpointJoining(endpoint.Value))
+               .RegisterEndpointTableNumbering((PooledDomainDatabase database, EndpointId endpoint) => database.GetOrAssignEndpointNumber(endpoint.Value))
                .CreateSchemaManagerOnEndpointBuild<MsSqlSqlLayerSchemaManager>()
                .RegisterHostedEndpointTables(endpoint => endpoint.MsSqlSchemaContribution((EndpointTableSet tables) => MsSqlInboxSqlLayer.SchemaCreationSql(tables))
                                                                             .MsSqlSchemaContribution((EndpointTableSet tables) => MsSqlOutboxSqlLayer.SchemaCreationSql(tables))

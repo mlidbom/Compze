@@ -26,11 +26,11 @@
     <CompzeTypeIdentifiersVersion>0.72.0-alpha</CompzeTypeIdentifiersVersion>
     <CompzeTypeIdentifiersDependencyInjectionVersion>0.70.1-alpha</CompzeTypeIdentifiersDependencyInjectionVersion>
     <CompzeTypeIdentifiersInterningVersion>0.73.0-alpha</CompzeTypeIdentifiersInterningVersion>
-    <CompzeTypeIdentifiersInterningBackendsVersion>0.71.0-alpha</CompzeTypeIdentifiersInterningBackendsVersion>
+    <CompzeTypeIdentifiersInterningBackendsVersion>0.72.0-alpha</CompzeTypeIdentifiersInterningBackendsVersion>
     <!-- mlidbom/Compze.Infrastructure releases the SQL plumbing, domain database declarations and testing packages together.
          Logging and its Serilog backend have their own version, and so does Compze's serializer, which Compze released last
          at 0.77.0-alpha. So does Compze.SerializedData, what an application declares about its serialized data. -->
-    <CompzeInternalsSqlVersion>0.80.2-alpha</CompzeInternalsSqlVersion>
+    <CompzeInternalsSqlVersion>0.81.0-alpha</CompzeInternalsSqlVersion>
     <CompzeInternalsLoggingVersion>0.75.0-alpha</CompzeInternalsLoggingVersion>
     <CompzeInternalsSerializationVersion>0.79.0-alpha</CompzeInternalsSerializationVersion>
     <CompzeSerializedDataVersion>0.1.0-alpha</CompzeSerializedDataVersion>
