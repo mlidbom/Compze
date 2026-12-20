@@ -29,7 +29,7 @@ namespace Compze.Tests.Integration.CQRS.TaggregateStores;
 /// registered in their synchronous form, and writes the tevent's outbox rows with synchronous commands.</summary>
 public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
    protected int HandlerRuns { get; private set; }
 

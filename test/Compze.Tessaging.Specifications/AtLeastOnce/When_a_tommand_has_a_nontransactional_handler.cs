@@ -30,7 +30,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
    static readonly DateTime Start = new(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc);
    readonly FakeTimeProvider _clock = new(Start);
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
-      ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
+      ._mutate(it => it.Registrar.RegisterSingleConnectionMatrixDbPool()).Build();
    readonly ConcurrentQueue<(int Step, int Try, int? Previous)> _handlingAttempts = new();
    readonly ConcurrentQueue<int> _remoteResults = new();
    readonly ConcurrentQueue<int> _beginsRecords = new();
@@ -55,7 +55,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
    protected override Task InitializeAsyncInternal() => StartHostAsync();
    async Task StartHostAsync()
    {
-      _host = CurrentTestsEndpointHost.Create(_root);
+      _host = MatrixEndpointHost.Create(_root);
       _sender = _host.RegisterEndpoint(new Sender(this));
       _worker = _host.RegisterEndpoint(new Worker(this));
       await _host.StartAsync();

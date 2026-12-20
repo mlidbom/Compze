@@ -8,7 +8,7 @@ using Compze.xUnitBDD;
 namespace Compze.Tests.CodePolicies;
 
 ///<summary>Enforces that Compze's library code awaits through <c>caf()</c>, never through the BCL's ConfigureAwait methods that caf<br/>
-/// replaces, as <c>.claude/rules/path-scoped/csharp-code.md</c> asks of every await in library code: those of <see cref="Task"/>,<br/>
+/// replaces, as <c>.claude/rules/path-scoped/csharp-code.md</c> requires of every await in library code: those of <see cref="Task"/>,<br/>
 /// <see cref="Task{TResult}"/>, <see cref="ValueTask"/> and <see cref="ValueTask{TResult}"/>, every overload, the one for the<br/>
 /// <see cref="IAsyncDisposable"/> of an <c>await using</c>, and those for what an <c>await foreach</c> enumerates: of an<br/>
 /// <see cref="IAsyncEnumerable{T}"/>, and of the <see cref="ConfiguredCancelableAsyncEnumerable{T}"/> that its <c>WithCancellation</c> gives.</summary>
@@ -25,10 +25,10 @@ public static class AwaitThroughCafPolicy
    [XF] public static void No_library_calls_a_ConfigureAwait_that_caf_replaces()
    {
       CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
-      var librariesThatAwaitThroughCaf = CompzeRepository.LibraryProjectNames.Except(LibrariesCafCanNotReach).ToHashSet(StringComparer.Ordinal);
+      var librariesRequiringCaf = CompzeRepository.LibraryProjectNames.Except(LibrariesWithoutCafSupport).ToHashSet(StringComparer.Ordinal);
 
-      CallsToAConfigureAwaitThatCafReplacesIn(AppDomain.CurrentDomain.AllCompzeAssemblies()
-                                                       .Where(assembly => librariesThatAwaitThroughCaf.Contains(assembly.GetName().Name!))
+      FindConfigureAwaitCallsReplacedByCaf(AppDomain.CurrentDomain.AllCompzeAssemblies()
+                                                       .Where(assembly => librariesRequiringCaf.Contains(assembly.GetName().Name!))
                                                        .SelectMany(assembly => assembly.GetTypes()))
         .Must().SequenceEqual([]);
    }
@@ -37,27 +37,27 @@ public static class AwaitThroughCafPolicy
    /// or not. Without this, a change to how the compiler emits awaits could blind the policy, and it would pass having found nothing.</summary>
    [XF] public static void It_finds_each_call_to_a_ConfigureAwait_that_caf_replaces_in_any_member_whether_awaited_or_not()
    {
-      var member = typeof(CodeThatCallsEachConfigureAwaitThatCafReplaces).FullName;
-      CallsToAConfigureAwaitThatCafReplacesIn(typeof(CodeThatCallsEachConfigureAwaitThatCafReplaces).AndTheTypesNestedInIt())
+      var member = typeof(ConfigureAwaitCallSamples).FullName;
+      FindConfigureAwaitCallsReplacedByCaf(typeof(ConfigureAwaitCallSamples).GetSelfAndNestedTypes())
         .Must().SequenceEqual([
-            $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.AwaitsATaskConfiguredByOptions)} calls Task.ConfigureAwait(ConfigureAwaitOptions)",
-            $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.AwaitsATaskOfAResultConfiguredByOptions)} calls Task<Int32>.ConfigureAwait(ConfigureAwaitOptions)",
-            $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.AwaitsATaskOfAnAsyncMethod)} calls Task.ConfigureAwait(Boolean)",
-            $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.AwaitsAValueTask)} calls ValueTask.ConfigureAwait(Boolean)",
-            $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.AwaitsAValueTaskOfAResult)} calls ValueTask<Int32>.ConfigureAwait(Boolean)",
-            $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.AwaitsInALambda)} calls Task.ConfigureAwait(Boolean)",
-            $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.AwaitsInALocalFunction)} calls Task.ConfigureAwait(Boolean)",
-            $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.DisposesInAnAwaitUsing)} calls TaskAsyncEnumerableExtensions.ConfigureAwait(IAsyncDisposable, Boolean)",
-            $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.EnumeratesInAnAwaitForeach)} calls TaskAsyncEnumerableExtensions.ConfigureAwait(IAsyncEnumerable<Int32>, Boolean)",
-            $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.EnumeratesWithACancellationTokenInAnAwaitForeach)} calls ConfiguredCancelableAsyncEnumerable<Int32>.ConfigureAwait(Boolean)",
-            $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.ReturnsATaskConfiguredButNotAwaited)} calls Task.ConfigureAwait(Boolean)"
+            $"{member}.{nameof(ConfigureAwaitCallSamples.AwaitTaskConfiguredWithOptions)} calls Task.ConfigureAwait(ConfigureAwaitOptions)",
+            $"{member}.{nameof(ConfigureAwaitCallSamples.AwaitTaskConfiguredWithOptionsAndResult)} calls Task<Int32>.ConfigureAwait(ConfigureAwaitOptions)",
+            $"{member}.{nameof(ConfigureAwaitCallSamples.AwaitTaskFromAsyncMethod)} calls Task.ConfigureAwait(Boolean)",
+            $"{member}.{nameof(ConfigureAwaitCallSamples.AwaitValueTask)} calls ValueTask.ConfigureAwait(Boolean)",
+            $"{member}.{nameof(ConfigureAwaitCallSamples.AwaitValueTaskWithResult)} calls ValueTask<Int32>.ConfigureAwait(Boolean)",
+            $"{member}.{nameof(ConfigureAwaitCallSamples.AwaitWithinLambda)} calls Task.ConfigureAwait(Boolean)",
+            $"{member}.{nameof(ConfigureAwaitCallSamples.AwaitWithinLocalFunction)} calls Task.ConfigureAwait(Boolean)",
+            $"{member}.{nameof(ConfigureAwaitCallSamples.DisposeWithAwaitUsing)} calls TaskAsyncEnumerableExtensions.ConfigureAwait(IAsyncDisposable, Boolean)",
+            $"{member}.{nameof(ConfigureAwaitCallSamples.EnumerateWithAwaitForeach)} calls TaskAsyncEnumerableExtensions.ConfigureAwait(IAsyncEnumerable<Int32>, Boolean)",
+            $"{member}.{nameof(ConfigureAwaitCallSamples.EnumerateWithAwaitForeachAndCancellation)} calls ConfiguredCancelableAsyncEnumerable<Int32>.ConfigureAwait(Boolean)",
+            $"{member}.{nameof(ConfigureAwaitCallSamples.ReturnUnawaitedConfiguredTask)} calls Task.ConfigureAwait(Boolean)"
          ]);
    }
 
    ///<summary>The code fix, Compze.Teventive.CodeFixes, which an IDE or dotnet format loads with Roslyn's assemblies and none of<br/>
-   /// Compze's: it targets netstandard2.0, which caf can't reach, as Compze.Threading, where caf lives, targets .NET 11, and it has<br/>
-   /// nothing beside it to carry caf. Its awaits use <c>ConfigureAwait(false)</c>, as Roslyn's own code fixes do.</summary>
-   static readonly IReadOnlySet<string> LibrariesCafCanNotReach =
+   /// Compze's: it targets netstandard2.0, which cannot use caf, as Compze.Threading, where caf lives, targets .NET 11, and it has<br/>
+   /// no dependency that provides caf. Its awaits use <c>ConfigureAwait(false)</c>, as Roslyn's own code fixes do.</summary>
+   static readonly IReadOnlySet<string> LibrariesWithoutCafSupport =
       new HashSet<string>(StringComparer.Ordinal)
       {
          //rationale:violation-approved:Magnus-2026-12-11: every await in the code-fix assembly uses ConfigureAwait(false),
@@ -66,7 +66,7 @@ public static class AwaitThroughCafPolicy
       };
 
    ///<summary>caf's own awaitables, which are built on the BCL's configured awaiters: each calls ConfigureAwait once, as it is constructed.</summary>
-   static readonly IReadOnlySet<Type> CafsAwaitables = new HashSet<Type>
+   static readonly IReadOnlySet<Type> CafAwaitableTypes = new HashSet<Type>
    {
       typeof(TaskAwaitableResumingOnTheThreadPool),
       typeof(TaskAwaitableResumingOnTheThreadPool<>),
@@ -75,77 +75,77 @@ public static class AwaitThroughCafPolicy
       typeof(AsyncEnumerableResumingOnTheThreadPool<>)
    };
 
-   static bool IsOneOfCafsAwaitables(Type type) => CafsAwaitables.Contains(type);
+   static bool IsCafAwaitable(Type type) => CafAwaitableTypes.Contains(type);
 
    ///<summary>The types whose ConfigureAwait methods caf replaces, each of them: the tasks', the one of what <c>WithCancellation</c><br/>
    /// gives an <c>await foreach</c>, and <see cref="TaskAsyncEnumerableExtensions"/>' for an <c>await using</c> and an<br/>
    /// <c>await foreach</c>.</summary>
-   static readonly IReadOnlySet<Type> TypesWhoseConfigureAwaitCafReplaces = new HashSet<Type>
+   static readonly IReadOnlySet<Type> ConfigureAwaitDeclaringTypes = new HashSet<Type>
    {
       typeof(Task), typeof(Task<>), typeof(ValueTask), typeof(ValueTask<>), typeof(ConfiguredCancelableAsyncEnumerable<>), typeof(TaskAsyncEnumerableExtensions)
    };
 
-   const BindingFlags DeclaredByTheType = BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+   const BindingFlags AllDeclaredMembers = BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
-   static List<string> CallsToAConfigureAwaitThatCafReplacesIn(IEnumerable<Type> types) =>
+   static List<string> FindConfigureAwaitCallsReplacedByCaf(IEnumerable<Type> types) =>
    [
-      .. types.Where(type => !IsOneOfCafsAwaitables(type))
-              .SelectMany(type => type.GetMethods(DeclaredByTheType).Concat<MethodBase>(type.GetConstructors(DeclaredByTheType)))
-              .SelectMany(method => method.MethodsItsBodyCalls()
-                                          .Where(IsAConfigureAwaitThatCafReplaces)
-                                          .Select(configureAwait => $"{method.TypeAndMemberItWasWrittenIn()} calls {configureAwait.ReadableSignature()}"))
+      .. types.Where(type => !IsCafAwaitable(type))
+              .SelectMany(type => type.GetMethods(AllDeclaredMembers).Concat<MethodBase>(type.GetConstructors(AllDeclaredMembers)))
+              .SelectMany(method => method.GetCalledMethods()
+                                          .Where(IsConfigureAwaitReplacedByCaf)
+                                          .Select(configureAwait => $"{method.GetSourceMemberFullName()} calls {configureAwait.ReadableSignature()}"))
               .Distinct()
               .Order(StringComparer.Ordinal)
    ];
 
-   static bool IsAConfigureAwaitThatCafReplaces(MethodBase method) =>
-      method.Name == nameof(Task.ConfigureAwait) && TypesWhoseConfigureAwaitCafReplaces.Contains(GenericTypeDefinitionOf(method.DeclaringType!));
+   static bool IsConfigureAwaitReplacedByCaf(MethodBase method) =>
+      method.Name == nameof(Task.ConfigureAwait) && ConfigureAwaitDeclaringTypes.Contains(GetGenericTypeDefinitionOrSelf(method.DeclaringType!));
 
-   static Type GenericTypeDefinitionOf(Type type) => type.IsGenericType ? type.GetGenericTypeDefinition() : type;
+   static Type GetGenericTypeDefinitionOrSelf(Type type) => type.IsGenericType ? type.GetGenericTypeDefinition() : type;
 
    ///<summary>Calls each ConfigureAwait that caf replaces, in each kind of member the compiler generates code for, for<br/>
    /// <see cref="It_finds_each_call_to_a_ConfigureAwait_that_caf_replaces_in_any_member_whether_awaited_or_not"/>. Never run.</summary>
-   static class CodeThatCallsEachConfigureAwaitThatCafReplaces
+   static class ConfigureAwaitCallSamples
    {
-      internal static async Task AwaitsATaskOfAnAsyncMethod() => await AnAsyncMethod().ConfigureAwait(false);
+      internal static async Task AwaitTaskFromAsyncMethod() => await YieldAsync().ConfigureAwait(false);
 
-      internal static async Task AwaitsATaskConfiguredByOptions() => await AnAsyncMethod().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+      internal static async Task AwaitTaskConfiguredWithOptions() => await YieldAsync().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
-      internal static async Task<int> AwaitsATaskOfAResultConfiguredByOptions() => await Task.FromResult(1).ConfigureAwait(ConfigureAwaitOptions.None);
+      internal static async Task<int> AwaitTaskConfiguredWithOptionsAndResult() => await Task.FromResult(1).ConfigureAwait(ConfigureAwaitOptions.None);
 
-      internal static async Task AwaitsAValueTask() => await ValueTask.CompletedTask.ConfigureAwait(false);
+      internal static async Task AwaitValueTask() => await ValueTask.CompletedTask.ConfigureAwait(false);
 
-      internal static async Task<int> AwaitsAValueTaskOfAResult() => await ValueTask.FromResult(1).ConfigureAwait(false);
+      internal static async Task<int> AwaitValueTaskWithResult() => await ValueTask.FromResult(1).ConfigureAwait(false);
 
-      internal static Func<Task> AwaitsInALambda() => async () => await AnAsyncMethod().ConfigureAwait(false);
+      internal static Func<Task> AwaitWithinLambda() => async () => await YieldAsync().ConfigureAwait(false);
 
-      internal static Task AwaitsInALocalFunction()
+      internal static Task AwaitWithinLocalFunction()
       {
-         return Awaits();
+         return AwaitTaskAsync();
 
-         static async Task Awaits() => await AnAsyncMethod().ConfigureAwait(false);
+         static async Task AwaitTaskAsync() => await YieldAsync().ConfigureAwait(false);
       }
 
-      internal static async Task DisposesInAnAwaitUsing()
+      internal static async Task DisposeWithAwaitUsing()
       {
          await using var stream = new MemoryStream().ConfigureAwait(false);
       }
 
-      internal static async Task EnumeratesInAnAwaitForeach()
+      internal static async Task EnumerateWithAwaitForeach()
       {
-         await foreach(var _ in AnAsyncIterator().ConfigureAwait(false)) {}
+         await foreach(var _ in YieldNumberAsync().ConfigureAwait(false)) {}
       }
 
-      internal static async Task EnumeratesWithACancellationTokenInAnAwaitForeach(CancellationToken cancellation)
+      internal static async Task EnumerateWithAwaitForeachAndCancellation(CancellationToken cancellation)
       {
-         await foreach(var _ in AnAsyncIterator().WithCancellation(cancellation).ConfigureAwait(false)) {}
+         await foreach(var _ in YieldNumberAsync().WithCancellation(cancellation).ConfigureAwait(false)) {}
       }
 
-      internal static ConfiguredTaskAwaitable ReturnsATaskConfiguredButNotAwaited() => AnAsyncMethod().ConfigureAwait(false);
+      internal static ConfiguredTaskAwaitable ReturnUnawaitedConfiguredTask() => YieldAsync().ConfigureAwait(false);
 
-      static async Task AnAsyncMethod() => await Task.Yield();
+      static async Task YieldAsync() => await Task.Yield();
 
-      static async IAsyncEnumerable<int> AnAsyncIterator()
+      static async IAsyncEnumerable<int> YieldNumberAsync()
       {
          await Task.Yield();
          yield return 1;

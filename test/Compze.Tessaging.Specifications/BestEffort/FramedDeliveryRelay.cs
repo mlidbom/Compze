@@ -19,14 +19,14 @@ sealed class FramedDeliveryRelay : DeliveryRelay
 
    internal FramedDeliveryRelay(EndpointAddress destination) : base(destination)
    {
-      if(FramedConnectionWire.IsSpokenOverANamedPipeInTheCurrentTest)
+      if(FramedConnectionWire.UsesNamedPipes)
       {
-         _pipe = TheTransportProtocol.AUniquePipeName();
+         _pipe = TestTransportProtocol.CreateUniquePipeName();
          Address = new(new Uri($"compze.pipe://localhost/{_pipe}"));
       }
       else
       {
-         _tcp = TcpListenerOnAFreePort.StartOnLoopback();
+         _tcp = EphemeralPortTcpListener.StartOnLoopback();
          Address = new(new Uri($"compze.tcp://{_tcp.LocalEndpoint}"));
       }
       _listening = ListenAsync();
@@ -154,7 +154,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       var exchangeId = BinaryPrimitives.ReadUInt64LittleEndian(response.AsSpan(sizeof(int) + 2));
       const int payloadStart = sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort) + sizeof(int);
       var legacy = LegacyAdvertisement(Encoding.UTF8.GetString(response, payloadStart, response.Length - payloadStart));
-      return FramedConnectionWire.Frame(2, FramedConnectionWire.Success, exchangeId, writer =>
+      return FramedConnectionWire.EncodeFrame(2, FramedConnectionWire.Success, exchangeId, writer =>
       {
          writer.Write((ushort)0);
          FramedConnectionWire.WriteString(writer, legacy);

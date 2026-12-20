@@ -21,9 +21,9 @@ public class When_a_fatal_failure_arrives_after_a_stop_timeout
    [PCT] public async Task the_host_reports_the_fatal_failure_before_its_other_endpoint_stops_and_the_lock_stays_held_until_cleanup()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var root = builder.Build();
-      await using var host = CurrentTestsEndpointHost.Create(root);
+      await using var host = MatrixEndpointHost.Create(root);
       var first = new HeldTuery();
       var second = new HeldTuery();
       var endpoint = host.RegisterEndpoint(new Owner(first));
@@ -52,7 +52,7 @@ public class When_a_fatal_failure_arrives_after_a_stop_timeout
          (await InvokingAsync(() => endpoint.DisposeAsync().AsTask()).Must().ThrowAsync<TimeoutException>()).Which.Must().Be(timeout);
          var disposal = (await InvokingAsync(() => host.DisposeWithoutAwaitingTessagesInFlightAsync()).Must().ThrowAsync<AggregateException>()).Which;
          disposal.Flatten().InnerExceptions.Contains(timeout).Must().BeTrue();
-         await using var competingHost = CurrentTestsEndpointHost.Create(root);
+         await using var competingHost = MatrixEndpointHost.Create(root);
          var competingEndpoint = competingHost.RegisterEndpoint(new Owner(new HeldTuery()));
          await InvokingAsync(() => competingEndpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
       }
@@ -67,7 +67,7 @@ public class When_a_fatal_failure_arrives_after_a_stop_timeout
       await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>();
       //Join the automatic release before starting the successor. IEndpoint.StopAsync and IEndpoint.Stopped already reported the failures.
       await host.DisposeWithoutAwaitingTessagesInFlightAsync();
-      await using var successorHost = CurrentTestsEndpointHost.Create(root);
+      await using var successorHost = MatrixEndpointHost.Create(root);
       successorHost.RegisterEndpoint(new Owner(new HeldTuery()));
       await successorHost.StartAsync();
    }

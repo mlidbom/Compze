@@ -42,17 +42,17 @@ partial class Outbox
          _serializer = serializer;
       }
 
-      public TransportTessage.OutGoing CreateWireRepresentation(ITessage tessage, TessageId deduplicationId) =>
-         TransportTessage.OutGoing.Create(tessage, deduplicationId, _typeMap, _serializer);
+      public TransportTessage.Outgoing CreateWireRepresentation(ITessage tessage, TessageId deduplicationId) =>
+         TransportTessage.Outgoing.Create(tessage, deduplicationId, _typeMap, _serializer);
 
-      public void SaveTessage(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds)
+      public void SaveTessage(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds)
       {
          using var save = new TransactionScope();
          _sqlLayer.SaveTessage(new ITessagingSqlLayer.OutboxTessageWithReceivers(tessage.Body, tessage.Type, tessage.TessageId, receiverEndpointIds));
          save.Complete();
       }
 
-      public async Task SaveTessageAsync(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds) =>
+      public async Task SaveTessageAsync(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds) =>
          await TransactionScopeBX.ExecuteAsync(async () => await _sqlLayer.SaveTessageAsync(new ITessagingSqlLayer.OutboxTessageWithReceivers(tessage.Body, tessage.Type, tessage.TessageId, receiverEndpointIds), CancellationToken.None).caf()).caf();
 
       public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken) =>
@@ -100,22 +100,22 @@ partial class Outbox
       /// No receiver uses this identifier.</summary>
       static readonly EndpointId NumberingLockId = new(new Guid("5e9a7c1e-0b4f-4d55-9a37-1c0f6a2b8d01"));
 
-      public Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.OutGoing Tessage)>> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken) =>
+      public Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.Outgoing Tessage)>> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken) =>
          RetryDeadlockVictimAsync("numbering the committed outbox rows", () => RunNumberingRoundAsync(maxCount, cancellationToken), cancellationToken);
 
-      Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.OutGoing Tessage)>> RunNumberingRoundAsync(int maxCount, CancellationToken cancellationToken) =>
+      Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.Outgoing Tessage)>> RunNumberingRoundAsync(int maxCount, CancellationToken cancellationToken) =>
          TransactionScopeBX.ExecuteAsync(async () =>
          {
             await _sqlLayer.LockDeliveryStreamCounterAsync(NumberingLockId, cancellationToken).caf();
             var bound = await _sqlLayer.GetUnnumberedUpperBoundAsync(cancellationToken).caf();
-            if(bound == 0) return (IReadOnlyList<(EndpointId, TransportTessage.OutGoing)>)[];
+            if(bound == 0) return (IReadOnlyList<(EndpointId, TransportTessage.Outgoing)>)[];
             var unnumbered = await _sqlLayer.GetUnnumberedTessagesUpToAsync(bound, maxCount, cancellationToken).caf();
-            var numbered = new List<(EndpointId ReceiverId, TransportTessage.OutGoing Tessage)>();
+            var numbered = new List<(EndpointId ReceiverId, TransportTessage.Outgoing Tessage)>();
             //Each receiver's counter in the order of the receivers' ids: the one order every round locks them in.
             foreach(var receiverTessages in unnumbered.GroupBy(it => it.ReceiverId).OrderBy(it => it.Key.Value))
             {
                var lastAssigned = await _sqlLayer.LockDeliveryStreamCounterAsync(receiverTessages.Key, cancellationToken).caf();
-               var numberedReceiverTessages = receiverTessages.Select((it, index) => new TransportTessage.OutGoing(it.TypeId, it.SerializedTessage, it.TessageId, lastAssigned + 1 + index)).ToList();
+               var numberedReceiverTessages = receiverTessages.Select((it, index) => new TransportTessage.Outgoing(it.TypeId, it.SerializedTessage, it.TessageId, lastAssigned + 1 + index)).ToList();
                await _sqlLayer.NumberAsync(receiverTessages.Key, [..numberedReceiverTessages.Select(it => (it.TessageId, it.DeliveryStreamSequenceNumber._assert().NotNull().Value))], lastAssigned + numberedReceiverTessages.Count, cancellationToken).caf();
                numbered.AddRange(numberedReceiverTessages.Select(it => (receiverTessages.Key, it)));
             }

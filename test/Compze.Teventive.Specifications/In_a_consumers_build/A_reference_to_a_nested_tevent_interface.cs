@@ -67,25 +67,25 @@ public class A_reference_to_a_nested_tevent_interface
                                                interface IObserver { void Observe(@change first, local second); }
                                             }
                                             """));
-      (await project.Warnings()).Must().SequenceEqual(["CompzeTeventive0017 at @change", "CompzeTeventive0017 at local"]);
-      (await (await project.AfterFixingEveryWarning("CompzeTeventive0017")).Warnings()).Must().BeEmpty();
+      (await project.GetWarningsAsync()).Must().SequenceEqual(["CompzeTeventive0017 at @change", "CompzeTeventive0017 at local"]);
+      (await (await project.ApplyFixAllAsync("CompzeTeventive0017")).GetWarningsAsync()).Must().BeEmpty();
    }
 
    [XF] public async Task warns_at_shortened_references_in_type_and_expression_syntax() =>
-      (await Project(Observer).Warnings()).Must().SequenceEqual([
+      (await Project(Observer).GetWarningsAsync()).Must().SequenceEqual([
          "CompzeTeventive0017 at Renamed", "CompzeTeventive0017 at Account.Opened", "CompzeTeventive0017 at ProfileAlias.Renamed",
          "CompzeTeventive0017 at RenamedAlias", "CompzeTeventive0017 at Profile.Renamed", "CompzeTeventive0017 at ProfileAlias.Renamed"
       ]);
 
    [XF] public async Task fixing_all_references_writes_the_whole_nesting_at_each_use()
    {
-      var corrected = await Project(Observer).AfterFixingEveryWarning("CompzeTeventive0017");
-      (await corrected.TheFile("Observer.cs")).Must().Be(Observer.Replace("Renamed fromStatic", "IAccountTevent.Profile.Renamed fromStatic", StringComparison.Ordinal)
+      var corrected = await Project(Observer).ApplyFixAllAsync("CompzeTeventive0017");
+      (await corrected.GetFileTextAsync("Observer.cs")).Must().Be(Observer.Replace("Renamed fromStatic", "IAccountTevent.Profile.Renamed fromStatic", StringComparison.Ordinal)
                                                                   .Replace("Account.Opened", "IAccountTevent.Opened", StringComparison.Ordinal)
                                                                   .Replace("ProfileAlias.Renamed", "IAccountTevent.Profile.Renamed", StringComparison.Ordinal)
                                                                   .Replace("RenamedAlias fromLeafAlias", "IAccountTevent.Profile.Renamed fromLeafAlias", StringComparison.Ordinal)
                                                                   .Replace("Profile.Renamed inherited", "IAccountTevent.Profile.Renamed inherited", StringComparison.Ordinal));
-      (await corrected.Warnings()).Must().BeEmpty();
+      (await corrected.GetWarningsAsync()).Must().BeEmpty();
    }
 
    [XF] public async Task a_fix_preserves_the_original_type_when_another_root_has_the_same_sname()
@@ -95,9 +95,9 @@ public class A_reference_to_a_nested_tevent_interface
          namespace Observers;
          interface IAccountTevent;
          interface IObserver { void Observe(EventAlias renamed); }
-         """).AfterTheFixOf("EventAlias");
-      (await corrected.TheFile("Observer.cs")).Must().Contain("Observe(global::Accounts.IAccountTevent.Profile.Renamed renamed)");
-      (await corrected.Warnings()).Must().BeEmpty();
+         """).ApplyCodeFixAsync("EventAlias");
+      (await corrected.GetFileTextAsync("Observer.cs")).Must().Contain("Observe(global::Accounts.IAccountTevent.Profile.Renamed renamed)");
+      (await corrected.GetWarningsAsync()).Must().BeEmpty();
    }
 
    [XF] public async Task a_fix_preserves_generic_arguments_and_fixes_references_inside_them()
@@ -114,10 +114,10 @@ public class A_reference_to_a_nested_tevent_interface
          }
          interface IObserver { void Observe(Changed</* payload */ RenamedAlias> changed); }
          """);
-      (await project.Warnings()).Must().SequenceEqual(["CompzeTeventive0017 at Changed</* payload */ RenamedAlias>", "CompzeTeventive0017 at RenamedAlias"]);
-      var corrected = await project.AfterFixingEveryWarning("CompzeTeventive0017");
-      (await corrected.TheFile("Observer.cs")).Must().Contain("Observe(IChanges.Changed</* payload */ IAccountTevent.Profile.Renamed> changed)");
-      (await corrected.Warnings()).Must().BeEmpty();
+      (await project.GetWarningsAsync()).Must().SequenceEqual(["CompzeTeventive0017 at Changed</* payload */ RenamedAlias>", "CompzeTeventive0017 at RenamedAlias"]);
+      var corrected = await project.ApplyFixAllAsync("CompzeTeventive0017");
+      (await corrected.GetFileTextAsync("Observer.cs")).Must().Contain("Observe(IChanges.Changed</* payload */ IAccountTevent.Profile.Renamed> changed)");
+      (await corrected.GetWarningsAsync()).Must().BeEmpty();
    }
 
    [XF] public async Task an_inherited_level_written_through_a_different_root_is_qualified_by_its_declaring_root()
@@ -130,9 +130,9 @@ public class A_reference_to_a_nested_tevent_interface
             void Observe(IObserver.Profile.Renamed inherited);
          }
          """);
-      var corrected = await project.AfterTheFixOf("IObserver.Profile.Renamed");
-      (await corrected.TheFile("Observer.cs")).Must().Contain("Observe(IAccountTevent.Profile.Renamed inherited)");
-      (await corrected.Warnings()).Must().BeEmpty();
+      var corrected = await project.ApplyCodeFixAsync("IObserver.Profile.Renamed");
+      (await corrected.GetFileTextAsync("Observer.cs")).Must().Contain("Observe(IAccountTevent.Profile.Renamed inherited)");
+      (await corrected.GetWarningsAsync()).Must().BeEmpty();
    }
 
    [XF] public async Task a_documentation_link_to_a_nested_tevent_interface_gets_its_whole_nesting()
@@ -144,9 +144,9 @@ public class A_reference_to_a_nested_tevent_interface
          /// <summary>Handles <see cref="Profile.Renamed"/>.</summary>
          interface IObserver;
          """);
-      var corrected = await project.AfterTheFixOf("Profile.Renamed");
-      (await corrected.TheFile("Observer.cs")).Must().Contain("""<see cref="IAccountTevent.Profile.Renamed"/>""");
-      (await corrected.Warnings()).Must().BeEmpty();
+      var corrected = await project.ApplyCodeFixAsync("Profile.Renamed");
+      (await corrected.GetFileTextAsync("Observer.cs")).Must().Contain("""<see cref="IAccountTevent.Profile.Renamed"/>""");
+      (await corrected.GetWarningsAsync()).Must().BeEmpty();
    }
 
    [XF] public async Task fixing_an_inherited_reference_replaces_the_whole_qualifier_including_its_type_argument()
@@ -158,9 +158,9 @@ public class A_reference_to_a_nested_tevent_interface
          interface IDerived<T> : IAccountTevent;
          interface IObserver { void Observe(IDerived<EventAlias>.Opened opened); }
          """);
-      var corrected = await project.AfterFixingEveryWarning("CompzeTeventive0017");
-      (await corrected.TheFile("Observer.cs")).Must().Contain("Observe(IAccountTevent.Opened opened)");
-      (await corrected.Warnings()).Must().BeEmpty();
+      var corrected = await project.ApplyFixAllAsync("CompzeTeventive0017");
+      (await corrected.GetFileTextAsync("Observer.cs")).Must().Contain("Observe(IAccountTevent.Opened opened)");
+      (await corrected.GetWarningsAsync()).Must().BeEmpty();
    }
 
    [XF] public async Task a_closed_generic_root_retains_its_type_argument_when_an_alias_uses_its_sname()
@@ -172,9 +172,9 @@ public class A_reference_to_a_nested_tevent_interface
          public interface IChanges<T> : ITevent { public interface Changed : IChanges<T>; }
          interface IObserver { void Observe(IChanges.Changed changed); }
          """);
-      var corrected = await project.AfterTheFixOf("IChanges.Changed");
-      (await corrected.TheFile("Observer.cs")).Must().Contain("IChanges<string>.Changed changed");
-      (await corrected.Warnings()).Must().BeEmpty();
+      var corrected = await project.ApplyCodeFixAsync("IChanges.Changed");
+      (await corrected.GetFileTextAsync("Observer.cs")).Must().Contain("IChanges<string>.Changed changed");
+      (await corrected.GetWarningsAsync()).Must().BeEmpty();
    }
 
    [XF] public async Task a_namespace_alias_may_qualify_the_whole_nesting_and_var_may_infer_it()
@@ -186,6 +186,6 @@ public class A_reference_to_a_nested_tevent_interface
          {
             public static void Observe(Domain::IAccountTevent.Profile.Renamed renamed) { var same = renamed; }
          }
-         """).Warnings()).Must().BeEmpty();
+         """).GetWarningsAsync()).Must().BeEmpty();
    }
 }

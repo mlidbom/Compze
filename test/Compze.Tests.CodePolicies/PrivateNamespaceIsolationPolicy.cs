@@ -20,11 +20,11 @@ namespace Compze.Tests.CodePolicies;
 /// declaring itself white-box means, and forcing a type outward just to specify it would make the section name lie — and it cannot
 /// justify a type living in <c>_internal</c>, because a spec is not another library sharing the code. Without that second half the
 /// classification drifts: writing an honest white-box specification would silently promote the type it specifies.</remarks>
-///<remarks>The compiler cannot tell the two kinds apart — an InternalsVisibleTo grant opens every internal type alike — so this policy<br/>
+///<remarks>The compiler cannot distinguish the two kinds — an InternalsVisibleTo grant opens every internal type alike — so this policy<br/>
 /// reads the compiled assemblies' metadata instead: every type reference each Compze assembly makes is checked against the <c>_private</c><br/>
 /// namespaces of the assembly declaring the referenced type, and every type living in an <c>_internal</c> namespace is checked to actually<br/>
 /// have such a foreign consumer. Together the two tests make the section names ground truth: a violation either way names the type,<br/>
-/// and the fix is moving it to the section that tells the truth.</remarks>
+/// and the fix is moving it to the section that matches its usage.</remarks>
 public static class PrivateNamespaceIsolationPolicy
 {
    [XF] public static void No_library_references_a_type_in_another_assemblys__private_namespace()
@@ -33,7 +33,7 @@ public static class PrivateNamespaceIsolationPolicy
 
       var violations = AppDomain.CurrentDomain.AllCompzeAssemblies()
                       .Where(assembly => !CompzeRepository.IsWhiteBoxTestProject(assembly.GetName().Name!))
-                      .SelectMany(assembly => ForeignCompzeTypeReferencesOf(assembly)
+                      .SelectMany(assembly => GetExternalCompzeTypeReferences(assembly)
                                              .Where(reference => reference.Namespace.Split('.').Contains("_private"))
                                              .Select(reference => $"{assembly.GetName().Name} -> {reference.Namespace}.{reference.Name}"))
                       .Distinct()
@@ -45,7 +45,7 @@ public static class PrivateNamespaceIsolationPolicy
 
    ///<summary>The converse guarantee: an <c>_internal</c> namespace claims its types are shared with another Compze library through
    /// <see cref="InternalsVisibleToAttribute"/>, so a type there that no other <em>library</em> references overstates — it belongs under
-   /// <c>_private</c>. Together with the isolation test above this keeps the classification self-maintaining: a new library consumer of a
+   /// <c>_private</c>. Together with the isolation test above this enforces the classification in both directions: a new library consumer of a
    /// <c>_private</c> type fails the test above and forces the promotion to <c>_internal</c>; the last library consumer of an
    /// <c>_internal</c> type disappearing fails this test and forces the demotion to <c>_private</c>.</summary>
    ///<remarks>White-box specification projects are deliberately not counted as consumers here. A specification reaching into a type says
@@ -57,7 +57,7 @@ public static class PrivateNamespaceIsolationPolicy
 
       var foreignReferencedTypes = AppDomain.CurrentDomain.AllCompzeAssemblies()
                                   .Where(assembly => !CompzeRepository.IsTestProject(assembly.GetName().Name!))
-                                  .SelectMany(ForeignCompzeTypeReferencesOf)
+                                  .SelectMany(GetExternalCompzeTypeReferences)
                                   .ToHashSet();
 
       var violations = AppDomain.CurrentDomain.AllCompzeLibraryTypes()
@@ -75,7 +75,7 @@ public static class PrivateNamespaceIsolationPolicy
    ///<summary>Every type this assembly's compiled metadata references that a different Compze assembly declares: the declaring<br/>
    /// assembly, the namespace, and the type name — nested types resolved to their outermost declaring type, which is what the<br/>
    /// namespace sections classify.</summary>
-   static IEnumerable<(string DeclaringAssembly, string Namespace, string Name)> ForeignCompzeTypeReferencesOf(Assembly assembly)
+   static IEnumerable<(string DeclaringAssembly, string Namespace, string Name)> GetExternalCompzeTypeReferences(Assembly assembly)
    {
       using var peReader = new PEReader(File.OpenRead(assembly.Location));
       var metadata = peReader.GetMetadataReader();

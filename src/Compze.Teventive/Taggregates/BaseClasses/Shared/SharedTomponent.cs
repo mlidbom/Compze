@@ -21,9 +21,9 @@ public abstract class SharedTomponent<TTomponentTevent> : ISharedTomponentIntern
    readonly object _owner;
    readonly ISharedTomponentSlot<TTomponentTevent> _slot;
 
-   ///<summary>A shared tomponent in <paramref name="slot"/>, which is what <c>Slots.TheSlot.In(owner)</c> returns. Its class declares its tevent appliers<br/>
+   ///<summary>A shared tomponent in <paramref name="slot"/>, which is what <c>Slots.TheSlot.BindTo(owner)</c> returns. Its class declares its tevent appliers<br/>
    /// with <see cref="DeclareAppliers{TTomponent}"/>.</summary>
-   protected SharedTomponent(SharedTomponentSlotInAnOwner<TTomponentTevent> slot) : this(slot.Owner, slot.Slot)
+   protected SharedTomponent(BoundSharedTomponentSlot<TTomponentTevent> slot) : this(slot.Owner, slot.Slot)
    {
       // ReSharper disable once VirtualMemberCallInConstructor The routing is a table in a static field, and the assertion that the class declares its own must run at construction.
       TeventRouting.AssertTeventAppliersDeclared(this, TeventAppliers);

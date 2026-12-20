@@ -11,7 +11,7 @@ sealed partial class AdministrationTeventDispatcher
 {
    ///<summary>One observer's bounded queue: the tevents it observes, handed to it one at a time, in order, each in a fresh scope<br/>
    /// with no transaction. When the queue drops a tevent, the observer, if it observes<br/>
-   /// <see cref="IAdministrationTeventsDropped"/>, is told so before its next tevent.</summary>
+   /// <see cref="IAdministrationTeventsDropped"/>, is notified before its next tevent.</summary>
    sealed class ObserverQueue
    {
       readonly AdministrationTeventObserver _observer;
@@ -24,7 +24,7 @@ sealed partial class AdministrationTeventDispatcher
          _observer = observer;
          _endpointId = endpointId;
          _scopeFactory = scopeFactory;
-         _queue = new DroppingDispatchQueue<IAdministrationTevent>("Administration tevent observation", capacity, (tevent, _) => ObserveAsync(tevent), TellThatTeventsMayHaveBeenMissedAsync, backgroundExceptionReporter, taskRunner);
+         _queue = new DroppingDispatchQueue<IAdministrationTevent>("Administration tevent observation", capacity, (tevent, _) => ObserveAsync(tevent), NotifyTeventsDroppedAsync, backgroundExceptionReporter, taskRunner);
       }
 
       internal bool Observes(IAdministrationTevent tevent) => _observer.Observes(tevent);
@@ -37,10 +37,10 @@ sealed partial class AdministrationTeventDispatcher
       async Task ObserveAsync(IAdministrationTevent tevent) =>
          await _scopeFactory.ExecuteInIsolatedScopeAsync(scope => _observer.ObserveAsync(tevent, scope)).caf();
 
-      async Task TellThatTeventsMayHaveBeenMissedAsync(DateTime readFromUtc)
+      async Task NotifyTeventsDroppedAsync(DateTime readFromUtc)
       {
-         var mayHaveBeenMissed = new AdministrationTeventsDropped(_endpointId, readFromUtc);
-         if(Observes(mayHaveBeenMissed)) await ObserveAsync(mayHaveBeenMissed).caf();
+         var teventsDropped = new AdministrationTeventsDropped(_endpointId, readFromUtc);
+         if(Observes(teventsDropped)) await ObserveAsync(teventsDropped).caf();
       }
    }
 }

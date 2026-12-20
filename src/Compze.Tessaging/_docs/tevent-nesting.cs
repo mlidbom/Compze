@@ -1,11 +1,11 @@
 using Compze.Tessaging.TessageTypes;
 
-#pragma warning disable // Documentation example code: each region shows code that breaks the nesting of a tevent hierarchy, or keeps to it.
+#pragma warning disable // Documentation example code: each region shows a valid or invalid nesting of tevent interfaces.
 // ReSharper disable All
 
 namespace Compze.Tessaging.Documentation.TeventNesting
 {
-   namespace NestingInAClass
+   namespace TeventNestedInClass
    {
       #region CompzeTeventive0013
       public static class Accounts
@@ -15,7 +15,7 @@ namespace Compze.Tessaging.Documentation.TeventNesting
       #endregion
    }
 
-   namespace NestingANonTevent
+   namespace NestedNonTeventInterface
    {
       #region CompzeTeventive0014
       public interface IAccountTevent : ITevent
@@ -31,7 +31,7 @@ namespace Compze.Tessaging.Documentation.TeventNesting
       #endregion
    }
 
-   namespace NestingANonTeventMadeALevel
+   namespace NestedTeventInterface
    {
       #region CompzeTeventive0014-fixed
       public interface IAccountTevent : ITevent

@@ -20,7 +20,7 @@ namespace Compze.Tests.Integration.Serialization;
 public class When_an_endpoint_sends_a_union : UniversalTestBase
 {
    readonly TaskCompletionSource<Destination> _received = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
 
    public When_an_endpoint_sends_a_union() => _endpoint = _host.RegisterEndpoint(new Dispatch(_received));
@@ -30,8 +30,8 @@ public class When_an_endpoint_sends_a_union : UniversalTestBase
    [PCT] public async Task the_inbox_handles_a_tommand_only_after_its_destination_can_be_stored()
    {
       var sender = _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>();
-      var refused = await InvokingAsync(() => sender.SendAsync(new RouteDelivery(default))).Must().ThrowAsync<Exception>();
-      refused.Which.Message.Must().Contain("ShipTo");
+      var rejection = await InvokingAsync(() => sender.SendAsync(new RouteDelivery(default))).Must().ThrowAsync<Exception>();
+      rejection.Which.Message.Must().Contain("ShipTo");
       await sender.SendAsync(new RouteDelivery(new StreetAddress("High Street")));
       var handled = await _received.Task.WaitAsync(TimeSpan.FromSeconds(30));
       ((StreetAddress)handled.Value).Street.Must().Be("High Street");
@@ -41,7 +41,7 @@ public class When_an_endpoint_sends_a_union : UniversalTestBase
    {
       await using var client = TypermediaClient.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), configure =>
       {
-         configure.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransportClient())
+         configure.ConfigureTransport(registrar => registrar.RegisterMatrixClientTransport())
                   .DeclareRequiredTypeMappings(registrar => registrar.RequireIntegrationTestTypeMappings());
       });
       await client.ConnectAsync(_endpoint.Address!);

@@ -29,31 +29,31 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
                 await Task.Yield();
              })));
 
-      void PublishThroughTheUnitOfWorkTeventPublisher() =>
+      void PublishInUnitOfWork() =>
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent()));
 
-      void PublishThroughTheIndependentTeventPublisher() =>
+      void PublishIndependently() =>
          Container.RootResolver.Resolve<IIndependentTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent());
 
-      static string RefusalOf(Action synchronousPublish) => Invoking(synchronousPublish).Must().Throw<InvalidOperationException>().Which.Message;
+      static string GetRejectionMessage(Action synchronousPublish) => Invoking(synchronousPublish).Must().Throw<InvalidOperationException>().Which.Message;
 
-      static bool NamesTheTeventAndTheAsynchronousHandlersSubscriptionAndSaysToCallPublishAsync(string refusal) =>
-         refusal.Contains(nameof(MySpecialGreetingRequestedTevent), StringComparison.Ordinal)
-      && refusal.Contains(nameof(IMyGreetingTevent.SpeciallyRequested), StringComparison.Ordinal)
-      && refusal.Contains(nameof(IUnitOfWorkTeventPublisher.PublishAsync), StringComparison.Ordinal);
+      static bool IsTeventRejectionWithAsyncGuidance(string rejection) =>
+         rejection.Contains(nameof(MySpecialGreetingRequestedTevent), StringComparison.Ordinal)
+      && rejection.Contains(nameof(IMyGreetingTevent.SpeciallyRequested), StringComparison.Ordinal)
+      && rejection.Contains(nameof(IUnitOfWorkTeventPublisher.PublishAsync), StringComparison.Ordinal);
 
       [PCT] public void the_unit_of_work_tevent_publishers_synchronous_publish_fails_naming_the_asynchronous_handlers_subscription_and_saying_to_call_PublishAsync() =>
-         RefusalOf(PublishThroughTheUnitOfWorkTeventPublisher).Must().Satisfy(NamesTheTeventAndTheAsynchronousHandlersSubscriptionAndSaysToCallPublishAsync);
+         GetRejectionMessage(PublishInUnitOfWork).Must().Satisfy(IsTeventRejectionWithAsyncGuidance);
 
       [PCT] public void the_independent_tevent_publishers_synchronous_publish_fails_naming_the_asynchronous_handlers_subscription_and_saying_to_call_PublishAsync() =>
-         RefusalOf(PublishThroughTheIndependentTeventPublisher).Must().Satisfy(NamesTheTeventAndTheAsynchronousHandlersSubscriptionAndSaysToCallPublishAsync);
+         GetRejectionMessage(PublishIndependently).Must().Satisfy(IsTeventRejectionWithAsyncGuidance);
 
-      public class after_a_synchronous_publish_through_each_publisher_is_refused : with_a_synchronous_participation_handler_registered_before_an_asynchronous_one
+      public class after_a_synchronous_publish_through_each_publisher_is_rejected : with_a_synchronous_participation_handler_registered_before_an_asynchronous_one
       {
-         public after_a_synchronous_publish_through_each_publisher_is_refused()
+         public after_a_synchronous_publish_through_each_publisher_is_rejected()
          {
-            Invoking(PublishThroughTheUnitOfWorkTeventPublisher).Must().Throw<InvalidOperationException>();
-            Invoking(PublishThroughTheIndependentTeventPublisher).Must().Throw<InvalidOperationException>();
+            Invoking(PublishInUnitOfWork).Must().Throw<InvalidOperationException>();
+            Invoking(PublishIndependently).Must().Throw<InvalidOperationException>();
          }
 
          [PCT] public void not_even_the_synchronous_handler_has_run() => _participations.Must().BeEmpty();

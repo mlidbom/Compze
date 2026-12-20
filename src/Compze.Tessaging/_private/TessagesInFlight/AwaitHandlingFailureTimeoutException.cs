@@ -7,15 +7,13 @@ using Compze.Tessaging._internal.TessagesInFlight;
 
 namespace Compze.Tessaging._private.TessagesInFlight;
 
-///<summary>No endpoint marked failed a tessage of the type a test awaited the failure of within the time it waited<br/>
-/// (<see cref="TessagesInFlightTracker.AwaitHandlingFailureAsync"/>). It tells what failed instead, and which tessages are still<br/>
-/// being tried again, as when a retry policy has yet to give up.</summary>
+///<summary>The wait for a handling failure timed out. Reports unobserved failures and pending retries.</summary>
 class AwaitHandlingFailureTimeoutException(AwaitingConditionTimeoutException innerException, Type awaitedTessageType, WaitTimeout timeout,
-                                           IReadOnlyList<TessagesInFlightTracker.HandlingFailure> handlingFailuresNotAwaited,
+                                           IReadOnlyList<TessagesInFlightTracker.HandlingFailure> unobservedHandlingFailures,
                                            IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight)
-   : TimeoutException(FormatMessage(awaitedTessageType, timeout, handlingFailuresNotAwaited, tessagesInFlight), innerException)
+   : TimeoutException(FormatMessage(awaitedTessageType, timeout, unobservedHandlingFailures, tessagesInFlight), innerException)
 {
-   static string FormatMessage(Type awaitedTessageType, WaitTimeout timeout, IReadOnlyList<TessagesInFlightTracker.HandlingFailure> handlingFailuresNotAwaited,
+   static string FormatMessage(Type awaitedTessageType, WaitTimeout timeout, IReadOnlyList<TessagesInFlightTracker.HandlingFailure> unobservedHandlingFailures,
                                IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight)
    {
       var sb = new StringBuilder();
@@ -24,9 +22,9 @@ class AwaitHandlingFailureTimeoutException(AwaitingConditionTimeoutException inn
       sb.Append(CultureInfo.InvariantCulture,
                 $"""
 
-                 ========== HANDLING FAILURES NOT AWAITED ({handlingFailuresNotAwaited.Count}) ==========
+                 ========== HANDLING FAILURES NOT AWAITED ({unobservedHandlingFailures.Count}) ==========
                  """);
-      foreach(var failure in handlingFailuresNotAwaited)
+      foreach(var failure in unobservedHandlingFailures)
          sb.AppendLine(CultureInfo.InvariantCulture,
                        $"""
 
@@ -34,18 +32,18 @@ class AwaitHandlingFailureTimeoutException(AwaitingConditionTimeoutException inn
                         {failure.Exception}
                         """);
 
-      var tessagesBeingTriedAgain = tessagesInFlight.Where(it => it.LastFailedTries.Count > 0).ToList();
+      var retriedTessages = tessagesInFlight.Where(it => it.LastHandlingAttemptFailures.Count > 0).ToList();
       sb.Append(CultureInfo.InvariantCulture,
                 $"""
 
-                 ========== TESSAGES BEING TRIED AGAIN ({tessagesBeingTriedAgain.Count}) ==========
+                 ========== TESSAGES BEING RETRIED ({retriedTessages.Count}) ==========
                  """);
-      foreach(var tessage in tessagesBeingTriedAgain)
-         foreach(var (endpointId, exception) in tessage.LastFailedTries)
+      foreach(var tessage in retriedTessages)
+         foreach(var (endpointId, exception) in tessage.LastHandlingAttemptFailures)
             sb.AppendLine(CultureInfo.InvariantCulture,
                           $"""
 
-                           --- {tessage.TypeName} {tessage.TessageId}, being tried again in {endpointId}, after a try that failed with ---
+                           --- {tessage.TypeName} {tessage.TessageId}, being retried in {endpointId} after a handling attempt failed with ---
                            {exception}
                            """);
 

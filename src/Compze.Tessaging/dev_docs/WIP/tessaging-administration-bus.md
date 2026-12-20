@@ -719,14 +719,14 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
    `IAdministrationTuery<TResult>`, `IAdministrationTommand`, `EndpointAdministration` (a static class of entry tueries),
    `FailedTessagesPage`, `FailedTessage`, `HandlingFailure`. Internal, in `Compze.Tessaging.Administration._private`:
    - **The tessages carry what they ask of the endpoint:** the public `IAdministrationTuery<TResult>` and
-     `IAdministrationTommand` each have an internal member, `AnswerAsync` and `ExecuteAsync`, which runs them against
+     `IAdministrationTommand` each have an internal member, `ExecuteAsync` on both, which runs them against
      `EndpointUnderAdministration`, the endpoint as the administration API sees it in its own process. Only Compze can
      implement them. No handler registry: increment 3's administration endpoint calls the same members on the tessages it
      receives.
    - **The tuery of a page,** `FailedTessagesPageLink`, carries the cursor; a page holds at most 100.
    - **The retry tommand,** `RetryFailedTessage`, carries the administered endpoint's id beside the tessage's, and is refused
      by any other endpoint: endpoints that receive one tevent hold it under one tessage id.
-   - **`ThisEndpointAdministrationNavigator`** answers the administration tessages in process, and refuses navigating within
+   - **`_private.LocalAdministrationNavigator`** executes administration tessages in process and rejects navigation within
      a transaction; the application's `RemoteTypermediaNavigator` refuses an administration tessage, should a cast get one
      to it.
    - **The inbox's acts,** `IInboxAdministration`, which `IInbox` extends; a best-effort endpoint registers
@@ -748,7 +748,7 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
      type, deserialized instance and failures so far, and the exception. The pump makes the tevent: the exception into a
      `HandlingFailure` (`HandlingFailure.Of`, which the inbox's storage records a failed try with too), and the typed form
      closed over the runtime type of the tessage, or, for a tevent, of the tevent its `IPublisherTevent` wraps. Typed
-     only when a try deserialized the tessage (`TransportTessage.InComing.DeserializedTessage`); untyped otherwise.
+     only when a handling attempt deserialized the tessage (`TransportTessage.Incoming.DeserializedApplicationTessage`); untyped otherwise.
    - **Published from `HandlerExecutionTask`** (`Inbox.HandlerExecutionEngine.Coordinator.HandlerExecutionTask.cs`):
      `ITessageHandlingAttemptFailed` once `TryRecordFailedHandlingAttemptAsync` has recorded the failed handling attempt, `ITessageMarkedFailed` after
      `_coordinator.Failed`, inside the mark's turn.

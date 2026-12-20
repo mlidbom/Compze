@@ -88,7 +88,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
    protected async Task DisposeMemoryImageAsync(IDependencyInjectionContainer memoryImage)
    {
       _memoryImages.Remove(memoryImage);
-      await memoryImage.StopTheEngineAndDisposeAsync();
+      await memoryImage.StopEngineAndDisposeAsync();
    }
 
    protected IReservedDatabase ReservedDatabase => _composition.RootResolver.Resolve<IDbPool>().DatabaseFor(DomainDatabase);
@@ -117,8 +117,8 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var memoryImage in _memoryImages) await memoryImage.StopTheEngineAndDisposeAsync();
-      await _batchContainer.StopTheEngineAndDisposeAsync();
+      foreach(var memoryImage in _memoryImages) await memoryImage.StopEngineAndDisposeAsync();
+      await _batchContainer.StopEngineAndDisposeAsync();
       await _composition.DisposeAsync();
    }
 
@@ -268,7 +268,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
          _lockTimeout.Message.Must().Contain(GetExpectedLockHolderDescription("the memory image state store with its storage in the domain database's tables"));
 
       [PCT] public void the_batchs_rejection_names_the_domain_database_holding_the_tables_and_its_server_as_a_connection_to_it_names_them() =>
-         _lockTimeout.Message.Must().Contain($"with its storage in the tables of the domain database {ReservedDatabase.NameOnItsServer()} is held by another, which the batch for {Purpose} waited");
+         _lockTimeout.Message.Must().Contain($"with its storage in the tables of the domain database {ReservedDatabase.GetDatabaseDescription()} is held by another, which the batch for {Purpose} waited");
 
       [PCT] public void the_batch_doesnt_run() => _hasBatchRun.Must().BeFalse();
 
@@ -282,7 +282,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
             var batchTask = Tables.RunWithTablesLockedAsync(Purpose, WaitTimeout.Seconds(10), CountRowsAsync);
             await Task.Delay(TimeSpan.FromMilliseconds(300)); //The batch has begun waiting by then, far more often than not; if not, it takes the free tables later.
             await DisposeMemoryImageAsync(MemoryImage);
-            await batchTask.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the batch waiting for the memory image to release the tables");
+            await batchTask.WaitWithTimeoutDumpAsync(TimeSpan.FromSeconds(10), "the batch waiting for the memory image to release the tables");
             _batchRowCount = await batchTask;
          }
 
@@ -305,9 +305,9 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         var lockSession = ConnectionOfADatabaseCommand.During(() => _ = GetReader(_memoryImage).Get<StoredVocab>(VocabId),
+         var lockSession = DatabaseCommandConnectionCapture.Capture(() => _ = GetReader(_memoryImage).Get<StoredVocab>(VocabId),
                                                                command => command.Parameters.Contains("LockName") && Equals(command.Parameters["LockName"].Value, TablesLock));
-         ServerDatabaseSessions.EndTheSessionOf(ReservedDatabase, lockSession);
+         ServerDatabaseSessions.EndSession(ReservedDatabase, lockSession);
          await Tables.RunWithTablesLockedAsync(Purpose, WaitTimeout.Seconds(10), (_, _) =>
          {
             _unitOfWorkFailure = Invoking(() => RunInUnitOfWork(_memoryImage, store => store.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat")))

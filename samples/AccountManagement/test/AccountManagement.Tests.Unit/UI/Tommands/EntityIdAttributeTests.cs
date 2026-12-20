@@ -13,22 +13,22 @@ namespace AccountManagement.Tests.Unit.UI.Tommands;
 public class EntityIdAttributeTests: UniversalTestBase
 {
    [XF]
-   public void IsValidIfIdIsNull()
+   public void IsNotValidIfIdIsNull()
    {
-      TommandValidator.ValidationFailures(new ATommand {AnId = null})
+      TommandValidator.ValidationFailures(new EntityIdValidationTommand {Id = null})
                       .Must().NotBeEmpty();
    }
 
    [XF]
    public void IsNotValidIfIdIsEmpty()
    {
-      TommandValidator.ValidationFailures(new ATommand {AnId = Guid.Empty})
+      TommandValidator.ValidationFailures(new EntityIdValidationTommand {Id = Guid.Empty})
                       .Must().NotBeEmpty();
    }
 
-   class ATommand
+   class EntityIdValidationTommand
    {
       [EntityId]
-      public Guid? AnId { [UsedImplicitly] get; set; }
+      public Guid? Id { [UsedImplicitly] get; set; }
    }
 }

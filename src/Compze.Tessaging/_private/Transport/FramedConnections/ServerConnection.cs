@@ -8,7 +8,7 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 /// writing a whole reply. A slow handler never holds the reader or writer.</summary>
 sealed class ServerConnection
 {
-   readonly ServerEndOfAConnection _stream;
+   readonly ServerConnectionStream _stream;
    readonly ServerPeer _peer;
    readonly TransportRequestHandlerMap _handlers;
    readonly CancellationToken _remoteAdmissionClosed;
@@ -19,7 +19,7 @@ sealed class ServerConnection
    ulong _lastId;
    int _executing;
 
-   ServerConnection(ServerEndOfAConnection stream, ServerPeer peer, TransportRequestHandlerMap handlers, SemaphoreSlim writer)
+   ServerConnection(ServerConnectionStream stream, ServerPeer peer, TransportRequestHandlerMap handlers, SemaphoreSlim writer)
    {
       _stream = stream;
       _peer = peer;
@@ -31,12 +31,12 @@ sealed class ServerConnection
 
    ///<summary>Serves connection <paramref name="connectionNumber"/> of the client instance <paramref name="peer"/> stands<br/>
    /// for, until it ends. A straggler is not served at all: see <see cref="ServerPeer.TrySupersedeWith"/>.</summary>
-   internal static async Task ServeAsync(ServerEndOfAConnection stream, ServerPeer peer, ulong connectionNumber, TransportRequestHandlerMap handlers, TaskCompletionSource readToEnd, CancellationToken stopping)
+   internal static async Task ServeAsync(ServerConnectionStream stream, ServerPeer peer, ulong connectionNumber, TransportRequestHandlerMap handlers, TaskCompletionSource readerCompletion, CancellationToken stopping)
    {
       using var writer = new SemaphoreSlim(1, 1);
       var connection = new ServerConnection(stream, peer, handlers, writer);
       if(peer.TrySupersedeWith(connection, connectionNumber))
-         await connection.ReadRequestsAsync(readToEnd, stopping).caf();
+         await connection.ReadRequestsAsync(readerCompletion, stopping).caf();
       else
          connection.Log().Info($"Did not serve connection {connectionNumber} of a client instance: the instance has opened a newer one.");
    }
@@ -45,7 +45,7 @@ sealed class ServerConnection
    /// the connection's running typermedia calls, and releases the peer's reader slot.</summary>
    internal void Close() => _stream.Dispose();
 
-   async Task ReadRequestsAsync(TaskCompletionSource readToEnd, CancellationToken stopping)
+   async Task ReadRequestsAsync(TaskCompletionSource readerCompletion, CancellationToken stopping)
    {
       using var disconnected = CancellationTokenSource.CreateLinkedTokenSource(_forcedStop);
       await _peer.Reader.WaitAsync(stopping).caf();
@@ -71,7 +71,7 @@ sealed class ServerConnection
             //No new frame enters this connection. The endpoint has joined all admitted application executions.
             //Give their already handed-off bytes a bounded chance to finish without making stop join the writes.
             disconnected.CancelAfter(TimeSpan.FromSeconds(2));
-            readToEnd.TrySetResult();
+            readerCompletion.TrySetResult();
          }
          await cancelling.caf();
          await _state.TryAwaitAsync(() => _executing == 0).caf();
@@ -109,7 +109,7 @@ sealed class ServerConnection
          if(!dispatched && !disconnected.IsCancellationRequested)
          {
             await ReplyAsync(_remoteAdmissionClosed.IsCancellationRequested ? TransportResponse.Stopping
-                                : TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "Cancelled", "The caller cancelled before dispatch.")).caf();
+                                : TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "Cancelled", "The caller cancelled before dispatch.")).caf();
          }
       }
 #pragma warning disable CA1031 // An unfinished exchange has no second reply path. Closing the connection settles every still-pending id.
@@ -117,7 +117,7 @@ sealed class ServerConnection
 #pragma warning restore CA1031
       {
          await _stream.DisposeAsync().caf();
-         if(!disconnected.IsCancellationRequested && !TheConnectionEnded(failure))
+         if(!disconnected.IsCancellationRequested && !IsDisconnect(failure))
             this.Log().Error(failure, $"The server could not finish exchange {id}.");
       }
       finally
@@ -127,7 +127,7 @@ sealed class ServerConnection
          finally { _state.Update(() => _executing--); }
       }
 
-      static bool TheConnectionEnded(Exception failure) => failure is IOException ended && ConnectionEnded.Explains(ended);
+      static bool IsDisconnect(Exception failure) => failure is IOException ended && ConnectionErrors.IsDisconnect(ended);
 
       async Task ReplyAsync(TransportResponse response)
       {

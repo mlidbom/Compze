@@ -54,16 +54,16 @@ public class LoadingOnThreadsBenchmarks
          store.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          {
             var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
-            foreach(var note in notes) Note.Create(taggregates, NoteContents.ShapedLikeJAStudios(note, conditions: 0));
+            foreach(var note in notes) Note.Create(taggregates, NoteContents.CreateJAStudioStyleContent(note, conditions: 0));
          });
-      await store.StopTheEngineAndDisposeAsync();
+      await store.StopEngineAndDisposeAsync();
    }
 
    [GlobalCleanup] public void DeleteNoteFiles() => NotesFolder.Delete(recursive: true);
 
    [IterationSetup] public void ComposeFreshStoreFromNoteFiles() => _freshStore = BuildStoreContainer(Threads, UseJAStudioStyleIndexes);
 
-   [IterationCleanup] public Task DisposeFreshStoreAsync() => _freshStore.StopTheEngineAndDisposeAsync();
+   [IterationCleanup] public Task DisposeFreshStoreAsync() => _freshStore.StopEngineAndDisposeAsync();
 
    [Benchmark] public StorageChanges LoadAllNotes() => _freshStore.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 

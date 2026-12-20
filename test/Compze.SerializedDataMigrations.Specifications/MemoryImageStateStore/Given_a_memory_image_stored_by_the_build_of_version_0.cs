@@ -16,7 +16,7 @@ namespace Compze.SerializedDataMigrations.Specifications.MemoryImageStateStore;
 /// their names of version 0. A second start of the build loads it, and stores a MemoryPack load cache of it.</summary>
 public class Given_a_memory_image_stored_by_the_build_of_version_0 : ApplicationDomainDatabase
 {
-   protected DirectoryInfo LoadCache { get; }  = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-migrated-memory-image-cache");
+   protected DirectoryInfo LoadCache { get; }  = TestProcessDirectory.GetUnusedSubdirectoryPath("compze-migrated-memory-image-cache");
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -63,9 +63,9 @@ public class Given_a_memory_image_stored_by_the_build_of_version_0 : Application
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            ReceiptBookSnapshot.ForgetTheReadsOf(BookId);
+            ReceiptBookSnapshot.ResetJsonReadCount(BookId);
             _receipts = GetReceipts(CreateMemoryImage(1, LoadCache));
-            _snapshotRowReadCount = ReceiptBookSnapshot.TimesReadFromJson(BookId);
+            _snapshotRowReadCount = ReceiptBookSnapshot.GetJsonReadCount(BookId);
          }
 
          [PCT] public void it_has_the_receipts() => _receipts.Must().SequenceEqual(Receipts);

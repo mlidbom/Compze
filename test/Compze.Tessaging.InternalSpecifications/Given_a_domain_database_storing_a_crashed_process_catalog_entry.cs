@@ -25,7 +25,7 @@ public class Given_a_domain_database_storing_a_crashed_process_catalog_entry : U
 
    public Given_a_domain_database_storing_a_crashed_process_catalog_entry()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _rebornEndpoint = _host.RegisterEndpoint(new RestartedEndpointDeclaration());
    }
 
@@ -46,7 +46,7 @@ public class Given_a_domain_database_storing_a_crashed_process_catalog_entry : U
       await catalog.InitAsync();
       (await catalog.TryInsertEntryAsync(RestartedEndpointDeclaration.Name, RestartedEndpointDeclaration.Id, utcNow: DateTime.UtcNow - TimeSpan.FromHours(1))).Must().BeTrue();
 
-      var crashedPredecessorHold = await catalog.TryTakeProcessLockAsync(EndpointProcessLock.LockNameOf(RestartedEndpointDeclaration.Name), "running the endpoint as the crashed predecessor", _ => {});
+      var crashedPredecessorHold = await catalog.TryTakeProcessLockAsync(EndpointProcessLock.GetLockName(RestartedEndpointDeclaration.Name), "running the endpoint as the crashed predecessor", _ => {});
       crashedPredecessorHold.Must().NotBeNull();
       await crashedPredecessorHold!.DisposeAsync();
    }

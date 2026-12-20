@@ -16,14 +16,14 @@ namespace Compze.Tessaging.Typermedia;
 /// that endpoint.</remarks>
 public sealed class ProtocolVersionMismatchException : Exception
 {
-   internal ProtocolVersionMismatchException(int thisProcessSpeaks, int theEndpointSpeaks)
-      : base($"The endpoint speaks version {theEndpointSpeaks} of Compze's transport protocol and this process speaks version {thisProcessSpeaks}, so they cannot converse. {ProtocolVersionDifference.WhichToUpgrade(thisProcessSpeaks, thePeerSpeaks: theEndpointSpeaks, thePeersProcess: TheEndpointsProcess)}")
+   internal ProtocolVersionMismatchException(int localProtocolVersion, int endpointProtocolVersion)
+      : base($"The endpoint speaks version {endpointProtocolVersion} of Compze's transport protocol and this process speaks version {localProtocolVersion}, so they cannot converse. {ProtocolVersionDifference.GetUpgradeGuidance(localProtocolVersion, peerProtocolVersion: endpointProtocolVersion, peerProcessDescription: EndpointProcessDescription)}")
    {
-      LocalProtocolVersion = thisProcessSpeaks;
-      EndpointProtocolVersion = theEndpointSpeaks;
+      LocalProtocolVersion = localProtocolVersion;
+      EndpointProtocolVersion = endpointProtocolVersion;
    }
 
-   const string TheEndpointsProcess = "the endpoint's process";
+   const string EndpointProcessDescription = "the endpoint's process";
 
    ///<summary>The version of Compze's transport protocol that this process speaks.</summary>
    public int LocalProtocolVersion { get; }
@@ -32,5 +32,5 @@ public sealed class ProtocolVersionMismatchException : Exception
    public int EndpointProtocolVersion { get; }
 
    ///<summary>Says which of the two processes to upgrade: the one that speaks the older version.</summary>
-   internal string WhichToUpgrade => ProtocolVersionDifference.WhichToUpgrade(LocalProtocolVersion, thePeerSpeaks: EndpointProtocolVersion, thePeersProcess: TheEndpointsProcess);
+   internal string UpgradeGuidance => ProtocolVersionDifference.GetUpgradeGuidance(LocalProtocolVersion, peerProtocolVersion: EndpointProtocolVersion, peerProcessDescription: EndpointProcessDescription);
 }

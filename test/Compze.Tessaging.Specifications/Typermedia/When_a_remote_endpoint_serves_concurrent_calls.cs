@@ -20,9 +20,9 @@ namespace Compze.Tessaging.Specifications.Typermedia;
 
 public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalTestBase
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
-   readonly EndpointRegistryInATemporaryDirectory _announcements = new();
+   static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(15);
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
+   readonly TemporaryEndpointRegistry _announcements = new();
    Server _server = null!;
    BestEffortEndpoint _endpoint = null!;
    TypermediaClient _client = null!;
@@ -32,7 +32,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       _server = new Server(_announcements.Registry);
       _endpoint = _host.RegisterEndpoint(_server);
       await _host.StartAsync();
-      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
+      _client = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -43,65 +43,65 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       _announcements.Dispose();
    }
 
-   [PCT] public async Task twelve_handlers_can_run_at_once_and_each_caller_receives_its_own_answer_in_reverse_completion_order()
+   [PCT] public async Task twelve_handlers_can_run_at_once_and_each_caller_receives_its_own_result_in_reverse_completion_order()
    {
       var names = Enumerable.Range(1, 12).Select(index => index.ToString(CultureInfo.InvariantCulture)).ToArray();
       var calls = names.Select(name => _client.Navigator.GetAsync(new GreetingTuery { Name = name })).ToArray();
       try
       {
-         await Task.WhenAll(names.Select(name => _server.Call(name).Entered.Task)).WaitAsync(Patience);
+         await Task.WhenAll(names.Select(name => _server.Call(name).Entered.Task)).WaitAsync(CallTimeout);
          for(var index = names.Length - 1; index >= 0; index--)
          {
             _server.Call(names[index]).Release.TrySetResult();
-            (await calls[index].WaitAsync(Patience)).Message.Must().Be(names[index]);
+            (await calls[index].WaitAsync(CallTimeout)).Message.Must().Be(names[index]);
          }
       }
       finally { _server.ReleaseAll(); }
    }
 
-   [PCT] public async Task a_graceful_stop_hands_each_admitted_call_its_own_final_answer()
+   [PCT] public async Task a_graceful_stop_returns_each_admitted_calls_final_result()
    {
       var names = Enumerable.Range(1, 12).Select(index => $"admitted-{index}").ToArray();
       var calls = names.Select(name => _client.Navigator.GetAsync(new GreetingTuery { Name = name })).ToArray();
       try
       {
-         await Task.WhenAll(names.Select(name => _server.Call(name).Entered.Task)).WaitAsync(Patience);
+         await Task.WhenAll(names.Select(name => _server.Call(name).Entered.Task)).WaitAsync(CallTimeout);
          var address = _endpoint.Address!;
          var stopping = _endpoint.StopAsync();
-         using var patience = new CancellationTokenSource(Patience);
+         using var timeout = new CancellationTokenSource(CallTimeout);
          while(_announcements.Registry.ServerEndpointAddresses.Contains(address))
-            await Task.Delay(TimeSpan.FromMilliseconds(10), patience.Token);
+            await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
          _server.ReleaseAll();
-         var results = await Task.WhenAll(calls).WaitAsync(patience.Token);
+         var results = await Task.WhenAll(calls).WaitAsync(timeout.Token);
          results.Select(result => result.Message).Must().SequenceEqual(names);
-         await stopping.WaitAsync(patience.Token);
+         await stopping.WaitAsync(timeout.Token);
       }
       finally { _server.ReleaseAll(); }
    }
 
-   [PCT] public async Task a_post_refused_by_the_stopping_endpoint_can_execute_once_on_its_successor()
+   [PCT] public async Task a_post_rejected_by_the_stopping_endpoint_can_execute_once_on_its_successor()
    {
       var running = _client.Navigator.GetAsync(new GreetingTuery { Name = "admitted" });
-      await _server.Call("admitted").Entered.Task.WaitAsync(Patience);
+      await _server.Call("admitted").Entered.Task.WaitAsync(CallTimeout);
       var address = _endpoint.Address!;
       _announcements.Registry.ServerEndpointAddresses.Contains(address).Must().BeTrue();
       var stopping = _endpoint.StopAsync();
       try
       {
-         using var patience = new CancellationTokenSource(Patience);
+         using var timeout = new CancellationTokenSource(CallTimeout);
          while(_announcements.Registry.ServerEndpointAddresses.Contains(address))
          {
-            patience.Token.ThrowIfCancellationRequested();
-            _announcements.Registry.AwaitPossibleMembershipChange(TimeSpan.FromMilliseconds(100), patience.Token);
+            timeout.Token.ThrowIfCancellationRequested();
+            _announcements.Registry.AwaitPossibleMembershipChange(TimeSpan.FromMilliseconds(100), timeout.Token);
          }
          var post = RegisterGreeterTommand.Create("Greta");
          await InvokingAsync(() => _client.Navigator.PostAsync(post)).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
          _server.Posts.Must().Be(0);
          _server.ReleaseAll();
-         (await running.WaitAsync(Patience)).Message.Must().Be("admitted");
-         await stopping.WaitAsync(Patience);
+         (await running.WaitAsync(CallTimeout)).Message.Must().Be("admitted");
+         await stopping.WaitAsync(CallTimeout);
 
-         await using var successorHost = CurrentTestsEndpointHost.Create();
+         await using var successorHost = MatrixEndpointHost.Create();
          var successor = new Server();
          var serving = successorHost.RegisterEndpoint(successor);
          await successorHost.StartAsync();
@@ -127,21 +127,21 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       var held = _client.Navigator.GetAsync(new GreetingTuery { Name = "held" });
       try
       {
-         await _server.Call("held").Entered.Task.WaitAsync(Patience);
+         await _server.Call("held").Entered.Task.WaitAsync(CallTimeout);
 
          //The handler's failure detail, which no serializer writes, reaches the reply's frame encoder.
          _server.PostFailure = new InvalidOperationException(IncompleteCharacter);
-         var failure = (await InvokingAsync(() => _client.Navigator.PostAsync(RegisterGreeterTommand.Create("failure detail")).WaitAsync(Patience))
+         var failure = (await InvokingAsync(() => _client.Navigator.PostAsync(RegisterGreeterTommand.Create("failure detail")).WaitAsync(CallTimeout))
                               .Must().ThrowAsync<TessageHandlerFailedException>()).Which;
          failure.Message.Must().Contain(nameof(EncoderFallbackException));
 
          //The held call owns one slot. Every other slot must still admit a healthy call at the same time.
          var names = Enumerable.Range(1, 63).Select(index => $"healthy-{index}").ToArray();
          var healthy = names.Select(name => _client.Navigator.GetAsync(new GreetingTuery { Name = name })).ToArray();
-         try { await Task.WhenAll(names.Select(name => _server.Call(name).Entered.Task)).WaitAsync(Patience); }
+         try { await Task.WhenAll(names.Select(name => _server.Call(name).Entered.Task)).WaitAsync(CallTimeout); }
          finally { _server.ReleaseAll(); }
-         (await Task.WhenAll(healthy).WaitAsync(Patience)).Select(reply => reply.Message).Must().SequenceEqual(names);
-         (await held.WaitAsync(Patience)).Message.Must().Be("held");
+         (await Task.WhenAll(healthy).WaitAsync(CallTimeout)).Select(reply => reply.Message).Must().SequenceEqual(names);
+         (await held.WaitAsync(CallTimeout)).Message.Must().Be("held");
       }
       finally { _server.ReleaseAll(); }
    }
@@ -154,7 +154,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
 
       async Task ConnectToRetiredEndpointAsync()
       {
-         await using var fresh = await CurrentTestsTypermediaClient.ConnectToAsync(address, registrar => registrar.RequireTessagingSpecificationTypeMappings()).WaitAsync(TimeSpan.FromSeconds(5));
+         await using var fresh = await MatrixTypermediaClient.ConnectToAsync(address, registrar => registrar.RequireTessagingSpecificationTypeMappings()).WaitAsync(TimeSpan.FromSeconds(5));
       }
    }
 
@@ -189,7 +189,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
             using var observer = cancellationToken.Register(() => call.CancellationObserved.TrySetResult());
             call.Entered.TrySetResult(scope.Resolve<IRemoteTypermediaCall>().Deadline);
             //The specifications release each call themselves, after observing whether its token was cancelled.
-            await call.Release.Task.WaitAsync(Patience, CancellationToken.None);
+            await call.Release.Task.WaitAsync(CallTimeout, CancellationToken.None);
             return new Greeting { Message = tuery.Name };
          });
 

@@ -32,16 +32,14 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
                          with, or with a lab machine whose clock was set apart from its host's
                          (C-VM-StartLabMachineFromBaseline -GuestClockAheadByMinutes).
 
-    The host and the guest are neighbors on one network, with no router between them, and Windows treats a neighbor
-    that stops responding differently. About ten seconds after the guest stops responding to the host,
-    the host's Windows marks it unreachable in its neighbor cache. From then on it sends nothing more to the guest on
-    the network they share: what is meant for the guest goes to the host's default gateway instead, and is lost. It
-    does not retry address resolution on its own. It discovers the guest on the next request from it, which a
-    guest that was paused does about ten seconds after it is resumed, when its own keepalive has given the old
-    connection up. So after a pause the host's first connection attempts receive no response for ten seconds or more, whatever
-    Compze does.
-    -KeepTheGuestInTheHostsNeighborCache takes that out of a run: the host then goes on sending to the guest, as it
-    would to a machine beyond a router, which is the neighbor it would then have, and which does not vanish.
+    The host and guest share a network without a router between them. About ten seconds after the guest stops
+    responding, Windows marks it unreachable in the host's neighbor cache. The host then sends packets for the
+    guest to its default gateway, where they are lost. It discovers the guest again when the guest next requests
+    the host's address. In the lab this took about ten seconds after the guest resumed and its keepalive detected
+    the lost connection. During that interval the host's connection attempts received no response.
+
+    -KeepTheGuestInTheHostsNeighborCache maintains a permanent neighbor entry for the duration of the run.
+    The host continues sending packets directly to the guest even while it is paused.
     (Measured 2026-12-03 with a packet capture on the host.)
 
     The guest must be up (C-VM-StartLabMachineFromBaseline) and the lab program built (C-Build).

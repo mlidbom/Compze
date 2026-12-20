@@ -29,12 +29,12 @@ namespace Compze.Tests.Integration.Clock;
 /// tevents are stamped with it, and a tevent the consumer schedules comes due by it.</summary>
 public class Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider : UniversalTestBase
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+   static readonly TimeSpan ExpirationTimeout = TimeSpan.FromSeconds(30);
    static readonly DateTimeOffset Start = new(2031, 1, 1, 0, 0, 0, TimeSpan.Zero);
    static readonly TimeSpan Term = TimeSpan.FromDays(30);
    readonly FakeTimeProvider _clock = new(Start);
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
-      ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
+      ._mutate(it => it.Registrar.RegisterSingleConnectionMatrixDbPool()).Build();
    readonly EntityId _subscriptionId = EntityId.New();
    readonly TaskCompletionSource _expired = new(TaskCreationOptions.RunContinuationsAsynchronously);
    TestingEndpointHost _host = null!;
@@ -42,7 +42,7 @@ public class Given_an_exactly_once_endpoint_whose_container_registers_the_consum
 
    protected override async Task InitializeAsyncInternal()
    {
-      _host = CurrentTestsEndpointHost.Create(_root);
+      _host = MatrixEndpointHost.Create(_root);
       _scopes = _host.RegisterEndpoint(new Subscriptions(this)).ServiceLocator.Resolve<IScopeFactory>();
       await _host.StartAsync();
    }
@@ -53,7 +53,7 @@ public class Given_an_exactly_once_endpoint_whose_container_registers_the_consum
       finally { await _root.DisposeAsync(); }
    }
 
-   Subscription TheSubscription() => _scopes.ExecuteUnitOfWork(scope => scope.TaggregateStoreUpdater().GetForUpdate<Subscription>(_subscriptionId));
+   Subscription GetSubscription() => _scopes.ExecuteUnitOfWork(scope => scope.TaggregateStoreUpdater().GetForUpdate<Subscription>(_subscriptionId));
 
    public class after_a_unit_of_work_starts_a_subscription_and_schedules_the_end_of_its_term_by_the_containers_clock : Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider
    {
@@ -63,14 +63,14 @@ public class Given_an_exactly_once_endpoint_whose_container_registers_the_consum
          await _scopes.ExecuteUnitOfWorkAsync(async scope =>
          {
             scope.TaggregateStoreUpdater().Create<Subscription>().Start(_subscriptionId);
-            var endOfTheTerm = scope.Resolve<TimeProvider>().GetUtcNow() + Term;
-            await scope.Resolve<IUnitOfWorkTeventPublisher>().PublishAtAsync(new SubscriptionTermTevent.Ended(_subscriptionId), endOfTheTerm);
+            var termEnd = scope.Resolve<TimeProvider>().GetUtcNow() + Term;
+            await scope.Resolve<IUnitOfWorkTeventPublisher>().PublishAtAsync(new SubscriptionTermTevent.Ended(_subscriptionId), termEnd);
          });
       }
 
-      [PCT] public void the_subscription_started_at_the_time_of_the_consumers_clock() => TheSubscription().StartedAt.Must().Be(Start);
+      [PCT] public void the_subscription_started_at_the_time_of_the_consumers_clock() => GetSubscription().StartedAt.Must().Be(Start);
 
-      [PCT] public void the_subscription_has_not_expired() => TheSubscription().ExpiredAt.Must().BeNull();
+      [PCT] public void the_subscription_has_not_expired() => GetSubscription().ExpiredAt.Must().BeNull();
 
       public class and_the_consumer_moves_its_clock_to_the_end_of_the_term : after_a_unit_of_work_starts_a_subscription_and_schedules_the_end_of_its_term_by_the_containers_clock
       {
@@ -78,11 +78,11 @@ public class Given_an_exactly_once_endpoint_whose_container_registers_the_consum
          {
             await base.InitializeAsyncInternal();
             _clock.SetUtcNow(Start + Term);
-            await _expired.Task.WaitAsync(Patience);
+            await _expired.Task.WaitAsync(ExpirationTimeout);
          }
 
          [PCT] public void the_scheduled_end_of_the_term_came_due_and_expired_the_subscription_at_the_moved_time() =>
-            TheSubscription().ExpiredAt.Must().Be(Start + Term);
+            GetSubscription().ExpiredAt.Must().Be(Start + Term);
       }
    }
 

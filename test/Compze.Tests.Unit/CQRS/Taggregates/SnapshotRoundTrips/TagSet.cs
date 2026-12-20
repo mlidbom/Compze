@@ -15,7 +15,7 @@ class TagSet : SharedTomponent<ITagSetTevent>
 
    readonly HashSet<string> _tags = [];
 
-   public TagSet(SharedTomponentSlotInAnOwner<ITagSetTevent> slot) : base(slot) {}
+   public TagSet(BoundSharedTomponentSlot<ITagSetTevent> slot) : base(slot) {}
 
    public IReadOnlySet<string> All => _tags;
 

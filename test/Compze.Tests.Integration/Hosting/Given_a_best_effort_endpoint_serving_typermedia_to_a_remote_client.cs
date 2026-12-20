@@ -35,7 +35,7 @@ public class Given_a_best_effort_endpoint_serving_typermedia_to_a_remote_client 
 
    public Given_a_best_effort_endpoint_serving_typermedia_to_a_remote_client()
    {
-      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.DeclaringNoTopology());
+      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithoutTopology());
       _endpoint = _host.RegisterEndpoint(new DatabaselessTypermediaEndpointDeclaration());
    }
 
@@ -63,7 +63,7 @@ public class Given_a_best_effort_endpoint_serving_typermedia_to_a_remote_client 
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
-      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireIntegrationTestTypeMappings()).caf();
+      _client = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireIntegrationTestTypeMappings()).caf();
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -83,13 +83,13 @@ public class Given_a_best_effort_endpoint_serving_typermedia_to_a_remote_client 
 
    [PCT] public async Task building_an_exactly_once_endpoint_without_a_domain_database_fails_loud_naming_the_missing_declaration()
    {
-      await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.DeclaringNoTopology());
-      Invoking(() => host.RegisterEndpoint(new EndpointDeclarationWithoutADomainDatabase()))
+      await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithoutTopology());
+      Invoking(() => host.RegisterEndpoint(new MissingDomainDatabaseEndpointDeclaration()))
          .Must().Throw<Exception>().Which.Message.Must().Contain("The endpoint declares no domain database");
    }
 
-   ///<summary>An exactly-once declaration whose environment (<see cref="CurrentTestsBestEffortEnvironment"/>) binds no domain database — the missing declaration this specification pins.</summary>
-   class EndpointDeclarationWithoutADomainDatabase : ExactlyOnceEndpointDeclaration<EndpointDeclarationWithoutADomainDatabase>, IEndpointIdentity
+   ///<summary>An exactly-once declaration whose environment (<see cref="MatrixBestEffortEnvironment"/>) binds no domain database — the missing declaration this specification pins.</summary>
+   class MissingDomainDatabaseEndpointDeclaration : ExactlyOnceEndpointDeclaration<MissingDomainDatabaseEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "TessagingWithoutADatabase";
       public static EndpointId Id { get; } = new(Guid.Parse("E1FFA46C-AF3E-4B5C-A389-C9CB816AE50F"));

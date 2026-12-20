@@ -18,9 +18,9 @@ public class When_a_receiver_admits_a_batch_of_exactly_once_tommands() : Exactly
       var tommands = Enumerable.Range(1, 7).Select(it => new NumberedExactlyOnceTommand(it)).ToArray();
       var frames = Frames();
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-      await using(var client = await HandPlayedClientConnection.OpenToAsync(Receiver.Address!, timeout.Token))
+      await using(var client = await TestClientConnection.OpenAsync(Receiver.Address!, timeout.Token))
       {
-         await client.IntroduceAndBeAcceptedAsync(Guid.NewGuid(), 1, timeout.Token);
+         await client.IntroduceAndAwaitAcceptanceAsync(Guid.NewGuid(), 1, timeout.Token);
          await DeliverAsync(1, first: 3, last: 4, predecessor: 2, RejectedAwaitingPredecessor);
          await DeliverAsync(2, first: 1, last: 2, predecessor: 0, FramedConnectionWire.Success);
          await DeliverAsync(3, first: 1, last: 2, predecessor: 0, FramedConnectionWire.Success);
@@ -45,9 +45,9 @@ public class When_a_receiver_admits_a_batch_of_exactly_once_tommands() : Exactly
       WaitForFirstTommandAttemptCancellation = true;
       await StartHostAsync();
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-      await using(var client = await HandPlayedClientConnection.OpenToAsync(Receiver.Address!, timeout.Token))
+      await using(var client = await TestClientConnection.OpenAsync(Receiver.Address!, timeout.Token))
       {
-         await client.IntroduceAndBeAcceptedAsync(Guid.NewGuid(), 1, timeout.Token);
+         await client.IntroduceAndAwaitAcceptanceAsync(Guid.NewGuid(), 1, timeout.Token);
          var batch = Frames().Batch(1, 1, 0, [..Enumerable.Range(0, 100).Select(it => new NumberedExactlyOnceTommand(it))]);
          await client.Stream.WriteAsync(batch, timeout.Token);
          (await client.ReadOutcomeAsync(timeout.Token)).Must().Be((1UL, FramedConnectionWire.Success));

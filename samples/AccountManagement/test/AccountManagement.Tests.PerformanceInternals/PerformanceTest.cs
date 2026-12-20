@@ -26,11 +26,11 @@ public class PerformanceTest : UniversalTestBase
 
    protected override async Task InitializeAsyncInternal()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       var endpoint = _host.RegisterEndpoint(new AccountManagementDomainEndpointDeclaration());
       _host.RegisterEndpoint(new AccountManagementStatisticsEndpointDeclaration());
       await _host.StartAsync().caf();
-      _client = await CurrentTestsTypermediaClient.ConnectToAsync(endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings()).caf();
+      _client = await MatrixTypermediaClient.ConnectToAsync(endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings()).caf();
       _scenarioApi = new AccountScenarioApi(_client.Navigator);
       //Warmup
       StopwatchBX.TimeExecution(() => _scenarioApi.Register.Execute(), iterations: 10);

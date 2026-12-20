@@ -15,8 +15,8 @@ namespace Compze.Tests.Integration.SameMachine;
 
 public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry
 {
-   ///<summary>A synchronous remote call needs no thread-pool thread: it is sent, answered and finished on the calling thread. The<br/>
-   /// endpoint host process, in a process of its own, serves it on its own pool.</summary>
+   ///<summary>The calling thread sends the request and reads the response without using a thread-pool thread.<br/>
+   /// The endpoint host process serves the request on its own pool.</summary>
    ///<remarks>The first call, made while the pool is free, waits out the discovery of the endpoint host process, which is the<br/>
    /// router's background work, on the pool.</remarks>
    public abstract class after_a_first_synchronous_tuery : Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry
@@ -27,10 +27,10 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
       {
          await base.InitializeAsyncInternal();
          Navigator = _specificationEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>());
-         MakeTheFirstSynchronousCall();
+         RunInitialSynchronousTuery();
       }
 
-      void MakeTheFirstSynchronousCall() => Navigator.Get(new TueryAskedByTheSpecificationProcess());
+      void RunInitialSynchronousTuery() => Navigator.Get(new HostEndpointIdentityTuery());
 
       ///<summary>What stalled the DbPool service's synchronous reservations in CI: more synchronous calls at once than the pool has<br/>
       /// threads, each made from a pool thread, which it blocks until it returns. While a reply needed a pool thread to be read,<br/>
@@ -39,22 +39,22 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
       [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
       public class when_four_times_as_many_synchronous_tueries_as_the_thread_pool_has_threads_are_made_from_it_at_once : after_a_first_synchronous_tuery
       {
-         static readonly WaitTimeout PatienceForThemAll = WaitTimeout.Seconds(60);
+         static readonly WaitTimeout BatchTimeout = WaitTimeout.Seconds(60);
 
-         readonly ConcurrentBag<string> _answeredBy = [];
+         readonly ConcurrentBag<string> _responders = [];
          readonly ConcurrentBag<Exception> _failures = [];
          readonly IAwaitableMonitor _monitor = IAwaitableMonitor.New();
          int _tueries;
          int _finished;
-         TimeSpan _timeTakenToAnswerThemAll;
+         TimeSpan _totalResponseTime;
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            MakeTheTueriesFromThePoolAtOnce();
+            RunConcurrentTueriesOnThreadPool();
          }
 
-         void MakeTheTueriesFromThePoolAtOnce()
+         void RunConcurrentTueriesOnThreadPool()
          {
             ThreadPool.GetMinThreads(out var minimumWorkerThreads, out var minimumIoThreads);
             ThreadPool.SetMinThreads(Environment.ProcessorCount, minimumIoThreads);
@@ -63,25 +63,25 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
                _tueries = 4 * Math.Max(ThreadPool.ThreadCount, Environment.ProcessorCount);
                var stopwatch = Stopwatch.StartNew();
                for(var index = 0; index < _tueries; index++)
-                  ThreadPool.UnsafeQueueUserWorkItem(_ => MakeOneTuery(), null);
-               _monitor.TryAwait(() => _finished == _tueries, waitTimeout: PatienceForThemAll);
-               _timeTakenToAnswerThemAll = stopwatch.Elapsed;
+                  ThreadPool.UnsafeQueueUserWorkItem(_ => RunTuery(), null);
+               _monitor.TryAwait(() => _finished == _tueries, waitTimeout: BatchTimeout);
+               _totalResponseTime = stopwatch.Elapsed;
             }
             finally { ThreadPool.SetMinThreads(minimumWorkerThreads, minimumIoThreads); }
          }
 
 #pragma warning disable CA1031 // The failure is what the specification asserts on.
-         void MakeOneTuery()
+         void RunTuery()
          {
-            try { _answeredBy.Add(Navigator.Get(new TueryAskedByTheSpecificationProcess()).AnsweredBy); }
+            try { _responders.Add(Navigator.Get(new HostEndpointIdentityTuery()).AnsweredBy); }
             catch(Exception failure) { _failures.Add(failure); }
             finally { _monitor.Update(() => { _finished++; }); }
          }
 #pragma warning restore CA1031
 
          [PCT] public void none_fails() => _failures.Must().HaveCount(0);
-         [PCT] public void every_one_is_answered_there() => _answeredBy.Must().Satisfy(answers => answers.Count == _tueries && answers.All(it => it == EndpointHostProcessEndpointIdentity.Name));
-         [PCT] public void they_are_all_answered_within_ten_seconds() => _timeTakenToAnswerThemAll.Must().BeLessThan(TimeSpan.FromSeconds(10));
+         [PCT] public void every_response_comes_from_the_host_process() => _responders.Must().Satisfy(responders => responders.Count == _tueries && responders.All(it => it == EndpointHostProcessEndpointIdentity.Name));
+         [PCT] public void all_responses_arrive_within_ten_seconds() => _totalResponseTime.Must().BeLessThan(TimeSpan.FromSeconds(10));
       }
    }
 }

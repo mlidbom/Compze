@@ -28,20 +28,20 @@ public class Given_a_container_declaring_a_domain_database_and_only_the_document
 {
    const string DomainDatabase = "document-db-alone";
 
-   readonly IDependencyInjectionContainer _container = BuildTheContainer();
+   readonly IDependencyInjectionContainer _container = BuildContainer();
    readonly User _user = new() { Email = "saved.in.a.document.db.alone@nodomain.not" };
 
-   static IDependencyInjectionContainer BuildTheContainer()
+   static IDependencyInjectionContainer BuildContainer()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
-      DeclareTheDomainDatabaseAndTheDocumentDbsSqlLayer(builder.Registrar)
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
+      RegisterDomainDatabaseAndDocumentDbSqlLayer(builder.Registrar)
          .RequireCommonTestTypeMappings()
          .DocumentDb();
       return builder.Build();
    }
 
-   static IComponentRegistrar DeclareTheDomainDatabaseAndTheDocumentDbsSqlLayer(IComponentRegistrar registrar) =>
+   static IComponentRegistrar RegisterDomainDatabaseAndDocumentDbSqlLayer(IComponentRegistrar registrar) =>
       TestEnv.SqlLayer switch
       {
          SqlLayer.MsSql => registrar.MsSqlDomainDatabase(DomainDatabase).MsSqlDocumentDbSqlLayer(),

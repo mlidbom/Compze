@@ -14,18 +14,18 @@ public static class TestProcessDump
    ///<summary>The environment variable naming the folder dumps are written to.</summary>
    public const string DiagnosticsDirectoryVariable = "COMPZE_TEST_DIAGNOSTICS_DIRECTORY";
 
-   ///<summary>Writes a dump of this process, heap included, and returns the dump file. The start of <paramref name="whatHappened"/><br/>
-   /// names the file, so a folder of dumps tells which failure each belongs to — only the start, since createdump refuses<br/>
+   ///<summary>Writes a dump of this process, heap included, and returns the dump file. The start of <paramref name="reason"/><br/>
+   /// names the file, so a folder of dumps indicates which failure each belongs to — only the start, since createdump rejects<br/>
    /// a path longer than Windows' 260 characters.</summary>
-   public static FileInfo Write(string whatHappened) => WriteOfTheProcess(Environment.ProcessId, whatHappened);
+   public static FileInfo Write(string reason) => WriteProcessDump(Environment.ProcessId, reason);
 
    ///<summary>Like <see cref="Write"/>, of another .NET process of this user's, such as a child process of the test's that doesn't exit<br/>
    /// when it should: what its threads were doing then.</summary>
-   public static FileInfo WriteOfTheProcess(int processId, string whatHappened)
+   public static FileInfo WriteProcessDump(int processId, string reason)
    {
       var directory = Directory.CreateDirectory(Environment.GetEnvironmentVariable(DiagnosticsDirectoryVariable)
                                              ?? Path.Combine(Path.GetTempPath(), "Compze", "Tests", "Diagnostics"));
-      var dumpFile = new FileInfo(Path.Combine(directory.FullName, $"{FileNameSafe(whatHappened)}.pid{processId}.{DateTime.UtcNow:yyyyMMddTHHmmssfff}.dmp"));
+      var dumpFile = new FileInfo(Path.Combine(directory.FullName, $"{SanitizeFileName(reason)}.pid{processId}.{DateTime.UtcNow:yyyyMMddTHHmmssfff}.dmp"));
       new DiagnosticsClient(processId).WriteDump(DumpType.WithHeap, dumpFile.FullName);
       return dumpFile;
    }
@@ -34,7 +34,7 @@ public static class TestProcessDump
    /// <paramref name="dump"/>, a dump of this process that <see cref="Write"/> wrote: one method a line, innermost first, without the<br/>
    /// runtime's own frames. What the thread was waiting in when the dump was taken, read without a debugger, so that a failure's<br/>
    /// message can say it.</summary>
-   public static string ManagedStackOfTheThreadIn(FileInfo dump, int managedThreadId)
+   public static string GetManagedThreadStack(FileInfo dump, int managedThreadId)
    {
       using var dataTarget = DataTarget.LoadDump(dump.FullName);
       using var runtime = dataTarget.ClrVersions.Single().CreateRuntime();
@@ -43,5 +43,5 @@ public static class TestProcessDump
       return string.Join(Environment.NewLine, thread.EnumerateStackTrace().Select(frame => frame.Method?.Signature).OfType<string>());
    }
 
-   static string FileNameSafe(string text) => new([..text.Take(40).Select(character => char.IsLetterOrDigit(character) ? character : '_')]);
+   static string SanitizeFileName(string text) => new([..text.Take(40).Select(character => char.IsLetterOrDigit(character) ? character : '_')]);
 }

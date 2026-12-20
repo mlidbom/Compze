@@ -469,7 +469,7 @@ is FIXED (2026-07-13): `GetUndeliveredTessagesForEndpoint` orders by the outbox 
     routes each tevent to the instance whose `ISharedTentityTevent<TTentityId>.EntityId` it carries.
     Nothing stamps ids: a shared tentity's tevents state their `EntityId` explicitly at creation and
     `SharedTentity.Publish` asserts the tevent carries the publishing tentity's `Id` — no
-    `IGetSetTaggregateEntityTeventEntityId` analog needed.
+    `ITeventEntityIdGetterSetter` analog needed.
   - Single-inheritance mechanics: the adopting wrapper implementation derives from the owner's tevent
     implementation base and implements `IPublisherIdentifyingTevent<T>` directly — a two-line class per
     slot. The close-the-wrapper-over-the-runtime-type mechanism has one home:

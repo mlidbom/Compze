@@ -30,12 +30,12 @@ DbPool's 128 synchronous units of work on 4 processors do, the reply arrives in 
 | Waiting for a route | `TessagingRouter`'s asynchronous condition wait | the same condition, as a blocking wait on the router's monitor (`IAwaitableMonitor.TryAwait`), for a synchronous caller |
 | `ClientConnection` | `Task.Run`: asynchronous open, then an asynchronous reader loop and writer loop, each resuming on the pool | a reader thread and a writer thread of its own, with blocking calls only, from the connect to the close |
 | A reply reaching its caller | the reader completes a `TaskCompletionSource`, whose continuation runs on the pool | the reader records the reply under the connection's monitor: a synchronous caller wakes from its monitor wait; an asynchronous caller's task completes, as now |
-| A call's deadline, a connect's patience | `System.Threading.Timer`, `CancelAfter` and `CancelAsync`, all on the pool | `PoolFreeTimer`, a thread of Tessaging's own that runs callbacks when their time comes, such as cancelling a token synchronously |
+| A call's deadline, a connection timeout | `System.Threading.Timer`, `CancelAfter` and `CancelAsync`, all on the pool | `Transport.DedicatedThreadTimer`, a thread of Tessaging's own that runs callbacks when their time comes, such as cancelling a token synchronously |
 | Server side, `ServerConnection` | asynchronous | unchanged |
 | Delivery streams | their own named threads, sending through `IEndpointTransportClient.SendAsync` | unchanged; their requests ride the connection's new threads |
 
 Cost: two threads for each open client connection, which is one for each peer address a process calls over named pipes
-or TCP, and one `PoolFreeTimer` thread per process. They block in reads and waits, and use no processor while they do.
+or TCP, and one `Transport.DedicatedThreadTimer` thread per process. They block in reads and waits, and use no processor while they do.
 The endpoint's side costs no thread: only a synchronous caller needs a path without the pool, and a caller is always on
 the client side. A hub serving hundreds of clients, such as Cloyt's UI and every CLI invocation, keeps serving them
 asynchronously; each of those clients pays two threads in its own process for its connection to the hub. Keeping the
@@ -49,14 +49,14 @@ the result and classifying a failure, is factored out, so that the two members d
 
 | Layer | Asynchronous, unchanged | Synchronous, new |
 |---|---|---|
-| `RemotableTypermediaNavigator` | `PostAsync`, `GetAsync` | `Post`, `Get`: their own `Navigate`, with `NavigateAsync`'s validation, and one classification of how a call ended that both share (`RemoteCallLifetime.EndedWith`, `CallerAbandoned`) |
+| `RemotableTypermediaNavigator` | `PostAsync`, `GetAsync` | `Post`, `Get`: their own `Navigate`, with `NavigateAsync`'s validation, and one classification of how a call ended that both share (`RemoteCallLifetime.IsCallCancellation`, `RemoteCallLifetime.CreateCallerException`) |
 | `NavigationSpecification`, `NavigationSpecification<TResult>` | `NavigateOnAsync` steps | a synchronous `Navigate` in each step, calling the navigator's `Get` and `Post` |
 | `ITypermediaRouting`: `TypermediaRouting`, `TypermediaClientRouter` | `PostAsync`, `GetAsync` | `Post`, `Get` |
-| `IHandlerAvailability` | `AwaitAddressOfTypermediaHandlerForAsync` | `AddressOfTypermediaHandlerFor`, a blocking wait within the same patience |
-| `ITessagingRouter` | `TryAwaitConnectionsOrPeerMemorySatisfyingAsync` | `TryAwaitConnectionsOrPeerMemorySatisfying`, `IAwaitableMonitor.TryAwait` on the same monitor |
+| `IHandlerAvailability` | `IHandlerAvailability.AwaitTypermediaHandlerAddressAsync` | `IHandlerAvailability.AwaitTypermediaHandlerAddress`, a blocking wait with the same timeout |
+| `ITessagingRouter` | `ITessagingRouter.TryAwaitRoutingConditionAsync` | `ITessagingRouter.TryAwaitRoutingCondition`, `IAwaitableMonitor.TryAwait` on the same monitor |
 | `ITypermediaTransport` | `PostAsync`, `GetAsync` | `Post`, `Get` |
 | `IEndpointTransportClient` | `SendAsync` | `Send`: `FramedConnectionEndpointTransportClient` and `HttpEndpointTransportClient` |
-| `ClientConnection` | `ExchangeAsync` | `ExchangeOnThisThread` |
+| `ClientConnection` | `ExchangeAsync` | `ExchangeSynchronously` |
 
 A pure client's connect got the same, on 2026-12-04 (topic `2170db22a9a5477bb7c9b4ceeb41ee65`), so that synchronous code that
 must connect before it navigates, such as the DbPool service's client inside a synchronous reservation, needs no pool thread
@@ -67,11 +67,11 @@ either:
 | `TypermediaClient`, `ITypermediaClientRouter` | `ConnectAsync` | `Connect` |
 | `IEndpointInformationQueryTransport` | `GetAsync` | `Get`, sending the advertisement query through `IEndpointTransportClient.Send` |
 
-`RemoteCallLifetime` stays one class for both kinds of caller, and comes in two kinds of its own. `OfACall`, a call a
-caller makes: `PoolFreeTimer` ends it at its deadline, and ending it cancels its token synchronously, on the thread that
+`RemoteCallLifetime` stays one class for both kinds of caller, and comes in two kinds of its own. `RemoteCallLifetime.CreateForCaller`, a call a
+caller makes: `Transport.DedicatedThreadTimer` ends it at its deadline, and ending it cancels its token synchronously, on the thread that
 ends it: the timer's, the caller's own cancel, or the endpoint's stop. Only Tessaging's own code registers on that token,
 so nothing of a consumer's runs on those threads, and `caf()` keeps every asynchronous continuation on the pool.
-`OfAnExecution`, on the server side, whose token handlers see: `PoolFreeTimer` keeps its deadline too, and ending it
+`RemoteCallLifetime.CreateForExecution`, on the server side, whose token handlers see: `Transport.DedicatedThreadTimer` enforces its deadline too, and ending it
 cancels its token on the pool, as before.
 
 ## One connection, both kinds of caller
@@ -184,7 +184,7 @@ proves the socket claims there.
 
 ## How the specifications prove it
 
-- **`EveryThreadPoolThreadHeld`, in Compze.Tests.Infrastructure,** holds every worker thread: it lowers the pool's
+- **`Threading.EveryThreadPoolThreadHeld`, in Compze.Tests.Infrastructure,** holds every worker thread: it lowers the pool's
   maximum to the threads it has, blocks each, runs the call under test on a thread of its own, and restores the pool.
   Nothing can then run on the pool, not even a thread the pool adds, so a call that finishes needs no pool thread at all.
   A call that doesn't finish in time fails with the pool's state, and with whether it finished once the pool was
@@ -227,11 +227,11 @@ author, who chose the first (2026-12-03):
 
 Each built with 0 warnings and passed, and each is a commit of its own:
 
-1. `EveryThreadPoolThreadHeld`, and the endpoint host process speaking the test's transport.
-2. `PoolFreeTimer`, with `RemoteCallLifetime` on it.
+1. `Threading.EveryThreadPoolThreadHeld`, and the endpoint host process speaking the test's transport.
+2. `Transport.DedicatedThreadTimer`, with `RemoteCallLifetime` on it.
 3. `ClientConnection` on its two threads with blocking I/O, one queue for both kinds of caller, the transports' blocking
    open, and `OverlappedPipeStream`: the existing suite green, asynchronous callers unchanged.
-4. The synchronous path from the navigator to `ClientConnection.ExchangeOnThisThread`, with its specifications, red
+4. The synchronous path from the navigator to `ClientConnection.ExchangeSynchronously`, with its specifications, red
    before and green after on named pipes and TCP.
 5. HTTP, as decided.
 6. The CI-symptom specification, the harness reading the host's console on threads of its own, documents and changelog.

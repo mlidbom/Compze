@@ -17,7 +17,7 @@ static class ReloadTypeMappings
          .Map<ReloadTevent.Resumed>("54cfc5d5-2bcc-4466-bd42-9dcaa93e38ae")
          .Map<ReloadTevent.Stopped>("b06b0ec6-24bc-4c39-a7a6-76e3a30ef82b")
          .Map<ReloadTevent.Completed>("f0da6715-b6bd-4e7a-bb68-e2bbc23de3c2")
-         .Map<StartForReload>("a6c4f91a-fb99-47a6-9e60-2da7cecc0af5")
+         .Map<StartReloadTommand>("a6c4f91a-fb99-47a6-9e60-2da7cecc0af5")
          .Map<IReloadStartTevent>("f8cdd619-7e3b-41e1-9af9-bc42360ddab6")
          .Map<IReloadStartTevent.Confirmed>("a8c3f93f-7d15-46fe-be58-b98811bbbc88")
          .Map<IReloadStartTevent.Unconfirmed>("8ac3fe8d-b235-439e-b5c0-ac0d15db98ba")

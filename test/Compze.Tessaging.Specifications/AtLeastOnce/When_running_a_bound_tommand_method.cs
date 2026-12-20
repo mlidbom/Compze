@@ -29,7 +29,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
    readonly FakeTimeProvider _clock = new(new DateTime(2045, 1, 1, 0, 0, 0, DateTimeKind.Utc));
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
-      ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
+      ._mutate(it => it.Registrar.RegisterSingleConnectionMatrixDbPool()).Build();
    readonly IThreadGate _bodyGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
    readonly TaskCompletionSource _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _failed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -46,7 +46,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
 
    protected override async Task InitializeAsyncInternal()
    {
-      _host = CurrentTestsEndpointHost.Create(_root);
+      _host = MatrixEndpointHost.Create(_root);
       _worker = _host.RegisterEndpoint(new Worker(this));
       await _host.StartAsync();
       _sender = _worker.ServiceLocator.Resolve<IIndependentTommandSender>();

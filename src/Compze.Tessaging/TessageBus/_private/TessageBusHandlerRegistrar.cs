@@ -24,7 +24,7 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
 
    IExactlyOnceTommandHandlerRegistrar RegisterExactlyOnceTommandHandler<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTommand : IExactlyOnceTommand
    {
-      AssertUsedOnlyInsideItsCallback();
+      AssertCallbackActive();
       _registrations.AddVoidTommandHandler(handler, order, transactionTimeout);
       return this;
    }
@@ -37,7 +37,7 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
 
    IExactlyOnceTeventHandlerRegistrar RegisterExactlyOnceTeventHandler<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTevent : ITevent
    {
-      AssertUsedOnlyInsideItsCallback();
+      AssertCallbackActive();
       AssertExactlyOnceSubscription<TTevent>();
       _registrations.AddTeventHandler(handler, order, transactionTimeout);
       return this;
@@ -51,7 +51,7 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
 
    IBestEffortTeventHandlerRegistrar RegisterBestEffortTeventHandler<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTevent : ITevent
    {
-      AssertUsedOnlyInsideItsCallback();
+      AssertCallbackActive();
       AssertBestEffortSubscription<TTevent>();
       _registrations.AddTeventHandler(handler, order, transactionTimeout);
       return this;
@@ -66,5 +66,5 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
                    $"A subscription to {typeof(TTevent).FullName} demands exactly-once delivery, so it belongs in {nameof(ExactlyOnceTevents)} or RegisterExactlyOnceTeventHandlers.");
 
    static bool IsExactlyOnceSubscription<TTevent>() where TTevent : ITevent =>
-      PublisherTevent.WrapperTypeMatchingAllWrappingsOf(typeof(TTevent)).Is<IPublisherTevent<IExactlyOnceTevent>>();
+      PublisherTevent.GetWrapperInterfaceType(typeof(TTevent)).Is<IPublisherTevent<IExactlyOnceTevent>>();
 }

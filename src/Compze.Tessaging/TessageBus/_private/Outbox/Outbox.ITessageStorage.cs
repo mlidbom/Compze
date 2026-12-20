@@ -11,15 +11,15 @@ partial class Outbox
    public interface ITessageStorage
    {
       ///<summary>The tessage as the outbox saves it and the wire carries it: serialized as it is now, when it is published or sent.</summary>
-      TransportTessage.OutGoing CreateWireRepresentation(ITessage tessage, TessageId deduplicationId);
+      TransportTessage.Outgoing CreateWireRepresentation(ITessage tessage, TessageId deduplicationId);
 
       ///<summary>Persists <paramref name="tessage"/> with one dispatching row per receiver, in the ambient transaction, on the calling<br/>
       /// thread, with no sequence number: <see cref="NumberCommittedTessagesAsync"/> gives the rows theirs once they are committed — see<br/>
       /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.SaveTessage"/>.</summary>
-      void SaveTessage(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds);
+      void SaveTessage(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds);
 
       ///<summary>The asynchronous form of <see cref="SaveTessage"/>, for the writes an asynchronous unit of work makes just before it commits.</summary>
-      Task SaveTessageAsync(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds);
+      Task SaveTessageAsync(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds);
 
       ///<summary>The delivery attempt's declared predecessor — see<br/>
       /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeliveryStreamPredecessorSequenceNumberAsync"/>.</summary>
@@ -52,7 +52,7 @@ partial class Outbox
       /// Returns each numbered tessage in wire format with its receiver.</summary>
       ///<remarks>Numbering rounds run serially across processes. Each transaction reads its upper bound first, so a unit of<br/>
       /// work that committed before another wrote its rows precedes it in every receiver's stream.</remarks>
-      Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.OutGoing Tessage)>> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken);
+      Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.Outgoing Tessage)>> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken);
 
       Task StartAsync();
    }

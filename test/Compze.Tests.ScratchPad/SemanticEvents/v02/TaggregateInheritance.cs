@@ -59,7 +59,7 @@ interface IMovedTevent : IAddressUpdatedTevent {}
 interface IUserAddressTevent<out TAddressTeventInterface> : ITevent<TAddressTeventInterface>, IUserTevent {}
 interface IManagerAddressTevent<out TAddressTeventInterface> : IUserAddressTevent<TAddressTeventInterface> {}
 
-public class ReUsableTaggregateComponentsInInheritableTaggregates
+public class ReusableComponentsInTaggregateHierarchies
 {
    static void DemonstrateSemanticRelationships()
    {

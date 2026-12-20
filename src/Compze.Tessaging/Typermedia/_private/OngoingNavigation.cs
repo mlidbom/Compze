@@ -20,7 +20,7 @@ sealed class OngoingNavigation : IOngoingNavigation
    {
       _navigator = navigator;
       _cancellationToken = cancellationToken;
-      _budget = RemoteCallBudget.Starting(deadline, navigator.Clock);
+      _budget = RemoteCallBudget.FromDeadline(deadline, navigator.Clock);
    }
 
    public TResult Get<TResult>(IRemotableTuery<TResult> tuery) where TResult : class => _navigator.Get(tuery, _cancellationToken, _budget.Deadline);
@@ -31,5 +31,5 @@ sealed class OngoingNavigation : IOngoingNavigation
    public Task<TResult> PostAsync<TResult>(IRemotableTypermediaTommand<TResult> tommand) where TResult : class => _navigator.PostAsync(tommand, _cancellationToken, _budget.Deadline);
    public Task PostAsync(IRemotableTypermediaTommand tommand) => _navigator.PostAsync(tommand, _cancellationToken, _budget.Deadline);
 
-   public void ThrowIfTheNextStepCannotStart() => _budget.ThrowIfCannotStart(_cancellationToken);
+   public void ThrowIfStepCannotStart() => _budget.ThrowIfCannotStart(_cancellationToken);
 }

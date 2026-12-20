@@ -13,25 +13,25 @@ public class EmailAttributeTests : UniversalTestBase
    [XF]
    public void IsNotValidIfEmailIsNull()
    {
-      TommandValidator.ValidationFailures(new ATommand {Email = null})
+      TommandValidator.ValidationFailures(new EmailValidationTommand {Email = null})
                       .Must().NotBeEmpty();
    }
 
    [XF]
    public void IsValidIfEmailIsEmpty()
    {
-      TommandValidator.ValidationFailures(new ATommand {Email = ""})
+      TommandValidator.ValidationFailures(new EmailValidationTommand {Email = ""})
                       .Must().BeEmpty();
    }
 
    [XF]
    public void IsNotValidIfEmailIsInvalid()
    {
-      TommandValidator.ValidationFailures(new ATommand {Email = "InvalidEmail"})
+      TommandValidator.ValidationFailures(new EmailValidationTommand {Email = "InvalidEmail"})
                       .Must().NotBeEmpty();
    }
 
-   class ATommand
+   class EmailValidationTommand
    {
       [Email]
       public string? Email { [UsedImplicitly] get; set; }

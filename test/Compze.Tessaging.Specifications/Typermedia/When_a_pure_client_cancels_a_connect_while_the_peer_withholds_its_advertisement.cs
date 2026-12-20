@@ -18,30 +18,30 @@ namespace Compze.Tessaging.Specifications.Typermedia;
 /// withholds its advertisement, as an endpoint that hangs does.</summary>
 public abstract class When_a_pure_client_cancels_a_connect_while_the_peer_withholds_its_advertisement : UniversalTestBase
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+   static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(15);
 
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    private protected BestEffortEndpoint Endpoint { get; }
-   private protected TypermediaClient Client { get; } = CurrentTestsTypermediaClient.Build(registrar => registrar.RequireTessagingSpecificationTypeMappings());
+   private protected TypermediaClient Client { get; } = MatrixTypermediaClient.Build(registrar => registrar.RequireTessagingSpecificationTypeMappings());
    private protected Task CancelledConnect { get; private set; } = Task.CompletedTask;
 
    protected When_a_pure_client_cancels_a_connect_while_the_peer_withholds_its_advertisement() => Endpoint = _host.RegisterEndpoint(new GreetingEndpoint());
 
    ///<summary>Starts the client's connect to <paramref name="peer"/>, which <paramref name="cancellation"/> cancels: a task that ends as<br/>
    /// the connect does.</summary>
-   private protected abstract Task StartTheConnect(EndpointAddress peer, CancellationToken cancellation);
+   private protected abstract Task StartConnection(EndpointAddress peer, CancellationToken cancellation);
 
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      using var patience = new CancellationTokenSource(Patience);
-      await using var peer = PeerWithholdingItsAnswer.ListeningOnTheCurrentTestsTransport();
+      using var timeout = new CancellationTokenSource(ConnectTimeout);
+      await using var peer = NonRespondingPeer.StartListeningOnMatrixTransport();
       using var cancellation = new CancellationTokenSource();
-      CancelledConnect = StartTheConnect(peer.Address, cancellation.Token);
-      await peer.AwaitARequestAsync(patience.Token);
+      CancelledConnect = StartConnection(peer.Address, cancellation.Token);
+      await peer.AwaitRequestAsync(timeout.Token);
       await cancellation.CancelAsync();
       //The specifications assert on the connect's status, which shows a connect still waiting as well as one that ended.
-      try { await CancelledConnect.WaitAsync(patience.Token); }
+      try { await CancelledConnect.WaitAsync(timeout.Token); }
       catch(OperationCanceledException) {}
    }
 
@@ -53,7 +53,7 @@ public abstract class When_a_pure_client_cancels_a_connect_while_the_peer_withho
 
    public class through_ConnectAsync : When_a_pure_client_cancels_a_connect_while_the_peer_withholds_its_advertisement
    {
-      private protected override Task StartTheConnect(EndpointAddress peer, CancellationToken cancellation) => Client.ConnectAsync(peer, cancellation);
+      private protected override Task StartConnection(EndpointAddress peer, CancellationToken cancellation) => Client.ConnectAsync(peer, cancellation);
 
       [PCT] public void the_connect_ends_cancelled_while_the_peer_still_withholds_its_advertisement() => CancelledConnect.Status.Must().Be(TaskStatus.Canceled);
 
@@ -67,7 +67,7 @@ public abstract class When_a_pure_client_cancels_a_connect_while_the_peer_withho
    public class through_the_synchronous_Connect : When_a_pure_client_cancels_a_connect_while_the_peer_withholds_its_advertisement
    {
       ///<summary>The synchronous connect waits on a thread of its own, so that the specification can cancel it meanwhile.</summary>
-      private protected override Task StartTheConnect(EndpointAddress peer, CancellationToken cancellation) =>
+      private protected override Task StartConnection(EndpointAddress peer, CancellationToken cancellation) =>
          Task.Factory.StartNew(() => Client.Connect(peer, cancellation), cancellation, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
       [PCT] public void the_connect_ends_cancelled_while_the_peer_still_withholds_its_advertisement() => CancelledConnect.Status.Must().Be(TaskStatus.Canceled);

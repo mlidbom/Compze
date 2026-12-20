@@ -49,7 +49,7 @@ public class Parallelism_policies : EndpointHostTestBase
       await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommand());
       await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommand());
 
-      await MyExactlyOnceTommandHandlerThreadGate.AwaitQueueLengthEqualToAsync(1);
-      (await MyExactlyOnceTommandHandlerThreadGate.TryAwaitQueueLengthEqualToAsync(2, timeout: WaitTimeout.Milliseconds(100))).Must().Be(false);
+      await BackendExactlyOnceTommandHandlerThreadGate.AwaitQueueLengthEqualToAsync(1);
+      (await BackendExactlyOnceTommandHandlerThreadGate.TryAwaitQueueLengthEqualToAsync(2, timeout: WaitTimeout.Milliseconds(100))).Must().Be(false);
    }
 }

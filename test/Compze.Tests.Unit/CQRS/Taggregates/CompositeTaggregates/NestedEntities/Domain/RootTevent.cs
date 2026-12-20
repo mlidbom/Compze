@@ -32,10 +32,10 @@ abstract class RootTevent : TaggregateTevent, IRootTevent
       {
          public EntityId EntityId { get; private set; } = null!;
 
-         [UsedImplicitly] public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Entity, IRootTevent.Component.Entity>
+         [UsedImplicitly] public class IdGetterSetter : ITeventEntityIdGetterSetter<Entity, IRootTevent.Component.Entity>
          {
             public void SetEntityId(Entity tevent, EntityId id) => tevent.EntityId = id;
-            public EntityId GetId(IRootTevent.Component.Entity tevent) => tevent.EntityId;
+            public EntityId GetEntityId(IRootTevent.Component.Entity tevent) => tevent.EntityId;
          }
 
          public class Created : Entity, IRootTevent.Component.Entity.Created
@@ -63,11 +63,11 @@ abstract class RootTevent : TaggregateTevent, IRootTevent
       public EntityId EntityId { get; private set; } = null!;
 
 #pragma warning disable CA1812 // Used via reflection in taggregate infrastructure
-      [UsedImplicitly] public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Entity, IRootTevent.Entity>
+      [UsedImplicitly] public class IdGetterSetter : ITeventEntityIdGetterSetter<Entity, IRootTevent.Entity>
 #pragma warning restore CA1812
       {
          public void SetEntityId(Entity tevent, EntityId id) => tevent.EntityId = id;
-         public EntityId GetId(IRootTevent.Entity tevent) => tevent.EntityId;
+         public EntityId GetEntityId(IRootTevent.Entity tevent) => tevent.EntityId;
       }
 
       public class Created : Entity, IRootTevent.Entity.Created
@@ -93,11 +93,11 @@ abstract class RootTevent : TaggregateTevent, IRootTevent
          public EntityId NestedEntityId { get; private set; } = null!;
 
 #pragma warning disable CA1812 // Used via reflection in taggregate infrastructure
-         [UsedImplicitly] public new class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<NestedEntity, IRootTevent.Entity.NestedEntity>
+         [UsedImplicitly] public new class IdGetterSetter : ITeventEntityIdGetterSetter<NestedEntity, IRootTevent.Entity.NestedEntity>
 #pragma warning restore CA1812
          {
             public void SetEntityId(NestedEntity tevent, EntityId id) => tevent.NestedEntityId = id;
-            public EntityId GetId(IRootTevent.Entity.NestedEntity tevent) => tevent.NestedEntityId;
+            public EntityId GetEntityId(IRootTevent.Entity.NestedEntity tevent) => tevent.NestedEntityId;
          }
 
          public class Created : NestedEntity, IRootTevent.Entity.NestedEntity.Created

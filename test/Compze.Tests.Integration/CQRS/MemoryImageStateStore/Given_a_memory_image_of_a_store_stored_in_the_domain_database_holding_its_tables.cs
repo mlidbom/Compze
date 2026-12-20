@@ -54,7 +54,7 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_the_domain_datab
       _composition = BuildComposition(storageLockTimeout);
       FirstImage = _composition.CloneAndBuild();
       if(captureFirstLockConnection)
-         _firstLockConnection = ConnectionOfADatabaseCommand.During(AddVocab, command =>
+         _firstLockConnection = DatabaseCommandConnectionCapture.Capture(AddVocab, command =>
             command.Parameters.Contains("LockName") && Equals(command.Parameters["LockName"].Value, "Compze.Teventive.MemoryImageStateStore"));
       else AddVocab();
       SecondImage = _composition.CloneAndBuild();
@@ -81,7 +81,7 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_the_domain_datab
    ///<summary>Disposes the first memory image, as its process does as it ends, which releases the tables.</summary>
    protected async Task DisposeFirstImageAsync()
    {
-      await FirstImage.StopTheEngineAndDisposeAsync();
+      await FirstImage.StopEngineAndDisposeAsync();
       _isFirstImageDisposed = true;
    }
 
@@ -97,12 +97,12 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_the_domain_datab
    protected static string ExpectedLockHolderDescription => $"held for the memory image state store with its storage in the domain database's tables, by process {Environment.ProcessId} (";
 
    ///<summary>The domain database the tables are in, and its server, as a connection to it names them.</summary>
-   protected string DatabaseDescription => _composition.RootResolver.Resolve<IDbPool>().DatabaseFor(DomainDatabase).NameOnItsServer();
+   protected string DatabaseDescription => _composition.RootResolver.Resolve<IDbPool>().DatabaseFor(DomainDatabase).GetDatabaseDescription();
 
    protected override async Task DisposeAsyncInternal()
    {
-      await SecondImage.StopTheEngineAndDisposeAsync();
-      if(!_isFirstImageDisposed) await FirstImage.StopTheEngineAndDisposeAsync();
+      await SecondImage.StopEngineAndDisposeAsync();
+      if(!_isFirstImageDisposed) await FirstImage.StopEngineAndDisposeAsync();
       await _composition.DisposeAsync();
    }
 
@@ -127,7 +127,7 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_the_domain_datab
    public class when_the_database_session_holding_the_tables_ends() : Given_a_memory_image_of_a_store_stored_in_the_domain_database_holding_its_tables(WaitTimeout.Seconds(10), captureFirstLockConnection: true)
    {
       void EndLockSession() =>
-         ServerDatabaseSessions.EndTheSessionOf(_composition.RootResolver.Resolve<IDbPool>().DatabaseFor(DomainDatabase), _firstLockConnection!);
+         ServerDatabaseSessions.EndSession(_composition.RootResolver.Resolve<IDbPool>().DatabaseFor(DomainDatabase), _firstLockConnection!);
 
       protected override async Task DisposeAsyncInternal()
       {
@@ -181,8 +181,8 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_the_domain_datab
            .Must().Throw<TransactionAbortedException>().Which.ToString().Must().Contain("lost its lock");
          Invoking(() => FirstImage.RootResolver.Resolve<IMemoryImageStateStore>().WriteAllToStorage())
            .Must().Throw<Exception>().Which.ToString().Must().Contain("lost its lock");
-         await SecondImage.StopTheEngineAndDisposeAsync();
-         await _composition.CloneAndBuild().UseThenStopTheEngineAndDisposeAsync(fresh =>
+         await SecondImage.StopEngineAndDisposeAsync();
+         await _composition.CloneAndBuild().UseThenStopEngineAndDisposeAsync(fresh =>
          {
             GetReader(fresh).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
             GetReader(fresh).TryGet<StoredVocab>(otherId, out _).Must().BeFalse();
@@ -319,7 +319,7 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_the_domain_datab
          var secondImageFirstUse = Task.RunOnDedicatedThreadAsync(() => _secondImageQuestion = GetReader(SecondImage).Get<StoredVocab>(VocabId).Question);
          await Task.Delay(TimeSpan.FromMilliseconds(300)); //The second has begun waiting by then, far more often than not; if not, it takes the free tables later.
          await DisposeFirstImageAsync();
-         await secondImageFirstUse.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the second memory image's first use, waiting for the first to release the tables");
+         await secondImageFirstUse.WaitWithTimeoutDumpAsync(TimeSpan.FromSeconds(10), "the second memory image's first use, waiting for the first to release the tables");
       }
 
       [PCT] public void the_second_loads_the_vocab_the_first_added() => _secondImageQuestion.Must().Be("taberu");

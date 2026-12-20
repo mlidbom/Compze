@@ -63,7 +63,7 @@ partial class Outbox : IOutbox
    public void PublishTransactionally(IPublisherTevent<IExactlyOnceTevent> wrappedTevent)
    {
       var batch = GetPublicationBatch(wrappedTevent);
-      batch.Add(new PendingWrite(_storage.CreateWireRepresentation(wrappedTevent, wrappedTevent.Tevent.Id), _peerRegistry.SubscriberIdsFor(wrappedTevent)));
+      batch.Add(new PendingWrite(_storage.CreateWireRepresentation(wrappedTevent, wrappedTevent.Tevent.Id), _peerRegistry.GetSubscriberIds(wrappedTevent)));
    }
 
    public Task PublishTransactionallyAsync(IPublisherTevent<IExactlyOnceTevent> wrappedTevent, CancellationToken cancellationToken)
@@ -82,7 +82,7 @@ partial class Outbox : IOutbox
    public void SendTransactionally(IAtLeastOnceTommand tommand, CancellationToken cancellationToken)
    {
       var batch = GetSendBatch(tommand);
-      var receiverId = _handlerAvailability.AwaitBindableReceiverOf(tommand.GetType(), cancellationToken);
+      var receiverId = _handlerAvailability.AwaitBindableReceiver(tommand.GetType(), cancellationToken);
       cancellationToken.ThrowIfCancellationRequested();
       batch.Add(new PendingWrite(_storage.CreateWireRepresentation(tommand, tommand.Id), [receiverId]));
    }
@@ -91,7 +91,7 @@ partial class Outbox : IOutbox
    {
       //Capture the caller's batch before the first await. The ambient transaction can change in a continuation.
       var batch = GetSendBatch(tommand);
-      var receiverId = await _handlerAvailability.AwaitBindableReceiverOfAsync(tommand.GetType(), cancellationToken).caf();
+      var receiverId = await _handlerAvailability.AwaitBindableReceiverAsync(tommand.GetType(), cancellationToken).caf();
       cancellationToken.ThrowIfCancellationRequested();
       batch.Add(new PendingWrite(_storage.CreateWireRepresentation(tommand, tommand.Id), [receiverId]));
    }

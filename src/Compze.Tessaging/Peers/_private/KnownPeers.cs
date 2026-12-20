@@ -6,14 +6,13 @@ namespace Compze.Tessaging.Peers._private;
 
 static class KnownPeersRegistrar
 {
-   ///<summary>Registers the endpoint's one <see cref="IKnownPeers"/> — the public read-only view of the peer memory every<br/>
-   /// transport-speaking endpoint keeps.</summary>
+   ///<summary>Registers the endpoint's read-only view of its known peers.</summary>
    public static IComponentRegistrar KnownPeers(this IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<IKnownPeers>()
                                      .CreatedBy((IPeerRegistry peerRegistry) => new KnownPeers(peerRegistry)));
 }
 
-///<summary>The <see cref="IKnownPeers"/>: the <see cref="IPeerRegistry"/>'s remembered peers, exposed read-only.</summary>
+///<summary>Exposes <see cref="IPeerRegistry.Peers"/> through <see cref="IKnownPeers"/>.</summary>
 class KnownPeers : IKnownPeers
 {
    readonly IPeerRegistry _peerRegistry;

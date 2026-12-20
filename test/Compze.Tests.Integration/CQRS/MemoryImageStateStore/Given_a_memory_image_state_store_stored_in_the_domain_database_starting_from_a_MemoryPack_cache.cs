@@ -29,7 +29,7 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_star
 
    ///<summary>The memory images on a database whose schema is set up as <paramref name="schemas"/> says.</summary>
    protected Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache(TestDatabaseSchemas schemas)
-      : this(schemas, TestProcessDirectory.NotYetCreatedDirectoryIn("compze-memory-image-rows-cache")) {}
+      : this(schemas, TestProcessDirectory.GetUnusedSubdirectoryPath("compze-memory-image-rows-cache")) {}
 
    Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache(TestDatabaseSchemas schemas, DirectoryInfo cacheFolder)
       : base(schemas, store => store.Taggregate(dependencies => new CachedVocab(dependencies))
@@ -68,7 +68,7 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_star
    /// column of its first row, if any.</summary>
    protected object? ExecuteScalar(string sql, params (string Name, object Value)[] parameters)
    {
-      using var session = ReservedDatabase.OpenASessionOfItsOwn();
+      using var session = ReservedDatabase.OpenIndependentSession();
       using var command = session.CreateCommand();
       command.CommandText = sql;
       foreach(var (name, value) in parameters)

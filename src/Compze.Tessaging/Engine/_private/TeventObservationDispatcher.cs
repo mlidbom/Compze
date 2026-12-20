@@ -14,24 +14,14 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Engine._private;
 
-///<summary>The engine's tevent observation dispatch — its only background machinery: observers observe committed facts only,<br/>
-/// off-thread, each in the order the tevents were committed. A local publisher's unit of work takes its place in each matching<br/>
-/// observer's queue as it prepares to commit, and in that of each dynamic observer created while its commit is under way, and its<br/>
-/// observations are dispatched once it has committed (<see cref="QueueAtTheCommitOf"/>);<br/>
-/// an endpoint's arrival paths queue an already-committed fact as it arrives (<see cref="QueueForObservers"/>). Each observer's<br/>
-/// queue dispatches in its own time: an observer's failure never fails the publisher, and an observer's latency never blocks<br/>
-/// it, while an observing read model still sees the tevents in order.</summary>
-///<remarks>Each observer invocation runs in a fresh scope with no transaction: the dispatch pump is started with<br/>
-/// <see cref="ExecutionContext"/> flow suppressed, so no caller's ambient transaction — least of all the just-committed one<br/>
-/// whose completion callback queues a local publish — can leak into an observer. A throwing observer is reported through the<br/>
-/// <see cref="IBackgroundExceptionReporter"/>, never retried, and never stops its queue. Queued-but-undispatched work is<br/>
-/// reported to the <see cref="ITessagesInFlightTracker"/>, so the testing host's at-rest wait covers the observation queues.<br/>
-/// Created with the engine, stopped before the container tears down — no observation is discarded — because the drain runs<br/>
-/// observers and observers need the container's scopes: the engine's stop, an endpoint's or a plain container's<br/>
-/// (<see cref="ILocalTessagingEngine.StopAsync"/>), first closes the <see cref="AdmissionOfUnitsOfWork"/> and waits for the units<br/>
-/// of work it admitted, then reaches <see cref="StopAsync"/>, after which nothing more can be queued. For a composition whose<br/>
-/// engine hasn't stopped when its container is disposed, the container runs that stop as the first step of asynchronous disposal: the<br/>
-/// <see cref="LocalTessagingEngine"/> that owns this sees to it.</remarks>
+///<summary>Dispatches committed tevents in commit order through a separate FIFO queue per observer.<br/>
+/// <see cref="EnqueueOnCommit"/> collects local publications. The unit of work receives a queue position during<br/>
+/// preparation and dispatch starts after commit. <see cref="QueueForObservers"/> enqueues remote tevents that<br/>
+/// have already committed. A slow or failing observer delays only its own queue.</summary>
+///<remarks>The pump suppresses <see cref="ExecutionContext"/> flow. Each observer runs in a fresh scope without<br/>
+/// an ambient transaction. The pump reports observer exceptions to <see cref="IBackgroundExceptionReporter"/><br/>
+/// and continues without retrying. Queued observations count as tessages in flight.<br/>
+/// <see cref="LocalTessagingEngine"/> closes admission and drains observers before container disposal.</remarks>
 ///<remarks>Two kinds of observer have queues here: composed observers, declared at composition, from the<br/>
 /// <see cref="TessageHandlerMap"/>, whose list never changes, and dynamic observers, created through <see cref="ObserveTevents"/>,<br/>
 /// whose list changes as they are created and disposed. The dynamic list is replaced whole under <see cref="_dynamicObserversMonitor"/>, and read without it, so<br/>
@@ -39,11 +29,11 @@ namespace Compze.Tessaging.Engine._private;
 /// call of the observer is running, so that a drain waits for a call that was running when it was disposed.</remarks>
 sealed partial class TeventObservationDispatcher : IDisposable
 {
-   ///<summary>How long a drain waits for each observer's queue to empty, unless told otherwise.</summary>
-   internal static readonly WaitTimeout PatienceWithEachObserverQueue = WaitTimeout.Seconds(30);
+   ///<summary>Default timeout for draining one observer queue.</summary>
+   internal static readonly WaitTimeout DefaultObserverQueueDrainTimeout = WaitTimeout.Seconds(30);
 
    readonly IReadOnlyList<ObserverDispatchQueue> _composedObserverQueues;
-   readonly Action<TeventObserverRegistration> _assertADynamicObserverMissesNothing;
+   readonly Action<TeventObserverRegistration> _assertDynamicObserverSubscriptionCovered;
    readonly IScopeFactory _scopeFactory;
    readonly IBackgroundExceptionReporter _backgroundExceptionReporter;
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
@@ -52,94 +42,82 @@ sealed partial class TeventObservationDispatcher : IDisposable
    volatile IReadOnlyList<ObserverDispatchQueue> _dynamicObserverQueues = [];
    readonly IAwaitableThreadShared<UncommittedUnitsOfWork> _uncommittedUnitsOfWork = IAwaitableThreadShared.New(new UncommittedUnitsOfWork());
    volatile bool _hasStopped;
-   ///<summary>What <see cref="StopAsync"/> stopped, for the messages that refuse what comes after; null until then.</summary>
-   string? _whatStopped;
+   ///<summary>Identifies the stopped engine or endpoint in rejection messages.</summary>
+   string? _stopTarget;
    ///<summary>Whether <see cref="Dispose"/> found the dispatch not stopped, and so ended its queues: nothing can be queued since.</summary>
-   volatile bool _wasDisposedUnstopped;
+   volatile bool _wasDisposedBeforeStop;
 
-   ///<summary>The dispatch of the engine that creates it, whose <paramref name="assertADynamicObserverMissesNothing"/> it asks, as it<br/>
-   /// creates a dynamic observer, whether that observer would observe every tevent it subscribes to, wherever those are published:<br/>
-   /// the <see cref="LocalTessagingEngine"/> asks its wire, if it has one.</summary>
-   internal TeventObservationDispatcher(TessageHandlerMap roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, Action<TeventObserverRegistration> assertADynamicObserverMissesNothing)
+   ///<summary>Uses <paramref name="assertDynamicObserverSubscriptionCovered"/> to check each new dynamic<br/>
+   /// subscription against the endpoint's advertised subscriptions.</summary>
+   internal TeventObservationDispatcher(TessageHandlerMap handlerMap, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, Action<TeventObserverRegistration> assertDynamicObserverSubscriptionCovered)
    {
       _scopeFactory = scopeFactory;
       _backgroundExceptionReporter = backgroundExceptionReporter;
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _taskRunner = taskRunner;
-      _composedObserverQueues = [..roster.TeventObserverRegistrations.Select(NewQueueFor)];
-      _assertADynamicObserverMissesNothing = assertADynamicObserverMissesNothing;
+      _composedObserverQueues = [..handlerMap.TeventObserverRegistrations.Select(CreateObserverQueue)];
+      _assertDynamicObserverSubscriptionCovered = assertDynamicObserverSubscriptionCovered;
    }
 
 
-   ///<summary>Collects <paramref name="wrappedTevent"/>, published in <paramref name="unitOfWork"/>, the ambient transaction's unit of<br/>
-   /// work, for its observers: the unit of work's tevents take their places together, in the order published, in the queues of<br/>
-   /// their observers as it prepares to commit, and are dispatched once it has committed, so an observer of each unit of work gets<br/>
-   /// them as one list. A unit of work that rolls back has its places withdrawn: nothing it published is observed.</summary>
-   ///<remarks>Keyed by the unit of work's <see cref="UnitOfWorkId"/>, its transaction, so the tevents of every scope that publishes<br/>
-   /// in the same transaction are one unit of work's. A unit of work leaves the collection only after its places are committed or<br/>
-   /// withdrawn, so <see cref="StopAsync"/> can wait until each has been.</remarks>
-   public void QueueAtTheCommitOf(IUnitOfWorkResolver unitOfWork, IPublisherTevent<ITevent> wrappedTevent)
+   ///<summary>Collects <paramref name="wrappedTevent"/> for dispatch if <paramref name="unitOfWork"/> commits.<br/>
+   /// All scopes sharing a transaction share a batch, keyed by <see cref="UnitOfWorkId"/>. A per-unit-of-work<br/>
+   /// observer receives matching tevents in publication order. Rollback withdraws all pending queue positions.</summary>
+   public void EnqueueOnCommit(IUnitOfWorkResolver unitOfWork, IPublisherTevent<ITevent> wrappedTevent)
    {
-      var aNewUnitOfWork = _uncommittedUnitsOfWork.Update(ObservationsOfAUnitOfWork? (uncommittedUnitsOfWork) =>
+      var newObservationBatch = _uncommittedUnitsOfWork.Update(UnitOfWorkBatch? (uncommittedUnitsOfWork) =>
       {
-         if(uncommittedUnitsOfWork.Of(unitOfWork.Id) is {} observations)
+         if(uncommittedUnitsOfWork.FindBatch(unitOfWork.Id) is {} observations)
          {
             observations.Add(wrappedTevent);
             return null;
          }
 
-         uncommittedUnitsOfWork.Add(observations = new ObservationsOfAUnitOfWork(this, unitOfWork.Id, wrappedTevent));
+         uncommittedUnitsOfWork.Add(observations = new UnitOfWorkBatch(this, unitOfWork.Id, wrappedTevent));
          return observations;
       });
 
-      aNewUnitOfWork?.EnlistInUnitOfWork();
+      newObservationBatch?.EnlistInUnitOfWork();
    }
 
    ///<summary>Queues <paramref name="wrappedTevent"/> — a committed fact that arrived alone, with no unit of work known to this<br/>
    /// process — for every observer whose subscription matches it. Returns immediately: dispatch is off-thread, per-observer FIFO.</summary>
    public void QueueForObservers(IPublisherTevent<ITevent> wrappedTevent) => QueueCommittedTevents([wrappedTevent]);
 
-   ///<summary>Queues <paramref name="committedTevents"/>, the tevents of one committed unit of work in the order published, for<br/>
-   /// every observer whose subscription matches any: each matching tevent for an observer of each tevent, and the matching ones as<br/>
-   /// one list for an observer of each unit of work. Returns immediately: dispatch is off-thread, per-observer FIFO.</summary>
+   ///<summary>Enqueues matching tevents for each observer in publication order. Observers registered per unit<br/>
+   /// of work receive all matching tevents in one call.</summary>
    void QueueCommittedTevents(IReadOnlyList<IPublisherTevent<ITevent>> committedTevents)
    {
-      AssertTheObserversCanStillObserve(committedTevents[0]);
-      foreach(var queue in AllQueues()) queue.EnqueueObservationsOf(committedTevents);
+      AssertDispatchAllowed(committedTevents[0]);
+      foreach(var queue in GetAllQueues()) queue.EnqueueCommittedObservations(committedTevents);
    }
 
-   ///<summary>Asserts that a tevent can still be dispatched to the observers, <paramref name="aCommittedTevent"/> naming what was<br/>
+   ///<summary>Asserts that a tevent can still be dispatched to the observers, <paramref name="committedTevent"/> naming what was<br/>
    /// committed or arrived: the dispatch has neither stopped nor been disposed unstopped.</summary>
-   void AssertTheObserversCanStillObserve(IPublisherTevent<ITevent> aCommittedTevent)
+   void AssertDispatchAllowed(IPublisherTevent<ITevent> committedTevent)
    {
-      State.Assert(!_wasDisposedUnstopped, $"{WasDisposedUnstopped}, so no observer will observe the {aCommittedTevent.Tevent.GetType().FullName} committed afterwards. {StopTheEngineBeforeTheContainerIsDisposed}");
-      Invariant.Assert(!_hasStopped, $"{_whatStopped} has stopped, yet {aCommittedTevent.Tevent.GetType().FullName} was queued for its observers: nothing can be queued once the engine's stop has drained the observers, since its admission of units of work rejects every unit of work that would publish, and it waits for those it admitted before. Something committed or arrived past both.");
+      State.Assert(!_wasDisposedBeforeStop, $"{PrematureDisposalMessage}, so no observer will observe the {committedTevent.Tevent.GetType().FullName} committed afterwards. {StopBeforeDisposalGuidance}");
+      Invariant.Assert(!_hasStopped, $"{_stopTarget} has stopped, yet {committedTevent.Tevent.GetType().FullName} was queued for its observers: nothing can be queued once the engine's stop has drained the observers, since its admission of units of work rejects every unit of work that would publish, and it waits for those it admitted before. Something committed or arrived past both.");
    }
 
-   ///<summary>Whether any observer's subscription matches <paramref name="wrapperTeventType"/> — the deserialization-frugal<br/>
-   /// question an arrival site asks from the envelope's type alone, so an arriving tessage nothing observes is never<br/>
-   /// deserialized for observation's sake.</summary>
-   public bool AnyTeventObserversFor(Type wrapperTeventType) =>
-      _composedObserverQueues.Any(it => it.Observes(wrapperTeventType)) || _dynamicObserverQueues.Any(it => it.Observes(wrapperTeventType));
+   ///<summary>Checks subscriptions against <paramref name="wrapperTeventType"/> before deserializing an incoming tevent.</summary>
+   public bool HasMatchingObservers(Type wrapperTeventType) =>
+      _composedObserverQueues.Any(it => it.HasMatchingSubscription(wrapperTeventType)) || _dynamicObserverQueues.Any(it => it.HasMatchingSubscription(wrapperTeventType));
 
-   ///<summary>Creates the observers <paramref name="observe"/> declares, observing from now on, until the returned object ends<br/>
-   /// them: <see cref="IDynamicTeventObservers.ObserveTevents"/>. Each takes a place for every unit of work whose commit is under<br/>
-   /// way, in the order they took their places in the queues there were, before it observes anything else: so it observes every unit of<br/>
-   /// work that commits after this returns, and a unit of work that rolls back withdraws its place here too.</summary>
-   ///<remarks>A unit of work's commit is under way from when it takes its places in the queues, as it prepares to commit, until its<br/>
-   /// transaction has completed. One whose commit ended before has made its changes, in its database and in a memory image alike,<br/>
-   /// which installs them as the transaction commits: a read made after this returns sees them.</remarks>
+   ///<summary>Creates dynamic observers and enqueues matching observations for pending commits in queue order.<br/>
+   /// Each observer therefore receives tevents from all units of work that commit after registration returns.<br/>
+   /// Rollback withdraws pending positions from the new queues too.</summary>
    public IDynamicTeventObservation ObserveTevents(Action<ITeventObservationRegistrar> observe)
    {
-      State.Assert(!_hasStopped, $"{_whatStopped} has stopped, so it publishes no more tevents: an observer created now would observe nothing. Create observers before stopping it.");
+      State.Assert(!_hasStopped, $"{_stopTarget} has stopped, so it publishes no more tevents: an observer created now would observe nothing. Create observers before stopping it.");
       List<TeventObserverRegistration> observers = [];
       HandlerRegistrar.RunCallback<TeventObservationRegistrar>(new(observers.Add), observe);
-      observers.ForEach(_assertADynamicObserverMissesNothing);
+      observers.ForEach(_assertDynamicObserverSubscriptionCovered);
 
-      IReadOnlyList<ObserverDispatchQueue> queues = [..observers.Select(NewQueueFor)];
+      IReadOnlyList<ObserverDispatchQueue> queues = [..observers.Select(CreateObserverQueue)];
       _uncommittedUnitsOfWork.Update(uncommittedUnitsOfWork =>
       {
-         foreach(var unitOfWork in uncommittedUnitsOfWork.CommitsUnderWay) unitOfWork.TakeThePlacesIn(queues);
+         foreach(var unitOfWork in uncommittedUnitsOfWork.PendingCommits) unitOfWork.EnqueuePendingObservations(queues);
          _dynamicObserversMonitor.Locked(() => _dynamicObserverQueues = [.._dynamicObserverQueues, ..queues]);
       });
       return new DynamicObservation(this, queues);
@@ -153,70 +131,66 @@ sealed partial class TeventObservationDispatcher : IDisposable
       foreach(var queue in queues)
       {
          queue.End();
-         queue.AfterItsLastCall(() => _dynamicObserversMonitor.Locked(() => _dynamicObserverQueues = [.._dynamicObserverQueues.Where(it => it != queue)]));
+         queue.OnFinalCallCompleted(() => _dynamicObserversMonitor.Locked(() => _dynamicObserverQueues = [.._dynamicObserverQueues.Where(it => it != queue)]));
       }
    }
 
-   ObserverDispatchQueue NewQueueFor(TeventObserverRegistration observer) =>
+   ObserverDispatchQueue CreateObserverQueue(TeventObserverRegistration observer) =>
       new(observer, _scopeFactory, _backgroundExceptionReporter, _tessagesInFlightTracker, _taskRunner);
 
-   ///<summary>Drains every observer queue, holding no thread while it waits. An observer can itself publish (through an<br/>
-   /// Independent* publisher), queueing further observation work on another queue, so draining runs in passes until one full pass<br/>
-   /// finds every queue already empty. A queue that will not drain — a hanging observer — throws on the supplied patience, which<br/>
-   /// defaults to <see cref="PatienceWithEachObserverQueue"/>. Cancelling <paramref name="cancellationToken"/> ends only the wait:<br/>
-   /// the observers go on, and a later drain waits for them.</summary>
-   public async Task DrainAsync(WaitTimeout? patience = null, CancellationToken cancellationToken = default)
+   ///<summary>Drains all queues without blocking a thread. An observer can publish more tevents, so a drain<br/>
+   /// repeats until a full pass finds no work. Each queue has its own <paramref name="queueDrainTimeout"/>,<br/>
+   /// defaulting to <see cref="DefaultObserverQueueDrainTimeout"/>. Cancellation ends only the wait.</summary>
+   public async Task DrainAsync(WaitTimeout? queueDrainTimeout = null, CancellationToken cancellationToken = default)
    {
       bool anyQueueHadWork;
       do
       {
          anyQueueHadWork = false;
-         foreach(var queue in AllQueues())
-            anyQueueHadWork |= await queue.AwaitDrainedAsync(patience ?? PatienceWithEachObserverQueue, cancellationToken).caf();
+         foreach(var queue in GetAllQueues())
+            anyQueueHadWork |= await queue.AwaitDrainedAsync(queueDrainTimeout ?? DefaultObserverQueueDrainTimeout, cancellationToken).caf();
       } while(anyQueueHadWork);
    }
 
-   IEnumerable<ObserverDispatchQueue> AllQueues() => [.._composedObserverQueues, .._dynamicObserverQueues];
+   IEnumerable<ObserverDispatchQueue> GetAllQueues() => [.._composedObserverQueues, .._dynamicObserverQueues];
 
    ///<summary>Names the observers still observing, or with observations queued, for a stop that overran its time; empty when none is.</summary>
-   internal string DescribeTheObserversStillObserving() =>
-      AllQueues().Where(it => it.IsBusy).Select(it => it.ObserverDescription).ToList() is { Count: > 0 } busy
+   internal string DescribeBusyObservers() =>
+      GetAllQueues().Where(it => it.IsBusy).Select(it => it.ObserverDescription).ToList() is { Count: > 0 } busy
          ? $" The observers still observing: {string.Join("; ", busy)}."
          : "";
 
-   ///<summary>The dispatch's part of the stop of the engine, <paramref name="whatStops"/>, which has closed its<br/>
-   /// <see cref="AdmissionOfUnitsOfWork"/> and waited for every unit of work it admitted: waits until each has committed its places<br/>
-   /// in the queues or withdrawn them, drains every queue, however long it takes, then marks the dispatch stopped. From then on nothing can be<br/>
-   /// queued, and an observer created is refused. It doesn't wait for <paramref name="theUnitOfWorkTheStopRunsIn"/>, which can end<br/>
-   /// only after the stop has. The engine's stop bounds how long its caller waits, and goes on.</summary>
-   public async Task StopAsync(string whatStops, UnitOfWorkId? theUnitOfWorkTheStopRunsIn)
+   ///<summary>After admission closes, waits for pending queue positions to be committed or withdrawn, then<br/>
+   /// drains all queues and rejects further registrations. Excludes <paramref name="stopCallerUnitOfWork"/><br/>
+   /// because that unit of work can finish only after the stop returns.</summary>
+   public async Task StopAsync(string stopTarget, UnitOfWorkId? stopCallerUnitOfWork)
    {
-      await _uncommittedUnitsOfWork.AwaitAsync(it => it.UnitsOfWork.All(unitOfWork => unitOfWork == theUnitOfWorkTheStopRunsIn)).caf();
+      await _uncommittedUnitsOfWork.AwaitAsync(it => it.UnitsOfWork.All(unitOfWork => unitOfWork == stopCallerUnitOfWork)).caf();
       await DrainAsync(WaitTimeout.Infinite).caf();
-      _whatStopped = whatStops;
+      _stopTarget = stopTarget;
       _hasStopped = true;
    }
 
    ///<summary>Disposed by its container once its engine has stopped (<see cref="LocalTessagingEngine"/>), it has nothing left to do.<br/>
    /// It is disposed unstopped only when the container is disposed before its engine has stopped, or when that stop failed, such as on<br/>
-   /// an observer that hangs. The container refuses new scopes from the moment its disposal begins, so it then can't run the observers:<br/>
+   /// an observer that hangs. The container rejects new scopes from the moment its disposal begins, so it then can't run the observers:<br/>
    /// it drops what is queued for them, and throws an <see cref="InvalidOperationException"/> that says how many observations it<br/>
    /// dropped, if any. A unit of work that commits afterwards fails after its commit, as nothing it published can be observed.</summary>
    public void Dispose()
    {
       //bug: an observation the pump takes after the underlying service provider's disposal has begun, and before that disposal
-      //   reaches this dispatcher, fails on the scope the provider refuses: it is reported to the background-exception reporter
+      //   reaches this dispatcher, fails on the scope the provider rejects: it is reported to the background-exception reporter
       //   as an ObjectDisposedException, one for each observation, rather than counted among those dropped here, so the disposal
       //   may throw nothing. Not silent, but not as ILocalTessagingEngine's documentation says. Found by flake hunt 48236846684,
-      //   in the specification of that disposal. Only the disposal of a container whose engine hasn't stopped meets it.
+      //   in the specification of that disposal. It occurs only when a container is disposed before its engine stops.
       if(_hasStopped) return;
-      _wasDisposedUnstopped = true;
-      var observationsDropped = AllQueues().Sum(it => it.End());
-      State.Assert(observationsDropped == 0, $"{WasDisposedUnstopped}, and {observationsDropped} tevent observations its observers had yet to make were dropped: the container rejects the scopes they run in once its disposal has begun. {StopTheEngineBeforeTheContainerIsDisposed}");
+      _wasDisposedBeforeStop = true;
+      var observationsDropped = GetAllQueues().Sum(it => it.End());
+      State.Assert(observationsDropped == 0, $"{PrematureDisposalMessage}, and {observationsDropped} tevent observations its observers had yet to make were dropped: the container rejects the scopes they run in once its disposal has begun. {StopBeforeDisposalGuidance}");
    }
 
-   const string WasDisposedUnstopped = "The Tessaging engine's container was disposed before the engine had stopped";
+   const string PrematureDisposalMessage = "The Tessaging engine's container was disposed before the engine had stopped";
 
-   const string StopTheEngineBeforeTheContainerIsDisposed =
+   const string StopBeforeDisposalGuidance =
       $"Stop the engine first, with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}, then dispose its container.";
 }

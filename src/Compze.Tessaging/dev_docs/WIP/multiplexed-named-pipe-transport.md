@@ -103,7 +103,7 @@ from accumulating handlers which ignore cancellation.
 
 A `Cancel(id)` addresses only that connection's registered request. Signal the request's linked token outside
 the reader and its lock. If the receiver still owns an unstarted request, withdraw it and answer
-`RefusedBeforeExecution`. An admitted handler that already started can finish, cooperate with cancellation or
+`RejectedBeforeExecution`. An admitted handler that already started can finish, cooperate with cancellation or
 ignore it. Its reply reports only what the receiver can prove. A cancel frame arriving after success cannot
 change that success. A disconnect cancels outstanding typermedia calls on that pipe. Durable inbox receipt and
 admitted best-effort work continue under their own ownership.
@@ -345,12 +345,12 @@ be told from a peer that is not there by the versions before it.
 
 - **Named pipes: the name.** A pipe is named `Compze.v<version>.` and then what makes its name unique. A client
   reads the version from the name and does not connect to a pipe of another version, whether it exists or not
-  (`NamedPipeAddress.VersionSpokenByTheServerOf`). The first version named its pipes `Compze.` and 32 hexadecimal
+  (`NamedPipeAddress.FindServerProtocolVersion`). The first version named its pipes `Compze.` and 32 hexadecimal
   digits, which is read as version 1.
 - **A framed connection, over TCP or a pipe: the preface.** A preface is `CPZE` and one byte, the version. A client
   says its preface first. An endpoint answers with its own, also to a client whose version it does not speak
-  (`ExchangeFraming.RefuseClientOfAnotherVersionAsync`), and a client reads the endpoint's version from that
-  answer (`ExchangeFraming.ReadPeersVersionAsync`).
+  (`ExchangeFraming.RejectIncompatibleClientAsync`), and a client reads the endpoint's version from that
+  response (`ExchangeFraming.ReadPeerProtocolVersionAsync`).
   - The endpoint reads while it answers, and until the client closes the connection, for two seconds at most. A
     client says all its first words before it reads, and the endpoint does not know how many they are in another
     version. Over a pipe they reach the endpoint only as it reads them, so an endpoint that answered first waited
@@ -371,7 +371,7 @@ included.
 - It logs the failure as a warning at each reconciliation pass, as it does for any peer it cannot reach, now with the
   versions in it. Nothing stops the retrying: left as it is.
 - The router remembers each such address for as long as the registry lists it
-  (`TessagingRouter.RegisteredEndpointsOfAnotherProtocolVersion`). A call that waited its handler-availability
+  (`TessagingRouter.ProtocolIncompatibleEndpoints`). A call that waited its handler-availability
   patience for a typermedia handler and found none names them in its `NoHandlerForTypermediaTypeException`, with
   both versions and which process to upgrade: the handler may be one of theirs. The call still waits its patience,
   since the handler may as well be on an endpoint that has not come up yet.

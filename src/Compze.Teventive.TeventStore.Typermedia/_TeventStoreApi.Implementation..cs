@@ -63,15 +63,15 @@ public partial class TeventStoreApi
          internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery((GetTaggregate<TTaggregate> tuery, ITaggregateStoreReader reader) => reader.Get<TTaggregate>(tuery.Id));
       }
 
-      public class GetReadonlyCopyOfTaggregateVersion<TTaggregate> : StrictlyLocal.Tueries.StrictlyLocalTuery<GetReadonlyCopyOfTaggregateVersion<TTaggregate>, TTaggregate> where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity>
+      public class GetReadOnlyCopyOfTaggregateVersion<TTaggregate> : StrictlyLocal.Tueries.StrictlyLocalTuery<GetReadOnlyCopyOfTaggregateVersion<TTaggregate>, TTaggregate> where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity>
       {
          [Obsolete("Used by serializer", error:true)]
 #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
          // ReSharper disable once UnusedMember.Global
-         public GetReadonlyCopyOfTaggregateVersion() {}
+         public GetReadOnlyCopyOfTaggregateVersion() {}
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
 
-         internal GetReadonlyCopyOfTaggregateVersion(EntityId id, int version)
+         internal GetReadOnlyCopyOfTaggregateVersion(EntityId id, int version)
          {
             Id = id;
             Version = version;
@@ -80,7 +80,7 @@ public partial class TeventStoreApi
          public EntityId Id { get; private set; }
          public int Version { get; private set; }
 
-         internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery((GetReadonlyCopyOfTaggregateVersion<TTaggregate> tuery, ITeventStoreReader reader) => reader.GetReadonlyCopyOfVersion<TTaggregate>(tuery.Id, tuery.Version));
+         internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery((GetReadOnlyCopyOfTaggregateVersion<TTaggregate> tuery, ITeventStoreReader reader) => reader.GetReadOnlyCopyOfVersion<TTaggregate>(tuery.Id, tuery.Version));
       }
    }
 
@@ -103,7 +103,7 @@ public partial class TeventStoreApi
       TommandApi.CreateTaggregate<TTaggregate>.RegisterHandler(registrar.Tommands);
       TueryApi.TaggregateLink<TTaggregate>.RegisterHandler(registrar.Tueries);
       TueryApi.GetTaggregate<TTaggregate>.RegisterHandler(registrar.Tueries);
-      TueryApi.GetReadonlyCopyOfTaggregateVersion<TTaggregate>.RegisterHandler(registrar.Tueries);
+      TueryApi.GetReadOnlyCopyOfTaggregateVersion<TTaggregate>.RegisterHandler(registrar.Tueries);
       TueryApi.GetTaggregateHistory<TTevent>.RegisterHandler(registrar.Tueries);
    }
 }

@@ -15,7 +15,7 @@ public class When_a_subscriber_cannot_deserialize_a_best_effort_tevent
 {
    [PCT] public async Task its_Stopped_task_faults_with_the_deserialization_failure()
    {
-      await using var host = CurrentTestsEndpointHost.Create();
+      await using var host = MatrixEndpointHost.Create();
       var publisher = host.RegisterEndpoint(new Publisher());
       var subscriber = host.RegisterEndpoint(new Subscriber());
       await host.StartAsync();

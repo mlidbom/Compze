@@ -27,7 +27,7 @@ public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_wo
    static readonly ImmutableValueEqualityList<string> RedAndGreen = ["red", "green"];
 
    readonly List<IDependencyInjectionContainer> _containers = [];
-   readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-of-tagged-notes");
+   readonly DirectoryInfo _folder = TestProcessDirectory.GetUnusedSubdirectoryPath("compze-state-store-of-tagged-notes");
    IDependencyInjectionContainer _store;
 
    EntityId NoteId { get; } = new(Guid.NewGuid());
@@ -50,7 +50,7 @@ public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_wo
    async Task StartAnotherStoreAsync()
    {
       _containers.Remove(_store);
-      await _store.StopTheEngineAndDisposeAsync();
+      await _store.StopEngineAndDisposeAsync();
       _store = StartStore();
    }
 
@@ -67,7 +67,7 @@ public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_wo
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var container in _containers) await container.StopTheEngineAndDisposeAsync();
+      foreach(var container in _containers) await container.StopEngineAndDisposeAsync();
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 

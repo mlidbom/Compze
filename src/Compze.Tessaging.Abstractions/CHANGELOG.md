@@ -4,6 +4,16 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.92.0-alpha
+
+- **Renamed for standard terms, with no change in behavior.** Replace each sname on the left with the one on the right:
+  - `TessageTypes.ICreateMyOwnResultTuery<TResult>` → `IResultCreatingTuery<TResult>`
+  - `TessageTypes.IRemotableCreateMyOwnResultTuery<TResult>` → `IRemotableResultCreatingTuery<TResult>`
+  - `PublisherTevent.WrapperTypeMatchingAllWrappingsOf` → `GetWrapperInterfaceType`
+  - `PublisherTeventCE.Tevents()` → `SelectTevents()`
+- Corrected the wording of the tevent interface subscription error. Diagnostics for a remote send
+  of a strictly local tessage now identify `TessageValidator.StrictlyLocalTessageRemoteSendException`.
+
 ## 0.91.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

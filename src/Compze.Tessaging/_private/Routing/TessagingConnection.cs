@@ -15,7 +15,7 @@ partial class TessagingConnection : ITessagingInboxConnection, IAsyncDisposable
 
    ///<summary>The address this connection delivers to — the endpoint's location when the connection was made; the endpoint's identity is <see cref="EndpointInformation"/>'s id.</summary>
    internal EndpointAddress RemoteAddress { get; }
-   internal bool TakeRediscoveryRequest() => _bestEffortStream.TakeRediscoveryRequest();
+   internal bool ConsumeRediscoveryRequest() => _bestEffortStream.ConsumeRediscoveryRequest();
 
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
    readonly ITransportMessagePoster _transportMessagePoster;
@@ -26,8 +26,8 @@ partial class TessagingConnection : ITessagingInboxConnection, IAsyncDisposable
    readonly BestEffortDeliveryStream _bestEffortStream;
    readonly CancellationTokenSource _cancellationSource = new();
    bool _deliveryRunning;
-   ///<summary>Whether the tessages-in-flight tracker counts this connection as being installed (<see cref="BeginInstalling"/>).</summary>
-   bool _beingInstalled;
+   ///<summary>Whether the tessages-in-flight tracker counts this connection as being installed (<see cref="StartInstallation"/>).</summary>
+   bool _isInstalling;
 
    internal TessagingConnection(ITessagesInFlightTracker tessagesInFlightTracker,
                                 EndpointAddress remoteAddress,
@@ -46,33 +46,31 @@ partial class TessagingConnection : ITessagingInboxConnection, IAsyncDisposable
       //Which delivery streams a connection carries mirrors which delivery machinery the endpoint wires: the best-effort stream -
       //draining the peer's queue in the endpoint's best-effort delivery wiring - is intrinsic to every connection, while the
       //exactly-once stream exists exactly when the outbox's wiring granted the router the factory carrying the storage that backs it.
-      _bestEffortStream = bestEffortStreamFactory.CreateFor(this);
-      _exactlyOnceStream = exactlyOnceStreamFactory?.CreateFor(this);
+      _bestEffortStream = bestEffortStreamFactory.Create(this);
+      _exactlyOnceStream = exactlyOnceStreamFactory?.Create(this);
    }
 
    public async Task InitAsync(CancellationToken cancellationToken) =>
       EndpointInformation = await _endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), RemoteAddress, cancellationToken).caf();
 
-   internal void EnqueueForExactlyOnceDelivery(TransportTessage.OutGoing tessage)
+   internal void EnqueueForExactlyOnceDelivery(TransportTessage.Outgoing tessage)
    {
       State.Assert(_exactlyOnceStream is not null, () => "An exactly-once delivery reached a connection that carries no exactly-once stream. Only the outbox sends exactly-once, and the wiring that registers the outbox is the wiring that grants every connection its exactly-once stream — this endpoint wires neither.");
 
       _exactlyOnceStream!.Enqueue([tessage]);
    }
 
-   ///<summary>Has the tessages-in-flight tracker count this connection as being installed, until its delivery has started or it is<br/>
-   /// disposed. The router begins installing it before it records the peer: from then on, what this endpoint publishes fans out to<br/>
-   /// the peer, and reaches no delivery stream until this connection's delivery has started, so that the testing host's wait for<br/>
-   /// rest waits through the install.</summary>
-   internal void BeginInstalling()
+   ///<summary>Tracks installation as work in flight from before the peer is recorded until delivery starts<br/>
+   /// or the connection is disposed. Publications can target the peer during this interval.</summary>
+   internal void StartInstallation()
    {
-      State.Assert(!Interlocked.Exchange(ref _beingInstalled, true), () => "A connection is installed once.");
-      _tessagesInFlightTracker.BeganInstallingAConnectionTo(EndpointInformation.Id);
+      State.Assert(!Interlocked.Exchange(ref _isInstalling, true), () => "A connection is installed once.");
+      _tessagesInFlightTracker.ConnectionInstallationStarted(EndpointInformation.Id);
    }
 
-   void EndInstalling()
+   void FinishInstallation()
    {
-      if(Interlocked.Exchange(ref _beingInstalled, false)) _tessagesInFlightTracker.FinishedInstallingAConnectionTo(EndpointInformation.Id);
+      if(Interlocked.Exchange(ref _isInstalling, false)) _tessagesInFlightTracker.ConnectionInstallationFinished(EndpointInformation.Id);
    }
 
    ///<summary>Starts the delivery streams, and so ends the install: the exactly-once stream counts what it owes the peer from its<br/>
@@ -82,12 +80,12 @@ partial class TessagingConnection : ITessagingInboxConnection, IAsyncDisposable
       _deliveryRunning = true;
       _bestEffortStream.Start();
       _exactlyOnceStream?.Start();
-      EndInstalling();
+      FinishInstallation();
    }
 
-   ///<summary>Stops this connection being the peer's delivery path and tells its send loops to stop, without waiting for them to<br/>
+   ///<summary>Stops this connection being the peer's delivery path and requests shutdown of its send loops, without waiting for them to<br/>
    /// end: brief, so the router does it while holding its monitor. <see cref="AwaitDeliveryStoppedAsync"/> waits for the loops.</summary>
-   public void BeginStoppingDelivery()
+   public void RequestDeliveryStop()
    {
       if(!_deliveryRunning) return;
 
@@ -95,12 +93,11 @@ partial class TessagingConnection : ITessagingInboxConnection, IAsyncDisposable
       this.Log().Info($"Stopping delivery to endpoint {EndpointInformation.Id}...");
       //Before the cancellation, and before the loops are joined: this connection stops being the peer's delivery path here, so
       //here is where its queue must stop accepting - not whenever the send loop's thread gets round to noticing it was cancelled.
-      _bestEffortStream.DetachFromThePeersQueue();
+      _bestEffortStream.DetachFromPeerQueue();
       _cancellationSource.Cancel();
    }
 
-   ///<summary>Completes once the send loops <see cref="BeginStoppingDelivery"/> told to stop have ended, holding no thread while<br/>
-   /// they wind down. Endpoint shutdown owns the bounded wait.</summary>
+   ///<summary>Waits without blocking a thread for the send loops to stop. Endpoint shutdown bounds the wait.</summary>
    public async Task AwaitDeliveryStoppedAsync() =>
       await Task.WhenAll(_exactlyOnceStream?.AwaitSendLoopTerminationAsync() ?? Task.CompletedTask, _bestEffortStream.AwaitSendLoopTerminationAsync()).caf();
 
@@ -120,8 +117,8 @@ partial class TessagingConnection : ITessagingInboxConnection, IAsyncDisposable
 
    public async ValueTask DisposeAsync()
    {
-      EndInstalling();
-      BeginStoppingDelivery();
+      FinishInstallation();
+      RequestDeliveryStop();
       await AwaitDeliveryStoppedAsync().caf();
       _cancellationSource.Dispose();
       _exactlyOnceStream?.Dispose();

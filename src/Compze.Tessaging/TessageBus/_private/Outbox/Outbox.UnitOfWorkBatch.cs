@@ -95,13 +95,13 @@ partial class Outbox
    {
       readonly IReadOnlyList<EndpointId> _receivers;
 
-      internal PendingWrite(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> receivers)
+      internal PendingWrite(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receivers)
       {
          Tessage = tessage;
          _receivers = receivers;
       }
 
-      internal TransportTessage.OutGoing Tessage { get; }
+      internal TransportTessage.Outgoing Tessage { get; }
 
       internal bool HasReceivers => _receivers.Count > 0;
 

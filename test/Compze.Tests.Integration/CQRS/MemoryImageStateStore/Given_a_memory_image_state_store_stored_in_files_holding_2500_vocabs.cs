@@ -30,7 +30,7 @@ public class Given_a_memory_image_state_store_stored_in_files_holding_2500_vocab
 {
    const int Vocabs = 2_500;
 
-   readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-loading-threads");
+   readonly DirectoryInfo _folder = TestProcessDirectory.GetUnusedSubdirectoryPath("compze-state-store-loading-threads");
    readonly IDependencyInjectionContainer _store;
    readonly IReadOnlyList<EntityId> _vocabIds = [..Enumerable.Range(0, Vocabs).Select(_ => new EntityId(Guid.NewGuid()))];
    readonly RecordedThreads _keyFunctionThreads = new();
@@ -120,7 +120,7 @@ public class Given_a_memory_image_state_store_stored_in_files_holding_2500_vocab
 
    void Reload() => _store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
-   protected override async Task DisposeAsyncInternal() => await _store.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _store.StopEngineAndDisposeAsync();
 
    public class loading_on_four_threads : Given_a_memory_image_state_store_stored_in_files_holding_2500_vocabs
    {

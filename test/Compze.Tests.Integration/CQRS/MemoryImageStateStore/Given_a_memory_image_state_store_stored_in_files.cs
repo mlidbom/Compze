@@ -27,7 +27,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBase
 {
    readonly List<IDependencyInjectionContainer> _containers = [];
-   readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-in-files");
+   readonly DirectoryInfo _folder = TestProcessDirectory.GetUnusedSubdirectoryPath("compze-state-store-in-files");
    bool _useFolderService;
    IDependencyInjectionContainer? _store;
 
@@ -49,7 +49,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
    /// does: one memory image at a time uses a store's files.</summary>
    async Task StartAnotherStoreAsync()
    {
-      await Store.StopTheEngineAndDisposeAsync();
+      await Store.StopEngineAndDisposeAsync();
       _containers.Remove(Store);
       _store = StartStore();
    }
@@ -95,7 +95,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var container in _containers) await container.StopTheEngineAndDisposeAsync();
+      foreach(var container in _containers) await container.StopEngineAndDisposeAsync();
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 

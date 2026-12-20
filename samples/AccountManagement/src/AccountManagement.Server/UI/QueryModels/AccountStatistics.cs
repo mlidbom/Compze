@@ -37,7 +37,7 @@ static class AccountStatistics
    }
 
    //An account publishes its tevents synchronously, as every taggregate does, so the handler is registered in its synchronous form, and navigates synchronously within its unit of work.
-   internal static void MaintainStatisticsWhenRelevantTeventsAreReceived(IExactlyOnceTeventHandlerRegistrar registrar) => registrar.ForTevent(
+   internal static void RegisterStatisticsUpdateHandler(IExactlyOnceTeventHandlerRegistrar registrar) => registrar.ForTevent(
       (IAccountTevent tevent, ILocalTypermediaNavigatorSession navigator, StatisticsSingletonInitializer initializer) =>
       {
          initializer.EnsureInitialized(navigator);

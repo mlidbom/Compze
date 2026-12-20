@@ -30,11 +30,11 @@ public class Given_an_exactly_once_endpoint_built_to_join_a_test_pools_database_
    public Given_an_exactly_once_endpoint_built_to_join_a_test_pools_database_after_its_reservation()
    {
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                              ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                              ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                               .Build();
-      _firstHost = CurrentTestsEndpointHost.Create(_rootContainer);
-      _secondHost = CurrentTestsEndpointHost.Create(_rootContainer);
-      _firstHost.RegisterEndpoint(new AlphaDeclaration(), new EnvironmentJoiningANamedDomainDatabase(_firstHost.Environment, DomainDatabaseName));
+      _firstHost = MatrixEndpointHost.Create(_rootContainer);
+      _secondHost = MatrixEndpointHost.Create(_rootContainer);
+      _firstHost.RegisterEndpoint(new AlphaDeclaration(), new NamedDomainDatabaseEnvironment(_firstHost.Environment, DomainDatabaseName));
    }
 
    protected override async Task InitializeAsyncInternal() => await _firstHost.StartAsync();
@@ -48,11 +48,11 @@ public class Given_an_exactly_once_endpoint_built_to_join_a_test_pools_database_
 
    [PCT] public void its_build_throws_naming_the_pools_that_leave_the_schemas_to_their_users()
    {
-      var thrown = Invoking(() => _secondHost.RegisterEndpoint(new BetaDeclaration(), new EnvironmentJoiningANamedDomainDatabase(_secondHost.Environment, DomainDatabaseName)))
+      var thrown = Invoking(() => _secondHost.RegisterEndpoint(new BetaDeclaration(), new NamedDomainDatabaseEnvironment(_secondHost.Environment, DomainDatabaseName)))
                   .Must().Throw<Exception>().Which;
 
-      var whatThePoolThrewWithinWhatTheContainerWrappedItIn = thrown.GetBaseException();
-      whatThePoolThrewWithinWhatTheContainerWrappedItIn.Message.Must().Contain("TestDatabaseSchemas.CreatedByTheirUsers");
+      var poolFailure = thrown.GetBaseException();
+      poolFailure.Message.Must().Contain("TestDatabaseSchemas.CreatedByTheirUsers");
    }
 
    class AlphaDeclaration : ExactlyOnceEndpointDeclaration<AlphaDeclaration>, IEndpointIdentity

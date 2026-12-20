@@ -21,7 +21,7 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
        where TEntityTeventImplementation : TTaggregateTeventImplementation, TEntityTevent
        where TEntityCreatedTevent : TEntityTevent
        where TEntity : Entity<TEntity, TEntityTevent, TEntityTeventImplementation, TEntityCreatedTevent, TEntityTeventIdGetterSetter>
-       where TEntityTeventIdGetterSetter : IGetSetTaggregateEntityTeventEntityId<TEntityTeventImplementation, TEntityTevent>;
+       where TEntityTeventIdGetterSetter : ITeventEntityIdGetterSetter<TEntityTeventImplementation, TEntityTevent>;
 
     public abstract class RemovableEntity<TEntity, TEntityTevent, TEntityTeventImplementation, TEntityCreatedTevent, TEntityRemovedTevent, TEntityTeventIdGetterSetter>(TTaggregate taggregate) : TeventiveRemovableEntity<TTaggregate, TTaggregateTevent, TTaggregateTeventImplementation, TEntity, TEntityTevent, TEntityTeventImplementation, TEntityCreatedTevent, TEntityRemovedTevent, TEntityTeventIdGetterSetter>(taggregate)
        where TEntityTevent : class, TTaggregateTevent
@@ -29,5 +29,5 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
        where TEntityCreatedTevent : TEntityTevent
        where TEntityRemovedTevent : TEntityTevent
        where TEntity : RemovableEntity<TEntity, TEntityTevent, TEntityTeventImplementation, TEntityCreatedTevent, TEntityRemovedTevent, TEntityTeventIdGetterSetter>
-       where TEntityTeventIdGetterSetter : IGetSetTaggregateEntityTeventEntityId<TEntityTeventImplementation, TEntityTevent>;
+       where TEntityTeventIdGetterSetter : ITeventEntityIdGetterSetter<TEntityTeventImplementation, TEntityTevent>;
 }

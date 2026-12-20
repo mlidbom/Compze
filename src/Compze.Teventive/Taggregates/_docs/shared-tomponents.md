@@ -25,7 +25,7 @@ Something must implement the interfaces. The classes mirror them:
 * It derives from `SharedTomponent<IPriceTevent>`, typed on its own tevent root.
 * Its state changes only in its tevent appliers, just as a taggregate's does. `ChangeTo` doesn't set `Amount`: it publishes a tevent, and the applier of that tevent sets `Amount`, when the tevent is published and again whenever the taggregate's history is replayed.
 * Its appliers are declared once for the class, with `DeclareAppliers`, stored in a static field, and passed to the base class by overriding the protected `TeventAppliers` property. More on that [below](#routing-tevents-back-to-the-shared-tomponent).
-* Its constructor takes a `SharedTomponentSlotInAnOwner<IPriceTevent>`: the slot it is in, in its owner, which the owner passes to it, as we'll see. That is how `Publish` knows where the tevent goes.
+* Its constructor takes a `BoundSharedTomponentSlot<IPriceTevent>`: the slot it is in, in its owner, which the owner passes to it, as we'll see. That is how `Publish` knows where the tevent goes.
 * It knows nothing of products, or of bundles.
 
 ## The owner's tevents adopt the shared tomponent's
@@ -58,7 +58,7 @@ Its five type arguments are the owner's class, the owner's tevent root and the c
 
 The slots are static: declared once, shared by every product, and costing a product nothing. Declare them in a nested static class, such as `Slots`. The runtime then creates them before they are first used, wherever the routing that uses them is written. Declared beside the routing in the owner's class itself, a slot would have to be written above it, since a class's static fields are initialized in the order written.
 
-The product constructs each price with its slot in this product: `Slots.ListPrice.In(this)`.
+The product constructs each price with its slot in this product: `Slots.ListPrice.BindTo(this)`.
 
 [!code-csharp[](shared-tomponents-and-tentities.cs#ProductConstructor)]
 
@@ -76,7 +76,7 @@ Every teventive class, whether a taggregate, a component or a shared tomponent, 
 
 So when the list price changes,
 
-[!code-csharp[](shared-tomponents-and-tentities.cs#ChangeTheListPrice)]
+[!code-csharp[](shared-tomponents-and-tentities.cs#ChangeListPrice)]
 
 the list price slot wraps the change in a `ProductListPriceTevent<>`, the product publishes that as its own tevent, the product's routing routes it through the list price slot back to the list price, and the list price's applier sets its `Amount`. The sale price never sees it.
 
@@ -88,7 +88,7 @@ The mistakes that are easy to make are loud:
 ## Subscribing to a shared tomponent's tevents
 To follow the list price of every product, subscribe to the whole published tevent:
 
-[!code-csharp[](shared-tomponents-and-tentities.cs#SubscribeToTheListPrice)]
+[!code-csharp[](shared-tomponents-and-tentities.cs#SubscribeToListPrice)]
 
 The handler gets the published tevent as it stands: `changed.Tevent` is the adopting wrapper tevent, a product tevent carrying the product's id, and `changed.Tevent.Tevent` is the price's own tevent.
 

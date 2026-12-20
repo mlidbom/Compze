@@ -82,7 +82,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_fi
    ///<summary>Closes the store started last, as a process does as it ends.</summary>
    async Task CloseStoreAsync()
    {
-      await _store.StopTheEngineAndDisposeAsync();
+      await _store.StopEngineAndDisposeAsync();
       _containers.Remove(_store);
    }
 
@@ -120,7 +120,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_fi
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var container in _containers) await container.StopTheEngineAndDisposeAsync();
+      foreach(var container in _containers) await container.StopEngineAndDisposeAsync();
    }
 
    public class after_a_unit_of_work_adds_a_vocab_and_the_store_reloads_reading_its_file : Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system_starting_from_a_MemoryPack_cache

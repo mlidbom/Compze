@@ -51,7 +51,7 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
       //The test databases on a root that outlives the endpoint, as their packages say: the endpoint's process lock is released after its
       //container's disposal, on a session the pool opened.
       _root = CreateRootBuilder().Build();
-      _host = EndpointHost.Production.Create(() => _root.CreateCloneContainerBuilder(), new EnvironmentDeclaringTheDomainDatabaseThroughThePublicBackendRegistrarExtensions());
+      _host = EndpointHost.Production.Create(() => _root.CreateCloneContainerBuilder(), new PublicBackendRegistrarEnvironment());
 
       _endpoint = _host.RegisterEndpoint(new PublicApiDomainDatabaseEndpointDeclaration(this));
    }
@@ -72,15 +72,15 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
    ///<summary>The environment whose database binding is this specification's point: the domain database declared exactly the<br/>
    /// way a consumer declares it — the current backend's public registrar extension followed by the feature sql layers, never the<br/>
    /// testing hosts' backend switch — plus the current test's transport.</summary>
-   class EnvironmentDeclaringTheDomainDatabaseThroughThePublicBackendRegistrarExtensions : IEndpointEnvironment
+   class PublicBackendRegistrarEnvironment : IEndpointEnvironment
    {
       public void Configure(EndpointBuilder endpointBuilder) =>
-         endpointBuilder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
+         endpointBuilder.ConfigureTransport(registrar => registrar.RegisterMatrixEndpointTransport());
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-         endpointBuilder.ConfigurePersistence(registrar => DeclareDomainDatabaseThroughThePublicRegistrarExtensions(registrar, connectionStringName: endpointBuilder.Configuration.Id.ToString()));
+         endpointBuilder.ConfigurePersistence(registrar => DeclareDomainDatabaseUsingPublicExtensions(registrar, connectionStringName: endpointBuilder.Configuration.Id.ToString()));
 
-      static IComponentRegistrar DeclareDomainDatabaseThroughThePublicRegistrarExtensions(IComponentRegistrar registrar, string connectionStringName) =>
+      static IComponentRegistrar DeclareDomainDatabaseUsingPublicExtensions(IComponentRegistrar registrar, string connectionStringName) =>
          TestEnv.SqlLayer switch
          {
             SqlLayer.MsSql => registrar.MsSqlDomainDatabase(connectionStringName)
@@ -110,7 +110,7 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((TommandProvingTheDeclaredPersistenceWorks _) =>
+         .ForTommand((PersistenceProbeTommand _) =>
           {
              _specification._tommandHandled = true;
              return Task.CompletedTask;
@@ -129,9 +129,9 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
 
    [PCT] public async Task a_tommand_the_endpoint_sends_itself_is_handled_through_the_extension_declared_persistence()
    {
-      await _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new TommandProvingTheDeclaredPersistenceWorks());
+      await _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new PersistenceProbeTommand());
       _tommandHandled.Must().BeTrue();
    }
 
-   protected internal class TommandProvingTheDeclaredPersistenceWorks : Remotable.ExactlyOnce.Tommand;
+   protected internal class PersistenceProbeTommand : Remotable.ExactlyOnce.Tommand;
 }

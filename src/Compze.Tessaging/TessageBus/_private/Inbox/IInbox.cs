@@ -21,7 +21,7 @@ interface IInbox : IInboxAdministration
    ///<summary>Registers consecutive <paramref name="tessages"/> from one sender in a single transaction and queues new<br/>
    /// admissions in stream order. Rejection throws <see cref="TessageRejectedByInboxException"/> without registering<br/>
    /// the batch. A registration failure stops the endpoint (<see cref="TessageRegistrationFailedException"/>).</summary>
-   Task ReceiveAsync(IReadOnlyList<TransportTessage.InComing> tessages);
+   Task ReceiveAsync(IReadOnlyList<TransportTessage.Incoming> tessages);
 
    ///<summary>Admits a self-sent <paramref name="tommand"/> in its sender's unit of work (<see cref="Inbox.UnitOfWorkBatch"/>).<br/>
    /// The inbox queues self-sends in commit order. Admission opens after recovery and closes at the end of shutdown.<br/>

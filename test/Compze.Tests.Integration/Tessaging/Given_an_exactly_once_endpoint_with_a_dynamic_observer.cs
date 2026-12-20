@@ -21,7 +21,7 @@ namespace Compze.Tests.Integration.Tessaging;
 
 ///<summary><see cref="IDynamicTeventObservers"/> in an endpoint's composition: resolved from the endpoint's container, it creates<br/>
 /// dynamic observers as it does in a plain container's, of the tevent types the endpoint subscribed to for them with<br/>
-/// <see cref="EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>, and refuses an observer of any other type, even of<br/>
+/// <see cref="EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>, and rejects an observer of any other type, even of<br/>
 /// tevents the endpoint itself publishes.</summary>
 public class Given_an_exactly_once_endpoint_with_a_dynamic_observer : UniversalTestBase
 {
@@ -35,8 +35,8 @@ public class Given_an_exactly_once_endpoint_with_a_dynamic_observer : UniversalT
 
    public Given_an_exactly_once_endpoint_with_a_dynamic_observer()
    {
-      _host = CurrentTestsEndpointHost.Create();
-      _endpoint = _host.RegisterEndpoint(new EndpointSubscribingToGreetingsForDynamicObservers());
+      _host = MatrixEndpointHost.Create();
+      _endpoint = _host.RegisterEndpoint(new DynamicGreetingObserverEndpoint());
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -65,14 +65,14 @@ public class Given_an_exactly_once_endpoint_with_a_dynamic_observer : UniversalT
          .Must().Throw<Exception>()
          .Which.Message.Must().Contain($"endpoint.{nameof(EndpointBuilder.SubscribeForDynamicObservers)}<{nameof(IMyNumberTevent.Published)}>()");
 
-   [PCT] public void creating_a_dynamic_observer_of_each_unit_of_work_of_a_tevent_type_the_endpoint_did_not_subscribe_for_dynamic_observers_throws_naming_the_type() =>
+   [PCT] public void creating_an_observer_per_unit_of_work_for_a_type_outside_the_endpoints_dynamic_subscriptions_throws_naming_the_type() =>
       Invoking(() => CreateDynamicObservers(observe => observe.ForTeventsPerUnitOfWork((IReadOnlyList<IMyNumberTevent.Published> _) => {})))
          .Must().Throw<Exception>()
          .Which.Message.Must().Contain(nameof(IMyNumberTevent.Published));
 
    IDisposable CreateDynamicObservers(Action<ITeventObservationRegistrar> observe) => _endpoint.ServiceLocator.Resolve<IDynamicTeventObservers>().ObserveTevents(observe);
 
-   class EndpointSubscribingToGreetingsForDynamicObservers : ExactlyOnceEndpointDeclaration<EndpointSubscribingToGreetingsForDynamicObservers>, IEndpointIdentity
+   class DynamicGreetingObserverEndpoint : ExactlyOnceEndpointDeclaration<DynamicGreetingObserverEndpoint>, IEndpointIdentity
    {
       public static string Name => "DynamicObserving";
       public static EndpointId Id => new(Guid.Parse("7C3E91B4-5A28-4F6D-9E17-2B84D0C6A953"));

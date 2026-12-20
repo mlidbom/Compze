@@ -37,17 +37,17 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
 {
    static readonly WaitTimeout HandlerTimeout = WaitTimeout.Seconds(30);
 
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
 
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _publisherEndpoint;
    readonly IThreadGate _subscriberBestEffortTeventHandlerGate = IThreadGate.NewOpen(HandlerTimeout, "subscriberBestEffortTeventHandler");
-   readonly ConcurrentQueue<IMyPriceTevent.Quoted> _bestEffortTeventsHandledOnTheSubscriber = new();
+   readonly ConcurrentQueue<IMyPriceTevent.Quoted> _receivedBestEffortTevents = new();
 
    public Given_two_best_effort_endpoints()
    {
       _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                             CurrentTestsBestEffortEnvironment.ParticipatingIn(_registry.Registry));
+                                             MatrixBestEffortEnvironment.WithRegistryParticipation(_registry.Registry));
 
       _publisherEndpoint = _host.RegisterEndpoint(new PublisherEndpointDeclaration());
       _host.RegisterEndpoint(new SubscriberEndpointDeclaration(this));
@@ -61,7 +61,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       ///<summary>The declaration states the relationship: a tevent published before the subscriber's first contact — the two<br/>
-      /// endpoints start in parallel and discover each other by reconciliation — is held for it and delivered on the meet,<br/>
+      /// endpoints start in parallel and discover each other by reconciliation — is held for it and delivered on discovery,<br/>
       /// instead of being lost to the startup race (queue-before-first-contact).</summary>
       protected override IReadOnlyList<EndpointId> RequiredPeers => [SubscriberEndpointDeclaration.Id];
    }
@@ -79,7 +79,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
          .ForTevent((IMyPriceTevent.Quoted tevent) =>
           {
-             _specification._bestEffortTeventsHandledOnTheSubscriber.Enqueue(tevent);
+             _specification._receivedBestEffortTevents.Enqueue(tevent);
              _specification._subscriberBestEffortTeventHandlerGate.AwaitPassThrough();
           });
    }
@@ -94,52 +94,52 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
 
    [PCT] public async Task a_best_effort_tevent_published_on_one_endpoint_is_handled_on_the_other()
    {
-      PublishOnThePublisherEndpointInATransaction(new MyBestEffortTevent { SequenceNumber = 1 });
+      PublishSynchronouslyInTransaction(new MyBestEffortTevent { SequenceNumber = 1 });
 
       await _subscriberBestEffortTeventHandlerGate.AwaitPassedThroughCountEqualToAsync(1);
-      _bestEffortTeventsHandledOnTheSubscriber.Single().SequenceNumber.Must().Be(1);
+      _receivedBestEffortTevents.Single().SequenceNumber.Must().Be(1);
    }
 
    [PCT] public async Task publishing_a_tevent_declaring_the_exactly_once_contract_fails_loud_naming_the_missing_delivery_leg() =>
-      (await InvokingAsync(async () => await PublishAsyncOnThePublisherEndpointInATransaction(new TeventDeclaringTheExactlyOnceContract()))
+      (await InvokingAsync(async () => await PublishInTransactionAsync(new SampleExactlyOnceTevent()))
         .Must().ThrowAsync<Exception>()).Which.Message.Must().Contain("demands the exactly-once delivery leg");
 
    [PCT] public void publishing_a_tevent_declaring_the_exactly_once_contract_through_the_synchronous_publish_fails_loud_naming_the_missing_delivery_leg() =>
-      Invoking(() => PublishOnThePublisherEndpointInATransaction(new TeventDeclaringTheExactlyOnceContract()))
+      Invoking(() => PublishSynchronouslyInTransaction(new SampleExactlyOnceTevent()))
         .Must().Throw<Exception>().Which.Message.Must().Contain("demands the exactly-once delivery leg");
 
    [PCT] public async Task registering_a_handler_for_a_tevent_declaring_the_exactly_once_contract_fails_at_build()
    {
-      await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.DeclaringNoTopology());
-      Invoking(() => host.RegisterEndpoint(new EndpointDeclarationDemandingAnExactlyOnceTeventSubscription()))
+      await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithoutTopology());
+      Invoking(() => host.RegisterEndpoint(new ExactlyOnceSubscriptionEndpointDeclaration()))
         .Must().Throw<Exception>().Which.Message.Must().Contain("wires no exactly-once delivery machinery");
    }
 
    [PCT] public async Task registering_a_transaction_ignoring_handler_for_a_tevent_declaring_the_exactly_once_contract_fails_at_build()
    {
-      await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.DeclaringNoTopology());
-      Invoking(() => host.RegisterEndpoint(new EndpointDeclarationDemandingExactlyOnceTeventObservation()))
+      await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithoutTopology());
+      Invoking(() => host.RegisterEndpoint(new ExactlyOnceObservationEndpointDeclaration()))
         .Must().Throw<Exception>().Which.Message.Must().Contain("wires no exactly-once delivery machinery");
    }
 
    [PCT] public async Task registering_a_handler_for_a_tommand_declaring_the_exactly_once_contract_fails_at_build()
    {
-      await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.DeclaringNoTopology());
-      Invoking(() => host.RegisterEndpoint(new EndpointDeclarationDemandingAnExactlyOnceTommandHandler()))
+      await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithoutTopology());
+      Invoking(() => host.RegisterEndpoint(new ExactlyOnceTommandHandlerEndpointDeclaration()))
         .Must().Throw<Exception>().Which.Message.Must().Contain("wires no exactly-once delivery machinery");
    }
 
    [PCT] public async Task building_an_endpoint_without_a_transport_protocol_fails_loud_naming_the_missing_declaration()
    {
-      await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentDeclaringNoTransportProtocol());
-      Invoking(() => host.RegisterEndpoint(new EndpointDeclarationWithoutATransportProtocol()))
+      await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new MissingTransportEnvironment());
+      Invoking(() => host.RegisterEndpoint(new MissingTransportEndpointDeclaration()))
         .Must().Throw<Exception>().Which.Message.Must().Contain("The endpoint declares no transport protocol");
    }
 
    ///<summary>The tier's declaration base makes an exactly-once tevent subscription structurally inexpressible — there is no<br/>
    /// registration override for it — so this declaration reaches the demand through the one surface where it can still be<br/>
-   /// written, the general <c>Declare</c> override, pinning the build-time roster assert as the last line of defense.</summary>
-   class EndpointDeclarationDemandingAnExactlyOnceTeventSubscription : BestEffortEndpointDeclaration<EndpointDeclarationDemandingAnExactlyOnceTeventSubscription>, IEndpointIdentity
+   /// written, the general <c>Declare</c> override, pinning the build-time handler map check as the last line of defense.</summary>
+   class ExactlyOnceSubscriptionEndpointDeclaration : BestEffortEndpointDeclaration<ExactlyOnceSubscriptionEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "ExactlyOnceSubscriptionOnABestEffortEndpoint";
       public static EndpointId Id { get; } = new(Guid.Parse("00ABB329-30C5-41BF-BB12-5684C59D6FE9"));
@@ -147,25 +147,25 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void Declare(BestEffortEndpointBuilder endpoint) =>
-         endpoint.RegisterTessageBusHandlers(handle => handle.ExactlyOnceTevents.ForTevent((ISampleTevent.DeclaringTheExactlyOnceContract _) => Task.CompletedTask));
+         endpoint.RegisterTessageBusHandlers(handle => handle.ExactlyOnceTevents.ForTevent((ISampleTevent.RequiringExactlyOnceDelivery _) => Task.CompletedTask));
    }
 
    ///<summary>The <c>ObserveTevents</c> override is shared across the tiers, so this exactly-once demand is expressible at<br/>
-   /// declaration time — the build-time roster assert catches it instead.</summary>
-   class EndpointDeclarationDemandingExactlyOnceTeventObservation : BestEffortEndpointDeclaration<EndpointDeclarationDemandingExactlyOnceTeventObservation>, IEndpointIdentity
+   /// declaration time — the build-time handler map check catches it instead.</summary>
+   class ExactlyOnceObservationEndpointDeclaration : BestEffortEndpointDeclaration<ExactlyOnceObservationEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "ExactlyOnceObservationOnABestEffortEndpoint";
       public static EndpointId Id { get; } = new(Guid.Parse("7B4B44F9-8873-49A0-B5C7-4E66A01726BF"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
-      protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe.ForTevent((ISampleTevent.DeclaringTheExactlyOnceContract _) => {});
+      protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe.ForTevent((ISampleTevent.RequiringExactlyOnceDelivery _) => {});
    }
 
    ///<summary>The tier's declaration base makes an exactly-once tommand handler structurally inexpressible — there is no<br/>
    /// registration override for it — so this declaration reaches the demand through the general <c>Declare</c> override,<br/>
-   /// pinning the build-time roster assert as the last line of defense.</summary>
-   class EndpointDeclarationDemandingAnExactlyOnceTommandHandler : BestEffortEndpointDeclaration<EndpointDeclarationDemandingAnExactlyOnceTommandHandler>, IEndpointIdentity
+   /// pinning the build-time handler map check as the last line of defense.</summary>
+   class ExactlyOnceTommandHandlerEndpointDeclaration : BestEffortEndpointDeclaration<ExactlyOnceTommandHandlerEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "ExactlyOnceTommandHandlerOnABestEffortEndpoint";
       public static EndpointId Id { get; } = new(Guid.Parse("88459CC0-4099-4BE0-9D23-5BAAECEEDB61"));
@@ -173,42 +173,42 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void Declare(BestEffortEndpointBuilder endpoint) =>
-         endpoint.RegisterTessageBusHandlers(handle => handle.ExactlyOnceTommands.ForTommand((TommandDeclaringTheExactlyOnceContract _) => Task.CompletedTask));
+         endpoint.RegisterTessageBusHandlers(handle => handle.ExactlyOnceTommands.ForTommand((SampleExactlyOnceTommand _) => Task.CompletedTask));
    }
 
-   class EndpointDeclarationWithoutATransportProtocol : BestEffortEndpointDeclaration<EndpointDeclarationWithoutATransportProtocol>, IEndpointIdentity
+   class MissingTransportEndpointDeclaration : BestEffortEndpointDeclaration<MissingTransportEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "BestEffortEndpointWithoutATransportProtocol";
       public static EndpointId Id { get; } = new(Guid.Parse("3C1FD1F9-C52E-455F-97D8-1F409D83F84B"));
    }
 
    ///<summary>An environment that deliberately declares no transport protocol, so composing in it pins the missing-transport foundation assert.</summary>
-   class EnvironmentDeclaringNoTransportProtocol : IEndpointEnvironment
+   class MissingTransportEnvironment : IEndpointEnvironment
    {
       public void Configure(EndpointBuilder endpointBuilder) {}
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {}
    }
 
-   void PublishOnThePublisherEndpointInATransaction(ITevent tevent) =>
+   void PublishSynchronouslyInTransaction(ITevent tevent) =>
       _publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
                                                                                                       unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(tevent));
 
-   async Task PublishAsyncOnThePublisherEndpointInATransaction(ITevent tevent) =>
+   async Task PublishInTransactionAsync(ITevent tevent) =>
       await _publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
                                                                                                  await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(tevent));
 
    ///<summary>The tevents the specification publishes on its own: none of the common fixture's.</summary>
    protected internal interface ISampleTevent : ITevent
    {
-      ///<summary>A tevent that declares the exactly-once contract, which a best-effort endpoint can't keep.</summary>
-      interface DeclaringTheExactlyOnceContract : ISampleTevent, IExactlyOnceTevent;
+      ///<summary>A tevent that declares the exactly-once guarantee, which a best-effort endpoint cannot provide.</summary>
+      interface RequiringExactlyOnceDelivery : ISampleTevent, IExactlyOnceTevent;
    }
 
-   protected internal class TeventDeclaringTheExactlyOnceContract : ISampleTevent.DeclaringTheExactlyOnceContract
+   protected internal class SampleExactlyOnceTevent : ISampleTevent.RequiringExactlyOnceDelivery
    {
       public TessageId Id { get; } = TessageId.New();
    }
 
-   protected internal class TommandDeclaringTheExactlyOnceContract : Remotable.ExactlyOnce.Tommand;
+   protected internal class SampleExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
 }

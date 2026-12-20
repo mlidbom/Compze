@@ -25,7 +25,7 @@ public class Stopping_remote_request_admission
 
    static async Task StopWithPendingReplyAsync(CancellationToken stop)
    {
-      await using var host = CurrentTestsEndpointHost.Create();
+      await using var host = MatrixEndpointHost.Create();
       var receiver = host.RegisterEndpoint(new Receiver());
       await host.StartAsync(CancellationToken.None);
       var handlers = receiver.ServiceLocator.Resolve<TransportRequestHandlerMap>();
@@ -52,19 +52,19 @@ public class Stopping_remote_request_admission
 
    [PCT] public async Task a_mapped_tuery_with_no_registered_handler_is_rejected_before_execution()
    {
-      await using var host = CurrentTestsEndpointHost.Create();
+      await using var host = MatrixEndpointHost.Create();
       var receiver = host.RegisterEndpoint(new Receiver());
       await host.StartAsync();
       var request = new TransportRequest(TransportRequestKind.TypermediaTuery, TessageId.New(),
          receiver.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(DisconnectedPeerTuery)), "{}", budget: new RemoteCallBudget(Typermedia.RemoteCallDeadline.Minutes(1), TimeProvider.System));
       var response = await DispatchAsync(receiver, request);
-      response.Outcome.Must().Be(TransportOutcome.RefusedBeforeExecution);
+      response.Outcome.Must().Be(TransportOutcome.RejectedBeforeExecution);
       response.FailureType.Must().Be(typeof(Engine.Exceptions.NoHandlerException).FullName!);
    }
 
    [PCT] public async Task an_unknown_payload_type_or_an_unreadable_body_is_rejected_before_handler_lookup()
    {
-      await using var host = CurrentTestsEndpointHost.Create();
+      await using var host = MatrixEndpointHost.Create();
       var receiver = host.RegisterEndpoint(new Receiver());
       await host.StartAsync();
       var mappedType = receiver.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(DisconnectedPeerTuery)).CanonicalString;
@@ -73,7 +73,7 @@ public class Stopping_remote_request_admission
          var request = new TransportRequest(TransportRequestKind.TypermediaTuery, TessageId.New(), typeId, nameof(DisconnectedPeerTuery),
                                             body, budget: new RemoteCallBudget(Typermedia.RemoteCallDeadline.Minutes(1), TimeProvider.System));
          var response = await DispatchAsync(receiver, request);
-         response.Outcome.Must().Be(TransportOutcome.RefusedBeforeExecution);
+         response.Outcome.Must().Be(TransportOutcome.RejectedBeforeExecution);
          response.FailureType.Must().NotBe(typeof(Engine.Exceptions.NoHandlerException).FullName!);
       }
    }

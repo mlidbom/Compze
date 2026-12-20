@@ -17,10 +17,10 @@ namespace Compze.Tessaging.Specifications.Administration;
 
 ///<summary>The caller of the Receiver's administration API (<see cref="IAdministrationNavigator"/>) gives up a call while the<br/>
 /// database server holds the call's command. The Receiver's retry policy gives up at once, so the first tommand is marked<br/>
-/// failed after its one failed try, and the Receiver then handles the second.</summary>
+/// failed after its one failed handling attempt, and the Receiver then handles the second.</summary>
 public class When_an_administration_call_held_by_the_database_server_is_cancelled() : ExactlyOnceSenderAndReceiverSpecification(RetryPolicy.GiveUpAfter(TimeSpan.Zero))
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+   static readonly TimeSpan CancellationTimeout = TimeSpan.FromSeconds(15);
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -35,12 +35,12 @@ public class When_an_administration_call_held_by_the_database_server_is_cancelle
       await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(ReceiversDatabase, sql => sql.ContainsOrdinal("@PageSize") && sql.ContainsOrdinal("MarkedFailedUtc")))
       {
          var reading = ReceiversAdministration.Navigator.GetAsync(EndpointAdministration.FailedTessages, cancellation.Token);
-         await blocked.AwaitBlockedAsync(Patience);
+         await blocked.AwaitBlockedAsync(CancellationTimeout);
          await cancellation.CancelAsync();
-         await InvokingAsync(() => reading.WaitAsync(Patience)).Must().ThrowAsync<OperationCanceledException>();
+         await InvokingAsync(() => reading.WaitAsync(CancellationTimeout)).Must().ThrowAsync<OperationCanceledException>();
       }
       (await GetFailedTessagesAsync(ReceiversAdministration)).FailedTessages.Single().Id.Must().Be(mark.Id);
-      await DisposeHostOnceTheReceiverMarkedTheFirstTommandFailedWithTheFailureOfItsOneTryAsync();
+      await VerifyFirstTommandFailureAndDisposeHostAsync();
    }
 
    [PCT] public async Task a_cancelled_retry_leaves_the_mark_as_it_was_and_a_later_retry_has_the_tommand_handled_once()
@@ -50,9 +50,9 @@ public class When_an_administration_call_held_by_the_database_server_is_cancelle
       await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(ReceiversDatabase, sql => sql.ContainsOrdinal("FailedWrappedTeventTypeId = NULL")))
       {
          var retrying = ReceiversAdministration.Navigator.PostAsync(mark.Retry._assert().NotNull(), cancellation.Token);
-         await blocked.AwaitBlockedAsync(Patience);
+         await blocked.AwaitBlockedAsync(CancellationTimeout);
          await cancellation.CancelAsync();
-         await InvokingAsync(() => retrying.WaitAsync(Patience)).Must().ThrowAsync<OperationCanceledException>();
+         await InvokingAsync(() => retrying.WaitAsync(CancellationTimeout)).Must().ThrowAsync<OperationCanceledException>();
       }
       var remaining = (await GetFailedTessagesAsync(ReceiversAdministration)).FailedTessages.Single();
       new { remaining.Id, remaining.MarkedFailedAt, remaining.FailedHandlingAttempts }.Must().DeepEqual(new { mark.Id, mark.MarkedFailedAt, FailedHandlingAttempts = 1 });
@@ -60,12 +60,11 @@ public class When_an_administration_call_held_by_the_database_server_is_cancelle
       await ReceiversAdministration.Navigator.PostAsync(remaining.Retry._assert().NotNull());
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
       HandledTommandNumbers.Must().SequenceEqual([2, 1]);
-      await DisposeHostOnceTheReceiverMarkedTheFirstTommandFailedWithTheFailureOfItsOneTryAsync();
+      await VerifyFirstTommandFailureAndDisposeHostAsync();
    }
 
-   ///<summary>Awaits the failure the Receiver marked the first tommand failed with, the failure of its one try, and disposes the<br/>
-   /// host, which then reports no failure.</summary>
-   async Task DisposeHostOnceTheReceiverMarkedTheFirstTommandFailedWithTheFailureOfItsOneTryAsync()
+   ///<summary>Observes the first tommand's failure before disposal so the host reports no further failure.</summary>
+   async Task VerifyFirstTommandFailureAndDisposeHostAsync()
    {
       (await GetTommandFailureMessageAsync()).Must().Be("Intentional failure of handling attempt 1 of tommand 1");
       (await DisposeHostAsync()).Must().BeNull();
