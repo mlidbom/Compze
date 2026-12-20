@@ -18,8 +18,8 @@ sealed class Findings
 
    internal void TypeNotKnown(Sample sample) =>
       _notRead.Add(sample.Kind == StoredValueKind.Snapshot
-                      ? $"{sample}: no snapshot is listed stored as {sample.StoredAs}. List one, or delete the samples if no store keeps the class any longer."
-                      : $"{sample}: its type id {sample.StoredAs} maps to no type. A type's id is kept when it is renamed; a type retired is read as another with ReadRetiredTypeAs.");
+                      ? $"{sample}: no snapshot is listed stored as {sample.StoredAs}. List one, or delete the samples if no store persists the class any longer."
+                      : $"{sample}: its type id {sample.StoredAs} maps to no type. A type's id is retained when it is renamed; a type retired is read as another with ReadRetiredTypeAs.");
 
    internal void DoesNotRead(Sample sample, Exception exception) => _notRead.Add($"{sample}: {exception.GetType().Name}: {exception.Message}");
 
@@ -40,11 +40,11 @@ sealed class Findings
       var message = new StringBuilder($"The serialization samples in {_folder.FullName}:");
       Section(message, "Don't read back:", _notRead);
       Section(message, "Lost when read back and written again:", _lost);
-      Section(message, "Classes the stores keep, with no value listed, so that nothing guards what they store:", _notListed);
+      Section(message, "Classes the stores persist, with no value listed, so that nothing guards what they store:", _notListed);
       Section(message, "Members no sample holds a value in, so that nothing guards them. Give each a value in a value you list:", _holdingNoValue);
-      Section(message, "Kept new, as no sample had the shape of a value listed. Commit them with the change that made them:", _kept);
+      Section(message, "Stored new, as no sample had the shape of a value listed. Commit them with the change that made them:", _kept);
       if(_notRead.Count + _lost.Count > 0)
-         message.Append("\n\nA member renamed keeps its stored name with [JsonPropertyName(\"…\")] on its property. One removed on purpose is named, on its type, "
+         message.Append("\n\nA member renamed retains its stored name with [JsonPropertyName(\"…\")] on its property. One removed on purpose is named, on its type, "
                       + "with [RemovedMembers(\"…\")]. Delete a sample only when nothing stored as it holds needs to be read any longer.");
 
       throw new SerializationSamplesException(message.ToString());

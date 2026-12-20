@@ -56,7 +56,7 @@ sealed class NonTransactionalTommandItCannotDeserialize
    {
       var markedFailedUtc = _runner.Clock.UtcNowToStore;
       await _runner.Journal.CompleteAsync(_input, failed, new TommandHandlerResult(), markedFailedUtc).caf();
-      this.Log().Error(_failureToDeserialize, $"Marked tommand {_input.TessageId}, sent by endpoint {_sender}, failed: the endpoint can't deserialize it, which no try can mend.");
+      this.Log().Error(_failureToDeserialize, $"Marked tommand {_input.TessageId}, sent by endpoint {_sender}, failed: the endpoint can't deserialize it, which no attempt can fix.");
       _runner.Administration.PublishTessageMarkedFailed(Description(failed), markedFailedUtc, failed.LastFailure);
       return new Outcome(terminalFailure: _failureToDeserialize);
    }

@@ -113,7 +113,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    {
       AssertCanChangeStore();
       State.Assert(Storage is not NoStorage,
-                   () => "This memory image state store has no storage to reload from: it was composed without one, such as StoredInJsonFiles, so it keeps its taggregates in memory only, and a reload would remove every one of them.");
+                   () => "This memory image state store has no storage to reload from: it was composed without one, such as StoredInJsonFiles, so it holds its taggregates in memory only, and a reload would remove every one of them.");
       State.Assert(!HasAmbientSession(), () => "A unit of work that has changed taggregates of the memory image state store can't reload it: the reload waits for every such unit of work to complete, this one included.");
       return _gate.WhileNoUnitOfWorkIsOpen(() =>
       {
@@ -143,7 +143,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    {
       AssertCanChangeStore();
       State.Assert(Storage is not NoStorage,
-                   () => "This memory image state store has no storage to write its taggregates to: it was composed without one, such as StoredInJsonFiles, so it keeps its taggregates in memory only.");
+                   () => "This memory image state store has no storage to write its taggregates to: it was composed without one, such as StoredInJsonFiles, so it holds its taggregates in memory only.");
       State.Assert(!HasAmbientSession(), () => "A unit of work that has changed taggregates of the memory image state store can't have it write every taggregate anew: that waits for every such unit of work to complete, this one included.");
       _gate.WhileNoUnitOfWorkIsOpen(() => _loadingMonitor.Locked(() =>
       {
@@ -185,7 +185,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    internal SnapshotableTaggregateClass DeclaredClassOf(Type taggregateClass)
    {
       State.Assert(_declaredClasses.ContainsKey(taggregateClass),
-                   $"The memory image state store keeps no {taggregateClass.FullName}: it keeps {string.Join(", ", TaggregateClasses.Select(it => it.FullName))}. Declare the class where the store is composed.");
+                   $"The memory image state store persists no {taggregateClass.FullName}: it persists {string.Join(", ", TaggregateClasses.Select(it => it.FullName))}. Declare the class where the store is composed.");
       return _declaredClasses[taggregateClass];
    }
 

@@ -236,7 +236,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    {
       AssertStillComposing();
       State.Assert(!requiredPeers.Contains(Configuration.Id), () => "An endpoint cannot require itself: a peer is another endpoint, and the endpoint's own roster serves its tessages in-boundary.");
-      State.Assert(!requiredPeers.Intersect(_peersNotQueuedFor).Any(), () => "A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is met, declining to queue means keeping nothing for it while it is away.");
+      State.Assert(!requiredPeers.Intersect(_peersNotQueuedFor).Any(), () => "A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is discovered, declining to queue means queuing nothing for it while it is away.");
       _requiredPeers.AddRange(requiredPeers);
       return this;
    }
@@ -251,7 +251,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    {
       AssertStillComposing();
       State.Assert(!peers.Contains(Configuration.Id), () => "An endpoint cannot decline queueing for itself: a peer is another endpoint, and the endpoint's own roster serves its tessages in-boundary.");
-      State.Assert(!peers.Intersect(_requiredPeers).Any(), () => "A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is met, declining to queue means keeping nothing for it while it is away.");
+      State.Assert(!peers.Intersect(_requiredPeers).Any(), () => "A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is discovered, declining to queue means queuing nothing for it while it is away.");
       _peersNotQueuedFor.AddRange(peers);
       return this;
    }

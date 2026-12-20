@@ -18,6 +18,6 @@ class MultipleHandlersForTessageTypeException : Exception
    MultipleHandlersForTessageTypeException(string message) : base(message) {}
 
    internal static MultipleHandlersForTessageTypeException BecausePatienceIsExhausted(Type tommandType, TimeSpan patience, IReadOnlyList<EndpointId> rememberedHandlerIds) => new(
-      $"More than one remembered peer advertises handling the tommand type {tommandType.GetFullNameCompilable()} ({string.Join(", ", rememberedHandlerIds)}), none of them is live, and none connected within the endpoint's handler-availability patience (waited {patience.TotalSeconds:0.###}s). "
-      + "A tommand binds to one specific receiver at send time, and with several remembered handlers there is no way to know which is current. This happens after a handler replacement whose retired endpoint is still remembered: bring the current handler up, so the send binds to the live one.");
+      $"More than one known peer advertises handling the tommand type {tommandType.GetFullNameCompilable()} ({string.Join(", ", rememberedHandlerIds)}), none of them is live, and none connected within the endpoint's handler-availability timeout (waited {patience.TotalSeconds:0.###}s). "
+      + "A tommand binds to one specific receiver at send time, and with several known handlers there is no way to know which is current. This happens after a handler replacement whose retired endpoint is still known: bring the current handler up, so the send binds to the live one.");
 }

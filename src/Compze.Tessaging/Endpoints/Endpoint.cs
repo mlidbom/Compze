@@ -212,7 +212,7 @@ public abstract partial class Endpoint : IEndpoint
    /// hand-over then stops without that work.</summary>
    void CompleteTheStartUnlessAHandOverHasBegun() => _theStartsCompletion.Locked(() =>
    {
-      if(_engine.HasAHandOverBegun) throw new OperationCanceledException($"The start of endpoint '{_configuration.Name}' ({Id}) was interrupted as it completed: another process asked for the endpoint.");
+      if(_engine.HasAHandOverBegun) throw new OperationCanceledException($"The start of endpoint '{_configuration.Name}' ({Id}) was interrupted as it completed: another process requested the endpoint.");
       _startCompleted = true;
    });
 

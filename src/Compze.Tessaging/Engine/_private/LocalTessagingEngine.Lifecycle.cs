@@ -124,7 +124,7 @@ sealed partial class LocalTessagingEngine
       var fatalFailures = _fatalFailures.Reported;
       _fatalFailuresSurfacedByStopping = fatalFailures.Count;
       var failure = fatalFailures.Count == 0 ? stoppingFailure : new StoppedOnFatalFailureException(
-         $"{WhatItsStopStops} stopped on a fatal failure in its own machinery: {_wire?.WhatItsFatalStopDid ?? "it refuses every unit of work that would begin publishing through it."}",
+         $"{WhatItsStopStops} stopped on a fatal failure in its own machinery: {_wire?.WhatItsFatalStopDid ?? "it rejects every unit of work that would begin publishing through it."}",
          stoppingFailure is null ? fatalFailures : [..fatalFailures, stoppingFailure]);
       if(failure != null)
       {

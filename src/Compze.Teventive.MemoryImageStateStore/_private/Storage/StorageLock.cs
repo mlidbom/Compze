@@ -115,7 +115,7 @@ sealed class StorageLock : IAsyncDisposable
    {
       _holding.Update(it => it.RefuseEveryUse());
       if(!await _holding.TryAwaitAsync(it => it.HasNoUseUnderWay, timeout: WaitForTheUsesUnderWay).caf())
-         throw new TimeoutException($"The memory image state store kept in {_whereItIsKept} is disposed, and waited {WaitForTheUsesUnderWay} for its uses of the storage under way to end: {_holding.Read(it => it.UsesUnderWay)} still haven't. "
+         throw new TimeoutException($"The memory image state store with its storage in {_whereItIsKept} is disposed, and waited {WaitForTheUsesUnderWay} for its uses of the storage under way to end: {_holding.Read(it => it.UsesUnderWay)} still haven't. "
                                   + "It keeps holding the storage until the process ends, so that no other memory image takes it while a write of this one can still land.");
       if(_holding.Update(it => it.TakeTheLockToRelease()) is {} toRelease)
          await toRelease.DisposeAsync().caf();
@@ -159,12 +159,12 @@ sealed class StorageLock : IAsyncDisposable
       internal void BeginAWrite(string whereItIsKept)
       {
          AssertNotDisposed(whereItIsKept);
-         State.Assert(_taken != null, $"The memory image state store kept in {whereItIsKept} writes before it has loaded, and so before it holds its storage.");
+         State.Assert(_taken != null, $"The memory image state store with its storage in {whereItIsKept} writes before it has loaded, and so before it holds its storage.");
          UsesUnderWay++;
       }
 
       void AssertNotDisposed(string whereItIsKept) =>
-         State.Assert(!_refusesEveryUse, $"The memory image state store kept in {whereItIsKept} is disposed, as its container is, so it neither loads nor writes any more: another memory image may hold its storage by now.");
+         State.Assert(!_refusesEveryUse, $"The memory image state store with its storage in {whereItIsKept} is disposed, as its container is, so it neither loads nor writes any more: another memory image may hold its storage by now.");
 
       internal void Hold(IAsyncDisposable taken)
       {

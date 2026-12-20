@@ -113,7 +113,7 @@ partial class HandlerAvailability : IHandlerAvailability
          return;
 
       throw new EndpointNotReadyException(
-         $"The endpoint could still not reach a handler for every awaited type when its patience ran out (waited {effectivePatience.TotalSeconds:0.###}s). Still unavailable: "
+         $"The endpoint could still not reach a handler for every awaited type when its handler-availability timeout expired (waited {effectivePatience.TotalSeconds:0.###}s). Still unavailable: "
          + string.Join("; ", stillUnavailable.Select(DescribeUnavailabilityOf)));
    }
 
@@ -135,7 +135,7 @@ partial class HandlerAvailability : IHandlerAvailability
 
       var rememberedHandlerIds = _peerRegistry.HandlerIdsFor(tessageType);
       return rememberedHandlerIds.Count == 0
-                ? $"{tessageType.GetFullNameCompilable()} (nothing this endpoint has ever met serves it)"
-                : $"{tessageType.GetFullNameCompilable()} (remembered peers whose last-known advertisement serves it: {string.Join(", ", rememberedHandlerIds)}, none live)";
+                ? $"{tessageType.GetFullNameCompilable()} (nothing this endpoint has ever discovered serves it)"
+                : $"{tessageType.GetFullNameCompilable()} (known peers whose last-known advertisement serves it: {string.Join(", ", rememberedHandlerIds)}, none live)";
    }
 }

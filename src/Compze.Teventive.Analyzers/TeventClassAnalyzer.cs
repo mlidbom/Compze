@@ -23,7 +23,7 @@ public sealed class TeventClassAnalyzer : DiagnosticAnalyzer
    static readonly DiagnosticDescriptor IsNotOneOfTheTaggregatesTeventClasses = TeventStructureRule.Warning(
       "CompzeTeventive0004",
       "A class implements a taggregate's tevent without being one of that taggregate's tevent classes",
-      "'{0}' implements '{1}', a tevent of the taggregate whose tevents '{2}' roots, without being one of that taggregate's tevent classes, which derive from {3}. Only the taggregate publishes its tevents, as instances of its own tevent classes: an instance of any other class tells every subscriber of '{1}' of something that never happened to that taggregate. If the taggregate is to publish '{0}', derive it from {3}. If it stands in for the taggregate's tevent in a test, have the taggregate publish the real one. If something else publishes it, root it in a tevent hierarchy of its own.");
+      "'{0}' implements '{1}', a tevent of the taggregate whose tevents '{2}' roots, without being one of that taggregate's tevent classes, which derive from {3}. Only the taggregate publishes its tevents, as instances of its own tevent classes: an instance of any other class notifies every subscriber of '{1}' of something that never happened to that taggregate. If the taggregate is to publish '{0}', derive it from {3}. If it stands in for the taggregate's tevent in a test, have the taggregate publish the real one. If something else publishes it, root it in a tevent hierarchy of its own.");
 
    static readonly DiagnosticDescriptor IsInAnotherAssemblyThanItsHierarchy = TeventStructureRule.Warning(
       "CompzeTeventive0005",

@@ -21,7 +21,7 @@ class TessageRegistrationFailedException : Exception
    internal static TessageRegistrationFailedException WhileSaving(EndpointConfiguration endpoint, TransportTessage.InComing tessage, Exception failure) =>
       new(tessage.TessageId,
           $"The endpoint {endpoint.Name} could not register the {Describe(tessage)} in its inbox, so it stops. "
-        + "The sender keeps the tessage, and those it sent after it, and delivers them once the endpoint runs again. "
+        + "The sender retains the tessage, and those it sent after it, and delivers them once the endpoint runs again. "
         + "Remove the cause of the failure, the inner exception, and start the endpoint again.",
           failure);
 

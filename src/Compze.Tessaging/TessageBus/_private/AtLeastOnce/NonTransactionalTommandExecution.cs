@@ -60,7 +60,7 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
 
    async Task<Outcome> SettleTimeoutAsync(AttemptState begun, Task invocation, TommandTryLifetime lifetime, CancellationToken stopping)
    {
-      var timeout = new TimeoutException($"Try {begun.Number} of tommand {_input.TessageId} exceeded {_registration.CancelTryAfter}. The endpoint is joining the cancelled handler before any new try.");
+      var timeout = new TimeoutException($"Attempt {begun.Number} of tommand {_input.TessageId} exceeded {_registration.CancelTryAfter}. The endpoint is joining the cancelled handler before any new attempt.");
       this.Log().Warning(timeout, timeout.Message);
       AttemptState failure;
       try { failure = await RecordFailureAsync(begun, timeout, lifetime, timedOut: true).caf(); }

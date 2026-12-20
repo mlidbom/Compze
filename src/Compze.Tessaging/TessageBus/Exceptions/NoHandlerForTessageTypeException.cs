@@ -14,6 +14,6 @@ public class NoHandlerForTessageTypeException : Exception
    NoHandlerForTessageTypeException(string message) : base(message) {}
 
    internal static NoHandlerForTessageTypeException BecausePatienceIsExhausted(Type tommandType, TimeSpan patience) => new(
-      $"Nothing handles the tommand type {tommandType.GetFullNameCompilable()}: neither this endpoint's own handlers nor any remembered peer's advertisement, and no first contact with an endpoint handling it occurred within the endpoint's handler-availability patience (waited {patience.TotalSeconds:0.###}s). "
-      + "An endpoint that handles the type must be met at least once before sends can bind to it: almost certainly a deployment or configuration error — the handling endpoint is not deployed, does not announce to this endpoint's registry, or does not advertise the type.");
+      $"Nothing handles the tommand type {tommandType.GetFullNameCompilable()}: neither this endpoint's own handlers nor any known peer's advertisement, and no first contact with an endpoint handling it occurred within the endpoint's handler-availability timeout (waited {patience.TotalSeconds:0.###}s). "
+      + "An endpoint that handles the type must be discovered at least once before sends can bind to it: almost certainly a deployment or configuration error — the handling endpoint is not deployed, does not announce to this endpoint's registry, or does not advertise the type.");
 }

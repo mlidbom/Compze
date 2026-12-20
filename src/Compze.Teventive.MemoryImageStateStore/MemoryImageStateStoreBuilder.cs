@@ -108,7 +108,7 @@ public sealed class MemoryImageStateStoreBuilder
                                              .Where(it => it.IsGenericType && it.GetGenericTypeDefinition() == typeof(ISnapshotable<,>) && it.GenericTypeArguments[0] == typeof(TTaggregate))
                                              .ToList();
       Argument.Assert(snapshotables.Count == 1,
-                      $"{typeof(TTaggregate).FullName} implements ISnapshotable<{typeof(TTaggregate).Name}, TSnapshot> {snapshotables.Count} times. The memory image state store keeps a class that implements it once, for a snapshot type of its own.");
+                      $"{typeof(TTaggregate).FullName} implements ISnapshotable<{typeof(TTaggregate).Name}, TSnapshot> {snapshotables.Count} times. The memory image state store persists a class that implements it once, for a snapshot type of its own.");
       return snapshotables[0].GenericTypeArguments[1];
    }
 
@@ -308,9 +308,9 @@ public sealed class MemoryImageStateStoreBuilder
       if(_files == null) return;
       var filesDeclared = _files.Declarations.ToList();
       var keptWithoutFiles = _taggregateClasses.Keys.Where(kept => filesDeclared.None(it => it.TaggregateClass == kept)).Select(it => it.FullName).ToList();
-      State.Assert(keptWithoutFiles.None(), $"The memory image state store is kept in files, and no files are declared for {string.Join(", ", keptWithoutFiles)}. Declare each class's files where the store is composed.");
+      State.Assert(keptWithoutFiles.None(), $"The memory image state store has its storage in files, and no files are declared for {string.Join(", ", keptWithoutFiles)}. Declare each class's files where the store is composed.");
       var filesOfClassesNotKept = filesDeclared.Where(it => !_taggregateClasses.ContainsKey(it.TaggregateClass)).Select(it => it.TaggregateClass.FullName).ToList();
-      State.Assert(filesOfClassesNotKept.None(), $"Files are declared for {string.Join(", ", filesOfClassesNotKept)}, which the memory image state store isn't declared to keep.");
+      State.Assert(filesOfClassesNotKept.None(), $"Files are declared for {string.Join(", ", filesOfClassesNotKept)}, which the memory image state store isn't declared to persist.");
       var sharingAFolder = filesDeclared.SelectMany(one => filesDeclared.Where(other => other != one && one.SharesFilesWith(other)).Select(other => new[] { one, other })).FirstOrDefault();
       State.Assert(sharingAFolder == null,
                    $"The files of {sharingAFolder![0].TaggregateClass.FullName}, in \"{sharingAFolder[0].Folder}\", and of {sharingAFolder[1].TaggregateClass.FullName}, in \"{sharingAFolder[1].Folder}\", share a folder. Each class's files need a folder of their own.");

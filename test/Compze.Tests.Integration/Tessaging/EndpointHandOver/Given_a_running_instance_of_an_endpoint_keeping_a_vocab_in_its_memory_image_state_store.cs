@@ -347,7 +347,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
          }
 
          [PCT] public void the_seconds_start_fails_saying_another_process_asked_for_the_endpoint_during_it_so_it_hands_itself_over_instead_of_starting() =>
-            _whatTheSecondsStartThrew.Message.Must().Contain("was interrupted: another process asked for the endpoint during the start, so the endpoint hands itself over to that process instead of starting");
+            _whatTheSecondsStartThrew.Message.Must().Contain("was interrupted: another process requested the endpoint during the start, so the endpoint hands itself over to that process instead of starting");
 
          [PCT] public void the_seconds_start_fails_with_no_OperationCanceledException() =>
             _whatTheSecondsStartThrew.GetType().Must().Satisfy(it => !it.IsAssignableTo(typeof(OperationCanceledException)));
@@ -457,7 +457,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
          }
 
          [PCT] public void the_seconds_start_fails_saying_the_process_running_the_endpoint_did_not_answer_its_ask() =>
-            _refusal.Message.Must().Contain("is still running in another process, which didn't answer this process's ask to hand the endpoint over");
+            _refusal.Message.Must().Contain("is still running in another process, which didn't respond to this process's request to hand the endpoint over");
 
          [PCT] public void the_refusal_names_the_process_running_the_endpoint() =>
             _refusal.Message.Must().Contain($"held for running the endpoint {nameof(VocabKeeper)}, by process {Environment.ProcessId}");
@@ -568,7 +568,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
          }
 
          [PCT] public void the_thirds_start_fails_saying_it_never_asked_since_another_process_asked_all_the_two_seconds_it_waited() =>
-            _theThirdsRefusal.Message.Must().Contain("which this process never asked to hand the endpoint over: another process asked for it all the 2 seconds this one waits");
+            _theThirdsRefusal.Message.Must().Contain("which this process never requested to hand the endpoint over: another process requested it all the 2 seconds this one waits");
 
          [PCT] public void the_thirds_refusal_names_the_process_running_the_endpoint() =>
             _theThirdsRefusal.Message.Must().Contain($"held for running the endpoint {nameof(VocabKeeper)}, by process {Environment.ProcessId}");

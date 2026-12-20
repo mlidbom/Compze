@@ -190,7 +190,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    {
       SocketException => $"no connection could be made: {failure.Message}",
       IOException => $"the connection ended: {failure.Message}",
-      TimeoutException => $"nothing answered a connect within {VanishedMachineDetection.PatienceForTheConnect.TotalSeconds:0} seconds",
+      TimeoutException => $"nothing responded to a connect within {VanishedMachineDetection.PatienceForTheConnect.TotalSeconds:0} seconds",
       _ => throw new UnreachableException($"An attempt to connect that failed with {failure.GetType()} isn't one that finds the server not there.")
    };
 

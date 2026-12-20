@@ -63,7 +63,7 @@ sealed class TaggregateJsonFiles : ITaggregateJsonFiles
    string PathOf(Type taggregateClass, EntityId id)
    {
       Argument.Assert(_classes.ContainsKey(taggregateClass),
-                      $"The memory image state store keeps no {taggregateClass.FullName}, so it has no file of one: it keeps {string.Join(", ", _classes.Keys.Select(it => it.FullName))}.");
+                      $"The memory image state store persists no {taggregateClass.FullName}, so it has no file of one: it persists {string.Join(", ", _classes.Keys.Select(it => it.FullName))}.");
       return Of(taggregateClass).FileOf(id);
    }
 

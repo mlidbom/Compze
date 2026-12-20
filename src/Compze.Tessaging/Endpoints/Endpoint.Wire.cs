@@ -39,7 +39,7 @@ public abstract partial class Endpoint
       /// observer subscribes to, its peers send it only those.</summary>
       public void AssertADynamicObserverMissesNothingItsPeersPublish(TeventObserverRegistration observer) =>
          State.Assert(_teventTypesSubscribedForDynamicObservers.Any(observer.ObservesOnlyTeventsCompatibleWith),
-                      $"{observer.SubscribedTeventType.FullName} isn't subscribed to for dynamic observers in this endpoint, so a dynamic observer of it is refused, even if only this endpoint's own process publishes it. An endpoint asks its peers for the tevent types it subscribes to only when it starts, and nothing can tell that no peer publishes this one: the observer would observe the tevents published in its own process and, silently, none of those other endpoints publish. Subscribe to it, or to a tevent type it is compatible with, where the endpoint is composed: endpoint.{nameof(EndpointBuilder.SubscribeForDynamicObservers)}<{observer.SubscribedTeventType.Name}>().");
+                      $"{observer.SubscribedTeventType.FullName} isn't subscribed to for dynamic observers in this endpoint, so a dynamic observer of it is rejected, even if only this endpoint's own process publishes it. An endpoint requests the tevent types it subscribes to from its peers only when it starts, and nothing can tell that no peer publishes this one: the observer would observe the tevents published in its own process and, silently, none of those other endpoints publish. Subscribe to it, or to a tevent type it is compatible with, where the endpoint is composed: endpoint.{nameof(EndpointBuilder.SubscribeForDynamicObservers)}<{observer.SubscribedTeventType.Name}>().");
 
       ///<summary>Retracts the address, stops sending and listening, and drains what the endpoint accepted, then runs the engine's own<br/>
       /// phases, then drains its loopback executions and settles process ownership: an exactly-once endpoint joins the writers that<br/>
@@ -60,7 +60,7 @@ public abstract partial class Endpoint
          stop.ReportPhase("waiting for startup");
          await endpoint._lifecycleGate.WaitAsync().caf();
          endpoint._lifecycleGate.Release();
-         await stop.PhaseAsync("stopping its watch for another process asking for it, and waiting for any work it runs when asked to hand over to end", () => endpoint.StopWatchingForAnAskAsync(stop)).caf();
+         await stop.PhaseAsync("stopping its watch for another process requesting it, and waiting for any work it runs when requested to hand over to end", () => endpoint.StopWatchingForAnAskAsync(stop)).caf();
          await stop.PhaseAsync("retracting its address", () => endpoint.RetractAddressAsync(stop.ReportPhase)).caf();
          //An announcement failure is reported but says nothing about the lifetime of a writer.
          var failuresBeforeJoining = stop.FailuresSoFar;
@@ -94,7 +94,7 @@ public abstract partial class Endpoint
       public Task HandOverAsync(Action<string> reportStopPhase) => _endpoint.HandOverAsync(reportStopPhase);
 
       static string WaitingForTheUnitsOfWorkAdmitted(IReadOnlyList<string> unitsOfWork) =>
-         $"waiting for units of work that began publishing or sending through it to end: {string.Join("; ", unitsOfWork)}. The stop refuses any "
+         $"waiting for units of work that began publishing or sending through it to end: {string.Join("; ", unitsOfWork)}. The stop rejects any "
        + "other that would begin, and waits for these, so that what they commit is observed, and written before it gives up its process lock, "
        + $"such as units of work that the application runs itself through {nameof(Typermedia.IIndependentLocalTypermediaNavigator)}. "
        + "Stop that work, or wait for it to end, before stopping the endpoint";

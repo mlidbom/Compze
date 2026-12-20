@@ -81,7 +81,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       //review-naming: PartitionTheHandlingOrderBy, and its parameter orderingPartitionOf: put to Magnus on topic
       //   7d123507fdf24e51ba7681154c449938 ("Order per key: the public API's snames").
       AssertStillComposing();
-      State.Assert(_orderingPartitionOf is null, () => "The endpoint already declared its ordering partitioner: an endpoint has one, which answers for every tessage.");
+      State.Assert(_orderingPartitionOf is null, () => "The endpoint already declared its ordering partitioner: an endpoint has one, which is called for every tessage.");
       _orderingPartitionOf = orderingPartitionOf;
       return this;
    }
@@ -149,8 +149,8 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       AssertStillComposing();
       State.Assert(_handOverWaitingAtMost is null, () => "The endpoint already declared that it hands over between processes: it declares it once.");
       Argument.Assert(!waitingAtMost.IsInfinite && waitingAtMost.Value > TimeSpan.Zero,
-                      () => "A start that asks for the endpoint waits for the process running it to stop and hand it over: as long as that process's whole stop may take, and no longer. "
-                          + "So it waits some time, and not without end, which would hide a process that never hands over, such as one that doesn't declare it, and keep every other process that asks meanwhile waiting behind it.");
+                      () => "A start that requests the endpoint waits for the process running it to stop and hand it over: as long as that process's whole stop may take, and no longer. "
+                          + "So it waits some time, and not without end, which would hide a process that never hands over, such as one that doesn't declare it, and keep every other process that requests it meanwhile waiting behind it.");
       _handOverWaitingAtMost = waitingAtMost;
       return this;
    }
@@ -219,8 +219,8 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       State.Assert(_registerDomainDatabase is not null,
                    () => "The endpoint declares no domain database. An exactly-once endpoint's durable vertical — inbox, outbox, durably stored known peers — lives in the domain database it joins: declare it in the environment's ConfigureDomainDatabase, e.g. endpointBuilder.ConfigurePersistence(registrar => registrar.PgSqlDomainDatabase(...).PgSqlTessagingSqlLayer()). An endpoint that deliberately persists nothing is a best-effort endpoint instead (BestEffortEndpointDeclaration).");
       State.Assert(_workWhenAskedToHandOver.Count == 0 || _handOverWaitingAtMost != null,
-                   () => $"The endpoint declares work to run when asked to hand over ({nameof(WhenAskedToHandOver)}), but not that it hands over between processes ({nameof(HandsOverBetweenProcesses)}): "
-                       + "no process asks it to hand over, so the work would never run. Declare both, or neither, as in a build of the application that never gives up the endpoint.");
+                   () => $"The endpoint declares work to run when requested to hand over ({nameof(WhenAskedToHandOver)}), but not that it hands over between processes ({nameof(HandsOverBetweenProcesses)}): "
+                       + "no process requests it to hand over, so the work would never run. Declare both, or neither, as in a build of the application that never gives up the endpoint.");
    }
 
    ///<summary>The durable vertical: the declared domain database, the endpoint's place in it (the table-set and the endpoint<br/>

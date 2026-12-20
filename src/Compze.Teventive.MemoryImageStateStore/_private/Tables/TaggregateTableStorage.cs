@@ -123,14 +123,14 @@ sealed class TaggregateTableStorage : ITaggregateStorageWritingInTheTransaction
    void RecordThatTheTablesLockWasLost(Exception sessionDeath)
    {
       _theTablesLockWasLostBecause = sessionDeath;
-      this.Log().Error(sessionDeath, $"The memory image state store kept in {WhereItIsKept} lost its lock on them: the database session holding it died. Another memory image may take them now, so this one commits nothing more.");
+      this.Log().Error(sessionDeath, $"The memory image state store with its storage in {WhereItIsKept} lost its lock on them: the database session holding it died. Another memory image may take them now, so this one commits nothing more.");
    }
 
    ///<summary>Throws if the database session holding the tables' lock has died, so that another memory image may have taken them since.</summary>
    void AssertTheTablesLockIsNotLost()
    {
       if(_theTablesLockWasLostBecause is {} sessionDeath)
-         throw new InvalidOperationException($"The memory image state store kept in {WhereItIsKept} lost its lock on them when the database session holding it died, so another memory image may have taken them since. This memory image commits nothing more: dispose its container, and start the store anew once the database is reachable.", sessionDeath);
+         throw new InvalidOperationException($"The memory image state store with its storage in {WhereItIsKept} lost its lock on them when the database session holding it died, so another memory image may have taken them since. This memory image commits nothing more: dispose its container, and start the store anew once the database is reachable.", sessionDeath);
    }
 
    ///<summary>Whether <paramref name="loaded"/> holds the state <paramref name="heldSnapshot"/> holds, as the rows hold state: see<br/>

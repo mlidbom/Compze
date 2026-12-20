@@ -91,7 +91,7 @@ sealed class FilesOfAClass
       string TheGuidOfTheClassIn(ITypeMap typeMap)
       {
          State.Assert(typeMap.TypesMappedToAGuidOfTheirOwn.Contains(TaggregateClass),
-                      $"The memory image state store keeps {TaggregateClass.FullName} in files, in a folder named by the GUID the type map maps the class to, and the type map maps it to none of its own. Map it, as your other types are mapped: map.Map<{TaggregateClass.Name}>(\"<a GUID of its own>\"). Or name its folder: FolderOf<{TaggregateClass.Name}>(\"<its folder>\").");
+                      $"The memory image state store stores {TaggregateClass.FullName} in files, in a folder named by the GUID the type map maps the class to, and the type map maps it to none of its own. Map it, as your other types are mapped: map.Map<{TaggregateClass.Name}>(\"<a GUID of its own>\"). Or name its folder: FolderOf<{TaggregateClass.Name}>(\"<its folder>\").");
          //todo:compze: Compze.TypeIdentifiers' TypeId gives no GUID of a type mapped to one of its own, so this reads it from the TypeId's
          //   canonical string, "<GUID>, 0" for such a type. Take it from the TypeId once it gives it.
          var typeId = typeMap.GetId(TaggregateClass).CanonicalString;

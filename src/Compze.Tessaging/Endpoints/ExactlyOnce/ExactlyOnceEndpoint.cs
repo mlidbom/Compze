@@ -101,7 +101,7 @@ public class ExactlyOnceEndpoint : Endpoint
          return;
       }
 
-      this.Log().Info($"Endpoint '{Name}' ({Id}) handing itself over to the process that asks for it: {asker}");
+      this.Log().Info($"Endpoint '{Name}' ({Id}) handing itself over to the process that requests it: {asker}");
       ExpectASuccessorWithin(_processLock.HowLongTheSuccessorWaits);
       if(HandOverAtOnceIfStillStarting()) return;
       try
@@ -129,9 +129,9 @@ public class ExactlyOnceEndpoint : Endpoint
                          KeepWhatItThrowsAsync(() => CancelTheWorkOnceNoProcessAsksAsync(cancelTheWork, stopLooking.Token))).caf();
 
       return failures.IsEmpty ? null : new AggregateException(
-         $"Endpoint '{Name}' ({Id}) was asked to hand itself over to another process, and the work its declaration gives it to run when asked, with "
+         $"Endpoint '{Name}' ({Id}) was requested to hand itself over to another process, and the work its declaration gives it to run when requested to, with "
        + $"{nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.WhenAskedToHandOver)}, failed. The endpoint handed itself over all the same, "
-       + "so work of the application's that still ran through it may have been refused, or found the endpoint's container disposed.", failures);
+       + "so work of the application's that still ran through it may have been rejected, or found the endpoint's container disposed.", failures);
 
       async Task RunEachWorkThenStopLookingAsync()
       {
@@ -168,8 +168,8 @@ public class ExactlyOnceEndpoint : Endpoint
          return;
       }
 
-      this.Log().Warning($"Endpoint '{Name}' ({Id}) cancels the work it runs when asked to hand over: no process asks for it any more, as when the process that asked gave up waiting. "
-                       + "Once the work has ended, the endpoint stops all the same, as it does once asked, and the next process that claims it finds it free.");
+      this.Log().Warning($"Endpoint '{Name}' ({Id}) cancels the work it runs when requested to hand over: no process requests it any more, as when the process that requested it gave up waiting. "
+                       + "Once the work has ended, the endpoint stops all the same, as it does once requested to, and the next process that claims it finds it free.");
       await cancelTheWork.CancelAsync().caf();
    }
 
@@ -237,7 +237,7 @@ public class ExactlyOnceEndpoint : Endpoint
    static string WaitingForTheApplicationsOwn(IReadOnlyList<string> unitsOfWork) =>
       $"waiting for units of work that the application runs itself to end: {string.Join("; ", unitsOfWork)}. The endpoint's stop cancels and joins "
     + $"the units of work the endpoint runs, but not those the application runs itself, such as through {nameof(IIndependentLocalTypermediaNavigator)} "
-    + $"or {nameof(IIndependentTommandSender)}: of those it waits for each that sent the endpoint a tessage, since it keeps its process lock until "
+    + $"or {nameof(IIndependentTommandSender)}: of those it waits for each that sent the endpoint a tessage, since it holds its process lock until "
     + "that tessage's row is written or rolled back. Stop that work, or wait for it to end, before stopping the endpoint";
 
    ///<summary>The inbox opens, handling nothing yet, and the outbox's durable storage initializes, in the listening phase — before any<br/>

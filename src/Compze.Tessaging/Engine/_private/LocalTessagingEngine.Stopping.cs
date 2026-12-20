@@ -222,7 +222,7 @@ sealed partial class LocalTessagingEngine
       }
 
       static string WaitingForTheUnitsOfWorkAdmitted(IReadOnlyList<string> unitsOfWork) =>
-         $"waiting for units of work that began publishing through it to end: {string.Join("; ", unitsOfWork)}. The stop refuses any other that "
+         $"waiting for units of work that began publishing through it to end: {string.Join("; ", unitsOfWork)}. The stop rejects any other that "
        + "would begin, and waits for these, so that what they commit is observed. Stop that work, or wait for it to end, before stopping the engine";
    }
 }

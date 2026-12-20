@@ -8,7 +8,7 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 class TessageRefusedAfterAFailedRegistrationException : TessageRefusedByTheInboxException
 {
    internal TessageRefusedAfterAFailedRegistrationException(TransportTessage.InComing tessage, TessageRegistrationFailedException failedRegistration)
-      : base($"The inbox refused tessage {tessage.TessageId}: it registers nothing more, since registering tessage {failedRegistration.TessageId} failed, and the endpoint is stopping. "
-           + "The sender keeps the tessage, and delivers it once the endpoint runs again.",
+      : base($"The inbox rejected tessage {tessage.TessageId}: it registers nothing more, since registering tessage {failedRegistration.TessageId} failed, and the endpoint is stopping. "
+           + "The sender retains the tessage, and delivers it once the endpoint runs again.",
              failedRegistration) {}
 }

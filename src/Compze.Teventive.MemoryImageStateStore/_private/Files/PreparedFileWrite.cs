@@ -70,7 +70,7 @@ sealed class PreparedFileWrite : IPreparedWrite
    {
       if(_commitsAsTheTransactionsDecision)
       {
-         State.Assert(_hasCommitted, $"The write of a memory image state store kept in files, in {_storesFolder}, committed as its transaction's decision, and yet hadn't when the unit of work committed.");
+         State.Assert(_hasCommitted, $"The write of a memory image state store with its storage in files, in {_storesFolder}, committed as its transaction's decision, and yet hadn't when the unit of work committed.");
          return;
       }
 
@@ -145,7 +145,7 @@ sealed class PreparedFileWrite : IPreparedWrite
       });
 
    void StopTheProcess(Exception exception) =>
-      Environment.FailFast($"A memory image state store kept in files failed to commit a write of its files in {_storesFolder}. The process stops so that the next start can finish the write from its journal, or discard it if no journal was written.", exception);
+      Environment.FailFast($"A memory image state store with its storage in files failed to commit a write of its files in {_storesFolder}. The process stops so that the next start can finish the write from its journal, or discard it if no journal was written.", exception);
 
    ///<summary>Deletes the temporary files: the unit of work rolled back, or the write failed before its journal was written.</summary>
    public void Discard()

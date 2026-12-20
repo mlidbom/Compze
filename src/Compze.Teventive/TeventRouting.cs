@@ -40,7 +40,7 @@ public abstract class TeventRouting
    internal static void AssertDeclaresItsTeventAppliers(object teventive, TeventRouting? appliers)
    {
       State.Assert(appliers is not null,
-                   $"{teventive.GetType().FullName} declares no tevent appliers: its TeventAppliers returns none. Declare them with its base class's DeclareAppliers, keep them in a static field, and return them from the class's override: protected override TeventRouting TeventAppliers => Appliers;");
+                   $"{teventive.GetType().FullName} declares no tevent appliers: its TeventAppliers returns none. Declare them with its base class's DeclareAppliers, store them in a static field, and return them from the class's override: protected override TeventRouting TeventAppliers => Appliers;");
       appliers.AssertDeclaredForTheClassOf(teventive);
    }
 
@@ -54,7 +54,7 @@ public abstract class TeventRouting
    /// a routing it doesn't declare for itself has forgotten its own, and would lose its appliers.</summary>
    internal void AssertDeclaredForTheClassOf(object teventive) =>
       State.Assert(DeclaredFor == teventive.GetType(),
-                   $"{teventive.GetType().FullName} uses the tevent routing declared for {DeclaredFor.FullName}. Every class declares its own: extend its base class's with {nameof(TeventRouting<,>.Extend)}, keep it in a static field, and return it from the class's own override of TeventAppliers, or of TeventHandlers for tevent handlers.");
+                   $"{teventive.GetType().FullName} uses the tevent routing declared for {DeclaredFor.FullName}. Every class declares its own: extend its base class's with {nameof(TeventRouting<,>.Extend)}, store it in a static field, and return it from the class's own override of TeventAppliers, or of TeventHandlers for tevent handlers.");
 }
 
 ///<summary>The tevent routing of the class <typeparamref name="TInstance"/>, whose tevents are <typeparamref name="TTevent"/>s. See <see cref="TeventRouting"/>.</summary>

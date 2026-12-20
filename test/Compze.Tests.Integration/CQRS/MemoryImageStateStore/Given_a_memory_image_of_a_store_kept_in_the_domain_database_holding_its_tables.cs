@@ -94,7 +94,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       (await InvokingAsync(() => TheFirst.DisposeAsync().AsTask()).Must().ThrowAsync<Exception>()).Which.ToString().Must().Contain("was disposed before it had stopped");
    }
 
-   protected static string TheHolderAsItRecordsItself => $"held for the memory image state store kept in the domain database's tables, by process {Environment.ProcessId} (";
+   protected static string TheHolderAsItRecordsItself => $"held for the memory image state store with its storage in the domain database's tables, by process {Environment.ProcessId} (";
 
    ///<summary>The domain database the tables are in, and its server, as a connection to it names them.</summary>
    protected string TheDomainDatabase => _composition.Resolve<IDbPool>().DatabaseFor(DomainDatabase).NameOnItsServer();
@@ -198,10 +198,10 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          _refusal = Invoking(() => ReaderOf(TheSecond).TryGet<StoredVocab>(VocabId, out _)).Must().Throw<TimeoutException>().Which;
 
       [PCT] public void the_seconds_first_use_fails_saying_another_holds_the_tables() =>
-         _refusal.Message.Must().Contain("The memory image state store kept in the tables of the domain database ").Contain(" is held by another");
+         _refusal.Message.Must().Contain("The memory image state store with its storage in the tables of the domain database ").Contain(" is held by another");
 
       [PCT] public void the_refusal_names_the_domain_database_holding_the_tables_and_its_server_as_a_connection_to_it_names_them() =>
-         _refusal.Message.Must().Contain($"kept in the tables of the domain database {TheDomainDatabase} is held by another");
+         _refusal.Message.Must().Contain($"with its storage in the tables of the domain database {TheDomainDatabase} is held by another");
 
       [PCT] public void the_refusal_names_the_process_holding_the_tables_its_machine_and_since_when() =>
          _refusal.Message.Must().Contain(TheHolderAsItRecordsItself).Contain($") on {Environment.MachineName}, since ");
@@ -245,7 +245,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          }
 
          [PCT] public void the_first_units_of_work_rolls_back_because_its_store_is_disposed() =>
-            _theFirstsCommitFailure.Message.Must().Contain("The memory image state store kept in the domain database's tables is disposed");
+            _theFirstsCommitFailure.Message.Must().Contain("The memory image state store with its storage in the domain database's tables is disposed");
 
          [PCT] public void a_reload_of_the_second_finds_no_taggregate_changed() => _aReloadOfTheSecond.Changed.Must().BeEmpty();
 

@@ -91,7 +91,7 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
 
       message.Must().Contain(nameof(MyExactlyOnceTommandHandledOnlyByTheLateEndpoint));
       message.Must().Contain(nameof(MyTueryHandledOnlyByTheLateEndpoint));
-      message.Must().Contain("nothing this endpoint has ever met serves it");
+      message.Must().Contain("nothing this endpoint has ever discovered serves it");
    }
 
    ///<summary>Composes and starts the endpoint serving the late-handled types — after the host's phase barrier already ran,<br/>

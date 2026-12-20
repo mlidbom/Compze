@@ -13,7 +13,7 @@ public class When_no_sample_is_kept_yet : Given_the_serialization_samples_of_a_c
       TheSamplesKept().Must().SequenceEqual(["Documents/CatPhoto", "Snapshots/cat", "Tessages/FeedTheCat", "Tevents/AnimalTevent.Born", "Tevents/AnimalTevent.Named"]);
 
    [XF] public void the_check_fails_listing_the_samples_it_kept_so_that_they_are_committed() =>
-      _failure.Must().Contain("Kept new").Contain("Snapshots/cat.").Contain("Tessages/FeedTheCat.");
+      _failure.Must().Contain("Stored new").Contain("Snapshots/cat.").Contain("Tessages/FeedTheCat.");
 
    [XF] public void a_snapshot_is_kept_under_the_name_its_class_is_stored_under() =>
       TheSample("Snapshots/cat")["StoredAs"]!.GetValue<string>().Must().Be("cat");

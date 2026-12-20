@@ -43,7 +43,7 @@ static class TcpConnection
       catch(Exception endedEarly) when(endedEarly is SocketException or ObjectDisposedException or OperationCanceledException && patienceOrCancellation.IsCancellationRequested)
       {
          cancellationToken.ThrowIfCancellationRequested();
-         throw new TimeoutException($"Nothing answered a connect to {serverListensAt} within {patience.TotalSeconds:0.#} seconds.", endedEarly);
+         throw new TimeoutException($"Nothing responded to a connect to {serverListensAt} within {patience.TotalSeconds:0.#} seconds.", endedEarly);
       }
    }
 

@@ -28,7 +28,7 @@ sealed class FilesAsADurableParticipant : ISinglePhaseNotification
    internal static void TakePartIn(Transaction transaction, PreparedFileWrite write, string storesFolder)
    {
       State.Assert(transaction.TransactionInformation.DistributedIdentifier == Guid.Empty,
-                   $"A memory image state store kept in files, in {storesFolder}, can't take part in a distributed transaction: it commits only as a transaction's one durable participant, in a single phase, and has no recovery.");
+                   $"A memory image state store with its storage in files, in {storesFolder}, can't take part in a distributed transaction: it commits only as a transaction's one durable participant, in a single phase, and has no recovery.");
       try
       {
          transaction.EnlistDurable(ResourceManagerIdentifier, new FilesAsADurableParticipant(write), EnlistmentOptions.None);
@@ -41,9 +41,9 @@ sealed class FilesAsADurableParticipant : ISinglePhaseNotification
    }
 
    static string WhyTheFilesCantShareTheirTransaction(string storesFolder) =>
-      $"This transaction holds another durable resource, such as a database connection, so a memory image state store kept in files, in {storesFolder}, can't take part in it. A crash between their commits would lose the files' change, "
+      $"This transaction holds another durable resource, such as a database connection, so a memory image state store with its storage in files, in {storesFolder}, can't take part in it. A crash between their commits would lose the files' change, "
     + "or, in an endpoint with exactly-once delivery, deliver a tevent about a change that was lost, or count a tessage as handled while its change was lost. "
-    + "Compze can't make them commit as one. Keep them in separate units of work, or, if that loss is acceptable, declare it on the store's files: "
+    + "Compze can't make them commit as one. Put them in separate units of work, or, if that loss is acceptable, declare it on the store's files: "
     + $"files => files.{nameof(TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase)}().";
 
    ///<summary>The transaction's decision, made by the files as its one durable participant: the write commits, or, if it fails before its<br/>
@@ -69,7 +69,7 @@ sealed class FilesAsADurableParticipant : ISinglePhaseNotification
    public void Prepare(PreparingEnlistment preparingEnlistment)
    {
       _write.Discard();
-      preparingEnlistment.ForceRollback(new InvalidOperationException("A memory image state store kept in files commits only as a transaction's one durable participant, in a single phase. It can't take part in a distributed transaction, having no recovery."));
+      preparingEnlistment.ForceRollback(new InvalidOperationException("A memory image state store with its storage in files commits only as a transaction's one durable participant, in a single phase. It can't take part in a distributed transaction, having no recovery."));
    }
 
    ///<summary>Only a two-phase commit commits here, and the files vote to roll back every one in <see cref="Prepare"/>.</summary>

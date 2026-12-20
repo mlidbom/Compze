@@ -23,7 +23,7 @@ sealed class TaggregateTables : ITaggregateTables
    ///<summary>The refusal of the batch for <paramref name="purpose"/>, which waited <paramref name="waited"/> for the tables in<br/>
    /// <paramref name="theDatabase"/>, which another still holds: <paramref name="holder"/>, as that holder recorded itself as it took their lock.</summary>
    static TimeoutException Refusal(string purpose, string theDatabase, string? holder, WaitTimeout waited) =>
-      new($"The memory image state store kept in {TaggregateTableStorage.WhereItIsKeptIn(theDatabase)} is held by another, which the batch for {purpose} waited {waited} for to release it: "
+      new($"The memory image state store with its storage in {TaggregateTableStorage.WhereItIsKeptIn(theDatabase)} is held by another, which the batch for {purpose} waited {waited} for to release it: "
         + $"its lock is held {StorageHeldByAnother.AsRecorded(holder)}. The batch didn't run. "
         + "One memory image at a time uses the tables, from its first load until its container is disposed, and a batch holds them while it runs.");
 }

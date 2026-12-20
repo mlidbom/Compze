@@ -117,7 +117,7 @@ sealed class TeventStoreSession : ITaggregateStoreSession
    ///<remarks>The store keeps only classes whose tevents have identity, so the cast can't fail while that holds.</remarks>
    static ITaggregateTevent<ITaggregateTeventWithIdentity> WithIdentity(ITaggregateTevent<ITaggregateTevent> publishedTevent) =>
       publishedTevent as ITaggregateTevent<ITaggregateTeventWithIdentity>
-   ?? throw new InvalidOperationException($"{publishedTevent.Tevent.GetType().FullName} has no identity, so a tevent store can't keep it. A taggregate kept in a tevent store publishes tevents implementing {nameof(ITaggregateTeventWithIdentity)}.");
+   ?? throw new InvalidOperationException($"{publishedTevent.Tevent.GetType().FullName} has no identity, so a tevent store can't store it. A taggregate persisted in a tevent store publishes tevents implementing {nameof(ITaggregateTeventWithIdentity)}.");
 
    public void AssertNoPublishHasFailed()
    {

@@ -70,7 +70,7 @@ partial class TessagingConnection
          _tessageStorage = tessageStorage;
          _numbering = numbering;
          _failuresToDeliver = IFailuresReportedOncePerRunForEach.New<TessageId>(
-            reportAFailure: (tessageId, failure) => this.Log().Warning(failure, $"Delivery failed for tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}. It is tried again, backing off, and the log reports again only a failure that differs, and the delivery that succeeds."),
+            reportAFailure: (tessageId, failure) => this.Log().Warning(failure, $"Delivery failed for tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}. It is retried, backing off, and the log reports again only a failure that differs, and the delivery that succeeds."),
             reportTheRecovery: tessageId => this.Log().Info($"Delivered tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}, after failed deliveries."));
       }
 

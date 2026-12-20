@@ -221,7 +221,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
          [PCT] public void a_synchronous_one_that_gets_each_for_update_is_refused_the_tables_naming_the_start_that_holds_them() =>
             Invoking(() => _anotherStart.ScopeFactory.ExecuteUnitOfWork(GetEachForUpdateAndChangeIt))
               .Must().Throw<TimeoutException>().Which.Message
-              .Must().Contain($"held for the memory image state store kept in the domain database's tables, by process {Environment.ProcessId} (");
+              .Must().Contain($"held for the memory image state store with its storage in the domain database's tables, by process {Environment.ProcessId} (");
       }
    }
 }

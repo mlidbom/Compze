@@ -39,9 +39,9 @@ class OrdersEndpoint : ExactlyOnceEndpointDeclaration<OrdersEndpoint>, IEndpoint
    public static EndpointId Id { get; } = new(Guid.Parse("5B8E2D41-7C3A-4F69-9E1D-0A6B4C2F8D73"));
 
    protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) => observe
-      .ForTevent((ITessageHandlingAttemptFailed tryFailed, IScopeResolver _) =>
+      .ForTevent((ITessageHandlingAttemptFailed attemptFailed, IScopeResolver _) =>
        {
-          Console.WriteLine($"Try {tryFailed.FailedHandlingAttempts} of tessage {tryFailed.TessageId} failed: {tryFailed.Failure.Message}");
+          Console.WriteLine($"Handling attempt {attemptFailed.FailedHandlingAttempts} of tessage {attemptFailed.TessageId} failed: {attemptFailed.Failure.Message}");
           return Task.CompletedTask;
        })
       .ForTevent((ITessageMarkedFailed<IExactlyOnceTommand> marked, IScopeResolver _) =>

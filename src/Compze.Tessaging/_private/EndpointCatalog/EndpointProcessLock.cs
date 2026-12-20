@@ -135,13 +135,13 @@ class EndpointProcessLock
       var whereTheLockIs = await WhereTheLockIsAsync().caf();
       var heldBy = await HeldByAsync().caf();
       throw new EndpointAlreadyRunningInAnotherProcessException(take.TimeItAsked is {} timeItAsked
-         ? $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which didn't answer this process's ask to hand the endpoint over "
-         + $"within the {InSeconds(timeItAsked)} this process asked: its process lock {whereTheLockIs} is still held {heldBy}. A process that runs the endpoint answers only if it "
-         + $"declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses)}, and answers by running the work it declares "
+         ? $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which didn't respond to this process's request to hand the endpoint over "
+         + $"within the {InSeconds(timeItAsked)} this process gave it: its process lock {whereTheLockIs} is still held {heldBy}. A process that runs the endpoint responds only if it "
+         + $"declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses)}, and responds by running the work it declares "
          + $"with {nameof(ExactlyOnceEndpointBuilder.WhenAskedToHandOver)}, stopping, disposing its container and then releasing the lock, which may take longer: "
          + "as long as that work takes, 30 seconds to drain, and up to two minutes to dispose its container."
-         : $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which this process never asked to hand the endpoint over: another "
-         + $"process asked for it all the {InSeconds(waitingAtMost.Value)} this one waits, and a process asks only once another's ask has ended. Its process lock "
+         : $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which this process never requested to hand the endpoint over: another "
+         + $"process requested it all the {InSeconds(waitingAtMost.Value)} this one waits, and a process makes its request only once another's has ended. Its process lock "
          + $"{whereTheLockIs} is held {heldBy}.");
 
       static string InSeconds(TimeSpan time) => string.Create(CultureInfo.InvariantCulture, $"{time.TotalSeconds:0.#} seconds");
@@ -244,8 +244,8 @@ class EndpointProcessLock
    /// first failure of a run, each later one that differs from the failure reported before it, and the look that succeeds again.</summary>
    IFailuresReportedOncePerRun FailuresOfTheLooksForAnAsk() =>
       IFailuresReportedOncePerRun.New(
-         reportAFailure: failure => this.Log().Error(failure, $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) failed to look for another process asking for it. It looks again every {TimeBetweenTheLooksForAnAsk}, and the log reports again only a failure that differs, and the look that succeeds."),
-         reportTheRecovery: () => this.Log().Info($"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) succeeds again in looking for another process asking for it."));
+         reportAFailure: failure => this.Log().Error(failure, $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) failed to poll for another process requesting it. It polls again every {TimeBetweenTheLooksForAnAsk}, and the log reports again only a failure that differs, and the look that succeeds."),
+         reportTheRecovery: () => this.Log().Info($"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) succeeds again in polling for another process requesting it."));
 
    //Ownership belongs to the process until explicit release. If a stopping phase cannot join its writers,
    //collecting a disposed endpoint must not finalize its lock file or database connection under those writers.

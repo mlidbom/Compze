@@ -82,7 +82,7 @@ partial class TessagingConnection
          var neverSent = _peerQueue.DequeueAll();
          if(neverSent.Count == 0) return;
 
-         this.Log().Info($"Delivery to not-queued-for endpoint {_connection.EndpointInformation.Id} stopped with {neverSent.Count} tessage(s) still queued: they are dropped rather than kept for the peer's return - the composition declared this endpoint keeps nothing for it.");
+         this.Log().Info($"Delivery to not-queued-for endpoint {_connection.EndpointInformation.Id} stopped with {neverSent.Count} tessage(s) still queued: they are dropped rather than queued for the peer's return - the composition declared this endpoint queues nothing for it.");
          foreach(var dropped in neverSent)
             _connection._tessagesInFlightTracker.BestEffortDeliveryEnded(dropped, _connection.EndpointInformation.Id);
       }
@@ -171,7 +171,7 @@ partial class TessagingConnection
          this.Log().Warning(exception, $"Best-effort delivery to endpoint {_connection.EndpointInformation.Id} failed: the in-flight tessage {inFlightAtFailure.TessageId} is dropped - without receiver dedup a re-send could duplicate it - and the stream pauses with the remainder queued, resuming when the peer is reachable again.");
 
          _consecutiveProbeFailures = 0;
-         var failedProbes = IFailuresReportedOncePerRun.New(probeFailure => this.Log().Warning(probeFailure, $"Probe of endpoint {_connection.EndpointInformation.Id} failed; best-effort delivery stays paused, probing again, backing off, and the log reports again only a failure that differs, and the probe the peer answers."));
+         var failedProbes = IFailuresReportedOncePerRun.New(probeFailure => this.Log().Warning(probeFailure, $"Probe of endpoint {_connection.EndpointInformation.Id} failed; best-effort delivery stays paused, probing again, backing off, and the log reports again only a failure that differs, and the probe the peer responds to."));
          while(!_connection._cancellationSource.IsCancellationRequested)
          {
             var backoff = TimeSpan.FromSeconds(0.5 * Math.Pow(2, Math.Min(_consecutiveProbeFailures, 7)));
@@ -184,7 +184,7 @@ partial class TessagingConnection
                _connection._endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), _connection.RemoteAddress, _connection._cancellationSource.Token).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
                _attachment!.NotifyDeliveryStartedOrResumed();
-               this.Log().Info($"Endpoint {_connection.EndpointInformation.Id} answered the probe; best-effort delivery resumes with the queued remainder.");
+               this.Log().Info($"Endpoint {_connection.EndpointInformation.Id} responded to the probe; best-effort delivery resumes with the queued remainder.");
                return;
             }
             //The peer is still not there, or still failing: exactly what is being waited out. Any other failure is fatal.

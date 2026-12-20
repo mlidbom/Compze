@@ -21,7 +21,7 @@ public class MultipleHandlersForTypermediaTypeException : TessageNotExecutedExce
    MultipleHandlersForTypermediaTypeException(string message) : base(message) {}
 
    internal static MultipleHandlersForTypermediaTypeException BecausePatienceIsExhausted(Type tessageType, TimeSpan patience, IReadOnlyList<EndpointId> handlerEndpointIds) => new(
-      $"More than one connected endpoint advertises handling the typermedia type {tessageType.GetFullNameCompilable()} ({string.Join(", ", handlerEndpointIds)}), and the ambiguity did not resolve within the endpoint's handler-availability patience (waited {patience.TotalSeconds:0.###}s). "
+      $"More than one connected endpoint advertises handling the typermedia type {tessageType.GetFullNameCompilable()} ({string.Join(", ", handlerEndpointIds)}), and the ambiguity did not resolve within the endpoint's handler-availability timeout (waited {patience.TotalSeconds:0.###}s). "
       + "A typermedia tessage executes on exactly one handler, and with several live handlers there is no way to know which is intended. This happens when a replacement endpoint runs alongside the endpoint it replaces: retire one of them.");
 
    internal static MultipleHandlersForTypermediaTypeException AmongTheClientsConnectedEndpoints(Type tessageType, IReadOnlyList<EndpointId> handlerEndpointIds) => new(

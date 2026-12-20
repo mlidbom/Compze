@@ -11,7 +11,7 @@ public sealed class TommandHandlingAttemptId : IEquatable<TommandHandlingAttempt
    public bool Equals(TommandHandlingAttemptId? other) => other != null && Number == other.Number && TommandId == other.TommandId;
    public override bool Equals(object? obj) => obj is TommandHandlingAttemptId other && Equals(other);
    public override int GetHashCode() => HashCode.Combine(TommandId, Number);
-   public override string ToString() => $"{TommandId}, try {Number}";
+   public override string ToString() => $"{TommandId}, attempt {Number}";
    public static bool operator ==(TommandHandlingAttemptId? left, TommandHandlingAttemptId? right) => Equals(left, right);
    public static bool operator !=(TommandHandlingAttemptId? left, TommandHandlingAttemptId? right) => !Equals(left, right);
 }

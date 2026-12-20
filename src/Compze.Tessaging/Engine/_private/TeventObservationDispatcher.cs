@@ -113,7 +113,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
    void AssertTheObserversCanStillObserve(IPublisherTevent<ITevent> aCommittedTevent)
    {
       State.Assert(!_wasDisposedUnstopped, $"{WasDisposedUnstopped}, so no observer will observe the {aCommittedTevent.Tevent.GetType().FullName} committed afterwards. {StopTheEngineBeforeTheContainerIsDisposed}");
-      Invariant.Assert(!_hasStopped, $"{_whatStopped} has stopped, yet {aCommittedTevent.Tevent.GetType().FullName} was queued for its observers: nothing can be queued once the engine's stop has drained the observers, since its admission of units of work refuses every unit of work that would publish, and it waits for those it admitted before. Something committed or arrived past both.");
+      Invariant.Assert(!_hasStopped, $"{_whatStopped} has stopped, yet {aCommittedTevent.Tevent.GetType().FullName} was queued for its observers: nothing can be queued once the engine's stop has drained the observers, since its admission of units of work rejects every unit of work that would publish, and it waits for those it admitted before. Something committed or arrived past both.");
    }
 
    ///<summary>Whether any observer's subscription matches <paramref name="wrapperTeventType"/> — the deserialization-frugal<br/>
@@ -212,7 +212,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
       if(_hasStopped) return;
       _wasDisposedUnstopped = true;
       var observationsDropped = AllQueues().Sum(it => it.End());
-      State.Assert(observationsDropped == 0, $"{WasDisposedUnstopped}, and {observationsDropped} tevent observations its observers had yet to make were dropped: the container refuses the scopes they run in once its disposal has begun. {StopTheEngineBeforeTheContainerIsDisposed}");
+      State.Assert(observationsDropped == 0, $"{WasDisposedUnstopped}, and {observationsDropped} tevent observations its observers had yet to make were dropped: the container rejects the scopes they run in once its disposal has begun. {StopTheEngineBeforeTheContainerIsDisposed}");
    }
 
    const string WasDisposedUnstopped = "The Tessaging engine's container was disposed before the engine had stopped";

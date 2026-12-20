@@ -32,7 +32,7 @@ public class When_the_samples_are_kept : Given_the_serialization_samples_of_a_co
 
       [XF] public void the_check_reads_it_back_with_nothing_lost() => _failure.Must().NotContain("Don't read back").NotContain("Lost when read back");
 
-      [XF] public void the_check_keeps_a_sample_of_the_listed_snapshot_which_no_longer_has_the_member() => _failure.Must().Contain("Kept new").Contain("Snapshots/cat.");
+      [XF] public void the_check_keeps_a_sample_of_the_listed_snapshot_which_no_longer_has_the_member() => _failure.Must().Contain("Stored new").Contain("Snapshots/cat.");
 
       public class and_the_check_runs_again : and_a_cats_sample_holds_a_member_the_snapshot_names_as_removed
       {
@@ -87,7 +87,7 @@ public class When_the_samples_are_kept : Given_the_serialization_samples_of_a_co
 
       [XF] public void it_keeps_a_sample_of_it_beside_the_one_kept() => TheSamplesKept().Count(it => it == "Snapshots/cat").Must().Be(2);
 
-      [XF] public void the_check_fails_listing_that_sample_alone() => _failure.Must().Contain("Kept new").NotContain("Tessages/FeedTheCat.");
+      [XF] public void the_check_fails_listing_that_sample_alone() => _failure.Must().Contain("Stored new").NotContain("Tessages/FeedTheCat.");
 
       [XF] public void a_member_it_leaves_without_a_value_is_guarded_by_the_sample_kept_before() => _failure.Must().NotContain("Members no sample holds a value in");
    }

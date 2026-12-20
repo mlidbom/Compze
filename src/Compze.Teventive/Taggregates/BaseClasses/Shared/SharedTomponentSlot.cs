@@ -84,7 +84,7 @@ public sealed class SharedTomponentSlot<TOwner, TOwnerTevent, TOwnerTeventImplem
    void ISharedTomponentSlot<TTomponentTevent>.PublishInternal(object owner, object publisher, TTomponentTevent tevent)
    {
       State.Assert(ReferenceEquals(_tomponentOf((TOwner)owner), publisher),
-                   $"A shared tomponent constructed with the slot for {typeof(TAdoptingWrapperTevent)} publishes, but its {typeof(TOwner)} keeps another tomponent in that slot's member. Construct each shared tomponent with the slot of the member it is kept in.");
+                   $"A shared tomponent constructed with the slot for {typeof(TAdoptingWrapperTevent)} publishes, but its {typeof(TOwner)} holds another tomponent in that slot's member. Construct each shared tomponent with the slot of the member that holds it.");
       ((ITeventiveInternals<TOwnerTevent, TOwnerTeventImplementation>)owner).PublishInternal(Adopt(tevent));
    }
 #pragma warning restore CS0618

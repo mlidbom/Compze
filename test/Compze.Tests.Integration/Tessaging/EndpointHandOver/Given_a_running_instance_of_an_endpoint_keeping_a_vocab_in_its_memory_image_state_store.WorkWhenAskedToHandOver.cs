@@ -165,7 +165,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
          }
 
          [PCT] public void the_seconds_start_fails_saying_the_first_did_not_answer_its_ask() =>
-            _theSecondsRefusal.Message.Must().Contain("is still running in another process, which didn't answer this process's ask to hand the endpoint over");
+            _theSecondsRefusal.Message.Must().Contain("is still running in another process, which didn't respond to this process's request to hand the endpoint over");
 
          [PCT] public void the_firsts_works_token_is_cancelled_no_sooner_than_the_two_seconds_the_second_asks() =>
             _theWorksTokenCancelledAfter.Must().Satisfy(it => it >= TimeSpan.FromSeconds(2));

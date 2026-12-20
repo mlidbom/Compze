@@ -56,7 +56,7 @@ public static partial class TimeAsserter
                                                             {_description}:
                                                             {howTheyExceededThem.Indent()}
                                                             """);
-            Log.Warning($"Try: {_tries} {howTheyExceededThem}");
+            Log.Warning($"Attempt: {_tries} {howTheyExceededThem}");
             return false;
          }
 
@@ -73,7 +73,7 @@ public static partial class TimeAsserter
       internal TimeSpan PauseBeforeTheNextTry()
       {
          var pause = Math.Min(Math.Pow(2, _tries), 50) * 10.Milliseconds();
-         Log.Warning($"Waiting {pause.FormatReadable()} before try {_tries + 1}");
+         Log.Warning($"Waiting {pause.FormatReadable()} before attempt {_tries + 1}");
          return pause;
       }
 
