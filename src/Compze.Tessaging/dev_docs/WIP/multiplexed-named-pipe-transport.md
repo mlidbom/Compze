@@ -9,7 +9,7 @@ its response first. The client delivers the response to the caller registered fo
 
 Magnus approved topic 64 for implementation on 2026-12-02. The wire below is the contract for
 the first version 2 implementation in increment 2. Its terminal outcomes, deadline and rejection during shutdown come from
-the approved [remote call design](remote-call-outcomes.md). HTTP retains its request-scoped transport.
+the approved remote call design of topic 40. HTTP retains its request-scoped transport.
 
 The wire is at version 3 since 2026-12-02: [the last section](#version-3-a-client-numbers-its-connections-and-a-deadline-travels-as-the-time-remaining)
 says what changed, and holds where it differs from the sections before it. The transport-neutral classes are in
@@ -180,7 +180,7 @@ a delivery-start notification.
 ## Version 6: one request carries a run of a delivery stream's exactly-once tessages
 
 Built 2026-12-14 on the branch delivering-a-pairs-waiting-tessages-in-batches, on Magnus's go on the topic
-`872c58eabf324e46ab959e76e564a287`: [delivering a pair's queued tessages in batches](delivering-a-pairs-queued-tessages-in-batches.md).
+`872c58eabf324e46ab959e76e564a287`: delivering a pair's queued tessages in batches.
 
 - **A request of kind 1, exactly-once tessages,** replaces the kinds 1 and 2, an exactly-once tevent and an exactly-once
   tommand, which carried one tessage each. After its empty extension block come the sender's endpoint id, a

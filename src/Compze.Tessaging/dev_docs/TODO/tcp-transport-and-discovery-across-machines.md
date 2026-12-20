@@ -28,8 +28,7 @@ which is on main and released since 2026-12-03:
 
 On 2026-12-02 main replaced the named-pipe transport: one connection to each peer carries many exchanges, each
 with an id, and a call has a deadline, a cancellation and one of a fixed set of outcomes
-([multiplexed-named-pipe-transport](../WIP/multiplexed-named-pipe-transport.md),
-[remote-call-outcomes](../WIP/remote-call-outcomes.md)). The branch's TCP transport was the pooled transport
+([multiplexed-named-pipe-transport](../WIP/multiplexed-named-pipe-transport.md)). The branch's TCP transport was the pooled transport
 with another way to connect, so it was built again:
 
 - **The transport-neutral part has a home of its own again,** `Compze.Tessaging._private.Transport.FramedConnections`:
@@ -130,7 +129,7 @@ Deskmancer is going to run its specifications from a process on a Hyper-V host a
 guest: the Deskmancer worker's observation endpoint and a test driver's endpoint. Host and guest share a
 network that reaches nothing else. Today the same conversation runs on one machine, over the named-pipe
 transport and `InterprocessEndpointRegistry` (see
-[same-machine hosting](../../../Compze.Hosting/dev_docs/wip/same-machine-hosting.md)).
+[on one machine](../../_docs/on-one-machine.md)).
 
 - The endpoints are best-effort endpoints: observed tevents (`ObserveTevents`, `RequirePeers`), tueries and
   tommands.
@@ -344,8 +343,7 @@ rows were run again. When the table was made the failures were a raw `IOExceptio
 - **The four questions under "What a transport for one machine did not have to consider".**
 - **An accept that fails while the listener is not stopping** ends the accept loop. A connection reset before it was
   accepted is skipped since 2026-12-05 (Compze.Tessaging 0.27.2-alpha). Any other such failure stops the endpoint as a
-  fatal failure since the release after 0.27.4-alpha: see
-  [fatal failures stop the endpoint](../WIP/fatal-failures-stop-the-endpoint.md). Compze.Hosting's registry server stops on
+  fatal failure since the release after 0.27.4-alpha, which `FatalFailures` describes. Compze.Hosting's registry server stops on
   such a failure too, as a whole, and its `Stopped` task fails with it, since the release after Compze.Hosting 0.11.4-alpha.
 
 ## Piece 2: what the HTTP transport would need across machines

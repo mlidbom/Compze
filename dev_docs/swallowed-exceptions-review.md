@@ -6,9 +6,8 @@ infrastructure that consumers use. Research only: no production code was changed
 
 ## Status, 2026-12-03
 
-The fatal path was built on the branch unmappable-advertised-types, which is merged into main. Its design and what
-remains are in `src/Compze.Tessaging/dev_docs/WIP/fatal-failures-stop-the-endpoint.md`. What follows is from that
-document and from what its aigent told me; I haven't read its code. On 2026-12-02 I checked on main that T7, T11, H1 and
+The fatal path was built on the branch unmappable-advertised-types, which is merged into main. Its design document
+was deleted on 2026-12-20, with the work built. What follows is from that document and from what its aigent told me; I haven't read its code. On 2026-12-02 I checked on main that T7, T11, H1 and
 I1 are still as this report describes them.
 
 - **Fixed there:** T1, T2, T3, T4, T5 and T6 (except the probe's log level), T8, T9, and T13 for the delivery loops.

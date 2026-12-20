@@ -268,8 +268,7 @@ part of the law's price tag, addressed by its three alternatives, never by weake
 
 The Teventive taggregate model raises tevents synchronously from constructors and domain methods, and the
 store publishes them with `Publish` where they are raised, exactly-once tevents too. So a participation
-handler of a taggregate's tevents is registered in its synchronous form. The design, as built, is
-`WIP/synchronous-calls-run-only-synchronous-handlers.md`.
+handler of a taggregate's tevents is registered in its synchronous form.
 
 ## Domains, endpoints, processes
 
@@ -427,7 +426,7 @@ against what its registry says now, so endpoints appearing, disappearing, and re
 signal latency where the registry signals, at the reconcile interval where it cannot. A fixed address list
 converges once and stays. The same-machine story — the named-pipe transport, the interprocess registry, the
 reconciliation — is
-[same-machine hosting](../../Compze.Hosting/dev_docs/wip/same-machine-hosting.md). An endpoint behaves
+[on one machine](../_docs/on-one-machine.md). An endpoint behaves
 identically whether its peers share its process, its machine, or neither.
 
 ## Testing

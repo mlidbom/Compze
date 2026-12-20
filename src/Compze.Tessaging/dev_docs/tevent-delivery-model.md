@@ -149,8 +149,7 @@ tevent's type declares:
 
 Both forms serve every kind, and differ only in synchrony: `PublishAsync` awaits participation, while
 `Publish` runs only participation handlers registered in their synchronous form, rejecting the publish before any handler runs when one was registered asynchronously and pointing at
-`PublishAsync`. A taggregate publishes with `Publish`. See
-[the design, as built](WIP/synchronous-calls-run-only-synchronous-handlers.md). Neither writes an exactly-once
+`PublishAsync`. A taggregate publishes with `Publish`. Neither writes an exactly-once
 tevent's durable outbox rows: the outbox writes them just before the unit of work commits (see [Ordering](#ordering)).
 An asynchronous unit of work, one that `ExecuteUnitOfWorkAsync` runs, awaits those writes just before it commits,
 without blocking a thread, so callers awaiting several such units of work together have them run together. Any
@@ -320,8 +319,7 @@ On the exactly-once rung the order is enforced by construction, at both ends of 
   previous exchange. The head declares the predecessor its rows identify. Each later tessage declares the
   one before it, since no row lies between consecutive sequence numbers. Once the receiver acknowledges
   the batch, the sender marks its ids received for that receiver in one update. A batch carries the queued tessages
-  in one round trip without requiring several exchanges in flight
-  ([the design study](WIP/delivering-a-pairs-queued-tessages-in-batches.md)).
+  in one round trip without requiring several exchanges in flight.
 - **The receiver's inbox admits only in stream order.** Each delivery attempt declares its predecessor —
   the pair's previous still-deliverable-or-received stream member, freshly computed from the sender's durable
   dispatching rows, so a hole punched by sender-side stranding (an undelivered tessage whose type the
@@ -329,8 +327,8 @@ On the exactly-once rung the order is enforced by construction, at both ends of 
   crossed exactly when the rows say it is real. The inbox admits a tessage iff the pair's admission high-water
   mark equals that declared predecessor; a tessage at or below the mark is acknowledged as a redelivered
   duplicate, and the inbox rejects anything else. The sender retries, restoring the stream by leading
-  with the missing predecessor. The inbox checks every link, then [admits the new suffix in one database
-  command](WIP/one-statement-per-batch.md). Once one tessage is admitted, the next declares it. So it either
+  with the missing predecessor. The inbox checks every link, then admits the new suffix in one database
+  command. Once one tessage is admitted, the next declares it. So it either
   admits the whole batch apart from duplicates at its start or rejects it whole. The new rows and the advance
   of the mark commit together.
   A rejection reports the receiver's high-water mark to the sender. A mark above the predecessor the sender declared

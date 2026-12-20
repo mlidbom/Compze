@@ -180,7 +180,7 @@ Magnus's, put to him on 2026-11-20 and deferred with the work:
 
 ## Related
 
-- [Same-machine hosting](../../../Compze.Hosting/dev_docs/wip/same-machine-hosting.md)
+- [On one machine](../../_docs/on-one-machine.md)
 - [Peers](../peers.md)
 - [A TCP transport and discovery across machines](tcp-transport-and-discovery-across-machines.md), released in
   Compze.Tessaging 0.21.0-alpha and Compze.Hosting 0.9.0-alpha.

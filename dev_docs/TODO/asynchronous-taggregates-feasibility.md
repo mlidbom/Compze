@@ -2,8 +2,7 @@
 
 A study for topic `d12b15f352174d7d9a4d10891ce21e45`, 2026-12-03, on branch `async-taggregates-feasibility`. No product
 code was written. It builds on the synchronous-publishing design being built on branch `synchronous-publishing`
-(`src/Compze.Tessaging/dev_docs/WIP/synchronous-calls-run-only-synchronous-handlers.md`, topics
-`1072e44eed7d471b9258b1dda96f180d` and `475f0f43cf5e4d8a8340058093a45a76`), and on the 2026-11-26 spike of asynchronous
+(topics `1072e44eed7d471b9258b1dda96f180d` and `475f0f43cf5e4d8a8340058093a45a76`), and on the 2026-11-26 spike of asynchronous
 local navigation and `GetForUpdateAsync` (`dev_docs/async-local-navigators.md`).
 
 **Status: on the backlog.** Magnus, 2026-12-03, on the topic: "Keeping this on the backlog for now." Nothing here is
