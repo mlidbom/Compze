@@ -48,9 +48,9 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                  .Taggregate(dependencies => new StoredSentence(dependencies))
                                                  .Index<StoredVocab, string>(vocab => [vocab.Question])
-                                                 .StoreInJsonFiles((TheFilesFolder it) => it.Folder, files => files.OnAFileSystemInMemory()
-                                                                                                                         .FolderOf<StoredVocab>("vocab")
-                                                                                                                         .FolderOf<StoredSentence>("sentences")));
+                                                 .StoreInJsonFiles((TheFilesFolder it) => it.Folder, files => files.UseInMemoryFileSystem()
+                                                                                                                         .UseFolder<StoredVocab>("vocab")
+                                                                                                                         .UseFolder<StoredSentence>("sentences")));
       builder.Registrar.LocalTessagingEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IStoredVocabTevent it) => ObservationLog.Enqueue(it.GetType().Name))));
       _container = builder.Build();
       WriteTheVocabsFile(VocabId, "taberu", "to eat");

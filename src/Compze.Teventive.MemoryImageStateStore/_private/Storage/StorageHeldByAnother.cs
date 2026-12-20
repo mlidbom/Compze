@@ -17,7 +17,7 @@ static class StorageHeldByAnother
         + $"its lock is held {AsRecorded(holder)}. "
         + "One memory image at a time uses a store's storage: the first to load it holds it until its container is disposed."
         + (waited == WaitTimeout.Zero
-              ? $" To have a memory image wait for the holder to release it, as in a handover between processes, declare {nameof(MemoryImageStateStoreBuilder.WaitingForAnotherMemoryImageToReleaseTheStorage)}(...) where the store is composed."
+              ? $" To have a memory image wait for the holder to release it, as in a handover between processes, declare {nameof(MemoryImageStateStoreBuilder.WaitForStorageRelease)}(...) where the store is composed."
               : ""));
 
    ///<summary>Who holds the lock of a store's storage, as <paramref name="holder"/> recorded itself as it took it, such as<br/>

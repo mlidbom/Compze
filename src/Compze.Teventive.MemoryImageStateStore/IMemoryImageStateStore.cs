@@ -14,7 +14,7 @@ namespace Compze.Teventive.MemoryImageStateStore;
 ///<remarks>One memory image at a time uses a store's storage. The first load takes the storage's lock, and the store holds it until the<br/>
 /// container disposes it: a second memory image's first load, in another process or another container, fails with a<br/>
 /// <see cref="TimeoutException"/> naming the holder, unless it is declared to wait<br/>
-/// (<see cref="MemoryImageStateStoreBuilder.WaitingForAnotherMemoryImageToReleaseTheStorage"/>). A first load that fails takes nothing,<br/>
+/// (<see cref="MemoryImageStateStoreBuilder.WaitForStorageRelease"/>). A first load that fails takes nothing,<br/>
 /// and the next use retries the load.</remarks>
 ///<remarks>Dispose the container with <see cref="IAsyncDisposable.DisposeAsync"/>. Once it has created the store, synchronous<br/>
 /// disposal throws <see cref="InvalidOperationException"/> before releasing anything.</remarks>

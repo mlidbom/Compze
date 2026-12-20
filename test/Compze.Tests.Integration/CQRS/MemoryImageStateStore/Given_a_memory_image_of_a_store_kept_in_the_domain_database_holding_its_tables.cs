@@ -67,7 +67,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                           .WaitingForAnotherMemoryImageToReleaseTheStorage(waitingForAnotherMemoryImageToReleaseTheStorage)
+                                                           .WaitForStorageRelease(waitingForAnotherMemoryImageToReleaseTheStorage)
                                                            .StoreInDomainDatabase());
       builder.Registrar.LocalTessagingEngine(_ => {});
       return builder.Build();
@@ -207,7 +207,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          _refusal.Message.Must().Contain(TheHolderAsItRecordsItself).Contain($") on {Environment.MachineName}, since ");
 
       [PCT] public void the_refusal_says_how_to_have_a_memory_image_wait_for_the_holder() =>
-         _refusal.Message.Must().Contain(nameof(MemoryImageStateStoreBuilder.WaitingForAnotherMemoryImageToReleaseTheStorage));
+         _refusal.Message.Must().Contain(nameof(MemoryImageStateStoreBuilder.WaitForStorageRelease));
 
       public class and_a_unit_of_work_of_the_first_then_changes_the_vocabs_meaning : and_the_second_is_declared_to_wait_for_nothing
       {

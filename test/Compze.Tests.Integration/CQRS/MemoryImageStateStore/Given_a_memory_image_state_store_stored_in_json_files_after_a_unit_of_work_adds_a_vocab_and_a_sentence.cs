@@ -37,9 +37,9 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
                                                  .Taggregate(dependencies => new StoredSentence(dependencies))
                                                  .StoreInJsonFiles(_folder, files =>
                                                   {
-                                                     if(onAFileSystemInMemory) files.OnAFileSystemInMemory();
-                                                     files.FolderOf<StoredVocab>("vocab")
-                                                          .FolderOf<StoredSentence>("sentences");
+                                                     if(onAFileSystemInMemory) files.UseInMemoryFileSystem();
+                                                     files.UseFolder<StoredVocab>("vocab")
+                                                          .UseFolder<StoredSentence>("sentences");
                                                   }));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _registrar = builder.Registrar;

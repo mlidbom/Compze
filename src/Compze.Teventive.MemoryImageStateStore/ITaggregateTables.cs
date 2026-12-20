@@ -21,7 +21,7 @@ public interface ITaggregateTables
    /// <see cref="TimeoutException"/> that names it, and runs nothing. <paramref name="cancellationToken"/> cancels the wait, and is given to<br/>
    /// <paramref name="batch"/>.</summary>
    ///<remarks>A memory image's first load meanwhile waits for the batch, as for any holder, if it is declared to<br/>
-   /// (<see cref="MemoryImageStateStoreBuilder.WaitingForAnotherMemoryImageToReleaseTheStorage"/>), and is rejected if not, with a<br/>
+   /// (<see cref="MemoryImageStateStoreBuilder.WaitForStorageRelease"/>), and is rejected if not, with a<br/>
    /// <see cref="TimeoutException"/> that names the tables' holder: <paramref name="purpose"/>, this process, its machine, and since when. So<br/>
    /// <paramref name="purpose"/> reads after "held for", such as <c>the conversion of the vocabs to their second version</c>.<br/>
    /// A memory image of the calling container is no exception: one that holds the tables already keeps the batch waiting until its container<br/>

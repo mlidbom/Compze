@@ -30,7 +30,7 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
       builder.Registrar.LocalTessagingEngine(_ => {})
                .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                    .StoreInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab")));
+                                                    .StoreInJsonFiles(_folder, files => files.UseFolder<StoredVocab>("vocab")));
       _container = builder.Build();
       _vocab = _container.ScopeFactory.ExecuteUnitOfWork(scope => StoredVocab.Create(scope.Resolve<ITaggregateStoreUpdater>(), EntityId.New(), "食べる \"taberu\"\n🍚"));
       _files = _container.RootResolver.Resolve<ITaggregateJsonFiles>();

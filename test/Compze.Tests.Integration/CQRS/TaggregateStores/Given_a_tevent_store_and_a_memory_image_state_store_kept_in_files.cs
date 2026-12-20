@@ -41,9 +41,9 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
 
    void DeclareFiles(TaggregateFilesBuilder files)
    {
-      files.OnAFileSystemInMemory();
+      files.UseInMemoryFileSystem();
       if(_filesAreAcceptingNonAtomicCommitsWithADatabase) files.AllowNonAtomicCommitsWithDatabase();
-      files.FolderOf<StoredVocab>("vocab");
+      files.UseFolder<StoredVocab>("vocab");
    }
 
    protected override async Task DisposeAsyncInternal()

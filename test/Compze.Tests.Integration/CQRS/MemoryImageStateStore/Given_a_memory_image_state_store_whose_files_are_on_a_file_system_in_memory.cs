@@ -34,9 +34,9 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       builder.Registrar.MemoryImageStateStore(store =>
       {
          store.Taggregate(dependencies => new StoredVocab(dependencies)).Taggregate(dependencies => new StoredSentence(dependencies))
-              .StoreInJsonFiles(_folder, files => files.OnAFileSystemInMemory()
-                                                        .FolderOf<StoredVocab>("vocab")
-                                                        .FolderOf<StoredSentence>("sentences"));
+              .StoreInJsonFiles(_folder, files => files.UseInMemoryFileSystem()
+                                                        .UseFolder<StoredVocab>("vocab")
+                                                        .UseFolder<StoredSentence>("sentences"));
          declareIndexes?.Invoke(store);
       });
       builder.Registrar.LocalTessagingEngine(_ => {});

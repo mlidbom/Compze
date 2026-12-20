@@ -127,18 +127,18 @@ public sealed class MemoryImageStateStoreBuilder
    internal IEnumerable<TaggregateClassDeclaration> ClassDeclarations() => _classDeclarations;
 
    ///<summary>Declares an <see cref="ITaggregateIndex{TTaggregate,TKey}"/>, which files each <typeparamref name="TTaggregate"/> under the<br/>
-   /// keys <paramref name="keysOf"/> gives from its state. The container then resolves it.</summary>
+   /// keys <paramref name="getKeys"/> gives from its state. The container then resolves it.</summary>
    ///<remarks>An index is known by its taggregate class and key type, as the container resolves it, so a class has at most one index<br/>
    /// by each key type: two indexes of one class need key types of their own. Declaring a second throws.<br/>
-   /// <paramref name="keysOf"/> gives keys from the taggregate's own state alone, the same each time for the same state, and changes<br/>
+   /// <paramref name="getKeys"/> gives keys from the taggregate's own state alone, the same each time for the same state, and changes<br/>
    /// nothing, since it runs on instances other threads read at the same time. A load runs it for many taggregates at once, on its<br/>
    /// threads (<see cref="LoadOnThreads"/>), so whatever it shares with its other runs, such as a cache of its own, must be thread safe.<br/>
    /// What a lookup costs, and what a lookup during a commit can find, is in <see cref="ITaggregateIndex{TTaggregate,TKey}"/>'s documentation.</remarks>
-   public MemoryImageStateStoreBuilder Index<TTaggregate, TKey>(Func<TTaggregate, IEnumerable<TKey>> keysOf) where TTaggregate : class, ITaggregate where TKey : notnull
+   public MemoryImageStateStoreBuilder Index<TTaggregate, TKey>(Func<TTaggregate, IEnumerable<TKey>> getKeys) where TTaggregate : class, ITaggregate where TKey : notnull
    {
       State.Assert(_indexTypes.Add((typeof(TTaggregate), typeof(TKey))),
                    $"The memory image state store already has an index of {typeof(TTaggregate).FullName} by {typeof(TKey).FullName}, and an index is known by its taggregate class and key type alone. Give each index a key type of its own.");
-      _indexes.Add(store => new TaggregateIndex<TTaggregate, TKey>(store, keysOf));
+      _indexes.Add(store => new TaggregateIndex<TTaggregate, TKey>(store, getKeys));
       _registrar.Register(Singleton.For<ITaggregateIndex<TTaggregate, TKey>>().CreatedBy((TaggregateMemoryImageStateStore store) => store.Index<TTaggregate, TKey>()));
       return this;
    }
@@ -154,7 +154,7 @@ public sealed class MemoryImageStateStoreBuilder
    /// lock of its files, a file in its own folder, and holds it until the container is disposed, and the operating system releases it<br/>
    /// when the process dies. A second memory image, in another process or another container of the same process, is rejected at its first<br/>
    /// load with a <see cref="TimeoutException"/> that names the folder and the holder: what for, which process, on which machine, since<br/>
-   /// when. Unless it is declared to wait for the holder to release the files, with <see cref="WaitingForAnotherMemoryImageToReleaseTheStorage"/>.</remarks>
+   /// when. Unless it is declared to wait for the holder to release the files, with <see cref="WaitForStorageRelease"/>.</remarks>
    ///<remarks>The store has its own files, its lock, its journals and temporary files, in <c>.state-store</c> under <paramref name="folder"/>.<br/>
    /// A consumer whose files are in version control ignores that folder.<br/>
    /// <b>A unit of work that writes the files can't also hold a database connection,</b> by default. The files and a database commit<br/>
@@ -186,8 +186,8 @@ public sealed class MemoryImageStateStoreBuilder
    ///<remarks>The service is resolved from the container's root when the store is built, at its first use, or when<br/>
    /// <see cref="ITaggregateJsonFiles"/> is first resolved. So it can't be scoped: the root rejects a <typeparamref name="TService"/> that<br/>
    /// is scoped, or takes a scoped service, directly or through a tracked transient it takes.</remarks>
-   public MemoryImageStateStoreBuilder StoreInJsonFiles<TService>(Func<TService, DirectoryInfo> folderWith, Action<TaggregateFilesBuilder> declare) where TService : class =>
-      DeclareFiles(resolver => folderWith(resolver.Resolve<TService>()), declare);
+   public MemoryImageStateStoreBuilder StoreInJsonFiles<TService>(Func<TService, DirectoryInfo> getFolder, Action<TaggregateFilesBuilder> declare) where TService : class =>
+      DeclareFiles(resolver => getFolder(resolver.Resolve<TService>()), declare);
 
    ///<summary>Declares the store's JSON files, in the folder <paramref name="folderWith"/> finds with the services it resolves from<br/>
    /// the container's root.</summary>
@@ -229,7 +229,7 @@ public sealed class MemoryImageStateStoreBuilder
    /// fast for one process. Its first load takes a process lock of the domain database, the kind an exactly-once endpoint holds, and holds<br/>
    /// it until the container is disposed: the database releases it when the holder's process dies. A second memory image is rejected at its<br/>
    /// first load with a <see cref="TimeoutException"/> that names the holder: what for, which process, on which machine, since when. Unless<br/>
-   /// it is declared to wait for the holder to release the tables, with <see cref="WaitingForAnotherMemoryImageToReleaseTheStorage"/>.<br/>
+   /// it is declared to wait for the holder to release the tables, with <see cref="WaitForStorageRelease"/>.<br/>
    /// One lock for the database, whichever classes a store persists: two stores can't share a database, even with classes of their own.</remarks>
    ///<remarks>What the store holds in memory is what the tables hold, since nothing else writes them, so it reads them only as it loads, and<br/>
    /// every read reads memory, with no round trip to the database. A unit of work's rows are written in its transaction as the transaction<br/>
@@ -240,7 +240,7 @@ public sealed class MemoryImageStateStoreBuilder
    /// cannot yet recover the image throws. A failed reload leaves the image stopped until a subsequent use recovers it.</remarks>
    ///<remarks><b>A load deserializes the rows as they arrive,</b> on the loading threads (<see cref="LoadOnThreads"/>), while the rest are<br/>
    /// still being read. <b>A cache</b> that a package of its own plugs in, such as Compze.Teventive.MemoryImageStateStore.MemoryPack's<br/>
-   /// <c>StartingFromAMemoryPackCache(folder)</c>, has a load read only each row's id and the hash of its snapshot, which the database computes<br/>
+   /// <c>UseMemoryPackCache(folder)</c>, has a load read only each row's id and the hash of its snapshot, which the database computes<br/>
    /// whenever the row is written, take each snapshot the cache holds with the row's hash from the cache, and read only the other rows.<br/>
    /// Whatever changed a row, the store, a restored backup or a change by hand, changed its hash, so the cache can't hold it stale.</remarks>
    public MemoryImageStateStoreBuilder StoreInDomainDatabase(Action<TaggregateRowsBuilder>? declare = null)
@@ -256,7 +256,7 @@ public sealed class MemoryImageStateStoreBuilder
                                                                               rows.LoadCache));
    }
 
-   ///<summary>Has the store's first load wait at most <paramref name="atMost"/> for another memory image to release the storage, its files or<br/>
+   ///<summary>Has the store's first load wait at most <paramref name="timeout"/> for another memory image to release the storage, its files or<br/>
    /// its tables, instead of failing at once: for a handover, as when a process starts its successor and the successor takes over the store<br/>
    /// once the process has disposed its container. If the other memory image still holds the storage when the wait has passed, the load<br/>
    /// fails with a <see cref="TimeoutException"/> that names the holder.</summary>
@@ -265,15 +265,14 @@ public sealed class MemoryImageStateStoreBuilder
    /// The first load waits on whichever thread uses the store first, or calls <see cref="IMemoryImageStateStore.LoadFromStorage"/>. Every other<br/>
    /// use meanwhile waits for that load, as for any first load: for at most Compze.Threading's <see cref="LockTimeout.Default"/>, so a longer<br/>
    /// wait for the storage fails them. Calling <see cref="IMemoryImageStateStore.LoadFromStorage"/> at the application's start avoids that.</remarks>
-   public MemoryImageStateStoreBuilder WaitingForAnotherMemoryImageToReleaseTheStorage(WaitTimeout atMost)
+   public MemoryImageStateStoreBuilder WaitForStorageRelease(WaitTimeout timeout)
    {
-      //review-naming: WaitingForAnotherMemoryImageToReleaseTheStorage, and its parameter atMost.
       State.Assert(_waitForAnotherMemoryImageToReleaseTheStorage == null, () => "How long the store waits for another memory image to release the storage is declared twice.");
-      _waitForAnotherMemoryImageToReleaseTheStorage = atMost;
+      _waitForAnotherMemoryImageToReleaseTheStorage = timeout;
       return this;
    }
 
-   ///<summary>Has each load run on at most <paramref name="atMost"/> threads, the thread that loads included: the threads that read what the storage<br/>
+   ///<summary>Has each load run on at most <paramref name="maxThreads"/> threads, the thread that loads included: the threads that read what the storage<br/>
    /// holds, deserialize each snapshot and restore each taggregate from it, then build the indexes. Without it, a load runs on as many threads as the machine has<br/>
    /// physical cores (<see cref="EnvironmentBX.extension(Environment).PhysicalCoreCount"/>), not hardware threads<br/>
    /// (<see cref="Environment.ProcessorCount"/>): the second hardware thread of a core adds little to such work, while it takes what slack the<br/>
@@ -284,11 +283,10 @@ public sealed class MemoryImageStateStoreBuilder
    /// taggregate's for every index of its class; then many indexes at once file the taggregates under the keys, each index on one thread.<br/>
    /// A load of no more taggregates than one thread takes at a time runs on the thread that loads alone, whatever is declared, and so does<br/>
    /// the building of its indexes, key functions and filing both. The threads are started for each piece of work, and end with it.</remarks>
-   public MemoryImageStateStoreBuilder LoadOnThreads(int atMost)
+   public MemoryImageStateStoreBuilder LoadOnThreads(int maxThreads)
    {
-      //review-naming: the parameter atMost of LoadOnThreads.
       State.Assert(_loadingThreads == null, () => "How many threads the store loads on is declared twice.");
-      _loadingThreads = new LoadingThreads(atMost);
+      _loadingThreads = new LoadingThreads(maxThreads);
       return this;
    }
 

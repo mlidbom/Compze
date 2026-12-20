@@ -1,13 +1,13 @@
 namespace Compze.Teventive.MemoryImageStateStore.Testing;
 
-///<summary>The file system in memory of a memory image state store whose files are on one (<see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory(TaggregateFilesBuilder)"/>),<br/>
+///<summary>The file system in memory of a memory image state store whose files are on one (<see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder)"/>),<br/>
 /// for a specification: to read what the store wrote, and to change the files behind the store's back, as another program changing<br/>
 /// them on the disk would, such as to specify what a reload does.</summary>
 ///<remarks>Resolvable from the container when the store's files are on a file system in memory. Each path is a full path, under the<br/>
 /// folder the store was composed with, as <see cref="ITaggregateJsonFiles.GetPath{TTaggregate}"/> gives a taggregate's, and paths<br/>
 /// are compared ignoring case, as on Windows. A folder exists only as the paths of the files in it. The files written before the<br/>
 /// store's first use are what it loads.</remarks>
-///<remarks>A store composed on it in another container, with <see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory(TaggregateFilesBuilder,IFileSystemInMemory)"/>,<br/>
+///<remarks>A store composed on it in another container, with <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder,IFileSystemInMemory)"/>,<br/>
 /// starts again on the same files, as the next start of an application does: after <see cref="RestartMachine"/>, as after a power<br/>
 /// loss or a system crash.</remarks>
 ///<remarks>The files retain the <see cref="TimeProvider"/> of the container that created them, even across a restart.<br/>

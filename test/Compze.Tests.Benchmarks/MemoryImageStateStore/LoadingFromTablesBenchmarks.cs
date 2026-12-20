@@ -123,7 +123,7 @@ public class LoadingFromTablesBenchmarks
              .MemoryImageStateStore(store => store.Taggregate(CachedNote.Empty)
                                                   .StoreInDomainDatabase(rows =>
                                                    {
-                                                      if(startingFromACache) rows.StartingFromAMemoryPackCache(TheCacheFolder);
+                                                      if(startingFromACache) rows.UseMemoryPackCache(TheCacheFolder);
                                                    }))
              .LocalTessagingEngine(_ => {});
       return builder.Build();

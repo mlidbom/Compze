@@ -157,7 +157,7 @@ static class TaggregateStoresExample
                       .MemoryImageStateStore(store => store
                          .Taggregate(User.Empty)
                          .Index<User, string>(user => [user.Email])
-                         .StoreInJsonFiles(folder, files => files.FolderOf<User>("users")))
+                         .StoreInJsonFiles(folder, files => files.UseFolder<User>("users")))
                       .LocalTessagingEngine(UserHandlers.Declare);
 
       var container = containerBuilder.Build();

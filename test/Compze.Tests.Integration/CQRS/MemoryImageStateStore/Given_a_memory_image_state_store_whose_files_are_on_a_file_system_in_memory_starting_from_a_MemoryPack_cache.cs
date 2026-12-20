@@ -35,7 +35,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
    protected Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory_starting_from_a_MemoryPack_cache()
    {
-      _store = StartAStore(files => files.OnAFileSystemInMemory());
+      _store = StartAStore(files => files.UseInMemoryFileSystem());
       _files = _store.RootResolver.Resolve<IFileSystemInMemory>();
    }
 
@@ -44,8 +44,8 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new CachedVocab(dependencies))
-                                                 .StoreInJsonFiles(_folder, files => onAFileSystemInMemory(files.StartingFromAMemoryPackCache())
-                                                                                                .FolderOf<CachedVocab>("vocab")));
+                                                 .StoreInJsonFiles(_folder, files => onAFileSystemInMemory(files.UseMemoryPackCache())
+                                                                                                .UseFolder<CachedVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       var container = builder.Build();
       _containers.Add(container);
@@ -77,7 +77,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       }
    }
 
-   void StartTheNextStore() => _store = StartAStore(files => files.OnAFileSystemInMemory(_files));
+   void StartTheNextStore() => _store = StartAStore(files => files.UseInMemoryFileSystem(_files));
 
    ///<summary>Closes the store started last, as a process does as it ends.</summary>
    async Task CloseTheStoreAsync()
