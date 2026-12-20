@@ -1,5 +1,0 @@
-- **Renamed for standard terms, with no change in behavior.** Replace each sname on the left with the one on the right:
-  - `TestingEndpointHost.AwaitEndpointsHaveMetEachOtherAsync` → `AwaitEndpointsHaveDiscoveredEachOtherAsync`
-  - `TestingEndpointHost.AwaitEndpointsAtRestAsync` → `AwaitNoTessagesInFlightAsync`
-  - `TestingEndpointHost.DisposeWithoutWaitingForEndpointsToBeAtRestAsync` → `DisposeWithoutAwaitingTessagesInFlightAsync`
-  - `TestingEndpointHost.EnvironmentWithoutItsEndpointRegistry` → `EnvironmentWithoutEndpointRegistry`
