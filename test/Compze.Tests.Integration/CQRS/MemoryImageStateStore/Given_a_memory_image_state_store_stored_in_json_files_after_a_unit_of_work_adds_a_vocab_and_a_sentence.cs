@@ -21,7 +21,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>The <see cref="ITaggregateJsonFiles"/> of a memory image state store keeping vocabs in "vocab" and sentences in "sentences", in a<br/>
+///<summary>The <see cref="ITaggregateJsonFiles"/> of a memory image state store persisting vocabs in "vocab" and sentences in "sentences", in a<br/>
 /// fresh folder of its own, after a unit of work has added a vocab, "taberu", and a sentence: on the disk, and on a file system in memory.<br/>
 /// What the store wrote is specified on both. How the paths are read is the same on either, and is specified on a file system in memory.</summary>
 public abstract class Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence : UniversalTestBase
@@ -185,16 +185,16 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
       [PCT] public void FindTaggregate_a_relative_path_throws() => Invoking(() => JsonFiles.FindTaggregate(FileInTheLayout("vocab", VocabId))).Must().Throw<Exception>();
 
-      [PCT] public void GetPath_a_class_the_store_does_not_keep_throws_naming_the_class() =>
+      [PCT] public void GetPath_a_class_the_store_does_not_persist_throws_naming_the_class() =>
          Invoking(() => JsonFiles.GetPath<StoredDeck>(EntityId.New())).Must().Throw<Exception>().Which.Message.Must().Contain(typeof(StoredDeck).FullName!);
 
-      [PCT] public void GetPath_a_taggregate_passed_as_an_ITaggregate_of_a_class_the_store_does_not_keep_throws_naming_the_class() =>
+      [PCT] public void GetPath_a_taggregate_passed_as_an_ITaggregate_of_a_class_the_store_does_not_persist_throws_naming_the_class() =>
          Invoking(() => JsonFiles.GetPath(ADeckAsATaggregate)).Must().Throw<Exception>().Which.Message.Must().Contain(typeof(StoredDeck).FullName!);
 
-      [PCT] public void GetPath_a_taggregate_passed_as_an_ITaggregate_of_a_class_derived_from_a_class_the_store_keeps_throws_naming_the_class() =>
+      [PCT] public void GetPath_a_taggregate_passed_as_an_ITaggregate_of_a_class_derived_from_a_class_the_store_persists_throws_naming_the_class() =>
          Invoking(() => JsonFiles.GetPath(ADerivedVocabAsATaggregate)).Must().Throw<Exception>().Which.Message.Must().Contain(typeof(DerivedStoredVocab).FullName!);
 
-      ///<summary>A new <see cref="StoredDeck"/>, a class the store doesn't keep, as an <see cref="ITaggregate"/>.</summary>
+      ///<summary>A new <see cref="StoredDeck"/>, a class the store doesn't persist, as an <see cref="ITaggregate"/>.</summary>
       ITaggregate ADeckAsATaggregate
       {
          get
@@ -205,14 +205,14 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
          }
       }
 
-      ///<summary>A new <see cref="DerivedStoredVocab"/>, of a class derived from <see cref="StoredVocab"/>, which the store keeps, as an<br/>
+      ///<summary>A new <see cref="DerivedStoredVocab"/>, of a class derived from <see cref="StoredVocab"/>, which the store persists, as an<br/>
       /// <see cref="ITaggregate"/>.</summary>
       ITaggregate ADerivedVocabAsATaggregate => DerivedStoredVocab.Create(TheContainersTaggregateDependencies, new EntityId(Guid.NewGuid()));
 
       TaggregateDependencies TheContainersTaggregateDependencies => _container.RootResolver.Resolve<TaggregateDependencies>();
 
-      ///<summary>A vocab of a class derived from <see cref="StoredVocab"/>: a store keeps exactly the classes declared for it, so a store<br/>
-      /// that keeps <see cref="StoredVocab"/> doesn't keep this one.</summary>
+      ///<summary>A vocab of a class derived from <see cref="StoredVocab"/>: a store persists exactly the classes declared for it, so a store<br/>
+      /// that persists <see cref="StoredVocab"/> doesn't persist this one.</summary>
       sealed class DerivedStoredVocab : StoredVocab
       {
          public DerivedStoredVocab(TaggregateDependencies dependencies) : base(dependencies) {}
@@ -244,13 +244,13 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
          [PCT] public void FindTaggregate_the_deleted_file_is_still_the_vocab() => FindTaggregate(_vocabsFile).Must().DeepEqual(TheVocab);
       }
 
-      public class when_FindTaggregate_is_asked_for_the_vocabs_path_and_for_it_in_upper_case : on_a_file_system_in_memory
+      public class when_FindTaggregate_is_called_with_the_vocabs_path_and_its_upper_case_form : on_a_file_system_in_memory
       {
          readonly TaggregateOfAFile _fromThePath;
          readonly TaggregateOfAFile _fromThePathInUpperCase;
          readonly TaggregateOfAFile _fromTheSentencesPath;
 
-         public when_FindTaggregate_is_asked_for_the_vocabs_path_and_for_it_in_upper_case()
+         public when_FindTaggregate_is_called_with_the_vocabs_path_and_its_upper_case_form()
          {
             _fromThePath = JsonFiles.FindTaggregate(JsonFiles.GetPath<StoredVocab>(VocabId))!;
             _fromThePathInUpperCase = JsonFiles.FindTaggregate(JsonFiles.GetPath<StoredVocab>(VocabId).ToUpperInvariant())!;

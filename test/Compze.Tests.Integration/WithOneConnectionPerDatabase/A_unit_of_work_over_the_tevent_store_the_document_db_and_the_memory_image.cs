@@ -24,7 +24,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.WithOneConnectionPerDatabase;
 
-///<summary>An application whose domain database holds a tevent store keeping users, a document db and a memory image state store keeping<br/>
+///<summary>An application whose domain database holds a tevent store persisting users, a document db and a memory image state store persisting<br/>
 /// vocabs in its tables, on a test database pool that gives the database one pooled connection<br/>
 /// (<see cref="MatrixDbPoolRegistrations.CurrentTestsDbPoolWithOneConnectionPerDatabase"/>), and leaves its schema to the stores, as<br/>
 /// production does. Each start of the application is a container of its own on the database, one after the other.</summary>
@@ -204,7 +204,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
       }
 
       ///<summary>Another start of the application, while the start that added them still runs, holding the memory image's tables: the other<br/>
-      /// start's memory image is refused them at its first load, at the unit of work's first use of it, after the document db has read the<br/>
+      /// start's memory image cannot take the tables lock at its first load, at the unit of work's first use of it, after the document db has read the<br/>
       /// dog in the unit of work's transaction.</summary>
       public class in_another_start_of_the_application_while_the_one_that_added_them_still_runs : holding_a_dog_a_user_and_a_vocab
       {
@@ -218,7 +218,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
             await base.DisposeAsyncInternal();
          }
 
-         [PCT] public void a_synchronous_one_that_gets_each_for_update_is_refused_the_tables_naming_the_start_that_holds_them() =>
+         [PCT] public void a_synchronous_one_that_gets_each_for_update_is_rejected_because_another_start_holds_the_tables() =>
             Invoking(() => _anotherStart.ScopeFactory.ExecuteUnitOfWork(GetEachForUpdateAndChangeIt))
               .Must().Throw<TimeoutException>().Which.Message
               .Must().Contain($"held for the memory image state store with its storage in the domain database's tables, by process {Environment.ProcessId} (");

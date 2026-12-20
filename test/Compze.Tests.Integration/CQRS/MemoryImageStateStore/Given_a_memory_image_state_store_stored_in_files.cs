@@ -21,7 +21,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store keeping vocabs and sentences in JSON files, in a fresh folder of its own: vocabs in "vocab", sentences in<br/>
+///<summary>A memory image state store persisting vocabs and sentences in JSON files, in a fresh folder of its own: vocabs in "vocab", sentences in<br/>
 /// "sentences", each taggregate's file &lt;first two hex digits of the id&gt;/&lt;id&gt;.json in its class's folder. Each store started is a<br/>
 /// container of its own on the same folder, as each start of an application is.</summary>
 public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBase
@@ -86,7 +86,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
    IReadOnlyList<string> FilesInTheStoresOwnFolder => Directory.Exists(StoresOwnFolder) ? [..new DirectoryInfo(StoresOwnFolder).EnumerateFiles().Select(it => it.Name).Where(it => !TheStoresLockAndOpenMarker.Include(it))] : [];
 
    ///<summary>Whether the specifications run on Unix, where another program can replace the store's own folder while the store holds the lock<br/>
-   /// in it: Windows refuses to delete a file that is open, as the lock is.</summary>
+   /// in it: Windows rejects deletion of a file that is open, as the lock is.</summary>
    public static bool OnUnix => !OperatingSystem.IsWindows();
 
    const string OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock = "Only on Unix can a program replace the store's own folder while the store holds the lock in it.";
@@ -204,7 +204,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
       }
 
       ///<summary>Another program puts a file where the store's own folder is, as it can on a consumer's disk, so the store can't write the<br/>
-      /// temporary file of a change when the unit of work prepares. Only on Unix: on Windows, the lock the store holds in the folder keeps<br/>
+      /// temporary file of a change when the unit of work prepares. Only on Unix: on Windows, the lock the store holds in the folder prevents<br/>
       /// any program from deleting it. On Windows nothing is set up, and every specification is skipped.</summary>
       public class and_another_program_puts_a_file_where_the_stores_own_folder_is_so_a_unit_of_work_changing_it_fails_to_prepare_its_write : after_a_unit_of_work_adds_a_vocab
       {
@@ -230,7 +230,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
       }
 
       ///<summary>The files are a transaction's one durable participant, so a transaction that has another, as a SQL Server connection<br/>
-      /// is, would have to become distributed, which .NET refuses. The files replace .NET's refusal with one of their own, which names them.</summary>
+      /// is, would have to become distributed, which .NET rejects. The files replace .NET's error with one of their own, which names them.</summary>
       public class and_a_unit_of_work_changing_it_holds_another_durable_participant_as_a_SQL_Server_connection_would_be : after_a_unit_of_work_adds_a_vocab
       {
          readonly Exception _exception;
@@ -243,9 +243,9 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
                          }))
                         .Must().Throw<TransactionAbortedException>().Which;
 
-         [PCT] public void the_unit_of_work_rolls_back_because_dotnet_refuses_a_distributed_transaction() => _exception.InnerException!.InnerException.Must().BeAssignableTo<NotSupportedException>();
+         [PCT] public void the_unit_of_work_rolls_back_because_dotnet_rejects_a_distributed_transaction() => _exception.InnerException!.InnerException.Must().BeAssignableTo<NotSupportedException>();
 
-         [PCT] public void the_refusal_names_the_memory_image_state_stores_folder_and_the_declaration_that_allows_it() =>
+         [PCT] public void the_rejection_names_the_memory_image_state_stores_folder_and_the_declaration_that_allows_it() =>
             _exception.InnerException!.Message.Must().Satisfy(it => it.Contains(_folder.FullName, StringComparison.Ordinal)
                                                                   && it.Contains(nameof(TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase), StringComparison.Ordinal));
 
@@ -407,7 +407,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
    {
       static void Compose(Action<MemoryImageStateStoreBuilder> declare) => TestEnv.DIContainer.CreateTestingContainerBuilder().Registrar.MemoryImageStateStore(declare);
 
-      [PCT] public void without_the_files_of_a_class_it_keeps_fails_naming_the_class() =>
+      [PCT] public void without_the_files_of_a_class_it_persists_fails_naming_the_class() =>
          Invoking(() => Compose(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                               .Taggregate(dependencies => new StoredSentence(dependencies))
                                               .StoreInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab"))))

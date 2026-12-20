@@ -4,18 +4,18 @@ using Compze.Abstractions;
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>Records each <see cref="StoredVocabSnapshot"/> the store's serializer writes, by its vocab's id, so that a specification sees<br/>
-/// whose snapshots the store serializes. Told to, it refuses to have one written, as a snapshot that can't be serialized.</summary>
-///<remarks>Each specification asks only of the ids of its own vocabs, which are new for each, so specifications that run at the same<br/>
+/// whose snapshots the store serializes. It can reject a write to simulate a serialization failure.</summary>
+///<remarks>Each specification checks only the ids of its own vocabs, which are new for each, so specifications that run at the same<br/>
 /// time don't see each other's.</remarks>
 static class VocabSnapshotSerializations
 {
    static readonly ConcurrentDictionary<EntityId, int> TimesWritten = new();
    static readonly ConcurrentDictionary<EntityId, bool> Refused = new();
 
-   ///<summary>Called as the serializer begins to write the snapshot of vocab <paramref name="id"/>.</summary>
+   ///<summary>Called as the serializer starts to write the snapshot of vocab <paramref name="id"/>.</summary>
    internal static void Writing(EntityId id)
    {
-      if(Refused.ContainsKey(id)) throw new InvalidOperationException($"The specification refuses to have taggregate {id} written.");
+      if(Refused.ContainsKey(id)) throw new InvalidOperationException($"The specification rejects serialization of taggregate {id}.");
       TimesWritten.AddOrUpdate(id, 1, (_, times) => times + 1);
    }
 

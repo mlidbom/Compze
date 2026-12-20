@@ -91,7 +91,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
          MemoryImage.ConsistentRead(() => ReferenceTo(VocabId).Current.Question).Must().Be("kuu");
       }
 
-      [PCT] public void a_consistent_read_refuses_getting_a_vocab_for_update_even_when_the_unit_of_work_already_holds_it()
+      [PCT] public void a_consistent_read_rejects_getting_a_vocab_for_update_even_when_the_unit_of_work_already_holds_it()
       {
          InUnitOfWorkWithItsUpdater(updater =>
          {
@@ -100,7 +100,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
          });
       }
 
-      [PCT] public void a_consistent_read_refuses_a_new_unit_of_works_first_update()
+      [PCT] public void a_consistent_read_rejects_a_new_unit_of_works_first_update()
       {
          MemoryImage.ConsistentRead(() =>
          {

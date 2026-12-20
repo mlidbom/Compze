@@ -15,7 +15,7 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
-///<summary>The memory image state store kept in the tables of a domain database, as its specification composes it<br/>
+///<summary>The memory image state store with its storage in the tables of a domain database, as its specification composes it<br/>
 /// (<see cref="Given_a_memory_image_state_store_stored_in_the_domain_database"/>): each synchronous operation runs while every thread-pool<br/>
 /// thread is held (<see cref="EveryThreadPoolThreadHeld"/>). One that finishes needs no pool thread. One that waits for one stalls<br/>
 /// whenever the pool is busy, as it is under load.</summary>
@@ -102,7 +102,7 @@ public class The_memory_image_state_store_stored_in_tables : Given_a_memory_imag
                return TheStoreOf(TheMemoryImage).LoadFromStorage().Changed;
             }).Must().BeEmpty();
 
-         [PCT] public void synchronous_disposal_refuses_without_waiting_for_the_keepalive_loop() =>
+         [PCT] public void synchronous_disposal_is_rejected_without_waiting_for_the_keepalive_loop() =>
             EveryThreadPoolThreadHeld.Run(() => Invoking(TheMemoryImage.Dispose).Must().Throw<InvalidOperationException>().Which.Message)
                                      .Must().Contain(nameof(IAsyncDisposable.DisposeAsync));
       }

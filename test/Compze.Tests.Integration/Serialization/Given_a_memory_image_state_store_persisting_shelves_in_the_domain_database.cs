@@ -12,7 +12,7 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tests.Integration.Serialization;
 
-///<summary>A memory image state store keeping <see cref="Shelf"/>s in the rows of a domain database of the current test's persistence layer:<br/>
+///<summary>A memory image state store persisting <see cref="Shelf"/>s in the rows of a domain database of the current test's persistence layer:<br/>
 /// each row holds a shelf's snapshot, whose <see cref="ShelfContents"/> are collections declared as the BCL's collection interfaces.</summary>
 public class Given_a_memory_image_state_store_persisting_shelves_in_the_domain_database : Given_a_memory_image_state_store_stored_in_the_domain_database
 {

@@ -25,7 +25,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store keeping vocabs, sentences and decks in the tables of a domain database of the current test's<br/>
+///<summary>A memory image state store persisting vocabs, sentences and decks in the tables of a domain database of the current test's<br/>
 /// persistence layer, with an index of the vocabs by question. Each memory image is a container of its own on the database, as each<br/>
 /// start of an application is, one after the other. The snapshots are written with Compze's serializer of snapshots, which the<br/>
 /// testing container registers.</summary>
@@ -47,7 +47,7 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
    protected Given_a_memory_image_state_store_stored_in_the_domain_database(TestDatabaseSchemas schemas) : this(schemas, KeepingVocabsSentencesAndDecks) {}
 
    ///<summary>The memory images, on a database whose schema is set up as <paramref name="schemas"/> says, of the store that<br/>
-   /// <paramref name="declareTheStore"/> declares, which keeps what it commits in the domain database's tables.</summary>
+   /// <paramref name="declareTheStore"/> declares, which persists its changes in the domain database's tables.</summary>
    protected Given_a_memory_image_state_store_stored_in_the_domain_database(TestDatabaseSchemas schemas, Action<MemoryImageStateStoreBuilder> declareTheStore) =>
       _composition = BuildTheComposition(schemas, declareTheStore);
 
@@ -194,7 +194,7 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
          InUnitOfWorkOf(TheMemoryImage, taggregates => StoredDeck.Create(taggregates, _deckId));
          //Each unit of work on a thread of its own, as a test's blocking actors are: forty of them blocked on thread-pool threads
          //starved the pool, and on Linux a synchronous socket read completes only once a pool thread handles the socket's event, so
-         //the unit of work holding the deck waited for its database's answer as long as the pool took to grow (2026-11-25).
+         //the unit of work holding the deck waited for its database's response as long as the pool took to grow (2026-11-25).
          var addingTheCards = Enumerable.Range(0, Cards).Select(card => Task.RunOnDedicatedThreadAsync(() => AddACard($"card {card}"))).ToArray();
          //They take a second or two. Far longer means a unit of work holding the deck's lock is stalled: the dump shows on what.
          await Task.WhenAll(addingTheCards).WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), $"the {addingTheCards.Length} units of work adding cards to one deck");

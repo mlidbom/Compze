@@ -19,7 +19,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store keeping vocabs, sentences and tagged notes in JSON files on a file system in memory: the vocabs in the<br/>
+///<summary>A memory image state store persisting vocabs, sentences and tagged notes in JSON files on a file system in memory: the vocabs in the<br/>
 /// folder named by the GUID the type map maps their class to, declared with no name, the sentences in "sentences", and the tagged notes<br/>
 /// as each nested class declares.</summary>
 public abstract class Given_a_memory_image_state_store_whose_files_are_in_folders_named_by_their_classes_guids : UniversalTestBase

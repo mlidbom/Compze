@@ -11,7 +11,7 @@ using JetBrains.Annotations;
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 #pragma warning disable CA1812 //Uninstantiated class (used via reflection)
 
-///<summary>A vocab note, much reduced: a taggregate that a memory image state store keeps as its state.</summary>
+///<summary>A vocab note, much reduced: a taggregate that a memory image state store persists as a snapshot.</summary>
 class StoredVocab : Taggregate<StoredVocab, IStoredVocabTevent, StoredVocabTevent, IStoredVocabTevent<IStoredVocabTevent>, StoredVocabTevent<StoredVocabTevent>>,
                     ISnapshotable<StoredVocab, StoredVocabSnapshot>,
                     IStoredNote
@@ -77,7 +77,7 @@ class StoredVocab : Taggregate<StoredVocab, IStoredVocabTevent, StoredVocabTeven
    }
 }
 
-///<summary>A vocab's whole state, as a memory image state store's storage keeps it. It doesn't override Equals, which a reload doesn't need.</summary>
+///<summary>A vocab's whole state, as a memory image state store persists it. It doesn't override Equals, which a reload doesn't need.</summary>
 [RemovedMembers("Reading")]
 class StoredVocabSnapshot(EntityId id, string question, string meaning)
 {
@@ -85,7 +85,7 @@ class StoredVocabSnapshot(EntityId id, string question, string meaning)
    public string Question { get; } = question;
    public string Meaning { get; } = meaning;
 
-   ///<summary>Tells <see cref="VocabSnapshotSerializations"/> that the serializer writes this snapshot.</summary>
+   ///<summary>Notifies <see cref="VocabSnapshotSerializations"/> that the serializer writes this snapshot.</summary>
    [OnSerializing] void TellTheWatch(StreamingContext _) => VocabSnapshotSerializations.Writing(Id);
 }
 

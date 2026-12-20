@@ -43,7 +43,7 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
    [XF] public void FileTextOf_uses_the_supplied_vocabs_state_even_when_the_file_holds_another_version() =>
       _files.FileTextOf(AVocabInNoStore(_vocab.Id, "nomu")).Must().Contain("nomu");
 
-   [XF] public void TaggregateFromFileText_refuses_an_unknown_member_naming_how_to_declare_it_removed() =>
+   [XF] public void TaggregateFromFileText_rejects_an_unknown_member_naming_how_to_declare_it_removed() =>
       Invoking(() => _files.TaggregateFromFileText(typeof(StoredVocab), FileWithMember("Misspelled", "to eat").ToJsonString()))
         .Must().Throw<Exception>().Which.Message.Must().Contain("""[RemovedMembers("Misspelled")]""");
 

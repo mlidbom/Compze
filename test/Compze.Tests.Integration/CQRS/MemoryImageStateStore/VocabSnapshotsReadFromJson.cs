@@ -4,7 +4,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>Records each <see cref="CachedVocabSnapshot"/> the store's serializer reads from its JSON, by its vocab's id, so that a specification<br/>
 /// sees which vocabs a load read from their files or rows, and which it took from its load cache.</summary>
-///<remarks>Each specification asks only of the ids of its own vocabs, which are new for each, so specifications that run at the same<br/>
+///<remarks>Each specification checks only the ids of its own vocabs, which are new for each, so specifications that run at the same<br/>
 /// time don't see each other's.</remarks>
 static class VocabSnapshotsReadFromJson
 {

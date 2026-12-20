@@ -13,7 +13,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 #pragma warning disable CA1812 //Uninstantiated class (used via reflection)
 
 ///<summary>A vocab note, much reduced, whose snapshot MemoryPack serializes: for a memory image state store that starts from a MemoryPack<br/>
-/// cache, kept in files or tables.</summary>
+/// cache, with storage in files or tables.</summary>
 class CachedVocab : Taggregate<CachedVocab, ICachedVocabTevent, CachedVocabTevent, ICachedVocabTevent<ICachedVocabTevent>, CachedVocabTevent<CachedVocabTevent>>,
                     ISnapshotable<CachedVocab, CachedVocabSnapshot>
 {
@@ -90,12 +90,12 @@ partial class CachedVocabSnapshot
    public ImmutableValueEqualityList<string>? Examples { get; init; }
    public ImmutableValueEqualityList<EntityId>? DeckIds { get; init; }
 
-   ///<summary>Tells <see cref="VocabSnapshotsReadFromJson"/> that the store's serializer has read this snapshot from its JSON: MemoryPack, which<br/>
+   ///<summary>Notifies <see cref="VocabSnapshotsReadFromJson"/> that the store's serializer has read this snapshot from its JSON: MemoryPack, which<br/>
    /// reads it from a load cache, calls no such method.</summary>
    [OnDeserialized] void TellTheWatch(StreamingContext _) => VocabSnapshotsReadFromJson.Read(Id.Value);
 }
 
-///<summary>The same vocab note, as a later version of the program keeps it: its snapshot has one field more, so a cache written for<br/>
+///<summary>The same vocab note, as a later version of the program stores it: its snapshot has one field more, so a cache written for<br/>
 /// <see cref="CachedVocabSnapshot"/> doesn't fit it, while the JSON files still do.</summary>
 class CachedVocabWithTags : Taggregate<CachedVocabWithTags, ICachedVocabTevent, CachedVocabTevent, ICachedVocabTevent<ICachedVocabTevent>, CachedVocabTevent<CachedVocabTevent>>,
                             ISnapshotable<CachedVocabWithTags, CachedVocabWithTagsSnapshot>

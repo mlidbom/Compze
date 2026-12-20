@@ -40,8 +40,8 @@ static class DisposalDuringAPreparedWrite
       }
    }
 
-   ///<summary>Holds the transaction between prepare and commit. Once the first memory image refuses reads, the second
-   /// must still find the storage locked. Returns that refusal after the write commits and disposal finishes.</summary>
+   ///<summary>Holds the transaction between prepare and commit. Once the first memory image rejects reads, the second
+   /// must still find the storage locked. Returns that timeout exception after the write commits and disposal finishes.</summary>
    internal static async Task<TimeoutException> DisposeWithoutStoppingTheEngineAsync(
       IDependencyInjectionContainer first, IDependencyInjectionContainer second, EntityId vocabId, Func<Task> disposeTheFirstWhileItsEngineRuns)
    {

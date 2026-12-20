@@ -18,9 +18,9 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store kept in JSON files on a file system in memory, whose files hold two vocabs, "taberu" and "nomu", and which has been used once.<br/>
+///<summary>A memory image state store with its storage in JSON files on a file system in memory, whose files hold two vocabs, "taberu" and "nomu", and which has been used once.<br/>
 /// <see cref="VocabSnapshotSerializations"/> records whose snapshots the store serializes, so a specification sees them, and can have one<br/>
-/// refused, as a snapshot that can't be serialized.</summary>
+/// rejected, as a snapshot that can't be serialized.</summary>
 public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_serializations_are_watched : UniversalTestBase
 {
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-files-in-memory", Guid.NewGuid().ToString("N")));
@@ -115,7 +115,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
          _thrown = Invoking(() => MemoryImageStateStore.WriteAllToStorage()).Must().Throw<Exception>().Which;
       }
 
-      [PCT] public void the_serializers_failure_comes_out() => _thrown.ToString().Must().Contain($"refuses to have taggregate {NomuId} written");
+      [PCT] public void the_serializers_failure_comes_out() => _thrown.ToString().Must().Contain($"rejects serialization of taggregate {NomuId}");
       [PCT] public void every_file_is_as_before_and_no_temporary_file_is_left() => EveryFileAndItsText.Must().SequenceEqual(_filesBefore);
       [PCT] public void the_reader_gets_both_vocabs_as_before() =>
          new[] { Reader.Get<StoredVocab>(TaberuId).Meaning, Reader.Get<StoredVocab>(NomuId).Meaning }.Must().SequenceEqual(["to eat", "to drink"]);

@@ -6,7 +6,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>The texts a memory image state store's files and rows hold of the specifications' snapshots: exactly what Compze's serializer<br/>
 /// of snapshots writes, and what another program might write of the same state, and the snapshots a text holds. Written<br/>
-/// out here, so that a specification pins the format the store keeps. Newtonsoft's <c>JsonConvert.ToString</c> writes each text as<br/>
+/// out here, so that a specification verifies the stored format. Newtonsoft's <c>JsonConvert.ToString</c> writes each text as<br/>
 /// Compze's serializer escapes it, as an oracle independent of it.</summary>
 static class SnapshotTexts
 {

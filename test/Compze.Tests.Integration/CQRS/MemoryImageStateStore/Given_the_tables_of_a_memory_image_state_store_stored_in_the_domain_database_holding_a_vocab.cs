@@ -27,7 +27,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>The tables of a memory image state store kept in a domain database of the current test's persistence layer, holding a vocab that a<br/>
+///<summary>The tables of a memory image state store with its storage in a domain database of the current test's persistence layer, holding a vocab that a<br/>
 /// memory image added before it was disposed, so that nothing holds them. Batches hold the tables through <see cref="ITaggregateTables"/>, from<br/>
 /// a container that never uses the store, and each memory image is a container of its own, as each process is: each declared to wait for the<br/>
 /// tables as long as each nested class says.</summary>
@@ -174,7 +174,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
       [PCT] public void a_memory_images_first_use_fails_saying_another_holds_the_tables() =>
          _theMemoryImagesRefusal.Message.Must().Contain("The memory image state store with its storage in the tables of the domain database ").Contain(" is held by another");
 
-      [PCT] public void the_memory_images_refusal_names_the_batchs_purpose_and_its_process() => _theMemoryImagesRefusal.Message.Must().Contain(HolderNamed(Purpose));
+      [PCT] public void the_memory_images_rejection_names_the_batchs_purpose_and_its_process() => _theMemoryImagesRefusal.Message.Must().Contain(HolderNamed(Purpose));
 
       [PCT] public void a_second_batch_declared_to_wait_for_nothing_fails_naming_the_first_batchs_purpose_and_its_process() =>
          _theSecondBatchsRefusal.Message.Must().Contain("which the batch for a second batch waited").Contain(HolderNamed(Purpose));
@@ -267,7 +267,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
       [PCT] public void the_batch_fails_naming_the_memory_image_and_its_process() =>
          _refusal.Message.Must().Contain(HolderNamed("the memory image state store with its storage in the domain database's tables"));
 
-      [PCT] public void the_batchs_refusal_names_the_domain_database_holding_the_tables_and_its_server_as_a_connection_to_it_names_them() =>
+      [PCT] public void the_batchs_rejection_names_the_domain_database_holding_the_tables_and_its_server_as_a_connection_to_it_names_them() =>
          _refusal.Message.Must().Contain($"with its storage in the tables of the domain database {TheDatabase.NameOnItsServer()} is held by another, which the batch for {Purpose} waited");
 
       [PCT] public void the_batch_doesnt_run() => _theBatchRan.Must().BeFalse();

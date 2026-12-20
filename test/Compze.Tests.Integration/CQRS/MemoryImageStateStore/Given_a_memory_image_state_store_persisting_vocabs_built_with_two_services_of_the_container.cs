@@ -19,7 +19,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store keeping vocabs in files on a file system in memory, its vocab class declared with a registration of the container whose<br/>
+///<summary>A memory image state store persisting vocabs in files on a file system in memory, its vocab class declared with a registration of the container whose<br/>
 /// factory takes two singleton services: the store builds every vocab it restores through the container.</summary>
 public class Given_a_memory_image_state_store_persisting_vocabs_built_with_two_services_of_the_container : UniversalTestBase
 {

@@ -18,7 +18,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store keeping tagged notes in JSON files, in a fresh folder of its own, after a unit of work adds a note whose<br/>
+///<summary>A memory image state store persisting tagged notes in JSON files, in a fresh folder of its own, after a unit of work adds a note whose<br/>
 /// snapshot holds its tags, red and green, as an <see cref="ImmutableValueEqualityList{T}"/> declared as the type itself, as a consumer declares<br/>
 /// one, and, to show that the serializer loses nothing even so, as one declared as an <see cref="IReadOnlyList{T}"/>, which hides its equality.<br/>
 /// Each store started is a container of its own on the same folder, as each start of an application is.</summary>

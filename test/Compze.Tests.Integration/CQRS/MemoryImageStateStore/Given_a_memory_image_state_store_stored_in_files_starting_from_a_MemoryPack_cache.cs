@@ -20,7 +20,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store keeping vocabs in JSON files, in a fresh folder of its own, starting from a MemoryPack cache. Each store<br/>
+///<summary>A memory image state store persisting vocabs in JSON files, in a fresh folder of its own, starting from a MemoryPack cache. Each store<br/>
 /// started is a container of its own on the same folder, as each start of an application is.</summary>
 public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_MemoryPack_cache : UniversalTestBase
 {
@@ -109,7 +109,7 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
       [PCT] public void the_stores_own_folder_holds_one_cache_file_and_no_temporary_file() =>
          FilesInTheStoresOwnFolder.Must().Satisfy(it => it.Count == 1 && !it[0].EndsWith(".being-written", StringComparison.Ordinal));
 
-      public class and_the_vocabs_file_changes_behind_the_stores_keeping_its_length_and_last_write_time : after_a_store_adds_a_vocab_and_a_second_store_starts_on_the_folder
+      public class and_the_vocabs_file_changes_behind_the_stores_preserving_its_length_and_last_write_time : after_a_store_adds_a_vocab_and_a_second_store_starts_on_the_folder
       {
          protected override async Task InitializeAsyncInternal()
          {
@@ -159,7 +159,7 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
          [PCT] public void a_third_store_has_no_vocab() => IdsOfAllVocabs.Must().BeEmpty();
       }
 
-      public class and_the_vocabs_file_changes_behind_the_stores_keeping_its_length_and_last_write_time_and_a_store_keeping_vocabs_with_tags_starts
+      public class and_the_vocabs_file_changes_behind_the_stores_preserving_its_length_and_last_write_time_and_a_store_persisting_vocabs_with_tags_starts
          : after_a_store_adds_a_vocab_and_a_second_store_starts_on_the_folder
       {
          protected override async Task InitializeAsyncInternal()
@@ -208,16 +208,16 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
 
       [PCT] public void the_synonym_is_a_synonym_of_the_vocab() => Reader.Get<CachedVocab>(_synonymId).SynonymOf.Must().Be(VocabId);
 
-      [PCT] public void the_vocab_keeps_its_examples_in_order_including_repetitions() => Reader.Get<CachedVocab>(VocabId).Examples.Must().Be(_examples);
+      [PCT] public void the_vocab_retains_its_examples_in_order_including_repetitions() => Reader.Get<CachedVocab>(VocabId).Examples.Must().Be(_examples);
 
-      [PCT] public void the_vocab_keeps_its_deck_ids_in_order() => Reader.Get<CachedVocab>(VocabId).DeckIds.Must().Be(_deckIds);
+      [PCT] public void the_vocab_retains_its_deck_ids_in_order() => Reader.Get<CachedVocab>(VocabId).DeckIds.Must().Be(_deckIds);
 
       [PCT] public void the_synonyms_examples_are_null() => Reader.Get<CachedVocab>(_synonymId).Examples.Must().BeNull();
 
       [PCT] public void the_synonyms_deck_ids_are_an_empty_list() => Reader.Get<CachedVocab>(_synonymId).DeckIds.Must().BeEmpty();
    }
 
-   public class composed_to_keep_a_class_whose_snapshot_type_MemoryPack_doesnt_serialize : Given_a_memory_image_state_store_stored_in_files_starting_from_a_MemoryPack_cache
+   public class composed_to_persist_a_class_whose_snapshot_type_MemoryPack_doesnt_serialize : Given_a_memory_image_state_store_stored_in_files_starting_from_a_MemoryPack_cache
    {
       [PCT] public void fails_naming_the_snapshot_type() =>
          Invoking(() => TestEnv.DIContainer.CreateTestingContainerBuilder()

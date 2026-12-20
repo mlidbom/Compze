@@ -19,7 +19,7 @@ static class MemoryImageStateStoreInTablesTestingRegistrar
    }
 
    ///<summary>Registers the memory image state store's SQL layer of the current test's persistence layer, for the domain database the<br/>
-   /// container declares already, beside whatever other SQL layers keep their tables in it.</summary>
+   /// container declares already, beside whatever other SQL layers store their tables in it.</summary>
    internal static IComponentRegistrar CurrentTestsMemoryImageStateStoresSqlLayer(this IComponentRegistrar registrar) => TestEnv.SqlLayer switch
    {
       SqlLayer.MsSql => registrar.MsSqlMemoryImageStateStoreSqlLayer(),

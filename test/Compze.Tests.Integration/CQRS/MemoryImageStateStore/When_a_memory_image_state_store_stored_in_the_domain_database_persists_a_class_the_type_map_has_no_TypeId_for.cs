@@ -13,7 +13,7 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store kept in the domain database's tables, keeping vocabs and tagged notes, whose rows hold each taggregate's<br/>
+///<summary>A memory image state store with its storage in the domain database's tables, persisting vocabs and tagged notes, whose rows hold each taggregate's<br/>
 /// class by its TypeId: the type map has one for the vocabs, and none for the tagged notes.</summary>
 public class When_a_memory_image_state_store_stored_in_the_domain_database_persists_a_class_the_type_map_has_no_TypeId_for : UniversalTestBase
 {

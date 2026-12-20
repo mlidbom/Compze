@@ -24,7 +24,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image of a store keeping vocabs in JSON files, which has added a vocab, and so has loaded, and holds the store's folder, when a<br/>
+///<summary>A memory image of a store persisting vocabs in JSON files, which has added a vocab, and so has loaded, and holds the store's folder, when a<br/>
 /// second memory image starts on the same folder: each a container of its own, as each process is. The store is declared to wait for another<br/>
 /// memory image to release the storage as long as each nested class says.</summary>
 public abstract class Given_a_memory_image_of_a_store_stored_in_files_holding_its_folder : UniversalTestBase
@@ -70,7 +70,7 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_files_holding_it
    }
 
    ///<summary>Disposes the first memory image while a unit of work of it still runs, as a host whose stop of the engine timed out<br/>
-   /// disposes its container: the engine, which hasn't stopped, refuses, and the container disposes the store, which releases the<br/>
+   /// disposes its container: the running engine rejects disposal, and the container disposes the store, which releases the<br/>
    /// folder, all the same.</summary>
    protected async Task DisposeTheFirstWhileItsEngineRunsAsync()
    {
@@ -97,10 +97,10 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_files_holding_it
       [PCT] public void the_seconds_first_use_fails_saying_another_holds_the_folder() =>
          _refusal.Message.Must().Contain($"The memory image state store with its storage in {Folder} is held by another");
 
-      [PCT] public void the_refusal_names_the_process_holding_the_folder_its_machine_and_since_when() =>
+      [PCT] public void the_rejection_names_the_process_holding_the_folder_its_machine_and_since_when() =>
          _refusal.Message.Must().Contain(TheHolderAsItRecordsItself).Contain($") on {Environment.MachineName}, since ");
 
-      [PCT] public void the_refusal_says_how_to_have_a_memory_image_wait_for_the_holder() =>
+      [PCT] public void the_rejection_says_how_to_have_a_memory_image_wait_for_the_holder() =>
          _refusal.Message.Must().Contain(nameof(MemoryImageStateStoreBuilder.WaitingForAnotherMemoryImageToReleaseTheStorage));
 
       public class and_a_unit_of_work_of_the_first_then_changes_the_vocabs_meaning : and_the_second_is_declared_to_wait_for_nothing
@@ -165,7 +165,7 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_files_holding_it
          [PCT] public void the_second_loads_the_meaning_the_unit_of_work_gave() => ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
       }
 
-      ///<summary>The first memory image begins stopping its engine after the write prepares. Its container finishes
+      ///<summary>The first memory image initiates engine shutdown after the write prepares. Its container finishes
       /// disposing after commit, before the unit of work returns.</summary>
       public class and_the_first_is_disposed_while_a_unit_of_work_of_it_changing_the_vocab_commits : and_the_second_is_declared_to_wait_for_nothing
       {
@@ -197,7 +197,7 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_files_holding_it
 
       [PCT] public void the_seconds_first_use_fails_once_the_half_second_has_passed() => _waited.Must().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(500));
 
-      [PCT] public void the_refusal_says_how_long_it_waited_and_names_the_process_holding_the_folder() =>
+      [PCT] public void the_rejection_says_how_long_it_waited_and_names_the_process_holding_the_folder() =>
          _refusal.Message.Must().Contain($"which this one waited {TimeSpan.FromMilliseconds(500)} for to release it").Contain(TheHolderAsItRecordsItself);
    }
 

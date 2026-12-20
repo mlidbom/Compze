@@ -3,9 +3,9 @@ using Compze.Threading.ResourceAccess;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>The threads that some work of a memory image state store ran on since a specification began recording them, such as the restores of<br/>
+///<summary>The threads that some work of a memory image state store ran on since a specification started recording them, such as the restores of<br/>
 /// a container's <see cref="ThreadRecordingVocab"/>s, which a singleton service of the container records, or an index's key function. Each<br/>
-/// piece of the work tells it. It can have each wait until one has run on another thread, so that a load that does the work on several threads<br/>
+/// operation reports its thread. It can have each wait until one has run on another thread, so that a load that does the work on several threads<br/>
 /// at once shows it, whatever the timing, and one that doesn't fails after a while.</summary>
 sealed class RecordedThreads
 {

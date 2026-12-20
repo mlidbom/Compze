@@ -19,7 +19,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.Serialization;
 
-///<summary>A memory image state store keeping <see cref="BookPile"/>s in JSON files, after a unit of work piles up Dune, Emma and Ulysses, from<br/>
+///<summary>A memory image state store persisting <see cref="BookPile"/>s in JSON files, after a unit of work piles up Dune, Emma and Ulysses, from<br/>
 /// the bottom up: the pile's snapshot holds the titles in each collection of <see cref="PiledTitles"/>, which System.Text.Json writes, but<br/>
 /// can't read back as they were by adding the items one by one to an empty one. Each store started is a container of its own on the same<br/>
 /// folder, as each start of an application is.</summary>

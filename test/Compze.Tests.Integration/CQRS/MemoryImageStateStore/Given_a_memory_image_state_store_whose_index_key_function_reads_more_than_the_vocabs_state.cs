@@ -18,7 +18,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store holding one vocab, "taberu", with an index whose key function breaks its contract: the keys it gives start<br/>
+///<summary>A memory image state store holding one vocab, "taberu", with an index whose key function depends on external state: the keys it gives start<br/>
 /// with a prefix that isn't the vocab's state, and that the specifications change between units of work.</summary>
 public class Given_a_memory_image_state_store_whose_index_key_function_reads_more_than_the_vocabs_state : UniversalTestBase
 {

@@ -18,9 +18,9 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store keeping 100 vocabs in the tables of a domain database of the current test's persistence layer, loading on at<br/>
+///<summary>A memory image state store persisting 100 vocabs in the tables of a domain database of the current test's persistence layer, loading on at<br/>
 /// most four threads: more vocabs than a loading thread takes at a time. A unit of work of the first memory image added them, each with a meaning<br/>
-/// of its own. Each vocab's restore tells the container's <see cref="RecordedThreads"/> the thread it runs on.</summary>
+/// of its own. Each vocab's restore reports to the container's <see cref="RecordedThreads"/> the thread it runs on.</summary>
 public class Given_a_memory_image_state_store_stored_in_the_domain_database_holding_100_vocabs : UniversalTestBase
 {
    const string DomainDatabase = "memory-image-state-store-loading-threads";

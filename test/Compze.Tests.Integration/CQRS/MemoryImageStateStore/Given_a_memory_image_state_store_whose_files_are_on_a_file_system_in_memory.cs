@@ -21,7 +21,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store keeping vocabs and sentences in JSON files on a file system in memory, under a folder that doesn't exist on the disk and<br/>
+///<summary>A memory image state store persisting vocabs and sentences in JSON files on a file system in memory, under a folder that doesn't exist on the disk and<br/>
 /// must never come to: vocabs in "vocab", sentences in "sentences", each in the default layout.</summary>
 public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory : UniversalTestBase
 {

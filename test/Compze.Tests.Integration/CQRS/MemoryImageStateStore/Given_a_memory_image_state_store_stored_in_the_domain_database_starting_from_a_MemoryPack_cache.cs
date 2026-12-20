@@ -16,7 +16,7 @@ using System.Diagnostics;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store keeping vocabs in the tables of a domain database of the current test's persistence layer, with an index of<br/>
+///<summary>A memory image state store persisting vocabs in the tables of a domain database of the current test's persistence layer, with an index of<br/>
 /// the vocabs by question, starting from a MemoryPack cache in a fresh folder of its own. Each memory image is a container of its own on the<br/>
 /// database and the folder, as each start of an application is, one after the other.</summary>
 public class Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache : Given_a_memory_image_state_store_stored_in_the_domain_database

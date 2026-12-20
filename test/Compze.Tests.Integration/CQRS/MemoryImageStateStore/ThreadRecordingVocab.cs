@@ -7,9 +7,9 @@ using Compze.Teventive.Taggregates.BaseClasses;
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 #pragma warning disable CA1812 //Uninstantiated class (used via reflection)
 
-///<summary>A vocab note, much reduced, whose restore tells <see cref="RecordedThreads"/>, a service of the container, the thread it runs on:<br/>
+///<summary>A vocab note, much reduced, whose restore reports to <see cref="RecordedThreads"/>, a service of the container, the thread it runs on:<br/>
 /// for specifications of the threads a memory image state store loads on. Its snapshot is a <see cref="CachedVocabSnapshot"/>, which<br/>
-/// MemoryPack serializes, so a store kept in files may start from a MemoryPack cache of it.</summary>
+/// MemoryPack serializes, so a store with its storage in files may start from a MemoryPack cache of it.</summary>
 class ThreadRecordingVocab : Taggregate<ThreadRecordingVocab, ICachedVocabTevent, CachedVocabTevent, ICachedVocabTevent<ICachedVocabTevent>, CachedVocabTevent<CachedVocabTevent>>,
                              ISnapshotable<ThreadRecordingVocab, CachedVocabSnapshot>
 {

@@ -37,7 +37,7 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
       QuestionInTheDatabase().Must().Be(CommittedQuestion);
    }
 
-   [PCT] public void a_failed_recovery_refuses_the_read_and_the_next_use_retries()
+   [PCT] public void a_failed_recovery_rejects_the_read_and_the_next_use_retries()
    {
       AddTheVocab();
       LoseTheAcknowledgementOfTheChange(() => {});
@@ -47,7 +47,7 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
       ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId).Question.Must().Be(CommittedQuestion);
    }
 
-   [PCT] public async Task a_writer_already_waiting_for_the_taggregate_is_refused_when_the_lock_is_released()
+   [PCT] public async Task a_writer_already_waiting_for_the_taggregate_is_rejected_when_the_lock_is_released()
    {
       AddTheVocab();
       using var holdsTheVocab = new ManualResetEventSlim();

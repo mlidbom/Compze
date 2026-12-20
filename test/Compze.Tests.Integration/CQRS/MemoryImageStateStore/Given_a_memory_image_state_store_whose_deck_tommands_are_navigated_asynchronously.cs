@@ -18,7 +18,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store kept in the domain database, whose deck a strictly local tommand changes, navigated through<br/>
+///<summary>A memory image state store with its storage in the domain database, whose deck a strictly local tommand changes, navigated through<br/>
 /// <see cref="IIndependentLocalTypermediaNavigator.ExecuteAsync(IStrictlyLocalTommand)"/>. Its handler gets the deck for update, awaits,<br/>
 /// and then adds a card: the navigation's unit of work holds the deck across the await, goes on on whichever thread the await resumes<br/>
 /// on, and commits there.</summary>

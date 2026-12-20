@@ -24,7 +24,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store kept in JSON files on a file system in memory, whose files hold one vocab, "taberu", and one sentence, when the container is<br/>
+///<summary>A memory image state store with its storage in JSON files on a file system in memory, whose files hold one vocab, "taberu", and one sentence, when the container is<br/>
 /// built. The files' folder is given by a service of the container. Another program's changes to the files are files written or<br/>
 /// deleted behind the store's back, through <see cref="IFileSystemInMemory"/>. A sentence's snapshot type has no Equals of its<br/>
 /// own, which a reload doesn't need.</summary>
@@ -152,7 +152,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       [PCT] public void the_lookup_gives_the_five() => IdsFiledUnder("kuu").Must().Satisfy(it => it.Count == 5 && _ids.All(it.Contains));
    }
 
-   public class when_asked_for_every_taggregate_of_a_class : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
+   public class when_retrieving_every_taggregate_of_a_class : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
       [PCT] public void every_vocab_is_the_stored_vocab() => BulkReader.GetAllReferences<StoredVocab>().Select(it => it.Id).Must().SequenceEqual([VocabId]);
       [PCT] public void every_sentence_is_the_stored_sentence() => BulkReader.GetAllReferences<StoredSentence>().Select(it => it.Id).Must().SequenceEqual([SentenceId]);
@@ -160,12 +160,12 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       [PCT] public void the_reference_to_the_stored_vocab_gives_it() => BulkReader.GetAllReferences<StoredVocab>().Single().Current.Question.Must().Be("taberu");
    }
 
-   public class when_a_unit_of_work_that_added_a_new_vocab_and_deleted_the_stored_one_asks_for_every_vocab : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
+   public class when_a_unit_of_work_that_added_a_new_vocab_and_deleted_the_stored_one_retrieves_every_vocab : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
       readonly EntityId _newVocabId = new(Guid.NewGuid());
       IReadOnlyList<EntityId> _everyVocabInsideTheUnitOfWork = [];
 
-      public when_a_unit_of_work_that_added_a_new_vocab_and_deleted_the_stored_one_asks_for_every_vocab() =>
+      public when_a_unit_of_work_that_added_a_new_vocab_and_deleted_the_stored_one_retrieves_every_vocab() =>
          InUnitOfWork(taggregates =>
          {
             StoredVocab.Create(taggregates, _newVocabId, "kuu");
@@ -399,13 +399,14 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       {
          await base.InitializeAsyncInternal();
          //The unit of work records, as the last thing it does before it commits, whether the write has returned: a write that
-         //waits for it can't have. Whether its task has completed when the write returns can't tell: the write may return between
+         //waits for it can't have. Whether its task has completed when the write returns cannot prove this because the write may return between
          //the unit of work leaving the store and its task being marked completed.
          var unitOfWork = Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
          {
             var vocab = taggregates.GetForUpdate<StoredVocab>(VocabId);
             _theUnitOfWorkHasTheVocab.Set();
-            Thread.Sleep(200); //Gives the write time to begin waiting while the unit of work is open.
+            //refactor: Synchronize with the write. A delay cannot guarantee that it starts before the unit of work commits.
+            Thread.Sleep(200);
             vocab.ChangeMeaning("to dine");
             _theWriteHadReturnedWhenTheUnitOfWorkFinishedChangingTheVocab = _theWriteHasReturned;
          }));
@@ -421,7 +422,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    public class when_a_unit_of_work_that_changed_the_vocab_has_the_store_write_every_taggregate_anew : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      [PCT] public void it_is_refused() =>
+      [PCT] public void it_is_rejected() =>
          Invoking(() => InUnitOfWork(taggregates =>
          {
             taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to dine");
@@ -457,7 +458,8 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
          {
             var vocab = taggregates.GetForUpdate<StoredVocab>(VocabId);
             _theUnitOfWorkHasTheVocab.Set();
-            Thread.Sleep(200); //Gives the reload time to begin waiting while the unit of work is open.
+            //refactor: Synchronize with the reload. A delay cannot guarantee that it starts before the unit of work commits.
+            Thread.Sleep(200);
             vocab.ChangeMeaning("to dine");
          }));
          await _theUnitOfWorkHasTheVocab.AwaitUnlessItsSetterFails(unitOfWork);
@@ -541,7 +543,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       }
    }
 
-   public class when_a_unit_of_work_on_another_thread_begins_while_the_change_before_a_reload_runs : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
+   public class when_a_unit_of_work_on_another_thread_starts_while_the_change_before_a_reload_runs : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
       protected override async Task InitializeAsyncInternal()
       {
@@ -552,12 +554,13 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
          {
             WriteTheVocabsFile(VocabId, "kuu", "to eat, rudely");
             unitOfWork = Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to dine")));
-            Thread.Sleep(200); //Gives the unit of work time to begin, so that it would write the vocab committed before over the change, did it not wait.
+            //refactor: Synchronize with the unit of work. A delay cannot guarantee that it starts during the reload.
+            Thread.Sleep(200);
          });
          await unitOfWork!;
       }
 
-      [PCT] public void the_unit_of_work_changed_the_vocab_as_reloaded_so_its_file_keeps_the_change() =>
+      [PCT] public void the_unit_of_work_changed_the_vocab_as_reloaded_so_its_file_stores_the_change() =>
          StoredVocabs.Select(it => new { it.Question, it.Meaning }).Must().SequenceEqual([new { Question = "kuu", Meaning = "to dine" }]);
    }
 

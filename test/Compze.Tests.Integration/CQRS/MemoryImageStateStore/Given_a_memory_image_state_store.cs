@@ -28,7 +28,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store keeping vocab and sentences in memory, with a LocalTessagingEngine dispatching what they publish.</summary>
+///<summary>A memory image state store holding vocab and sentences in memory, with a LocalTessagingEngine dispatching what they publish.</summary>
 public class Given_a_memory_image_state_store : UniversalTestBase
 {
    IDependencyInjectionContainer? _container;
@@ -114,7 +114,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       }
 
       [PCT] public void the_publish_throws_saying_that_the_instance_is_read_only() => _thrown.Message.Must().Contain("is an instance a taggregate store serves to readers, which is read only");
-      [PCT] public void the_vocab_the_reader_gets_keeps_the_meaning_it_had() => CommittedVocab(VocabId).Meaning.Must().Be("");
+      [PCT] public void the_vocab_the_reader_gets_retains_the_meaning_it_had() => CommittedVocab(VocabId).Meaning.Must().Be("");
    }
 
    public class after_a_unit_of_work_changes_the_meaning_of_an_added_vocab_twice : Given_a_memory_image_state_store
@@ -285,7 +285,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       }
 
       ///<summary>A method rather than a lambda: a lambda that only throws fits the asynchronous registration form too, and C# binds it<br/>
-      /// to that one, which a taggregate's synchronous publish refuses to run.</summary>
+      /// to that one, which a synchronous publish rejects.</summary>
       static void TheHandlerFails(IStoredVocabTevent.MeaningChanged _) => throw new InvalidOperationException("The handler fails.");
 
       [PCT] public void the_domain_call_throws_the_handlers_exception() => _exception.Message.Must().Be("The handler fails.");
@@ -363,18 +363,18 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       [PCT] public void ITaggregateJsonFiles_is_not_registered() => _registrar!.IsRegistered<ITaggregateJsonFiles>().Must().BeFalse();
    }
 
-   public class when_a_unit_of_work_gets_for_update_a_class_no_store_keeps : Given_a_memory_image_state_store
+   public class when_a_unit_of_work_gets_for_update_a_class_no_store_persists : Given_a_memory_image_state_store
    {
       readonly Exception _exception;
 
-      public when_a_unit_of_work_gets_for_update_a_class_no_store_keeps()
+      public when_a_unit_of_work_gets_for_update_a_class_no_store_persists()
       {
          Compose(declare: store => store.Taggregate(dependencies => new StoredVocab(dependencies)));
          _exception = Invoking(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredSentence>(VocabId))).Must().Throw<Exception>().Which;
       }
 
       [PCT] public void the_exception_names_the_class() => _exception.Message.Must().Contain($"No taggregate store persists {typeof(StoredSentence).FullName}");
-      [PCT] public void the_exception_names_the_classes_the_store_keeps() => _exception.Message.Must().Contain($"the memory image state store: {typeof(StoredVocab).FullName}");
+      [PCT] public void the_exception_names_the_classes_the_store_persists() => _exception.Message.Must().Contain($"the memory image state store: {typeof(StoredVocab).FullName}");
    }
 
    public class when_the_vocab_class_is_declared_with_a_registration_that_is_a_singleton : Given_a_memory_image_state_store
@@ -398,8 +398,8 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       [PCT] public void the_exception_names_the_class() => _thrown.Message.Must().Contain(typeof(DisposableVocab).FullName!);
       [PCT] public void the_exception_says_it_is_IDisposable() => _thrown.Message.Must().Contain("is IDisposable");
 
-      ///<summary>A taggregate class that is <see cref="IDisposable"/>, which a memory image state store refuses to build through the container. It is<br/>
-      /// never built: the refusal comes where the store is declared.</summary>
+      ///<summary>A taggregate class that is <see cref="IDisposable"/>, which a memory image state store rejects for container construction. It is<br/>
+      /// never built: the rejection occurs where the store is declared.</summary>
       sealed class DisposableVocab : Taggregate<DisposableVocab, IStoredVocabTevent, StoredVocabTevent, IStoredVocabTevent<IStoredVocabTevent>, StoredVocabTevent<StoredVocabTevent>>,
                                      ISnapshotable<DisposableVocab, StoredVocabSnapshot>, IDisposable
       {
@@ -434,7 +434,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
             var vocab = taggregates.GetForUpdate<StoredVocab>(VocabId);
             _theFirstUnitOfWorkHasTheVocab.Set();
             vocab.ChangeMeaning("first");
-            if(!letTheFirstCommit.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException("The second unit of work did not begin its get for update.");
+            if(!letTheFirstCommit.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException("The second unit of work did not start its get for update.");
          }));
          await _theFirstUnitOfWorkHasTheVocab.AwaitUnlessItsSetterFails(first);
 
@@ -461,7 +461,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       [PCT] public void both_changes_are_committed_in_order() => CommittedVocab(VocabId).Meaning.Must().Be("first, second");
    }
 
-   ///<summary>References stand for a taggregate, whatever class they were asked for as: code holds them in sets and dictionaries.</summary>
+   ///<summary>References stand for a taggregate, regardless of the requested class: code holds them in sets and dictionaries.</summary>
    public class when_one_vocab_is_referred_to_as_a_taggregate_and_then_as_a_vocab : Given_a_memory_image_state_store
    {
       readonly ITaggregateReference<ITaggregate> _asATaggregate;
@@ -510,7 +510,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       }
 
       [PCT] public void the_copy_was_restored_with_the_decks_card() => _cardsTheCopyHeld.Must().Be(1);
-      [PCT] public void the_addition_is_refused_saying_that_only_a_restore_adds_an_entity_without_its_tevent() => _thrown.Message.Must().Contain("is added without its created tevent only while its taggregate is being restored");
+      [PCT] public void the_addition_is_rejected_saying_that_only_a_restore_adds_an_entity_without_its_tevent() => _thrown.Message.Must().Contain("is added without its created tevent only while its taggregate is being restored");
       [PCT] public void the_deck_holds_only_its_first_card() => Reader.Get<StoredDeck>(_deckId).Cards.InCreationOrder.Select(it => it.Text).Must().SequenceEqual(["the first card"]);
    }
 
@@ -545,10 +545,10 @@ public class Given_a_memory_image_state_store : UniversalTestBase
          });
       }
 
-      [PCT] public void the_second_try_finds_none_either() => _theSecondTryFoundIt.Must().BeFalse();
+      [PCT] public void the_second_attempt_finds_none_either() => _theSecondTryFoundIt.Must().BeFalse();
    }
 
-   ///<summary>A store composed with no storage keeps its taggregates in memory only: there is nothing to reload them from.</summary>
+   ///<summary>A store composed with no storage holds its taggregates in memory only: there is nothing to reload them from.</summary>
    public class when_a_store_with_no_storage_is_reloaded_from_its_storage : Given_a_memory_image_state_store
    {
       readonly Exception _thrown;
@@ -560,11 +560,11 @@ public class Given_a_memory_image_state_store : UniversalTestBase
          _thrown = Invoking(() => Container.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage()).Must().Throw<Exception>().Which;
       }
 
-      [PCT] public void the_reload_is_refused_saying_the_store_has_no_storage() => _thrown.Message.Must().Contain("has no storage to reload from");
+      [PCT] public void the_reload_is_rejected_saying_the_store_has_no_storage() => _thrown.Message.Must().Contain("has no storage to reload from");
       [PCT] public void the_reader_still_gets_the_vocab() => CommittedVocab(VocabId).Question.Must().Be("taberu");
    }
 
-   ///<summary>A store composed with no storage keeps its taggregates in memory only: there are no files to write anew.</summary>
+   ///<summary>A store composed with no storage holds its taggregates in memory only: there are no files to write anew.</summary>
    public class when_a_store_with_no_storage_is_to_write_every_taggregate_anew : Given_a_memory_image_state_store
    {
       readonly Exception _thrown;
@@ -576,7 +576,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
          _thrown = Invoking(() => Container.RootResolver.Resolve<IMemoryImageStateStore>().WriteAllToStorage()).Must().Throw<Exception>().Which;
       }
 
-      [PCT] public void it_is_refused_saying_the_store_has_no_storage() => _thrown.Message.Must().Contain("has no storage to write its taggregates to");
+      [PCT] public void it_is_rejected_saying_the_store_has_no_storage() => _thrown.Message.Must().Contain("has no storage to write its taggregates to");
       [PCT] public void the_reader_still_gets_the_vocab() => CommittedVocab(VocabId).Question.Must().Be("taberu");
    }
 

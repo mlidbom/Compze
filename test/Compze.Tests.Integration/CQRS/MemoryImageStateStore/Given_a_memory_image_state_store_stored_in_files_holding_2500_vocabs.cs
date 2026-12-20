@@ -21,10 +21,10 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store keeping 2,500 vocabs in JSON files on a file system in memory, starting from a MemoryPack cache: more vocabs<br/>
+///<summary>A memory image state store persisting 2,500 vocabs in JSON files on a file system in memory, starting from a MemoryPack cache: more vocabs<br/>
 /// than a loading thread takes at a time, and than one part of the cache holds. A unit of work added them, each with a meaning of its own. Each<br/>
-/// vocab's restore tells the container's <see cref="RecordedThreads"/> the thread it runs on. Two indexes file them: one by the keys each<br/>
-/// meaning gives, <see cref="KeysOfTheMeaning"/>, whose key function tells <see cref="_keyFunctionThreads"/> the thread it runs on, and one<br/>
+/// vocab's restore reports to the container's <see cref="RecordedThreads"/> the thread it runs on. Two indexes file them: one by the keys each<br/>
+/// meaning gives, <see cref="KeysOfTheMeaning"/>, whose key function reports to <see cref="_keyFunctionThreads"/> the thread it runs on, and one<br/>
 /// by the length of the meaning.</summary>
 public class Given_a_memory_image_state_store_stored_in_files_holding_2500_vocabs : UniversalTestBase
 {
