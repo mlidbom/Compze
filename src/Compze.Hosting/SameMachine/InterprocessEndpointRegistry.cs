@@ -33,6 +33,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    /// process runs on, which versions of other file formats refuse: each file format has a registry of its own.</remarks>
    const string FormatVersion = "v3";
    const int MaxRegistryBytes = 64 * 1024;
+   const string RegistryFilesFolderName = "InterprocessEndpointRegistry"; //Not nameof so that code refactoring does not break storage
    readonly IInterprocessObject<RegistryState> _sharedState;
    readonly TimeProvider _clock;
    DateTime UtcNow => _clock.GetUtcNow().UtcDateTime;
@@ -61,7 +62,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
       Argument.NotNull(clock);
       _clock = clock;
       Argument.Assert(IsAFileNameOnEverySystem(registryName), $@"A registry's name is part of its file's name, so it must be a file name, with neither '/' nor '\' in it: '{registryName}'.");
-      _sharedState = IInterprocessObject.NewGlobal(directory.CreateSubdirectory(nameof(InterprocessEndpointRegistry)).File($"{registryName}_{FormatVersion}_f{IInterprocessObject.FileFormatVersion}.mmf"),
+      _sharedState = IInterprocessObject.NewGlobal(directory.CreateSubdirectory(RegistryFilesFolderName).File($"{registryName}_{FormatVersion}_f{IInterprocessObject.FileFormatVersion}.mmf"),
                                                    new RegistryState.Serializer(),
                                                    createDefault: () => new RegistryState(),
                                                    MaxRegistryBytes,

@@ -79,21 +79,21 @@ interface IMemoryImageStateStoreSqlLayer
 
       internal const string TaggregateTable = "MemoryImageStateStoreTaggregate";
       internal const string Ownership = "MemoryImageStateStoreOwnership";
-      internal const string Generation = nameof(Generation);
+      internal const string Generation = "Generation"; //Not nameof so that code refactoring does not break storage
       internal const string OwnershipLost = "The memory image lost its lock on the tables in the domain database. Dispose its container and load a new memory image.";
 
-      internal const string Id = nameof(Id);
+      internal const string Id = "Id"; //Not nameof so that code refactoring does not break storage
 
       ///<summary>The column of each row's taggregate class, by the class's <see cref="Compze.TypeIdentifiers.TypeId"/> as the type map persists it,<br/>
       /// its <see cref="Compze.TypeIdentifiers.TypeId.CanonicalString"/>, such as <c>b9d058e1-dcf9-4657-9a1e-e4f38da826d0, 0</c>: renaming or<br/>
       /// moving the class leaves it as it is.</summary>
-      internal const string TypeId = nameof(TypeId);
+      internal const string TypeId = "TypeId"; //Not nameof so that code refactoring does not break storage
 
-      internal const string Snapshot = nameof(Snapshot);
+      internal const string Snapshot = "Snapshot"; //Not nameof so that code refactoring does not break storage
 
       ///<summary>The column of each row's <see cref="Compze.Teventive.MemoryImageStateStore._internal.SqlLayer.SnapshotHash"/>, which the database computes from <see cref="Snapshot"/> as<br/>
       /// it writes the row: no write names it.</summary>
-      internal const string SnapshotHash = nameof(SnapshotHash);
+      internal const string SnapshotHash = "SnapshotHash"; //Not nameof so that code refactoring does not break storage
 
       ///<summary>The longest <see cref="TypeId"/> the tables' column holds.</summary>
       internal const int TypeIdLength = 400;
