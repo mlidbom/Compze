@@ -70,7 +70,7 @@ These are the best starting points. Each is a small, self-contained file with st
 | # | File | Tests | Notes |
 |---|------|-------|-------|
 | 27 | [NestedEntitiesTests.cs](../../test/Compze.Tests.Unit/CQRS/Taggregates/CompositeTaggregates/NestedEntities/NestedEntitiesTests.cs) | 5 | Tests composite taggregates with nested entities. Some setup complexity with entity creation sequences. |
-| 28 | [MachineWideSharedObjectTests.cs](../test/Compze.Tests.Unit.Internals/SystemCE/ThreadingCE/MachineWideSharedObjectTests.cs) | 5 | Complex setup (file cleanup in constructor), shared state across processes. Tests could nest into `creating` / `sharing_data` / `persistence` / `blocking`. |
+| 28 | [InterprocessObjectTests.cs](https://github.com/mlidbom/Compze.Threading/blob/main/test/Compze.Threading.Specifications/IInterprocessObject_/InterprocessObjectTests.cs) | 5 | Complex setup (file cleanup in constructor), shared state across processes. Tests could nest into `creating` / `sharing_data` / `persistence` / `blocking`. |
 | 29 | [MonitorCE_specification.cs](../test/Compze.Tests.Unit.Internals/SystemCE/ThreadingCE/ResourceAccess/MonitorCE_specification.cs) | 5 | Partially nested already — the flat tests at the top level should be moved into nested context classes. |
 
 ### Compze.Utilities.Tests — Partially Nested
@@ -85,11 +85,11 @@ These are the best starting points. Each is a small, self-contained file with st
 |---|------|-------|-------|
 | 31 | [Activator_default_constructor_Generic_argument_performance_tests.cs](../../test/Compze.Tests.Performance.Internals/SystemBX/ReflectionBX/Activator_default_constructor_Generic_argument_performance_tests.cs) | 4 | Could nest: `can_construct` / `vs_default_constructor` / `vs_new_constraint` / `vs_activator_createinstance` |
 | 32 | [Activator_one_argument_constructor_performance_tests.cs](../../test/Compze.Tests.Performance.Internals/SystemBX/ReflectionBX/Activator_one_argument_constructor_performance_tests.cs) | 3 | Similar structure |
-| 33 | [MachineWideSharedObjectPerformanceTests.cs](../test/Compze.Tests.Performance.Internals/SystemCE/ThreadingCE/MachineWideSharedObjectPerformanceTests.cs) | 4 | `get_copy` → `single_threaded` / `multi_threaded`, `update` → `single_threaded` / `multi_threaded` |
+| 33 | [PerformanceSpecifications.cs](https://github.com/mlidbom/Compze.Threading/blob/main/test/Compze.Threading.Specifications/IInterprocessObject_/PerformanceSpecifications.cs) | 4 | `get_copy` → `single_threaded` / `multi_threaded`, `update` → `single_threaded` / `multi_threaded` |
 | 34 | [MonitorPerformanceTests.cs](../../test/Compze.Tests.Performance.Internals/SystemBX/ThreadingBX/ResourceAccess/MonitorPerformanceTests.cs) | 8 | Could group: `read_operations` vs `increment_operations`, each with different locking strategies |
 | 35 | [StrictlyManagedResourcePerformanceTests.cs](../test/Compze.Tests.Performance.Internals/StrictlyManagedResource/StrictlyManagedResourcePerformanceTests.cs) | 2 | `with_stack_traces` / `without_stack_traces` |
 | 36 | [TimeAsserterTests.cs](../../test/Compze.Tests.Performance.Internals/Testing/Performance/TimeAsserterTests.cs) | 2 | `Execute` / `ExecuteThreaded` |
-| 37 | [ObjectNotDefaultPerformanceTests.cs](../test/Compze.Tests.Performance.Internals/Contracts/ObjectNotDefaultPerformanceTests.cs) | 1 | Single test |
+| 37 | [A_NotDefault_check_that_passes.cs](https://github.com/mlidbom/Compze.Utilities/blob/main/test/Compze.Contracts.Specifications/Performance/A_NotDefault_check_that_passes.cs) | 1 | Single test |
 | 38 | [NotNullOrDefaultPerformanceTests.cs](../test/Compze.Tests.Performance.Internals/Contracts/NotNullOrDefaultPerformanceTests.cs) | 1 | Single test |
 
 ---
@@ -136,7 +136,7 @@ These use `[PCT]`/`[PCTSerializer]`/`[PCTDIContainer]` and inherit from `Univers
 | [Compze.Tests.Infrastructure/](../../test/Compze.Tests.Infrastructure/) (all files) | Test infrastructure (`UniversalTestBase`, `[PCT]` attributes) — not test classes |
 | [Compze.Tests.ScratchPad/](../../test/Compze.Tests.ScratchPad/) (all files) | Experimental/design exploration — no real tests to migrate |
 | [Compze.Utilities.Testing.XUnit.Tests/Placeholder.cs](../test/Compze.Utilities.Testing.XUnit.Tests/Placeholder.cs) | Just a "project compiles" placeholder |
-| [Compze.Utilities.Tests/Testing/Xunit/ComponentCombinations/](../test/Compze.Utilities.Tests/Testing/Xunit/ComponentCombinations/) (~15 files) | Tests for the PCT framework itself — special-purpose |
+| [Compze.xUnitMatrix.Tests/](https://github.com/mlidbom/Compze.Utilities/tree/main/test/Compze.xUnitMatrix.Tests/) (~15 files) | Tests for the PCT framework itself — special-purpose |
 | Files already in BDD-style (e.g., composite taggregate specs, ThreadGate, IAsyncLock, Must assertion tests) | Already migrated |
 
 ---
