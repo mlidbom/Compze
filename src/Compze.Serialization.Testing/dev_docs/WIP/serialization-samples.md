@@ -138,9 +138,12 @@ in the pow [data-migrations-samples-and-page](pow:5f099d8e1aa1d25cf10c5892a3b3e7
   since a sample was stored holds a value in it under its current name.
 - **A sample below an assembly's `MinimumSupportedVersion`, or above the build's version, fails the check** in a section of
   its own, without being read. Below the minimum, the message says to delete it with the declarations only it needed.
-- **What a failing sample's message recommends** stays `[JsonPropertyName]` and `[RemovedMembers]`, as does the README,
-  until step 6 is released with the stores' migrators: `[RenamedFrom]` alone would leave a consumer with containers that
-  refuse their old rows and nothing to run (serialized-data-migration-tooling, 2026-12-20).
+- **What a failing sample's message recommends** stayed `[JsonPropertyName]` and `[RemovedMembers]`, as did the README,
+  until the stores' migrators were released: `[RenamedFrom]` alone would have left a consumer with containers that refuse
+  their old rows and nothing to run (serialized-data-migration-tooling, 2026-12-20). Step 6,
+  [Data migrations step 6: the published page and the changelogs](cloyt:topic?id=730d5d15ff8c43478d3d4fdca86baa70),
+  released after them, has both recommend `[RenamedFrom("…", version: n)]` and `[RemovedMember("…", version: n)]`,
+  raising the assembly's `SerializedDataVersion`, and running the migration.
 - **The specifications' domain** declares version 2, with `MinimumSupportedVersion = 1`: renames on a tessage and on a
   tevent interface's property, and a member removed from a document. The cat's snapshot keeps `[JsonPropertyName]` and
   `[RemovedMembers]`: `When_the_stored_classes_are_named_by_their_assembly` lists it with no type map of the domain's
@@ -159,8 +162,8 @@ in the pow [data-migrations-samples-and-page](pow:5f099d8e1aa1d25cf10c5892a3b3e7
 ## Not part of this
 
 - **`[SerializedAs]`,** Magnus's decision of 2026-11-16 to declare a stored name on the tevent interface's property:
-  samples don't need it. A failing sample's message names what keeps a stored name today, `[JsonPropertyName]` on the
-  class's property, and `[RemovedMembers]`.
+  samples don't need it. A failing sample's message names Compze.SerializedData's declarations, `[RenamedFrom]` on the
+  class's property, and `[RemovedMember]`.
 - **The check against a real database** of topic
   [A check that a new build reads everything an endpoint stores](cloyt:topic?id=a463da1523f24081bec1942f6cc649f2), closed.
   `StoredValues.WhatReadingBackLoses` is the check it would run over every row: building it would be cheap now.

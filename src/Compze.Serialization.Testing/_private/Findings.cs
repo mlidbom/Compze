@@ -48,13 +48,10 @@ sealed class Findings
       Section(message, "Stored classes, with no value listed, so that nothing guards what is stored of them:", _notListed);
       Section(message, "Members no sample holds a value in, so that nothing guards them. Give each a value in a value you list:", _holdingNoValue);
       Section(message, "Stored new, as no sample had the shape of a value listed. Commit them with the change that made them:", _newlyStored);
-      //todo: recommends [JsonPropertyName] and [RemovedMembers], which work at every version, since nothing yet migrates what was stored
-      //   before a [RenamedFrom] or a [RemovedMember], as does the README's "When a sample fails". Step 6 of the serialized data
-      //   migrations, released with the stores' migrators, has both recommend [RenamedFrom("…", version: n)] and
-      //   [RemovedMember("…", version: n)] instead, with "raise the assembly's SerializedDataVersion and run the migration".
       if(_notRead.Count + _lost.Count > 0)
-         message.Append("\n\nA member renamed keeps its stored name with [JsonPropertyName(\"…\")] on its property. One removed on purpose is named, on its type, "
-                      + "with [RemovedMembers(\"…\")]. Delete a sample only when nothing stored as it holds needs to be read any longer.");
+         message.Append("\n\nA member renamed is declared on its property with [RenamedFrom(\"…\", version: n)], and one removed on purpose on its type with "
+                      + "[RemovedMember(\"…\", version: n)], where n is the version its assembly's serialized data is raised to for the change: raise the "
+                      + "assembly's [assembly: SerializedDataVersion(n)], and run the migration of the application's domain database as the build is deployed. Delete a sample only when the check says to.");
 
       throw new SerializationSamplesException(message.ToString());
    }

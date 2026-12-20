@@ -57,10 +57,17 @@ Give each value something in every member: the check fails for a member that no 
 
 ## When a sample fails
 
-- **A member renamed** keeps its stored name with `[JsonPropertyName("Question")]` on its property.
-- **A member removed on purpose** is named on its type with `[RemovedMembers("Question")]`.
+- **A member renamed** is declared on its property with `[RenamedFrom("Question", version: 15)]`, and **a member removed
+  on purpose** on its type with `[RemovedMember("Question", version: 15)]`, from Compze.SerializedData: 15 is the version
+  its assembly's serialized data is raised to for the change. Raise the assembly's `[assembly: SerializedDataVersion(15)]`,
+  and run the migration of the application's domain database as the build is deployed. The samples stored before the
+  change are read at their versions, and pass. The check stores a sample of the type as it is now: commit it with the
+  change.
 - **A type renamed** keeps its type id; a type retired is read as another with `ReadRetiredTypeAs`.
-- **A sample is deleted** only when nothing stored as it holds needs to be read any longer.
+- **A sample is deleted** only when the check says to: once every database is migrated past the change, and the
+  assembly's `MinimumSupportedVersion` raised, the declarations and the samples stored before them are deleted together.
+
+[Serialized data versions](https://compze.net/docs/serialized-data/serialized-data-versions.html) on compze.net says more.
 
 ## The samples' files
 
