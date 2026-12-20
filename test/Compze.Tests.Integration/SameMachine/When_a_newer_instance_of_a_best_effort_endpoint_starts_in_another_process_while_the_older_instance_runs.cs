@@ -21,50 +21,48 @@ using EndpointHostProcessProgram = Compze.Tests.SameMachine.EndpointHostProcess.
 
 namespace Compze.Tests.Integration.SameMachine;
 
-///<summary>A best-effort endpoint runs in an endpoint host process, participating in a shared interprocess registry, when a<br/>
-/// newer instance of it starts in a second endpoint host process and joins the same registry: a handover to a new process<br/>
-/// that overlaps the old one. Then an endpoint of the specification's, which discovers through the registry, asks which<br/>
-/// process answers.</summary>
+///<summary>Two instances of one best-effort endpoint overlap in separate processes during handover.<br/>
+/// A requester discovers the endpoint through the shared registry and identifies the responding process.</summary>
 public class When_a_newer_instance_of_a_best_effort_endpoint_starts_in_another_process_while_the_older_instance_runs : UniversalTestBase
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
+   static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(60);
 
    readonly TemporaryDirectory _workDirectory = new();
    readonly InterprocessEndpointRegistry _registry;
    EndpointHostProcessHandle? _olderProcess;
    EndpointHostProcessHandle? _newerProcess;
-   IEndpointHost? _askingHost;
-   string _addressOfTheOlderInstance = null!;
-   string _addressOfTheNewerInstance = null!;
-   string _whatTheOlderInstanceStoppedOn = null!;
-   IReadOnlyList<string> _addressesTheRegistryListsOnceTheOlderInstanceStopped = null!;
-   string _whoAnsweredTheAskingEndpoint = null!;
+   IEndpointHost? _requesterHost;
+   string _olderInstanceAddress = null!;
+   string _newerInstanceAddress = null!;
+   string _olderInstanceFailure = null!;
+   IReadOnlyList<string> _addressesAfterOlderInstanceStopped = null!;
+   string _respondingProcess = null!;
 
    public When_a_newer_instance_of_a_best_effort_endpoint_starts_in_another_process_while_the_older_instance_runs() =>
       _registry = InterprocessEndpointRegistry.OpenOrCreate(_workDirectory.Directory.Name, _workDirectory.Directory);
 
    protected override async Task InitializeAsyncInternal()
    {
-      using var patience = new CancellationTokenSource(Patience);
+      using var processCancellation = new CancellationTokenSource(ProcessTimeout);
       _olderProcess = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.DatabaselessComposition);
-      _addressOfTheOlderInstance = await _olderProcess.AddressOfItsStartedEndpointAsync(patience.Token);
+      _olderInstanceAddress = await _olderProcess.AwaitEndpointAddressAsync(processCancellation.Token);
 
       _newerProcess = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.DatabaselessComposition);
-      _addressOfTheNewerInstance = await _newerProcess.AddressOfItsStartedEndpointAsync(patience.Token);
-      _whatTheOlderInstanceStoppedOn = await _olderProcess.WhatItsEndpointStoppedOnAsync(patience.Token);
-      _addressesTheRegistryListsOnceTheOlderInstanceStopped = [.._registry.ServerEndpointAddresses.Select(it => it.Uri.ToString())];
+      _newerInstanceAddress = await _newerProcess.AwaitEndpointAddressAsync(processCancellation.Token);
+      _olderInstanceFailure = await _olderProcess.AwaitEndpointFailureAsync(processCancellation.Token);
+      _addressesAfterOlderInstanceStopped = [.._registry.ServerEndpointAddresses.Select(it => it.Uri.ToString())];
 
-      _askingHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithDiscovery(_registry));
-      var askingEndpoint = _askingHost.RegisterEndpoint(new AskingEndpointDeclaration());
-      await _askingHost.StartAsync();
-      _whoAnsweredTheAskingEndpoint = askingEndpoint.ServiceLocator.Resolve<IScopeFactory>()
-                                                    .ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new TueryAskingWhichProcessAnswers()))
+      _requesterHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithDiscovery(_registry));
+      var requestingEndpoint = _requesterHost.RegisterEndpoint(new RequestingEndpointDeclaration());
+      await _requesterHost.StartAsync();
+      _respondingProcess = requestingEndpoint.ServiceLocator.Resolve<IScopeFactory>()
+                                                    .ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new RespondingProcessTuery()))
                                                     .AnsweredBy;
    }
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(_askingHost != null) await _askingHost.DisposeAsync();
+      if(_requesterHost != null) await _requesterHost.DisposeAsync();
       if(_newerProcess != null) await _newerProcess.DisposeAsync();
       if(_olderProcess != null) await _olderProcess.DisposeAsync();
       _registry.Dispose();
@@ -72,19 +70,19 @@ public class When_a_newer_instance_of_a_best_effort_endpoint_starts_in_another_p
    }
 
    [PCT] public void the_older_instance_stops_saying_that_a_newer_instance_at_the_newer_processs_address_supersedes_it() =>
-      _whatTheOlderInstanceStoppedOn.Must().Contain($"a newer instance of it runs at {_addressOfTheNewerInstance}, and supersedes this one");
+      _olderInstanceFailure.Must().Contain($"a newer instance of it runs at {_newerInstanceAddress}, and supersedes this one");
 
    [PCT] public void the_registry_lists_the_newer_instance_and_not_the_older() =>
-      _addressesTheRegistryListsOnceTheOlderInstanceStopped.Must().Satisfy(it => it.Contains(_addressOfTheNewerInstance) && !it.Contains(_addressOfTheOlderInstance));
+      _addressesAfterOlderInstanceStopped.Must().Satisfy(it => it.Contains(_newerInstanceAddress) && !it.Contains(_olderInstanceAddress));
 
-   [PCT] public void an_endpoint_that_discovers_through_the_registry_is_answered_by_the_newer_process() =>
-      _whoAnsweredTheAskingEndpoint.Must().Be(EndpointHostProcessProgram.AnsweredByTheProcess(_newerProcess!.ProcessId));
+   [PCT] public void the_newer_process_responds_to_an_endpoint_that_discovers_through_the_registry() =>
+      _respondingProcess.Must().Be(EndpointHostProcessProgram.FormatProcessIdentity(_newerProcess!.ProcessId));
 
-   class AskingEndpointDeclaration : BestEffortEndpointDeclaration<AskingEndpointDeclaration>, IEndpointIdentity
+   class RequestingEndpointDeclaration : BestEffortEndpointDeclaration<RequestingEndpointDeclaration>, IEndpointIdentity
    {
-      public static string Name => "EndpointAskingWhichProcessAnswers";
+      public static string Name => "ProcessIdentityRequester";
       public static EndpointId Id { get; } = new(Guid.Parse("8e2d5a91-6c47-4f0b-b3d8-19a7e4c62f05"));
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<TueryAskingWhichProcessAnswers>();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<RespondingProcessTuery>();
    }
 }

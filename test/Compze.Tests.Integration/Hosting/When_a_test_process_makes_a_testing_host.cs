@@ -25,9 +25,9 @@ public class When_a_test_process_makes_a_testing_host : UniversalTestBase
 
    protected override async Task InitializeAsyncInternal()
    {
-      _testProcess = EndpointHostProcessHandle.StartStandingInForATestProcessWithATestingHost(_tempFolder.Directory, SkipHostDisposal);
+      _testProcess = EndpointHostProcessHandle.StartTestingHostProcess(_tempFolder.Directory, SkipHostDisposal);
       using var startupCancellation = new CancellationTokenSource(ProcessTimeout);
-      await _testProcess.AwaitItsTestingHostMadeAsync(startupCancellation.Token);
+      await _testProcess.AwaitTestingHostCreationAsync(startupCancellation.Token);
       _compzeFilesAfterHostCreation = GetCompzeTempFiles();
    }
 
@@ -40,7 +40,7 @@ public class When_a_test_process_makes_a_testing_host : UniversalTestBase
    async Task EndTestProcessAsync()
    {
       using var exitCancellation = new CancellationTokenSource(ProcessTimeout);
-      (await TestProcess.EndItAsATestProcessEndsAsync(exitCancellation.Token)).Must().Be(0);
+      (await TestProcess.EndTestProcessAsync(exitCancellation.Token)).Must().Be(0);
    }
 
    DirectoryInfo CompzeTempFolder => new(Path.Combine(_tempFolder.Directory.FullName, "Compze"));

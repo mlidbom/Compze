@@ -246,3 +246,42 @@ An **append attempt gate** counts each handling attempt. The **requester** waits
 | `EndpointLifecycle.TwoInstancesOfABestEffortEndpoint` | `EndpointLifecycle.BestEffortEndpointInstances` |
 
 The mapped type ids remain unchanged when a specification type moves. The command-line switches, process output read by other processes, receipt pipe and serialization members retain their spellings.
+
+## Cross-process specifications
+
+A **host process** and **specification process** exchange tessages through a **shared registry**. The host reports readiness, endpoint discovery and shutdown through the existing console protocol.
+The **attempt numbers** sent on the receipt pipe are still the current and previous handling attempt numbers, in order.
+
+| Before | After |
+|---|---|
+| `ConnectionAccepting.SystemCallsOfThisArchitecture` | `ConnectionAcceptanceFilter.ArchitectureSystemCalls` |
+| `EndpointHostProcess.ConnectionAccepting` | `EndpointHostProcess.ConnectionAcceptanceFilter` |
+| `EndpointHostProcess.ExternalStepInTheHostProcess` | `EndpointHostProcess.ExternalStepTommand` |
+| `EndpointHostProcess.TommandSentToTheEndpointHostProcess` | `EndpointHostProcess.HostProcessTommand` |
+| `EndpointHostProcess.TommandSentBackToTheSpecificationProcess` | `EndpointHostProcess.SpecificationReplyTommand` |
+| `EndpointHostProcess.BestEffortTeventPublishedByTheSpecificationProcess` | `EndpointHostProcess.SpecificationProcessTevent` |
+| `EndpointHostProcess.BestEffortTeventPublishedByTheEndpointHostProcess` | `EndpointHostProcess.HostProcessReplyTevent` |
+| `EndpointHostProcess.TueryAskedByTheSpecificationProcess` | `EndpointHostProcess.HostEndpointIdentityTuery` |
+| `EndpointHostProcess.AnswerToTheTueryAskedByTheSpecificationProcess` | `EndpointHostProcess.ResponderIdentity` |
+| `EndpointHostProcess.TommandWithAResultPostedByTheSpecificationProcess` | `EndpointHostProcess.HostProcessResultTommand` |
+| `EndpointHostProcess.ResultOfTheTommandPostedByTheSpecificationProcess` | `EndpointHostProcess.HostProcessTommandResult` |
+| `EndpointHostProcess.VoidTommandPostedByTheSpecificationProcess` | `EndpointHostProcess.HostProcessVoidTommand` |
+| `EndpointHostProcess.TueryTheEndpointHostProcessNeverAnswers` | `EndpointHostProcess.NonRespondingHostTuery` |
+| `EndpointHostProcess.NumberedTeventPublishedByTheEndpointHostProcess` | `EndpointHostProcess.NumberedHostProcessTevent` |
+| `EndpointHostProcess.TueryTheSpecificationProcessAnswers` | `EndpointHostProcess.SpecificationReadinessTuery` |
+| `EndpointHostProcess.TueryAskingWhichProcessAnswers` | `EndpointHostProcess.RespondingProcessTuery` |
+| `Program.EndpointWithATommandRunner` | `Program.TommandRunnerEndpoint` |
+| `Program.EnvironmentBindingTheSharedDatabase` | `Program.SharedDatabaseEnvironment` |
+| `Program.TheSharedDatabase` | `Program.SharedDatabase` |
+| `Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_discovered_through_a_shared_interprocess_registry.EnvironmentParticipatingInTheSharedRegistry` | `Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_discovered_through_a_shared_interprocess_registry.SharedRegistryEnvironment` |
+| `Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry.EnvironmentDiscoveringThroughTheSharedRegistry` | `Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry.SharedRegistryDiscoveryEnvironment` |
+| `Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry.EnvironmentParticipatingInTheSharedRegistry` | `Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry.SharedRegistryEnvironment` |
+| `Given_a_separate_process_hosting_an_endpoint_that_a_client_looks_up_in_a_shared_interprocess_registry.LookUpOfTheEndpoint` | `Given_a_separate_process_hosting_an_endpoint_that_a_client_looks_up_in_a_shared_interprocess_registry.EndpointLookup` |
+| `that_hands_over_to_a_successor_within_three_seconds_that_never_starts.when_a_client_looks_the_endpoint_up_during_the_hand_over` | `that_hands_over_to_a_successor_within_three_seconds_that_never_starts.when_a_client_looks_the_endpoint_up_during_the_handover` |
+| `Given_a_started_exactly_once_tessaging_endpoint_with_an_interprocess_registry_announcer.EnvironmentAlsoAnnouncingTo` | `Given_a_started_exactly_once_tessaging_endpoint_with_an_interprocess_registry_announcer.AdditionalAnnouncerEnvironment` |
+| `Given_an_exactly_once_endpoints_database_shared_with_another_process.TheEndpointInThisProcess` | `Given_an_exactly_once_endpoints_database_shared_with_another_process.LocalEndpoint` |
+| `Given_two_hosts_sharing_an_interprocess_registry_where_the_receiving_host_starts_last.EnvironmentParticipatingInTheSharedRegistry` | `Given_two_hosts_sharing_an_interprocess_registry_where_the_receiving_host_starts_last.SharedRegistryEnvironment` |
+| `Given_two_hosts_sharing_an_interprocess_registry_where_the_receiving_host_starts_last.TommandDiscoveredThroughReconciliation` | `Given_two_hosts_sharing_an_interprocess_registry_where_the_receiving_host_starts_last.ReconciliationTommand` |
+| `When_a_newer_instance_of_a_best_effort_endpoint_starts_in_another_process_while_the_older_instance_runs.AskingEndpointDeclaration` | `When_a_newer_instance_of_a_best_effort_endpoint_starts_in_another_process_while_the_older_instance_runs.RequestingEndpointDeclaration` |
+| `When_a_publisher_hands_over_from_one_process_to_another_while_the_subscriber_handles_a_tevent_of_the_old_process.EnvironmentParticipatingInTheSharedRegistry` | `When_a_publisher_hands_over_from_one_process_to_another_while_the_subscriber_handles_a_tevent_of_the_old_process.SharedRegistryEnvironment` |
+| `When_another_process_holds_the_registry_mutex.TheOtherProcess` | `When_another_process_holds_the_registry_mutex.MutexHolderProcess` |

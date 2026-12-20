@@ -18,22 +18,22 @@ public class When_another_process_holds_the_registry_mutex : UniversalTestBase
    [XF] public async Task cancelling_the_membership_wait_returns_before_the_initial_snapshot_can_be_read()
    {
       var pipeName = _registry.Directory.Name;
-      using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+      using var pipeCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(15));
       await using var pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-      await using var child = ExplicitTestProcess.Start(typeof(TheOtherProcess), nameof(TheOtherProcess.hold_the_registry_mutex_until_the_parent_releases_it),
+      await using var child = ExplicitTestProcess.Start(typeof(MutexHolderProcess), nameof(MutexHolderProcess.hold_the_registry_mutex_until_the_parent_releases_it),
                                                                new Dictionary<string, string> { [RegistryDirectoryVariable] = _registry.Directory.FullName });
-      await pipe.WaitForConnectionAsync(patience.Token);
-      await pipe.ReadExactlyAsync(new byte[1], patience.Token);
+      await pipe.WaitForConnectionAsync(pipeCancellation.Token);
+      await pipe.ReadExactlyAsync(new byte[1], pipeCancellation.Token);
       try
       {
          using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
          await Task.Run(() => _registry.Registry.AwaitPossibleMembershipChange(TimeSpan.FromMinutes(1), cancellation.Token)).WaitAsync(TimeSpan.FromSeconds(3));
       }
-      finally { await pipe.WriteAsync(new byte[1], patience.Token); }
+      finally { await pipe.WriteAsync(new byte[1], pipeCancellation.Token); }
    }
 
    ///<summary>What the other process runs: a class of its own, so that it opens no registry of its own as it starts.</summary>
-   public class TheOtherProcess
+   public class MutexHolderProcess
    {
       [XF(Explicit = true)] public void hold_the_registry_mutex_until_the_parent_releases_it()
       {

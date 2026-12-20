@@ -25,7 +25,7 @@ namespace Compze.Tests.Integration.SameMachine;
 ///<summary>The guarantee-free same-machine story end to end, across REAL process boundaries: a separate OS process hosts a<br/>
 /// best-effort endpoint over the specification's transport, both processes discover each other through a shared<br/>
 /// <see cref="InterprocessEndpointRegistry"/>, and a best-effort tevent conversation crosses in both directions — no web stack, no<br/>
-/// configuration, and no database anywhere in either process: nothing is persisted, so nothing can be lost that was promised kept.<br/>
+/// configuration, and no database anywhere in either process: neither process promises persistence.<br/>
 /// The specification's endpoint declares under the shared <see cref="SpecificationProcessEndpointIdentity"/>, so the endpoint<br/>
 /// host process can require it by identity.</summary>
 public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
@@ -46,16 +46,16 @@ public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_d
       _endpointHostProcess = EndpointHostProcessHandle.Start(registryName, _workDirectory.Directory, EndpointHostProcessProgram.DatabaselessComposition);
 
       _specificationHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                                          new EnvironmentParticipatingInTheSharedRegistry(_registry));
+                                                          new SharedRegistryEnvironment(_registry));
       _specificationEndpoint = _specificationHost.RegisterEndpoint(new SpecificationEndpointDeclaration(this));
    }
 
    ///<summary>The current test's transport and serializers, plus participation in the shared interprocess registry the<br/>
    /// endpoint host process is discovered through — no database anywhere.</summary>
-   class EnvironmentParticipatingInTheSharedRegistry : IEndpointEnvironment
+   class SharedRegistryEnvironment : IEndpointEnvironment
    {
       readonly InterprocessEndpointRegistry _registry;
-      internal EnvironmentParticipatingInTheSharedRegistry(InterprocessEndpointRegistry registry) => _registry = registry;
+      internal SharedRegistryEnvironment(InterprocessEndpointRegistry registry) => _registry = registry;
 
       public void Configure(EndpointBuilder endpointBuilder)
       {
@@ -73,7 +73,7 @@ public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_d
       readonly Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_discovered_through_a_shared_interprocess_registry _specification;
       internal SpecificationEndpointDeclaration(Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_discovered_through_a_shared_interprocess_registry specification) => _specification = specification;
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<TommandSentToTheEndpointHostProcess>();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<HostProcessTommand>();
 
       ///<summary>Requiring the endpoint host process's endpoint makes the outbound leg deterministic: the tevent published<br/>
       /// before either process has discovered the other is held for the required peer and delivered on first contact instead<br/>
@@ -103,11 +103,11 @@ public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_d
       //so the tevent is held for the endpoint host process until first contact, and its reply is held for this endpoint the same
       //way - queue-before-first-contact makes the startup race a non-event (see src/Compze.Tessaging/dev_docs/peers.md).
       _specificationEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
-         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new BestEffortTeventPublishedByTheSpecificationProcess()));
+         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SpecificationProcessTevent()));
 
       if(!_replyTeventReceived.Wait(TimeSpan.FromSeconds(30)))
       {
-         _endpointHostProcess.ThrowDescribingTheFailureIfTheProcessHasExited();
+         _endpointHostProcess.ThrowIfProcessExited();
          throw new InvalidOperationException($"No best-effort tevent round trip completed within the deadline.{Environment.NewLine}{_endpointHostProcess.ConsoleOutput}");
       }
    }

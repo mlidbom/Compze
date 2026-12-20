@@ -26,10 +26,10 @@ public class When_a_process_a_test_process_started_makes_a_testing_host : Univer
 
    protected override async Task InitializeAsyncInternal()
    {
-      _process = EndpointHostProcessHandle.StartStandingInForATestProcessWithATestingHost(_tempFolder.Directory, leavingTheHostUndisposed: true,
-                                                                                          directoryOfTheTestProcessThatStartsIt: _testProcessDirectory.Directory);
+      _process = EndpointHostProcessHandle.StartTestingHostProcess(_tempFolder.Directory, skipHostDisposal: true,
+                                                                                          parentTestDirectory: _testProcessDirectory.Directory);
       using var startupCancellation = new CancellationTokenSource(ProcessTimeout);
-      await _process.AwaitItsTestingHostMadeAsync(startupCancellation.Token);
+      await _process.AwaitTestingHostCreationAsync(startupCancellation.Token);
       _tempEntriesAfterHostCreation = [.._tempFolder.Directory.EnumerateFileSystemInfos().Select(it => it.Name)];
       _testProcessFilesAfterHostCreation = GetFiles(_testProcessDirectory);
    }
@@ -53,7 +53,7 @@ public class When_a_process_a_test_process_started_makes_a_testing_host : Univer
       {
          await base.InitializeAsyncInternal();
          using var exitCancellation = new CancellationTokenSource(ProcessTimeout);
-         (await Process.EndItAsATestProcessEndsAsync(exitCancellation.Token)).Must().Be(0);
+         (await Process.EndTestProcessAsync(exitCancellation.Token)).Must().Be(0);
       }
 
       [XF] public void it_leaves_the_hosts_files_for_the_test_process_to_delete() =>

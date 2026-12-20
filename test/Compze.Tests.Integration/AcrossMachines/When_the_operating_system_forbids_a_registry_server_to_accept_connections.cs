@@ -42,16 +42,16 @@ public class When_the_operating_system_forbids_a_registry_server_to_accept_conne
       await base.InitializeAsyncInternal();
       if(!OnLinux) return;
 
-      _serverProcess = EndpointHostProcessHandle.StartHostingARegistryServer(_workDirectory, canBeForbiddenToAccept: true);
-      _serverAddress = _serverProcess.RegistryServerAddressOnceWritten();
+      _serverProcess = EndpointHostProcessHandle.StartRegistryServer(_workDirectory, enableAcceptRestriction: true);
+      _serverAddress = _serverProcess.AwaitRegistryServerAddress();
       _registryOpenedBefore = NetworkEndpointRegistry.Open("the registry opened before", _serverAddress);
       _registryOpenedBefore.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _announcedAddress);
       _registryOpenedBefore.AwaitListedAddresses(_announcedAddress); //By now the server serves the registry.
 
       using var connectionCancellation = new CancellationTokenSource(ConnectionTimeout);
-      await _serverProcess.ForbidItsRegistryServerToAcceptAsync(connectionCancellation.Token);
+      await _serverProcess.DisableRegistryServerAcceptAsync(connectionCancellation.Token);
       await ConnectClientAsync(connectionCancellation.Token);
-      _serverFailureType = await _serverProcess.TypeOfWhatStoppedTheRegistryServerAsync(connectionCancellation.Token);
+      _serverFailureType = await _serverProcess.AwaitRegistryServerFailureTypeAsync(connectionCancellation.Token);
    }
 
    ///<summary>Connects <see cref="_client"/> to the server, whose attempt to accept the connection then fails.</summary>

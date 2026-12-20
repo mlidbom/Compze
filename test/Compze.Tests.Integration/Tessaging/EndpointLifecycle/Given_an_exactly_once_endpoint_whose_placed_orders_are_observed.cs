@@ -87,8 +87,8 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
          _unitOfWorkRejection.Must().NotBeNull().Actual.Message.Must().Contain(EndpointDescription);
 
       [PCT] public void neither_order_is_stored() =>
-         new { ThroughTheNavigator = IsOrderStored(_navigatorOrderId), InAUnitOfWorkOfItsOwn = IsOrderStored(_independentOrderId) }
-           .Must().Satisfy(it => !it.ThroughTheNavigator && !it.InAUnitOfWorkOfItsOwn);
+         new { NavigatorOrderStored = IsOrderStored(_navigatorOrderId), IndependentOrderStored = IsOrderStored(_independentOrderId) }
+           .Must().Satisfy(it => !it.NavigatorOrderStored && !it.IndependentOrderStored);
 
       [PCT] public void the_observer_observes_neither_order() => _observerGate.Passed.Must().Be(0);
    }

@@ -110,8 +110,8 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
                                                    && it.Contains("was ended by a fatal failure of the endpoint", StringComparison.Ordinal));
 
    [PCT] public void its_inner_exception_is_what_the_endpoints_Stopped_task_faults_with() =>
-      new { InnerExceptionOfTheStartsFailure = _startupException.InnerException?.Message, WhatStoppedFaultsWith = _subscriber.Stopped.Exception?.InnerException?.Message }
-        .Must().Satisfy(it => it.InnerExceptionOfTheStartsFailure != null && it.InnerExceptionOfTheStartsFailure == it.WhatStoppedFaultsWith);
+      new { StartupInnerMessage = _startupException.InnerException?.Message, StopFailureMessage = _subscriber.Stopped.Exception?.InnerException?.Message }
+        .Must().Satisfy(it => it.StartupInnerMessage != null && it.StartupInnerMessage == it.StopFailureMessage);
 
    [PCT] public void its_inner_exception_says_the_endpoint_has_no_type_mapping_for_the_tevents_type() =>
       (_startupException.InnerException?.Message).Must().Satisfy(it => it != null && it.Contains("which it has no type mapping for, so it stops", StringComparison.Ordinal));

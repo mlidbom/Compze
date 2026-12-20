@@ -39,10 +39,10 @@ public class When_a_testing_host_runs_an_exactly_once_endpoint_that_binds_its_ow
    protected override async Task InitializeAsyncInternal()
    {
       var endpointDatabase = await _rootContainer.RootResolver.Resolve<IDbPool>().DatabaseFor(EndpointHostProcessEndpointIdentity.Id.ToString()).SharedWithAnotherProcessAsync();
-      _testProcess = EndpointHostProcessHandle.StartStandingInForATestProcessHostingAnEndpointThatBindsItsOwnDatabase(_tempFolder.Directory, _accountFolder.Directory,
+      _testProcess = EndpointHostProcessHandle.StartTestingHostWithEndpointDatabase(_tempFolder.Directory, _accountFolder.Directory,
                                                                                                                        endpointDatabase);
       using var startupCancellation = new CancellationTokenSource(ProcessTimeout);
-      await TestProcess.AddressOfItsStartedEndpointAsync(startupCancellation.Token);
+      await TestProcess.AwaitEndpointAddressAsync(startupCancellation.Token);
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -52,7 +52,7 @@ public class When_a_testing_host_runs_an_exactly_once_endpoint_that_binds_its_ow
          if(_testProcess != null)
          {
             using var exitCancellation = new CancellationTokenSource(ProcessTimeout);
-            await _testProcess.EndItAsATestProcessEndsAsync(exitCancellation.Token);
+            await _testProcess.EndTestProcessAsync(exitCancellation.Token);
             await _testProcess.DisposeAsync();
          }
          await _rootContainer.DisposeAsync();

@@ -46,16 +46,16 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
       _endpointHostProcess = EndpointHostProcessHandle.Start(registryName, _workDirectory.Directory, EndpointHostProcessProgram.DatabaselessComposition);
 
       _specificationHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                                          new EnvironmentDiscoveringThroughTheSharedRegistry(_registry));
+                                                          new SharedRegistryDiscoveryEnvironment(_registry));
       _specificationEndpoint = _specificationHost.RegisterEndpoint(new SpecificationEndpointDeclaration());
    }
 
    ///<summary>The current test's transport and serializers, plus discovery through the shared interprocess registry — the<br/>
    /// read side only: this endpoint navigates, it is not navigated to, so it announces nothing.</summary>
-   class EnvironmentDiscoveringThroughTheSharedRegistry : IEndpointEnvironment
+   class SharedRegistryDiscoveryEnvironment : IEndpointEnvironment
    {
       readonly InterprocessEndpointRegistry _registry;
-      internal EnvironmentDiscoveringThroughTheSharedRegistry(InterprocessEndpointRegistry registry) => _registry = registry;
+      internal SharedRegistryDiscoveryEnvironment(InterprocessEndpointRegistry registry) => _registry = registry;
 
       public void Configure(EndpointBuilder endpointBuilder)
       {
@@ -71,7 +71,7 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
       public static string Name => "SpecificationEndpoint";
       public static EndpointId Id { get; } = new(Guid.Parse("9AEC257D-E9AB-4E50-9947-6CC0C07C7D9B"));
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<TueryAskedByTheSpecificationProcess>();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<HostEndpointIdentityTuery>();
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -79,19 +79,19 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
       await _specificationHost.StartAsync();
    }
 
-   static readonly TimeSpan PatienceWithTheStartOfTheEndpointHostProcess = TimeSpan.FromSeconds(60);
+   static readonly TimeSpan HostProcessStartupTimeout = TimeSpan.FromSeconds(60);
 
    ///<summary>The address the endpoint host process announced in the shared registry, once it has: what a pure client that finds<br/>
    /// the endpoint through the registry, as the DbPool service's client does, connects to.</summary>
-   private protected EndpointAddress AddressTheEndpointHostProcessAnnounced()
+   private protected EndpointAddress AwaitHostProcessAddress()
    {
-      var deadline = DateTime.UtcNow + PatienceWithTheStartOfTheEndpointHostProcess;
+      var deadline = DateTime.UtcNow + HostProcessStartupTimeout;
       while(!_registry.ServerEndpointAddresses.Any())
       {
-         _endpointHostProcess.ThrowDescribingTheFailureIfTheProcessHasExited();
+         _endpointHostProcess.ThrowIfProcessExited();
          var timeLeft = deadline - DateTime.UtcNow;
          if(timeLeft <= TimeSpan.Zero)
-            throw new TimeoutException($"The endpoint host process announced no address within {PatienceWithTheStartOfTheEndpointHostProcess}.{Environment.NewLine}{_endpointHostProcess.ConsoleOutput}");
+            throw new TimeoutException($"The endpoint host process announced no address within {HostProcessStartupTimeout}.{Environment.NewLine}{_endpointHostProcess.ConsoleOutput}");
          _registry.AwaitPossibleMembershipChange(timeLeft, CancellationToken.None);
       }
       return _registry.ServerEndpointAddresses.Single();
@@ -105,25 +105,21 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
       _workDirectory.Dispose();
    }
 
-   [PCT] public void a_tuery_executed_here_is_answered_there()
+   [PCT] public void the_host_process_responds_to_the_tuery_executed_here()
    {
-      //The navigation is a waiting send: no route exists for the tuery's type until this endpoint's reconciliation discovers
-      //the endpoint host process - which is still starting up - and the send waits that discovery out within the endpoint's
-      //handler-availability patience. (The hand-rolled retry-on-no-handler loop this replaced is exactly the pattern waiting
-      //sends exist to dissolve.) The catch only enriches an exhausted wait with the process's fate and console output - the
-      //diagnosis a cross-process failure needs - and rethrows.
-      AnswerToTheTueryAskedByTheSpecificationProcess answer;
+      //The send waits for discovery during startup. On timeout include the child process's status and console output.
+      ResponderIdentity response;
       try
       {
-         answer = _specificationEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(
-            scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new TueryAskedByTheSpecificationProcess()));
+         response = _specificationEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(
+            scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new HostEndpointIdentityTuery()));
       }
-      catch(NoHandlerForTypermediaTypeException notDiscoveredWithinPatience)
+      catch(NoHandlerForTypermediaTypeException discoveryTimeout)
       {
-         _endpointHostProcess.ThrowDescribingTheFailureIfTheProcessHasExited();
-         throw new InvalidOperationException($"The endpoint host process was not discovered within the endpoint's handler-availability patience.{Environment.NewLine}{_endpointHostProcess.ConsoleOutput}", notDiscoveredWithinPatience);
+         _endpointHostProcess.ThrowIfProcessExited();
+         throw new InvalidOperationException($"The endpoint host process was not discovered within the endpoint's handler-availability timeout.{Environment.NewLine}{_endpointHostProcess.ConsoleOutput}", discoveryTimeout);
       }
 
-      answer.AnsweredBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
+      response.AnsweredBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
    }
 }

@@ -25,7 +25,7 @@ public class Given_a_started_exactly_once_tessaging_endpoint_with_an_interproces
    public Given_a_started_exactly_once_tessaging_endpoint_with_an_interprocess_registry_announcer()
    {
       _host = MatrixEndpointHost.Create();
-      _endpoint = _host.RegisterEndpoint(new AnnouncingEndpointDeclaration(), new EnvironmentAlsoAnnouncingTo(_host.Environment, _registry.Registry));
+      _endpoint = _host.RegisterEndpoint(new AnnouncingEndpointDeclaration(), new AdditionalAnnouncerEnvironment(_host.Environment, _registry.Registry));
    }
 
    class AnnouncingEndpointDeclaration : ExactlyOnceEndpointDeclaration<AnnouncingEndpointDeclaration>, IEndpointIdentity
@@ -36,12 +36,12 @@ public class Given_a_started_exactly_once_tessaging_endpoint_with_an_interproces
 
    ///<summary>The wrapped <see cref="IEndpointEnvironment"/> plus announcing to one more <see cref="IEndpointAddressAnnouncer"/> —<br/>
    /// here: the testing host's environment plus the specification's own separate registry.</summary>
-   class EnvironmentAlsoAnnouncingTo : IEndpointEnvironment
+   class AdditionalAnnouncerEnvironment : IEndpointEnvironment
    {
       readonly IEndpointEnvironment _environment;
       readonly IEndpointAddressAnnouncer _additionalAnnouncementTarget;
 
-      internal EnvironmentAlsoAnnouncingTo(IEndpointEnvironment environment, IEndpointAddressAnnouncer additionalAnnouncementTarget)
+      internal AdditionalAnnouncerEnvironment(IEndpointEnvironment environment, IEndpointAddressAnnouncer additionalAnnouncementTarget)
       {
          _environment = environment;
          _additionalAnnouncementTarget = additionalAnnouncementTarget;

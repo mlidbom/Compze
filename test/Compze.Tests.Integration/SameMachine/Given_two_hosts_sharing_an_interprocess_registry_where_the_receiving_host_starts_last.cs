@@ -36,10 +36,10 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
       //find each other, exactly as separate processes would. The test databases on a root that outlives the endpoints, as their packages
       //say: an endpoint's process lock is released after its container's disposal, on a session the pool opened.
       _root = TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded()).Build();
-      _senderHost = EndpointHost.Production.Create(CreateEndpointContainerBuilder, new EnvironmentParticipatingInTheSharedRegistry(_registry.Registry));
+      _senderHost = EndpointHost.Production.Create(CreateEndpointContainerBuilder, new SharedRegistryEnvironment(_registry.Registry));
       _senderEndpoint = _senderHost.RegisterEndpoint(new SenderEndpointDeclaration());
 
-      _receiverHost = EndpointHost.Production.Create(CreateEndpointContainerBuilder, new EnvironmentParticipatingInTheSharedRegistry(_registry.Registry));
+      _receiverHost = EndpointHost.Production.Create(CreateEndpointContainerBuilder, new SharedRegistryEnvironment(_registry.Registry));
       _receiverHost.RegisterEndpoint(new ReceiverEndpointDeclaration(this));
    }
 
@@ -47,10 +47,10 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
 
    ///<summary>The current test's transport and domain-database binding, plus participation in the specification's shared<br/>
    /// interprocess registry — the discovery this specification is about.</summary>
-   class EnvironmentParticipatingInTheSharedRegistry : IEndpointEnvironment
+   class SharedRegistryEnvironment : IEndpointEnvironment
    {
       readonly InterprocessEndpointRegistry _registry;
-      internal EnvironmentParticipatingInTheSharedRegistry(InterprocessEndpointRegistry registry) => _registry = registry;
+      internal SharedRegistryEnvironment(InterprocessEndpointRegistry registry) => _registry = registry;
 
       public void Configure(EndpointBuilder endpointBuilder)
       {
@@ -81,7 +81,7 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((TommandDiscoveredThroughReconciliation _) => _specification._receivedTommandGate.AwaitPassThroughAsync());
+         .ForTommand((ReconciliationTommand _) => _specification._receivedTommandGate.AwaitPassThroughAsync());
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -107,7 +107,7 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
       {
          try
          {
-            await _senderEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new TommandDiscoveredThroughReconciliation());
+            await _senderEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new ReconciliationTommand());
             break;
          }
 #pragma warning disable CA1031 //Retrying until the reconciliation loop discovers the receiver; past the deadline the filter is false and the real exception propagates.
@@ -121,5 +121,5 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
       await _receivedTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 
-   internal class TommandDiscoveredThroughReconciliation : Remotable.ExactlyOnce.Tommand;
+   internal class ReconciliationTommand : Remotable.ExactlyOnce.Tommand;
 }
