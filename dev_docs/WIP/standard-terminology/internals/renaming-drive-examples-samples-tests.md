@@ -131,3 +131,20 @@ book's snapshot. All receipt members, tevent types and version mappings retain t
 An **unordered handler** can process a backlog concurrently. For order per key, count
 **out-of-order tevents** against the last handled number for each key. The serialized
 sequence number and handler delay retain their existing spellings.
+
+## Scratch pad
+
+The draft policies distinguish **sequential** and **parallel** handling from **exclusive**
+access to a handler or taggregate. The testing draft uses a **completion gate**.
+
+| Previous type | Current type |
+|---|---|
+| `PolicyBased.OneOperationOnAnTaggregateAtATime` | `PolicyBased.SerializedTaggregateAccess` |
+| `PolicyBased.OneHandlerAtATimePerTessage` | `PolicyBased.SequentialHandlersPerTessage` |
+| `PolicyBased.OneTessageAtATime` | `PolicyBased.SequentialTessageHandling` |
+| `PolicyBased.MultipleTessagesAtATime` | `PolicyBased.ParallelTessageHandling` |
+| `Policyv2.ModifyTheDefaults` | `Policyv2.HandlerPolicyOverrides` |
+| `Policyv2.PausingAllOtherHandlers` | `Policyv2.ExclusiveHandlerExecution` |
+| `Policyv2.PuttingItAllTogether` | `Policyv2.CombinedHandlerPolicies` |
+| `Policyv2.ExtractEmailFromEmailUpdatedTevent` | `Policyv2.EmailUpdatedTeventAddressExtractor` |
+| `v02.ReUsableTaggregateComponentsInInheritableTaggregates` | `v02.ReusableComponentsInTaggregateHierarchies` |

@@ -4,7 +4,7 @@
 namespace Compze.Tests.ScratchPad.APIDraft.Policyv2;
 
 // ReSharper disable once UnusedMember.Global
-public class PuttingItAllTogether
+public class CombinedHandlerPolicies
 {
    void IllustratateRegistration()
    {
@@ -15,7 +15,7 @@ public class PuttingItAllTogether
       );
 
       var defaultTommandHandlerPolicies = new CompositePolicy(
-         Policy.LockExclusively.TaggregateRelatedToTessage
+         Policy.LockExclusively.CurrentTessageTaggregate
       );
 
       var pauseAllOtherHandlers = new CompositePolicy(
@@ -66,9 +66,9 @@ public class PuttingItAllTogether
             tevent => { },
             defaultTeventHandlerPolicies,
             //(Deprecated. See: Policy.RequiresUpToDate above. )
-            //This denormalizer keeps a domain read model up to date. For the domain to work reliably it needs to be executed within the triggering transaction.
+            //This denormalizer maintains a domain read model. For the domain to work reliably it needs to be executed within the triggering transaction.
             Policy.OnCascadedTessage.InvokeWithinTriggeringTransaction,
-            Policy.Updates<EmailToAccountLookupModel>.WithId(new ExtractEmailFromEmailUpdatedTevent())),
+            Policy.Updates<EmailToAccountLookupModel>.WithId(new EmailUpdatedTeventAddressExtractor())),
 
          //Delegate to container registered component to handle the tevent.
          TeventHandler.For("6E0EA0E6-67DB-4D25-AFE5-99E67130773D", (AccountCreatedTevent tevent, AccountController controller) => controller.Handle(tevent)),
