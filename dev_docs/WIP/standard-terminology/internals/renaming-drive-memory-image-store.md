@@ -148,3 +148,19 @@ serialization callbacks. The serialized members of the snapshots retain their or
 | `Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence.on_a_file_system_in_memory` | `Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence.on_an_in_memory_file_system` |
 | `MemoryImageStateStore.Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory` | `MemoryImageStateStore.Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system` |
 | `MemoryImageStateStore.Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory_starting_from_a_MemoryPack_cache` | `MemoryImageStateStore.Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system_starting_from_a_MemoryPack_cache` |
+
+## Benchmarks
+
+The **small taggregate load** uses ten notes and **JAStudio-style indexes**. Table loads distinguish an
+**empty cache**, a **full cache**, a **partially stale cache** and **no cache**. Each benchmark builds a
+**store container** and resolves the memory image from it.
+
+| Previous type | Current type |
+|---|---|
+| `IndexesLikeJAStudios.IVocabReferenceNamingIt` | `JAStudioStyleIndexes.IVocabReferenceText` |
+| `IndexesLikeJAStudios.IVocabDerivedFrom` | `JAStudioStyleIndexes.IVocabDerivationSource` |
+| `IndexesLikeJAStudios.IVocabKanjiInTheMainForm` | `JAStudioStyleIndexes.IVocabMainFormKanji` |
+| `IndexesLikeJAStudios.IVocabKanjiInAnyForm` | `JAStudioStyleIndexes.IVocabAllFormsKanji` |
+| `IndexesLikeJAStudios.ISentenceWordMarkedAsMatchedIncorrectly` | `JAStudioStyleIndexes.IIncorrectlyMatchedSentenceWord` |
+| `MemoryImageStateStore.IndexesLikeJAStudios` | `MemoryImageStateStore.JAStudioStyleIndexes` |
+| `MemoryImageStateStore.LoadingAFewTaggregatesBenchmarks` | `MemoryImageStateStore.SmallTaggregateLoadBenchmarks` |
