@@ -1,3 +1,5 @@
+using Compze.Internals.Sql.SerializedData;
+using Compze.Internals.Sql.SerializedData.Wiring;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Sql.MySql.Connections;
@@ -24,5 +26,6 @@ public static class MySqlTeventStoreRegistrar
          Singleton.For<MySqlTeventStoreConnectionManager>()
                   .CreatedBy((IMySqlConnectionPool sqlConnectionProvider) => new MySqlTeventStoreConnectionManager(sqlConnectionProvider)),
          Singleton.For<ITeventStoreSqlLayer>()
-                  .CreatedBy((MySqlTeventStoreConnectionManager connectionManager, MySqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner) => new Layer(connectionManager, schemaManager, typeIdInterner)));
+                  .CreatedBy((MySqlTeventStoreConnectionManager connectionManager, MySqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner) => new Layer(connectionManager, schemaManager, typeIdInterner)))
+               .SerializedDataStore(Singleton.ForSet<ISerializedDataStoreMigrator>().CreatedBy(() => new MySqlTeventStoreMigrator()));
 }

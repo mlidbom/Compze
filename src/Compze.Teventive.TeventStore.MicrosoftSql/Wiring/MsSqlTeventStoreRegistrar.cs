@@ -1,3 +1,5 @@
+using Compze.Internals.Sql.SerializedData;
+using Compze.Internals.Sql.SerializedData.Wiring;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Sql.MicrosoftSql.Connections;
@@ -24,5 +26,6 @@ public static class MsSqlTeventStoreRegistrar
          Singleton.For<MsSqlTeventStoreConnectionManager>()
                   .CreatedBy((IMsSqlConnectionPool sqlConnectionProvider) => new MsSqlTeventStoreConnectionManager(sqlConnectionProvider)),
          Singleton.For<ITeventStoreSqlLayer>()
-                  .CreatedBy((MsSqlTeventStoreConnectionManager connectionManager, MsSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner) => new Layer(connectionManager, schemaManager, typeIdInterner)));
+                  .CreatedBy((MsSqlTeventStoreConnectionManager connectionManager, MsSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner) => new Layer(connectionManager, schemaManager, typeIdInterner)))
+               .SerializedDataStore(Singleton.ForSet<ISerializedDataStoreMigrator>().CreatedBy(() => new MsSqlTeventStoreMigrator()));
 }

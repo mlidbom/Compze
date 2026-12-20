@@ -1,3 +1,5 @@
+using Compze.Internals.Sql.SerializedData;
+using Compze.Internals.Sql.SerializedData.Wiring;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Sql.PostgreSql.Connections;
@@ -24,5 +26,6 @@ public static class PgSqlTeventStoreRegistrar
          Singleton.For<PgSqlTeventStoreConnectionManager>()
                   .CreatedBy((IPgSqlConnectionPool sqlConnectionProvider) => new PgSqlTeventStoreConnectionManager(sqlConnectionProvider)),
          Singleton.For<ITeventStoreSqlLayer>()
-                  .CreatedBy((PgSqlTeventStoreConnectionManager connectionManager, PgSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner) => new Layer(connectionManager, schemaManager, typeIdInterner)));
+                  .CreatedBy((PgSqlTeventStoreConnectionManager connectionManager, PgSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner) => new Layer(connectionManager, schemaManager, typeIdInterner)))
+               .SerializedDataStore(Singleton.ForSet<ISerializedDataStoreMigrator>().CreatedBy(() => new PgSqlTeventStoreMigrator()));
 }

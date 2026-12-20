@@ -1,3 +1,5 @@
+using Compze.Internals.Sql.SerializedData;
+using Compze.Internals.Sql.SerializedData.Wiring;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DocumentDb.Wiring;
@@ -8,6 +10,8 @@ using Compze.Internals.Sql.MySql.Wiring;
 using Compze.Internals.TypeIdentifiers.Interning;
 using Compze.Internals.TypeIdentifiers.Interning.MySql.Wiring;
 using Layer = Compze.DocumentDb.MySql._private.MySqlDocumentDbSqlLayer;
+
+using Compze.DocumentDb.MySql._private;
 
 namespace Compze.DocumentDb.MySql.Wiring;
 
@@ -22,5 +26,6 @@ public static class MySqlDocumentDbRegistrar
                .MySqlSchemaContribution(Layer.SchemaCreationSql)
                .Register(
          Singleton.For<IDocumentDbSqlLayer>()
-                  .CreatedBy((IMySqlConnectionPool connectionProvider, MySqlSqlLayerSchemaManager schemaManager) => new Layer(connectionProvider, schemaManager)));
+                  .CreatedBy((IMySqlConnectionPool connectionProvider, MySqlSqlLayerSchemaManager schemaManager) => new Layer(connectionProvider, schemaManager)))
+               .SerializedDataStore(Singleton.ForSet<ISerializedDataStoreMigrator>().CreatedBy(() => new MySqlDocumentDbMigrator()));
 }

@@ -2,6 +2,8 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Sql.Common.ProcessLocks;
 using Compze.Internals.Sql.Common.TestPools;
+using Compze.Internals.Sql.SerializedData;
+using Compze.Internals.Sql.SerializedData.Wiring;
 using Compze.Internals.Sql.MicrosoftSql.Connections;
 using Compze.Internals.Sql.MicrosoftSql.Schema;
 using Compze.Internals.Sql.MicrosoftSql.Wiring;
@@ -16,17 +18,18 @@ namespace Compze.Tessaging.MicrosoftSql.Wiring;
 ///<summary>Registers the SQL Server backend for Tessaging.</summary>
 public static class MsSqlTessagingRegistrar
 {
-   ///<summary>Contributes the inbox, outbox, peer registry and endpoint catalog tables to the domain database's schema.<br/>
+   ///<summary>Contributes the inbox, outbox, peer registry and endpoint catalog tables to the domain database's schema, and migrates the<br/>
+   /// inboxes and outboxes of its endpoints in a migration of the database's serialized data.<br/>
    /// Declare the database first with <c>MsSqlDomainDatabaseRegistrar.MsSqlDomainDatabase</c>.<br/>
    /// Registers the database's <see cref="ITypeIdInterner"/> unless one is already registered.</summary>
    public static IComponentRegistrar MsSqlTessagingSqlLayer(this IComponentRegistrar registrar) =>
       registrar.MsSqlTypeIdInterner()
                .MsSqlDatabaseProcessLocks()
-               .NumberEndpointTablesWhenPooled((PooledDomainDatabase database, EndpointId endpoint) => database.NumberOfAnEndpointJoining(endpoint.Value))
+               .NumberingEndpointTables((PooledDomainDatabase database, EndpointId endpoint) => database.NumberOfAnEndpointJoining(endpoint.Value))
                .CreateTheSchemaManagerAsTheEndpointIsBuilt<MsSqlSqlLayerSchemaManager>()
-               .MsSqlSchemaContribution((EndpointTableSet tables) => MsSqlInboxSqlLayer.SchemaCreationSql(tables))
-               .MsSqlSchemaContribution((EndpointTableSet tables) => MsSqlOutboxSqlLayer.SchemaCreationSql(tables))
-               .MsSqlSchemaContribution((EndpointTableSet tables) => MsSqlPeerRegistrySqlLayer.SchemaCreationSql(tables))
+               .ContributingTheTablesOfTheHostedEndpoint(endpoint => endpoint.MsSqlSchemaContribution((EndpointTableSet tables) => MsSqlInboxSqlLayer.SchemaCreationSql(tables))
+                                                                            .MsSqlSchemaContribution((EndpointTableSet tables) => MsSqlOutboxSqlLayer.SchemaCreationSql(tables))
+                                                                            .MsSqlSchemaContribution((EndpointTableSet tables) => MsSqlPeerRegistrySqlLayer.SchemaCreationSql(tables)))
                .MsSqlSchemaContribution(MsSqlEndpointCatalogSqlLayer.SchemaCreationSql)
                .Register(
          Singleton.ForSet<ITessagingSqlLayer.IDomainDatabaseFailures>().CreatedBy(() => new MsSqlDomainDatabaseFailures()),
@@ -37,5 +40,7 @@ public static class MsSqlTessagingRegistrar
          Singleton.For<ITessagingSqlLayer.IInboxSqlLayer>()
                   .CreatedBy((IMsSqlConnectionPool endpointSqlConnection, MsSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, EndpointTableSet tables) => new MsSqlInboxSqlLayer(endpointSqlConnection, schemaManager, typeIdInterner, tables)),
          Singleton.For<ITessagingSqlLayer.IPeerRegistrySqlLayer>()
-                  .CreatedBy((IMsSqlConnectionPool endpointSqlConnection, MsSqlSqlLayerSchemaManager schemaManager, EndpointTableSet tables) => new MsSqlPeerRegistrySqlLayer(endpointSqlConnection, schemaManager, tables)));
+                  .CreatedBy((IMsSqlConnectionPool endpointSqlConnection, MsSqlSqlLayerSchemaManager schemaManager, EndpointTableSet tables) => new MsSqlPeerRegistrySqlLayer(endpointSqlConnection, schemaManager, tables)))
+               .EndpointTessagesMigration((ITypeIdInterner interner, int internedId) => interner.TryGetTypeId(internedId, out var typeId) ? typeId : null)
+               .SerializedDataStore(Singleton.ForSet<ISerializedDataStoreMigrator>().CreatedBy((EndpointTessagesMigration endpoints) => new MsSqlEndpointTessagesMigrator(endpoints)));
 }

@@ -306,6 +306,9 @@ interface ITessagingSqlLayer
    /// <see cref="ProcessLockHolderAsync"/> reads for the loud startup refusal; the lock itself is the enforcement.</remarks>
    public interface IEndpointCatalogSqlLayer
    {
+      ///<summary>Every endpoint in the catalog: each endpoint that has ever joined the domain database.</summary>
+      Task<IReadOnlyList<EndpointCatalogEntry>> GetEntriesAsync();
+
       Task<EndpointCatalogEntry?> GetEntryByNameAsync(string endpointName);
       Task<EndpointCatalogEntry?> GetEntryByEndpointIdAsync(EndpointId endpointId);
 

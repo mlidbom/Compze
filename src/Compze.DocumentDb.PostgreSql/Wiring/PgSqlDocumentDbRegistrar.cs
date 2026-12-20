@@ -1,3 +1,5 @@
+using Compze.Internals.Sql.SerializedData;
+using Compze.Internals.Sql.SerializedData.Wiring;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DocumentDb.Wiring;
@@ -8,6 +10,8 @@ using Compze.Internals.Sql.PostgreSql.Wiring;
 using Compze.Internals.TypeIdentifiers.Interning;
 using Compze.Internals.TypeIdentifiers.Interning.PostgreSql.Wiring;
 using Layer = Compze.DocumentDb.PostgreSql._private.PgSqlDocumentDbSqlLayer;
+
+using Compze.DocumentDb.PostgreSql._private;
 
 namespace Compze.DocumentDb.PostgreSql.Wiring;
 
@@ -22,5 +26,6 @@ public static class PgSqlDocumentDbRegistrar
                .PgSqlSchemaContribution(Layer.SchemaCreationStatements)
                .Register(
          Singleton.For<IDocumentDbSqlLayer>()
-                  .CreatedBy((IPgSqlConnectionPool connectionProvider, PgSqlSqlLayerSchemaManager schemaManager) => new Layer(connectionProvider, schemaManager)));
+                  .CreatedBy((IPgSqlConnectionPool connectionProvider, PgSqlSqlLayerSchemaManager schemaManager) => new Layer(connectionProvider, schemaManager)))
+               .SerializedDataStore(Singleton.ForSet<ISerializedDataStoreMigrator>().CreatedBy(() => new PgSqlDocumentDbMigrator()));
 }

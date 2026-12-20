@@ -80,9 +80,6 @@ sealed class StoredValues
       return reading;
    }
 
-   ///<summary>Whether a value of <paramref name="type"/> is <see cref="Option{T}.None"/>, Compze's absence of a value.</summary>
-   static bool IsAnOptionNone(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Option<>.None);
-
    ///<summary>What reads values stored at one set of serialized data versions: the stores' serializers at those versions, and the stored<br/>
    /// JSON at them, which a rewrite at the build's versions is compared with.</summary>
    sealed class ReadingAtVersions
@@ -90,7 +87,7 @@ sealed class StoredValues
       internal ReadingAtVersions(SerializedDataVersions versions, ITypeMap typeMap)
       {
          TheStores = TheStoresSerializers.At(versions, typeMap);
-         StoredJson = IStoredJson.At(versions, typeMap, IsAnOptionNone);
+         StoredJson = IStoredJson.At(versions, typeMap, Option.IsAnAbsenceOfAValue);
       }
 
       internal TheStoresSerializers TheStores { get; }

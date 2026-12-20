@@ -21,12 +21,16 @@ sealed class TessagingSerializer
    readonly ICompzeSerializer _receivedTeventReader;
 
    internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar)
+      => RequireTheTypeMappingsItNeeds(registrar)
+        .Register(Singleton.For<TessagingSerializer>()
+                           .CreatedBy((ITypeMap typeMap) => new TessagingSerializer(typeMap)));
+
+   ///<summary>Requires of the container's type map the mappings of the assemblies whose types every tessage's serialization may hold.</summary>
+   internal static IComponentRegistrar RequireTheTypeMappingsItNeeds(IComponentRegistrar registrar)
       => registrar
         .RequireMappedTypesFromAssemblyContaining<EntityId>()
         .RequireMappedTypesFromAssemblyContaining<IExactlyOnceTevent>()
-        .RequireMappedTypesFromAssemblyContaining<TessagingSerializer>()
-        .Register(Singleton.For<TessagingSerializer>()
-                           .CreatedBy((ITypeMap typeMap) => new TessagingSerializer(typeMap)));
+        .RequireMappedTypesFromAssemblyContaining<TessagingSerializer>();
 
    internal TessagingSerializer(ITypeMap typeMap) : this(ICompzeSerializer.For(typeMap), ICompzeSerializer.SkippingUnknownMembers(typeMap)) {}
 
