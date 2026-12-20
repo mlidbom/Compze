@@ -7,6 +7,6 @@ public enum SnapshotShape
    ConstructorParameters,
 
    ///<summary>Their private setters and the fields behind their get-only auto-properties, after their non-public default constructors:<br/>
-   /// <see cref="KeptInPrivateMembers"/>.</summary>
+   /// <see cref="PrivateMemberNotes"/>.</summary>
    PrivateMembers
 }

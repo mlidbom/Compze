@@ -36,55 +36,55 @@ public class SnapshotSerializerAloneBenchmarks
    object[] _snapshots = [];
    string[] _texts = [];
    IDependencyInjectionContainer _freshContainer = null!;
-   Func<Type, string, object?> _freshlyComposedDeserialize = null!;
+   Func<Type, string, object?> _coldDeserialize = null!;
 
    [GlobalSetup]
-   public void ComposeTheSerializerAndWarmIt()
+   public void ComposeAndWarmSerializer()
    {
-      _container = AContainerWithTheSerializer();
-      (_serialize, _deserialize) = TheSnapshotSerializerOf(_container);
+      _container = BuildSerializerContainer();
+      (_serialize, _deserialize) = CompileSnapshotSerializerDelegates(_container);
 
-      var snapshots = Enumerable.Range(0, Notes).Select(index => new NoteSnapshot(EntityId.New(), NoteContents.ShapedLikeJAStudios(index, ConditionsPerNote)));
-      (_snapshotType, _snapshots) = InTheShapeBenchmarked(snapshots);
+      var snapshots = Enumerable.Range(0, Notes).Select(index => new NoteSnapshot(EntityId.New(), NoteContents.CreateJAStudioStyleContent(index, ConditionsPerNote)));
+      (_snapshotType, _snapshots) = ConvertToBenchmarkShape(snapshots);
       _texts = [.._snapshots.Select(snapshot => _serialize(snapshot, _snapshotType))];
       foreach(var text in _texts)
          State.Assert(_serialize(_deserialize(_snapshotType, text)!, _snapshotType) == text, () => $"A {Shape} note read back doesn't write the text it was read from:{Environment.NewLine}{text}");
    }
 
-   (Type SnapshotType, object[] Snapshots) InTheShapeBenchmarked(IEnumerable<NoteSnapshot> snapshots) => Shape switch
+   (Type SnapshotType, object[] Snapshots) ConvertToBenchmarkShape(IEnumerable<NoteSnapshot> snapshots) => Shape switch
    {
       SnapshotShape.ConstructorParameters => (typeof(NoteSnapshot), [..snapshots]),
-      SnapshotShape.PrivateMembers => (typeof(KeptInPrivateMembers.NoteSnapshot), [..snapshots.Select(KeptInPrivateMembers.SnapshotOf)]),
+      SnapshotShape.PrivateMembers => (typeof(PrivateMemberNotes.NoteSnapshot), [..snapshots.Select(PrivateMemberNotes.CreateSnapshot)]),
       _ => throw new UnreachableException($"{Shape} is not a {nameof(SnapshotShape)}.")
    };
 
-   [GlobalCleanup] public void DisposeTheContainer() => _container.Dispose();
+   [GlobalCleanup] public void DisposeContainer() => _container.Dispose();
 
-   [IterationSetup(Target = nameof(ReadEveryNoteOnceInAFreshContainer))]
-   public void ComposeAFreshContainer()
+   [IterationSetup(Target = nameof(ReadAllNotesInFreshContainer))]
+   public void ComposeFreshContainer()
    {
-      _freshContainer = AContainerWithTheSerializer();
-      (_, _freshlyComposedDeserialize) = TheSnapshotSerializerOf(_freshContainer);
+      _freshContainer = BuildSerializerContainer();
+      (_, _coldDeserialize) = CompileSnapshotSerializerDelegates(_freshContainer);
    }
 
-   [IterationCleanup(Target = nameof(ReadEveryNoteOnceInAFreshContainer))] public void DisposeTheFreshContainer() => _freshContainer.Dispose();
+   [IterationCleanup(Target = nameof(ReadAllNotesInFreshContainer))] public void DisposeFreshContainer() => _freshContainer.Dispose();
 
    [Benchmark]
-   public int WriteEveryNote()
+   public int WriteAllNotes()
    {
       var characters = 0;
       foreach(var snapshot in _snapshots) characters += _serialize(snapshot, _snapshotType).Length;
       return characters;
    }
 
-   [Benchmark] public int ReadEveryNote() => ReadEveryNoteWith(_deserialize);
+   [Benchmark] public int ReadAllNotes() => DeserializeAllNotes(_deserialize);
 
    ///<summary>Reads every note once with a serializer composed for this iteration, which builds whatever it builds for its first read, as a<br/>
-   /// serializer in a freshly composed memory image state store does in a cold load: <c>LoadEveryNoteCold</c> in<br/>
-   /// <see cref="SnapshotSerializationThroughTheStoreBenchmarks"/>.</summary>
-   [Benchmark] public int ReadEveryNoteOnceInAFreshContainer() => ReadEveryNoteWith(_freshlyComposedDeserialize);
+   /// serializer in a freshly composed memory image state store does in a cold load: <see cref="MemoryImageStateStoreSnapshotSerializationBenchmarks.ColdLoadAllNotes"/> in<br/>
+   /// <see cref="MemoryImageStateStoreSnapshotSerializationBenchmarks"/>.</summary>
+   [Benchmark] public int ReadAllNotesInFreshContainer() => DeserializeAllNotes(_coldDeserialize);
 
-   int ReadEveryNoteWith(Func<Type, string, object?> deserialize)
+   int DeserializeAllNotes(Func<Type, string, object?> deserialize)
    {
       var read = 0;
       foreach(var text in _texts)
@@ -92,26 +92,26 @@ public class SnapshotSerializerAloneBenchmarks
       return read;
    }
 
-   IDependencyInjectionContainer AContainerWithTheSerializer()
+   IDependencyInjectionContainer BuildSerializerContainer()
    {
       IContainerBuilder builder = new MicrosoftContainerBuilder();
       builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>();
-      InternalSerializers.Register(InternalSerializers.OfSnapshots, builder.Registrar);
+      InternalSerializers.Register(InternalSerializers.SnapshotSerializer, builder.Registrar);
       return builder.Build();
    }
 
    ///<summary>Delegates calling the <c>TaggregateSnapshotSerializer</c> registered in <paramref name="container"/>.</summary>
-   static (Func<object, Type, string> Serialize, Func<Type, string, object?> Deserialize) TheSnapshotSerializerOf(IDependencyInjectionContainer container)
+   static (Func<object, Type, string> Serialize, Func<Type, string, object?> Deserialize) CompileSnapshotSerializerDelegates(IDependencyInjectionContainer container)
    {
-      var serializerType = InternalSerializers.OfSnapshots;
+      var serializerType = InternalSerializers.SnapshotSerializer;
       var serializer = Expression.Constant(container.RootResolver.Resolve(serializerType), serializerType);
 
       var snapshot = Expression.Parameter(typeof(object), "snapshot");
       var snapshotType = Expression.Parameter(typeof(Type), "snapshotType");
       var text = Expression.Parameter(typeof(string), "text");
 
-      var serialize = Expression.Lambda<Func<object, Type, string>>(Expression.Call(serializer, InternalSerializers.Method(serializerType, "Serialize", typeof(object), typeof(Type)), snapshot, snapshotType), snapshot, snapshotType);
-      var deserialize = Expression.Lambda<Func<Type, string, object?>>(Expression.Call(serializer, InternalSerializers.Method(serializerType, "Deserialize", typeof(Type), typeof(string)), snapshotType, text), snapshotType, text);
+      var serialize = Expression.Lambda<Func<object, Type, string>>(Expression.Call(serializer, InternalSerializers.GetMethod(serializerType, "Serialize", typeof(object), typeof(Type)), snapshot, snapshotType), snapshot, snapshotType);
+      var deserialize = Expression.Lambda<Func<Type, string, object?>>(Expression.Call(serializer, InternalSerializers.GetMethod(serializerType, "Deserialize", typeof(Type), typeof(string)), snapshotType, text), snapshotType, text);
       return (serialize.Compile(), deserialize.Compile());
    }
 }

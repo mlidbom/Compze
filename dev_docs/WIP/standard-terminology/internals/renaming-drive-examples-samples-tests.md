@@ -100,3 +100,15 @@ The **Fix All** action uses the analyzer diagnostics for the chosen scope.
 |---|---|
 | `AnalyzerAssembly.LoaderOfThisProcess` | `AnalyzerAssembly.InProcessAnalyzerAssemblyLoader` |
 | `ReferencedPackages.TheWarningsOfTheAnalyzers` | `ReferencedPackages.AnalyzerDiagnosticProvider` |
+
+## Serialization benchmarks
+
+Compare **private members** with **constructor parameters**. A **populated store** rewrites
+its notes and a **fresh store** loads the same note files. Measure **processor time** for
+the actual iterations and report **processor and JIT costs per container**.
+
+| Previous type | Current type |
+|---|---|
+| `Benchmarks.ContainersComposingAnEngine` | `Benchmarks.EngineContainerShutdown` |
+| `Serialization.KeptInPrivateMembers` | `Serialization.PrivateMemberNotes` |
+| `Serialization.SnapshotSerializationThroughTheStoreBenchmarks` | `Serialization.MemoryImageStateStoreSnapshotSerializationBenchmarks` |
