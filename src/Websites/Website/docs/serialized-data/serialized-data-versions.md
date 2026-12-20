@@ -88,11 +88,11 @@ that the mistake fails your application's tests and not a migration:
 - **A declaration in an assembly that declares no version.**
 - **Declarations that would give two members of a type one name** at a version from the assembly's
   `MinimumSupportedVersion` to the version it declares.
-- **A type whose declarations are in an assembly that the container's type map has no type of.** A domain database
-  records the versions of the assemblies that its containers' type maps have types of, and no others, so no database
-  would record the version that the type's data is at. Map a type of that assembly: map one of its types to a
-  [type id](~/docs/type-ids.md) in the assembly's type mapper, and declare the assembly's mappings to the container with
-  `RequireMappedTypesFromAssemblyContaining<T>()`.
+- **A declaration in an assembly missing from the container's type map.** A domain database records versions only
+  for assemblies in `ITypeMap.Assemblies`. Include the assembly with
+  `TypeMappingRegistrar.RequireMappedTypesFromAssemblyContaining<T>()`, using any type in it as `T`.
+  The assembly needs a [type mapper](~/docs/type-ids.md#the-type-mapper) for this call. Its mapper can be empty
+  if none of its types need a type id.
 
 ## Serialization samples
 

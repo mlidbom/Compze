@@ -23,8 +23,9 @@ public class What_earlier_builds_stored_reads_back
 - **The assemblies of the stored classes:** the check fails for each class your stores store in them with no value listed.
 - **The types:** declare, as your endpoint declares them to its type map, the assemblies of what the samples hold with a
   type id: tevents, tessages, documents, values behind an interface, and taggregate classes whose snapshots are known by
-  their type ids. Compze's own are declared for you. A consumer whose samples hold no type of its own with a type id,
-  such as one whose snapshots are all listed by a name, leaves it out:
+  their type ids. Compze's own are declared for you. Also declare each assembly whose serialized data version the
+  samples need to record, even when its mapper maps no types. If the samples need neither your type ids nor your
+  versions, you can omit the third argument and call
   `ISerializationSamples.In("SerializationSamples", [typeof(VocabNote).Assembly])`.
 - **`Snapshot<TTaggregate, TSnapshot>`:** a taggregate's snapshot, as a memory image state store stores it. Its class's
   samples are known by the class's TypeId, `Snapshot<VocabNote, VocabSnapshot>(aVocab)`, which needs the class mapped
@@ -96,8 +97,7 @@ the same folder in the checkout NCrunch copied. Each sample is a file of its own
 - **`StoredAs`:** a snapshot is stored as the name its class is stored by, and any other value as its type id, so
   renaming a class changes nothing.
 - **`WrittenAs`:** its type's name when it was written, for whoever reads the file.
-- **`SerializedDataVersions`:** the serialized data version of each assembly of the type map's types that the build
-  storing the sample declared with Compze.SerializedData's `[assembly: SerializedDataVersion(n)]`. A sample is read at
-  those versions. A file without them was stored at version 0 of every assembly, as every sample was before assemblies
-  declared versions. A sample stored at a version of an assembly below its `MinimumSupportedVersion`, or above the
-  version the build declares, fails the check.
+- **`SerializedDataVersions`** records the versions that the assemblies in `ITypeMap.Assemblies` declared with
+  Compze.SerializedData's `[assembly: SerializedDataVersion(n)]` when the sample was stored. A sample is read at those
+  versions. A missing version means version 0. A sample stored at a version of an assembly below its
+  `MinimumSupportedVersion`, or above the version the build declares, fails the check.
