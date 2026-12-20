@@ -43,7 +43,7 @@ What a Java participant would have to reproduce, none of it versioned or documen
   by System.Text.Json.
 - **Type identity:**
   - Types are named by TypeIdentifier's canonical strings, with ECMA-335 brackets for generics (see
-    `src/Compze.TypeIdentifiers/dev_docs/TypeIdentifier-Standard-Draft.md`).
+    [TypeIdentifier-Standard-Draft.md](https://github.com/mlidbom/Compze.TypeIdentifiers/blob/main/src/Compze.TypeIdentifiers/dev_docs/TypeIdentifier-Standard-Draft.md)).
   - Every tevent travels wrapped in `PublisherTevent<T>`, and subscriptions are advertised as `IPublisherTevent<X>`.
   - A sender picks a tevent's receivers by .NET assignability. A Java side would have to reproduce the assignability
     of the whole tevent hierarchy.
@@ -124,7 +124,7 @@ That doesn't matter at this machine's rates. Counted over every Claude transcrip
 - busiest day: 40,744 lines;
 - line size: median 2 KB, largest 1.3 MB.
 
-`Remote_Tuery_Performance_tests` allows at most 100 ms for 100 single-threaded remote tueries, and 20 ms for 100 async
+`Hypermedia.RemoteTueryPerformanceTests` allows at most 100 ms for 100 single-threaded remote tueries, and 20 ms for 100 async
 ones. That is at least 1,000 to 5,000 a second, not measured here.
 
 So the recommended design is to push the appends themselves:
@@ -162,7 +162,7 @@ compze-rep found most of these by reading. Five of them, from the missing deadli
   the peers' `EndpointId`s at the publisher's composition.
 - **No Native AOT:** [its own document](native-aot.md).
 - **The registry's mutex is named by the registry name alone,** not its directory. The mutex belongs to the
-  interprocess object: a `review:` comment in `src/Compze.Threading.Interprocess/ResourceAccess/IInterprocessObject.Implementation.cs`,
+  interprocess object: a `review:` comment in [IInterprocessObject.Implementation.cs](https://github.com/mlidbom/Compze.Threading/blob/main/src/Compze.Threading.Interprocess/ResourceAccess/IInterprocessObject.Implementation.cs),
   commit a4f9204c0.
 - **The handler map returns a tevent's handlers grouped by subscribed type,** not in registration order: a `review:`
   comment on `TessageHandlerMap.GetTeventHandlers`, commit 0c812bcff.

@@ -9,14 +9,14 @@ Investigated 2026-11-13 by reading the code, plus two measurements. Since then, 
 which is on main and released since 2026-12-03:
 
 - **Built:** the TCP transport, as a third leg of the specification matrix, running on loopback.
-- **Built and tried across machines (2026-11-14):** discovery across machines, as a registry server. See "What
-  is built" and "Tried across machines" under "Piece 3".
+- **Built and tested across machines (2026-11-14):** discovery across machines, as a registry server. See "What
+  is built" and "Tested across machines" under "Piece 3".
 - **Rebuilt (2026-12-02):** main replaced the pooled named-pipe transport the TCP transport shared with one that
-  carries many calls on one connection. The TCP transport is built again on that one, and tried across machines
+  carries many calls on one connection. The TCP transport is built again on that one, and tested across machines
   again. See "Rebuilt on main's multiplexed transport", which says what holds now.
-- **Version 3 of the wire (2026-12-02, tried across machines 2026-12-03):** a client numbers its connections, so
+- **Version 3 of the wire (2026-12-02, tested across machines 2026-12-03):** a client numbers its connections, so
   that a replacement is served at once, and a call's deadline travels as the time remaining, so that the two
-  machines' clocks need not agree. See "Tried across machines with version 3 of the wire".
+  machines' clocks need not agree. See "Tested across machines with version 3 of the wire".
 - **Not built:** the parts listed under "What is left of the transport" and "What is left of the registry".
 - **Decided (Magnus, 2026-11-13):** build TCP and retain HTTP beside it for now, since hosting where only HTTP is
   routed inbound is a real use of it. What is still open is listed under "Open decisions".
@@ -50,14 +50,14 @@ with another way to connect, so it was built again:
 - **Keepalive is as before** (`TcpConnection`): a connection that has been silent for 5 seconds is probed each
   second, and ends after 5 unanswered probes.
 
-### Tried across machines (2026-12-02)
+### Tested across machines (2026-12-02)
 
 On threadripper, between the host and the lab machine, whose only .NET is the base runtime (.NET 11.0.0).
 
 - **Through the registry, with the lab program killed and started again 12 s later**
   (`C-VM-ConverseWhileTheLabMachineVanishes -ThroughRegistry -Vanish RestartLabProgram`): 103 tueries completed,
   none failed. A tuery took 2 to 4 ms. The conversing endpoint stopped delivering to the lab endpoint 20 ms
-  before the command reported the kill done: the registry server notified it. The tuery sent meanwhile waited 24 s
+  before the command reported the kill done: the registry server notified it. The tuery issued meanwhile waited 24 s
   for a response from the new address.
 - **A pure client, with the machine paused for 22 s** (`-Vanish Pause`): 14 completed, 3 failed.
   - The tuery that was on the connection failed after 9.5 s with `TessageOutcomeUnknownException`: keepalive
@@ -71,7 +71,7 @@ On threadripper, between the host and the lab machine, whose only .NET is the ba
     so the first replacement most likely gave up at 10 s, and the one retry the transport makes was accepted when
     the server's keepalive ended the old connection, which a later capture showed happens 10 s after a resume.
 
-### Tried across machines with version 3 of the wire (2026-12-03)
+### Tested across machines with version 3 of the wire (2026-12-03)
 
 On threadripper again, with the lab machine on the switch `Lab NAT` (`DevScripts/README.md`, "The across-machines
 lab"). The logs and the packet captures are not tracked in the repository.
@@ -84,7 +84,7 @@ lab"). The logs and the packet captures are not tracked in the repository.
   next in 4 ms. With version 2 this was the 10.7 s above.
 - **Without that switch the first connects after the resume still go unanswered, for ten seconds or more, and
   Compze has no part in it.** Seven runs. In six, the two tueries issued in the ten seconds after the resume
-  failed after 5.0 s each with `TessageNotExecutedException`, "Nothing answered", and the next received a response in
+  failed after 5.0 s each with `TessageNotExecutedException`, "Nothing responded", and the next received a response in
   5 ms. In one a third failed too, and the run ended 15 s after the resume with no responses. From a capture
   of one of the six, and the host's neighbor cache during it:
   - About ten seconds into the pause the host's Windows marked the guest unreachable: it had received no response to the traffic
@@ -214,7 +214,7 @@ is paused, saved or turned off, or the network is cut.
 | Silent-vanish | Cannot happen. | Nothing arrives. The pool has no exchange timeout, only its 10-second waits for a free connection and for a connect. TCP keepalive on every connection, at both ends, bounds an exchange without bounding how long a handler may run. |
 | Nothing listens at the address. | `TimeoutException` after 10 seconds. | The same 10 seconds, also when the machine is up: its firewall drops the connect instead of refusing it. A TCP connect is asynchronous, so it doesn't block a thread. |
 
-What each of these looks like to a conversation was observed, not only reasoned: see "Tried across machines".
+What each of these looks like to a conversation was observed, not only reasoned: see "Tested across machines".
 
 ### What is hard
 
@@ -228,7 +228,7 @@ What each of these looks like to a conversation was observed, not only reasoned:
 - **Specifying it.** The matrix runs on loopback, where none of the above happens. A peer process's death can be
   specified with the endpoint host process (`test/Compze.Tests.SameMachine.EndpointHostProcess`). A
   silent-vanish cannot be produced on one machine without filtering packets: the across-machines lab produces
-  it, with a person or an agent reading the outcome. See "Tried across machines".
+  it, with a person or an agent reading the outcome. See "Tested across machines".
 
 ### What is built (2026-11-13)
 
@@ -257,11 +257,11 @@ What each of these looks like to a conversation was observed, not only reasoned:
   unchanged: the registry stores address URIs and doesn't care which transport they belong to.
 - **Specified:** the whole suite passes on `SqliteMemory:Microsoft:Newtonsoft:Tcp`, and
   `An_endpoint_declaring_the_TCP_transport` specifies the address the declaration gives an endpoint.
-- **`C-Test-Combinations`** (DevScripts) runs the built tests against combinations named on the command line,
+- **`C-Test -Combinations`** (DevScripts) runs the built tests against combinations named on the command line,
   from temporary copies, so a change can be checked on another transport without touching the local
   combinations file.
 
-### Tried across machines (2026-11-13)
+### Tested across machines (2026-11-13)
 
 **The across-machines lab** tests the transport between two machines:
 
@@ -335,7 +335,7 @@ rows were run again. When the table was made the failures were a raw `IOExceptio
 
 ### What is left of the transport
 
-- **HTTP across machines, tried.** HTTP notices a vanished machine as TCP does since 2026-12-03, on main: see
+- **HTTP across machines, tested.** HTTP notices a vanished machine as TCP does since 2026-12-03, on main: see
   "Timeouts" under "Piece 2". That keepalive ends an HTTP request so has not been run between two machines.
   Tagged `todo:` in `HttpClientFactoryCE`.
 - **Specifications of a peer process's death.** The endpoint host process hard-codes
@@ -377,7 +377,7 @@ Besides the address it listens on:
     the .NET runtime is (`C-VM-CreateLabMachine`). The baseline stays without it, so a TCP run goes on proving
     that it needs none.
   - On Windows a request written to a vanished machine fails sooner than its deadline: the operating system
-    gives up resending it after about 10 seconds. (Reasoned from the TCP rows of "Tried across machines", not run
+    gives up resending it after about 10 seconds. (Reasoned from the TCP rows of "Tested across machines", not run
     over HTTP.) The deadline is met when the machine vanishes after it received the request.
 - **The proxy.** `SocketsHttpHandler` uses the system proxy unless configured otherwise. Whether that affects requests
   to the guest depends on the host's settings, which were not checked.
@@ -500,7 +500,7 @@ recommend."
   registry through a server on loopback, the server's absence and return, and two endpoints in hosts of their
   own that find each other through it, over every transport of the matrix.
 
-### Tried across machines (2026-11-14)
+### Tested across machines (2026-11-14)
 
 The lab program has a second way to converse, `converse-through-registry`: a conversing endpoint on the host
 that receives no address. It hosts the registry server, as a specification process would, and finds the lab
@@ -530,7 +530,7 @@ is started before the server exists. `C-VM-ConverseWhileTheLabMachineVanishes -T
   over the TCP transport, and how the guest's processes receive the server's address. On the switch `Lab NAT` the
   host's address is the same on every host and after every restart.
 - **Specifications across processes.** A participant's end is specified by disposing its registry in the same
-  process, and tried for real only in the lab.
+  process, and tested for real only in the lab.
 - **No limit on the size of what is received, and no security,** as for the transport.
 - **The server maintains its registries in memory.** One that starts again knows nothing until the participants
   have connected again, which takes them up to a second.
@@ -575,7 +575,7 @@ was not measured.
   `TransportRequestHandlerMap`, and every send goes through `IEndpointTransportClient`. Authorization by tessage
   type, tracing and metrics placed there see tessages, where ASP.NET Core middleware would see seven routes.
 - **Security on TCP is small to wire and long to harden.** Encryption and certificate authentication of both
-  ends are `SslStream` around the connection, about 100–200 lines; Kestrel uses the same class. Issuing and
+  ends are `SslStream` around the connection, about 100–200 lines; Kestrel uses the same class. Distributing and
   renewing the certificates is the larger work, under HTTP too. What ASP.NET Core has and TCP would not: years
   of hardening against misbehaving peers, and its ready-made authentication handlers.
 - **Where a protocol of our own would be worth being proud of** is a connection-oriented one, which this todo
@@ -626,7 +626,7 @@ the registry across machines, and the lab's program. The merges after that neede
   `test/Compze.Tests.Infrastructure` on main.
 - **Verified:** the build has no warnings, and the full suite passes over the TCP, named-pipe and HTTP
   transports.
-- **Tried across machines:** see "Tried across machines (2026-12-02)", and for version 3 of the wire the section
+- **Tested across machines:** see "Tested across machines (2026-12-02)", and for version 3 of the wire the section
   after it.
 
 ## Not verified
