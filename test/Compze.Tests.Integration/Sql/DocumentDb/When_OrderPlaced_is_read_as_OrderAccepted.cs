@@ -95,13 +95,13 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
       var merged = _after.RootResolver.Resolve<ITypeIdInterner>();
       var survivor = _after.RootResolver.Resolve<ITypeMap>().GetId(typeof(OrderAccepted));
       var ownId = merged.GetOrInternId(survivor);
-      merged.InternedIdsOf(survivor).Single().Must().Be(ownId);
+      merged.GetInternedIds(survivor).Single().Must().Be(ownId);
 
       var retired = _before.RootResolver.Resolve<ITypeMap>().GetId(typeof(OrderPlaced));
       var retiredId = _before.RootResolver.Resolve<ITypeIdInterner>().GetOrInternId(retired);
-      merged.InternedIdsOf(survivor).Single().Must().Be(ownId);
+      merged.GetInternedIds(survivor).Single().Must().Be(ownId);
       merged.GetTypeId(retiredId).Must().Be(survivor);
-      merged.InternedIdsOf(survivor).ToHashSet().SetEquals([ownId, retiredId]).Must().BeTrue();
+      merged.GetInternedIds(survivor).ToHashSet().SetEquals([ownId, retiredId]).Must().BeTrue();
       merged.GetOrInternId(survivor).Must().Be(ownId);
    }
 
@@ -167,7 +167,7 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
       var merged = _after.RootResolver.Resolve<ITypeIdInterner>();
       merged.GetTypeId(id).Must().Be(survivor);
       merged.GetOrInternId(survivor).Must().Be(id);
-      merged.InternedIdsOf(survivor).Single().Must().Be(id);
+      merged.GetInternedIds(survivor).Single().Must().Be(id);
 
       var failure = Invoking(() => TypeIdInterner.For(database, old).GetTypeId(id)).Must().Throw<InvalidOperationException>().Which;
       failure.Message.Must().Contain($"id {id}");

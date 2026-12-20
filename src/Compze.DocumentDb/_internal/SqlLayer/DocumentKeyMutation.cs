@@ -16,7 +16,7 @@ sealed class DocumentKeyMutation
 
    internal DocumentKeyMutation(TypeId requestedType, ITypeIdInterner interner, IReadOnlyCollection<int> observedIds)
    {
-      var matching = interner.LoadedInternedIdsOf(requestedType).ToHashSet();
+      var matching = interner.GetLoadedInternedIds(requestedType).ToHashSet();
       var other = new List<int>();
       foreach(var id in observedIds)
       {

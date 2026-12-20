@@ -64,7 +64,7 @@ sealed class DocumentDb : IDocumentDb
 
    string? ReadValueAtKey(string key, TypeId type, bool useUpdateLock)
    {
-      var payloadIds = _interner.LoadedInternedIdsOf(type);
+      var payloadIds = _interner.GetLoadedInternedIds(type);
       while(true)
       {
          var rows = _sqlLayer.GetValues(key, new DocumentTypeFilter(type, payloadIds), useUpdateLock);
@@ -183,7 +183,7 @@ sealed class DocumentDb : IDocumentDb
    DocumentTypeFilter CreateTypeFilter(Type type)
    {
       var typeId = _typeMap.GetId(type);
-      return new(typeId, _interner.InternedIdsOf(typeId));
+      return new(typeId, _interner.GetInternedIds(typeId));
    }
 
    [return: NotNull] TDocument Deserialize<TDocument>(string serialized, Type documentType) =>

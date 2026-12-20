@@ -23,10 +23,10 @@
     <CompzeDependencyInjectionVersion>0.72.0-alpha</CompzeDependencyInjectionVersion>
     <!-- mlidbom/Compze.TypeIdentifiers supplies the core and DI, and the interner with its three SQL backends. The interner
          requires the core's exact version, so the two move together; its backends have a version of their own. -->
-    <CompzeTypeIdentifiersVersion>0.72.0-alpha</CompzeTypeIdentifiersVersion>
+    <CompzeTypeIdentifiersVersion>0.73.0-alpha</CompzeTypeIdentifiersVersion>
     <CompzeTypeIdentifiersDependencyInjectionVersion>0.70.1-alpha</CompzeTypeIdentifiersDependencyInjectionVersion>
-    <CompzeTypeIdentifiersInterningVersion>0.73.0-alpha</CompzeTypeIdentifiersInterningVersion>
-    <CompzeTypeIdentifiersInterningBackendsVersion>0.72.0-alpha</CompzeTypeIdentifiersInterningBackendsVersion>
+    <CompzeTypeIdentifiersInterningVersion>0.74.0-alpha</CompzeTypeIdentifiersInterningVersion>
+    <CompzeTypeIdentifiersInterningBackendsVersion>0.73.0-alpha</CompzeTypeIdentifiersInterningBackendsVersion>
     <!-- mlidbom/Compze.Infrastructure releases the SQL plumbing, domain database declarations and testing packages together.
          Logging and its Serilog backend have their own version, and so does Compze's serializer, which Compze released last
          at 0.77.0-alpha. So does Compze.SerializedData, what an application declares about its serialized data. -->
