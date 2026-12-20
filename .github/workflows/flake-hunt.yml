@@ -1,14 +1,13 @@
 # Flake hunt: reproduce an intermittent CI failure on demand. Runs ONE test project in ONE pluggable-component combination over
 # and over, on several runners at once, each run starting from the state of a fresh CI runner - so a failure CI shows once
 # in several pushes shows up within one push, together with the diagnostics CI collects: every dump analyzed in the log, and on
-# PostgreSQL the server's log of lock waits and slow statements, printed when the job's containers stop.
+# Linux with PostgreSQL the server's log of lock waits and slow statements, printed after the hunt even if it failed.
 #
 # To hunt a flake: create a branch named flake-hunt/<what is hunted>, set the hunt below - the combination in the matrix, the
 # test project, a filter of its tests if any, and the number of runs in the env block - and push. Every push of the branch is
 # one hunt. ci.yml ignores flake-hunt/** branches, so a hunt does not also queue the full matrix ahead of its own runners. The
-# persistence may be PgSql or MsSql, whose servers run in service containers on Linux, and on Windows the servers its image has
-# installed, or None, for a test project that uses no database server, such as the script specifications: then no server and no
-# DbPool service is started or reset; di may be one container or "every".
+# persistence may be PgSql, MsSql, MySql (Linux only) or None. With None, for example for the script specifications,
+# the hunt starts no database server or DbPool service. di may be one DI container or "every".
 #
 # One hunt at a time, on at most 8 runners: a hunt that starts while another is queued or under way fails at once, naming it,
 # and max-parallel keeps the rest of the account's runners for CI: several hunts at once are a logjam that keeps anything
@@ -20,9 +19,9 @@
 # project's load to show.
 #
 # os in the matrix is the runner's operating system: ubuntu-latest, or windows-latest for a flake that CI shows only on Windows.
-# Service containers run only on Linux, so a hunt on Windows is a hunt on the PostgreSQL or the SQL Server LocalDB that GitHub's
-# Windows image has installed. A hunt on Windows prints, as CI's Windows jobs do, the runner's load and how long each drive's
-# writes took, and on MsSql what LocalDB logged and waited for.
+# Linux starts the runner's PostgreSQL or MySQL, or runs SQL Server in a service container. Windows starts the runner's
+# PostgreSQL or SQL Server LocalDB. A hunt on Windows prints, as CI's Windows jobs do, the runner's load and how long each
+# drive's writes took, and on MsSql what LocalDB logged and waited for.
 #
 # RUNTIME_ASYNC in the env block says how the hunted code is compiled. "true", as everything is compiled since .NET 11, has
 # the runtime suspend and resume async methods. "false" has the compiler generate state machines instead, which is what
@@ -78,17 +77,6 @@ jobs:
     name: "Hunt ${{ matrix.runner }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.transport }})"
 
     services:
-      postgres:
-        image: ${{ matrix.os == 'ubuntu-latest' && matrix.persistence == 'PgSql' && 'public.ecr.aws/docker/library/postgres:17' || '' }}
-        env:
-          POSTGRES_PASSWORD: "Development!1"
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
       mssql:
         image: ${{ matrix.os == 'ubuntu-latest' && matrix.persistence == 'MsSql' && 'mcr.microsoft.com/mssql/server:2022-latest' || '' }}
         env:
@@ -135,15 +123,10 @@ jobs:
           dotnet-version: '11.0.x'
 
       - if: matrix.os == 'ubuntu-latest' && matrix.persistence == 'PgSql'
-        uses: ./.github/actions/raise-the-limit-of-connections
-        with:
-          server: PgSql
-          container-id: ${{ job.services.postgres.id }}
+        uses: ./.github/actions/postgresql-on-linux
 
-      - if: matrix.os == 'ubuntu-latest' && matrix.persistence == 'PgSql'
-        uses: ./.github/actions/postgresql-logs-lock-waits
-        with:
-          container-id: ${{ job.services.postgres.id }}
+      - if: matrix.os == 'ubuntu-latest' && matrix.persistence == 'MySql'
+        uses: ./.github/actions/mysql-on-linux
 
       - if: matrix.os == 'windows-latest' && matrix.persistence == 'PgSql'
         uses: ./.github/actions/postgresql-on-windows
@@ -172,8 +155,6 @@ jobs:
           dotnet build "$HUNTED_TEST_PROJECT" --configuration Debug -p:CompzeRuntimeAsync=$RUNTIME_ASYNC
 
       - name: Hunt
-        env:
-          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set +e
           failures=0
@@ -227,11 +208,7 @@ jobs:
                 pwsh -NoProfile -Command "Restart-Service $POSTGRESQL_SERVICE"
                 until "$postgresql_programs/pg_isready" -q; do sleep 1; done
               elif [ "${{ matrix.persistence }}" = "PgSql" ]; then
-                for database in $(docker exec "$POSTGRES_CONTAINER" psql -U postgres -At -c "SELECT datname FROM pg_database WHERE datname LIKE 'compze_dbpool_%'"); do
-                  docker exec "$POSTGRES_CONTAINER" psql -U postgres -q -c "DROP DATABASE \"$database\" WITH (FORCE)"
-                done
-                docker restart "$POSTGRES_CONTAINER" > /dev/null
-                until docker exec "$POSTGRES_CONTAINER" pg_isready -U postgres -q; do sleep 1; done
+                bash .github/scripts/restart-postgresql-on-linux.sh --drop-pool-databases || exit 1
               fi
               bash .github/scripts/start-dbpool-service.sh || exit 1
             fi
@@ -267,6 +244,10 @@ jobs:
           fi
           echo "$failures of $runs runs failed."
           [ "$failures" -eq 0 ]
+
+      - name: PostgreSQL server log
+        if: always() && matrix.os == 'ubuntu-latest' && matrix.persistence == 'PgSql'
+        run: sudo cat /var/log/postgresql/postgresql-*-main.log
 
       - name: SQL Server LocalDB's log
         if: always() && matrix.os == 'windows-latest' && matrix.persistence == 'MsSql'
