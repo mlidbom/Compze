@@ -17,6 +17,6 @@ public sealed class HandlingFailure
    ///<summary>The endpoint that marked the tessage failed.</summary>
    public EndpointId Endpoint { get; }
 
-   ///<summary>What the last try of the tessage's handling failed with: what its handler threw.</summary>
+   ///<summary>What the last attempt to handle the tessage failed with: what its handler threw.</summary>
    public Exception Exception { get; }
 }

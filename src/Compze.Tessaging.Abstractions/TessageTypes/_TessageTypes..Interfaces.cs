@@ -134,7 +134,7 @@ public interface INonTransactionalTypermediaTommand<out TResult> : INonTransacti
 public interface IExactlyOnceTessage : IMustBeSentAndHandledTransactionally, IAtMostOnceTessage, IAtLeastOnceTessage;
 
 public interface IExactlyOnceTevent : IRemotableTevent, IExactlyOnceTessage;
-///<summary>A tommand delivered durably to one receiver. Its handler may run again after an interrupted try.
+///<summary>A tommand delivered durably to one receiver. Its handler may run again after an interrupted handling attempt.
 /// Its transactional result commits once.</summary>
 public interface IAtLeastOnceTommand : IRemotableTommand, IAtLeastOnceTessage, IMustBeSentTransactionally;
 

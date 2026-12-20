@@ -139,8 +139,8 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    ILocalTessagingEngineBuilder ILocalTessagingEngineBuilder.RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register) => RegisterTypermediaHandlers(register);
    ILocalTessagingEngineBuilder ILocalTessagingEngineBuilder.ObserveTevents(Action<ITeventObservationRegistrar> observe) => ObserveTevents(observe);
 
-   ///<summary>Declares observers of the administration tevents the endpoint publishes about itself, such as a failed try of a<br/>
-   /// tessage's handling: see <see cref="IAdministrationTeventObservationRegistrar"/>. Unlike <see cref="ObserveTevents"/>, whose<br/>
+   ///<summary>Declares observers of the administration tevents the endpoint publishes about itself, such as a failed attempt to handle a<br/>
+   /// tessage: see <see cref="IAdministrationTeventObservationRegistrar"/>. Unlike <see cref="ObserveTevents"/>, whose<br/>
    /// observers watch committed facts only, an administration tevent may tell of a unit of work that rolled back.</summary>
    public EndpointBuilder ObserveAdministrationTevents(Action<IAdministrationTeventObservationRegistrar> observe)
    {

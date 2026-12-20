@@ -157,7 +157,7 @@ public class TessageHandlerRoster
    internal bool DefersTheHandlingOf(Type tommandType) => _nonTransactionalTommands.ContainsKey(tommandType) || _voidTommandHandlers.TryGetValue(tommandType, out var registration) && registration.IsDeferred;
 
    ///<summary>How the endpoint's inbox handles the tommands of the type <paramref name="tommandType"/>, as their handler's<br/>
-   /// registration chose. A tommand with no handler is handled as by default: each try of its handling fails with the<br/>
+   /// registration chose. A tommand with no handler is handled as by default: each attempt to handle it fails with the<br/>
    /// <see cref="NoHandlerException"/> until it is marked failed.</summary>
    internal InboxHandlingChoices InboxHandlingOfTheTommand(Type tommandType) =>
       _voidTommandHandlers.TryGetValue(tommandType, out var registration) ? registration.InboxHandling : InboxHandlingChoices.Default;
