@@ -251,7 +251,8 @@ calls "the big renaming drive".
 Groups 4 to 9 are renamed in the commit "Standard terms and shapes in the public API, groups 4 to 9". Groups 4 to 11
 are released as Compze 0.90.0-alpha, on main since 2026-12-20 17:08 UTC. Groups 1 to 3 went out as 0.88.0-alpha.
 Groups 12 and 13 are released as Compze 0.92.0-alpha, on main since 2026-12-20 19:52 UTC, with Compze.DependencyInjection
-0.72.0-alpha. Group 14 and what follows it come in a later release.
+0.72.0-alpha. Group 14 is released as Compze 0.93.0-alpha, on main since 2026-12-20 21:56 UTC. With it every group of
+Compze's own public renames is released. What is left for Magnus are the sibling fprojs' groups, below.
 
 | Group 1's prose | the same topic | Reworded in the published pages, the READMEs, the public types' doc comments and the exception, log and analyzer messages. Not yet: internals, the inbox coordinator's assertions, specifications' own texts, `dev_docs`, the rules |
 
@@ -278,8 +279,66 @@ none of the old snames left in its source.
 | `ITypeMap.KeepsTheNameOf(type)` | `ITypeMap.IsStableNamed(type)` |
 | `ITypeMapCE.AssembliesOfItsTypes()`, in Compze.Internals.Serialization | `ITypeMap.Assemblies`, a member of the map. The extension is deleted |
 
-The other sibling candidates are not yet put to him. The list was read from the packages of the morning of 2026-12-20,
-and is read again before their groups.
+### The sibling groups
+
+The other sibling candidates go to Magnus as groups, one topic at a time, as Compze's own did. Each fproj's head reads
+its table before it is posted and corrects it. On Magnus's go the head makes the change and releases it, and Compze
+follows with a package upgrade that moves its callers. Nothing in another fproj is changed from this pow.
+
+| Sibling group | Topic | State |
+|---|---|---|
+| 1, Compze.Infrastructure's database process locks | [Public renames, sibling group 1: Compze.Infrastructure's database process locks](cloyt:topic?id=1ea4e077d89c426cb077e80679ed3b7b) | Decided 2026-12-20: "go", the table below. infra-head releases it first and alone, as the Sql packages' 0.81.0-alpha. ti-head then releases Compze.TypeIdentifiers on it, whose interner persistence calls `CreateDedicatedPool`, `CreateSessionScopedLock` and `RunWithLockHeld`: an older Compze.TypeIdentifiers with the new Sql packages fails at run time. Compze raises both together |
+| 2, Compze.Infrastructure's stored JSON and serialized data migrations | [Public renames, sibling group 2: Compze.Infrastructure's stored JSON and serialized data migrations](cloyt:topic?id=f4c1a70253234ceaadba7ac86b8267cc) | Decided 2026-12-20: "go", the table below. infra-head makes it together with sibling group 3, as one breaking release of its packages after the lock renames. Compze follows, and Cloyt, which uses both values of `TestDatabaseSchemas` in five files |
+| 3, Compze.Infrastructure's unit of work participation | [Public renames, sibling group 3: Compze.Infrastructure's unit of work participation](cloyt:topic?id=c9837c863ba046aeb8311c5147451aca) | Put to Magnus 2026-12-20, 4 rows |
+
+Sibling group 1, as decided:
+
+| Today | After |
+|---|---|
+| `IDatabaseProcessLocks.TryTakeAskingItsHolderAsync(…)` | `TryTakeWithHandoverAsync(…)` |
+| `ProcessLocks.AskingTake`, with `Hold` and `TimeItAsked` | `ProcessLocks.HandoverTakeOutcome`, with `Hold` and `RequestDuration` |
+| `IDatabaseProcessLocks.WhoAsksForAsync(lockName)` | `FindHandoverRequesterAsync(lockName)` |
+| `IDatabaseProcessLocks.HolderOf(lockName)` and `HolderOfAsync` | `FindRecordedHolder(lockName)` and `FindRecordedHolderAsync`: they read the record of who last took the lock, and don't check that it is still held |
+| `IDatabaseProcessLocks.TheirDatabase()` and `TheirDatabaseAsync()` | `GetDatabaseDescription()` and `GetDatabaseDescriptionAsync()` |
+| `IDatabaseProcessLocks.TryRunHoldingAsync(…, whileHeld, …)` | `TryRunWithLockHeldAsync(…, work, …)` |
+| The parameter `onLostWhileHeld` of `TryTake`, `TryTakeAsync` and `TryTakeWithHandoverAsync` | `onLockLost` |
+| `SessionScopedLock<T>.Holding(work)`, two overloads | `RunWithLockHeld(work)` |
+| `IPoolableConnection.ThrowAwayItsSession()` | `DiscardSession()` |
+| `APoolOfItsOwn(applicationName, maxPoolSize)` and `ASessionScopedLock(applicationName, takeTheLock, releaseTheLock)`, on the three connection pool interfaces | `CreateDedicatedPool(…)` and `CreateSessionScopedLock(applicationName, takeLock, releaseLock)` |
+| `PooledDomainDatabase.NumberOfAnEndpointJoining(endpointId)` | `GetOrAssignEndpointNumber(endpointId)`: the first call for an endpoint assigns its number |
+
+- **"Handover" is one word from the lock up:** the lock's holder hands it over to the process that requests it, and
+  `ExactlyOnceEndpointBuilder.OnHandoverRequested` is built on exactly this.
+- **Stay:** `TryTake`, `TryTakeAsync`, `IDatabaseProcessLockHold` and `SessionScopedLock<T>`.
+- **Two stored texts stay as they are:** the request lock's name, "Asking for {lockName}", and the purpose suffix
+  ", once its holder lets go of it". Both are written into the lock key and the holder table, so a build with new texts
+  and a build with old ones would not see each other's requests.
+- **"Refused" becomes "rejected"** in the documentation of `IDatabaseProcessLocks`, in the same change.
+
+Sibling group 2, as decided:
+
+| Today | After |
+|---|---|
+| `IStoredJson.WhatTheRewriteLost(type, stored, rewritten)` | `DescribeLosses(type, stored, rewritten)`: a line of text for each member whose value the rewrite lost, an empty list when none |
+| `IStoredJson.MembersIn(type, json)` | `GetStoredMembers(type, json)` |
+| `IStoredJson.Of(typeMap, …)` | `IStoredJson.For(typeMap, …)`, as `ICompzeSerializer.For(typeMap)` |
+| The parameter `isAnAbsenceOfAValue` of the three factories of `IStoredJson` | `isNoneType` |
+| `StoredMember.HoldsAValue` | `HasValue` |
+| `StoredMember.OfItsType` | `FullName` |
+| `TestDatabaseSchemas.SetUpByThePool` and `CreatedByTheirUsers` | `CreatedByPool` and `CreatedByUsers` |
+| `SerializedDataVersions.VersionOf(assembly)` | `GetVersion(assembly)` |
+| `ISerializedDataMigration.From` and `To`, `SerializedDataMigrationResult.From` and `To`, and the parameter `keyOf` of `ISerializedDataMigration.RewriteInBatchesAsync` | `SourceVersions` and `TargetVersions` on both types, and `keySelector` |
+
+- **Stay, because they mirror the serializer's factories:** `IStoredJson.At` and `IStoredJson.SkippingUnknownMembersAt`,
+  as `ICompzeSerializer.At` and `ICompzeSerializer.SkippingUnknownMembersAt`.
+- **Also stay:** `IStoredJson` itself, `SerializedDataVersions.From(…)`, `ISerializedDataMigration.ExecuteBatchAsync`,
+  `RewriteInBatchesAsync` and `VerifyRewrittenValue` with its parameter `asRead`,
+  `ISerializedDataStoreMigrator.TakeExclusiveUseAsync`, `VerifyStoredTypesAreMappedAsync` and `MigrateAsync`, and
+  `SerializedDataVersionOverrideRegistrar.OverrideSerializedDataVersionOfAssemblyContaining<T>`.
+- **Nothing stored or sent depends on these snames.** `TestDatabaseSchemas` is an option of a test's registration.
+
+The list of candidates was read from the packages of the morning of 2026-12-20. Each group's table is read again from
+its fproj's main before it is posted.
 
 ## How the public surface was listed
 
