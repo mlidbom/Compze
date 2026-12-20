@@ -26,7 +26,7 @@ sealed class EnvironmentWithoutTheTestingHostsEndpointRegistry : IEndpointEnviro
 
    public void Configure(EndpointBuilder endpointBuilder)
    {
-      endpointBuilder.TrackTessagesInFlightWith(_tessagesInFlightTracker);
+      endpointBuilder.UseTessagesInFlightTracker(_tessagesInFlightTracker);
       endpointBuilder.ConfigureTransport(_registerTransport);
    }
 

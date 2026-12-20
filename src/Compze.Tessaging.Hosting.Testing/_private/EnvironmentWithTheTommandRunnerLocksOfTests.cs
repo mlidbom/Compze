@@ -27,7 +27,7 @@ sealed class EnvironmentWithTheTommandRunnerLocksOfTests : IEndpointEnvironment
 
    public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)
    {
-      endpointBuilder.KeepTheTommandRunnerLocksOfTestsIn(TheFolderOfTheTommandRunnerLocks);
+      endpointBuilder.StoreTestTommandRunnerLocksIn(TheFolderOfTheTommandRunnerLocks);
       _environmentTheEndpointIsRegisteredIn.ConfigureDomainDatabase(endpointBuilder);
    }
 }

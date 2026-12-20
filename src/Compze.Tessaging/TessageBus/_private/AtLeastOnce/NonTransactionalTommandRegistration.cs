@@ -69,6 +69,6 @@ abstract class NonTransactionalTommandRegistration
       internal override TommandHandlerResult OnGivingUp(IAtLeastOnceTommand tommand, IGivingUpContext context)
          => _policy.OnGivingUp is {} produce ? produce((TTommand)tommand, context) : new TommandHandlerResult();
 
-      internal override bool GivesUpOnPermanentFailure => _policy.RetryPolicy is not RetryPolicy { GivesUpOnAFailureNoTryCanMend: false };
+      internal override bool GivesUpOnPermanentFailure => _policy.RetryPolicy is not RetryPolicy { GivesUpOnPermanentFailure: false };
    }
 }

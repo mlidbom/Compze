@@ -40,3 +40,16 @@
 
 - A **handover timeout** limits the requester's wait for the lock holder. A **successor announcement timeout**
   limits the registry lookup's wait for the successor. Each **poll** reads the current handover request.
+
+## Endpoint lifecycle and composition
+
+| Before | After | Meaning |
+|---|---|---|
+| `Endpoint.Wire` | `Endpoint.EngineLifecycleAdapter` | The endpoint's part in the engine's lifecycle. |
+| `_private.EndpointStoppedOnAFatalFailureDuringItsStartException` | `_private.FatalEndpointStartupException` | A fatal stop interrupted startup. |
+
+- A **claim callback** runs before handling starts. A **handover request callback** runs after startup
+  when another process requests the endpoint. Monitoring ends when the endpoint stops.
+- The builder validates the **handler map**, registers **tier components** and initializes **endpoint tables**.
+  The testing host supplies a default **test tommand runner lock folder**.
+- A retry policy compares the **failing duration** with its **maximum retry duration** and may give up on **permanent failure**.

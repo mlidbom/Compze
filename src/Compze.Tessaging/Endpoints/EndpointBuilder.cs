@@ -73,7 +73,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    ///<summary>Registers local handlers for best-effort tevent delivery from a publisher starting or resuming.</summary>
    public IBestEffortSubscriptionNotifications BestEffortSubscriptionNotifications => _subscriptionDeclarations;
 
-   readonly List<EndpointId> _peersNotQueuedFor = [];
+   readonly List<EndpointId> _unqueuedPeers = [];
    readonly AdministrationSettings _administration = new();
    readonly List<AdministrationTeventObserver> _administrationTeventObservers = [];
    HandlerAvailabilityTimeout _handlerAvailabilityTimeout = Compze.Tessaging._private.HandlerAvailability.HandlerAvailabilityTimeout.Default;
@@ -236,7 +236,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    {
       AssertStillComposing();
       State.Assert(!requiredPeers.Contains(Configuration.Id), () => "An endpoint cannot require itself: a peer is another endpoint, and the endpoint's own handler map serves its tessages in-boundary.");
-      State.Assert(!requiredPeers.Intersect(_peersNotQueuedFor).Any(), () => "A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is discovered, declining to queue means queuing nothing for it while it is away.");
+      State.Assert(!requiredPeers.Intersect(_unqueuedPeers).Any(), () => "A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is discovered, declining to queue means queuing nothing for it while it is away.");
       _requiredPeers.AddRange(requiredPeers);
       return this;
    }
@@ -252,7 +252,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       AssertStillComposing();
       State.Assert(!peers.Contains(Configuration.Id), () => "An endpoint cannot decline queueing for itself: a peer is another endpoint, and the endpoint's own handler map serves its tessages in-boundary.");
       State.Assert(!peers.Intersect(_requiredPeers).Any(), () => "A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is discovered, declining to queue means queuing nothing for it while it is away.");
-      _peersNotQueuedFor.AddRange(peers);
+      _unqueuedPeers.AddRange(peers);
       return this;
    }
 
@@ -269,7 +269,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       return this;
    }
 
-   internal void LimitAdministrationTeventQueuesTo(int capacity)
+   internal void SetAdministrationTeventQueueCapacity(int capacity)
    {
       AssertStillComposing();
       Argument.Assert(capacity > 0);
@@ -279,7 +279,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    ///<summary>Supplies the endpoint with the tessages-in-flight tracker its testing composition awaits quiescence through — the<br/>
    /// testing device behind "a test cannot pass with work silently in flight". Production compositions declare none and get<br/>
    /// the do-nothing tracker.</summary>
-   internal EndpointBuilder TrackTessagesInFlightWith(ITessagesInFlightTracker tracker)
+   internal EndpointBuilder UseTessagesInFlightTracker(ITessagesInFlightTracker tracker)
    {
       AssertStillComposing();
       _tessagesInFlightTracker = tracker;
@@ -289,7 +289,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    private protected void AssertStillComposing() =>
       State.Assert(!_composed, () => "The endpoint is already built — its EndpointBuilder exists only inside the declaration's build, and the build closes the handler map.");
 
-   private protected virtual void AssertTheFoundationIsDeclared()
+   private protected virtual void AssertConfigurationComplete()
    {
       State.Assert(_registerTransportProtocol is not null,
                    () => "The endpoint declares no transport protocol. Declare it in the environment — endpointBuilder.NamedPipeEndpointTransport() or endpointBuilder.TcpEndpointTransport(listenAddress).");
@@ -299,11 +299,11 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// transport-speaking substrate (router, known peers and administration, the best-effort delivery leg, request handling),<br/>
    /// Typermedia's serving and navigating sides — both tiers serve all four tessage kinds, unconditionally — and the endpoint's<br/>
    /// administration.</summary>
-   void RegisterTheSharedEndpointCore()
+   void RegisterSharedEndpointCore()
    {
       Registrar.Register(Singleton.For<EndpointId>().Instance(Configuration.Id),
                          Singleton.For<EndpointConfiguration>().Instance(Configuration),
-                         Singleton.For<EndpointInstance>().CreatedBy((EndpointConfiguration configuration) => EndpointInstance.CreatedNow(configuration.Id)),
+                         Singleton.For<EndpointInstance>().CreatedBy((EndpointConfiguration configuration) => EndpointInstance.Create(configuration.Id)),
                          Singleton.For<AdministrationSettings>().Instance(_administration),
                          Singleton.For<InboxClock>().CreatedBy((TimeProvider clock) => new InboxClock(clock)),
                          Singleton.For<HandlerAvailabilityTimeout>().Instance(_handlerAvailabilityTimeout));
@@ -328,7 +328,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
                .KnownPeers()
                .TessagingTransport()
                .HandlerAvailability()
-               .BestEffortTeventDelivery(_requiredPeers, _peersNotQueuedFor, _subscriptionDeclarations)
+               .BestEffortTeventDelivery(_requiredPeers, _unqueuedPeers, _subscriptionDeclarations)
                .TessagingTransportMessagePoster()
                .BestEffortTessagingRequestHandlers();
 
@@ -346,21 +346,21 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 
    private protected TBuiltEndpoint BuildEndpoint<TBuiltEndpoint>(Func<IDependencyInjectionContainer, TBuiltEndpoint> createEndpoint) where TBuiltEndpoint : Endpoint
    {
-      AssertTheFoundationIsDeclared();
+      AssertConfigurationComplete();
       //The tier registers first: the shared substrate adapts to what the tier declares - the peer registry's durability
       //follows the tier's declared persistence, so the sql layers must already be registered when it registers.
-      RegisterTheTierMachinery();
-      RegisterTheSharedEndpointCore();
+      RegisterTierComponents();
+      RegisterSharedEndpointCore();
       _composed = true;
 
       var container = _containerBuilder.Build();
       try
       {
-         return EndpointComposedIn(container, createEndpoint);
+         return CreateConfiguredEndpoint(container, createEndpoint);
       }
       catch
       {
-         //todo: A retry can meet resources a consumer's component still holds while this cleanup finishes.
+         //todo: A retry can encounter resources a consumer's component still holds while this cleanup finishes.
          //   The endpoint itself takes its process lock only at startup.
          _ = DisposeAfterFailedBuildAsync(container);
          throw;
@@ -372,13 +372,13 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    static async Task DisposeAfterFailedBuildAsync(IDependencyInjectionContainer container)
    {
       var reporter = container.Resolve<IBackgroundExceptionReporter>();
-      var cleanup = StopTheEngineIfCreatedThenDisposeAsync(container);
+      var cleanup = StopEngineAndDisposeContainerAsync(container);
       await cleanup.caf(ConfigureAwaitOptions.SuppressThrowing);
       if(cleanup.Exception is {} failure) reporter.ReportException(failure.InnerExceptions.Single());
       if(cleanup.IsCanceled) reporter.ReportException(new TaskCanceledException(cleanup));
    }
 
-   static async Task StopTheEngineIfCreatedThenDisposeAsync(IDependencyInjectionContainer container)
+   static async Task StopEngineAndDisposeContainerAsync(IDependencyInjectionContainer container)
    {
       if(container.Resolve<TheEngineOfTheContainer>().IfCreated is {} engine)
          await engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.Disposal, CancellationToken.None).caf(ConfigureAwaitOptions.SuppressThrowing);
@@ -387,14 +387,13 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 
    ///<summary>The endpoint <paramref name="createEndpoint"/> creates in <paramref name="container"/>, once the endpoint's type map, handler map and<br/>
    /// advertisement have proven sound. A composition that fails leaves no endpoint to dispose the container, so its build does.</summary>
-   TBuiltEndpoint EndpointComposedIn<TBuiltEndpoint>(IDependencyInjectionContainer container, Func<IDependencyInjectionContainer, TBuiltEndpoint> createEndpoint) where TBuiltEndpoint : Endpoint
+   TBuiltEndpoint CreateConfiguredEndpoint<TBuiltEndpoint>(IDependencyInjectionContainer container, Func<IDependencyInjectionContainer, TBuiltEndpoint> createEndpoint) where TBuiltEndpoint : Endpoint
    {
       //Compose the type map here, at composition, so a missing or contradicting type-mapping requirement fails while the
       //composition is still on the stack rather than when the endpoint first serializes something.
       container.RootResolver.Resolve<ITypeMap>();
-      //The one discovery question every endpoint serves: its answer is the endpoint's identity and its one advertisement -
-      //the handler map's projection, covering every tessage kind.
-      var advertised = ValidateRosterAndGetAdvertisedTypeIds(container.RootResolver.Resolve<TessageHandlerMap>());
+      //The discovery response includes the endpoint identity and the advertisement from its handler map.
+      var advertised = ValidateHandlerMapAndGetAdvertisedTypeIds(container.RootResolver.Resolve<TessageHandlerMap>());
       var discovery = container.RootResolver.Resolve<EndpointInformationQueryExecutor>();
       var handlers = container.RootResolver.Resolve<SubscriptionNotificationHandlers>();
       var advertisement = new EndpointInformation(Configuration.Name, Configuration.Id,
@@ -411,12 +410,12 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 
    ///<summary>The tier's own registrations — the exactly-once endpoint's durable vertical; the best-effort endpoint's administration<br/>
    /// of the inbox it doesn't have.</summary>
-   private protected virtual void RegisterTheTierMachinery() {}
+   private protected virtual void RegisterTierComponents() {}
 
    ///<summary>The handler map's soundness fails at build, not when the first peer queries: computing the advertisement asserts that<br/>
    /// every advertised type has a type-id mapping and gets a route on the peers' routers. The best-effort tier additionally<br/>
    /// asserts that no registered handler demands more than the endpoint delivers.</summary>
-   private protected virtual ISet<TypeId> ValidateRosterAndGetAdvertisedTypeIds(TessageHandlerMap roster) => roster.AdvertisedRemoteTessageTypeIds();
+   private protected virtual ISet<TypeId> ValidateHandlerMapAndGetAdvertisedTypeIds(TessageHandlerMap handlerMap) => handlerMap.AdvertisedRemoteTessageTypeIds();
 
    ///<summary>The handler registrations of the endpoint's engine, for the registration surfaces only a tier has.</summary>
    private protected TessageHandlerRegistrations HandlerRegistrations => _engine.HandlerRegistrations;

@@ -28,7 +28,7 @@ this endpoint's `EndpointId`. Another instance is never a peer: it is never conn
   start fails with it; later, it is a fatal failure, which faults `IEndpoint.Stopped`.
 - **The other instance is older:** this one announces its own address again, and goes on.
 
-Which is newer is decided by `EndpointInstance.StartedAfter`: the creation time at the start of each version-7 instance
+Which is newer is decided by `EndpointInstance.IsNewerThan`: the creation time at the start of each version-7 instance
 id, and the rest of the ids within one millisecond. It is one total order, and both instances apply it to the same
 two ids, so of two instances that meet each other, exactly one stops.
 

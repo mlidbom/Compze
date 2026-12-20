@@ -147,7 +147,7 @@ partial class Inbox
 
             async Task HandleTransactionallyWithRetriesAsync()
             {
-               if(FindDeserializationFailure() is {} unreadable && _retryPolicy.GivesUpOnAFailureNoTryCanMend)
+               if(FindDeserializationFailure() is {} unreadable && _retryPolicy.GivesUpOnPermanentFailure)
                {
                   await MarkFailedOnFirstHandlingAttemptAsync(unreadable).caf();
                   return;
@@ -172,7 +172,7 @@ partial class Inbox
                      return;
                   }
 
-                  if(_isFinalHandlingAttempt || _retryPolicy.GivesUpAfterFailingFor(_failureHistory.FailingDuration))
+                  if(_isFinalHandlingAttempt || _retryPolicy.HasReachedRetryLimit(_failureHistory.FailingDuration))
                   {
                      await MarkFailedAsync(failure, $"{_failureHistory.FailedHandlingAttempts} handling attempts of it failed, for {_failureHistory.FailingDuration}, and the endpoint's retry policy is {_retryPolicy}").caf();
                      return;
@@ -276,7 +276,7 @@ partial class Inbox
             TimeSpan GetRetryDelay(Exception failure)
             {
                var delay = _retrySchedule.DelayAfterAnotherFailure();
-               if(_retryPolicy.TimeLeftAfterFailingFor(_failureHistory.FailingDuration) is {} timeLeft && timeLeft <= delay)
+               if(_retryPolicy.GetRemainingRetryDuration(_failureHistory.FailingDuration) is {} timeLeft && timeLeft <= delay)
                {
                   delay = timeLeft;
                   _isFinalHandlingAttempt = true;

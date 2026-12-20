@@ -317,7 +317,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
    /// <paramref name="address"/>: the registry lists it, so they overlap, as in a handover to a new process. The older of a<br/>
    /// best-effort endpoint's two instances stops, and the newer runs on, announcing its address again so that a registry that<br/>
    /// lists one address for an endpoint lists the newer one, where the older one then meets it. Both instances decide by the<br/>
-   /// same order (<see cref="EndpointInstance.StartedAfter"/>), so never both stop, nor both run on.</summary>
+   /// same order (<see cref="EndpointInstance.IsNewerThan"/>), so never both stop, nor both run on.</summary>
    ///<remarks>The order is that of when each instance started, by the clock of its own machine. When the two clocks differ by<br/>
    /// more than the time between the two starts, or one machine's clock was set back by more than that between them, the<br/>
    /// instance that actually started last is the one that stops. It says so, naming the other, and subscribers order the two<br/>
@@ -331,7 +331,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
       State.Assert(other != _instance, $"Endpoint '{_configuration.Name}' ({_configuration.Id}) connected to itself at {address.Uri}: the address it announced is not the address its transport server listens at.");
       State.Assert(!HasExactlyOnceDelivery,
                    $"The endpoint at {address.Uri} responded to discovery with this endpoint's own identity ({_configuration.Id}): another process is running under this endpoint's EndpointId, and an endpoint runs in exactly one process at a time.");
-      if(other.StartedAfter(_instance)) throw new EndpointSupersededByANewerInstanceException(_configuration, _instance, other, address);
+      if(other.IsNewerThan(_instance)) throw new EndpointSupersededByANewerInstanceException(_configuration, _instance, other, address);
 
       this.Log().Info($"Endpoint '{_configuration.Name}' ({_configuration.Id}) discovered an older instance of itself, {other.Id}, at {address.Uri}, and announces its own address again, so that the older instance meets this one and stops.");
       _ownAnnouncement!.ReannounceIfActive();

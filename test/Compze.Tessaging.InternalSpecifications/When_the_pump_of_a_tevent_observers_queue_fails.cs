@@ -91,6 +91,6 @@ public class When_the_pump_of_a_tevent_observers_queue_fails
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => _observer.Register(observe);
       ///<summary>The declaration's own tracker replaces the testing host's, which the environment gave the endpoint before it.</summary>
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.TrackTessagesInFlightWith(_tracker);
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.UseTessagesInFlightTracker(_tracker);
    }
 }

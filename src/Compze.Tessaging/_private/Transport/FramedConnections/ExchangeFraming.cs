@@ -246,7 +246,7 @@ static partial class ExchangeFraming
    {
       var endpoint = new EndpointId(Guid.Parse(ReadString(frame)));
       var instance = Guid.Parse(ReadString(frame));
-      if(!EndpointInstance.IsAnInstanceId(instance)) throw new InvalidDataException($"The publisher's instance id {instance} is not a version-7 GUID.");
+      if(!EndpointInstance.IsInstanceId(instance)) throw new InvalidDataException($"The publisher's instance id {instance} is not a version-7 GUID.");
       return new EndpointInstance(endpoint, instance);
    }
 
