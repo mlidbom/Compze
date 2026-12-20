@@ -73,3 +73,20 @@ bounds the wait for the subscription to expire. Each schema fixture identifies t
 | `Given_two_exactly_once_endpoints_restarted_on_their_domain_databases.ReplyToTheFirst` | `Given_two_exactly_once_endpoints_restarted_on_their_domain_databases.FirstEndpointReplyTommand` |
 | `Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap.TommandToTheSecond` | `Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap.SecondEndpointTommand` |
 | `Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap.ReplyToTheFirst` | `Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap.FirstEndpointReplyTommand` |
+
+## Code policies
+
+A **source member** is the member in which a call appears, even when the compiler emits it in
+a generated method. The checks find **direct reader execution**, **synchronous waits** at risk
+of missing cancellation, and calls replaced by `caf()`. The **blocked thread pool** policy
+checks the existing `WithEveryThreadPoolThreadHeld` namespace.
+
+| Previous type | Current type |
+|---|---|
+| `AwaitThroughCafPolicy.CodeThatCallsEachConfigureAwaitThatCafReplaces` | `AwaitThroughCafPolicy.ConfigureAwaitCallSamples` |
+| `ReadersExecuteOnlyInTheReadingOperationPolicy.ExecutionOfAReader` | `DirectReaderExecutionPolicy.ReaderExecution` |
+| `ReadersExecuteOnlyInTheReadingOperationPolicy.CodeThatExecutesEachKindOfReader` | `DirectReaderExecutionPolicy.ReaderExecutionSamples` |
+| `CodePolicies.ReadersExecuteOnlyInTheReadingOperationPolicy` | `CodePolicies.DirectReaderExecutionPolicy` |
+| `SynchronousWaitsThatMissCancellationsPolicy.CodeThatCallsEachWaitThatCanMissItsCancellation` | `SynchronousWaitCancellationPolicy.SynchronousWaitSamples` |
+| `CodePolicies.SynchronousWaitsThatMissCancellationsPolicy` | `CodePolicies.SynchronousWaitCancellationPolicy` |
+| `CodePolicies.EveryThreadPoolThreadHeldNamespacePolicy` | `CodePolicies.BlockedThreadPoolNamespacePolicy` |

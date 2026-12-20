@@ -11,7 +11,7 @@ static class DirectDependencies
    static readonly IReadOnlyDictionary<string, HashSet<string>> ByProjectOrPackage = ReadRestoreGraph();
 
    ///<summary>The names of the projects and packages that <paramref name="projectOrPackageName"/> references directly.</summary>
-   public static IReadOnlySet<string> Of(string projectOrPackageName)
+   public static IReadOnlySet<string> GetFor(string projectOrPackageName)
    {
       State.Assert(ByProjectOrPackage.ContainsKey(projectOrPackageName),
                    () => $"The code policy restore graph doesn't list {projectOrPackageName}: make the test project depend on it, directly or not, so that the policies can judge it.");

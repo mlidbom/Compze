@@ -7,7 +7,7 @@ using Npgsql;
 
 namespace Compze.Tests.CodePolicies;
 
-///<summary>Keeps every synchronous PostgreSQL command of Compze's libraries within reach of the check that refuses one of more than one<br/>
+///<summary>Ensures that synchronous PostgreSQL commands go through the check that rejects commands with more than one<br/>
 /// statement: Compze.Internals.Sql.PostgreSql's command, which overrides each synchronous way to run a command but<br/>
 /// <see cref="NpgsqlCommand.ExecuteReader(CommandBehavior)"/>, which Npgsql doesn't let it override. A library calls<br/>
 /// <see cref="System.Data.Common.DbCommand.ExecuteReader()"/> instead, which reaches the overridden<br/>
@@ -18,17 +18,17 @@ namespace Compze.Tests.CodePolicies;
 /// member it was written in.</remarks>
 public static class NpgsqlCommandExecuteReaderPolicy
 {
-   static readonly MethodInfo NpgsqlCommandsOwnExecuteReader = typeof(NpgsqlCommand).GetMethod(nameof(NpgsqlCommand.ExecuteReader), [typeof(CommandBehavior)])!;
+   static readonly MethodInfo NpgsqlExecuteReaderMethod = typeof(NpgsqlCommand).GetMethod(nameof(NpgsqlCommand.ExecuteReader), [typeof(CommandBehavior)])!;
 
-   const BindingFlags DeclaredByTheType = BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+   const BindingFlags AllDeclaredMembers = BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
    [XF] public static void No_library_calls_NpgsqlCommands_own_ExecuteReader()
    {
       CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
       AppDomain.CurrentDomain.AllCompzeLibraryTypes()
-               .SelectMany(type => type.GetMethods(DeclaredByTheType).Concat<MethodBase>(type.GetConstructors(DeclaredByTheType)))
-               .Where(method => method.MethodsItsBodyCalls().Contains(NpgsqlCommandsOwnExecuteReader))
-               .Select(method => $"{method.TypeAndMemberItWasWrittenIn()} calls NpgsqlCommand.ExecuteReader(CommandBehavior)")
+               .SelectMany(type => type.GetMethods(AllDeclaredMembers).Concat<MethodBase>(type.GetConstructors(AllDeclaredMembers)))
+               .Where(method => method.GetCalledMethods().Contains(NpgsqlExecuteReaderMethod))
+               .Select(method => $"{method.GetSourceMemberFullName()} calls NpgsqlCommand.ExecuteReader(CommandBehavior)")
                .Distinct()
                .Order(StringComparer.Ordinal)
                .Must().SequenceEqual([]);

@@ -5,7 +5,7 @@ Each specification here runs one synchronous operation of a surface while every 
 waits for one stalls whenever the pool is busy, as it is under load, and fails here at once: its timeout names the stack the
 call waited in. Two use the hold for another purpose: see [listeners kept from accepting](#listeners-kept-from-accepting).
 
-- **The list is complete by policy.** `EveryThreadPoolThreadHeldNamespacePolicy`, in Compze.Tests.CodePolicies, fails when
+- **The list is complete by policy.** `CodePolicies.BlockedThreadPoolNamespacePolicy`, in Compze.Tests.CodePolicies, fails when
   a test project holds the pool outside its `WithEveryThreadPoolThreadHeld` namespace, or when a specification here doesn't.
 - **One class per surface, one fact per operation.** A gap is a surface without a class, or an operation without a fact.
 - **A stall not yet fixed is skipped, naming its topic.**
