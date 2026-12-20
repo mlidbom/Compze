@@ -106,7 +106,7 @@ static class UnitOfWorkTeventPublisherRegistrar
    void QueueForTheObserversAtTheCommitOf(IUnitOfWorkResolver unitOfWork, IPublisherTevent<ITevent> wrappedTevent)
    {
       TessageInspector.AssertValidToExecuteLocally(wrappedTevent);
-      _observationDispatcher.QueueAtTheCommitOf(unitOfWork, wrappedTevent);
+      _observationDispatcher.EnqueueOnCommit(unitOfWork, wrappedTevent);
    }
 
    ///<summary>The remote delivery the tevent's declared contract selects — resolved and validated before participation dispatches,<br/>

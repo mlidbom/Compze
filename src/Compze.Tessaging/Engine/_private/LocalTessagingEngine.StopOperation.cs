@@ -119,7 +119,7 @@ sealed partial class LocalTessagingEngine
             {
                _engine._endpointLifecycle?.OnFinalJoinTimeout();
                var release = _engine._endpointLifecycle == null ? "" : " If disposal has been requested, the endpoint releases its resources on the thread pool once that work ends.";
-               timeout = new TimeoutException($"{_engine.StopTargetDescription} had not stopped {FinalJoinDuration} after forced stop: it is still {_timeline.CurrentPhase}.{release} {_timeline.Describe()}{_engine.ObservationDispatcher.DescribeTheObserversStillObserving()} Thread pool: {ThreadPool.DescribeState()}");
+               timeout = new TimeoutException($"{_engine.StopTargetDescription} had not stopped {FinalJoinDuration} after forced stop: it is still {_timeline.CurrentPhase}.{release} {_timeline.Describe()}{_engine.ObservationDispatcher.DescribeBusyObservers()} Thread pool: {ThreadPool.DescribeState()}");
                await FailAttemptAndMonitorRemainingWorkAsync(work, timeout).caf();
             }
          }

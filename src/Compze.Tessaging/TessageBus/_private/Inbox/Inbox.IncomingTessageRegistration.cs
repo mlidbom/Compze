@@ -96,7 +96,7 @@ partial class Inbox
       ///<summary>The tevent to queue for the endpoint's observers, if <paramref name="tessage"/> is an exactly-once tevent any observe:<br/>
       /// read in the transaction that saves it, so that a body that can't be read rolls the registration back.</summary>
       IPublisherTevent<ITevent>? CreateObserverTevent(TransportTessage.InComing tessage) =>
-         tessage.TessageTypeEnum == TransportTessageType.ExactlyOnceTevent && _observationDispatcher.AnyTeventObserversFor(tessage.TessageTypeId.Type)
+         tessage.TessageTypeEnum == TransportTessageType.ExactlyOnceTevent && _observationDispatcher.HasMatchingObservers(tessage.TessageTypeId.Type)
             ? PublisherTevent.Wrapped((ITevent)tessage.DeserializeTessageAndCacheForNextCall())
             : null;
 

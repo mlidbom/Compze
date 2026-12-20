@@ -90,7 +90,7 @@ What `Publish` does, in the caller's unit of work, whose transaction is T. The o
 1. Assert that there is a T and that the engine hasn't stopped.
 2. Choose the remote delivery the tevent's type demands, and validate it (`RemoteDeliveryFor`): in memory, and synchronous
    already.
-3. Queue the tevent for the observers at T's commit (`TeventObservationDispatcher.QueueAtTheCommitOf`): synchronous
+3. Queue the tevent for the observers at T's commit (`TeventObservationDispatcher.EnqueueOnCommit`): synchronous
    already.
 4. Look up the participation handlers matching the tevent's wrapper type, and **assert that every one is synchronous**:
    the new step, in `TessageHandlerExecutor.ExecuteTeventHandlers`, before it runs the first. A refused publish throws in T,

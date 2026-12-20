@@ -32,3 +32,14 @@ for dynamic observers. An observation contains matching tevents in publication o
 The **stop target** identifies the endpoint or engine. **Pending units of work** exclude the **stop caller's unit of work**.
 A **grace period** precedes a forced stop. The **final join** bounds the caller's wait after a forced stop.
 A **handover timeout** applies after the stop phases. **Unreported stop failures** are reported at disposal.
+
+## Tevent observation
+
+| Before | After | Meaning |
+|---|---|---|
+| `TeventObservationDispatcher.ObservationsOfAUnitOfWork` | `TeventObservationDispatcher.UnitOfWorkBatch` | One unit of work's publications for observers. |
+| `ObserverDispatchQueue.PlaceOfAUnitOfWork` | `ObserverDispatchQueue.UnitOfWorkPosition` | The pending position committed or withdrawn with the transaction. |
+| `ObserverDispatchQueue.NonThreadSafeState` | `ObserverDispatchQueue.DispatchQueueState` | Pending observations, pump status and final call callbacks. |
+
+A **pending commit** has entered preparation. Its batch receives one **queue position** per matching observer,
+including dynamic observers added during commit. The **queue drain timeout** applies independently to each queue.

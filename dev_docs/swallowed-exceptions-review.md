@@ -463,7 +463,7 @@ So Magnus can see these were checked. Each either surfaces the failure or is fil
     mirroring what a remote caller gets.
   - `ProblemDetails.FromResponseAsync`, which wraps and rethrows.
 - **Boundaries for application code, one unit of a batch:**
-  - `TeventObservationDispatcher.ObserverDispatchQueue.DispatchToTheObserverAsync` and the `DroppingDispatchQueue` pump.
+  - `TeventObservationDispatcher.ObserverDispatchQueue.DispatchToObserverAsync` and the `DroppingDispatchQueue` pump.
     Right in shape; where they report is T8.
   - `Inbox`'s `RunTransactionalHandlingAttemptAsync`: handler failures are retried by the retry policy, then marked failed and told through
     administration tevents. It also counts a failure of Compze's own claim or mark SQL as the tessage failing, which
