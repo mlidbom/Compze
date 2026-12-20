@@ -6,7 +6,7 @@
        project files see them. -->
   <PropertyGroup>
     <!-- mlidbom/Compze.DbPool: one version for all its packages. -->
-    <CompzeDbPoolVersion>0.37.0-alpha</CompzeDbPoolVersion>
+    <CompzeDbPoolVersion>0.40.0-alpha</CompzeDbPoolVersion>
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
     <CompzeXUnitVersion>0.17.0-beta</CompzeXUnitVersion>
     <CompzeMustVersion>0.20.0</CompzeMustVersion>
@@ -30,7 +30,7 @@
     <!-- mlidbom/Compze.Infrastructure releases the SQL plumbing, domain database declarations and testing packages together.
          Logging and its Serilog backend have their own version, and so does Compze's serializer, which Compze released last
          at 0.77.0-alpha. So does Compze.SerializedData, what an application declares about its serialized data. -->
-    <CompzeInternalsSqlVersion>0.80.0-alpha</CompzeInternalsSqlVersion>
+    <CompzeInternalsSqlVersion>0.80.1-alpha</CompzeInternalsSqlVersion>
     <CompzeInternalsLoggingVersion>0.75.0-alpha</CompzeInternalsLoggingVersion>
     <CompzeInternalsSerializationVersion>0.79.0-alpha</CompzeInternalsSerializationVersion>
     <CompzeSerializedDataVersion>0.1.0-alpha</CompzeSerializedDataVersion>

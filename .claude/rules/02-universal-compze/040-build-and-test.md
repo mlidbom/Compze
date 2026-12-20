@@ -72,9 +72,9 @@ stopwatch: `dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --fi
   `-NoBuild` or `--no-build` silently uses the combinations of the last build.
 - Format: `PersistenceLayer:DIContainer:Transport` (one combination per line, `#` to comment out)
 - Default active combinations: `MySql:Microsoft` with each transport: `NamedPipes` and `Tcp`, the fastest of the server
-  layers in a run of the suite on each, 2026-12-05. CI tests every pair of pluggable components, on
-  Linux and on Windows, where it runs PgSql and MsSql, on the PostgreSQL and the SQL Server LocalDB that GitHub's
-  Windows image has: `.github/scripts/lib/CiTestJobs.ps1` says how.
+  layers in a run of the suite on each, 2026-12-05. CI tests every pair of pluggable components on each operating
+  system. Linux starts the Ubuntu runner's PostgreSQL and MySQL and runs SQL Server in a service container.
+  Windows starts the runner's PostgreSQL and SQL Server LocalDB. `.github/scripts/lib/CiTestJobs.ps1` says how.
 - What the DbPool service lends right now, and to which process: `compze-dbpool-service status`, or
   `compze-dbpool-service status --service threadripper:7531` for threadripper's.
 
