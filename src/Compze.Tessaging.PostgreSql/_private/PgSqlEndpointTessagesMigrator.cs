@@ -29,14 +29,16 @@ sealed class PgSqlEndpointTessagesMigrator : ISerializedDataStoreMigrator
 
    public async Task VerifyStoredTypesAreMappedAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
    {
+      var tables = new List<EndpointTessagesMigration.StoredTessagesOfATable>();
       foreach(var endpoint in await _endpoints.EndpointsAsync().caf())
          await migration.ExecuteBatchAsync(async session =>
          {
-            var tables = endpoint.Tables;
+            var endpointsTables = endpoint.Tables;
             //An inbox deletes the row of a tessage once it has handled it: every tessage it stores is undelivered.
-            _endpoints.AssertTheTypesOfTheTessagesAreMapped(endpoint, "inbox", await StoredTypesAsync(session, tables.InboxTessages, undelivered: "1 = 1", cancellationToken).caf());
-            _endpoints.AssertTheTypesOfTheTessagesAreMapped(endpoint, "outbox", await StoredTypesAsync(session, tables.OutboxTessages, undelivered: $"EXISTS (SELECT 1 FROM {tables.OutboxTessageDispatching} d WHERE d.{Dispatching.TessageId} = t.{Outbox.TessageId} AND d.{Dispatching.IsReceived} = false)", cancellationToken).caf());
+            tables.Add(new(endpoint, "inbox", await StoredTypesAsync(session, endpointsTables.InboxTessages, undelivered: "1 = 1", cancellationToken).caf()));
+            tables.Add(new(endpoint, "outbox", await StoredTypesAsync(session, endpointsTables.OutboxTessages, undelivered: $"EXISTS (SELECT 1 FROM {endpointsTables.OutboxTessageDispatching} d WHERE d.{Dispatching.TessageId} = t.{Outbox.TessageId} AND d.{Dispatching.IsReceived} = false)", cancellationToken).caf()));
          }, cancellationToken).caf();
+      _endpoints.AssertTheTypesOfTheTessagesAreMapped(tables);
    }
 
    public async Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)

@@ -87,17 +87,17 @@ sealed class EndpointTessagesMigration
       }
    }
 
-   ///<summary>Fails if the type map has no type of one of <paramref name="storedTypes"/>, the types of the tessages stored in the<br/>
-   /// <paramref name="table"/> of <paramref name="endpoint"/>, with a message that names each, and says of one whose tessages are all<br/>
-   /// delivered that they can be deleted instead.</summary>
-   internal void AssertTheTypesOfTheTessagesAreMapped(EndpointInTheDatabase endpoint, string table, IReadOnlyCollection<StoredTessageType> storedTypes)
+   ///<summary>Fails if the type map has no type of one of the tessages that the inboxes and outboxes of <paramref name="tables"/> store, with<br/>
+   /// a message that names each such type, by its table, and says of one whose tessages there are all delivered that they can be deleted<br/>
+   /// instead.</summary>
+   internal void AssertTheTypesOfTheTessagesAreMapped(IReadOnlyList<StoredTessagesOfATable> tables)
    {
-      var unmapped = storedTypes.Where(it => _typeIdOfAnInternedId(it.InternedId) is null).ToList();
+      var unmapped = tables.SelectMany(table => table.Types.Where(it => _typeIdOfAnInternedId(it.InternedId) is null).Select(type => (table, type))).ToList();
       if(unmapped.Count > 0)
          throw new InvalidOperationException(
-            $"The {table} of the endpoint {endpoint.Name} stores tessages of types that the type map doesn't map, so the migration of the domain database's serialized data rewrote nothing:{Environment.NewLine}"
-          + string.Join(Environment.NewLine, unmapped.Select(it => $"{it.LastKnownName ?? $"the type interned as {it.InternedId}"}"
-                                                                 + (it.AllDelivered ? ": every tessage of it is delivered, so they may be deleted instead." : "")))
+            $"Tessages of types that the type map doesn't map are stored, so the migration of the domain database's serialized data rewrote nothing:{Environment.NewLine}"
+          + string.Join(Environment.NewLine, unmapped.Select(it => $"The {it.table.Description}: {it.type.LastKnownName ?? $"the type interned as {it.type.InternedId}"}"
+                                                                 + (it.type.AllDelivered ? ", every tessage of which there is delivered, so that they may be deleted instead." : ".")))
           + $"{Environment.NewLine}Map the types in the container that runs the migration, as the application's containers map them.");
    }
 
@@ -121,6 +121,21 @@ sealed class EndpointTessagesMigration
 
       internal string Name { get; }
       internal EndpointTableSet Tables { get; }
+   }
+
+   ///<summary>The types of the tessages that a table of an endpoint stores, its inbox's or its outbox's.</summary>
+   internal sealed class StoredTessagesOfATable
+   {
+      internal StoredTessagesOfATable(EndpointInTheDatabase endpoint, string table, IReadOnlyCollection<StoredTessageType> types)
+      {
+         Description = $"{table} of the endpoint {endpoint.Name}";
+         Types = types;
+      }
+
+      ///<summary>Such as <c>inbox of the endpoint Orders</c>.</summary>
+      internal string Description { get; }
+
+      internal IReadOnlyCollection<StoredTessageType> Types { get; }
    }
 
    ///<summary>A type of the tessages an inbox or an outbox stores: its interned type id, the name the interner last knew it by, and whether<br/>

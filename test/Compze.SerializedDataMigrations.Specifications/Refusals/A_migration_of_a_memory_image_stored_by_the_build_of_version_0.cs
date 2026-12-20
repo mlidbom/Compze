@@ -46,7 +46,7 @@ public abstract class A_migration_of_a_memory_image_stored_by_the_build_of_versi
       private protected override async Task MigrateWhileItsStoredAsync(IDependencyInjectionContainer memoryImage)
       {
          await EndAsync(memoryImage);
-         await TheMigrationProgramsMigrator(TheBuilds.TypeMapOf(TheBuilds.Version1, mappingTheReceiptBook: false)).MigrateAsync();
+         await TheMigrationProgramsMigrator(TheBuilds.TypeMapOf(TheBuilds.Version1, leftUnmapped: typeof(ReceiptBook))).MigrateAsync();
       }
 
       [PCT] public void the_refusal_says_the_type_map_doesnt_map_the_class_of_a_row() => Refusal!.Message.Must().Contain("type map doesn't map");
