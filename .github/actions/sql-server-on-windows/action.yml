@@ -4,8 +4,8 @@ description: >-
   to own, and gives it a password login for the service's master connection string, which
   COMPZE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING then names for start-dbpool-service.sh. The job's Windows account owns
   the instance, and so is a sysadmin of it: the tests log in as that account, since the service lends a process on its own
-  Windows machine a Windows login. GitHub's service containers, in which the Linux jobs run their database servers, can't run on
-  a Windows runner. DbPool's CI starts its LocalDB the same way (mlidbom/Compze.DbPool, .github/actions/sql-server-on-windows).
+  Windows machine a Windows login. The SQL Server service container used on Linux cannot run on a Windows runner.
+  DbPool's CI starts its LocalDB the same way (mlidbom/Compze.DbPool, .github/actions/sql-server-on-windows).
   It starts the instance with SqlLocalDB.exe before anything connects to it, since a connection that has to start the instance
   itself waits for the start within its own connection timeout. On 2026-12-11 (CI run 48781205408, job "Windows Test
   (MsSql:Microsoft:Tcp)") the first connection timed out that way, "[Pre-Login] initialization=23628" milliseconds, a moment

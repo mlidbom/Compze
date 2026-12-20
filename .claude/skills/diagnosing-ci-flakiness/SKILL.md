@@ -53,10 +53,10 @@ rather than theorise further:
 - **The flake-hunt workflow** (`.github/workflows/flake-hunt.yml`): push a branch named `flake-hunt/<what>` with the
   workflow's combination and test project set, and `HUNTED_TEST_FILTER` to run only the hunted tests of a big project,
   with `LOAD_WHILE_HUNTING` when they flake only under the rest of the project's load: the workflow's header says how.
-  One push runs them 20 times on each of 8 runners, each run from a fresh runner's state, with a DbPool service when
-  it hunts on a SQL server. `ci.yml` skips such branches. `os` in its matrix picks Linux or Windows; on Windows it
-  runs PgSql or MsSql, on the PostgreSQL or the SQL Server LocalDB that GitHub's Windows image has installed. It lists each run's slowest tests, as CI
-  lists a job's.
+  By default one push runs them 20 times on each of 8 runners. `ci.yml` skips such branches. As in CI, Linux starts
+  the runner's PostgreSQL or MySQL or runs SQL Server in a service container. Windows starts the runner's PostgreSQL
+  or SQL Server LocalDB. Unless `LOAD_WHILE_HUNTING` is on, a hunt with a database starts DbPool afresh for each run.
+  On PostgreSQL it also drops the pool databases and restarts PostgreSQL first. The hunt lists each run's slowest tests.
 - **One hunt at a time, across all aigents, on at most 8 runners at once.** A CI run takes nearly every runner the
   account has, and several hunts at once are a logjam that keeps anything else from running (Magnus, 2026-12-05, topic
   2584f97bd5a84eb18a9f133d6dcb08b9). Look at `gh run list --workflow flake-hunt.yml` before pushing one: a hunt that
@@ -80,8 +80,9 @@ rather than theorise further:
   in blocking waits, work items queued and the CPU idle is starvation; the parked frames name the culprits.
   `dumpasync` sees only code compiled with the compiler's state machines, and Compze is compiled with runtime async
   since .NET 11 (dotnet-dump 10.0.750501, 2026-11-14): a flake hunt that needs it sets `RUNTIME_ASYNC` to `false`.
-- **PostgreSQL logs lock waits and statements over a second** in CI; its container log is printed when the job
-  ends. A timeout with nothing logged there was not waiting in the database.
+- **PostgreSQL logs lock waits and statements over a second** on Linux. Read the **PostgreSQL server log** step
+  after Build and Test or Hunt, even when it failed. A lock wait identifies the lock holder and a slow statement
+  shows its SQL and duration.
 - **Compze's own log names a slow database call, a slow lend, and what each tessage in flight waited for:** search a
   failed test's output for these first.
   - "A SQL statement took", "A SQL query took … until its result began to arrive" and "Opening a connection took" are
