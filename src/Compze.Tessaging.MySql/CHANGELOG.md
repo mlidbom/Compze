@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.83.0-alpha
+
+- Deletes what an exactly-once endpoint's inbox has handled and its outbox has delivered: see Compze.Tessaging's changelog.
+
 ## 0.82.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

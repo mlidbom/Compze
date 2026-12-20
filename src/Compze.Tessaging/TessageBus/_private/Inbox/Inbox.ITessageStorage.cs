@@ -27,7 +27,9 @@ partial class Inbox
       /// see <see cref="ITessagingSqlLayer.IInboxSqlLayer.GetUnHandledTessagesAsync"/>.</summary>
       Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync(CancellationToken cancellationToken);
 
-      Task MarkAsSucceededAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken);
+      ///<summary>Deletes the tessage's row in the unit of work that handles it, which it has claimed — see<br/>
+      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.ForgetHandledAsync"/>.</summary>
+      Task ForgetHandledAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken);
 
       ///<summary>Records a failed try of the tessage's handling, with how long its handling has now been failing — see<br/>
       /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.RecordFailedTryAsync"/>. False if handling already committed.</summary>

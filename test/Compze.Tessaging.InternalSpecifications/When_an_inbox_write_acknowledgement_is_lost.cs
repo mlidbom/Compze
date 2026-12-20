@@ -184,7 +184,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
       public Task<InboxBatch.Admission> SaveIncomingTessagesAsync(IReadOnlyList<TransportTessage.InComing> tessages) => _inner.SaveIncomingTessagesAsync(tessages);
       public void SaveTessageSentToItself(TransportTessage.InComing tessage) => _inner.SaveTessageSentToItself(tessage);
       public Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage) => _inner.SaveTessageSentToItselfAsync(tessage);
-      public Task MarkAsSucceededAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.MarkAsSucceededAsync(tessage, cancellationToken);
+      public Task ForgetHandledAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.ForgetHandledAsync(tessage, cancellationToken);
       public Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync(CancellationToken cancellationToken) => _inner.GetUnHandledTessagesAsync(cancellationToken);
       public Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken) => _inner.GetFailedTessagesAsync(query, cancellationToken);
       public Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId id, CancellationToken cancellationToken) => _inner.TryMarkForRetryAsync(id, cancellationToken);

@@ -70,12 +70,13 @@ partial class Outbox
          foreach(var save in TheSavesToWrite()) save.Write(_outbox._storage);
       }
 
-      ///<summary>The saves to write now, all or none: none when they were written before. From now on, nothing can be published or sent.</summary>
+      ///<summary>The saves to write now, all or none: none when they were written before. A tessage bound to no receiver, such as a<br/>
+      /// tevent no peer subscribes to, has nothing to deliver, so it has no rows to write. From now on, nothing can be published or sent.</summary>
       IReadOnlyList<Save> TheSavesToWrite() => _outbox._uncommittedUnitsOfWork.Locked(_ =>
       {
          if(_hasWrittenThem) return (IReadOnlyList<Save>)[];
          _hasWrittenThem = true;
-         return _saves.ToList();
+         return _saves.Where(it => it.HasReceivers).ToList();
       });
 
       protected override void OnCommit() {}

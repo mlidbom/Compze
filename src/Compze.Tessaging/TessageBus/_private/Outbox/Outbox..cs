@@ -31,14 +31,16 @@ partial class Outbox : IOutbox
    internal static void RegisterWith(IComponentRegistrar registrar)
    {
       registrar.Register(Singleton.For<IOutbox>()
-                                  .CreatedBy((ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability, Numbering numbering)
-                                                => new Outbox(tessageStorage, peerRegistry, handlerAvailability, numbering)));
+                                  .CreatedBy((ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability, Numbering numbering, Forgetting forgetting)
+                                                => new Outbox(tessageStorage, peerRegistry, handlerAvailability, numbering, forgetting)));
       //The outbox's numbering, which each committed unit of work wakes, and which hands each delivery stream the tessages it numbers for the stream's receiver.
       registrar.Register(Singleton.For<Numbering>().CreatedBy((ITessageStorage tessageStorage, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner) => new Numbering(tessageStorage, tessagesInFlightTracker, taskRunner)));
+      //The outbox's forgetting, which each delivery stream has forget what its receiver has received.
+      registrar.Register(Singleton.For<Forgetting>().CreatedBy((ITessageStorage tessageStorage, ITaskRunner taskRunner, TimeProvider clock) => new Forgetting(tessageStorage, taskRunner, clock)));
       //Wiring the outbox is what wires the endpoint's exactly-once tevent delivery: the outbox joins the delivery-leg set the IUnitOfWorkTeventPublisher routes through...
       registrar.Register(Singleton.ForSet<IExactlyOnceTeventDeliveryLeg>().CreatedBy((IOutbox outbox) => outbox));
       //...and what grants the router's connections their exactly-once delivery streams, backed by the outbox's storage: on an endpoint without the outbox this set is empty and connections carry no such stream (see TessagingConnection).
-      registrar.Register(Singleton.ForSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory>().CreatedBy((ITessageStorage tessageStorage, Numbering numbering) => new TessagingConnection.ExactlyOnceDeliveryStream.Factory(tessageStorage, numbering)));
+      registrar.Register(Singleton.ForSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory>().CreatedBy((ITessageStorage tessageStorage, Numbering numbering, Forgetting forgetting) => new TessagingConnection.ExactlyOnceDeliveryStream.Factory(tessageStorage, numbering, forgetting)));
       //...and the outbox's side of the peer lifecycle: the peer registry notifies the observer set on every recorded advertisement, and this member keeps the undelivered rows consistent with what each peer's advertisement declares. An endpoint without the outbox contributes nothing.
       registrar.Register(Singleton.ForSet<IPeerLifecycleObserver>().CreatedBy((ITessageStorage tessageStorage, TeventTypeClosures teventTypeClosures) => new PeerLifecycleObserver(tessageStorage, teventTypeClosures)));
       registrar.Register(TessageStorage.RegisterWith);
@@ -48,13 +50,15 @@ partial class Outbox : IOutbox
    readonly IPeerRegistry _peerRegistry;
    readonly IHandlerAvailability _handlerAvailability;
    readonly Numbering _numbering;
+   readonly Forgetting _forgetting;
 
    ///<summary>What each unit of work that has yet to complete publishes or sends through the outbox, by its transaction's local identifier.</summary>
    readonly IThreadShared<Dictionary<string, SavesOfAUnitOfWork>> _uncommittedUnitsOfWork = IThreadShared.New(new Dictionary<string, SavesOfAUnitOfWork>());
 
-   Outbox(ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability, Numbering numbering)
+   Outbox(ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability, Numbering numbering, Forgetting forgetting)
    {
       _numbering = numbering;
+      _forgetting = forgetting;
       _storage = tessageStorage;
       _peerRegistry = peerRegistry;
       _handlerAvailability = handlerAvailability;
@@ -130,6 +134,7 @@ partial class Outbox : IOutbox
 
       await _storage.StartAsync().caf();
       _numbering.Start();
+      _forgetting.Start();
 
       _running = true;
       this.Log().Info("Started");
@@ -143,6 +148,7 @@ partial class Outbox : IOutbox
       //lock. So every row is written before the endpoint's next process loads its backlog.
       _running = false;
       await _numbering.StopAsync().caf();
+      await _forgetting.StopAsync().caf();
       this.Log().Info("Stopped");
    }
 }

@@ -1,0 +1,48 @@
+Runs the test projects the filter can match: Compze.Tests.Performance.Internals
+Passed!  - Failed:     0, Passed:    21, Skipped:     0, Total:    21, Duration: 2 m 20 s - Compze.Tests.Performance.Internals.dll (net11.0)
+
+=== The output of the tests that passed ===
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.A_backlog_published_in_one_unit_of_work_goes_through_to_a_remote_handler_that_gives_up_its_handling_order_after_its_commit_at_480_a_second_on_MySql_600_on_PgSql_and_340_on_MsSql(MsSql:Microsoft:NamedPipes)
+    Exactly-once tevents of a backlog handled a second: 3099, 10000 in 3227 ms, the limit 340 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.A_backlog_published_in_one_unit_of_work_goes_through_to_a_remote_handler_that_gives_up_its_handling_order_after_its_commit_at_480_a_second_on_MySql_600_on_PgSql_and_340_on_MsSql(MySql:Microsoft:NamedPipes)
+    Exactly-once tevents of a backlog handled a second: 1369, 10000 in 7303 ms, the limit 480 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.A_backlog_published_in_one_unit_of_work_goes_through_to_a_remote_handler_that_gives_up_its_handling_order_after_its_commit_at_480_a_second_on_MySql_600_on_PgSql_and_340_on_MsSql(PgSql:Microsoft:NamedPipes)
+    Exactly-once tevents of a backlog handled a second: 3998, 10000 in 2502 ms, the limit 600 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.FourPairsAtOnce_each_publish_exactly_once_tevents_one_after_another_through_to_their_remote_handler_at_150_a_second_on_MySql_1_400_on_PgSql_and_1_300_on_MsSql_in_all(MsSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 1107, 13000 in 11743 ms, the limit 1300 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.FourPairsAtOnce_each_publish_exactly_once_tevents_one_after_another_through_to_their_remote_handler_at_150_a_second_on_MySql_1_400_on_PgSql_and_1_300_on_MsSql_in_all(MySql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 393, 1500 in 3821 ms, the limit 150 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.FourPairsAtOnce_each_publish_exactly_once_tevents_one_after_another_through_to_their_remote_handler_at_150_a_second_on_MySql_1_400_on_PgSql_and_1_300_on_MsSql_in_all(PgSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 1376, 14000 in 10172 ms, the limit 1400 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.OneAfterAnother_publishes_exactly_once_tevents_through_to_the_remote_handler_at_60_a_second_on_MySql_and_360_on_PgSql_and_MsSql(MsSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 386, 3600 in 9328 ms, the limit 360 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.OneAfterAnother_publishes_exactly_once_tevents_through_to_the_remote_handler_at_60_a_second_on_MySql_and_360_on_PgSql_and_MsSql(MySql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 139, 600 in 4322 ms, the limit 60 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.OneAfterAnother_publishes_exactly_once_tevents_through_to_the_remote_handler_at_60_a_second_on_MySql_and_360_on_PgSql_and_MsSql(PgSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 640, 3600 in 5627 ms, the limit 360 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.OneAfterAnother_sends_exactly_once_tommands_through_to_the_remote_handler_at_60_a_second_on_MySql_480_on_PgSql_and_350_on_MsSql(MsSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 511, 3500 in 6844 ms, the limit 350 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.OneAfterAnother_sends_exactly_once_tommands_through_to_the_remote_handler_at_60_a_second_on_MySql_480_on_PgSql_and_350_on_MsSql(MySql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 144, 600 in 4161 ms, the limit 60 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.OneAfterAnother_sends_exactly_once_tommands_through_to_the_remote_handler_at_60_a_second_on_MySql_480_on_PgSql_and_350_on_MsSql(PgSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 661, 4800 in 7265 ms, the limit 480 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_of_100_keys_through_to_a_remote_handler_that_takes_20_ms_in_order_per_key_at_260_a_second_on_MySql_540_on_PgSql_and_590_on_MsSql(MsSql:Microsoft:NamedPipes)
+    Exactly-once tevents handled a second in order per key: 628, 5900 in 9399 ms, the limit 590 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_of_100_keys_through_to_a_remote_handler_that_takes_20_ms_in_order_per_key_at_260_a_second_on_MySql_540_on_PgSql_and_590_on_MsSql(MySql:Microsoft:NamedPipes)
+    Exactly-once tevents handled a second in order per key: 553, 2600 in 4699 ms, the limit 260 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_of_100_keys_through_to_a_remote_handler_that_takes_20_ms_in_order_per_key_at_260_a_second_on_MySql_540_on_PgSql_and_590_on_MsSql(PgSql:Microsoft:NamedPipes)
+    Exactly-once tevents handled a second in order per key: 632, 5400 in 8548 ms, the limit 540 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_through_to_a_remote_handler_that_gives_up_its_handling_order_at_50_a_second_on_MySql_400_on_PgSql_and_340_on_MsSql(MsSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 2234, 3400 in 1522 ms, the limit 340 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_through_to_a_remote_handler_that_gives_up_its_handling_order_at_50_a_second_on_MySql_400_on_PgSql_and_340_on_MsSql(MySql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 754, 500 in 663 ms, the limit 50 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_through_to_a_remote_handler_that_gives_up_its_handling_order_at_50_a_second_on_MySql_400_on_PgSql_and_340_on_MsSql(PgSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 2343, 4000 in 1707 ms, the limit 400 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_through_to_the_remote_handler_at_50_a_second_on_MySql_400_on_PgSql_and_320_on_MsSql(MsSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 575, 3200 in 5567 ms, the limit 320 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_through_to_the_remote_handler_at_50_a_second_on_MySql_400_on_PgSql_and_320_on_MsSql(MySql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 201, 500 in 2489 ms, the limit 50 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_through_to_the_remote_handler_at_50_a_second_on_MySql_400_on_PgSql_and_320_on_MsSql(PgSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 837, 4000 in 4777 ms, the limit 400 a second
+Failed: 0, Passed: 21, Skipped: 0, Total: 21, Elapsed: 146.1 seconds
+
