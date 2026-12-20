@@ -4,7 +4,7 @@
 
 **Increment 1 is built:** an endpoint's own failed tessages, listed and retried in its own process, and the administration
 tevents for a failed handling attempt and a tessage marked failed, observed in its own process. The published page
-[administration](../_docs/administration.md) describes it, and [the tevent delivery model](../tevent-delivery-model.md)
+[administration](../../_docs/administration.md) describes it, and [the tevent delivery model](../tevent-delivery-model.md)
 walks through a retry. Increments 2 to 8, below, are designed, and are built when a consumer needs them.
 
 **Decided by Magnus, 2026-11-28:**
