@@ -104,7 +104,6 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
              .AddParameter(TessageTable.TypeId, internedTypeId)
              .AddParameter(TessageTable.SenderEndpointId, senderEndpointId.Value)
              .AddParameter(TessageTable.DeliveryStreamSequenceNumber, sequenceNumber)
-              //performance: Like with the tevent store, keep all framework properties out of the JSON and put it into separate columns instead. For tevents. Reuse a pre-serialized instance from the persisting to the tevent store.
              .AddMediumTextParameter(TessageTable.Body, serializedTessage);
 
    long GetLastAdmittedSequenceNumber(EndpointId senderEndpointId) =>
