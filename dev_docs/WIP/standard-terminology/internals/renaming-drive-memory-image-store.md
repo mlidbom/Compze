@@ -22,3 +22,18 @@ The store persists taggregates. Its storage is in files or in the domain databas
 - An **active write** holds the lock until completion. A **single-phase commit** decides the transaction.
 - A **file stamp** combines length and last write time. The **load cache stamp** encodes them as bytes.
   `StoredFiles.HasMatchingPathAndStamp` checks both the path and the stamp against the previous load or write.
+
+## Tables
+
+| Concept | Previous type | Current type |
+|---|---|---|
+| Load cache for rows of each taggregate class | `Tables.LoadCacheOfTheRows` | `Tables.RowLoadCache` |
+| Prepared write in the unit of work's transaction | `TaggregateTableStorage.WrittenInTheTransaction` | `TaggregateTableStorage.TransactionalRowWrite` |
+| Migration of each row's snapshot | `TaggregateTablesMigration.RowRewriting` | `TaggregateTablesMigration.RowRewriter` |
+
+- A **tables lock** protects one **storage location**. A **lock timeout** reports the **database description** and **lock holder**.
+  The **ownership generation** identifies the current owner. An **ownership check** rejects stale writes.
+- A load uses a **load connection pool** and a **new transaction**. Each SQL layer **processes rows** as it reads them.
+  The row load cache uses the taggregate id as the key and the snapshot hash as the stamp.
+- SQL commands **prepare an upsert**, **prepare a delete** or **prepare the next batch** for migration.
+  These terms describe command construction. The database receives the same SQL.

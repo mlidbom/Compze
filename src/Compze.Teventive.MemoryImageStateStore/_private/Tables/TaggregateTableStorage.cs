@@ -19,47 +19,47 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Tables;
 ///<remarks>One memory image at a time uses a database's tables: the first load takes the domain database's process lock<br/>
 /// <see cref="IMemoryImageStateStoreSqlLayer.TableSchemaStrings.TablesLock"/>, and the storage holds it until disposed, with a<br/>
 /// <see cref="StorageLock"/>. Should the database session holding it die, another memory image may take the tables. Its first load waits<br/>
-/// for this one's admitted writes. From handover onward this one's generation is stale and the database refuses its writes, even before<br/>
+/// for this one's admitted writes. From handover onward this one's generation is stale and the database rejects its writes, even before<br/>
 /// its keepalive reports the session lost.</remarks>
 sealed class TaggregateTableStorage : ITaggregateStorageWritingInTheTransaction
 {
-   ///<summary>Where the store is kept, as the store's messages name it.</summary>
-   internal const string WhereItIsKept = "the domain database's tables";
+   ///<summary>The storage location in the store's messages.</summary>
+   internal const string StorageLocation = "the domain database's tables";
 
-   ///<summary>Where the store is kept, as its refusals name it: in the tables of <paramref name="theDatabase"/>, as<br/>
-   /// <see cref="IMemoryImageStateStoreSqlLayer.TheDatabase"/> names it, such as <c>the tables of the domain database Orders on server DBSERVER1</c>.</summary>
-   internal static string WhereItIsKeptIn(string theDatabase) => $"the tables of the domain database {theDatabase}";
+   ///<summary>The storage location in a lock timeout message, in the tables of <paramref name="databaseDescription"/>, as<br/>
+   /// <see cref="IMemoryImageStateStoreSqlLayer.GetDatabaseDescription"/> names it, such as <c>the tables of the domain database Orders on server DBSERVER1</c>.</summary>
+   internal static string GetStorageLocation(string databaseDescription) => $"the tables of the domain database {databaseDescription}";
 
    readonly IMemoryImageStateStoreSqlLayer _sqlLayer;
    readonly SnapshotJson _snapshotJson;
    readonly TaggregateClassTypeIds _classTypeIds;
-   readonly WaitTimeout _waitForTheTables;
+   readonly WaitTimeout _tablesLockTimeout;
    readonly LoadingThreads _loadingThreads;
-   readonly LoadCacheOfTheRows? _loadCache;
-   readonly StorageLock _theTablesLock;
+   readonly RowLoadCache? _loadCache;
+   readonly StorageLock _tablesLock;
 
    long _ownershipGeneration;
 
    //Set on the lock's keepalive task when the session holding it dies.
-   volatile Exception? _theTablesLockWasLostBecause;
+   volatile Exception? _tablesLockLossCause;
 
-   ///<summary>The storage in the tables <paramref name="sqlLayer"/> reads and writes, whose first load waits at most <paramref name="waitForTheTables"/><br/>
+   ///<summary>The storage in the tables <paramref name="sqlLayer"/> reads and writes, whose first load waits at most <paramref name="tablesLockTimeout"/><br/>
    /// for another memory image to release them. Each load deserializes and restores on <paramref name="loadingThreads"/>, taking what it can<br/>
    /// from <paramref name="loadCache"/>, if there is one.</summary>
-   internal TaggregateTableStorage(IMemoryImageStateStoreSqlLayer sqlLayer, SnapshotJson snapshotJson, TaggregateClassTypeIds classTypeIds, WaitTimeout waitForTheTables, LoadingThreads loadingThreads, LoadCacheOfTheRows? loadCache)
+   internal TaggregateTableStorage(IMemoryImageStateStoreSqlLayer sqlLayer, SnapshotJson snapshotJson, TaggregateClassTypeIds classTypeIds, WaitTimeout tablesLockTimeout, LoadingThreads loadingThreads, RowLoadCache? loadCache)
    {
       _sqlLayer = sqlLayer;
       _snapshotJson = snapshotJson;
       _classTypeIds = classTypeIds;
-      _waitForTheTables = waitForTheTables;
+      _tablesLockTimeout = tablesLockTimeout;
       _loadingThreads = loadingThreads;
       _loadCache = loadCache;
-      _theTablesLock = new StorageLock(WhereItIsKept, take: TakeTheTablesLock);
+      _tablesLock = new StorageLock(StorageLocation, take: TakeTablesLock);
    }
 
    ///<summary>Takes the tables' lock, at the first load, then loads every row of the declared classes: through the load cache, if there is one,<br/>
    /// else by reading every row. Each row's snapshot is deserialized, and its taggregate restored, on the loading threads as the row arrives,<br/>
-   /// while the rest are still being read. Each snapshot read from a row keeps the text it was read from, for a reload to compare with what<br/>
+   /// while the rest are still being read. Each snapshot read from a row retains the text it was read from, for a reload to compare with what<br/>
    /// the store would write for the taggregate it held.</summary>
    ///<remarks>The reads are in a read-committed transaction of their own, never the caller's: they lock the table against writes, to wait for<br/>
    /// those still committing, and must hold that lock only for the load. In the caller's unit of work, which a first load may run in, the<br/>
@@ -68,69 +68,69 @@ sealed class TaggregateTableStorage : ITaggregateStorageWritingInTheTransaction
    /// transaction: the snapshots are deserialized, and the taggregates restored, outside it. The transaction's connection is of the SQL<br/>
    /// layer's pool for loads, never of the domain database's pool, whose connections the units of work hold: see<br/>
    /// <see cref="IMemoryImageStateStoreSqlLayer"/>.</remarks>
-   public IReadOnlyList<TaggregateSnapshot> LoadAll() => _theTablesLock.WhileLoading(() => _loadCache is {} loadCache ? LoadThrough(loadCache) : LoadEveryRow());
+   public IReadOnlyList<TaggregateSnapshot> LoadAll() => _tablesLock.WhileLoading(() => _loadCache is {} loadCache ? LoadWithCache(loadCache) : LoadAllRows());
 
    ///<summary>Reads every row, and deserializes and restores each on the loading threads as it arrives.</summary>
-   IReadOnlyList<TaggregateSnapshot> LoadEveryRow() =>
-      _loadingThreads.EachAsItIsRead<TaggregateRow, TaggregateSnapshot>(eachRow => InATransactionOfItsOwn(() => _sqlLayer.ReadAll(_classTypeIds.All, eachRow)),
+   IReadOnlyList<TaggregateSnapshot> LoadAllRows() =>
+      _loadingThreads.EachAsItIsRead<TaggregateRow, TaggregateSnapshot>(eachRow => ReadInNewTransaction(() => _sqlLayer.ReadAll(_classTypeIds.All, eachRow)),
                                                                         LoadingThreads.TaggregatesPerBatch,
-                                                                        SnapshotIn);
+                                                                        RestoreSnapshot);
 
    ///<summary>Loads every row: lists each row's id and hash, takes the snapshot from <paramref name="loadCache"/> where it holds it with the row's<br/>
    /// hash, and reads the other rows. Then writes the cache of each class anew whose rows the cache no longer holds as they are.</summary>
-   IReadOnlyList<TaggregateSnapshot> LoadThrough(LoadCacheOfTheRows loadCache)
+   IReadOnlyList<TaggregateSnapshot> LoadWithCache(RowLoadCache loadCache)
    {
-      var cached = _classTypeIds.All.ToDictionary(typeId => typeId, typeId => loadCache.Of(typeId, _classTypeIds.ClassOf(typeId).SnapshotType, _loadingThreads));
-      var loaded = _loadingThreads.EachAsItIsRead<Func<LoadedRow>, LoadedRow>(handOver => InATransactionOfItsOwn(() => ListAndRead(cached, handOver)),
+      var cached = _classTypeIds.All.ToDictionary(typeId => typeId, typeId => loadCache.LoadClassSnapshots(typeId, _classTypeIds.GetClass(typeId).SnapshotType, _loadingThreads));
+      var loaded = _loadingThreads.EachAsItIsRead<Func<LoadedRow>, LoadedRow>(submitRowLoad => ReadInNewTransaction(() => ListAndRead(cached, submitRowLoad)),
                                                                               LoadingThreads.TaggregatesPerBatch,
                                                                               load => load());
       var loadedByClass = loaded.ToLookup(it => it.TypeId);
       foreach(var typeId in _classTypeIds.All)
-         if(cached[typeId].ContentAfter([..loadedByClass[typeId]], it => it.IsFromTheLoadCache, it => it.AsCached) is {} content)
+         if(cached[typeId].ContentAfter([..loadedByClass[typeId]], it => it.IsFromLoadCache, it => it.CachedSnapshot) is {} content)
             loadCache.Write(typeId, content);
       return [..loaded.Select(it => it.Snapshot)];
    }
 
-   ///<summary>Lists every row, then hands over the load of each: from the snapshot <paramref name="cached"/> holds of it, where it holds it with the<br/>
+   ///<summary>Lists every row, then submits each row for loading: from the snapshot <paramref name="cached"/> holds of it, where it holds it with the<br/>
    /// row's hash, and else of the row as it is read. With one query of every row when the cache holds none of them.</summary>
-   void ListAndRead(IReadOnlyDictionary<string, CachedSnapshotsOfAClass> cached, Action<Func<LoadedRow>> handOver)
+   void ListAndRead(IReadOnlyDictionary<string, CachedSnapshotsOfAClass> cached, Action<Func<LoadedRow>> submitRowLoad)
    {
       var listed = _sqlLayer.ListAll(_classTypeIds.All);
       var toRead = new List<EntityId>();
       foreach(var row in listed)
       {
-         if(cached[row.TypeId].SnapshotOf(LoadCacheOfTheRows.KeyOf(row.Id), row.SnapshotHash.AsALoadCacheStamp()) is {} snapshot)
-            handOver(() => FromTheLoadCache(row, snapshot));
+         if(cached[row.TypeId].SnapshotOf(RowLoadCache.GetKey(row.Id), row.SnapshotHash.ToLoadCacheStamp()) is {} snapshot)
+            submitRowLoad(() => RestoreCachedRow(row, snapshot));
          else
             toRead.Add(row.Id);
       }
 
       if(toRead.Count == 0) return;
       if(toRead.Count == listed.Count)
-         _sqlLayer.ReadAll(_classTypeIds.All, row => handOver(() => Read(row)));
+         _sqlLayer.ReadAll(_classTypeIds.All, row => submitRowLoad(() => Read(row)));
       else
-         _sqlLayer.ReadRows(toRead, row => handOver(() => Read(row)));
+         _sqlLayer.ReadRows(toRead, row => submitRowLoad(() => Read(row)));
    }
 
-   static void InATransactionOfItsOwn(Action read) => TransactionScopeBX.Execute(read, TransactionScopeOption.RequiresNew);
+   static void ReadInNewTransaction(Action read) => TransactionScopeBX.Execute(read, TransactionScopeOption.RequiresNew);
 
    ///<summary>Takes the domain database's process lock on the tables, for the first load, waiting at most as long as declared for another<br/>
-   /// memory image to release it, or throws the refusal, which names the database and the holder.</summary>
-   IAsyncDisposable TakeTheTablesLock() =>
-      _sqlLayer.TryTakeTablesLock(StorageHeldByAnother.PurposeOfTheLock(WhereItIsKept), _waitForTheTables, RecordThatTheTablesLockWasLost, generation => _ownershipGeneration = generation)
-   ?? throw StorageHeldByAnother.Refusal(WhereItIsKeptIn(_sqlLayer.TheDatabase()), _sqlLayer.TablesLockHolder(), _waitForTheTables);
+   /// memory image to release it, or throws a timeout exception identifying the database and the holder.</summary>
+   IAsyncDisposable TakeTablesLock() =>
+      _sqlLayer.TryTakeTablesLock(StorageHeldByAnother.PurposeOfTheLock(StorageLocation), _tablesLockTimeout, OnTablesLockLost, generation => _ownershipGeneration = generation)
+   ?? throw StorageHeldByAnother.Refusal(GetStorageLocation(_sqlLayer.GetDatabaseDescription()), _sqlLayer.FindTablesLockHolder(), _tablesLockTimeout);
 
-   void RecordThatTheTablesLockWasLost(Exception sessionDeath)
+   void OnTablesLockLost(Exception sessionDeath)
    {
-      _theTablesLockWasLostBecause = sessionDeath;
-      this.Log().Error(sessionDeath, $"The memory image state store with its storage in {WhereItIsKept} lost its lock on them: the database session holding it died. Another memory image may take them now, so this one commits nothing more.");
+      _tablesLockLossCause = sessionDeath;
+      this.Log().Error(sessionDeath, $"The memory image state store with its storage in {StorageLocation} lost its lock on them: the database session holding it died. Another memory image may take them now, so this one commits nothing more.");
    }
 
    ///<summary>Throws if the database session holding the tables' lock has died, so that another memory image may have taken them since.</summary>
-   void AssertTheTablesLockIsNotLost()
+   void AssertTablesLockHeld()
    {
-      if(_theTablesLockWasLostBecause is {} sessionDeath)
-         throw new InvalidOperationException($"The memory image state store with its storage in {WhereItIsKept} lost its lock on them when the database session holding it died, so another memory image may have taken them since. This memory image commits nothing more: dispose its container, and start the store anew once the database is reachable.", sessionDeath);
+      if(_tablesLockLossCause is {} sessionDeath)
+         throw new InvalidOperationException($"The memory image state store with its storage in {StorageLocation} lost its lock on them when the database session holding it died, so another memory image may have taken them since. This memory image commits nothing more: dispose its container, and start the store anew once the database is reachable.", sessionDeath);
    }
 
    ///<summary>Whether <paramref name="loaded"/> holds the state <paramref name="heldSnapshot"/> holds, as the rows hold state: see<br/>
@@ -147,49 +147,49 @@ sealed class TaggregateTableStorage : ITaggregateStorageWritingInTheTransaction
    public IPreparedWrite Prepare(IReadOnlyList<TaggregateSnapshot> toSave, IReadOnlyList<EntityId> toDelete)
    {
       if(toSave.Count == 0 && toDelete.Count == 0) return NothingToWrite.Instance;
-      return _theTablesLock.PreparingAWrite(underWay =>
+      return _tablesLock.PreparingAWrite(activeWrite =>
       {
-         _sqlLayer.Write(_ownershipGeneration, RowsToWriteInTheUnitOfWork(toSave), toDelete);
-         return new WrittenInTheTransaction(underWay);
+         _sqlLayer.Write(_ownershipGeneration, PrepareUnitOfWorkRows(toSave), toDelete);
+         return new TransactionalRowWrite(activeWrite);
       });
    }
 
    public async Task<IPreparedWrite> PrepareAsync(IReadOnlyList<TaggregateSnapshot> toSave, IReadOnlyList<EntityId> toDelete)
    {
       if(toSave.Count == 0 && toDelete.Count == 0) return NothingToWrite.Instance;
-      return await _theTablesLock.PreparingAWriteAsync<IPreparedWrite>(async underWay =>
+      return await _tablesLock.PreparingAWriteAsync<IPreparedWrite>(async activeWrite =>
       {
-         await _sqlLayer.WriteAsync(_ownershipGeneration, RowsToWriteInTheUnitOfWork(toSave), toDelete).caf();
-         return new WrittenInTheTransaction(underWay);
+         await _sqlLayer.WriteAsync(_ownershipGeneration, PrepareUnitOfWorkRows(toSave), toDelete).caf();
+         return new TransactionalRowWrite(activeWrite);
       }).caf();
    }
 
    ///<summary>The rows of <paramref name="toSave"/>, serialized, for a unit of work to write in its transaction, the ambient one, once it is<br/>
    /// asserted that the tables' lock isn't lost.</summary>
-   IReadOnlyList<TaggregateRowToSave> RowsToWriteInTheUnitOfWork(IReadOnlyList<TaggregateSnapshot> toSave)
+   IReadOnlyList<TaggregateRowToSave> PrepareUnitOfWorkRows(IReadOnlyList<TaggregateSnapshot> toSave)
    {
-      AssertTheTablesLockIsNotLost();
-      var rows = toSave.Select(RowToSave).ToList();
+      AssertTablesLockHeld();
+      var rows = toSave.Select(CreateRowToSave).ToList();
       Transaction.Current._assert().NotNull();
       return rows;
    }
 
    ///<summary>Writes every row anew, in a transaction of its own.</summary>
-   public void WriteAll(IReadOnlyList<TaggregateSnapshot> everything) => _theTablesLock.WhileWriting(() =>
+   public void WriteAll(IReadOnlyList<TaggregateSnapshot> everything) => _tablesLock.WhileWriting(() =>
    {
-      AssertTheTablesLockIsNotLost();
-      var rows = everything.Select(RowToSave).ToList();
+      AssertTablesLockHeld();
+      var rows = everything.Select(CreateRowToSave).ToList();
       TransactionScopeBX.Execute(() => _sqlLayer.Write(_ownershipGeneration, rows, deleted: []), TransactionScopeOption.RequiresNew);
    });
 
-   TaggregateRowToSave RowToSave(TaggregateSnapshot snapshot) =>
-      new(snapshot.Id, _classTypeIds.Of(snapshot.TaggregateClass), _snapshotJson.Of(snapshot.TaggregateClass, snapshot.Snapshot));
+   TaggregateRowToSave CreateRowToSave(TaggregateSnapshot snapshot) =>
+      new(snapshot.Id, _classTypeIds.GetTypeId(snapshot.TaggregateClass), _snapshotJson.Of(snapshot.TaggregateClass, snapshot.Snapshot));
 
    ///<summary>The snapshot <paramref name="row"/> holds, and the taggregate restored from it: whatever fails is rethrown naming the row. Called on<br/>
    /// the loading threads.</summary>
-   TaggregateSnapshot SnapshotIn(TaggregateRow row)
+   TaggregateSnapshot RestoreSnapshot(TaggregateRow row)
    {
-      var taggregateClass = _classTypeIds.ClassOf(row.TypeId);
+      var taggregateClass = _classTypeIds.GetClass(row.TypeId);
       try
       {
          var snapshot = _snapshotJson.SnapshotIn(row.Snapshot, taggregateClass) ?? throw new InvalidDataException("The row holds null.");
@@ -206,18 +206,18 @@ sealed class TaggregateTableStorage : ITaggregateStorageWritingInTheTransaction
    }
 
    ///<summary><paramref name="row"/>, as read, with its snapshot and the taggregate restored from it. Called on the loading threads.</summary>
-   LoadedRow Read(TaggregateRow row) => new(row.TypeId, row.SnapshotHash, isFromTheLoadCache: false, SnapshotIn(row));
+   LoadedRow Read(TaggregateRow row) => new(row.TypeId, row.SnapshotHash, isFromLoadCache: false, RestoreSnapshot(row));
 
    ///<summary><paramref name="row"/>, as listed, with <paramref name="snapshot"/>, which the load cache holds of it, and the taggregate restored<br/>
    /// from it: whatever fails is rethrown naming the row. Called on the loading threads.</summary>
-   LoadedRow FromTheLoadCache(ListedRow row, object snapshot)
+   LoadedRow RestoreCachedRow(ListedRow row, object snapshot)
    {
-      var taggregateClass = _classTypeIds.ClassOf(row.TypeId);
+      var taggregateClass = _classTypeIds.GetClass(row.TypeId);
       try
       {
          return new LoadedRow(row.TypeId,
                               row.SnapshotHash,
-                              isFromTheLoadCache: true,
+                              isFromLoadCache: true,
                               new TaggregateSnapshot(taggregateClass.Class, row.Id, snapshot) { RestoredTaggregate = taggregateClass.Restore(row.Id, snapshot) });
       }
       catch(Exception exception)
@@ -231,11 +231,11 @@ sealed class TaggregateTableStorage : ITaggregateStorageWritingInTheTransaction
    {
       readonly SnapshotHash _snapshotHash;
 
-      internal LoadedRow(string typeId, SnapshotHash snapshotHash, bool isFromTheLoadCache, TaggregateSnapshot snapshot)
+      internal LoadedRow(string typeId, SnapshotHash snapshotHash, bool isFromLoadCache, TaggregateSnapshot snapshot)
       {
          TypeId = typeId;
          _snapshotHash = snapshotHash;
-         IsFromTheLoadCache = isFromTheLoadCache;
+         IsFromLoadCache = isFromLoadCache;
          Snapshot = snapshot;
       }
 
@@ -243,30 +243,30 @@ sealed class TaggregateTableStorage : ITaggregateStorageWritingInTheTransaction
       internal string TypeId { get; }
 
       ///<summary>Whether the load took the snapshot from the load cache, not from the row.</summary>
-      internal bool IsFromTheLoadCache { get; }
+      internal bool IsFromLoadCache { get; }
 
       internal TaggregateSnapshot Snapshot { get; }
 
       ///<summary>The snapshot as the load cache is to hold it: by its taggregate's id, stamped with the row's snapshot hash.</summary>
-      internal CachedSnapshot AsCached => new(LoadCacheOfTheRows.KeyOf(Snapshot.Id), _snapshotHash.AsALoadCacheStamp(), Snapshot.Snapshot);
+      internal CachedSnapshot CachedSnapshot => new(RowLoadCache.GetKey(Snapshot.Id), _snapshotHash.ToLoadCacheStamp(), Snapshot.Snapshot);
    }
 
-   ///<summary>Refuses every load and write from now on, and releases the tables' lock, for the next memory image to take, once no write of<br/>
+   ///<summary>Rejects every load and write from now on, and releases the tables' lock, for the next memory image to take, once no write of<br/>
    /// this one can still land: see <see cref="StorageLock"/>.</summary>
-   public ValueTask DisposeAsync() => _theTablesLock.DisposeAsync();
+   public ValueTask DisposeAsync() => _tablesLock.DisposeAsync();
 
    ///<summary>A write made in the unit of work's transaction already, which commits or rolls back with it: nothing is left to do but end the<br/>
    /// write under way once the unit of work has completed.</summary>
-   sealed class WrittenInTheTransaction : IPreparedWrite
+   sealed class TransactionalRowWrite : IPreparedWrite
    {
-      readonly StorageLock.WriteUnderWay _underWay;
+      readonly StorageLock.WriteUnderWay _activeWrite;
 
-      internal WrittenInTheTransaction(StorageLock.WriteUnderWay underWay) => _underWay = underWay;
+      internal TransactionalRowWrite(StorageLock.WriteUnderWay activeWrite) => _activeWrite = activeWrite;
 
       public void InDoubt(TaggregateMemoryImageStateStore store) => store.StopUntilReloaded();
 
       public void Commit() {}
       public void Discard() {}
-      public void Complete() => _underWay.End();
+      public void Complete() => _activeWrite.End();
    }
 }

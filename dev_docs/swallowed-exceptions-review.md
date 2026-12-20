@@ -490,7 +490,7 @@ So Magnus can see these were checked. Each either surfaces the failure or is fil
   - DbPool: the MsSql and PgSql reset's pool clearing.
   - Logging: `LevelLoggerExtensions.ExecutionTime*`.
 - **Wrapped with context, then rethrown:** `TessagesInFlightTracker.AwaitNoTessagesInFlightAsync`,
-  `TaggregateFileStorage.Load` and `TaggregateFileStorage.OpenLoadCache`, `TaggregateTableStorage.SnapshotIn`, `ExpressionUtil`,
+  `TaggregateFileStorage.Load` and `TaggregateFileStorage.OpenLoadCache`, `TaggregateTableStorage.RestoreSnapshot`, `ExpressionUtil`,
   `MatrixCombination.NameToEnum`, `TransactionScopeCE.CompleteAndDispose`, `IThreadGate`'s timeouts, and
   `CompzeMsSqlConnection.Open`, which turns `NotSupportedException` into `DurableResourceAlreadyInTheTransactionException`.
 - **Filtered by error code:**
