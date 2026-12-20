@@ -61,13 +61,14 @@ In doc comments and documents, with no public sname of their own:
 
 ### How the prose was reworded
 
-Done in the published pages, the packages' READMEs and the doc comments of every file outside the `_internal` and
-`_private` namespaces. The internals pass and the exception and log messages follow the same table.
+Done in the published pages, the packages' READMEs, the doc comments of every file outside the `_internal` and
+`_private` namespaces, and the exception, log and analyzer messages, with the specifications that assert on a message's
+text. The internals pass follows the same table.
 
 | Today | Standard | Example after |
 |---|---|---|
 | keeps, of data in a database or a file | stores | "The publishing endpoint stores the schedule in its durable inbox" |
-| a store keeps a class or a taggregate | persists | "the taggregate classes a store persists" |
+| a store keeps a class, a taggregate or data | persists, never "the store stores" | "the taggregate classes a store persists", "The tevent store persists what happened" |
 | a store kept in files, kept in tables | a store with its storage in files, in tables | "In a store with its storage in tables" |
 | keeps, of a lock or a reference in memory | holds | "A stopped endpoint holds the lock until then" |
 | keeps, of what stays the same through a change | retains, preserves | "A type renamed retains its type id", "preserves the order" |
@@ -153,7 +154,7 @@ Not decided yet.
 | 2, the recurring shapes | [Public renames, group 2: the recurring shapes](cloyt:topic?id=18f84ea106824c468cb9b413b062d051) | Put to Magnus |
 | 3 to 14 | listed on [Public renames in Compze: how many, and the groups you would review](cloyt:topic?id=5fe16a46440c420d89d43df5fd185919) | Not yet put to him: handover between processes; peers, discovery and readiness; retrying an at-least-once tommand; failed tessages and administration; handling order and tevent observation; endpoint registries; the testing host; declaring a memory image state store; its files and tables; taggregates and taggregate stores; tessage type markers; small utilities |
 
-| Group 1's prose | the same topic | Reworded in the published pages, the READMEs and the public types' doc comments. Not yet: exception and log messages, internals, `dev_docs`, the rules |
+| Group 1's prose | the same topic | Reworded in the published pages, the READMEs, the public types' doc comments and the exception, log and analyzer messages. Not yet: internals, the inbox coordinator's assertions, specifications' own texts, `dev_docs`, the rules |
 
 Two snames of group 1 were derived from his choices and shown to him afterwards:
 `TestingEndpointHost.DisposeWithoutAwaitingTessagesInFlightAsync` and `Exceptions.EndpointNotReadyException`.
