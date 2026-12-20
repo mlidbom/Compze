@@ -35,3 +35,14 @@ the account statistics handler.
 | `OfflineOrderingPartitions.IRecipientsAway` | `OfflineOrderingPartitions.IAwayRecipients` |
 | `OnOneMachine.DesktopProcessUpdatingItself` | `OnOneMachine.SelfUpdatingDesktopProcess` |
 | `OnOneMachine.ToolThatTalksToTheDesktop` | `OnOneMachine.DesktopClientTool` |
+
+## Account management
+
+**Register a handler** for an email mapping update, account lookup or statistics update.
+The password fixtures distinguish **leading whitespace** and **trailing whitespace**.
+The validation tommands are local inputs to attribute validation.
+
+| Previous type | Current type |
+|---|---|
+| `EmailAttributeTests.ATommand` | `EmailAttributeTests.EmailValidationTommand` |
+| `EntityIdAttributeTests.ATommand` | `EntityIdAttributeTests.EntityIdValidationTommand` |

@@ -19,7 +19,7 @@ public partial class Password
          }
 
          var failures = new List<Failures>();
-         //Create a simple extension to keep the code short an expressive and DRY. If AddIf is unclear just hover your pointer over the method and the documentation comment should clear everything up.
+         //Collect every rule violation so the caller can report them together.
          failures.AddIf(password.Length < 4, Failures.ShorterThanFourCharacters);
          failures.AddIf(password.Trim() != password, Failures.BorderedByWhitespace);
          failures.AddIf(!password.Any(char.IsUpper), Failures.MissingUppercaseCharacter);
