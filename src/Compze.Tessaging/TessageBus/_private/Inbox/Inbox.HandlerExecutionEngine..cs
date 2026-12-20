@@ -37,7 +37,7 @@ partial class Inbox
       ///<summary>Enqueues a tessage <paramref name="sender"/> sent, for handling, behind every tessage enqueued before it.<br/>
       /// <paramref name="failureHistory"/> is how its handling has already failed: <see cref="HandlingFailureHistory.None"/> for a<br/>
       /// tessage just received, what the endpoint's previous process recorded for one the recovery scan enqueues again.</summary>
-      internal void Enqueue(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailureHistory failureHistory)
+      internal void Enqueue(TransportTessage.Incoming transportTessage, EndpointId sender, HandlingFailureHistory failureHistory)
       {
          this.Log().Debug($"Enqueueing {transportTessage.TessageTypeEnum} tessage {transportTessage.TessageId}");
          _coordinator.EnqueueTessageTask(transportTessage, sender, failureHistory);
@@ -47,7 +47,7 @@ partial class Inbox
       internal Task RetryExclusivelyAsync(TessageId tessageId, Func<CancellationToken, Task> retry, CancellationToken cancellationToken) => _coordinator.RetryExclusivelyAsync(tessageId, retry, cancellationToken);
 
       ///<summary>Enqueues a retried tessage, with zero failing duration — see <see cref="Coordinator.EnqueueRetriedTessageTask"/>.</summary>
-      internal void EnqueueRetried(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailureHistory failureHistory) => _coordinator.EnqueueRetriedTessageTask(transportTessage, sender, failureHistory);
+      internal void EnqueueRetried(TransportTessage.Incoming transportTessage, EndpointId sender, HandlingFailureHistory failureHistory) => _coordinator.EnqueueRetriedTessageTask(transportTessage, sender, failureHistory);
 
       ///<summary>Opens the admission of the tessages the endpoint sends itself — see<br/>
       /// <see cref="Coordinator.OpenSelfSendAdmission"/>.</summary>

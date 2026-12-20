@@ -103,7 +103,7 @@ from accumulating handlers which ignore cancellation.
 
 A `Cancel(id)` addresses only that connection's registered request. Signal the request's linked token outside
 the reader and its lock. If the receiver still owns an unstarted request, withdraw it and answer
-`RefusedBeforeExecution`. An admitted handler that already started can finish, cooperate with cancellation or
+`RejectedBeforeExecution`. An admitted handler that already started can finish, cooperate with cancellation or
 ignore it. Its reply reports only what the receiver can prove. A cancel frame arriving after success cannot
 change that success. A disconnect cancels outstanding typermedia calls on that pipe. Durable inbox receipt and
 admitted best-effort work continue under their own ownership.

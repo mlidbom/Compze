@@ -224,10 +224,10 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
 
 - **Where:** `TessageBus/_private/TessageHandling/Dispatching/BestEffortTeventDirectDispatcher.cs:57`.
 - **What it swallows:** the catch exists for handler failures, which is a proper boundary: the best-effort tier has
-  nothing to retry from. But it also catches `DeserializeTessageAndCacheForNextCall`, and the queuing for observers.
+  nothing to retry from. But it also catches `Incoming.GetOrDeserializeTessage`, and the queuing for observers.
   A body this endpoint can't deserialize, as when a property changed incompatibly between the publisher's version and
   the subscriber's, is reported (logged) and lost, while the sender sees success. The payload type itself is resolved
-  earlier, when the `TransportTessage.InComing` is built, so an unmappable type id goes back to the sender (T6).
+  earlier, when the `TransportTessage.Incoming` is built, so an unmappable type id goes back to the sender (T6).
 - **Kind:** a proper boundary for handlers, improper for the deserialization.
 - **What should happen:** deserialize outside the try. A failure there is fatal, or, if Magnus prefers, answered to the
   sender as an error. The catch keeps only the handler execution.

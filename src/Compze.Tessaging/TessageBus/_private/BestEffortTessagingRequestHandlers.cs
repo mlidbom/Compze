@@ -55,8 +55,8 @@ class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
       //A dropped tevent is acknowledged too: the publisher has nothing to do about it.
       async Task<string> DispatchDirectlyAsync(TransportRequest request, RemoteCallLifetime? _, CancellationToken endpointForcedStop)
       {
-         receivedTessageTypes.AssertThisEndpointMapsTheTypeOf(request);
-         var tevent = new TransportTessage.InComing(request.Body, request.PayloadTypeIdString, request.TessageId, typeMap, serializer);
+         receivedTessageTypes.AssertTessageTypeMapped(request);
+         var tevent = new TransportTessage.Incoming(request.Body, request.PayloadTypeIdString, request.TessageId, typeMap, serializer);
          var publisher = request.Publisher._assert().NotNull();
          var sender = request.SenderPresence._assert().NotNull();
          tracker.EnqueuedForHandling(tevent, endpointId, handlingsStep: null);

@@ -94,7 +94,7 @@ sealed class ClientConnection : IAsyncDisposable
    });
 
    internal PeerExchangeFailedException BeforeSendingFailure() => _state.Read(() =>
-      PeerExchangeFailedException.BeforeSending($"Could not send to {_address}: {_closed!.Message}", _closed));
+      PeerExchangeFailedException.FromSendPreparationFailure($"Could not send to {_address}: {_closed!.Message}", _closed));
 
    ///<summary>Whether a replacement connection to the same address could work where this one ended. Not when no server<br/>
    /// is at the address, when the server refuses, does not speak the protocol or speaks another version of it, or when<br/>
@@ -239,7 +239,7 @@ sealed class ClientConnection : IAsyncDisposable
          _closed = cause;
          stream = _stream;
          foreach(var exchange in _waitingToWrite) exchange.Answer(reply: null);
-         foreach(var exchange in _inFlight.Values) exchange.Fail(PeerExchangeFailedException.Unanswered(_address, cause));
+         foreach(var exchange in _inFlight.Values) exchange.Fail(PeerExchangeFailedException.FromMissingReply(_address, cause));
          _waitingToWrite.Clear();
          _inFlight.Clear();
          _cancellations.Clear();

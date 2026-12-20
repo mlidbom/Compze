@@ -137,7 +137,7 @@ class TypermediaLoopback
          TransportText.Utf8.GetByteCount(reply.Detail);
          return reply;
       });
-      try { return encoded.ResultFor(request, "this endpoint, through its loopback"); }
+      try { return encoded.GetResult(request, "this endpoint, through its loopback"); }
       catch(PeerExchangeFailedException failure) { throw failure.CallerException; }
    }
 

@@ -62,14 +62,14 @@ class FramedConnectionEndpointTransportClient : IEndpointTransportClient, IAsync
    /// wrote the request, the failure before sending.</summary>
    static string ResultOf(TransportResponse? response, ClientConnection connection, TransportRequest request, EndpointAddress address, CancellationToken cancellationToken)
    {
-      if(response != null) return response.ResultFor(request, address.ToString());
+      if(response != null) return response.GetResult(request, address.ToString());
       cancellationToken.ThrowIfCancellationRequested();
       throw connection.BeforeSendingFailure();
    }
 
    ClientConnection ConnectionFor(EndpointAddress address, ClientConnection? retiredConnection = null)
    {
-      if(_disposed) throw PeerExchangeFailedException.BeforeSending($"Cannot send to {address} after the transport client was disposed.");
+      if(_disposed) throw PeerExchangeFailedException.FromSendPreparationFailure($"Cannot send to {address} after the transport client was disposed.");
       if(_connections.TryGetValue(address, out var existing) && existing != retiredConnection) return existing;
       var connection = new ClientConnection(_opener, address, new ExchangeFraming.ClientIntroduction(_clientInstanceId, ++_connectionsOpened), retired => _monitor.Locked(() =>
       {

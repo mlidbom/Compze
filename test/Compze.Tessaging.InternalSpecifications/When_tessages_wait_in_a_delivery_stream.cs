@@ -95,7 +95,7 @@ public class When_tessages_wait_in_a_delivery_stream
          {
             await poster.PostAsync(batch, address, token);
          }
-         catch(PeerExchangeFailedException failure) when(failure.CallerException is DeliveryRefusedAwaitingItsPredecessorException)
+         catch(PeerExchangeFailedException failure) when(failure.CallerException is DeliveryRejectedAwaitingPredecessorException)
          {
             exchanges.Enqueue(new Exchange(delivered, refused: true));
             refused.TrySetResult();

@@ -62,25 +62,25 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
    public void OutboxNumberingDue() => _implementation.Update(it => it.OutboxNumberingsDue++);
    public void OutboxNumberingRan() => _implementation.Update(it => it.OutboxNumberingsDue--);
 
-   public void QueuedForBestEffortDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) =>
+   public void QueuedForBestEffortDelivery(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId) =>
       _implementation.Update(it => it.QueuedForBestEffortDelivery(transportTessage, remoteEndpointId));
 
-   public void BestEffortDeliveryEnded(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) =>
+   public void BestEffortDeliveryEnded(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId) =>
       _implementation.Update(it => it.DeliveryEnded(transportTessage, remoteEndpointId));
 
-   public void QueuedForExactlyOnceDelivery(TransportTessage.OutGoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamsStep) =>
+   public void QueuedForExactlyOnceDelivery(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamsStep) =>
       _implementation.Update(it => it.QueuedForExactlyOnceDelivery(transportTessage, receiverId, deliveryStreamsStep));
 
-   public void ExactlyOnceDeliveryCompleted(TransportTessage.OutGoing transportTessage, EndpointId receiverId) =>
+   public void ExactlyOnceDeliveryCompleted(TransportTessage.Outgoing transportTessage, EndpointId receiverId) =>
       _implementation.Update(it => it.DeliveryEnded(transportTessage, receiverId));
 
-   public void EnqueuedForHandling(TransportTessage.InComing tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingsStep) =>
+   public void EnqueuedForHandling(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingsStep) =>
       _implementation.Update(it => it.EnqueuedForHandling(tessage, handlingEndpointId, handlingsStep));
 
-   public void DoneWith(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception? exception) =>
+   public void DoneWith(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception? exception) =>
       _implementation.Update(it => it.DoneWith(tessage, handlingEndpointId, exception));
 
-   public void FailedTry(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception exception) =>
+   public void FailedTry(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception exception) =>
       _implementation.Update(it => it.FailedTry(tessage, handlingEndpointId, exception));
 
    public void TeventObservationQueued(Type wrapperTeventType) => _implementation.Update(it => it.TeventObservationQueued(wrapperTeventType));
@@ -139,7 +139,7 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       /// when no try deserialized it.</summary>
       readonly Type? _applicationTessageType;
 
-      internal HandlingFailure(TransportTessage.InComing tessage, EndpointId endpointId, Exception exception)
+      internal HandlingFailure(TransportTessage.Incoming tessage, EndpointId endpointId, Exception exception)
       {
          _typeItTravelledAs = tessage.TessageTypeId.Type;
          _applicationTessageType = tessage.DeserializedApplicationTessage?.GetType();
@@ -192,20 +192,20 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
          return failure;
       }
 
-      internal void QueuedForBestEffortDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) =>
+      internal void QueuedForBestEffortDelivery(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId) =>
          Tracked(transportTessage).ReceiversItIsBeingDeliveredTo.Add(remoteEndpointId, new Holding(holdersStep: null));
 
-      internal void QueuedForExactlyOnceDelivery(TransportTessage.OutGoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamsStep) =>
+      internal void QueuedForExactlyOnceDelivery(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamsStep) =>
          Tracked(transportTessage).ReceiversItIsBeingDeliveredTo.TryAdd(receiverId, new Holding(deliveryStreamsStep));
 
-      internal void DeliveryEnded(TransportTessage.OutGoing transportTessage, EndpointId receiverId) =>
+      internal void DeliveryEnded(TransportTessage.Outgoing transportTessage, EndpointId receiverId) =>
          State.Assert(_trackedTessages[transportTessage.TessageId].ReceiversItIsBeingDeliveredTo.Remove(receiverId));
 
       ///<summary>Replaces a holding of the endpoint's already tracked: the handling of the tessage it enqueued last is the one that tells.</summary>
-      internal void EnqueuedForHandling(TransportTessage.InComing tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingsStep) =>
+      internal void EnqueuedForHandling(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingsStep) =>
          Tracked(tessage).EndpointsThatAreToHandleIt[handlingEndpointId] = new Holding(handlingsStep);
 
-      internal void DoneWith(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception? exception)
+      internal void DoneWith(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception? exception)
       {
          if(exception != null)
          {
@@ -217,7 +217,7 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
          inFlightTessage.LastFailedTries.Remove(handlingEndpointId);
       }
 
-      internal void FailedTry(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception exception) =>
+      internal void FailedTry(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception exception) =>
          _trackedTessages[tessage.TessageId].LastFailedTries[handlingEndpointId] = exception;
 
       internal void TeventObservationQueued(Type wrapperTeventType) =>
@@ -243,7 +243,7 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       internal IReadOnlyDictionary<string, int> GetPendingObservations() =>
          _pendingObservationsByWrapperTeventType.ToDictionary(it => it.Key.FullName ?? it.Key.Name, it => it.Value);
 
-      InFlightTessage Tracked(TransportTessage.OutGoing transportTessage) =>
+      InFlightTessage Tracked(TransportTessage.Outgoing transportTessage) =>
          _trackedTessages.GetOrAdd(transportTessage.TessageId,
                                    () => new InFlightTessage
                                          {
@@ -253,7 +253,7 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
                                             Body = transportTessage.Body
                                          });
 
-      InFlightTessage Tracked(TransportTessage.InComing tessage) =>
+      InFlightTessage Tracked(TransportTessage.Incoming tessage) =>
          _trackedTessages.GetOrAdd(tessage.TessageId,
                                    () => new InFlightTessage
                                          {

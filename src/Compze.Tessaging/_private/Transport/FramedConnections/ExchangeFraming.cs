@@ -134,7 +134,7 @@ static partial class ExchangeFraming
       try { return EncodeRequestFields(request); }
       catch(Exception cause) when(cause is EncoderFallbackException or OverflowException or IOException)
       {
-         throw PeerExchangeFailedException.BeforeSending($"Could not encode {request.Kind} {request.TessageId} ({request.PayloadTypeIdString}) as a request frame.", cause);
+         throw PeerExchangeFailedException.FromSendPreparationFailure($"Could not encode {request.Kind} {request.TessageId} ({request.PayloadTypeIdString}) as a request frame.", cause);
       }
    }
 
@@ -261,7 +261,7 @@ static partial class ExchangeFraming
          {
             WriteString(writer, response.FailureType);
             WriteString(writer, response.Detail);
-            if(response.Outcome == TransportOutcome.RefusedAwaitingItsPredecessor) writer.Write(response.LastAdmittedSequenceNumber._assert().NotNull().Value);
+            if(response.Outcome == TransportOutcome.RejectedAwaitingPredecessor) writer.Write(response.LastAdmittedSequenceNumber._assert().NotNull().Value);
          }
       });
 
@@ -277,9 +277,9 @@ static partial class ExchangeFraming
          TransportOutcome.Success => TransportResponse.Success(ReadString(frame)),
          TransportOutcome.StoppingBeforeExecution => TransportResponse.Stopping,
          TransportOutcome.ExpiredBeforeExecution => TransportResponse.Expired,
-         TransportOutcome.HandlerFailed or TransportOutcome.RefusedBeforeExecution or TransportOutcome.OutcomeUnknown =>
+         TransportOutcome.HandlerFailed or TransportOutcome.RejectedBeforeExecution or TransportOutcome.OutcomeUnknown =>
             TransportResponse.Failure(outcome, ReadString(frame), ReadString(frame)),
-         TransportOutcome.RefusedAwaitingItsPredecessor => TransportResponse.RefusedAwaitingItsPredecessor(ReadString(frame), ReadString(frame), frame.ReadInt64()),
+         TransportOutcome.RejectedAwaitingPredecessor => TransportResponse.RejectedAwaitingPredecessor(ReadString(frame), ReadString(frame), frame.ReadInt64()),
          _ => throw new InvalidDataException($"Unknown transport outcome {outcome}.")
       };
       RequireEndOfFrame(frame);

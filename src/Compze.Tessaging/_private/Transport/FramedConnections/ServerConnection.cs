@@ -109,7 +109,7 @@ sealed class ServerConnection
          if(!dispatched && !disconnected.IsCancellationRequested)
          {
             await ReplyAsync(_remoteAdmissionClosed.IsCancellationRequested ? TransportResponse.Stopping
-                                : TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "Cancelled", "The caller cancelled before dispatch.")).caf();
+                                : TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "Cancelled", "The caller cancelled before dispatch.")).caf();
          }
       }
 #pragma warning disable CA1031 // An unfinished exchange has no second reply path. Closing the connection settles every still-pending id.

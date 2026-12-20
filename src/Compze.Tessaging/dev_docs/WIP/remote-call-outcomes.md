@@ -159,7 +159,7 @@ body retain their meanings. Consumer types still go through Compze's serializer.
 | 2 `HandlerFailed` | Receiver certifies handler failure | 500, exception type and detail |
 | 3 `StoppingBeforeExecution` | Admission was closed | 503, empty |
 | 4 `ExpiredBeforeExecution` | Receiver rejected an expired call before admission | 408, empty |
-| 5 `RefusedBeforeExecution` | Other positive refusal, including an inbox awaiting the declared predecessor | 409, reason and detail |
+| 5 `RejectedBeforeExecution` | Explicit rejection before execution | 409, reason and detail |
 | 6 `OutcomeUnknown` | Receiver cannot certify a terminal result, including an interrupted admitted call | 500, reason and detail |
 
 **Named pipes.** Magnus approved the topic 64 design on 2026-12-02. Its frame assigns an exchange id to

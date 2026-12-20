@@ -54,3 +54,15 @@ including dynamic observers added during commit. The **queue drain timeout** app
 An endpoint waits for a **single handler address** within the **handler availability timeout**.
 A client checks its explicit connections immediately. **Upgrade guidance** identifies the process with the older
 protocol version. A **deadlock retry** starts a new unit of work. The transport reports the underlying exception.
+
+## Transport requests and responses
+
+| Before | After | Meaning |
+|---|---|---|
+| `Transport.DeliveryRefusedAwaitingItsPredecessorException` | `Transport.DeliveryRejectedAwaitingPredecessorException` | Reports the last admitted sequence number for a delivery rejected by the inbox. |
+| `TransportTessage.InComing` | `TransportTessage.Incoming` | Received body, with optional deserialization cache. |
+| `TransportTessage.OutGoing` | `TransportTessage.Outgoing` | Serialized body and delivery metadata. |
+
+**Rejected before execution** is outcome 5. **Rejected awaiting predecessor** is outcome 7 with the last admitted
+sequence number. Both retain their wire values. **Endpoint discovery** still serializes the same
+`Advertisement.EndpointInformation` and `Advertisement.SubscriptionNotificationSupport` properties.

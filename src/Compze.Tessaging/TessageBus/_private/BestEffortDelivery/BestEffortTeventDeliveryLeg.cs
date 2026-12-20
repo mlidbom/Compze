@@ -113,8 +113,8 @@ partial class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
    void RegisterSubscriberCheckForUnreservedPublication(Transaction transaction, long attachmentNumber, Type wrapperType) =>
       transaction.OnCommittedSuccessfully(() => _attachments.CheckNewSubscribersOnCommit(attachmentNumber, wrapperType));
 
-   TransportTessage.OutGoing SerializeForDelivery(IPublisherTevent<IRemotableTevent> wrappedTevent) =>
-      TransportTessage.OutGoing.Create(wrappedTevent, TessageId.New(), _typeMap, _serializer);
+   TransportTessage.Outgoing SerializeForDelivery(IPublisherTevent<IRemotableTevent> wrappedTevent) =>
+      TransportTessage.Outgoing.Create(wrappedTevent, TessageId.New(), _typeMap, _serializer);
 
    ///<summary>Appends <paramref name="publication"/> to the batch for <paramref name="transaction"/>.</summary>
    void AddToUnitOfWorkBatch(Transaction transaction, Publication publication)

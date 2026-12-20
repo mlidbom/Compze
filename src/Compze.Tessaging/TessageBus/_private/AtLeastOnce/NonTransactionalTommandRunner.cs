@@ -44,7 +44,7 @@ sealed class NonTransactionalTommandRunner
       internal Exception? TerminalFailure { get; } = terminalFailure;
    }
 
-   internal async Task<Outcome> ExecuteAsync(TransportTessage.InComing input, EndpointId sender, NonTransactionalTommandRegistration registration, CancellationToken stopping)
+   internal async Task<Outcome> ExecuteAsync(TransportTessage.Incoming input, EndpointId sender, NonTransactionalTommandRegistration registration, CancellationToken stopping)
    {
       stopping.ThrowIfCancellationRequested();
       var claim = await Journal.ClaimAsync(input.TessageId, Clock.UtcNow, stopping).caf();
@@ -60,7 +60,7 @@ sealed class NonTransactionalTommandRunner
          : await execution.RunClaimedHandlingAttemptAsync(claim, stopping).caf();
    }
 
-   internal IAtLeastOnceTommand ReadTommand(TransportTessage.InComing input)
+   internal IAtLeastOnceTommand ReadTommand(TransportTessage.Incoming input)
    {
       if(!TryReadTommand(input, out var tommand, out var deserializationException)) ExceptionDispatchInfo.Throw(deserializationException);
       return tommand;
@@ -68,7 +68,7 @@ sealed class NonTransactionalTommandRunner
 
    ///<summary>Reads the tommand from <paramref name="input"/> or returns the deserialization exception. Retrying with<br/>
    /// the same body and endpoint types cannot resolve a deserialization failure.</summary>
-   bool TryReadTommand(TransportTessage.InComing input, [NotNullWhen(true)] out IAtLeastOnceTommand? tommand, [NotNullWhen(false)] out Exception? deserializationException)
+   bool TryReadTommand(TransportTessage.Incoming input, [NotNullWhen(true)] out IAtLeastOnceTommand? tommand, [NotNullWhen(false)] out Exception? deserializationException)
    {
       try
       {
