@@ -7,6 +7,7 @@ namespace Compze.Teventive.Taggregates.Tevents;
 public interface ITeventEntityIdGetterSetter<in TTeventImplementation, in TTevent> : ITeventEntityIdGetter<TTevent>
 {
    //Refactor: Consider removing this interface and having the taggregate component|entity pass actions as a constructor arguments to its base class instead.
+   //   An id property that Compze declares on the tevent can't replace it: a tevent of an entity nested in another entity carries both entities' ids.
 
    ///<summary>Sets <paramref name="id"/> as the id of the entity <paramref name="tevent"/> belongs to.</summary>
    void SetEntityId(TTeventImplementation tevent, EntityId id);

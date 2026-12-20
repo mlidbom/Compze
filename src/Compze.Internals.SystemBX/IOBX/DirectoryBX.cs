@@ -2,6 +2,8 @@ namespace Compze.Internals.SystemBX.IOBX;
 
 public partial class DirectoryBX : FileSystemInfoBX
 {
+   //refactor: Nothing uses IOBX, DirectoryBX with its StandardDirectories, FileSystemInfoBX, DirectoryInfoBX, IBinaryFile and PathBX:
+   //   the BCL's DirectoryInfo and Path do the job. They are public, so removing them waits for Magnus's word.
 #pragma warning disable CA1024 // Use properties. No, because that would imply that it is part of the instance state and that changing properties in it would change instance state.
    public DirectoryInfo GetDirectoryInfo() => new(AbsolutePath);
 #pragma warning restore CA1024 // Use properties

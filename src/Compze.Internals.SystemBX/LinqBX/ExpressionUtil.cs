@@ -6,6 +6,7 @@ namespace Compze.Internals.SystemBX.LinqBX;
 ///<summary>Extracts member names from expressions</summary>
 public static class ExpressionUtil
 {
+   //refactor: Nothing calls it, and Compze.Must holds a copy of its own: it is public, so removing it waits for Magnus's word.
    public static MemberInfo ExtractFinalMemberInfo(this LambdaExpression lambda) =>
       lambda.Body.ExtractFinalMemberInfo();
 

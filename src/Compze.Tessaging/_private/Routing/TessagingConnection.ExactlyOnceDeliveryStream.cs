@@ -45,7 +45,8 @@ partial class TessagingConnection
          internal ExactlyOnceDeliveryStream Create(TessagingConnection connection) => new(connection, _tessageStorage, _numbering, _cleanup);
       }
 
-      ///<summary>The most tessages one exchange delivers.</summary>
+      ///<summary>The most tessages one exchange delivers.<br/>
+      /// Their mark as received is one update of as many rows, well below SQL Server's lock escalation threshold of 5,000 locks on a table.</summary>
       const int MaxBatchSize = 100;
 
       ///<summary>The most characters of their bodies the tessages of one exchange have, unless its first tessage alone has more.</summary>

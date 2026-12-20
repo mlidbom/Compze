@@ -49,6 +49,7 @@ interface ITessagingSqlLayer
 
       ///<summary>Marks exactly the acknowledged dispatching rows of <paramref name="endpointId"/> in one update.<br/>
       /// Returns how many were newly marked. A replacement connection may already have marked some of them.</summary>
+      ///<remarks>Only rows that have a sequence number are marked, so a mark never locks a row that a numbering round is numbering.</remarks>
       Task<int> MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId endpointId);
 
       ///<summary>Returns up to <paramref name="maxCount"/> received, unstranded tessage IDs for outbox cleanup without taking a lock.<br/>

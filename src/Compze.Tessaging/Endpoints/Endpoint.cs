@@ -300,6 +300,10 @@ public abstract partial class Endpoint : IEndpoint
    public async Task AwaitReadinessAsync(ReadinessTypes readinessTypes, CancellationToken cancellationToken = default, TimeSpan? timeout = null)
 #pragma warning restore CA1068
    {
+      //todo: Nothing an application can call awaits first contact with a known subscriber. Exactly-once tevents fan out to the known
+      //   subscribers only, readiness covers single-handler kinds, and RequirePeers only the best-effort queues, so an application that
+      //   publishes exactly-once tevents as it starts must poll the known peers, as TestingEndpointHost.AwaitEndpointsHaveDiscoveredEachOtherAsync
+      //   does. Whether it deserves a production surface is an open design question.
       ThrowIfDisposed();
       //Asserted rather than waited for: readiness measures the world outside the endpoint, and an endpoint that has not
       //started cannot see that world - its router discovers nothing before the sending phase - so awaiting readiness on it

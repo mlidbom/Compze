@@ -134,6 +134,8 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
    /// for one: found 2026-11-12 as a peer advertisement recording that timed out on a 4-processor CI runner.</remarks>
    async Task ReconcileLoopAsync()
    {
+      //todo: Discovery runs here, on the thread pool, so a synchronous call to an endpoint not yet discovered still needs a free
+      //   pool thread, though the call itself waits without one. Accepted when synchronous calls were built, 2026-12-03: not designed.
       while(!_reconcileLoopCancellation.IsCancellationRequested)
       {
          try

@@ -6,6 +6,8 @@ namespace Compze.Serialization.Testing._private;
 ///<summary>Finds the folder of the samples, beside the specification's source file in the checkout, where new samples are committed from.</summary>
 static class SampleFolder
 {
+   //review: NCrunch runs a specification at each compile, so a member half typed can leave a sample of its shape, which the
+   //   finished code fails to read and which is then deleted by hand. Not seen yet. If it bites, NCrunch could read the samples and write none.
    ///<summary>NCrunch's name for the environment variable that holds the path of the project file in the checkout it copied the project from.</summary>
    const string NCrunchsOriginalProjectPath = "NCrunch.OriginalProjectPath";
 

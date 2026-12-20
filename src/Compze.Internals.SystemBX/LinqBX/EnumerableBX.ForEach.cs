@@ -8,6 +8,8 @@ namespace Compze.Internals.SystemBX.LinqBX;
 /// <summary/>
 public static partial class EnumerableBX
 {
+   //review: Each ForEach runs the action over the sequence at once, then returns that same sequence, so a lazy source runs again
+   //   when the result is enumerated. Deskmancer calls it.
    /// <summary>Executes <paramref name="action"/> for each element in the sequence <paramref name="source"/> and returns the original sequence.</summary>
    public static IEnumerable<TSource> ForEach<TSource, TReturn>(this IEnumerable<TSource> source, [InstantHandle] Func<TSource, TReturn> action) =>
       Argument.NotNull2(source, action)

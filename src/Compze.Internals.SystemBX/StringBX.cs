@@ -7,7 +7,11 @@ public static partial class StringBX
 {
    ///<summary>returns true if me is null, empty or only whitespace</summary>
    [ContractAnnotation("null => true")]
-   public static bool IsNullEmptyOrWhiteSpace(this string? @this) => string.IsNullOrWhiteSpace(@this);
+   public static bool IsNullEmptyOrWhiteSpace(this string? @this)
+   {
+      //refactor: string.IsNullOrWhiteSpace does this as well, and nothing calls it: it is public, so removing it waits for Magnus's word.
+      return string.IsNullOrWhiteSpace(@this);
+   }
 
    /// <summary>
    /// The string without the lines that <paramref name="predicate"/> matches, its lines ending in <see cref="Environment.NewLine"/>.<br/>

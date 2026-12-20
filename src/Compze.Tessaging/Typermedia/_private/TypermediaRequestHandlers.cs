@@ -94,6 +94,9 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
 
    string PrepareResult(object result, Type resultType)
    {
+      //todo: A result-bearing handler that returns null isn't rejected: the serializer writes null. Rejecting it here, naming the
+      //   request and its declared result type, would keep absence an explicit case of the result type, as recommended on
+      //   2026-12-02 with the design of Option<T> and unions. Not built.
       try
       {
          return _serializer.SerializeResult(result, resultType);
