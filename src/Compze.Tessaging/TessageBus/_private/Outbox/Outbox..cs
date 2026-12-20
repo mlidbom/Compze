@@ -36,7 +36,7 @@ partial class Outbox : IOutbox
       //The outbox's numbering, which each committed unit of work wakes, and which hands each delivery stream the tessages it numbers for the stream's receiver.
       registrar.Register(Singleton.For<Numbering>().CreatedBy((ITessageStorage tessageStorage, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner) => new Numbering(tessageStorage, tessagesInFlightTracker, taskRunner)));
       //The outbox's forgetting, which each delivery stream has forget what its receiver has received.
-      registrar.Register(Singleton.For<Forgetting>().CreatedBy((ITessageStorage tessageStorage, ITaskRunner taskRunner) => new Forgetting(tessageStorage, taskRunner)));
+      registrar.Register(Singleton.For<Forgetting>().CreatedBy((ITessageStorage tessageStorage, ITaskRunner taskRunner, TimeProvider clock) => new Forgetting(tessageStorage, taskRunner, clock)));
       //Wiring the outbox is what wires the endpoint's exactly-once tevent delivery: the outbox joins the delivery-leg set the IUnitOfWorkTeventPublisher routes through...
       registrar.Register(Singleton.ForSet<IExactlyOnceTeventDeliveryLeg>().CreatedBy((IOutbox outbox) => outbox));
       //...and what grants the router's connections their exactly-once delivery streams, backed by the outbox's storage: on an endpoint without the outbox this set is empty and connections carry no such stream (see TessagingConnection).

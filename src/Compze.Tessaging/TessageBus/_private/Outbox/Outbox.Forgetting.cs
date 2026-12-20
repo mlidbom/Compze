@@ -9,20 +9,26 @@ namespace Compze.Tessaging.TessageBus._private.Outbox;
 partial class Outbox
 {
    ///<summary>The outbox's forgetting: deletes, on a thread of its own, what each receiver has received that no delivery's declared<br/>
-   /// predecessor can need any more (<see cref="ITessageStorage.ForgetWhatNoPredecessorNeedsAsync"/>). A delivery stream that has<br/>
-   /// marked a batch received has it forget for the batch's receiver, so the stream, which waits for the marking, waits for no<br/>
-   /// more than the marking.</summary>
+   /// predecessor can need any more (<see cref="ITessageStorage.ForgetWhatNoPredecessorNeedsAsync"/>), in passes at least<br/>
+   /// <see cref="LeastTimeBetweenPasses"/> apart. A delivery stream that has marked a batch received has it forget for the batch's<br/>
+   /// receiver, so the stream, which waits for the marking, waits for no more than the marking.</summary>
    ///<remarks>The storage finds everything forgettable each time it forgets for a receiver, so what is left when the forgetting<br/>
    /// stops is forgotten after the receiver's next acknowledgement, in this process or the endpoint's next. A failure is a failure<br/>
    /// of the endpoint's own storage, and fatal, as the numbering's is.</remarks>
    internal sealed class Forgetting : IDisposable
    {
       ///<summary>The most received tessages one forgetting for a receiver forgets. Forgetting that many has it forget for the receiver<br/>
-      /// again at once.</summary>
+      /// again, in the next pass.</summary>
       const int MostAtOnce = 500;
+
+      ///<summary>The least time between two passes of the forgetting. What the acknowledgements in between leave, the next pass forgets<br/>
+      /// in one transaction for each receiver. So under load the forgetting commits about once a second: a commit for each<br/>
+      /// acknowledgement slowed delivery on MySQL by up to a fifth, since each of its commits waits for the disk.</summary>
+      static readonly TimeSpan LeastTimeBetweenPasses = TimeSpan.FromSeconds(1);
 
       readonly ITessageStorage _storage;
       readonly ITaskRunner _taskRunner;
+      readonly TimeProvider _clock;
       readonly IThreadShared<Receivers> _receivers = IThreadShared.New(new Receivers());
       readonly AutoResetEvent _wake = new(false);
       readonly CancellationTokenSource _stopping = new();
@@ -34,10 +40,11 @@ partial class Outbox
          internal bool HaveStopped;
       }
 
-      internal Forgetting(ITessageStorage storage, ITaskRunner taskRunner)
+      internal Forgetting(ITessageStorage storage, ITaskRunner taskRunner, TimeProvider clock)
       {
          _storage = storage;
          _taskRunner = taskRunner;
+         _clock = clock;
       }
 
       internal void Start()
@@ -67,6 +74,7 @@ partial class Outbox
                WaitHandle.WaitAny([_wake, _stopping.Token.WaitHandle]);
                _stopping.Token.ThrowIfCancellationRequested();
                foreach(var receiverId in _receivers.Locked(TakeTheReceivers)) ForgetFor(receiverId);
+               OnItsThread(Task.Delay(LeastTimeBetweenPasses, _clock, _stopping.Token));
             }
          }
          catch(OperationCanceledException) when(_stopping.IsCancellationRequested) {}
@@ -81,11 +89,13 @@ partial class Outbox
 
       void ForgetFor(EndpointId receiverId)
       {
-#pragma warning disable VSTHRD002 // On the forgetting's own thread (RunOnNamedThreadAsync): the wait holds no thread-pool thread.
-         var forgotten = _storage.ForgetWhatNoPredecessorNeedsAsync(receiverId, MostAtOnce, _stopping.Token).GetAwaiter().GetResult();
-#pragma warning restore VSTHRD002
-         if(forgotten == MostAtOnce) Forget(receiverId);
+         if(OnItsThread(_storage.ForgetWhatNoPredecessorNeedsAsync(receiverId, MostAtOnce, _stopping.Token)) == MostAtOnce) Forget(receiverId);
       }
+
+#pragma warning disable VSTHRD002 // On the forgetting's own thread (RunOnNamedThreadAsync): the waits hold no thread-pool thread.
+      static void OnItsThread(Task task) => task.GetAwaiter().GetResult();
+      static TResult OnItsThread<TResult>(Task<TResult> task) => task.GetAwaiter().GetResult();
+#pragma warning restore VSTHRD002
 
       ///<summary>Stops the forgetting, once the forgetting for a receiver under way, if any, has ended.</summary>
       internal async Task StopAsync()
