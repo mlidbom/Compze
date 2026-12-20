@@ -25,10 +25,14 @@ partial class Outbox
       /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeliveryStreamPredecessorSequenceNumberAsync"/>.</summary>
       Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken);
 
-      ///<summary>Marks the tessages <paramref name="tessageIds"/> received by <paramref name="receiverId"/>, and deletes the receiver's<br/>
-      /// received tessages no delivery's declared predecessor can need any more, all in one transaction — see<br/>
-      /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetTheReceivedTessagesNoPredecessorNeedsAsync"/>.</summary>
+      ///<summary>Marks the tessages <paramref name="tessageIds"/> received by <paramref name="receiverId"/>, all in one transaction.</summary>
       Task MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId receiverId);
+
+      ///<summary>Deletes at most <paramref name="most"/> of the tessages received by <paramref name="receiverId"/> that no delivery's<br/>
+      /// declared predecessor can need any more, and answers how many, in a transaction of its own. So the outbox keeps what it still<br/>
+      /// owes, and of each receiver the one received tessage the next declared predecessor may be: see<br/>
+      /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetTheReceivedTessagesNoPredecessorNeedsAsync"/>.</summary>
+      Task<int> ForgetWhatNoPredecessorNeedsAsync(EndpointId receiverId, int most, CancellationToken cancellationToken);
       ///<summary>Records the stranded tessage at <paramref name="sequenceNumber"/> in the delivery stream to <paramref name="receiverId"/><br/>
       /// as received, as the receiver said it is — see <see cref="ITessagingSqlLayer.IOutboxSqlLayer.RecordTheStrandedTessageAtAsReceivedAsync"/>.<br/>
       /// Throws if no stranded tessage is there: this endpoint's record of the stream and the receiver's then disagree.</summary>

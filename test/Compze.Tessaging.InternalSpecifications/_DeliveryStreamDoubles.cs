@@ -26,7 +26,7 @@ static class DeliveryStreamConnection
                                            Outbox.ITessageStorage? storage = null, ITessagesInFlightTracker? tracker = null) =>
       new(tracker ?? new NullOpTessagesInFlightTracker(), address, poster, discovery,
           new TessagingConnection.BestEffortDeliveryStream.Factory(queues, sender.ServiceLocator.Resolve<BestEffortAttachments>()),
-          storage == null ? null : new TessagingConnection.ExactlyOnceDeliveryStream.Factory(storage, sender.ServiceLocator.Resolve<Outbox.Numbering>()), sender.ServiceLocator.Resolve<ITaskRunner>());
+          storage == null ? null : new TessagingConnection.ExactlyOnceDeliveryStream.Factory(storage, sender.ServiceLocator.Resolve<Outbox.Numbering>(), sender.ServiceLocator.Resolve<Outbox.Forgetting>()), sender.ServiceLocator.Resolve<ITaskRunner>());
 }
 
 ///<summary>Posts what the delivery streams post as the specification has it: the best-effort tevents one at a time, or the<br/>
@@ -77,6 +77,7 @@ sealed class OutboxStorage : Outbox.ITessageStorage
       return Backlog?.Invoke(backlog) ?? backlog;
    }
 
+   public Task<int> ForgetWhatNoPredecessorNeedsAsync(EndpointId peer, int most, CancellationToken cancellationToken) => _inner.ForgetWhatNoPredecessorNeedsAsync(peer, most, cancellationToken);
    public Task RecordTheStrandedTessageAtAsReceivedAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => _inner.RecordTheStrandedTessageAtAsReceivedAsync(peer, sequence, cancellationToken);
    public Task StartAsync() => _inner.StartAsync();
    public TransportTessage.OutGoing TheWireRepresentationOf(ITessage tessage, TessageId id) => _inner.TheWireRepresentationOf(tessage, id);

@@ -61,28 +61,18 @@ partial class Outbox
       public async Task MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId receiverId)
       {
          Argument.Assert(tessageIds.Count > 0);
-         var marked = await RetryDeadlockVictimAsync("marking a batch received", () => TransactionScopeBX.ExecuteAsync(async () =>
-         {
-            var marked = await _sqlLayer.MarkAsReceivedAsync(tessageIds, receiverId).caf();
-            await ForgetWhatNoPredecessorNeedsAsync(receiverId).caf();
-            return marked;
-         }), CancellationToken.None).caf();
+         var marked = await RetryDeadlockVictimAsync("marking a batch received", () => _sqlLayer.MarkAsReceivedAsync(tessageIds, receiverId), CancellationToken.None).caf();
          if(marked != tessageIds.Count)
             this.Log().Info($"{tessageIds.Count - marked} of the {tessageIds.Count} tessages to endpoint {receiverId.Value} were already marked as received. Batch: {string.Join(", ", tessageIds)}");
       }
 
-      ///<summary>How many received tessages one acknowledgement forgets at most: a few more than its batch, as a rule. More are left<br/>
-      /// only by an endpoint whose rows were kept before, which the acknowledgements after forget in turn.</summary>
-      const int MostForgottenAtOnce = 500;
-
-      ///<summary>Deletes the receiver's received tessages that no delivery's declared predecessor can need any more, so that the<br/>
-      /// outbox keeps only what it still owes, and the one received row of each receiver that the next declared predecessor may be:<br/>
-      /// see <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetTheReceivedTessagesNoPredecessorNeedsAsync"/>.</summary>
-      async Task ForgetWhatNoPredecessorNeedsAsync(EndpointId receiverId)
-      {
-         var forgettable = await _sqlLayer.GetTheReceivedTessagesNoPredecessorNeedsAsync(receiverId, MostForgottenAtOnce, CancellationToken.None).caf();
-         await _sqlLayer.ForgetAsync(receiverId, forgettable, CancellationToken.None).caf();
-      }
+      public Task<int> ForgetWhatNoPredecessorNeedsAsync(EndpointId receiverId, int most, CancellationToken cancellationToken) =>
+         RetryDeadlockVictimAsync("forgetting received tessages", () => TransactionScopeBX.ExecuteAsync(async () =>
+         {
+            var forgettable = await _sqlLayer.GetTheReceivedTessagesNoPredecessorNeedsAsync(receiverId, most, cancellationToken).caf();
+            await _sqlLayer.ForgetAsync(receiverId, forgettable, cancellationToken).caf();
+            return forgettable.Count;
+         }), cancellationToken);
 
       public async Task RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
       {

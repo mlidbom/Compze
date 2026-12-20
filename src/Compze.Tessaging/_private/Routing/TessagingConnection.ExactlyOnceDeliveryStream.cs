@@ -30,16 +30,19 @@ partial class TessagingConnection
       {
          readonly Outbox.ITessageStorage _tessageStorage;
          readonly Outbox.Numbering _numbering;
+         readonly Outbox.Forgetting _forgetting;
 
          ///<param name="tessageStorage">The outbox's storage, which backs every stream.</param>
          ///<param name="numbering">The outbox's numbering of its committed rows, which each stream asks to number.</param>
-         internal Factory(Outbox.ITessageStorage tessageStorage, Outbox.Numbering numbering)
+         ///<param name="forgetting">The outbox's forgetting of what receivers have received, which each stream asks to forget.</param>
+         internal Factory(Outbox.ITessageStorage tessageStorage, Outbox.Numbering numbering, Outbox.Forgetting forgetting)
          {
             _tessageStorage = tessageStorage;
             _numbering = numbering;
+            _forgetting = forgetting;
          }
 
-         internal ExactlyOnceDeliveryStream CreateFor(TessagingConnection connection) => new(connection, _tessageStorage, _numbering);
+         internal ExactlyOnceDeliveryStream CreateFor(TessagingConnection connection) => new(connection, _tessageStorage, _numbering, _forgetting);
       }
 
       ///<summary>The most tessages one exchange delivers.</summary>
@@ -51,6 +54,7 @@ partial class TessagingConnection
       readonly TessagingConnection _connection;
       readonly Outbox.ITessageStorage _tessageStorage;
       readonly Outbox.Numbering _numbering;
+      readonly Outbox.Forgetting _forgetting;
       //Keyed by delivery stream sequence number: the send loop always leads with the lowest-sequenced undelivered tessage,
       //and a second offer of an already queued sequence number collapses into the existing entry.
       readonly IThreadShared<SortedDictionary<long, TransportTessage.OutGoing>> _queue = IThreadShared.New(new SortedDictionary<long, TransportTessage.OutGoing>());
@@ -64,11 +68,12 @@ partial class TessagingConnection
       /// the line is tried again, backing off, until it is delivered.</summary>
       readonly IFailuresReportedOncePerRunForEach<TessageId> _failuresToDeliver;
 
-      internal ExactlyOnceDeliveryStream(TessagingConnection connection, Outbox.ITessageStorage tessageStorage, Outbox.Numbering numbering)
+      internal ExactlyOnceDeliveryStream(TessagingConnection connection, Outbox.ITessageStorage tessageStorage, Outbox.Numbering numbering, Outbox.Forgetting forgetting)
       {
          _connection = connection;
          _tessageStorage = tessageStorage;
          _numbering = numbering;
+         _forgetting = forgetting;
          _failuresToDeliver = IFailuresReportedOncePerRunForEach.New<TessageId>(
             reportAFailure: (tessageId, failure) => this.Log().Warning(failure, $"Delivery failed for tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}. It is tried again, backing off, and the log reports again only a failure that differs, and the delivery that succeeds."),
             reportTheRecovery: tessageId => this.Log().Info($"Delivered tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}, after failed deliveries."));
@@ -265,6 +270,7 @@ partial class TessagingConnection
          //The peer confirmed durable admission. Settle these exact receiver rows before retiring the stream.
          _step.Began(batch.Count == 1 ? "marking it as received" : $"marking it as received, with the {batch.Count - 1} tessages after it", pending.TessageId);
          _tessageStorage.MarkAsReceivedAsync([..batch.Select(it => it.TessageId)], _connection.EndpointInformation.Id).GetAwaiter().GetResult();
+         _forgetting.Forget(_connection.EndpointInformation.Id);
 #pragma warning restore VSTHRD002
          return DeliveryAttempt.Delivered;
       }
