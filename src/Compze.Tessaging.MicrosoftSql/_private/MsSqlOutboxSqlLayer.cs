@@ -104,6 +104,83 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                                        .AddParameter(DispatchingTable.EndpointId, endpointId.Value)
                                        .ExecuteNonQueryAsync().caf()).caf();
 
+   public async Task<IReadOnlyList<TessageId>> GetTheReceivedTessagesNoPredecessorNeedsAsync(EndpointId receiverId, int most, CancellationToken cancellationToken) =>
+      await _connectionFactory.ReadRowsAsync(
+         command =>
+         {
+            command.SetCommandText(
+                       $"""
+
+                        SELECT TOP (@Most) d.{DispatchingTable.TessageId}
+                        FROM {_tables.OutboxTessageDispatching} d WITH (FORCESEEK, INDEX({TheIndexOfTheStreamsPositions}))
+                        WHERE d.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                          AND d.{DispatchingTable.DeliveryStreamSequenceNumber} IS NOT NULL -- So that the filtered index of the streams' positions serves the read.
+                          AND d.{DispatchingTable.IsReceived} = 1
+                          AND d.{DispatchingTable.IsStranded} = 0
+                          AND d.{DispatchingTable.DeliveryStreamSequenceNumber} < ({TheFloorOfTheStream})
+                        ORDER BY d.{DispatchingTable.DeliveryStreamSequenceNumber}
+
+                        """)
+                   .AddParameter(DispatchingTable.EndpointId, receiverId.Value)
+                   .AddParameter("Most", most);
+         },
+         reader => new TessageId(reader.GetGuid(0)),
+         cancellationToken).caf();
+
+   string TheIndexOfTheStreamsPositions => $"IX_{_tables.Prefix}_OutboxStreamPosition";
+
+   ///<summary>The pair's floor, as <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetTheReceivedTessagesNoPredecessorNeedsAsync"/> says:<br/>
+   /// its last received sequence number below its first unreceived one. Null when nothing below the first unreceived one is received.</summary>
+   string TheFloorOfTheStream =>
+      $"""
+       SELECT MAX(received.{DispatchingTable.DeliveryStreamSequenceNumber})
+       FROM {_tables.OutboxTessageDispatching} received WITH (FORCESEEK, INDEX({TheIndexOfTheStreamsPositions}))
+       WHERE received.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+         AND received.{DispatchingTable.DeliveryStreamSequenceNumber} IS NOT NULL
+         AND received.{DispatchingTable.IsReceived} = 1
+         AND received.{DispatchingTable.DeliveryStreamSequenceNumber} < COALESCE((SELECT MIN(unreceived.{DispatchingTable.DeliveryStreamSequenceNumber})
+                                                                              FROM {_tables.OutboxTessageDispatching} unreceived WITH (FORCESEEK, INDEX({TheIndexOfTheStreamsPositions}))
+                                                                              WHERE unreceived.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                                                                                AND unreceived.{DispatchingTable.DeliveryStreamSequenceNumber} IS NOT NULL
+                                                                                AND unreceived.{DispatchingTable.IsReceived} = 0),
+                                                                             9223372036854775807)
+       """;
+
+   public async Task ForgetAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)
+   {
+      if(tessageIds.Count == 0) return;
+      const string ids = "OPENJSON(@Ids) WITH (TessageId uniqueidentifier '$') ids";
+      var byTessageId = $"IX_{_tables.OutboxTessages}_Unique_{TessageTable.TessageId}";
+      await _connectionFactory.UseCommandAsync(
+         async command => await command.SetCommandText(
+                                          $"""
+
+                                           SELECT m.{TessageTable.TessageId}
+                                           FROM {ids}
+                                           INNER LOOP JOIN {_tables.OutboxTessages} m WITH (UPDLOCK, ROWLOCK, FORCESEEK, INDEX({byTessageId}))
+                                                   ON m.{TessageTable.TessageId} = ids.TessageId
+
+                                           DELETE d
+                                           FROM {ids}
+                                           INNER LOOP JOIN {_tables.OutboxTessageDispatching} d WITH (FORCESEEK, INDEX(PK_{_tables.OutboxTessageDispatching}))
+                                                   ON d.{DispatchingTable.TessageId} = ids.TessageId
+                                                  AND d.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                                           WHERE d.{DispatchingTable.IsReceived} = 1
+                                             AND d.{DispatchingTable.IsStranded} = 0
+
+                                           DELETE m
+                                           FROM {ids}
+                                           INNER LOOP JOIN {_tables.OutboxTessages} m WITH (FORCESEEK, INDEX({byTessageId}))
+                                                   ON m.{TessageTable.TessageId} = ids.TessageId
+                                           WHERE NOT EXISTS (SELECT 1 FROM {_tables.OutboxTessageDispatching} d WITH (FORCESEEK, INDEX(PK_{_tables.OutboxTessageDispatching}))
+                                                             WHERE d.{DispatchingTable.TessageId} = m.{TessageTable.TessageId})
+
+                                           """)
+                                       .AddNVarcharMaxParameter("Ids", System.Text.Json.JsonSerializer.Serialize(tessageIds.Select(it => it.Value)))
+                                       .AddParameter(DispatchingTable.EndpointId, receiverId.Value)
+                                       .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+   }
+
    public async Task<bool> RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
    {
       await _connectionFactory.UseCommandAsync(

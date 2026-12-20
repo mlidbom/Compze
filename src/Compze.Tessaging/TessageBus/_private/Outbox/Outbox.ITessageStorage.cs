@@ -25,7 +25,9 @@ partial class Outbox
       /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeliveryStreamPredecessorSequenceNumberAsync"/>.</summary>
       Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken);
 
-      ///<summary>Marks the tessages <paramref name="tessageIds"/> received by <paramref name="receiverId"/>, all in one transaction.</summary>
+      ///<summary>Marks the tessages <paramref name="tessageIds"/> received by <paramref name="receiverId"/>, and deletes the receiver's<br/>
+      /// received tessages no delivery's declared predecessor can need any more, all in one transaction — see<br/>
+      /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetTheReceivedTessagesNoPredecessorNeedsAsync"/>.</summary>
       Task MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId receiverId);
       ///<summary>Records the stranded tessage at <paramref name="sequenceNumber"/> in the delivery stream to <paramref name="receiverId"/><br/>
       /// as received, as the receiver said it is — see <see cref="ITessagingSqlLayer.IOutboxSqlLayer.RecordTheStrandedTessageAtAsReceivedAsync"/>.<br/>

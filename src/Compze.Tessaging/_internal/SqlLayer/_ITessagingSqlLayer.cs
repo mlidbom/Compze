@@ -51,6 +51,24 @@ interface ITessagingSqlLayer
       /// Returns how many were newly marked. A replacement connection may already have marked some of them.</summary>
       Task<int> MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId endpointId);
 
+      ///<summary>At most <paramref name="most"/> of the tessages received by <paramref name="receiverId"/> that no delivery's declared<br/>
+      /// predecessor (<see cref="GetDeliveryStreamPredecessorSequenceNumberAsync"/>) can need any more, for the outbox to forget<br/>
+      /// (<see cref="ForgetAsync"/>): the pair's unstranded received rows below its floor. The floor is the pair's last received sequence<br/>
+      /// number below its first unreceived one, stranded or not, or its last received one when none is unreceived. A plain read, which<br/>
+      /// takes no lock.</summary>
+      ///<remarks>A forgotten row is never a declared predecessor, so forgetting changes no delivery. Every unreceived row is above the<br/>
+      /// floor, and so is every row the outbox's numbering numbers later, so the floor's row, received and kept, is below each of them:<br/>
+      /// their declared predecessor is the floor or above it. A received row's delivery may still be under way, and its declared<br/>
+      /// predecessor be lower than it was, but the receiver has admitted it already, and tells a replay by its high-water mark alone.<br/>
+      /// Rows only move from unreceived to received, never back, so what this read finds stays forgettable until it is forgotten.</remarks>
+      Task<IReadOnlyList<TessageId>> GetTheReceivedTessagesNoPredecessorNeedsAsync(EndpointId receiverId, int most, CancellationToken cancellationToken);
+
+      ///<summary>In the caller's transaction, deletes the received, unstranded dispatching rows of <paramref name="tessageIds"/> bound to<br/>
+      /// <paramref name="receiverId"/>, and the tessage rows no receiver's dispatching row is left for. It locks those tessage rows<br/>
+      /// first, so that of two receivers' rows of one tessage forgotten at once, the second to be deleted finds the first gone, and<br/>
+      /// deletes the tessage row too.</summary>
+      Task ForgetAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
+
       ///<summary>Records the stranded tessage at <paramref name="sequenceNumber"/> in the delivery stream to <paramref name="receiverId"/> as<br/>
       /// received, as the receiver said it is: the receiver admitted it before this endpoint recorded its delivery, and the stranding<br/>
       /// followed. Answers whether a stranded tessage there is recorded as received now, by this call or an earlier one: false when<br/>

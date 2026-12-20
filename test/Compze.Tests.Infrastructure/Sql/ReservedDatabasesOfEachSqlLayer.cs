@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Globalization;
 using Compze.DbPool;
 using Compze.DbPool.MicrosoftSql;
 using Compze.DbPool.MySql;
@@ -61,5 +62,36 @@ public static class ReservedDatabasesOfEachSqlLayer
          using var session = @this.OpenASessionOfItsOwn();
          return $"{session.Database} on server {session.DataSource}";
       }
+
+      ///<summary>How many rows the database's one table whose name ends in <c>_</c> and <paramref name="nameEnding"/> holds, whatever its<br/>
+      /// prefix: such as an endpoint's inbox table, with <c>InboxTessages</c>, which the testing host prefixes as it likes.</summary>
+      public long RowsInTheTableWhoseNameEndsWith(string nameEnding)
+      {
+         using var session = @this.OpenASessionOfItsOwn();
+         var table = TheTableWhoseNameEndsWith(session, nameEnding);
+         using var command = session.CreateCommand();
+         command.CommandText = $"SELECT COUNT(*) FROM {table}";
+         return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+      }
+   }
+
+   static string TheTableWhoseNameEndsWith(DbConnection session, string nameEnding)
+   {
+      using var command = session.CreateCommand();
+      command.CommandText = session switch
+      {
+         SqlConnection => "SELECT name FROM sys.tables WHERE name LIKE @Pattern",
+         NpgsqlConnection => "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() AND UPPER(table_name) LIKE @Pattern",
+         MySqlConnection => "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND UPPER(TABLE_NAME) LIKE @Pattern",
+         _ => throw new InvalidOperationException($"{session} is no connection of a SQL layer's.")
+      };
+      var pattern = command.CreateParameter();
+      pattern.ParameterName = "Pattern";
+      pattern.Value = session is SqlConnection ? $"%[_]{nameEnding}" : $"%\\_{nameEnding.ToUpperInvariant()}";
+      command.Parameters.Add(pattern);
+      var tables = new List<string>();
+      using(var reader = command.ExecuteReader())
+         while(reader.Read()) tables.Add(reader.GetString(0));
+      return tables.Single();
    }
 }
