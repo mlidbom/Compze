@@ -289,7 +289,8 @@ follows with a package upgrade that moves its callers. Nothing in another fproj 
 |---|---|---|
 | 1, Compze.Infrastructure's database process locks | [Public renames, sibling group 1: Compze.Infrastructure's database process locks](cloyt:topic?id=1ea4e077d89c426cb077e80679ed3b7b) | Decided 2026-12-20: "go", the table below. infra-head releases it first and alone, as the Sql packages' 0.81.0-alpha. ti-head then releases Compze.TypeIdentifiers on it, whose interner persistence calls `CreateDedicatedPool`, `CreateSessionScopedLock` and `RunWithLockHeld`: an older Compze.TypeIdentifiers with the new Sql packages fails at run time. Compze raises both together |
 | 2, Compze.Infrastructure's stored JSON and serialized data migrations | [Public renames, sibling group 2: Compze.Infrastructure's stored JSON and serialized data migrations](cloyt:topic?id=f4c1a70253234ceaadba7ac86b8267cc) | Decided 2026-12-20: "go", the table below. infra-head makes it together with sibling group 3, as one breaking release of its packages after the lock renames. Compze follows, and Cloyt, which uses both values of `TestDatabaseSchemas` in five files |
-| 3, Compze.Infrastructure's unit of work participation | [Public renames, sibling group 3: Compze.Infrastructure's unit of work participation](cloyt:topic?id=c9837c863ba046aeb8311c5147451aca) | Put to Magnus 2026-12-20, 4 rows |
+| 3, Compze.Infrastructure's unit of work participation | [Public renames, sibling group 3: Compze.Infrastructure's unit of work participation](cloyt:topic?id=c9837c863ba046aeb8311c5147451aca) | Decided 2026-12-20: "go", the table below. infra-head makes it in one change with sibling group 2. Compze follows: Compze.Tessaging calls three of the four in 12 places, Compze.Teventive the fourth in 2 |
+| 4, Compze.TypeIdentifiers' mapper attribute and interner | [Public renames, sibling group 4: Compze.TypeIdentifiers' mapper attribute and interner](cloyt:topic?id=ca991c8ecc5b4208b4576f44b3f1179d) | Put to Magnus 2026-12-20, 4 rows |
 
 Sibling group 1, as decided:
 
@@ -336,6 +337,19 @@ Sibling group 2, as decided:
   `ISerializedDataStoreMigrator.TakeExclusiveUseAsync`, `VerifyStoredTypesAreMappedAsync` and `MigrateAsync`, and
   `SerializedDataVersionOverrideRegistrar.OverrideSerializedDataVersionOfAssemblyContaining<T>`.
 - **Nothing stored or sent depends on these snames.** `TestDatabaseSchemas` is an option of a test's registration.
+
+Sibling group 3, as decided:
+
+| Today | After |
+|---|---|
+| `IUnitOfWorkResolver.InTheAmbientTransaction(scopeResolver)` | `IUnitOfWorkResolver.JoinAmbientTransaction(scopeResolver)` |
+| `IUnitOfWorkResolver.ThatBegan(transaction)` | `IUnitOfWorkResolver.FindManaging(transaction)`: null for a transaction that no runner began |
+| `UnitOfWorkId.OfTheAmbientTransaction()` | `UnitOfWorkId.Current`, a property, as .NET's `Transaction.Current` |
+| `UnitOfWorkId.TryReportAfterCommit(failure)` | `TryReportPostCommitFailure(failure)` |
+
+- **"Join" and "manage" are the two words of the rule for transactions:** what manages a transaction begins it, and what
+  takes part in one joins it.
+- **Stays:** `UnitOfWorkParticipation`, the class that holds the four.
 
 The list of candidates was read from the packages of the morning of 2026-12-20. Each group's table is read again from
 its fproj's main before it is posted.
