@@ -13,7 +13,8 @@ Only what is decided is here. A row is added when Magnus has answered its group,
 - **Magnus reviews every public rename himself, in groups of about 10,** one topic for each group, listed on
   [Public renames in Compze: how many, and the groups you would review](cloyt:topic?id=5fe16a46440c420d89d43df5fd185919).
   Groups 1 and 2 are the recurring terms and shapes, which settle many rows of the later groups.
-- **No code changes until he has answered the groups.**
+- **A group's renames are made on the branch when he gives the go for that group.** Nothing is released until he has
+  answered every group.
 - **The public surface goes first,** in one release, with a list of old and new snames that the client fprojs' aigents
   replay: snames, their doc comments, the pages published on compze.net and exception messages.
 - **Internals and comments follow,** an area at a time. Their snames are not put to Magnus.
@@ -57,6 +58,52 @@ In doc comments and documents, with no public sname of their own:
 | refuses | rejects |
 | holds up | blocks |
 | holding no thread | without blocking a thread |
+
+### How the prose was reworded
+
+Done in the published pages, the packages' READMEs and the doc comments of every file outside the `_internal` and
+`_private` namespaces. The internals pass and the exception and log messages follow the same table.
+
+| Today | Standard | Example after |
+|---|---|---|
+| keeps, of data in a database or a file | stores | "The publishing endpoint stores the schedule in its durable inbox" |
+| a store keeps a class or a taggregate | persists | "the taggregate classes a store persists" |
+| a store kept in files, kept in tables | a store with its storage in files, in tables | "In a store with its storage in tables" |
+| keeps, of a lock or a reference in memory | holds | "A stopped endpoint holds the lock until then" |
+| keeps, of what stays the same through a change | retains, preserves | "A type renamed retains its type id", "preserves the order" |
+| keeps, of a read model or a connection | maintains | "an endpoint that maintains a read model of orders" |
+| keeps X from doing Y | prevents X from doing Y | "prevents the host from rethrowing it" |
+| version control keeps a file | tracks | |
+| kept in a static field | stored in a static field | |
+| a try, tries, of a handler's run | a handling attempt, attempts | "marked failed at its first handling attempt" |
+| tried again | retried | "the tessage is retried" |
+| untried, of a tessage in an offline partition | unhandled, and the endpoint holds it | "holds its tessages, unhandled, until it is back online" |
+| answers, of a method or a tuery | returns, its result | "returns `Option.None`" |
+| answers, of a peer or a server | responds | "the running process didn't respond" |
+| asks, of a process that wants the endpoint | requests | "when another process requests the endpoint" |
+| asks, is asked about, of a function | calls, is called for | "The partitioner is called for an at-least-once tommand" |
+| asks the database | queries | |
+| asks of, as a requirement | requires | "What it requires of a taggregate" |
+| tells, hears of, of a tevent or a notice | notifies, is notified of, reports, receives | |
+| tells apart | distinguishes | |
+| tells, of a value that shows something | indicates, determines | "`MayHaveExecuted` indicates whether" |
+| hands, of an argument | passes, supplies | "passes it to the handler" |
+| meets, has met, of peers | discovers, has discovered | |
+| meeting, of code that finds something | on encountering | |
+| peer memory | known peers | "durably stored known peers" |
+| patience | timeout, handler-availability timeout | |
+| lets go of | releases | |
+| keeps to, of a structure or a naming | follows | |
+
+Left as they are:
+
+- **Plain English with no technical term behind it:** "keeps failing", "keeps trying", "keeps serving", "keep alive",
+  "the compiler keeps the two apart", "tries to take", and the sentences that define the kinds of tessage: "a tommand
+  tells its one handler to do something", "a tuery asks its one handler a question".
+- **"Hands over", the verb for handover between processes.** The noun "hand-over" waits for group 3.
+- **"Keeps its place" in the handling order,** and "declines" for a partitioner: they wait for group 7, which decides
+  the terms of `TessageBus.HandlingOrder`.
+- **"At rest" for stored tevents,** which is the standard sense.
 
 ### Row 1 in full
 
@@ -105,6 +152,8 @@ Not decided yet.
 | 1, the recurring terms | [Public renames, group 1: the recurring terms](cloyt:topic?id=c4347ace98614e8da4edec174ef66391) | Decided 2026-12-20. Renamed in the commit "Standard terms in the public API, group 1". Row 2's `OnHandoverRequested` waits for group 2 |
 | 2, the recurring shapes | [Public renames, group 2: the recurring shapes](cloyt:topic?id=18f84ea106824c468cb9b413b062d051) | Put to Magnus |
 | 3 to 14 | listed on [Public renames in Compze: how many, and the groups you would review](cloyt:topic?id=5fe16a46440c420d89d43df5fd185919) | Not yet put to him: handover between processes; peers, discovery and readiness; retrying an at-least-once tommand; failed tessages and administration; handling order and tevent observation; endpoint registries; the testing host; declaring a memory image state store; its files and tables; taggregates and taggregate stores; tessage type markers; small utilities |
+
+| Group 1's prose | the same topic | Reworded in the published pages, the READMEs and the public types' doc comments. Not yet: exception and log messages, internals, `dev_docs`, the rules |
 
 Two snames of group 1 were derived from his choices and shown to him afterwards:
 `TestingEndpointHost.DisposeWithoutAwaitingTessagesInFlightAsync` and `Exceptions.EndpointNotReadyException`.
