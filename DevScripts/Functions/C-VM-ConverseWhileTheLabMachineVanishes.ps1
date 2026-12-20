@@ -6,39 +6,39 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
 
     .DESCRIPTION
     Starts one of the lab program's ways to converse on the host, against the lab endpoint in the lab machine. A few
-    seconds in, it makes the machine vanish in the way asked for, and later brings it back. When the conversation is over
+    seconds in, it makes the machine vanish as requested, and later brings it back. When the conversation is over
     it writes one timeline, in time order: what was done to the machine (the lines marked >>>>>>), what the conversing
-    side logged, and one line for each tuery, answered and how fast, or failed, after how long and with what.
+    side logged, and one line for each tuery, its duration and any failure.
 
     The two ways to converse:
 
-      -LabEndpointAddress  A pure client that is told the lab endpoint's address (the lab program's converse command).
+      -LabEndpointAddress  A pure client configured with the lab endpoint's address (the lab program's converse command).
                            The lab endpoint must be running: C-VM-StartLabEndpoint, whose result is the address to pass.
-      -ThroughRegistry     An endpoint that is told no address (converse-through-registry). It hosts the lab's registry
+      -ThroughRegistry     An endpoint with no configured peer address (converse-through-registry). It hosts the lab's registry
                            server on the host, and finds the lab endpoint through the lab registry. This command starts
-                           the lab endpoint itself, before the registry server exists, told where the server will listen.
+                           the lab endpoint itself, before the registry server exists, with the registry server's listen address.
 
     The ways to vanish:
 
-      Pause              The machine is paused, then resumed. Nothing in it runs meanwhile, and nothing is told.
+      Pause              The machine is paused, then resumed. Nothing in it runs meanwhile, and no notification is sent.
       DisconnectNetwork  Its network adapter is disconnected from the virtual switch, then connected again. The guest
-                         runs on, and keeps its address.
+                         runs on, and retains its address.
       TurnOff            The machine is turned off, as by a power cut, and stays off: start it from its baseline again.
       KillLabProgram     The lab program is killed in the guest, and stays killed: the machine is up, its endpoint gone.
       RestartLabProgram  The lab program is killed in the guest, then started again: its endpoint comes back at a new
                          address, as an application does that is closed and opened again. Only with -ThroughRegistry:
-                         a pure client was told the old address.
+                         a pure client has only the old address.
       Never              Nothing is done to the machine: a conversation with nothing in its way, to compare the others
                          with, or with a lab machine whose clock was set apart from its host's
                          (C-VM-StartLabMachineFromBaseline -GuestClockAheadByMinutes).
 
     The host and the guest are neighbors on one network, with no router between them, and Windows treats a neighbor
-    that stops answering in a way of its own. About ten seconds after the guest stops answering what the host sends it,
+    that stops responding differently. About ten seconds after the guest stops responding to the host,
     the host's Windows marks it unreachable in its neighbor cache. From then on it sends nothing more to the guest on
     the network they share: what is meant for the guest goes to the host's default gateway instead, and is lost. It
-    does not ask for the guest again by itself. It finds the guest when the guest next asks for the host, which a
+    does not retry address resolution on its own. It discovers the guest on the next request from it, which a
     guest that was paused does about ten seconds after it is resumed, when its own keepalive has given the old
-    connection up. So after a pause the host's first connects go unanswered, for ten seconds or more, whatever
+    connection up. So after a pause the host's first connection attempts receive no response for ten seconds or more, whatever
     Compze does.
     -KeepTheGuestInTheHostsNeighborCache takes that out of a run: the host then goes on sending to the guest, as it
     would to a machine beyond a router, which is the neighbor it would then have, and which does not vanish.
@@ -132,7 +132,7 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
     }
     $labProgram = Join-Path $builtLabProgram "$labProgramName.exe"
     if ($Vanish -eq 'RestartLabProgram' -and -not $ThroughRegistry) {
-        Write-CommandFailure -Command $PSCmdlet -Message "RestartLabProgram needs -ThroughRegistry: the lab endpoint comes back at a new address, which a pure client told the old one never learns."
+        Write-CommandFailure -Command $PSCmdlet -Message "RestartLabProgram needs -ThroughRegistry: the lab endpoint comes back at a new address, which a pure client configured with the old one never discovers."
         return
     }
     $hyperVHost = if (-not $OnThisMachine) { Get-ConfiguredHyperVHost }
@@ -144,7 +144,7 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
     function Stop-LabProgramInGuest { Invoke-InLabGuest -ArgumentList $labProgramName { param($labProgram) Get-Process $labProgram | Stop-Process -Force } }
 
     # Listening at port 0 has Windows pick a free port. It is free again once the listener stops, and Windows does not
-    # hand it out to anything else for a long while: it picks such ports in turn.
+    # assign it to anything else for a long while: it picks such ports in turn.
     function Get-FreePortOn([string]$address) {
         $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Parse($address), 0)
         $listener.Start()
@@ -156,7 +156,7 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
         $hostAddress = Get-LabHostAddress
         if (-not $RegistryServerPort) { $RegistryServerPort = Get-FreePortOn $hostAddress }
         $registryServerListensAt = "${hostAddress}:$RegistryServerPort"
-        Mark "starting the lab endpoint in the guest, told that its registry server will listen at $registryServerListensAt"
+        Mark "starting the lab endpoint in the guest, with registry server address $registryServerListensAt"
         $startedAt = C-VM-StartLabEndpoint -RegistryServerListensAt $registryServerListensAt -OnThisMachine
         Mark "the lab endpoint listens at $startedAt"
         $howToConverse = @('converse-through-registry', $registryServerListensAt)
@@ -202,7 +202,7 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
             'RestartLabProgram' { Mark 'starting the lab program in the guest again'; $startedAt = C-VM-StartLabEndpoint -RegistryServerListensAt $registryServerListensAt -OnThisMachine; Mark "the lab endpoint listens at $startedAt" }
         }
 
-        # A tuery asked just before the conversation's time is up may take the connect timeout to fail.
+        # A tuery sent just before the conversation's time is up may take the connect timeout to fail.
         if (-not $conversation.WaitForExit(($SecondsAfterComingBack + 90) * 1000)) {
             Mark 'the conversation had not ended 90 s after it should have: killing it'
             $conversation.Kill()

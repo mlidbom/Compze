@@ -21,7 +21,7 @@ Then reload: `. $PROFILE`
 
 ### Build & Test Workflow
 
-Every command that builds, packs or cleans the solution, such as C-Build, C-Pack, C-Clean, C-Test's build, C-SimulateRelease and C-Compare-PublicApi, builds with 8 MSBuild nodes (`-maxCpuCount:8`), or one for each logical processor on a machine with fewer, where dotnet by default starts one for each logical processor, and below normal priority (`-lowPriority`), so that the rest of the machine's work comes first. `-MaxCpuCount <n>` on each of them sets the node count. MSBuild keeps its nodes after a build, for the next to reuse, unless the environment variable `MSBUILDDISABLENODEREUSE` is `1`: `$env:MSBUILDDISABLENODEREUSE = '1'; C-Build -MaxCpuCount 4` builds with 4 nodes, which end with the build. C-Test runs 8 test assemblies at once by default, which is no slower than more. `dev_docs/msbuild-node-counts-of-builds-and-test-runs.md` has the measurements.
+Every command that builds, packs or cleans the solution, such as C-Build, C-Pack, C-Clean, C-Test's build, C-SimulateRelease and C-Compare-PublicApi, builds with 8 MSBuild nodes (`-maxCpuCount:8`), or one for each logical processor on a machine with fewer, where dotnet by default starts one for each logical processor, and below normal priority (`-lowPriority`), so that the rest of the machine's work comes first. `-MaxCpuCount <n>` on each of them sets the node count. MSBuild retains its nodes after a build, for the next to reuse, unless the environment variable `MSBUILDDISABLENODEREUSE` is `1`: `$env:MSBUILDDISABLENODEREUSE = '1'; C-Build -MaxCpuCount 4` builds with 4 nodes, which end with the build. C-Test runs 8 test assemblies at once by default, which is no slower than more. `dev_docs/msbuild-node-counts-of-builds-and-test-runs.md` has the measurements.
 
 - **C-Clean** - Performs a deep clean of the Compze solution
   - `-FullGitReset` - Performs full git reset, removes all untracked files (requires clean working tree, backs up TestUsingPluggableComponentCombinations)
@@ -42,7 +42,7 @@ Every command that builds, packs or cleans the solution, such as C-Build, C-Pack
   - `-SingleThreadedTesting` - Run tests single-threaded for debugging
   - `-MaxParallelAssemblies <n>` - Run at most this many test assemblies at once: by default 8, or one for each logical processor on a machine with fewer; 0 leaves it to MSBuild, which runs one for each logical processor
   - `-MaxParallelThreads <n>` - Run at most this many test classes at once within each test assembly: by default 8, or one for each logical processor, xUnit's own default, on a machine with fewer. With 8 test assemblies at once, it cut a run's processor time by 18% at the same wall time, and MySQL's DDL throughput stops rising at about 8 at once; 0 leaves it to xUnit
-  - `-KeepResultsIn <folder>` - Keep each run's TRX files, with each failure's message and stack trace, under this folder. Without it, they are kept, under the temporary folder, only when a test process crashed
+  - `-KeepResultsIn <folder>` - Store each run's TRX files, with each failure's message and stack trace, under this folder. Without it, C-Test retains them in the temporary folder only if a test process crashes
   - `-ShowOutput` - Also show what each test that passed wrote to its test output, xUnit's `ITestOutputHelper`, such as a performance test's measurements: `dotnet test` shows only a failed test's. Meant for a run with `-Filter`
   - When a test process crashes, such as by `Environment.FailFast`, the console shows only `[FATAL ERROR] Xunit.Sdk.TestPipelineException`: C-Test then shows, after the failed tests, what that test assembly's run wrote to standard output, which says why, with its middle cut when it is long, and where its TRX file is
   - `-Iterations <n>` - Run suite multiple times and show summary
@@ -55,11 +55,11 @@ Every command that builds, packs or cleans the solution, such as C-Build, C-Pack
 
 ### The across-machines lab
 
-Trying Compze's endpoints across machines: the lab machine is a Hyper-V virtual machine, in `C:\CompzeVMLab`, and the lab program (`test/Compze.Tests.AcrossMachines.Lab`) hosts an endpoint over TCP in it and converses with that endpoint from the host: the machine whose Hyper-V runs the lab machine. The commands need membership of the Hyper-V Administrators group.
+The lab machine for testing Compze's endpoints across machines is a Hyper-V virtual machine, in `C:\CompzeVMLab`, and the lab program (`test/Compze.Tests.AcrossMachines.Lab`) hosts an endpoint over TCP in it and converses with that endpoint from the host: the machine whose Hyper-V runs the lab machine. The commands need membership of the Hyper-V Administrators group.
 
-The lab machine and its host share a network of their own, the same on every host: the Hyper-V switch `Lab NAT`, an Internal switch whose subnet, 10.77.42.0/24, the host translates to its own network, so that the lab machine reaches the internet through it. The host is 10.77.42.1 there. Nothing hands addresses out on it, so the lab machine keeps the address reserved for it, 10.77.42.10, in its own Windows: `C-VM-CreateLabMachine` sets it. The host's firewall lets in whatever comes from the subnet, through the rule "Lab NAT guests may reach this computer".
+The lab machine and its host share a network of their own, the same on every host: the Hyper-V switch `Lab NAT`, an Internal switch whose subnet, 10.77.42.0/24, the host translates to its own network, so that the lab machine reaches the internet through it. The host is 10.77.42.1 there. There is no DHCP server. `C-VM-CreateLabMachine` configures the lab machine with its reserved static address, 10.77.42.10. The host's firewall lets in whatever comes from the subnet, through the rule "Lab NAT guests may reach this computer".
 
-The switch, the translation and the firewall rule are set up once for each host, from an elevated process, and stay as they are when the host restarts: `dev_docs/hyperv-nat-network.md` says how. No `C-VM-*` command makes them: how far its virtual machines may reach into a computer is its owner's decision. `C-VM-TestLabNetwork` tells whether the lab machine and the host reach each other. (Until 2026-12-02 the lab machine was on Hyper-V's Default Switch, whose subnet and network adapter Windows makes anew each time the host starts: the host's firewall rule named that adapter, and held until the next restart.)
+The switch, the translation and the firewall rule are set up once for each host, from an elevated process, and stay as they are when the host restarts: `dev_docs/hyperv-nat-network.md` says how. No `C-VM-*` command makes them: how far its virtual machines may reach into a computer is its owner's decision. `C-VM-TestLabNetwork` reports whether the lab machine and the host reach each other. (Until 2026-12-02 the lab machine was on Hyper-V's Default Switch, whose subnet and network adapter Windows makes anew each time the host starts: the host's firewall rule named that adapter, and held until the next restart.)
 
 #### The lab machine on another machine's Hyper-V
 
@@ -96,19 +96,19 @@ $encrypted = [Security.Cryptography.ProtectedData]::Protect(
   - `-SourceMachine`, `-SourceCheckpoint`, `-SourceGuestCredentialPath` select a different source VM, checkpoint or credential on the Hyper-V host.
 
 - **C-VM-StartLabMachineFromBaseline** - Restores the `baseline` checkpoint, boots the lab machine and waits until its Windows is up. Whatever ran in it before is discarded
-  - `-GuestClockAheadByMinutes <n>` - Sets the lab machine's clock that many minutes ahead of the host's, behind it when negative, and keeps it there, for trying Compze between machines whose clocks disagree
+  - `-GuestClockAheadByMinutes <n>` - Sets the lab machine's clock that many minutes ahead of the host's, behind it when negative, and maintains that offset to test Compze between machines whose clocks disagree
 
-- **C-VM-TestLabNetwork** - Tries the network between the host and the lab machine, each way, and a download from the internet from both; writes how each went. Run it when the two cannot reach each other, or when a download in the lab machine stalls
+- **C-VM-TestLabNetwork** - Tests connectivity in both directions between host and guest, downloads a file from the internet on both and reports the results. Run it when the two cannot reach each other, or when a download in the lab machine stalls
   - `-FileToDownload` - The address of the file both sides download
 
 - **C-VM-StartLabEndpoint** - Copies the built lab program into the lab machine and starts it there serving the lab endpoint; returns the endpoint's address, which the lab program's `converse` command on the host takes
   - `-RegistryServerListensAt` - The address and port of the lab's registry server, such as `10.77.42.1:51000`: the lab endpoint then participates in the lab registry there, whether or not the server is up yet
 
 - **C-VM-ConverseWhileTheLabMachineVanishes** - Holds a conversation with the lab endpoint from the host while the lab machine is made to vanish and to come back, and writes one timeline: what was done to the machine, and what each tuery experienced
-  - `-LabEndpointAddress` - Converse as a pure client told the lab endpoint's address: the address `C-VM-StartLabEndpoint` returned
-  - `-ThroughRegistry` - Converse as an endpoint that is told no address: it hosts the lab's registry server on this computer and finds the lab endpoint through the lab registry. The command starts the lab endpoint itself
+  - `-LabEndpointAddress` - Converse as a pure client using the address `C-VM-StartLabEndpoint` returned
+  - `-ThroughRegistry` - Converse as an endpoint with no configured peer address. It hosts the lab's registry server on this computer and finds the lab endpoint through the lab registry. The command starts the lab endpoint itself
   - `-Vanish` - `Pause`, `DisconnectNetwork`, `TurnOff`, `KillLabProgram`, or with `-ThroughRegistry` also `RestartLabProgram`; `Never` does nothing to the machine, for a conversation to compare the others with
-  - `-KeepTheGuestInTheHostsNeighborCache` - Gives the host a permanent entry for the lab machine in its neighbor cache during the run. Without it the host's Windows marks a lab machine that stopped answering unreachable after about ten seconds, and then sends nothing more to it on their network until the lab machine itself asks for the host: after a pause the host's first connects go unanswered for ten seconds or more, whatever Compze does. With it the host goes on sending, as to a machine beyond a router
+  - `-KeepTheGuestInTheHostsNeighborCache` - Gives the host a permanent entry for the lab machine in its neighbor cache during the run. Without it, Windows marks an unresponsive guest unreachable after about ten seconds and stops sending directly to it until it receives a request from the guest. After a pause the host's first connection attempts get no response for ten seconds or more. With it the host goes on sending, as to a machine beyond a router
   - `-ConversationOptions` - Options for the lab program's `converse` command, such as `'--tueries-per-round', '8'`
   - `-SecondsBeforeVanishing`, `-SecondsVanished`, `-SecondsAfterComingBack`, `-FailuresInFull`
 
@@ -140,11 +140,11 @@ runs a command on it, and asserts what it does. A change to these commands, or t
 - **C-Prepare-Release** - Prepares the next release, which publishes all of Compze's packages at one version: raises the version `CompzeVersion.props` sets above main's, and moves each package's changelog entries, files of their own under `src/<PackageId>/changelog-entries`, into a section for the new version at the top of its changelog; a package with none gets the entry that it has no changes of its own
   - `-Patch` to raise the patch version rather than the minor; `-Version` to raise to any version above every version released
   - Running it again is safe: the entries added since join the new section
-  - Refuses, changing nothing, when main has commits the checkout hasn't merged, when no changelog has entries, and when a changelog's section for a released version differs from what its release published: an entry there is in no release's notes
+  - Rejects the release without changing anything when main has commits the checkout hasn't merged, when no changelog has entries, and when a changelog's section for a released version differs from what its release published: an entry there is in no release's notes
 
 - **C-SimulateRelease** - Packs with real versions and runs the release's checks, as Create Releases runs them before publishing (`.github/scripts/Invoke-ReleaseChecks.ps1`): every package at Compze's one version, which packages are new, and their changelog sections; it shows each new package's release notes
   - `-NoBuild`, `-NoPack`
-  - Refuses, before packing, a changelog's section for a released version that differs from what its release published, as C-Prepare-Release does, and entry files left while the version awaits its release
+  - Before packing, rejects a changelog's section for a released version that differs from what its release published, as C-Prepare-Release does, and entry files left while the version awaits its release
   - The real release is the Create Releases workflow (`.github/workflows/publish-nuget.yml`), run by hand only after a CI run that covers the commit has passed: see `.claude/rules/02-universal-compze/100-releasing.md`
 
 - **C-Clear-NuGetCache** - Removes this repository's packages from Compze's restore folder (`~/.nuget/compze-packages` by default). Use it before restoring a focused solution when a local pack reused a version. Ordinary C-Pack gives each build a timestamped version.
@@ -160,7 +160,7 @@ runs a command on it, and asserts what it does. A change to these commands, or t
 
 - **C-Validate-SolutionStructure** - Validates the Compze solution structure: every root `.slnx` names only project files that exist, and every project has the flat layout. Silent when it is sound; fails, listing the violations, when not. C-Build runs it before building, and CI's build-and-test action runs the same checks (`.github/scripts/Assert-SolutionStructure.ps1`)
 
-- **C-Get-PublicApiUsage** - Lists who uses each public type and member of Compze's libraries, and what few or none use: for each library, what no other Compze library references and at most `-MaxUsers` (1 by default) of the repositories that use Compze's packages use, with its uses in its own library, in Compze's tests (its own specifications told apart from the other test projects) and in the published docs, the samples and DevScripts. For the question whether a type or member belongs in Compze, such as before a library goes stable. Builds first
+- **C-Get-PublicApiUsage** - Lists who uses each public type and member of Compze's libraries, and what few or none use: for each library, what no other Compze library references and at most `-MaxUsers` (1 by default) of the repositories that use Compze's packages use, with its uses in its own library, in Compze's tests (its own specifications distinguished from the other test projects) and in the published docs, the samples and DevScripts. For the question whether a type or member belongs in Compze, such as before a library goes stable. Builds first
   - Uses by other Compze libraries and by the repositories' builds come from the compiled assemblies, exactly; uses in the repositories' tracked source are marked `~`, as another type's member of the same name counts too. The report says how old each repository's builds are
   - `-Repositories` - Defaults to the git repositories beside Compze's main checkout, worktrees left out; those that reference no Compze package are named and skipped
   - `-Projects` (names, wildcards allowed), `-NoBuild`, `-OutFile` (markdown), `-TsvFile` (every public type and member with its users)
@@ -170,7 +170,7 @@ runs a command on it, and asserts what it does. A change to these commands, or t
 
 ### Project Management
 
-Each command keeps the flat layout, `src/<ProjectName>/<ProjectName>.csproj` or the same under `test/`, and ends by syncing
+Each command preserves the flat layout, `src/<ProjectName>/<ProjectName>.csproj` or the same under `test/`, and ends by syncing
 FlexRef, so that the references it changed are flex references. `Get-Help <command> -Full` says what each does.
 Their specifications, `DevScripts/DevScripts.Specifications`, run each in a throwaway repository laid out as Compze's, and
 build its solution after.

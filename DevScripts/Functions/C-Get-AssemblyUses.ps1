@@ -5,7 +5,7 @@ function C-Get-AssemblyUses {
     Lists every type and member one Compze sproj's compiled assembly uses of others, and whether each is internal to the assembly that declares it
 
     .DESCRIPTION
-    For the questions a split of Compze asks: what crosses an InternalsVisibleTo grant, and so what a grant could be
+    For planning a split of Compze, this shows what crosses an InternalsVisibleTo grant, and so what a grant could be
     removed for; what a package would have to copy, or another make public, before it can move to another repository;
     and whether a step of such work left behind any use it set out to remove.
 
@@ -14,7 +14,7 @@ function C-Get-AssemblyUses {
     public, or protected in a public type, which needs no InternalsVisibleTo grant. A type referenced with none of its
     members gets one line of its own.
 
-    Where the answer comes from: the metadata of the compiled assemblies, exact: an overload is matched by its signature,
+    It reads the compiled assemblies' metadata. It matches overloads by signature,
     and a member referenced through a derived type is looked up in its base types in the same assembly. It reads the
     assemblies of the latest Debug build, and builds the solution first, unless NoBuild. Properties show as their get_
     and set_ methods, events as their add_ and remove_ methods, and extension blocks as the static methods the compiler

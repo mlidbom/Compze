@@ -8,7 +8,7 @@ $script:previous = git rev-parse HEAD~1
 $script:dispatched = $false
 $script:waited = $false
 
-# Answers as gh prints them after applying --jq, using the real matrix of CiTestJobs.ps1.
+# Responses as gh prints them after applying --jq, using the real matrix of CiTestJobs.ps1.
 function script:gh {
     $global:LASTEXITCODE = 0
     $request = "$args"

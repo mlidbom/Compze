@@ -12,7 +12,7 @@ public sealed class ProgramRun
    /// <summary>
    /// What the scenarios' programs inherit of the environment, changed: MSBuild leaves no node and no compiler server running<br/>
    /// after a build in a scenario's repository, which would hold the repository's folder open after the scenario; gh starts no<br/>
-   /// process to send its telemetry, which outlives gh in the temporary folder and would hold that open; nothing asks for input<br/>
+   /// process to send its telemetry, which outlives gh in the temporary folder and would hold that open; nothing prompts for input<br/>
    /// or prints in colour.
    /// </summary>
    /// <remarks>

@@ -7,7 +7,7 @@ function Update-TestAssembliesThatPassedRecord {
     .DESCRIPTION
     C-Test skips a test assembly whose inputs hash the same as when it passed (Compare-TestAssembliesWithTheirLastPass). A
     failure with the same inputs disproves the pass, so a test assembly that failed is forgotten until it passes again.
-    The record is $script:TestAssembliesThatPassedRecordPath, kept by Internals/TestAssembliesThatPassed.cs.
+    The record is $script:TestAssembliesThatPassedRecordPath, stored by Internals/TestAssembliesThatPassed.cs.
 
     .PARAMETER Passed
     The DLLs of the test assemblies that passed

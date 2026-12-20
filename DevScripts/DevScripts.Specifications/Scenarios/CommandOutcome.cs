@@ -4,7 +4,7 @@ namespace DevScripts.Specifications.Scenarios;
 
 /// <summary>
 /// What a run of a DevScripts command left in a scenario's repository: the run itself and the repository as it left it. And, for a<br/>
-/// scenario marked with <see cref="ChecksTheRepositoryAfterTheCommandAttribute"/>, what the tools that keep sprojs in order,<br/>
+/// scenario marked with <see cref="ChecksTheRepositoryAfterTheCommandAttribute"/>, what the sproj maintenance tools,<br/>
 /// <c>C-FlexRef-Sync</c> and the csproj check, <c>C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders</c>,<br/>
 /// still found to change when run after it, and the build of the solution after them.
 /// </summary>
@@ -31,7 +31,7 @@ public sealed class CommandOutcome
       _build = repository.BuildTheSolution();
    }
 
-   /// <summary>The run of the command: its exit code, 1 when it refused or failed, and what it printed.</summary>
+   /// <summary>The run of the command: its exit code, 1 on rejection or failure, and what it printed.</summary>
    public ScriptRun Run { get; }
 
    /// <summary>The files the run changed, uncommitted, as <c>git status --porcelain</c> lists them.</summary>

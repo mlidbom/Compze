@@ -145,7 +145,7 @@ sealed class ServersOfADbPoolService
    ///<summary>Each server the service's configuration names and it doesn't own, as the service names it, such as <c>MySQL at localhost:3306</c>.</summary>
    internal IReadOnlyList<string> NotOwned { get; }
 
-   ///<summary>Asks the service at <paramref name="address"/>, by the DbPool service tool that this checkout's tool manifest pins, for its<br/>
+   ///<summary>Queries the service at <paramref name="address"/> with the DbPool service tool specified in this checkout's manifest for its<br/>
    /// status as JSON.</summary>
    internal static ServersOfADbPoolService Read(string address)
    {
@@ -397,7 +397,7 @@ sealed class ServerObserver
          SELECT coalesce(sum(sessions), 0)::bigint, coalesce(sum(sessions) FILTER (WHERE datname ILIKE 'compze_dbpool_%'), 0)::bigint
          FROM pg_stat_database
          """,
-         //On Windows, PostgreSQL writes its WAL with each write durable (wal_sync_method = open_datasync), so its fsyncs tell nothing.
+         //On Windows, PostgreSQL writes its WAL with each write durable (wal_sync_method = open_datasync), so its fsyncs give no useful information.
          new DurableWrites("SELECT wal_bytes::bigint FROM pg_stat_wal", "MB of WAL", 1048576)),
       SqlEngine.MySql => new ServerObserver(server, "mysqld.exe", new MySqlConnection(server.MasterConnectionString), """
          SELECT PROCESSLIST_DB, CASE WHEN PROCESSLIST_COMMAND = 'Sleep' THEN 1 ELSE 0 END FROM performance_schema.threads

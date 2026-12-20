@@ -102,14 +102,14 @@ sealed class PublicApiItem
    ///<summary>"type", or the member's kind: "method", "property", "field" or "event".</summary>
    public required string MemberKind { get; init; }
    public required string MemberName { get; init; }
-   ///<summary>The source files, relative to the Compze checkout with forward slashes, that declare it, as far as its PDB tells.</summary>
+   ///<summary>The source files, relative to the Compze checkout with forward slashes, that declare it, according to its PDB.</summary>
    public required HashSet<string> DeclaringFiles { get; init; }
 
-   ///<summary>A method's generic parameter count and parameter count, which tell its overloads apart in metadata; null for other members.</summary>
+   ///<summary>A method's generic parameter count and parameter count, which distinguish its overloads in metadata; null for other members.</summary>
    public (int genericParameters, int parameters)? MethodShape { get; init; }
    ///<summary>Where a method's body starts in its declaring file, by its PDB.</summary>
    public int? Line { get; init; }
-   ///<summary>Whether its type has other overloads of the method, so that its name in source doesn't tell which is used.</summary>
+   ///<summary>Whether its type has other overloads of the method, so that its name in source doesn't identify the overload in use.</summary>
    public bool IsOneOfSeveralOverloads { get; init; }
 
    public bool IsType => MemberKind == "type";
@@ -506,7 +506,7 @@ sealed class UsageReport
    }
 
    ///<summary>
-   /// Overloads of one shape, and a property with an accessor read as a method, are one item: no build tells them apart.
+   /// Overloads of one shape, and a property with an accessor read as a method, are one item: no build distinguishes them.
    /// Overloads that differ in their number of parameters or generic parameters are items of their own.
    ///</summary>
    static PublicApiItem Merged(List<PublicApiItem> sameShape, bool isOneOfSeveralOverloads)
@@ -617,9 +617,9 @@ sealed class UsageReport
       text.AppendLine("  projects that do, such as shared test infrastructure. **Elsewhere in Compze:** the published docs, the samples, DevScripts.");
       text.AppendLine("- **Constants** are inlined by the compiler, so no build references one: their users show only as `~`.");
       text.AppendLine("- **Overloads** that differ in how many parameters or generic parameters they take are listed one by one, by the line");
-      text.AppendLine("  its body starts at. Only the builds tell them apart: every other column counts the name, which all of them share.");
+      text.AppendLine("  its body starts at. Only the builds distinguish them: every other column counts the name, which all of them share.");
       text.AppendLine("- **Approved exception in its file:** a file that declares it holds a `rationale:violation-approved:` comment. Read it");
-      text.AppendLine("  before proposing a change: Magnus may have approved keeping it without users, as he did Compze.Contracts' overloads.");
+      text.AppendLine("  before proposing a change: Magnus may have approved retaining it without users, as he did Compze.Contracts' overloads.");
       foreach(var library in Listed().GroupBy(it => it.Item.Library).OrderBy(it => it.Key))
       {
          text.AppendLine();

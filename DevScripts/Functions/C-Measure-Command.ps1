@@ -24,7 +24,7 @@ function C-Measure-Command {
 
     The Microsoft Store's pwsh, the one on Magnus's machines, escapes the job: Windows starts it outside the job, by its
     alias and by its path alike, so its processor time and that of every command it starts would count as the rest of the
-    machine's. C-Measure-Command refuses a command line that starts it. Time dotnet, or what a script would run, straight
+    machine's. C-Measure-Command rejects a command line that starts it. Time dotnet, or what a script would run, straight
     from the command line instead. A command line that starts pwsh only through a script it runs isn't caught.
 
     .PARAMETER CommandLine
@@ -101,7 +101,7 @@ function Assert-CommandStartsNoStorePwsh([string]$CommandLine) {
 
 function Get-JobMeasuredCommandType {
     # .NET can't unload a compiled type, so a session that compiled an earlier version of Internals\JobMeasuredCommand.cs
-    # keeps it. Each version is compiled into a namespace named for its hash, so that a session gets the current one.
+    # retains it. Each version is compiled into a namespace named for its hash, so that a session gets the current one.
     $source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Internals\JobMeasuredCommand.cs'))
     $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($source))).Substring(0, 16)
     $typeName = "CompzeDevScriptsVersion$hash.CompzeDevScripts.JobMeasuredCommand"

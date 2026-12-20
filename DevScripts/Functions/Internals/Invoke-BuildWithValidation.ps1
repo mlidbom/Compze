@@ -23,7 +23,7 @@ function Invoke-BuildWithValidation {
     
     .OUTPUTS
     Boolean - $true if build succeeded or was skipped, $false if build failed or WhatIf preview shown.
-    A caller tells the two $false cases apart by $LASTEXITCODE: 1 after a failed build, 0 after a WhatIf preview.
+    A caller distinguishes the two $false cases by $LASTEXITCODE: 1 after a failed build, 0 after a WhatIf preview.
     
     .EXAMPLE
     if (-not (Invoke-BuildWithValidation -Clean)) {

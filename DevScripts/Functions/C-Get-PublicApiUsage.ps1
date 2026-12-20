@@ -8,11 +8,11 @@ function C-Get-PublicApiUsage {
     For the question whether a public type or member belongs in Compze: what came in for one consumer's unusual need,
     what nothing uses any more, and what a library about to go stable would freeze. It reports, for each library, the
     public types and members that no other Compze library references and that at most MaxUsers of the repositories use,
-    with where else each is used: in its own library; in Compze's tests, its own specifications told apart from the other
+    with where else each is used: in its own library; in Compze's tests, its own specifications distinguished from the other
     test projects, such as shared test infrastructure; and in the published documentation, the samples and DevScripts.
     Before it, a table says which Compze libraries and which repositories use something of each library.
 
-    Where the answer comes from:
+    Sources of usage data
     - The public API, and what each Compze library references of the others: the compiled libraries' metadata, exact.
       It builds the solution first, unless NoBuild.
     - A repository's use: the metadata of its projects' newest builds, exact but only as current as the builds, and the

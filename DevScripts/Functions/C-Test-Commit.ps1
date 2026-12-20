@@ -30,7 +30,7 @@ function C-Test-Commit {
 
     .PARAMETER MaxCpuCount
     How many MSBuild nodes the build before the tests uses, and the clean before it: C-Build's -MaxCpuCount. By default 8,
-    or one for each logical processor on a machine with fewer. MSBuild keeps them for later builds unless the environment
+    or one for each logical processor on a machine with fewer. MSBuild retains them for later builds unless the environment
     variable MSBUILDDISABLENODEREUSE is 1.
     
     .PARAMETER Clean
@@ -100,7 +100,7 @@ function C-Test-Commit {
     )
     
     # Validate mutually exclusive parameters
-    #bug: -MaxFailures defaults to 1, so this refuses every -FailureText call, the documented example included. Whether
+    #bug: -MaxFailures defaults to 1, so this rejects every -FailureText call, the documented example included. Whether
     #   the default should apply only without -FailureText ($PSBoundParameters.ContainsKey('MaxFailures')) is undecided.
     if ($FailureText -and $MaxFailures -ge 0) {
         Write-CommandFailure -Command $PSCmdlet -Message "Parameters -FailureText and -MaxFailures are mutually exclusive. Use one or the other."

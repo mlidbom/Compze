@@ -57,7 +57,7 @@ function C-Run-TestRun {
     - TestOutput: Raw test output lines
     - Failed: Number of failed tests
     - Succeeded: Number of passed tests
-    - Skipped: Number of tests not run: skipped, or explicit and not asked for
+    - Skipped: Number of tests not run: skipped, or explicit and not requested
     - Executed: Total number of tests, run or not
     - ExitCode: The exit code from dotnet test
     - ElapsedSeconds: Time taken to run tests (rounded to 1 decimal)
@@ -71,7 +71,7 @@ function C-Run-TestRun {
       FailedTests it had; the Errors its run reported, such as a failed test or its test process crashing; whether its
       TestProcessCrashed, which xUnit's adapter says in the run's output; the Output its TRX file holds as standard output,
       which is what its test process wrote to standard error, among the lines of xUnit's adapter, such as why its test
-      process crashed; and its ResultsFile, where its TRX file is kept, or
+      process crashed; and its ResultsFile, where its TRX file is stored, or
       nothing when it was deleted
     - OutputOfPassedTests: For each test that passed and wrote to its test output, xUnit's ITestOutputHelper, its
       TestName, as the results give it, and its Output, in lines. dotnet test's console shows only a failed test's.
@@ -138,7 +138,7 @@ function C-Run-TestRun {
     }
     $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
     # Each line shows as dotnet test writes it, so that a run elsewhere, such as on threadripper, shows its progress and a stall in
-    # its log as they happen; $testOutput keeps every line for what is counted from it below.
+    # its log as they happen; $testOutput holds every line for the counts below.
     dotnet @testArguments 2>&1 | Tee-Object -Variable testOutput | Where-Object { $DisplayOutput } | C-Filter-TestOutput | ForEach-Object { Write-Host $_ }
     $stopwatch.Stop()
     $exitCode = $LASTEXITCODE
@@ -176,7 +176,7 @@ function C-Run-TestRun {
             # A crashed test process shows in the console only as [FATAL ERROR] Xunit.Sdk.TestPipelineException; what it wrote
             # to standard error before it ended, such as Environment.FailFast's message and stack and the lines of Compze's
             # default log backend, xUnit's adapter puts in the TRX file's standard output. What a test process writes to
-            # standard output is kept nowhere, neither there nor in dotnet test's console output (xUnit v3, adapter 4.0.1).
+            # standard output appears neither there nor in dotnet test's console output (xUnit v3, adapter 4.0.1).
             $standardOutput = "$($results.TestRun.ResultSummary.Output.StdOut)".TrimEnd()
             $output = if ($standardOutput) { @($standardOutput -split '\r?\n') } else { @() }
             $testProcessCrashed = [bool]($output -match '^\[xUnit\.net [\d:.]+\]\s+Test process crashed with exit code ')

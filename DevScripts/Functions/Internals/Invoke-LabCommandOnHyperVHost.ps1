@@ -17,8 +17,8 @@ function Invoke-LabCommandOnHyperVHost {
         is the command's failure here.
 
     An address the command returns, such as the lab endpoint's, is on the network the host shares with its guest, which
-    only the host reaches. A command that asks before it acts, such as C-VM-RemoveLabMachine, asks here before this runs
-    it, and is told there not to ask again.
+    only the host reaches. A command that requires confirmation, such as C-VM-RemoveLabMachine, prompts locally
+    and runs remotely without prompting again.
 
     .PARAMETER HyperVHost
     The host, as Get-ConfiguredHyperVHost returns it.

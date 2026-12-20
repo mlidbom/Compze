@@ -59,7 +59,7 @@ static class ParameterlessConstructors
       }
    }
 
-   /// <summary>DocFX keeps each type's own generic arity and separates nested types with a dot.</summary>
+   /// <summary>DocFX preserves each type's own generic arity and separates nested types with a dot.</summary>
    static string DocfxUid(MetadataReader reader, TypeDefinition type)
    {
       var declaring = type.GetDeclaringType();

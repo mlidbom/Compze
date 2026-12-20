@@ -7,7 +7,7 @@ function Ensure-ProjectIsInSolution {
     .DESCRIPTION
     Adds a project to the solution file if it doesn't already exist.
     The project will be added to the root Solution element, as its last line, indented as the solution's other elements are.
-    The file is edited as text, so it keeps its own formatting: its line endings, its indentation and its final line break.
+    The file is edited as text, so it preserves its formatting: its line endings, its indentation and its final line break.
 
     .PARAMETER ProjectName
     The name of the project to ensure exists in the solution

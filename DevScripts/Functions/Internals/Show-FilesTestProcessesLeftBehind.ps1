@@ -4,7 +4,7 @@ function Show-FilesTestProcessesLeftBehind {
     Shows, for each test assembly whose test process exited leaving files of Compze's testing code behind, what it left
 
     .DESCRIPTION
-    Compze's testing code keeps a test process's files in a directory of the process's own, which the process deletes as it
+    Compze's testing code stores a test process's files in a directory of the process's own, which the process deletes as it
     exits. A file still open then can't be deleted, such as one of a TestingEndpointHost that a test never disposed. The
     process then writes to standard error "Compze couldn't delete all of the test process's directory", why, and each file
     left behind. xUnit's adapter puts standard error in the TRX file's standard output, which the run's TRX files are

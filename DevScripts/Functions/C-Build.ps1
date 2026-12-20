@@ -47,7 +47,7 @@ function C-Build {
     for each logical processor on a machine with fewer. Fewer leave more of the machine to its other work, such as when
     the machine's scheduler allows a build only so many.
 
-    MSBuild keeps its nodes after the build, for the next build to reuse, unless the environment variable
+    MSBuild retains its nodes after the build, for the next build to reuse, unless the environment variable
     MSBUILDDISABLENODEREUSE is 1: set it, as $env:MSBUILDDISABLENODEREUSE = '1', for a build that leaves no nodes behind,
     such as an aigent's on a machine that others' work shares.
 

@@ -26,7 +26,7 @@ function C-Test {
 
     It records a test assembly as passed when its test run completed with no test failing and its test process alive to the
     end, in every iteration, and not under -Filter. It forgets one whose run failed, under -Filter too. The record is in the
-    checkout's obj folder; Internals/TestAssembliesThatPassed.cs keeps it, and says exactly what it hashes. -All, and -Filter,
+    checkout's obj folder; Internals/TestAssembliesThatPassed.cs stores it and documents the hash inputs. -All, and -Filter,
     skip nothing for having passed.
 
     Under -Filter, it runs only the test projects that can hold a test the filter matches: see -Filter.
@@ -34,7 +34,7 @@ function C-Test {
     When a test process crashes, such as by Environment.FailFast, the console shows only
     [FATAL ERROR] Xunit.Sdk.TestPipelineException. So after the failed tests, it shows what that test process wrote to
     standard error, which says why, such as FailFast's message and stack: with its middle cut when it is long, saying how
-    many lines were cut. The run's TRX files are then kept, and it says where.
+    many lines were cut. C-Test then retains the run's TRX files and reports their location.
 
     When a test process exits leaving files of Compze's testing code behind, files a test left open, such as those of a
     TestingEndpointHost it never disposed, it shows what that test process wrote about them to standard error: each file.
@@ -51,7 +51,7 @@ function C-Test {
 
     .PARAMETER MaxCpuCount
     How many MSBuild nodes the build before the tests uses, and the clean before it: C-Build's -MaxCpuCount. By default 8,
-    or one for each logical processor on a machine with fewer. MSBuild keeps them for later builds unless the environment
+    or one for each logical processor on a machine with fewer. MSBuild retains them for later builds unless the environment
     variable MSBUILDDISABLENODEREUSE is 1. How many test assemblies run at once is -MaxParallelAssemblies.
 
     .PARAMETER Clean
@@ -84,7 +84,7 @@ function C-Test {
     .PARAMETER ServerGc
     Runs the test processes on server GC instead of workstation GC, with no rebuild: gives them DOTNET_gcServer=1 through
     dotnet test's RunSettings, RunConfiguration.EnvironmentVariables. dotnet test itself, and the MSBuild nodes it starts,
-    which may stay to serve later builds, keep workstation GC. C-Get-ServerGcThreads shows which a running process has.
+    which may stay to serve later builds, retain workstation GC. C-Get-ServerGcThreads shows which a running process has.
 
     On a machine with 32 logical processors, whole-suite runs took about 4% less wall time on server GC, at the same processor
     time and with a third more peak memory, 2.46 GB against 1.85 GB for all the run's processes at once; on CI's runners, no
@@ -94,7 +94,7 @@ function C-Test {
     The GC is among a test assembly's inputs: one that passed on workstation GC runs again on server GC, and the other way round.
 
     .PARAMETER KeepResultsIn
-    Keeps each test run's TRX files, the test results with each failure's message and stack trace, in a folder of its own
+    Stores each test run's TRX files, the test results with each failure's message and stack trace, in a folder of its own
     under this folder. By default they are deleted once counted, unless a test process crashed: then they are left under
     the temporary folder, and it says where. A relative path is relative to the current folder.
 
@@ -219,7 +219,7 @@ function C-Test {
     $solutionFilter = $null
     $testProcessEnvironmentVariables = if ($ServerGc) { @{ DOTNET_gcServer = '1' } } else { @{} }
 
-    # Default to stress-test-only mode for performance tests (skip timing assertions, keep stress testing)
+    # Default to stress-test-only mode for performance tests (skip timing assertions, continue stress testing)
     if (-not $env:COMPZE_PERFORMANCE_TESTS_STRESS_TEST_ONLY) {
         $env:COMPZE_PERFORMANCE_TESTS_STRESS_TEST_ONLY = "true"
     }

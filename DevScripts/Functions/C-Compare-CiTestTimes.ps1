@@ -16,7 +16,7 @@ function C-Compare-CiTestTimes {
       last dotnet test.
     A change to the tests changes the build little, so the build times show how fast each run's runners were.
 
-    A job's log is kept under $env:TEMP once read, since the log of a job that has completed never changes.
+    A job's log is cached under $env:TEMP once read, since the log of a job that has completed never changes.
 
     .PARAMETER RunId
     The CI run to compare with the others: its job of each name is compared with the jobs of that name in the others
@@ -128,7 +128,7 @@ function Get-CiTestJobTimes([string]$Repository, [object[]]$TestJobs) {
 }
 
 function Get-CiJobLog([string]$Repository, [string]$JobId) {
-    # The lines of a completed job's log, read from GitHub the first time and from the copy kept under $env:TEMP after.
+    # The lines of a completed job's log, read from GitHub the first time and from the copy cached under $env:TEMP after.
     $folder = Join-Path $env:TEMP 'compze-ci-job-logs'
     $path = Join-Path $folder "$JobId.log"
     if (-not (Test-Path -LiteralPath $path)) {

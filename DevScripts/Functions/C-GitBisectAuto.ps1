@@ -14,7 +14,7 @@ function C-GitBisectAuto {
     3. Automatically test each commit during bisect
     4. Mark commits as good/bad/skip based on build and test results
 
-    Each commit it tries is cleaned and built whole, as C-Build -Clean does, with -MaxCpuCount MSBuild nodes.
+    Each commit it tests is cleaned and built whole, as C-Build -Clean does, with -MaxCpuCount MSBuild nodes.
     
     .PARAMETER FailureText
     Text that indicates a test failure. If this text appears in test output, the commit is marked as bad.
@@ -33,7 +33,7 @@ function C-GitBisectAuto {
 
     .PARAMETER MaxCpuCount
     How many MSBuild nodes each commit's clean and build use: C-Build's -MaxCpuCount. By default 8, or one for each
-    logical processor on a machine with fewer. MSBuild keeps them for later builds unless the environment variable
+    logical processor on a machine with fewer. MSBuild retains them for later builds unless the environment variable
     MSBUILDDISABLENODEREUSE is 1.
     
     .EXAMPLE

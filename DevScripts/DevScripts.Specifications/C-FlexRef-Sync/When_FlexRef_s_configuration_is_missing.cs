@@ -3,7 +3,7 @@ using Compze.xUnitBDD;
 
 namespace DevScripts.Specifications.C_FlexRef_Sync;
 
-/// <summary>The repository has no <c>FlexRef.config.xml</c>, without which FlexRef's sync refuses. C-FlexRef-Sync runs.</summary>
+/// <summary>The repository has no <c>FlexRef.config.xml</c>, so FlexRef rejects the sync request from <c>C-FlexRef-Sync</c>.</summary>
 public class When_FlexRef_s_configuration_is_missing : DevScriptsCommandSpecification
 {
    public When_FlexRef_s_configuration_is_missing() => Given(repository =>

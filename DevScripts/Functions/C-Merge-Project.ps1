@@ -21,7 +21,7 @@ function C-Merge-Project {
     5. In the flat layout, where the merged project's directory is not inside the target's, moves its files into the
        target's directory, or into -Folder there: all but its project files, its build output, and its CHANGELOG.md
        and README.md, which say what a package was and did, and are left for you to place. It moves nothing that would
-       overwrite a file, and refuses before changing anything.
+       overwrite a file, and rejects the merge before changing anything.
     6. Deletes the .csproj and .ncrunchproject files, and the obj, bin and TestResults folders
     7. Runs C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders to clean up exclusions, and
        C-FlexRef-Sync, so that the FlexRef pairs and the NCrunch solutions follow
@@ -112,7 +112,7 @@ function C-Merge-Project {
     $projectCsprojPath = $projectFile.FullName
     $targetDir = Split-Path -Parent $targetProjectFile.FullName
 
-    # Step 2: In the flat layout, decide what moves where, and refuse before changing anything if a move would
+    # Step 2: In the flat layout, decide what moves where, and reject the merge before changing anything if a move would
     # overwrite a file. In the nested layout the target already holds the merged project's files.
     $filesMove = -not (Test-IsInsideDirectory -Path $projectDir -Directory $targetDir)
     if ($Folder -and -not $filesMove) {

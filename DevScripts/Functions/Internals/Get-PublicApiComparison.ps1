@@ -239,7 +239,7 @@ function Get-PublicApiComparison {
         [pscustomobject]@{ Uid = $uid; Kind = ''; Parent = ''; FullName = ''; Assembly = ''; Namespace = ''; SourcePath = ''; Declaration = ''; IsExtensionBlockMember = $false }
     }
 
-    # DocFX lists declared constructors. Keep those declarations and add a missing parameterless constructor
+    # DocFX lists declared constructors. Retain those declarations and add a missing parameterless constructor
     # only when the class is in the public API and its assembly exposes that constructor.
     # DocFX skips C# 14 extension blocks altogether, sometimes including their declaring static class.
     function AddMembersFromAssemblies([hashtable]$api, [string[]]$assemblies) {
@@ -265,8 +265,8 @@ function Get-PublicApiComparison {
         }
     }
 
-    # The types and members a DocFX metadata file describes. It reads the few fields it needs line by line, which keeps
-    # the command free of a YAML module.
+    # The types and members a DocFX metadata file describes. It reads the few fields it needs line by line, so
+    # the command needs no YAML module.
     function ItemsOf([string]$ymlFile) {
         $lines = Get-Content -LiteralPath $ymlFile
 
@@ -493,7 +493,7 @@ function Get-PublicApiComparison {
     # A type's declaration with the types it derives from and implements, after its ' : ', in ordinal order. They are a set:
     # DocFX lists them in an order that follows the internal interfaces the type implements too, so a type that implements
     # one more internal interface can list the same public ones in another order, which changes nothing a consumer compiles
-    # against. A generic type's constraints, from its ' where ', keep their place.
+    # against. A generic type's constraints, from its ' where ', retain their position.
     function WithItsBaseTypesInOrder([string]$declaration) {
         $depth = 0
         $baseTypesStart = -1

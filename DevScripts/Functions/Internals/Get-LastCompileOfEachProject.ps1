@@ -5,9 +5,9 @@ function Get-LastCompileOfEachProject {
 
     .DESCRIPTION
     MSBuild reports a project's warnings only in a build that compiles it, so a build in which a project is up to date says
-    nothing of the warnings its code holds. The compiler keeps them instead: each compile of a project writes the warnings
+    nothing of the warnings its code holds. The compiler stores them. Each compile writes the warnings
     it reported to an error log, X.sarif, beside the assembly it compiled, obj\Debug\net11.0\X.dll (ErrorLog in
-    Directory.Build.targets). Every build writes it, Rider's too, so it tells of the last compile, whoever ran it.
+    Directory.Build.targets). Every build writes it, Rider's too, so it reflects the last compile, whoever ran it.
 
     A project's last compile is the one that wrote its latest Debug assembly: one left behind by an earlier target
     framework is passed over, as Get-BuiltOutputFolder passes over its output folder.
@@ -48,7 +48,7 @@ function Get-LastCompileOfEachProject {
     }
 
     function Read-WarningsFromErrorLog([string]$ErrorLog, [string]$ProjectFile) {
-        # SARIF 1.0, as Directory.Build.targets asks of the compiler. It logs the warnings suppressed in the source too, with their suppressionStates.
+        # SARIF 1.0, as Directory.Build.targets requests from the compiler. It logs the warnings suppressed in the source too, with their suppressionStates.
         $results = (Get-Content -Raw -LiteralPath $ErrorLog | ConvertFrom-Json).runs[0].results
         $results |
             Where-Object { $_.level -eq 'warning' -and -not $_.suppressionStates } |

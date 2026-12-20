@@ -12,7 +12,7 @@ function Add-ProjectBesideItsNeighbour {
 
     The project is written on the line after its neighbour's, in each .slnx at the repository root that holds the
     neighbour. So it lands in the neighbour's solution folder, in every solution a developer works in the neighbour
-    from, and each file keeps its own formatting. A project that no solution holds is restored as a NuGet package
+    from, and each file preserves its formatting. A project that no solution holds is restored as a NuGet package
     wherever another project references it, and a new project has no package yet.
 
     A project with no neighbour goes at the root of Compze.AllProjects.slnx, with a warning to arrange it.

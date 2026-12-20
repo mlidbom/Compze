@@ -13,7 +13,7 @@ function C-Export-ProjectsWithHistory {
     1. Clones the branch, by default this checkout's, into the temporary folder, and rewrites the clone with git filter-repo
        to the moved files: the folders of the projects, and the other paths given. Their history comes along, with the
        history of each path a moved file had before a rename brought it to where it is, followed back through every rename.
-    2. Keeps the release tags of the moved projects' packages, <package id>/v<version>, those of their former package ids
+    2. Preserves the release tags of the moved projects' packages, <package id>/v<version>, those of their former package ids
        given by -FormerPackageId too, and deletes Compze's others.
     3. Into the destination:
        - A folder that doesn't exist becomes the repository, on the branch main, with no remote.
@@ -100,7 +100,7 @@ function C-Export-ProjectsWithHistory {
     $projectFolders = @($Project | ForEach-Object { ProjectFolderOf $_ })
     $movingPaths = @($projectFolders) + @($Path | ForEach-Object { $_.Replace('\', '/').TrimEnd('/') })
 
-    # Every version the rewritten references will need, asked for before anything changes.
+    # Every version the rewritten references will need, queried before anything changes.
     $projectsAfterTheMove = @($Project) + @(if ($destinationExists) { Get-CsprojFiles -Path $Destination | ForEach-Object BaseName })
     $missingVersions = [Collections.Generic.SortedSet[string]]::new()
     $recordMissingVersion = {

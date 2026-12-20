@@ -22,7 +22,7 @@ function C-VM-StartLabEndpoint {
 
     .PARAMETER RegistryServerListensAt
     The address and port of the lab's registry server, such as 10.77.42.1:51000. With it the lab endpoint participates
-    in the lab registry there, where a conversing endpoint finds it without being told its address. The server need not
+    in the lab registry there, where a conversing endpoint finds it without a configured address for it. The server need not
     be up yet: the lab endpoint keeps trying to reach it.
 
     .PARAMETER OnThisMachine
@@ -83,7 +83,7 @@ function C-VM-StartLabEndpoint {
         if ($started.ReturnValue -ne 0) { throw "Starting the lab program in the guest failed: Win32_Process.Create returned $($started.ReturnValue)." }
 
         # The first start in a guest that has just booted is slow: it took 71 s where every later start took a second or
-        # two (2026-11-13), the guest still busy with its own startup and its antivirus meeting the program for the first time.
+        # two (2026-11-13), the guest still busy with its own startup and its antivirus scanning the program for the first time.
         $deadline = (Get-Date).AddMinutes(4)
         while ($true) {
             $address = if (Test-Path $addressFile) { Get-Content $addressFile -Raw -ErrorAction SilentlyContinue }

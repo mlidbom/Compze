@@ -14,7 +14,7 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
    /// <summary>The solution that holds every sproj, as Compze's does, which DevScripts' commands work from.</summary>
    public const string AllProjectsSolution = "Compze.AllProjects.slnx";
 
-   /// <summary>The environment variable that keeps each scenario's folder after it has run when it is <c>true</c>: see <see cref="Dispose"/>.</summary>
+   /// <summary>The environment variable that preserves each scenario's folder after it has run when it is <c>true</c>: see <see cref="Dispose"/>.</summary>
    public const string KeepTheScenariosVariable = "DEVSCRIPTS_SPECIFICATIONS_KEEP_THE_SCENARIOS";
 
    /// <summary>The folder, in the repository, of what the scenarios add to run DevScripts' commands: not Compze's, and not committed.</summary>
@@ -115,7 +115,7 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
 
    /// <summary>
    /// Gives <see cref="RepositorySnapshot.ProjectFilesSolutionsAndDirectoryBuildProps"/> CRLF line endings, as a checkout made with<br/>
-   /// <c>core.autocrlf</c> has them. Nothing to commit: <c>.gitattributes</c> keeps text files with LF in git, as Compze's does.
+   /// <c>core.autocrlf</c> has them. Nothing to commit: <c>.gitattributes</c> enforces LF for text files in Git, as Compze's does.
    /// </summary>
    public void GiveCrlfLineEndingsToTheProjectFilesSolutionsAndDirectoryBuildProps()
    {

@@ -12,7 +12,7 @@ function Get-TestProjectsAFilterCanMatch {
     and an assembly.
 
     It errs on the side of running: a project it can't read runs. Whether a project is a test project only MSBuild can
-    tell, so a project that isn't one runs too when its names match: dotnet test starts no test host for it.
+    determine, so a project that isn't one runs too when its names match: dotnet test starts no test host for it.
 
     A project that isn't built doesn't run, since C-Test's dotnet test doesn't build: it has no assembly in
     bin/Debug/<target framework>. Nor does a project the solution doesn't build, such as one that only shows files in the
@@ -27,7 +27,7 @@ function Get-TestProjectsAFilterCanMatch {
     - Projects: for each built project that can hold a test the filter matches, its Path as the solution gives it, its
       Name, and WhyItRuns
     - NamesOfTheTestProjectsNotBuilt: the names of the test projects the solution builds that aren't built, whose tests
-      can't run: those in a folder named test, where Compze keeps its test projects
+      can't run: those in a folder named test, where Compze's test projects reside
     #>
     [CmdletBinding()]
     param(

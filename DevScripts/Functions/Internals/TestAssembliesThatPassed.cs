@@ -3,7 +3,7 @@
 #:property PublishAot=false
 #:package Compze.Threading.Interprocess@0.11.3-alpha
 
-// Keeps, for C-Test, the record of the test assemblies that passed: for each, the hashes of its inputs, what it loaded,
+// Stores, for C-Test, the record of the test assemblies that passed: for each, the hashes of its inputs, what it loaded,
 // when it passed. C-Test skips a test assembly whose inputs hash the same now: a run of it would run the same code on the
 // same inputs. The record is a JSON file in the checkout's obj folder, which git ignores. Run with dotnet run --file:
 //
@@ -108,7 +108,7 @@ class TestAssembliesThatPassedRecord : IDisposable
    }
 }
 
-/// <summary>The JSON file the record is kept in: for each test assembly, by its path, the hashes of its inputs when it passed.</summary>
+/// <summary>The JSON file the record is stored in: for each test assembly, by its path, the hashes of its inputs when it passed.</summary>
 class TestAssembliesThatPassedRecordFile(string path)
 {
    public Dictionary<string, SortedDictionary<string, string>> Read()

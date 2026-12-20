@@ -9,7 +9,7 @@ public sealed class ScriptRun
       PrintedLines = [..run.Output, ..run.Errors];
    }
 
-   /// <summary>0 when the script passed, or succeeded; 1 when it refused, or failed.</summary>
+   /// <summary>0 on success, 1 on rejection or failure.</summary>
    public int ExitCode { get; }
 
    /// <summary>What the script printed, as plain text, line by line: what it wrote to each of PowerShell's streams, the errors last.</summary>

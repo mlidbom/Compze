@@ -2,10 +2,10 @@
 function C-VM-TestLabNetwork {
     <#
     .SYNOPSIS
-    Tries the network between the host and the lab machine's guest, and the guest's way to the internet, and writes how each went
+    Tests connectivity between the host and the guest and from both to the internet, and reports the results
 
     .DESCRIPTION
-    Writes one line for each thing it tried: whether it worked, and how fast, or how it failed.
+    Reports success and duration or the reason for failure for each check.
 
       The host connects to the guest    Over TCP, to a port the guest listens at for this. A conversation with the lab
                                         endpoint needs it. The guest's firewall lets it in through the rule
@@ -13,22 +13,21 @@ function C-VM-TestLabNetwork {
       The guest connects to the host    Over TCP, to a port the host listens at for this. A registry server on the host
                                         needs it. The host's firewall lets it in through a rule of the host's own,
                                         which lets in whatever comes from the lab network's subnet, and which the
-                                        network was set up with (Get-LabMachine). Without it the connect gets no answer.
+                                        network was set up with (Get-LabMachine). Without it the connection attempt gets no response.
       The guest pings the host          The same rule of the host's firewall lets it in.
       The host downloads the file       From the internet, for the guest's download to be compared with.
       The guest downloads the file      The same file, right after. Where the guest fails and the host succeeds, the
                                         guest has lost its way out through the virtual switch. Where both fail, the
                                         internet, or the file's site, is what cannot be reached.
 
-    The guest must be up (C-VM-StartLabMachineFromBaseline). Nothing is changed on either side, and nothing is kept
-    of what is downloaded.
+    The guest must be up (C-VM-StartLabMachineFromBaseline). Neither machine stores the downloaded file.
 
     .PARAMETER FileToDownload
     The address of the file both sides download.
 
     .PARAMETER OnThisMachine
     Use the lab machine on this machine's Hyper-V, even when the lab's folder names a Hyper-V host to run it on
-    (Get-ConfiguredHyperVHost). On such a host, the host is the one whose network is tried.
+    (Get-ConfiguredHyperVHost). The command tests that host's network.
 
     .EXAMPLE
     C-VM-TestLabNetwork
@@ -37,7 +36,7 @@ function C-VM-TestLabNetwork {
     -----                          ------ ---
     The host connects to the guest   True connected in 2 ms
     The guest connects to the host   True connected in 15 ms
-    The guest pings the host         True answered
+    The guest pings the host         True responded
     The host downloads the file      True 76676 bytes in 0.7 s
     The guest downloads the file     True 76676 bytes in 0.6 s
     #>
@@ -64,7 +63,7 @@ function C-VM-TestLabNetwork {
         $client = [Net.Sockets.TcpClient]::new()
         try {
             if ($client.ConnectAsync($address, $port).Wait(5000)) { [pscustomobject]@{ Worked = $true; How = "connected in $($watch.ElapsedMilliseconds) ms" } }
-            else { [pscustomobject]@{ Worked = $false; How = 'no answer in 5 s' } }
+            else { [pscustomobject]@{ Worked = $false; How = 'no response in 5 s' } }
         } catch {
             [pscustomobject]@{ Worked = $false; How = $_.Exception.GetBaseException().Message }
         } finally {
@@ -78,7 +77,7 @@ function C-VM-TestLabNetwork {
         $status, $bytes, $seconds, $curlsError = (& curl.exe --silent --location --output NUL --max-time 30 --write-out '%{http_code}|%{size_download}|%{time_total}|%{errormsg}' $file) -split '\|', 4
         $took = "$([math]::Round([double]::Parse($seconds, [Globalization.CultureInfo]::InvariantCulture), 1)) s"
         if ($LASTEXITCODE -ne 0) { [pscustomobject]@{ Worked = $false; How = "failed after ${took}: $curlsError" } }
-        elseif ($status -ne '200') { [pscustomobject]@{ Worked = $false; How = "the site answered $status after $took" } }
+        elseif ($status -ne '200') { [pscustomobject]@{ Worked = $false; How = "the site responded with $status after $took" } }
         else { [pscustomobject]@{ Worked = $true; How = "$bytes bytes in $took" } }
     }
 
@@ -120,7 +119,7 @@ function C-VM-TestLabNetwork {
 
     function Test-GuestPingsHost {
         $answered = Invoke-InLabGuest -ArgumentList $hostAddress -ScriptBlock { param($address) Test-Connection $address -Count 1 -Quiet }
-        [pscustomobject]@{ Worked = $answered; How = if ($answered) { 'answered' } else { 'no answer' } }
+        [pscustomobject]@{ Worked = $answered; How = if ($answered) { 'responded' } else { 'no response' } }
     }
 
     Write-WhatWasTried 'The host connects to the guest' (Test-HostConnectsToGuest)

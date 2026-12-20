@@ -14,10 +14,10 @@ namespace ScriptScenarios;
 /// </remarks>
 /// <remarks>
 /// On the thread xUnit runs a fact on, a thread-pool thread, a scenario would block that thread for all its seconds of waiting, and<br/>
-/// xUnit runs as many facts at once as the machine has processors, as many threads as the pool keeps ready. The servers that stand<br/>
-/// in for GitHub and the package feeds, which run in the test process, then had no thread to answer a script's read with until the<br/>
+/// xUnit runs as many facts at once as the machine has processors, as many threads as the pool has ready. The servers that stand<br/>
+/// in for GitHub and the package feeds, which run in the test process, then had no thread to respond to a script's request until the<br/>
 /// pool added one, which it does when the processors are busy only after a second for each thread it has. On CI's Windows runners<br/>
-/// reads were answered 3 s and more late, and failed (CI runs 48788059135, 48795023926, 48800469110 and 48805197963, 2026-12-11).
+/// responses arrived at least 3 s late and reads failed (CI runs 48788059135, 48795023926, 48800469110 and 48805197963, 2026-12-11).
 /// </remarks>
 public abstract class ScenarioSpecification<TOutcome> : IAsyncLifetime
 {

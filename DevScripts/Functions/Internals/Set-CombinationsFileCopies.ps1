@@ -46,7 +46,7 @@ function Set-CombinationsFileCopies {
         [pscustomobject]@{
             Path                  = $_.FullName
             ContentBase64         = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
-            LastWriteTimeUtcTicks = $_.LastWriteTimeUtc.Ticks.ToString() # As a string: a JSON number may not keep 64 bits exactly.
+            LastWriteTimeUtcTicks = $_.LastWriteTimeUtc.Ticks.ToString() # As a string: a JSON number may not preserve 64 bits exactly.
         }
     })
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $script:CombinationsFileCopiesRecordPath) | Out-Null

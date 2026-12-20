@@ -4,14 +4,14 @@ function C-Get-TestAssemblyRuntimes {
     Reports how long each test assembly took in a test run, from the run's TRX files
 
     .DESCRIPTION
-    Reads the TRX files a run of C-Test keeps with -KeepResultsIn, one for each test assembly, and gives for each assembly
+    Reads the TRX files a run of C-Test stores with -KeepResultsIn, one for each test assembly, and gives for each assembly
     how many tests it ran, how long it ran, and how long its tests took added together.
 
     Assemblies run side by side, and each runs its test classes side by side, so the wall times overlap: their sum is more
     than the run took, and an assembly's summed test time can be more than its wall time.
 
     .PARAMETER ResultsFolder
-    A folder of TRX files, or the folder given to C-Test's -KeepResultsIn, which keeps each run in a folder of its own: of
+    A folder of TRX files, or the folder given to C-Test's -KeepResultsIn, which stores each run in a folder of its own: of
     those, the newest is read.
 
     .OUTPUTS
