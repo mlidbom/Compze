@@ -9,7 +9,7 @@ await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(),
    builder.DeclareRequiredTypeMappings(registrar => registrar.RequireMappedTypesFromAssemblyContaining<MyTuery>());
 });
 await client.ConnectAsync(endpoint.Address!);
-var answer = await client.Navigator.GetAsync(new MyTuery());
+var result = await client.Navigator.GetAsync(new MyTuery());
 ```
 
 For TCP, call `TcpEndpointTransportClient()`. The client runs no transport server.

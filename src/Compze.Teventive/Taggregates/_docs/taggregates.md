@@ -8,7 +8,7 @@ This page writes one: a `User`, which publishes user tevents like those of the p
 
 ## Its tevents
 A taggregate's tevents are rooted in an interface of its own, which inherits `ITaggregateTevent`, the interface every
-taggregate's tevents implement. They are nested as on the [tevent naming](tevent-naming.md) page, and keep to
+taggregate's tevents implement. They are nested as on the [tevent naming](tevent-naming.md) page, and follow
 [the structure of a taggregate's tevents](tevent-structure.md):
 
 [!code-csharp[](taggregates.cs#tevents)]
@@ -38,25 +38,25 @@ Only the tevent that creates a user is given its id. Every other tevent gets it 
 
 * **It derives from `Taggregate<...>`.** The five type arguments are the taggregate's own class, its root tevent
   interface and the class implementing it, and its wrapper tevent interface and the class implementing that.
-* **Its constructor takes the `TaggregateDependencies` that Compze hands it, and passes them on.** Compze builds every
-  taggregate, and hands it what it needs, such as the clock that stamps its tevents. A taggregate goes into a store,
+* **Its constructor takes the `TaggregateDependencies` that Compze supplies, and passes them on.** Compze builds every
+  taggregate, and supplies what it needs, such as the clock that stamps its tevents. A taggregate goes into a store,
   which builds it as it is declared to: see [taggregate stores](taggregate-stores.md).
 * **It is created empty.** `Register` publishes the tevent that creates it, `Registered`, which gives it its id. Its
   constructor publishes nothing.
-* **It declares its tevent routing once, for the class,** with `DeclareAppliers`, keeps it in a static field, and
+* **It declares its tevent routing once, for the class,** with `DeclareAppliers`, stores it in a static field, and
   returns it from its override of the protected `TeventAppliers` property. Every user shares it.
 * **`For<T>` routes every tevent assignable to `T` to an applier.** Here registering and changing the email both reach
   the applier of `IPropertyUpdated.IEmail`. The applier is a `static` lambda that gets the user as its first parameter,
   since the routing is shared and holds no state of its own.
 * **Its state changes only in its appliers.** `ChangeEmail` doesn't set `Email`: it publishes a tevent, and the applier
   sets it.
-* **No public setters, and no public fields,** in the taggregate or in its tevents. Compze refuses such a class the
+* **No public setters, and no public fields,** in the taggregate or in its tevents. Compze rejects such a class the
   first time it is used: a taggregate whose state can change other than by its tevents no longer matches them.
 * **A tevent that reaches no applier is an error.** A taggregate's routing can let some go with `IgnoreUnhandled`.
 
 ## Using it
 
-A unit of work creates a user through the store that keeps users, as [taggregate stores](taggregate-stores.md) shows,
+A unit of work creates a user through the store that persists users, as [taggregate stores](taggregate-stores.md) shows,
 and uses it:
 
 [!code-csharp[](taggregates.cs#using)]
@@ -73,7 +73,7 @@ such as when a lease it grants expires: `Publish(new Granted(id, expiresAt: UtcN
 too, so a tevent published at that moment has that very time as its `UtcTimeStamp`.
 
 ## Where its tevents go
-Taggregates are kept by a [taggregate store](taggregate-stores.md). A taggregate that a store keeps
+Taggregates are persisted by a [taggregate store](taggregate-stores.md). A taggregate that a store persists
 publishes its tevents to the handlers of [Tessaging](~/Compze/Tessaging/_docs/in-one-process.md) right after each
 publish, inside the unit of work that changes it, as the user tevents on the [introduction](introduction.md) page are
 handled.

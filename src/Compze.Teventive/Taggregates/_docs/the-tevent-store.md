@@ -1,21 +1,21 @@
 # The tevent store
 
-The tevent store is a [taggregate store](taggregate-stores.md) that keeps every tevent a taggregate has published, the
-taggregate's *history*, in a SQL database, and builds the taggregate by applying its history again. It keeps what
+The tevent store is a [taggregate store](taggregate-stores.md) that stores every tevent a taggregate has published, the
+taggregate's *history*, in a SQL database, and builds the taggregate by applying its history again. It stores what
 happened, not only what is: `ITeventStoreReader` reads a taggregate's history, and the taggregate as it was at any
 version. This page composes it for the `User` of [Taggregate stores](taggregate-stores.md).
 
-## What it asks of a taggregate
+## What it requires of a taggregate
 
-- **Tevents with an identity of their own.** It keeps each tevent by its `Id`, which `ITaggregateTeventWithIdentity`
+- **Tevents with an identity of their own.** It stores each tevent by its `Id`, which `ITaggregateTeventWithIdentity`
   declares, and which `TaggregateTeventWithIdentity` gives each tevent as it is created. A class whose tevents don't have
   one can't be declared for the tevent store: it doesn't compile.
-- **A function that builds an empty instance,** declared where the store is composed, handed the container's
+- **A function that builds an empty instance,** declared where the store is composed, passed the container's
   `TaggregateDependencies`: `dependencies => new User(dependencies)`. The store builds each instance through it, the
   ones it applies a history to and the ones a unit of work creates.
 - **Mapped types,** as [Composing it](#composing-it) shows.
 
-## What it asks of tevent classes
+## What it requires of tevent classes
 
 The store writes each tevent as JSON, and reads it back when it applies a history whose tevents its cache doesn't hold,
 as after a restart.
@@ -28,14 +28,14 @@ as after a restart.
   constructor. That constructor's parameters are given the values of the properties of the same names, ignoring case,
   so name each after the property it sets. A parameter that matches no property is given null: one that the
   constructor only passes on to its base class, such as `userId` in the user's
-  [`Registered`](taggregate-stores.md#a-taggregate-both-stores-can-keep) tevent, does no harm, since the store
+  [`Registered`](taggregate-stores.md#a-taggregate-both-stores-can-persist) tevent, does no harm, since the store
   restores the ids itself.
-- **A property whose type is an interface or a base class** keeps the type of the value it holds, by its type identity,
+- **A property whose type is an interface or a base class** is stored with the type of the value it holds, by its type identity,
   so that type is mapped too. Except for a collection that the interface reads back as a collection of its own type
   without one: a `List<T>`, `HashSet<T>` or `Dictionary<TKey, TValue>` behind the BCL's collection interface of the
   same kind, such as `IReadOnlyList<T>`, or the list a collection expression, such as `[]` or `[a, b]`, makes for the
   list interface it is declared as. It is written as it is, and its item types need no mapping. Any other collection
-  keeps its type, an array included.
+  is stored with its type, an array included.
 
 ## Composing it
 
@@ -48,7 +48,7 @@ as after a restart.
   [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#the-environment) says more of the domain database.
 - **The type-id interner** stores each type identity once, in the domain database's tables, and the rows refer to it by a
   number. The SQL layer registers it.
-- **Its types are mapped.** The store keeps each tevent's type by an identity that survives renaming and moving the type,
+- **Its types are mapped.** The store stores each tevent's type by an identity that survives renaming and moving the type,
   as [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#type-identities) explains for tessages.
   `RequireMappedTypesFromAssemblyContaining<User>()` declares that the types of the user's assembly are mapped, and the
   assembly maps them, in the class it declares with `[assembly: AssemblyTypeMapper(typeof(UserTypeMappings))]`:
@@ -56,11 +56,11 @@ as after a restart.
 [!code-csharp[](taggregate-stores.cs#type-mappings)]
 
   The mapped types are every interface and class of the taggregate's tevent hierarchy, and the class of its wrapper
-  tevent, as an open generic type. A store that keeps a class with a type unmapped fails at its first use,
+  tevent, as an open generic type. A store that persists a class with a type unmapped fails at its first use,
   naming the type. `User` itself is mapped for the
-  [memory image state store kept in tables](the-memory-image-state-store.md#kept-in-tables), which keeps each row's class
+  [memory image state store with its storage in tables](the-memory-image-state-store.md#stored-in-tables), which stores each row's class
   by its type identity.
-- **`TeventStore` declares the classes the store keeps,** each by the function that builds empty instances of it:
+- **`TeventStore` declares the classes the store persists,** each by the function that builds empty instances of it:
   `store => store.Taggregate(dependencies => new User(dependencies))`.
 - **The LocalTessagingEngine** delivers the users' tevents to the handlers `UserHandlers.Declare` declares: see
   [Where the tevents go](taggregate-stores.md#where-the-tevents-go).

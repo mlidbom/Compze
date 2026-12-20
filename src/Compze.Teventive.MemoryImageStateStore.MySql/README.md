@@ -1,6 +1,6 @@
 # Compze.Teventive.MemoryImageStateStore.MySql
 
-The MySQL tables of [Compze](https://github.com/mlidbom/Compze)'s memory image state store: for a store kept in a MySQL domain database's tables, which one memory image at a time uses, holding a process lock of the database while it does.
+The MySQL tables of [Compze](https://github.com/mlidbom/Compze)'s memory image state store: for a store with its storage in a MySQL domain database's tables, which one memory image at a time uses, holding a process lock of the database while it does.
 
 ## What is Compze?
 

@@ -38,7 +38,7 @@ own, with no transaction:
 
 [!code-csharp[](in-one-process.cs#executing_independently)]
 
-It refuses to execute within an ambient transaction, where its execution would join that transaction instead of
+It rejects an execution within an ambient transaction, where its execution would join that transaction instead of
 standing on its own.
 
 **Inside a unit of work,** such as in a handler, execute through `ILocalTypermediaNavigatorSession`, resolved from the
@@ -59,13 +59,13 @@ completes, and the caller's transaction flows across the handler's awaits:
 [!code-csharp[](in-one-process.cs#executing_asynchronously)]
 
 `Execute` runs the handler on the calling thread, and so runs only a synchronous handler: waiting there for one that
-returns a `Task` would need a free thread-pool thread, which a busy process doesn't have. Meeting a handler that returns
+returns a `Task` would need a free thread-pool thread, which a busy process doesn't have. On encountering a handler that returns
 a `Task`, `Execute` fails before the handler runs, saying to call `ExecuteAsync` or make the handler synchronous.
 `ExecuteAsync` runs both kinds.
 
 ## Cancelling
 
-Each call takes a cancellation token, and hands it to the handler. A handler that takes a `CancellationToken`, after the
+Each call takes a cancellation token, and passes it to the handler. A handler that takes a `CancellationToken`, after the
 scope or the unit of work, such as `async (tommand, unitOfWork, cancellationToken) => ...`, can give up when the caller
 cancels. A call whose token is already cancelled runs no handler.
 
@@ -74,14 +74,14 @@ handler has returned, so a cancelled call commits nothing, even when its handler
 `ILocalTypermediaNavigatorSession`, what the handler did commits or rolls back with the caller's own unit of work. Either
 way, a cancelled call throws an `OperationCanceledException`.
 
-While a handler awaits, `ExecuteAsync` holds no thread. What a handler does synchronously runs on the thread it is on,
+While a handler awaits, `ExecuteAsync` blocks no thread. What a handler does synchronously runs on the thread it is on,
 and so does a tommand's commit: System.Transactions commits synchronously. A synchronous handler holds its thread for its
 whole run, through either call.
 
 ## Local or remote is the type's
 
 A tuery or tommand is either strictly local or remotable, and each navigator takes only its own kind: the compiler
-refuses a remotable tuery on a local navigator, and a strictly-local one on the remotable navigator. The difference is one of
+rejects a remotable tuery on a local navigator, and a strictly-local one on the remotable navigator. The difference is one of
 consistency: a strictly-local tommand commits with its caller's transaction, and a remotable one, which can't, commits in
 a unit of work of its own, or, when it is a non-transactional tommand, runs outside any: see
 [Serving the API](declaring-an-api.md#serving-the-api).

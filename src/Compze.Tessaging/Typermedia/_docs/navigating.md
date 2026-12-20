@@ -29,10 +29,10 @@ Each step takes its tuery or tommand from the resource the step before returned.
 it creates its result itself.
 
 The synchronous forms are synchronous throughout, not waits on the asynchronous ones. A call waits on the calling thread
-alone, and needs no free thread-pool thread, so it isn't held up while the process keeps its pool threads busy.
+alone, and needs no free thread-pool thread, so it isn't blocked while the process's pool threads are busy.
 
 A call to a tuery or tommand the navigating endpoint serves itself runs its handler on the calling thread, and so runs
-only a synchronous handler. Meeting a handler that returns a `Task`, `Get` or `Post` fails before the handler runs,
+only a synchronous handler. On encountering a handler that returns a `Task`, `Get` or `Post` fails before the handler runs,
 saying to call `GetAsync` or `PostAsync`, or make the handler synchronous.
 
 ## Navigation specifications
@@ -66,13 +66,13 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   without a clock use system time. A call carries the time left when it is sent. The receiver counts that time
   from arrival, so its clock can show a different date. The caller still enforces the original deadline.
 - **The handler can cooperate.** A handler that takes a `CancellationToken`, after its scope or unit of work, is
-  handed the call's token, which signals caller abandonment, expiry or forced stop. `IRemoteTypermediaCall`,
+  passed the call's token, which signals caller abandonment, expiry or forced stop. `IRemoteTypermediaCall`,
   resolved from the handler's scope or unit of work, gives the same token, and the call's `Deadline`, which can be passed
   unchanged to an onward call where remote navigation is permitted. Forced stop can end a submitted call with
   `TessageOutcomeUnknownException` while its handler is still running. The endpoint keeps the handler's scope
   alive until it finishes.
 - **Caller cancellation follows .NET conventions.** `RemoteCallCanceledException` derives from
-  `OperationCanceledException` and carries the original token. `MayHaveExecuted` tells whether a repeated post
+  `OperationCanceledException` and carries the original token. `MayHaveExecuted` indicates whether a repeated post
   could duplicate work. Deadline expiry gives the corresponding execution outcome with a `TimeoutException`
   cause. A handler can still finish after its caller gives up waiting.
 - **It waits for a server.** A navigation to a type that no connected endpoint serves waits for one, within the
@@ -84,11 +84,11 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   another endpoint serves the type too. It is executed as another endpoint would execute it: serialized, in a scope or
   unit of work of its own, with the same guarantees, and the caller gets copies of what the handler returned. Only the
   wire is skipped. So an API that moves to another endpoint changes nothing for the code that navigates it.
-- **A refusal can be repeated safely.** A `TessageNotExecutedException` means the request was never sent or was
-  refused before execution, for example when the receiver cannot resolve the payload type or deserialize its body.
+- **A rejected call can be repeated safely.** A `TessageNotExecutedException` means the request was never sent or was
+  rejected before execution, for example when the receiver cannot resolve the payload type or deserialize its body.
   Its subtype `EndpointStoppingBeforeExecutionException` lets the caller recognize
   handover and post to the successor.
-- **A receiver of another Compze version may refuse before anything is sent.** Two processes whose Compze packages
+- **A call to a receiver of another Compze version may be rejected before anything is sent.** Two processes whose Compze packages
   speak different versions of the transport's protocol can't converse. A call to such a receiver fails with a
   `TessageNotExecutedException` whose `InnerException` is an `EndpointSpeaksAnotherProtocolVersionException`, which
   names the version each process speaks. A process that launches the receiver can replace it with one that runs its own
@@ -102,9 +102,9 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   or a reply is lost. Consult application state before repeating an uncertain post.
 - **An at-most-once tommand's transactional effects commit at most once for each post.** A handler that throws is not
   run again, unless the endpoint's domain database chose its unit of work as a deadlock's victim, which the database's own
-  error code tells. Then it is run again at once, in a new unit of work, up to five times in all, and its effects outside
+  error code indicates. Then it is run again at once, in a new unit of work, up to five times in all, and its effects outside
   the transaction, such as an email sent, happen again with each run. A failure during commit ends the attempt. The
-  caller cannot tell whether the commit took effect. A tuery handler that throws is not run again.
+  caller cannot determine whether the commit took effect. A tuery handler that throws is not run again.
 - **A non-transactional tommand's handler runs at most once for each post,** and is never run again, not even after a
   deadlock, so what it does outside the database happens at most once for each post. Nothing but the call's deadline
   limits how long it runs: at the deadline its token is cancelled, and the caller gets `TessageOutcomeUnknownException`

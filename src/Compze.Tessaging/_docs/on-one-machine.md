@@ -30,7 +30,7 @@ file on the machine. Each complete announcement is visible at once to the other 
 - **A crashed process's addresses disappear.** Each announcement records the process that made it, and an address
   whose process no longer runs is never listed.
 
-An endpoint doesn't connect once and assume the result. It keeps its connections in line with what the registry lists
+An endpoint doesn't connect once and assume the result. It updates its connections to match what the registry lists
 now: an endpoint that appears is connected to, one that leaves is dropped, and one that restarts at a new address is
 reconnected, with what was waiting for it. An announcement wakes the other processes at once; a crash, which announces
 nothing, is noticed within a second.
@@ -73,7 +73,7 @@ short-lived tool that makes one call, would find none in those seconds.
 - **The stopping process says that a successor is coming:** `HandOverToASuccessorAsync` stops the endpoint as
   `StopAsync` does, and leaves a mark of the hand-over in the registry in place of its address. The mark ends when the
   successor announces the endpoint, or once the time it has passed, also when the process that left it has exited.
-- **An exactly-once endpoint that hands over between processes leaves the mark by itself** when its successor asks for
+- **An exactly-once endpoint that hands over between processes leaves the mark by itself** when its successor requests
   it, giving the successor the time its start waits for the endpoint: see
   [Endpoints](endpoints.md#the-lifecycle).
 
@@ -85,11 +85,11 @@ navigates endpoints' typermedia and hosts none:
 
 [!code-csharp[](on-one-machine.cs#looking_up)]
 
-- **During a hand-over, the look-up waits for the successor,** and answers with its address, or with none once the
+- **During a hand-over, the look-up waits for the successor,** and returns its address, or with none once the
   successor's time has passed.
-- **With no hand-over, it answers at once:** with the endpoint's address, or with none.
-- **A call the stopping endpoint refused is made again after a new look-up.** An endpoint retracts its address before it
-  refuses anything, so when it refuses a call with `EndpointStoppingBeforeExecutionException`, the next look-up waits
+- **With no hand-over, it returns at once:** with the endpoint's address, or with none.
+- **A call the stopping endpoint rejected is made again after a new look-up.** An endpoint retracts its address before it
+  rejects anything, so when it rejects a call with `EndpointStoppingBeforeExecutionException`, the next look-up waits
   for its successor.
 
 In a specification, open every instance of the registry with the same test clock, using

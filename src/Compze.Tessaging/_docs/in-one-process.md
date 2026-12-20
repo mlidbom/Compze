@@ -44,7 +44,7 @@ of its own:
 
 [!code-csharp[](in-one-process.cs#publishing_independently)]
 
-It refuses to publish within an ambient transaction, since its publish would join that transaction instead of standing
+It rejects publishing within an ambient transaction, since its publish would join that transaction instead of standing
 on its own.
 
 **Inside a unit of work,** such as in a handler, publish through `IUnitOfWorkTeventPublisher`. A handler takes it as one
@@ -52,7 +52,7 @@ of its parameters; code that begins a unit of work itself resolves it from the u
 
 [!code-csharp[](in-one-process.cs#publishing_in_a_unit_of_work)]
 
-It refuses to publish without an ambient transaction, since there is no unit of work to publish within.
+It rejects publishing without an ambient transaction, since there is no unit of work to publish within.
 
 Both have a `Publish` and a `PublishAsync`, and each publishes every kind of tevent. An `IExactlyOnceTevent`'s publishing
 writes to a database within the transaction: `Publish` writes it synchronously, `PublishAsync` asynchronously.
@@ -69,7 +69,7 @@ In the publishing process, a published tevent's handlers *participate* in the pu
 - **A handler may publish tevents in turn,** through the `IUnitOfWorkTeventPublisher` it takes as a parameter; their
   handlers participate in the same unit of work.
 - **`Publish` runs only synchronous handlers.** It runs them on the calling thread, and waiting there for a handler that
-  returns a `Task` would need a free thread-pool thread, which a busy process doesn't have. So meeting a handler that
+  returns a `Task` would need a free thread-pool thread, which a busy process doesn't have. So on encountering a handler that
   returns a `Task`, `Publish` fails before any handler runs, saying to call `PublishAsync` or make the handler
   synchronous. `PublishAsync` runs both kinds.
 - **A [taggregate](~/docs/concepts.md#taggregate) publishes with `Publish`,** as it raises its tevents, so every handler of a taggregate's tevents in
@@ -86,8 +86,8 @@ Stop the engine before disposing the container:
 
 [!code-csharp[](in-one-process.cs#stopping_the_engine)]
 
-- **What stopping does.** From the moment the stop begins, the engine refuses every unit of work that would begin
-  publishing through it, and every tommand navigated to it. It waits, holding no thread, for the units of work that
+- **What stopping does.** From the moment the stop begins, the engine rejects every unit of work that would begin
+  publishing through it, and every tommand navigated to it. It waits, without blocking a thread, for the units of work that
   began before to commit or roll back, and for the observers to observe every tevent committed. A stop is final: once
   begun, the engine never runs again, and stopping it again joins that one stop.
 - **How long it waits.** After 30 seconds, the stop is forced, and five seconds later `StopAsync` throws a
@@ -95,7 +95,7 @@ Stop the engine before disposing the container:
   once it has. Cancelling the token passed to `StopAsync` forces the stop at once: it doesn't undo it.
 - **Not within a unit of work that has published.** Calling `StopAsync` in a unit of work that has published through
   the engine throws at once: the stop would wait for that unit of work, which can't end before the stop does.
-- **Observers that publish.** An observer that publishes once the stop has begun is refused, and its failure reported.
+- **Observers that publish.** An observer that publishes once the stop has begun is rejected, and its failure reported.
   A dynamic observer whose publications must be done first is ended with `EndAsync` before the stop: see
   [dynamic observers](observing-tevents.md#dynamic-observers).
 - **Disposal doesn't stop it.** Once the container has created the engine, disposing the container before the stop

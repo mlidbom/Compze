@@ -1,7 +1,7 @@
 # Delivery guarantees
 
 A tessage's type declares what its delivery guarantees, and the endpoints honor it: neither the code that publishes or
-sends it nor the code that handles it chooses. An endpoint that can't honor what a type declares refuses it, loudly,
+sends it nor the code that handles it chooses. An endpoint that can't honor what a type declares rejects it, loudly,
 when it is declared or when it is published: a guarantee is never silently weakened.
 
 ## The four ways a tevent reaches a handler
@@ -50,44 +50,44 @@ handles it in a transaction that also records that it was handled, so its handle
   that neither could see the other's work, may come in either order, but in the same order to every endpoint they both
   send to. Transactions that send to the same endpoint don't wait for each other to commit. An endpoint handles its
   exactly-once tessages one at a time, in the order they arrived, unless their handlers give up their place in that order
-  (below), or the endpoint keeps the order for each key instead: see [Ordering partitions](ordering-partitions.md). An
-  application can take a key's partition offline, and its tessages then wait, untried, until it is back online: see
+  (below), or the endpoint preserves the order for each key instead: see [Ordering partitions](ordering-partitions.md). An
+  application can take a key's partition offline, and its tessages then wait, unhandled, until it is back online: see
   [Offline ordering partitions](offline-ordering-partitions.md).
 - **A failing handler is retried, for 5 minutes unless the endpoint declares otherwise.** When a handler throws, its
-  transaction rolls back and the tessage is tried again: a few times at once, then with a delay that grows from a second
+  transaction rolls back and the tessage is retried: a few times at once, then with a delay that grows from a second
   up to a minute. The tessages behind it that keep their place in the order wait. When its handling has failed
   for 5 minutes, the tessage is marked failed, and isn't handled again, not after a restart either; the endpoint goes on
   with the next. The time counts while the endpoint runs and can reach its database, across restarts: when the
   endpoint can't reach its database, it is the endpoint that is failing, not the tessage, and nothing counts.
 - **When to give up, declared on the endpoint:** its `RetryPolicy`, in an exactly-once declaration, or on its builder.
   `RetryPolicy.GiveUpAfter(...)` gives up after another time, and `RetryPolicy.RetryForever` never gives up on a tessage:
-  the order is kept, whatever that costs the tessages behind it.
-- **A tessage the endpoint can't deserialize is marked failed at its first try,** since no try can mend that, and the
+  the order is preserved, whatever that costs the tessages behind it.
+- **A tessage the endpoint can't deserialize is marked failed at its first handling attempt,** since no attempt can fix that, and the
   endpoint goes on with the next. Under `RetryPolicy.RetryForever` it keeps its place, for a deployment of the endpoint
   that can read it to handle it in its turn.
 - **A handler can give up its place in the order:** with `HandlingOrder.None`, an argument of each handler verb, the
   endpoint handles its tessages as soon as it can, up to 20 at once, at the same time as anything else, whatever arrived
-  before them, and one that keeps failing holds up nothing. Its handler then runs at the same time as the endpoint's
+  before them, and one that keeps failing blocks nothing. Its handler then runs at the same time as the endpoint's
   other handlers, so what it shares with them in memory needs locking. A tevent gives up its place only when every
   handler it runs in the endpoint gives it up.
 - **A handler can have a longer transaction, or a shorter one:** `transactionTimeout`, an argument of each handler verb,
   sets how long the transaction in which the endpoint handles one of its tessages may run, where it is 45 seconds by
   default. So a handler that waits a minute on something outside the database runs as any other. A handling whose
-  transaction times out rolls back, and is tried again as any failing handling is. The timeout is at most .NET's
+  transaction times out rolls back, and is retried as any failing handling is. The timeout is at most .NET's
   `TransactionManager.MaximumTimeout`, 10 minutes unless the process raises it, and a tevent's handling gets the longest
   of its handlers'. A long transaction holds its locks while it runs.
 - **A handler's transaction holds a connection to the domain database, and its locks, for the handler's whole run.**
-  The endpoint claims the tessage, records it handled and runs the handler in one transaction, which keeps its
-  connection out of the connection pool until it commits. So a handler mustn't wait, while it runs, for other work that
+  The endpoint claims the tessage, records it handled and runs the handler in one transaction, which doesn't return its
+  connection to the connection pool until it commits. So a handler mustn't wait, while it runs, for other work that
   needs a connection to the same database, such as another unit of work, or a call whose handler stores in it: once
   handlers waiting so hold every connection of the pool, none is left for what they wait for. Slow work outside the
   database belongs after the commit, in a [nontransactional tommand handler](nontransactional-tommand-handlers.md),
   which runs outside any transaction.
-- **A handler can be cancelled.** A handler that takes a `CancellationToken`, after the unit of work, is handed the
+- **A handler can be cancelled.** A handler that takes a `CancellationToken`, after the unit of work, is passed the
   token of the execution it serves: for a tessage the endpoint received, one the endpoint's stop cancels; for a handler
-  run within a send or a publish, the token given to `SendAsync` or `PublishAsync`. A try that a stop cancels doesn't
-  count toward the retry policy. If stop wins before the inbox records a failed try, recovery sees the previous
-  history. If the try was recorded and stop wins before the terminal mark, recovery sees that try and keeps the
+  run within a send or a publish, the token given to `SendAsync` or `PublishAsync`. A handling attempt that a stop cancels doesn't
+  count toward the retry policy. If stop wins before the inbox records a failed attempt, recovery sees the previous
+  history. If the attempt was recorded and stop wins before the terminal mark, recovery sees that attempt and leaves the
   tessage at its place in the stream. When a write's acknowledgement is lost, the endpoint waits for the database
   to settle that row before its successor can take the process lock.
 
@@ -113,7 +113,7 @@ away.
 - **What can be lost:** what was published before a subscriber was first discovered, the one tevent being delivered when a
   delivery fails, what is queued when the publisher's process ends, and what an old instance of the publisher still
   delivers once the subscriber has gone on to a new one. A failed delivery pauses the queue until the subscriber
-  answers again: the tevents behind the lost one are delivered, in order, never skipped.
+  responds again: the tevents behind the lost one are delivered, in order, never skipped.
 - **Bounded.** A queue holds at most 10,000 tevents. A publish that would overflow one fails with
   `BestEffortTeventQueueOverflowException`, naming the subscriber.
 
@@ -121,7 +121,7 @@ Two declarations adjust this for chosen endpoints:
 
 - **`RequiredPeers`:** endpoints this one requires. Everything published before a required endpoint is first discovered is
   held for it, so tevents aren't lost to the moments it takes the endpoints to find each other at startup.
-- **`PeersNotQueuedFor`** lists subscribers for which the publisher keeps nothing while they are away. A subscriber
+- **`PeersNotQueuedFor`** lists subscribers for which the publisher queues nothing while they are away. A subscriber
   detached when the publisher reserves queue space misses that publication, even if it reconnects before commit.
   Detaching discards its unsent queue. A failed send discards the tevent in flight and its queued tail.
 
@@ -151,7 +151,7 @@ view of its current invoices.
 
 [!code-csharp[](delivery-guarantees.cs#reading_a_baseline)]
 
-**Read what a subscriber keeps about a publisher in this handler.** Read the publisher's state there, and apply its
+**Read the state a subscriber holds about a publisher in this handler.** Read the publisher's state there, and apply its
 tevents to it from then on. When a new instance of the publisher starts delivering, the handler runs only once the
 subscriber has handled the old instance's last tevent, and no tevent of the old instance is handled after it. So a read
 in the handler is never overwritten by an older tevent, and it covers whatever the old instance left undelivered.
@@ -174,7 +174,7 @@ Where a handler lives decides when it runs:
   exactly-once declaration's `RegisterDeferredTommandHandlers` is never run within its sender's unit of work. The
   endpoint stores the tommand in its own inbox within the sender's transaction, and handles it in a unit of work of its
   own once the sender has committed: exactly once, what the endpoint sends itself in the order the senders committed
-  unless the handler gives up its place in it, and tried again while it fails, as the endpoint's retry policy says. The sender neither waits for it nor sees it fail.
+  unless the handler gives up its place in it, and retried while it fails, as the endpoint's retry policy says. The sender neither waits for it nor sees it fail.
 - **In another endpoint, eventually,** with the guarantee its type declares.
 
 So moving a handler to another endpoint, or deferring it, is a decision about consistency, and it is visible where it is
@@ -184,14 +184,14 @@ participating, or send a tommand to a deferred handler, or to an endpoint, that 
 
 Each sender and publisher has a synchronous form beside its asynchronous one, `Send` beside `SendAsync` and `Publish`
 beside `PublishAsync`, with the same guarantees. The synchronous form runs on the calling thread, and so runs only
-synchronous handlers: a tevent's participating handlers, and the handler of a tommand handled at once. Meeting one that
+synchronous handlers: a tevent's participating handlers, and the handler of a tommand handled at once. Encountering one that
 returns a `Task`, it fails before any handler runs, saying to call the asynchronous form or make the handler
 synchronous. A deferred handler, or one in another endpoint, runs later in a unit of work of its own, so either form
 sends to it. `Send` waits for a receiver as `SendAsync` does: see [Readiness and waiting sends](readiness-and-waiting-sends.md).
 
 Work of several steps, each of which must be durable, runs on one endpoint as deferred handlers that each send the next
 step to the endpoint itself: once a step's sender has committed, the step is sure to be handled, across crashes and
-restarts. Sending one is refused before the endpoint has started and once its stop has ended; one sent while the
+restarts. Sending one is rejected before the endpoint has started and once its stop has ended; one sent while the
 endpoint stops is handled when it next starts.
 
 [!code-csharp[](delivery-guarantees.cs#deferring_a_tommand_handler)]

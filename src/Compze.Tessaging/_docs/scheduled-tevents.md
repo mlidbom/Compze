@@ -11,11 +11,11 @@ Here `publisher` is the scoped `IUnitOfWorkTeventPublisher`. Pass a bare `IExact
 `DateTimeOffset` it is due at. Use `PublishAtAsync` to await the scheduling write. Its cancellation token
 applies to that write. The caller's transaction commits the order and the schedule together, or rolls both back.
 
-The publishing endpoint keeps the schedule in its durable inbox. Waiting occupies no handling slot or database
+The publishing endpoint stores the schedule in its durable inbox. Waiting occupies no handling slot or database
 connection. The specified time is the earliest publication time. If the endpoint is busy, publication can be
 later. If it is down, restarting it with the same identity and database recovers the schedule.
 
-The endpoint tells when a schedule is due by its clock: the `TimeProvider` registered in its container, or
+The endpoint determines when a schedule is due by its clock: the `TimeProvider` registered in its container, or
 `TimeProvider.System` when none is. A test registers Microsoft's `FakeTimeProvider`, from the package
 Microsoft.Extensions.TimeProvider.Testing, and moves it. Moving it to the due time, or past it, makes the publication
 due before the move returns, and the test's own code reads the same time:

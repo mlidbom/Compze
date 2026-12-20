@@ -21,7 +21,7 @@ through the outside host.
 
 Crash recovery is automatic when the worker restarts with the same folder of tommand runner locks: by default
 `Compze/TommandRunners` in the local application data folder of the account running it, or the folder the endpoint names
-with `ExactlyOnceEndpointBuilder.StoreTommandRunnerLocksIn`. Name one, or keep the default on a persistent volume, when
+with `ExactlyOnceEndpointBuilder.StoreTommandRunnerLocksIn`. Name one, or put the default on a persistent volume, when
 running in a container. Preserve the folder while any worker may use it, and clean nothing out of it. Every process that
 may run the endpoint against the same store on the machine must use the same folder. Running a restored copy or a cloned
 machine while the original still runs is unsupported.

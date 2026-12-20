@@ -24,8 +24,8 @@ Something must implement the interfaces. The classes mirror them:
 
 * It derives from `SharedTomponent<IPriceTevent>`, typed on its own tevent root.
 * Its state changes only in its tevent appliers, just as a taggregate's does. `ChangeTo` doesn't set `Amount`: it publishes a tevent, and the applier of that tevent sets `Amount`, when the tevent is published and again whenever the taggregate's history is replayed.
-* Its appliers are declared once for the class, with `DeclareAppliers`, kept in a static field, and handed to the base class by overriding the protected `TeventAppliers` property. More on that [below](#routing-tevents-back-to-the-shared-tomponent).
-* Its constructor takes a `SharedTomponentSlotInAnOwner<IPriceTevent>`: the slot it is in, in its owner, which the owner hands it, as we'll see. That is how `Publish` knows where the tevent goes.
+* Its appliers are declared once for the class, with `DeclareAppliers`, stored in a static field, and passed to the base class by overriding the protected `TeventAppliers` property. More on that [below](#routing-tevents-back-to-the-shared-tomponent).
+* Its constructor takes a `SharedTomponentSlotInAnOwner<IPriceTevent>`: the slot it is in, in its owner, which the owner passes to it, as we'll see. That is how `Publish` knows where the tevent goes.
 * It knows nothing of products, or of bundles.
 
 ## The owner's tevents adopt the shared tomponent's
@@ -39,7 +39,7 @@ Now the new part. For each slot, the owner declares an **adopting wrapper tevent
 
 [!code-csharp[](shared-tomponents-and-tentities.cs#IProductPriceTevents)]
 
-Read `IProductTevent.IRepriced.IListPrice<out T>` like this: it is a product tevent, here one that means the product was repriced, and it is an `IPublisherTevent<T>`, the [covariant wrapper](definition.md) of a price tevent. So it says three things at once: what happened, which is `T`; which taggregate it happened in, a product; and in which member of the product, the list price. The two slots wrap the very same price tevents: only their adopting wrapper tevents tell them apart.
+Read `IProductTevent.IRepriced.IListPrice<out T>` like this: it is a product tevent, here one that means the product was repriced, and it is an `IPublisherTevent<T>`, the [covariant wrapper](definition.md) of a price tevent. So it says three things at once: what happened, which is `T`; which taggregate it happened in, a product; and in which member of the product, the list price. The two slots wrap the very same price tevents: only their adopting wrapper tevents distinguish them.
 
 Each adopting wrapper tevent has a class implementing it:
 
@@ -56,7 +56,7 @@ A `SharedTomponentSlot` holds what is the same for every product:
 
 Its five type arguments are the owner's class, the owner's tevent root and the class implementing it, the shared tomponent's tevent root, and the adopting wrapper tevent closed over that root.
 
-The slots are static: declared once, shared by every product, and costing a product nothing. Keep them in a nested static class, such as `Slots`. The runtime then creates them before they are first used, wherever the routing that uses them is written. Declared beside the routing in the owner's class itself, a slot would have to be written above it, since a class's static fields are initialized in the order written.
+The slots are static: declared once, shared by every product, and costing a product nothing. Declare them in a nested static class, such as `Slots`. The runtime then creates them before they are first used, wherever the routing that uses them is written. Declared beside the routing in the owner's class itself, a slot would have to be written above it, since a class's static fields are initialized in the order written.
 
 The product constructs each price with its slot in this product: `Slots.ListPrice.In(this)`.
 
@@ -67,7 +67,7 @@ An owner can also be a component of a taggregate. A slot in a component is decla
 ## Routing tevents back to the shared tomponent
 [!code-csharp[](shared-tomponents-and-tentities.cs#ProductRouting)]
 
-Every teventive class, whether a taggregate, a component or a shared tomponent, declares its **tevent routing** once: which tevent applier each tevent reaches. `DeclareAppliers` declares it, and the class keeps it in a static field and returns it from its override of the protected `TeventAppliers` property. Every instance of the class shares it.
+Every teventive class, whether a taggregate, a component or a shared tomponent, declares its **tevent routing** once: which tevent applier each tevent reaches. `DeclareAppliers` declares it, and the class stores it in a static field and returns it from its override of the protected `TeventAppliers` property. Every instance of the class shares it.
 
 * `For<T>` routes every tevent assignable to `T` to an applier. The applier is a `static` lambda that gets the instance as its first parameter: the routing is shared by every instance, so it can hold no state of its own.
 * `SharedTomponent(slot)` routes every tevent in that slot's adopting wrapper tevent to the shared tomponent in that slot, which applies it through its own routing.
@@ -81,9 +81,9 @@ So when the list price changes,
 the list price slot wraps the change in a `ProductListPriceTevent<>`, the product publishes that as its own tevent, the product's routing routes it through the list price slot back to the list price, and the list price's applier sets its `Amount`. The sale price never sees it.
 
 The mistakes that are easy to make are loud:
-* A class that doesn't override `TeventAppliers` doesn't compile. A subclass that inherits its base class's routing, instead of extending it, is refused when it is first constructed.
-* A slot handed a class that doesn't implement its adopting wrapper tevent, such as another slot's, throws when the slot is made.
-* A shared tomponent constructed with another slot than the one whose member it is kept in throws when it first publishes, and when its owner's history is loaded.
+* A class that doesn't override `TeventAppliers` doesn't compile. A subclass that inherits its base class's routing, instead of extending it, is rejected when it is first constructed.
+* A slot given a class that doesn't implement its adopting wrapper tevent, such as another slot's, throws when the slot is made.
+* A shared tomponent constructed with another slot than the one of the member that holds it throws when it first publishes, and when its owner's history is loaded.
 
 ## Subscribing to a shared tomponent's tevents
 To follow the list price of every product, subscribe to the whole published tevent:
@@ -92,13 +92,13 @@ To follow the list price of every product, subscribe to the whole published teve
 
 The handler gets the published tevent as it stands: `changed.Tevent` is the adopting wrapper tevent, a product tevent carrying the product's id, and `changed.Tevent.Tevent` is the price's own tevent.
 
-The adopting wrapper tevent is a tevent of the owner, so it can say what the change means to the owner. Both price slots' adopting wrapper tevents are `IProductTevent.IRepriced`, so this subscriber hears of every change to either price, and of nothing else:
+The adopting wrapper tevent is a tevent of the owner, so it can say what the change means to the owner. Both price slots' adopting wrapper tevents are `IProductTevent.IRepriced`, so this subscriber receives every change to either price, and of nothing else:
 
 [!code-csharp[](shared-tomponents-and-tentities.cs#SubscribeToRepricing)]
 
 In the same way, a subscriber to `IProductTevent` gets every adopting wrapper tevent along with the product's other tevents.
 
-And since every adopting wrapper tevent is an `IPublisherTevent<>`, a subscriber can follow a shared tomponent's tevents in every slot of every owner without knowing any of them. This one hears of every price change, in products and bundles alike:
+And since every adopting wrapper tevent is an `IPublisherTevent<>`, a subscriber can follow a shared tomponent's tevents in every slot of every owner without knowing any of them. This one receives every price change, in products and bundles alike:
 
 [!code-csharp[](shared-tomponents-and-tentities.cs#SubscribeToEveryPrice)]
 

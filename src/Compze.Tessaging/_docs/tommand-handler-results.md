@@ -1,7 +1,7 @@
 # Tommand handler results
 
 A `TommandHandlerResult` holds the tessages a successful nontransactional handler, or its terminal failure
-callback, asks the inbox to dispatch. Supply any number of bare exactly-once tevents and at-least-once
+callback, returns for the inbox to dispatch. Supply any number of bare exactly-once tevents and at-least-once
 tommands, including exactly-once tommands, in the order to issue them. An empty result completes the original
 tommand without sending anything.
 

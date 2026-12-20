@@ -1,6 +1,6 @@
 # Declaring a typermedia API
 
-A typermedia API is made of *resources*: the .NET types its tueries answer with and its tommands return. A resource
+A typermedia API is made of *resources*: the .NET types its tueries and tommands return. A resource
 carries its data, and also what a caller can do next: the tueries that get related resources, its *links*, and the
 tommands that act on it, its *forms*. A caller never assembles a request from an identifier and a URL template: it takes
 the link or the form from the resource it holds, and the compiler checks that it exists.
@@ -13,9 +13,9 @@ An account resource, the link that gets it, and the tommands that act on account
 
 [!code-csharp[](declaring-an-api.cs#tommands)]
 
-`AccountResource.ChangeEmail` is a form handed out already filled in with what the resource knows, the account's id: the
+`AccountResource.ChangeEmail` is a form returned already filled in with what the resource knows, the account's id: the
 caller supplies only what is its to supply. A tommand that declares a result, as `OpenAccount` and `ChangeEmail` do,
-answers its caller with it; one that declares none, as `SendPasswordResetEmail`, returns nothing. `SendPasswordResetEmail`
+returns it to its caller; one that declares none, as `SendPasswordResetEmail`, returns nothing. `SendPasswordResetEmail`
 is a non-transactional tommand: its handler sends an email, which no transaction could roll back, so it runs outside any:
 see [Serving the API](#serving-the-api).
 
@@ -24,7 +24,7 @@ tessages above. Its links and forms can be methods, which create them from that 
 
 You can add a member to a result, such as a display name on `AccountResource`. A client whose version of the
 resource lacks it still reads the account id and email. If you add an option to `ChangeEmail` or `AccountLink`,
-upgrade the serving endpoint before callers send it. An endpoint that cannot read the option refuses the call
+upgrade the serving endpoint before callers send it. An endpoint that cannot read the option rejects the call
 before the handler runs. See [Evolving a tapi](~/Compze/Tessaging/_docs/endpoints.md#evolving-a-tapi).
 
 ## The kinds of typermedia tessage

@@ -1,25 +1,25 @@
 # The memory image state store
 
 The memory image state store is a [taggregate store](taggregate-stores.md) that holds every taggregate in memory for
-the life of the container: a *memory image*. It keeps a *snapshot* of each taggregate's state in its *storage*, JSON
+the life of the container: a *memory image*. It stores a *snapshot* of each taggregate's state in its *storage*, JSON
 files or a database's tables, or in no storage at all, and restores every taggregate from its snapshot when it loads.
 This page composes it for the `User` of [Taggregate stores](taggregate-stores.md).
 
-## What it asks of a taggregate
+## What it requires of a taggregate
 
 - **`ISnapshotable<User, UserSnapshot>`.** `TakeSnapshot` gives the user's whole state, as a `UserSnapshot`, a type of the
   user's own choosing. `RestoreFrom` gives that state to a new, empty instance, its id first, through the protected
   `RestoreIdentity`. Restoring applies no tevents.
 - **The whole state in the snapshot.** The store copies a taggregate through its snapshot each time a unit of work gets
   it for update, so what the snapshot misses is lost at the next change.
-- **A function that builds an empty instance,** declared where the store is composed, handed the container's
+- **A function that builds an empty instance,** declared where the store is composed, passed the container's
   `TaggregateDependencies`: `User.Empty`. The store builds each instance through it, the ones it restores and the ones a
   unit of work creates.
 - **A restore that shares no mutable state with another.** A load restores many taggregates at the same time, on several
   threads: the function that builds an empty instance, the constructor and `RestoreFrom` run for different users at once.
   Whatever they share, such as a cache in a static field or in a service, must be thread safe.
-- **A snapshot that Compze's serializer can hold,** when the store keeps it in files or tables. A snapshot is a type of
-  the user's own, so it is serialized as Compze serializes every type of a consumer's it keeps. A polymorphic value in it is written
+- **A snapshot that Compze's serializer can serialize,** when the store stores it in files or tables. A snapshot is a type of
+  the user's own, so it is serialized as Compze serializes every type of a consumer's that it stores. A polymorphic value in it is written
   with the `TypeId` the type map gives its type, so that the type can be renamed freely, at the cost of one line mapping
   it. A unit of work that would store a value of a type that isn't mapped fails, naming the type and its assembly. The
   snapshot type itself needs none, and nor does a collection that its interface reads back as a collection of its own
@@ -29,14 +29,14 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
   snapshot type doesn't have fails the load, naming it. A member removed from the type on purpose is named on it, with
   `[RemovedMembers("Discount")]`, and then skipped.
 
-## Kept in JSON files
+## Stored in JSON files
 [!code-csharp[](taggregate-stores.cs#composing-the-memory-image-state-store)]
 
-- **`Taggregate(User.Empty)`** declares a class the store keeps, by the function that builds empty instances of it.
+- **`Taggregate(User.Empty)`** declares a class the store persists, by the function that builds empty instances of it.
   A class whose instances need services of the container is declared by a registration instead, which takes the
   `TaggregateDependencies` as any other service: `TrackedTransient.For<User>().CreatedBy((TaggregateDependencies
   dependencies, Dictionary dictionary) => new User(dependencies, dictionary))`.
-- **`StoredInJsonFiles`** keeps a file for each taggregate, in a folder of its class's own, which
+- **`StoredInJsonFiles`** stores a file for each taggregate, in a folder of its class's own, which
   `files => files.FolderOf<User>("users")` declares: a user's file is
   `users/<the first two hex digits of its id>/<its id>.json`. Declared with no name, `FolderOf<User>()`, the folder is
   named by the GUID `User` is mapped to in the type map, such as `12c90a36-c746-4abc-9073-05cbef8a9cf1`, so that renaming
@@ -50,40 +50,40 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
   }
   ```
 
-  A unit of work's files are written all or none. The store keeps its own files, its lock and its journals, in
-  `.state-store` under the folder. Where version control keeps the store's files, it ignores `.state-store`.
+  A unit of work's files are written all or none. The store has its own files, its lock and its journals, in
+  `.state-store` under the folder. Where version control tracks the store's files, it ignores `.state-store`.
 - **`LoadFromStorage()`** loads every taggregate. Called at the application's start, it chooses when the store loads,
   and on which thread: otherwise the store loads at its first use, on that use's thread.
 
-## Kept in tables
+## Stored in tables
 In the domain database's tables, a row for each taggregate holds its class, by the class's type identity, and its
 snapshot:
 
 [!code-csharp[](taggregate-stores.cs#stored-in-tables)]
 
-Each class the store keeps is mapped to a [type identity](~/Compze/Tessaging/_docs/endpoints.md#type-identities) of
+Each class the store persists is mapped to a [type identity](~/Compze/Tessaging/_docs/endpoints.md#type-identities) of
 its own, as [the tevent store's tevents are](the-tevent-store.md): `.Map<User>("12c90a36-c746-4abc-9073-05cbef8a9cf1")`.
 So the class can be renamed or moved, and its rows are still read. The store declares the class's assembly to the type
-map itself, and a store that keeps a class with no mapping fails at its first use, naming the class. A store reads only the rows of the classes it keeps, and leaves the rows of a class it
-no longer keeps as they are.
+map itself, and a store that persists a class with no mapping fails at its first use, naming the class. A store reads only the rows of the classes it persists, and leaves the rows of a class it
+no longer persists as they are.
 
 `PgSqlMemoryImageStateStoreSqlLayer()` is the store's SQL for PostgreSQL. Compze.Teventive.MemoryImageStateStore.MicrosoftSql
 and .MySql have the others. The rows are written in the unit of work's database transaction, so they commit
 with whatever else the unit of work writes to the database. Declared with no storage, with only `Taggregate(...)`, the
-store keeps its taggregates in memory only.
+store holds its taggregates in memory only.
 
 ### Holding the tables for a batch
 
-A change to the rows themselves, such as deleting the rows of a class the store no longer keeps, must run while no
+A change to the rows themselves, such as deleting the rows of a class the store no longer persists, must run while no
 memory image holds them. `ITaggregateTables.RunHoldingTheTablesAsync` holds the tables with the lock a memory image's first load
 takes, and runs the batch on the database session that holds the lock. The container needs only the domain database and
 the store's SQL layer, which registers `ITaggregateTables`: no store, and none of the application's taggregates.
 
 [!code-csharp[](taggregate-stores.cs#tables-held-for-a-batch)]
 
-- **It waits for the holder,** at most as long as it is told. A memory image or batch that still holds the tables then
+- **It waits for the holder,** at most for the time it is given. A memory image or batch that still holds the tables then
   makes it throw a `TimeoutException` that names that holder, and the batch doesn't run.
-- **Meanwhile a memory image's first load waits for the batch,** if it is declared to wait, and is refused if not. Its
+- **Meanwhile a memory image's first load waits for the batch,** if it is declared to wait, and is rejected if not. Its
   `TimeoutException` names what the batch holds the tables for, its process and its machine.
 - **The batch has the session to itself.** The connection is the driver's own, such as an `NpgsqlConnection`, and takes
   no part in any ambient transaction: the batch begins its own. If the session dies, the lock goes with it, and so do
@@ -95,9 +95,9 @@ the store's SQL layer, which registers `ITaggregateTables`: no store, and none o
 ## Loading on several threads
 
 A load reads, deserializes and restores the taggregates on as many threads as the machine has physical processor cores,
-whichever storage keeps them. A core's second hardware thread, as with hyperthreading, adds little to that work, and
+whichever storage holds them. A core's second hardware thread, as with hyperthreading, adds little to that work, and
 takes what slack the machine has from everything else running on it. `LoadingOnThreads(4)`, declared where the store is
-composed, has a load run on at most four threads, and `LoadingOnThreads(1)` on the thread that loads alone. A store kept
+composed, has a load run on at most four threads, and `LoadingOnThreads(1)` on the thread that loads alone. A store with its storage
 in tables deserializes and restores each row as it arrives, while the rest are still being read.
 
 The indexes are built on the same threads: the key functions run for many taggregates at once, each taggregate's for every
@@ -116,12 +116,12 @@ committed state, even if a unit of work is changing emails as the query runs.
 Inside a unit of work the callback sees committed state, including for taggregates the unit of work has added, changed
 or deleted. After the callback, ordinary reads see the unit of work's own changes again.
 
-Commits and reloads wait to install their changes while the callback runs. Keep it short and synchronous.
+Commits and reloads wait to install their changes while the callback runs. Make it short and synchronous.
 Read references and materialize queries on the calling thread, then sort, format or send the result after returning.
-A committed instance keeps its state. Reading a reference again looks up the current instance.
+A committed instance retains its state. Reading a reference again looks up the current instance.
 
-If a callback holds up installation of an irrevocable commit past the lock timeout (normally two minutes),
-the process stops with the lock diagnostic. The transaction has already committed. On restart, a store kept in files or
+If a callback blocks installation of an irrevocable commit past the lock timeout (normally two minutes),
+the process stops with the lock diagnostic. The transaction has already committed. On restart, a store with its storage in files or
 tables reloads the committed state from storage. A read or reload that times out waiting for the monitor throws.
 
 So never take, inside the callback, a lock that a unit of work may hold while it commits, such as a lock of the
@@ -134,17 +134,17 @@ store directly.
 
 - **Dispose the container asynchronously.** Once the container has created the store, synchronous disposal throws
   `System.InvalidOperationException` before releasing anything. Use `await using` or await
-  `IAsyncDisposable.DisposeAsync`. This applies to stores kept in files, in tables and in memory alone.
+  `IAsyncDisposable.DisposeAsync`. This applies to stores with their storage in files or in tables, and to stores in memory alone.
 - **One memory image at a time.** Its first load takes the storage's lock, and holds it until the container is disposed.
   A second memory image's first load throws a `TimeoutException` that names the holder.
   `WaitingForAnotherMemoryImageToReleaseTheStorage(...)` has it wait for the holder instead. A batch holding the tables
-  keeps memory images out the same way.
+  blocks memory images the same way.
 - **Handing it over between processes.** A store in the container of an exactly-once endpoint that
   [hands over between processes](~/Compze/Tessaging/_docs/endpoints.md#the-lifecycle) goes with its endpoint: the running
   process disposes the container, which releases the store, before it gives up the endpoint. So the new process's first
   load, made in the endpoint's `WhenClaimed`, finds the storage free, and needs no wait.
 - **Files and a database don't commit as one.** A unit of work that writes the store's files and holds a database
-  connection, such as the tevent store's, is refused, and rolls back: a crash between the two commits would lose the
+  connection, such as the tevent store's, is rejected, and rolls back: a crash between the two commits would lose the
   files' change. Where that loss is acceptable, `files.AcceptingNonAtomicCommitsWithADatabase()` declares it.
 - **A commit that fails after its journal is written stops the process,** with `Environment.FailFast`, and the next start
   finishes the commit from the journal. The files are written, not flushed to the disk: a commit outlives the process,
@@ -154,20 +154,20 @@ store directly.
 ## Starting from a cache
 
 Compze.Teventive.MemoryImageStateStore.MemoryPack adds a cache that a store starts from: the snapshots of an earlier start,
-kept with MemoryPack, which a start reads far faster than their JSON. Each class's snapshot type must be one MemoryPack
+stored with MemoryPack, which a start reads far faster than their JSON. Each class's snapshot type must be one MemoryPack
 serializes, such as a `[MemoryPackable]` class. The cache writes an `EntityId` as its GUID. Mark each `EntityId` or
 `EntityId?` member with `[MemoryPackAllowSerialize]` so MemoryPack's source generator accepts it.
 
 An `ImmutableValueEqualityList<T>` member needs no attribute, even when its items are `EntityId`s. The cache writes each
-item with MemoryPack's formatter for `T` and keeps the order, duplicates and the distinction between null and empty lists.
+item with MemoryPack's formatter for `T` and preserves the order, duplicates and the distinction between null and empty lists.
 
 Each class's cache is in parts of at most 1,000 snapshots, which a start reads on several threads, and the
 store writes it anew whenever a start finds it out of date.
 
-- **Kept in files:** `files => files.StartingFromAMemoryPackCache().FolderOf<User>("users")` keeps the cache in the
+- **Stored in files:** `files => files.StartingFromAMemoryPackCache().FolderOf<User>("users")` stores the cache in the
   store's own folder. A start reads only the files that are new, or whose length or last write time changed since.
-- **Kept in tables:** `rows => rows.StartingFromAMemoryPackCache(new DirectoryInfo(cacheFolder))`
-  keeps the cache in a folder of the store's own on the application's machine. A start reads each row's id and the hash
+- **Stored in tables:** `rows => rows.StartingFromAMemoryPackCache(new DirectoryInfo(cacheFolder))`
+  stores the cache in a folder of the store's own on the application's machine. A start reads each row's id and the hash
   of its snapshot, takes from the cache each snapshot it holds with that hash, and reads only the other rows. The
   database computes the hash whenever a row is written, so a row that changed by any means, such as a restored backup or
   a change by hand, is read, never taken from the cache as it was.

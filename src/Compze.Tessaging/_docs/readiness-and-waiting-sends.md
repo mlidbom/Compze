@@ -24,7 +24,7 @@ can advance that clock while a send is waiting. A handler becoming available sti
 even while the clock stands still.
 
 When the timeout expires, the send fails with `NoHandlerForTessageTypeException` for an exactly-once tommand, and
-`NoHandlerForTypermediaTypeException` for a tuery or typermedia tommand. The message tells the two causes apart: an
+`NoHandlerForTypermediaTypeException` for a tuery or typermedia tommand. The message distinguishes the two causes: an
 endpoint that handles the type is known and is down, or no endpoint ever discovered handles it, which is most likely an
 endpoint not deployed or not configured to find this one.
 
