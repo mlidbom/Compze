@@ -8,7 +8,8 @@ namespace Compze.Serialization.Testing.Specifications.TheConsumersDomain;
 sealed class TypeIdsOfTheConsumersDomain : IAssemblyTypeMapper
 {
    public void Map(IAssemblyTypeMappingRegistrar map) =>
-      map.Map<AnimalTevent.Born>("1d8b23ea-6150-4cf1-bc01-9ec6658a7dab")
+      map.Map<Cat>("3bce592f-9c4a-4918-a4f2-161019d050e9")
+         .Map<AnimalTevent.Born>("1d8b23ea-6150-4cf1-bc01-9ec6658a7dab")
          .Map<AnimalTevent.Named>("bef110a8-7133-4f15-b660-1996ed1a96cc")
          .MapOpenGeneric(typeof(AnimalTevent<>), "308b949e-822e-4ea8-a240-7130afe65d3e")
          .MapOpenGeneric(typeof(CatTevent<>), "877f43a0-b90d-4eea-a59f-9eca2b6596a9")
