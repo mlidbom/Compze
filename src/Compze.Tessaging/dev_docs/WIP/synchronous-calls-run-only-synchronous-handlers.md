@@ -42,7 +42,7 @@ specification as in production.
 The failure is an `InvalidOperationException` from Compze.Contracts' state assertion, as other misuse is. A consumer
 can't recover from it at run time: the fix is a change to the code. Its message, for one surface:
 
-> The handler of `MyStrictlyLocalGreetingTuery` was registered in its asynchronous form, and `Execute` is synchronous.
+> The handler of `Compze.Tests.Integration.InProcess.MyStrictlyLocalGreetingTuery` was registered in its asynchronous form, and `Execute` is synchronous.
 > A synchronous call runs only handlers registered in their synchronous form: waiting for an asynchronous one needs a
 > free thread-pool thread, and stalls while the pool is busy. Call `ExecuteAsync`, or register the handler in its
 > synchronous form.

@@ -12,7 +12,7 @@ Before this effort, no endpoint ever stopped itself:
 - `TessagingRouter.ReconcileConnectionsAsync` caught every exception from connecting to a peer as topology churn, logged a
   warning and retried on the next pass. That included `ConnectAsync`'s own assertion that no other process runs under this
   endpoint's `EndpointId`, and the failure to record an advertisement from a peer that lists a type this endpoint can't map.
-- `EndpointProcessLockSessionLostException`, whose message says "Shut this process down", was only collected and logged,
+- `EndpointProcessLockSessionLostException`, whose message said "Shut this process down", was only collected and logged,
   while the endpoint went on handling exactly-once tessages.
 - A dispatch loop, a delivery loop or a background task that died of an unexpected exception was collected and logged by
   `BackgroundExceptionReporter` and thrown only when the endpoint was disposed, while the rest of the endpoint ran on

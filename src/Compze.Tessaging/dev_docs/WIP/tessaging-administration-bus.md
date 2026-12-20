@@ -766,7 +766,7 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
    - **Not specified: a drop.** Filling a queue of 1000 through the public API takes over 500 failing tessages, too slow
      for the suite. `DroppingDispatchQueue` enforces its rule in one place, under one lock.
 4. **Republishing at each start.** Built, as `Inbox.FailureNotificationRepublisher`: after the inbox's recovery
-   scan (`Inbox.StartAsync`), on a task of its own, the rows marked failed are paged through, 100 at a time, and
+   scan (`Inbox.RequeueUnhandledTessagesAsync`), on a task of its own, the rows marked failed are paged through, 100 at a time, and
    `ITessageMarkedFailed` published again for each, as the record holds it, with
    `AdministrationTeventDispatcher.RepublishTessageMarkedFailedAsync`, which waits for room in the publishing queue
    (`DroppingDispatchQueue.EnqueueWhenCapacityAvailableAsync`) rather than drop. An observer's own queue still drops when full, and
