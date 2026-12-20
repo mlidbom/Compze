@@ -143,7 +143,7 @@ public sealed class MemoryImageStateStoreBuilder
       return this;
    }
 
-   ///<summary>Declares that the store stores what it commits in JSON files, in <paramref name="folder"/>: a file for each taggregate, in a<br/>
+   ///<summary>Declares that the store persists what it commits in JSON files, in <paramref name="folder"/>: a file for each taggregate, in a<br/>
    /// folder for each class, which <paramref name="declare"/> declares, holding exactly what Compze's serializer of snapshots makes of the<br/>
    /// taggregate's snapshot. A unit of work's files are written all or none. The container then resolves <see cref="ITaggregateJsonFiles"/>,<br/>
    /// which gives each file's path and text and restores a taggregate from that text.</summary>
@@ -212,7 +212,7 @@ public sealed class MemoryImageStateStoreBuilder
       return this;
    }
 
-   ///<summary>Declares that the store stores what it commits in tables of the domain database: the database the container declares, such as<br/>
+   ///<summary>Declares that the store persists what it commits in tables of the domain database: the database the container declares, such as<br/>
    /// with <c>PgSqlDomainDatabase(...)</c>, beside the store's SQL layer for it, such as <c>PgSqlMemoryImageStateStoreSqlLayer()</c>,<br/>
    /// of the package Compze.Teventive.MemoryImageStateStore.PostgreSql or its siblings for SQL Server and MySQL. A row for each<br/>
    /// taggregate holds its class's <see cref="TypeId"/>, which the <see cref="ITypeMap"/> gives it, and exactly what Compze's serializer of<br/>

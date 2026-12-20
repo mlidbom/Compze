@@ -155,7 +155,7 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    ///<summary>The time now, by the clock of the container that built this taggregate, cut to whole microseconds as the stamps of its<br/>
    /// tevents are: a tevent published now has this very time as its <see cref="ITaggregateTevent.UtcTimeStamp"/>. For a time of the<br/>
    /// taggregate's own that a tevent records, such as when what it grants expires.</summary>
-   ///<remarks>Whole microseconds are the precision of every database a tevent store stores tevents in, so a time read here, and<br/>
+   ///<remarks>Whole microseconds are the precision of every database a tevent store persists tevents in, so a time read here, and<br/>
    /// recorded, is the time the store gives back. A test that registers a fake <see cref="TimeProvider"/> in the container moves it.</remarks>
    protected DateTimeOffset UtcNow
    {

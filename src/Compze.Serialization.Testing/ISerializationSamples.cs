@@ -39,7 +39,7 @@ public interface ISerializationSamples
                                    [CallerFilePath] string specificationFile = "") =>
       new _private.SerializationSamples(_private.TheSamplesFolder.Of(folder, specificationFile), [..assembliesOfTheStoredClasses], declareTypes ?? (types => types));
 
-   ///<summary>Lists <paramref name="snapshot"/>, a snapshot of a <typeparamref name="TTaggregate"/>, as a memory image state store stores it,<br/>
+   ///<summary>Lists <paramref name="snapshot"/>, a snapshot of a <typeparamref name="TTaggregate"/>, as a memory image state store persists it,<br/>
    /// among the samples of the class, which are known by the class's <see cref="TypeId"/>: renaming or moving the class changes nothing.<br/>
    /// Its sample files are named by the class's name, which is only for reading them.</summary>
    ///<remarks>The class needs a mapping in the type map, in an assembly declared to it through <c>declareTypes</c> of<br/>
@@ -49,7 +49,7 @@ public interface ISerializationSamples
       where TTaggregate : ISnapshotable<TTaggregate, TSnapshot>
       where TSnapshot : notnull;
 
-   ///<summary>Lists <paramref name="snapshot"/>, a snapshot of a <typeparamref name="TTaggregate"/>, as a memory image state store stores it,<br/>
+   ///<summary>Lists <paramref name="snapshot"/>, a snapshot of a <typeparamref name="TTaggregate"/>, as a memory image state store persists it,<br/>
    /// among the samples of the class it calls <paramref name="storedAs"/>: a name of the class's own that outlives renaming it, such as the<br/>
    /// folder <c>TaggregateFilesBuilder.FolderOf</c> gives the class. Without a name, the samples are known by the class's<br/>
    /// <see cref="TypeId"/>: see <see cref="Snapshot{TTaggregate,TSnapshot}(TSnapshot)"/>.</summary>
@@ -59,7 +59,7 @@ public interface ISerializationSamples
       where TTaggregate : ISnapshotable<TTaggregate, TSnapshot>
       where TSnapshot : notnull;
 
-   ///<summary>Lists <paramref name="tevent"/>, a tevent a <typeparamref name="TTaggregate"/> publishes, as the tevent store stores it: wrapped<br/>
+   ///<summary>Lists <paramref name="tevent"/>, a tevent a <typeparamref name="TTaggregate"/> publishes, as the tevent store persists it: wrapped<br/>
    /// as that taggregate class wraps the tevents it publishes.</summary>
    ISerializationSamples Tevent<TTaggregate>(ITaggregateTeventWithIdentity tevent) where TTaggregate : ITaggregate;
 

@@ -48,7 +48,7 @@ as after a restart.
   [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#the-environment) says more of the domain database.
 - **The type-id interner** stores each type identity once, in the domain database's tables, and the rows refer to it by a
   number. The SQL layer registers it.
-- **Its types are mapped.** The store stores each tevent's type by an identity that survives renaming and moving the type,
+- **Its types are mapped.** The store persists each tevent's type by an identity that survives renaming and moving the type,
   as [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#type-identities) explains for tessages.
   `RequireMappedTypesFromAssemblyContaining<User>()` declares that the types of the user's assembly are mapped, and the
   assembly maps them, in the class it declares with `[assembly: AssemblyTypeMapper(typeof(UserTypeMappings))]`:

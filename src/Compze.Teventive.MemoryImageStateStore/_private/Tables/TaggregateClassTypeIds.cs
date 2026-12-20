@@ -22,7 +22,7 @@ sealed class TaggregateClassTypeIds
       string TypeIdOf(Type taggregateClass)
       {
          State.Assert(typeMap.TryGetId(taggregateClass, out var typeId),
-                      $"The memory image state store stores {taggregateClass.FullName} in {TaggregateTableStorage.WhereItIsKept}, whose rows hold each taggregate's class by its TypeId, and the type map has none for it. Map it, as your other types are mapped: map.Map<{taggregateClass.Name}>(\"<a GUID of its own>\").");
+                      $"The memory image state store persists {taggregateClass.FullName} in {TaggregateTableStorage.WhereItIsKept}, whose rows hold each taggregate's class by its TypeId, and the type map has none for it. Map it, as your other types are mapped: map.Map<{taggregateClass.Name}>(\"<a GUID of its own>\").");
          State.Assert(typeId.CanonicalString.Length <= Schema.TypeIdLength,
                       $"The TypeId of {taggregateClass.FullName}, \"{typeId.CanonicalString}\", is longer than the {Schema.TypeIdLength} characters the memory image state store's rows hold. Map it to a GUID of its own.");
          return typeId.CanonicalString;

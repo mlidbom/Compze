@@ -217,7 +217,7 @@ The serializer restores `StoredName`, and the explicit getter returns it.
 [!code-csharp[](tevent-structure.cs#CompzeTeventive0007)]
 
 Only the taggregate publishes its tevents, with its own `Publish`: that sets the taggregate's id, its version and the time
-on the tevent, applies the tevent to the taggregate, and has the [taggregate store](taggregate-stores.md) store it. Published
+on the tevent, applies the tevent to the taggregate, and has the [taggregate store](taggregate-stores.md) persist it. Published
 through `IUnitOfWorkTeventPublisher`, `IIndependentTeventPublisher`, or a tommand handler returning a `TommandHandlerResult`,
 it would change no taggregate, and notify every
 subscriber of something that never happened to one, so they reject it, wrapped in its wrapper tevent or not, with an

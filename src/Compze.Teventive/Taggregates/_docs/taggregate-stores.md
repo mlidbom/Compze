@@ -19,7 +19,7 @@ that either store can persist, and uses it; each store's own page composes it.
 
 ## Choosing a store
 
-- **The tevent store stores what happened, not only what is.** `ITeventStoreReader` reads a taggregate's history, and the
+- **The tevent store persists what happened, not only what is.** `ITeventStoreReader` reads a taggregate's history, and the
   taggregate as it was at any version. It holds no taggregate in memory between reads: each read applies the taggregate's whole
   history to a new instance, reading from the database the tevents that its cache of histories doesn't hold yet. So a
   read costs in proportion to the length of the history.

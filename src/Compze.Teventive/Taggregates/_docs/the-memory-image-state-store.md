@@ -18,7 +18,7 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
 - **A restore that shares no mutable state with another.** A load restores many taggregates at the same time, on several
   threads: the function that builds an empty instance, the constructor and `RestoreFrom` run for different users at once.
   Whatever they share, such as a cache in a static field or in a service, must be thread safe.
-- **A snapshot that Compze's serializer can serialize,** when the store stores it in files or tables. A snapshot is a type of
+- **A snapshot that Compze's serializer can serialize,** when the store persists it in files or tables. A snapshot is a type of
   the user's own, so it is serialized as Compze serializes every type of a consumer's that it stores. A polymorphic value in it is written
   with the `TypeId` the type map gives its type, so that the type can be renamed freely, at the cost of one line mapping
   it. A unit of work that would store a value of a type that isn't mapped fails, naming the type and its assembly. The

@@ -26,11 +26,11 @@ public class What_earlier_builds_stored_reads_back
   their type ids. Compze's own are declared for you. A consumer whose samples hold no type of its own with a type id,
   such as one whose snapshots are all listed by a name, leaves it out:
   `ISerializationSamples.In("SerializationSamples", [typeof(VocabNote).Assembly])`.
-- **`Snapshot<TTaggregate, TSnapshot>`:** a taggregate's snapshot, as a memory image state store stores it. Its class's
+- **`Snapshot<TTaggregate, TSnapshot>`:** a taggregate's snapshot, as a memory image state store persists it. Its class's
   samples are known by the class's TypeId, `Snapshot<VocabNote, VocabSnapshot>(aVocab)`, which needs the class mapped
   in an assembly declared to the samples, or by a name of the class's own that outlives renaming it, such as the folder
   `FolderOf` gives it: `Snapshot<VocabNote, VocabSnapshot>("vocab", aVocab)`.
-- **`Tevent<TTaggregate>`:** a tevent, as the tevent store stores it, wrapped as that taggregate class wraps the tevents it
+- **`Tevent<TTaggregate>`:** a tevent, as the tevent store persists it, wrapped as that taggregate class wraps the tevents it
   publishes.
 - **`Tessage`:** an exactly-once tessage, as an endpoint's inbox and outbox store it.
 - **`Document`:** a document, as the document db stores it.
