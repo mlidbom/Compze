@@ -124,3 +124,10 @@ book's snapshot. All receipt members, tevent types and version mappings retain t
 | `TestInfrastructure.CurrentTestsSqlLayers` | `TestInfrastructure.MatrixSqlLayers` |
 | `TheBuilds.BuildBeingMapped` | `ApplicationBuilds.BuildMappingContext` |
 | `TheStoredTypes.TheBuilds` | `TheStoredTypes.ApplicationBuilds` |
+
+## Throughput
+
+**Minimum tessages per second** and **target duration** determine the timed count per pair.
+An **unordered handler** can process a backlog concurrently. For order per key, count
+**out-of-order tevents** against the last handled number for each key. The serialized
+sequence number and handler delay retain their existing spellings.

@@ -11,7 +11,7 @@ namespace Compze.Tests.Performance.Internals.Testing.Performance;
 
 public class TimeAsserterTests : UniversalTestBase
 {
-   [XF] public async Task a_cancelled_contender_never_starts_its_action_and_the_holder_keeps_its_turn()
+   [XF] public async Task a_cancelled_contender_never_starts_its_action_and_the_holder_retains_its_turn()
    {
       var release = IThreadGate.NewClosed(WaitTimeout.Seconds(15));
       var holder = TimeAsserter.ExecuteAsync(release.AwaitPassThroughAsync);

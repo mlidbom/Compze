@@ -20,26 +20,26 @@ namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
 class SenderAndReceiver : IAsyncDisposable
 {
    readonly TestingEndpointHost _host;
-   readonly IIndependentTeventPublisher _sendersTeventPublisher;
-   readonly IIndependentTommandSender _sendersTommandSender;
-   readonly IScopeFactory _sendersScopes;
+   readonly IIndependentTeventPublisher _teventPublisher;
+   readonly IIndependentTommandSender _tommandSender;
+   readonly IScopeFactory _senderScopeFactory;
 
    ///<summary>Passed through once by each tessage the Receiver handles.</summary>
    readonly IThreadGate _handled = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "Handled by the Receiver");
 
-   ///<param name="receiversHandlingOrder">The <see cref="HandlingOrder"/> the Receiver's handlers are registered with.</param>
-   internal SenderAndReceiver(HandlingOrder receiversHandlingOrder)
+   ///<param name="receiverHandlingOrder">The <see cref="HandlingOrder"/> the Receiver's handlers are registered with.</param>
+   internal SenderAndReceiver(HandlingOrder receiverHandlingOrder)
    {
       _host = CurrentTestsEndpointHost.Create(durability: PerformanceTestDatabases.CommitDurability);
       var sender = _host.RegisterEndpoint(new SenderDeclaration());
-      _host.RegisterEndpoint(new ReceiverDeclaration(_handled, receiversHandlingOrder));
-      _sendersTeventPublisher = sender.ServiceLocator.Resolve<IIndependentTeventPublisher>();
-      _sendersTommandSender = sender.ServiceLocator.Resolve<IIndependentTommandSender>();
-      _sendersScopes = sender.ServiceLocator.Resolve<IScopeFactory>();
+      _host.RegisterEndpoint(new ReceiverDeclaration(_handled, receiverHandlingOrder));
+      _teventPublisher = sender.ServiceLocator.Resolve<IIndependentTeventPublisher>();
+      _tommandSender = sender.ServiceLocator.Resolve<IIndependentTommandSender>();
+      _senderScopeFactory = sender.ServiceLocator.Resolve<IScopeFactory>();
    }
 
-   ///<summary>Starts the Sender and the Receiver, and completes once they have met, so that the first tessage the Sender<br/>
-   /// transmits is owed to the Receiver.</summary>
+   ///<summary>Starts the Sender and the Receiver, and completes after mutual discovery so the Receiver is known<br/>
+   /// when the Sender transmits its first tessage.</summary>
    internal async Task StartAsync()
    {
       await _host.StartAsync();
@@ -47,15 +47,15 @@ class SenderAndReceiver : IAsyncDisposable
    }
 
    ///<summary>Has the Sender transmit <paramref name="tessages"/> of <paramref name="kind"/>, each in a unit of work of its own,<br/>
-   /// <paramref name="unitsOfWorkAtOnce"/> at a time, and completes once the Receiver has handled them all.</summary>
-   internal async Task TransmitAndAwaitTheirHandlingAsync(TessageKind kind, int tessages, int unitsOfWorkAtOnce)
+   /// <paramref name="concurrentUnitsOfWork"/> at a time, and completes once the Receiver has handled them all.</summary>
+   internal async Task TransmitAndAwaitHandlingAsync(TessageKind kind, int tessages, int concurrentUnitsOfWork)
    {
-      Contract.Argument.Assert(tessages % unitsOfWorkAtOnce == 0, $"{tessages} tessages don't divide evenly among {unitsOfWorkAtOnce} units of work at once");
+      Contract.Argument.Assert(tessages % concurrentUnitsOfWork == 0, $"{tessages} tessages don't divide evenly among {concurrentUnitsOfWork} units of work at once");
       var handledBefore = _handled.Passed;
-      await Task.WhenAll(1.Through(unitsOfWorkAtOnce).Select(_ => TransmitOneAfterAnotherAsync(tessages / unitsOfWorkAtOnce)));
+      await Task.WhenAll(1.Through(concurrentUnitsOfWork).Select(_ => TransmitSequentiallyAsync(tessages / concurrentUnitsOfWork)));
       await _handled.AwaitPassedThroughCountEqualToAsync(handledBefore + tessages);
 
-      async Task TransmitOneAfterAnotherAsync(int count)
+      async Task TransmitSequentiallyAsync(int count)
       {
          for(var index = 0; index < count; index++) await TransmitAsync(kind);
       }
@@ -64,10 +64,10 @@ class SenderAndReceiver : IAsyncDisposable
    ///<summary>Has the Sender publish <paramref name="tevents"/> in one unit of work: a backlog, all waiting for the delivery stream at<br/>
    /// once, as they wait when a receiver comes back. Returns once the unit of work has committed, with the Receiver's handling of<br/>
    /// them all, which completes once it has handled the last.</summary>
-   internal Task PublishABacklogInOneUnitOfWork(int tevents)
+   internal Task PublishBacklogInSingleUnitOfWork(int tevents)
    {
       var handledBefore = _handled.Passed;
-      _sendersScopes.ExecuteUnitOfWork(unitOfWork =>
+      _senderScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var publisher = unitOfWork.Resolve<IUnitOfWorkTeventPublisher>();
          for(var index = 0; index < tevents; index++) publisher.Publish(new ThroughputTevent());
@@ -80,10 +80,10 @@ class SenderAndReceiver : IAsyncDisposable
       switch(kind)
       {
          case TessageKind.Tevent:
-            await _sendersTeventPublisher.PublishAsync(new ThroughputTevent());
+            await _teventPublisher.PublishAsync(new ThroughputTevent());
             break;
          case TessageKind.Tommand:
-            await _sendersTommandSender.SendAsync(new ThroughputTommand());
+            await _tommandSender.SendAsync(new ThroughputTommand());
             break;
          default:
             throw new ArgumentOutOfRangeException(nameof(kind), kind, null);

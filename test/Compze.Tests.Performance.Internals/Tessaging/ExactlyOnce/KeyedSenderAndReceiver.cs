@@ -19,28 +19,28 @@ namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
 class KeyedSenderAndReceiver : IAsyncDisposable
 {
    ///<summary>How many units of work publish at the same time, at most: each key's tevents are published by one of them.</summary>
-   const int PublishersAtOnce = 10;
+   const int MaxConcurrentPublishers = 10;
 
    readonly TestingEndpointHost _host;
-   readonly IIndependentTeventPublisher _sendersTeventPublisher;
-   readonly ConcurrentDictionary<Guid, int> _lastHandledNumberOfEachKey = new();
+   readonly IIndependentTeventPublisher _teventPublisher;
+   readonly ConcurrentDictionary<Guid, int> _lastHandledNumberByKey = new();
    int _handled;
-   int _handledOutOfTheirKeysOrder;
+   int _outOfOrderTeventCount;
    TaskCompletionSource _allHandled = new();
-   int _handledWhenAllAre;
+   int _targetHandledCount;
 
    internal KeyedSenderAndReceiver()
    {
       _host = CurrentTestsEndpointHost.Create(durability: PerformanceTestDatabases.CommitDurability);
       var sender = _host.RegisterEndpoint(new SenderDeclaration());
       _host.RegisterEndpoint(new ReceiverDeclaration(this));
-      _sendersTeventPublisher = sender.ServiceLocator.Resolve<IIndependentTeventPublisher>();
+      _teventPublisher = sender.ServiceLocator.Resolve<IIndependentTeventPublisher>();
    }
 
    ///<summary>How many tevents the Receiver's handler got before the tevent of the same key published before them.</summary>
-   internal int HandledOutOfTheirKeysOrder => Volatile.Read(ref _handledOutOfTheirKeysOrder);
+   internal int OutOfOrderTeventCount => Volatile.Read(ref _outOfOrderTeventCount);
 
-   ///<summary>Starts the Sender and the Receiver, and completes once they have met.</summary>
+   ///<summary>Starts the Sender and the Receiver, and completes once they have discovered each other.</summary>
    internal async Task StartAsync()
    {
       await _host.StartAsync();
@@ -48,35 +48,35 @@ class KeyedSenderAndReceiver : IAsyncDisposable
    }
 
    ///<summary>Has the Sender publish <paramref name="tevents"/> tevents, spread evenly over <paramref name="keys"/> keys, each in a<br/>
-   /// unit of work of its own, <see cref="PublishersAtOnce"/> at a time, whose handler waits for <paramref name="handlerWork"/>; and<br/>
+   /// unit of work of its own, <see cref="MaxConcurrentPublishers"/> at a time, whose handler waits for <paramref name="handlerWork"/>; and<br/>
    /// completes once the Receiver has handled them all.</summary>
-   internal async Task PublishAndAwaitTheirHandlingAsync(int tevents, int keys, TimeSpan handlerWork)
+   internal async Task PublishAndAwaitHandlingAsync(int tevents, int keys, TimeSpan handlerWork)
    {
-      var teventsOfEachKey = Math.Max(1, tevents / keys);
-      var keysOfEachPublisher = 1.Through(keys).Select(_ => Guid.NewGuid()).Chunk(Math.Max(1, (int)Math.Ceiling((double)keys / PublishersAtOnce))).ToArray();
+      var teventsPerKey = Math.Max(1, tevents / keys);
+      var keysByPublisher = 1.Through(keys).Select(_ => Guid.NewGuid()).Chunk(Math.Max(1, (int)Math.Ceiling((double)keys / MaxConcurrentPublishers))).ToArray();
       _allHandled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-      Volatile.Write(ref _handledWhenAllAre, Volatile.Read(ref _handled) + teventsOfEachKey * keys);
+      Volatile.Write(ref _targetHandledCount, Volatile.Read(ref _handled) + teventsPerKey * keys);
 
-      await Task.WhenAll(keysOfEachPublisher.Select(PublishTheTeventsOfItsKeysAsync));
+      await Task.WhenAll(keysByPublisher.Select(PublishAssignedKeysAsync));
       await _allHandled.Task.WaitAsync(TimeSpan.FromSeconds(60));
       return;
 
-      async Task PublishTheTeventsOfItsKeysAsync(Guid[] itsKeys)
+      async Task PublishAssignedKeysAsync(Guid[] assignedKeys)
       {
-         for(var number = 1; number <= teventsOfEachKey; number++)
-            foreach(var key in itsKeys)
-               await _sendersTeventPublisher.PublishAsync(new KeyedThroughputTevent(key, number, (int)handlerWork.TotalMilliseconds));
+         for(var number = 1; number <= teventsPerKey; number++)
+            foreach(var key in assignedKeys)
+               await _teventPublisher.PublishAsync(new KeyedThroughputTevent(key, number, (int)handlerWork.TotalMilliseconds));
       }
    }
 
    async Task HandleAsync(IKeyedThroughputTevent tevent, CancellationToken cancellationToken)
    {
       if(tevent.HandlerWorkMilliseconds > 0) await Task.Delay(tevent.HandlerWorkMilliseconds, cancellationToken);
-      var last = _lastHandledNumberOfEachKey.GetValueOrDefault(tevent.Key);
-      if(tevent.NumberWithinItsKey != last + 1) Interlocked.Increment(ref _handledOutOfTheirKeysOrder);
-      _lastHandledNumberOfEachKey[tevent.Key] = Math.Max(last, tevent.NumberWithinItsKey);
+      var last = _lastHandledNumberByKey.GetValueOrDefault(tevent.Key);
+      if(tevent.NumberWithinItsKey != last + 1) Interlocked.Increment(ref _outOfOrderTeventCount);
+      _lastHandledNumberByKey[tevent.Key] = Math.Max(last, tevent.NumberWithinItsKey);
 
-      if(Interlocked.Increment(ref _handled) == Volatile.Read(ref _handledWhenAllAre)) _allHandled.TrySetResult();
+      if(Interlocked.Increment(ref _handled) == Volatile.Read(ref _targetHandledCount)) _allHandled.TrySetResult();
    }
 
    public async ValueTask DisposeAsync() => await _host.DisposeAsync();
