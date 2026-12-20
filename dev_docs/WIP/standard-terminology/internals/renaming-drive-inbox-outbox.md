@@ -158,3 +158,16 @@ The receiver uses the declared predecessor and the admission high-water mark to 
 | `When_a_sender_starts_with_a_waiting_tevent_it_cannot_deserialize.TheReceiver` | `When_a_sender_starts_with_a_waiting_tevent_it_cannot_deserialize.ReceiverDeclaration` |
 | `ExactlyOnce.Given_an_exactly_once_tommand_waiting_to_be_tried_again_when_its_receiver_stops` | `ExactlyOnce.Given_an_exactly_once_tommand_waiting_to_be_retried_when_its_receiver_stops` |
 | `ExactlyOnce.When_a_receiver_that_admitted_a_tevent_whose_answer_was_lost_returns_no_longer_subscribing_to_it` | `ExactlyOnce.When_a_receiver_that_admitted_a_tevent_whose_reply_was_lost_returns_no_longer_subscribing_to_it` |
+
+## Publication and retry policy
+
+| Before | After | Meaning |
+|---|---|---|
+| `_private.PublishingFromOutsideATaggregate` | `_private.TaggregateTeventPublicationGuard` | Rejects taggregate tevents published outside the taggregate. |
+
+- A **handler availability timeout** bounds waiting for a suitable peer. The **handler map** determines local dispatch.
+- The **retry schedule** counts consecutive failures and returns the retry delay. A **failing duration** includes the
+  failed handling attempts and their retry delays.
+- After 0.89.0-alpha moved state into columns, `AttemptState.FailingTime` became `AttemptState.FailingDuration`.
+  `Phase.Began` became `Phase.Started` with its existing value 0. The remaining phases still use 1 and 2.
+- An **unqueued peer** is one for which offline queueing is disabled, following `EndpointDeclaration.UnqueuedPeers`.

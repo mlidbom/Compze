@@ -30,17 +30,17 @@ static class IndependentTommandSenderRegistrar
 
    public void Send(IAtLeastOnceTommand tommand, CancellationToken cancellationToken = default)
    {
-      AssertStandsOutsideAnyAmbientTransaction();
+      AssertNoAmbientTransaction();
       _scopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTommandSender>().Send(tommand, cancellationToken));
    }
 
    public async Task SendAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken = default)
    {
-      AssertStandsOutsideAnyAmbientTransaction();
+      AssertNoAmbientTransaction();
       await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(tommand, cancellationToken).caf()).caf();
    }
 
-   static void AssertStandsOutsideAnyAmbientTransaction() =>
+   static void AssertNoAmbientTransaction() =>
       State.Assert(Transaction.Current == null,
                    () => $"{nameof(IIndependentTommandSender)} was called from within an ambient transaction — inside a unit of work. An independent send runs as its own unit of work; called here it would silently join the caller's transaction instead of standing alone. Send through {nameof(IUnitOfWorkTommandSender)}, which deliberately joins the caller's unit of work.");
 }

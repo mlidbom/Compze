@@ -46,7 +46,7 @@ sealed class NonTransactionalTommandDeserializationFailure
 
    async Task<AttemptState> RecordFailedHandlingAttemptAsync(AttemptState begun)
    {
-      var failed = begun.Failed(HandlingFailure.Of(_deserializationException), TimeSpan.Zero, _runner.Clock.UtcNow, timedOut: false);
+      var failed = begun.WithFailure(HandlingFailure.Of(_deserializationException), TimeSpan.Zero, _runner.Clock.UtcNow, timedOut: false);
       await _runner.Journal.RecordFailureAsync(_input.TessageId, begun, failed).caf();
       _runner.Administration.PublishTessageTryFailed(CreateFailureDescription(failed), _deserializationException);
       return failed;
@@ -63,11 +63,11 @@ sealed class NonTransactionalTommandDeserializationFailure
 
    async Task<Outcome> ScheduleRetryAsync(AttemptState failed)
    {
-      var retry = failed.RetryAfter(HandlingRetrySchedule.DelayAfter(failed.FailedHandlingAttempts));
+      var retry = failed.RetryAfter(HandlingRetrySchedule.GetRetryDelay(failed.FailedHandlingAttempts));
       await _runner.Journal.RetryAsync(_input.TessageId, failed, retry).caf();
       this.Log().Warning(_deserializationException, $"Tommand {_input.TessageId}, sent by endpoint {_sender}, can't be deserialized. It is retried at {retry.RetryDueUtc:O}: {failed.FailedHandlingAttempts} handling attempts of it have failed.");
       return new Outcome(retry.RetryDueUtc);
    }
 
-   FailingTessage CreateFailureDescription(AttemptState failed) => new(_input.TessageId, _sender, _input.TessageTypeId.Type, applicationTessage: null, failed.FailedHandlingAttempts, failed.FailingTime);
+   FailingTessage CreateFailureDescription(AttemptState failed) => new(_input.TessageId, _sender, _input.TessageTypeId.Type, applicationTessage: null, failed.FailedHandlingAttempts, failed.FailingDuration);
 }
