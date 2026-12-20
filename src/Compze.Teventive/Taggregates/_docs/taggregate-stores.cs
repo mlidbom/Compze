@@ -131,7 +131,7 @@ static class UserHandlers
 
 static class TaggregateStoresExample
 {
-   internal static IDependencyInjectionContainer ComposeATeventStore()
+   internal static IDependencyInjectionContainer ComposeTeventStore()
    {
       #region composing-the-tevent-store
       var connectionString = Environment.GetEnvironmentVariable("USERS_CONNECTION_STRING")
@@ -149,7 +149,7 @@ static class TaggregateStoresExample
       return container;
    }
 
-   internal static IDependencyInjectionContainer ComposeAMemoryImageStateStoreInFiles(DirectoryInfo folder)
+   internal static IDependencyInjectionContainer ComposeFileBackedMemoryImageStateStore(DirectoryInfo folder)
    {
       #region composing-the-memory-image-state-store
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
@@ -166,7 +166,7 @@ static class TaggregateStoresExample
       return container;
    }
 
-   internal static IDependencyInjectionContainer ComposeAMemoryImageStateStoreInTables(string connectionString)
+   internal static IDependencyInjectionContainer ComposeTableBackedMemoryImageStateStore(string connectionString)
    {
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
       #region stored-in-tables
@@ -183,7 +183,7 @@ static class TaggregateStoresExample
       return container;
    }
 
-   internal static async Task ConvertTheTables(string connectionString)
+   internal static async Task DeleteRetiredMemberRowsAsync(string connectionString)
    {
       #region tables-held-for-a-batch
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
@@ -208,7 +208,7 @@ static class TaggregateStoresExample
       #endregion
    }
 
-   internal static EntityId Add(IDependencyInjectionContainer container)
+   internal static EntityId RegisterUser(IDependencyInjectionContainer container)
    {
       #region adding
       var userId = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
@@ -221,7 +221,7 @@ static class TaggregateStoresExample
       return userId;
    }
 
-   internal static void Change(IDependencyInjectionContainer container, EntityId userId)
+   internal static void ChangeUserEmail(IDependencyInjectionContainer container, EntityId userId)
    {
       #region getting-for-update
       container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
@@ -232,7 +232,7 @@ static class TaggregateStoresExample
       #endregion
    }
 
-   internal static async Task ChangeAsynchronously(IDependencyInjectionContainer container, EntityId userId)
+   internal static async Task ChangeUserEmailAsync(IDependencyInjectionContainer container, EntityId userId)
    {
       #region getting-for-update-asynchronously
       await container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
@@ -256,7 +256,7 @@ static class TaggregateStoresExample
       return (user.Email, found);
    }
 
-   internal static (string Email, EntityId[] UsersWithTheSameEmail) ConsistentRead(IDependencyInjectionContainer container, EntityId userId)
+   internal static (string Email, EntityId[] UserIdsWithMatchingEmail) ReadUserEmailAndMatchingIdsConsistently(IDependencyInjectionContainer container, EntityId userId)
    {
       #region consistent-read
       var store = container.RootResolver.Resolve<IMemoryImageStateStore>();
@@ -271,7 +271,7 @@ static class TaggregateStoresExample
       #endregion
    }
 
-   internal static ITaggregateReference<User> Reference(IDependencyInjectionContainer container, EntityId userId)
+   internal static ITaggregateReference<User> GetUserReference(IDependencyInjectionContainer container, EntityId userId)
    {
       #region referencing
       var ada = container.RootResolver.Resolve<ITaggregateStoreReader>().Reference<User>(userId);

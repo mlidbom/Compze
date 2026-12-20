@@ -138,11 +138,11 @@ class Product : Taggregate<Product, IProductTevent, ProductTevent, IProductTeven
 
 class Examples
 {
-   public void ChangeTheListPrice(ITaggregateStoreUpdater taggregates)
+   public void ChangeListPrice(ITaggregateStoreUpdater taggregates)
    {
       var product = taggregates.Create<Product>();
       product.Create("Teapot");
-      #region ChangeTheListPrice
+      #region ChangeListPrice
       product.ListPrice.ChangeTo(25m);
       #endregion
    }
@@ -151,7 +151,7 @@ class Examples
    {
       IBestEffortTeventHandlerRegistrar registrar = null!;
 
-      #region SubscribeToTheListPrice
+      #region SubscribeToListPrice
       registrar.ForTevent<IProductTevent<IProductTevent.IRepriced.IListPrice<IPriceTevent.IChanged>>>(
          changed => WriteLine($"Product {changed.Tevent.TaggregateId}: the list price is now {changed.Tevent.Tevent.Amount}"));
       #endregion

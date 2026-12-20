@@ -175,3 +175,49 @@ nesting errors. The correction makes the nested interface a tevent interface.
 | `TeventNesting.NestingInAClass` | `TeventNesting.TeventNestedInClass` |
 | `TeventNesting.NestingANonTevent` | `TeventNesting.NestedNonTeventInterface` |
 | `TeventNesting.NestingANonTeventMadeALevel` | `TeventNesting.NestedTeventInterface` |
+
+## Taggregate tevent structure examples
+
+The **containing interface** is the parent of the nested interface. Examples distinguish
+missing inheritance from a missing class, an unrelated hierarchy and a property the
+serializer cannot restore. Each diagnostic still includes its original region.
+
+| Previous type | Current type |
+|---|---|
+| `TeventStructure.TwoRoots` | `TeventStructure.MultipleTeventRoots` |
+| `TeventStructure.ExtendingALevelFromOutside` | `TeventStructure.UnnestedDerivedTeventInterface` |
+| `ExtendingALevelFromOutside.IRenamedByAnAdministrator` | `UnnestedDerivedTeventInterface.IRenamedByAdministrator` |
+| `TeventStructure.ANestedTeventInterfaceThatDoesNotImplementWhatItIsNestedIn` | `TeventStructure.NestedTeventInterfaceNotImplementingParent` |
+| `TeventStructure.ANestedTeventInterfaceThatImplementsWhatItIsNestedIn` | `TeventStructure.NestedTeventInterfaceImplementingParent` |
+| `TeventStructure.AFlatHierarchy` | `TeventStructure.FlatTeventHierarchy` |
+| `TeventStructure.ExtendingAnotherTaggregatesHierarchy` | `TeventStructure.UnrelatedTaggregateTeventInheritance` |
+| `TeventStructure.ATeventOfNoTeventClass` | `TeventStructure.TeventOutsideClassHierarchy` |
+| `ATeventOfNoTeventClass.RenamedForATest` | `TeventOutsideClassHierarchy.RenamedTestDouble` |
+| `TeventStructure.NotExactlyOneTeventInterface` | `TeventStructure.InvalidTeventInterfaceCount` |
+| `NotExactlyOneTeventInterface.RenamedByAnAdministrator` | `InvalidTeventInterfaceCount.RenamedByAdministrator` |
+| `TeventStructure.ATeventInterfaceThatDoesNotExtendTheBaseClasses` | `TeventStructure.IncompatibleBaseTeventInterface` |
+| `TeventStructure.ATeventInterfaceWithNoClass` | `TeventStructure.MissingTeventClass` |
+| `TeventStructure.ATeventInterfaceWithTheClassTheCodeFixAdds` | `TeventStructure.GeneratedTeventClass` |
+| `TeventStructure.APropertyThatIsNotReadBack` | `TeventStructure.NonDeserializableProperty` |
+| `TeventStructure.PublishingFromOutside` | `TeventStructure.ExternalTaggregateTeventPublication` |
+| `TeventStructure.ATeventOfItsOwn` | `TeventStructure.IndependentTeventHierarchy` |
+
+## Taggregate declarations and subscriptions
+
+The email examples progress from **no email** to **separate email properties** and a
+**shared email property**. The subscription examples distinguish **flat** and **nested**
+tevent interfaces. The list price example registers a handler for a price change.
+
+| Previous type | Current type |
+|---|---|
+| `Introduction.HideThisStuff` | `Introduction.TeventInterfaceDeclarations` |
+| `Taggregates.NoCollision` | `Taggregates.UserTeventsWithoutEmail` |
+| `Taggregates.NoCollision1` | `Taggregates.SeparateEmailProperties` |
+| `Taggregates.NoCollision2` | `Taggregates.SharedEmailProperty` |
+| `Taggregates.WritingATaggregate` | `Taggregates.TaggregateDeclaration` |
+| `Taggregates.NoCollision3` | `Taggregates.TeventNaming` |
+| `NoCollision3.Unhelpful` | `TeventNaming.TeventSubscriptionExamples` |
+
+The **file-backed** and **table-backed** memory image state stores use the same registration
+and email update examples. The **consistent read** pairs the user's email with all matching
+user ids. The table operation deletes rows of the retired class.

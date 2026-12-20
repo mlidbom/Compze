@@ -76,7 +76,7 @@ Every teventive class, whether a taggregate, a component or a shared tomponent, 
 
 So when the list price changes,
 
-[!code-csharp[](shared-tomponents-and-tentities.cs#ChangeTheListPrice)]
+[!code-csharp[](shared-tomponents-and-tentities.cs#ChangeListPrice)]
 
 the list price slot wraps the change in a `ProductListPriceTevent<>`, the product publishes that as its own tevent, the product's routing routes it through the list price slot back to the list price, and the list price's applier sets its `Amount`. The sale price never sees it.
 
@@ -88,7 +88,7 @@ The mistakes that are easy to make are loud:
 ## Subscribing to a shared tomponent's tevents
 To follow the list price of every product, subscribe to the whole published tevent:
 
-[!code-csharp[](shared-tomponents-and-tentities.cs#SubscribeToTheListPrice)]
+[!code-csharp[](shared-tomponents-and-tentities.cs#SubscribeToListPrice)]
 
 The handler gets the published tevent as it stands: `changed.Tevent` is the adopting wrapper tevent, a product tevent carrying the product's id, and `changed.Tevent.Tevent` is the price's own tevent.
 
