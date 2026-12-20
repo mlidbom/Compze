@@ -65,6 +65,11 @@ Done in the published pages, the packages' READMEs, the doc comments of every fi
 `_private` namespaces, and the exception, log and analyzer messages, with the specifications that assert on a message's
 text. The internals pass follows the same table.
 
+Main is merged into the branch at Compze 0.86.0-alpha, 2026-12-20. What it added for consumers to read follows the
+table too: the pages "Serialized data versions" and "Migrating a domain database", Compze.Serialization.Testing's doc
+comments, README and messages, and the migrations' messages. It added no public type or member. Each later merge of
+main is read the same way: the lines it added to pages, READMEs, public doc comments and messages.
+
 | Today | Standard | Example after |
 |---|---|---|
 | keeps, of data in a database or a file | stores | "The publishing endpoint stores the schedule in its durable inbox" |
@@ -164,9 +169,10 @@ Two snames of group 1 were derived from his choices and shown to him afterwards:
 Decided 2026-12-20, by Magnus's "go" on
 [Compze.TypeIdentifiers: ITypeMap should list the assemblies it maps](cloyt:topic?id=0950ea04a2314ff2aa871ac7235bb7b3),
 for the rows put to him on [More of them](cloyt:topic?id=b00957b4fedb4cc38c0f70113199bb2c). ti-head's haigent makes them,
-in one release of Compze.TypeIdentifiers, 0.72.0-alpha. They are not part of this pow's work. Compze's one line that
-reads `ITypeMap.TypesMappedToAGuidOfTheirOwn`, in `FilesOfAClass.cs`, moves with compze-head when Compze takes that
-release.
+in one release of Compze.TypeIdentifiers, 0.72.0-alpha. They are not part of this pow's work. Since Compze
+0.86.0-alpha, Compze reads one of them in one line: `ITypeMapCE.AssembliesOfItsTypes()`, in `TheBuildsVersions.cs` of
+Compze.Serialization.Testing. That line moves with compze-head when Compze takes the release. `FilesOfAClass.cs` no
+longer reads `ITypeMap.TypesMappedToAGuidOfTheirOwn`.
 
 | Today | After |
 |---|---|
