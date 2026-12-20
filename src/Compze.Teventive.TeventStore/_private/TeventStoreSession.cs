@@ -41,7 +41,7 @@ sealed class TeventStoreSession : ITaggregateStoreSession
 
    public TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate
    {
-      if(TryGetHeld(id, out var held)) return TaggregateLookup<TTaggregate>.ForTheInstanceHeld(id, held);
+      if(TryGetHeld(id, out var held)) return TaggregateLookup<TTaggregate>.FromHeldInstance(id, held);
 
       //Read with the database's update lock, which the transaction holds until it completes.
       return RestoreAndHoldInstance<TTaggregate>(id, _store.TeventStore.GetTaggregateHistoryForUpdate(id, cancellationToken));
@@ -49,7 +49,7 @@ sealed class TeventStoreSession : ITaggregateStoreSession
 
    public async Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate
    {
-      if(TryGetHeld(id, out var held)) return TaggregateLookup<TTaggregate>.ForTheInstanceHeld(id, held);
+      if(TryGetHeld(id, out var held)) return TaggregateLookup<TTaggregate>.FromHeldInstance(id, held);
 
       //Read with the database's update lock, as in LookupForUpdate, without blocking a thread while waiting for it.
       var history = await _store.TeventStore.GetTaggregateHistoryForUpdateAsync(id, _unitOfWork.Calls, cancellationToken).caf();
@@ -119,9 +119,9 @@ sealed class TeventStoreSession : ITaggregateStoreSession
       publishedTevent as ITaggregateTevent<ITaggregateTeventWithIdentity>
    ?? throw new InvalidOperationException($"{publishedTevent.Tevent.GetType().FullName} has no identity, so a tevent store can't store it. A taggregate persisted in a tevent store publishes tevents implementing {nameof(ITaggregateTeventWithIdentity)}.");
 
-   public void AssertNoPublishHasFailed()
+   public void AssertNoPublicationFailures()
    {
-      var failed = _heldTaggregates.Values.Concat(_createdTaggregates).FirstOrDefault(it => ((ITaggregateStoreInternals)it).APublishHasFailed);
+      var failed = _heldTaggregates.Values.Concat(_createdTaggregates).FirstOrDefault(it => ((ITaggregateStoreInternals)it).HasPublicationFailure);
       State.Assert(failed == null, $"A publish failed on {failed!.GetType().Name} {failed.Id} in this unit of work, so its state can't be trusted. The unit of work rolls back.");
    }
 

@@ -23,3 +23,25 @@ follow the [term sheet](../term-sheet.md).
   determines whether to read another batch. A **read order** has precision and scale.
 - The **effective tevent filter** selects the rows a migration reads. The serializer **requires tevent type
   mappings** and **ignores properties stored in SQL columns**.
+
+## Teventive
+
+| Previous type | Current type | Responsibility |
+|---|---|---|
+| `_private.TaggregateClassDeclarationsOfAStore` | `_private.StoreTaggregateClassDeclarations` | The class declarations of one store |
+| `_private.TaggregateReferenceOfAStore` | `_private.StoreBoundTaggregateReference` | Reference equality by store and taggregate id |
+| `_private.ITeventiveInATaggregate` | `_private.ITaggregateRestoreState` | Indicates whether the taggregate is being restored |
+| `_internal.TeventsAsTheirTaggregateClassPublishesThem` | `_internal.TaggregateTeventWrapper` | Wraps a tevent as its taggregate class would |
+| `TaggregateTypeValidator.ValidatorFor` | `TaggregateTypeValidator.TypeValidator` | Validates one taggregate type |
+| `EventDispatching.CallMatchingHandlersInRegistrationOrderTeventDispatcher` | `EventDispatching.RegistrationOrderTeventDispatcher` | Dispatches to matching handlers in registration order |
+
+- **Resolve a store** for a declared class. **Create an instance** from a factory or root registration.
+  A lookup can report a mismatch between the **requested class** and the **actual class**.
+- **Get or create** the ambient unit of work and each store session. **Idle callbacks** run after the outermost
+  call. A publication failure prevents preparation. Cancellation rolls back the transaction.
+- **Deliver pending tevents** to stream observers in publication order after the publish cascade.
+  Delivery includes tevents queued by earlier observers. The delivery limit bounds additional publications.
+- **Restore a snapshot**, compare **state fields**, and compare **entries in creation order** for entity
+  collections. Lazy values are compared by value.
+- **Resolve tevent routes** by wrapper type. A part route connects a component or entity collection.
+  Subscription changes **clear the handler cache**.

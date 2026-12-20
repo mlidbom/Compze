@@ -3,13 +3,13 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Teventive._private.Infrastructure.EventDispatching;
 
-partial class CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent> where TTevent : class, ITevent
+partial class RegistrationOrderTeventDispatcher<TTevent> where TTevent : class, ITevent
 {
    ///<summary>A single subscription's routing rule. Routing operates exclusively on wrapper types: given the type of a dispatched<br/>
    /// <see cref="IPublisherTevent{TTevent}"/>, an implementation either produces the action that delivers the tevent to its handler, or null when the subscription does not match.</summary>
    public abstract class RegisteredHandler
    {
-      internal abstract Action<ITevent>? TryCreateHandlerFor(Type wrapperTeventType);
+      internal abstract Action<ITevent>? TryCreateHandler(Type wrapperTeventType);
    }
 
    ///<summary>A subscription to an inner tevent type: matches every wrapper of a tevent assignable to <typeparamref name="THandledTevent"/> —<br/>
@@ -19,7 +19,7 @@ partial class CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent> w
    {
       readonly Action<THandledTevent> _handler = handler;
 
-      internal override Action<ITevent>? TryCreateHandlerFor(Type wrapperTeventType) =>
+      internal override Action<ITevent>? TryCreateHandler(Type wrapperTeventType) =>
          wrapperTeventType.Is<IPublisherTevent<THandledTevent>>()
             ? tevent => _handler(((IPublisherTevent<THandledTevent>)tevent).Tevent)
             : null;
@@ -31,7 +31,7 @@ partial class CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent> w
    {
       readonly Action<THandledWrapperTevent> _handler = handler;
 
-      internal override Action<ITevent>? TryCreateHandlerFor(Type wrapperTeventType) =>
+      internal override Action<ITevent>? TryCreateHandler(Type wrapperTeventType) =>
          typeof(THandledWrapperTevent).IsAssignableFrom(wrapperTeventType)
             ? tevent => _handler((THandledWrapperTevent)tevent)
             : null;

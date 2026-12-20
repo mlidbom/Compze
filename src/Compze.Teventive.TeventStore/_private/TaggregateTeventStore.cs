@@ -39,10 +39,10 @@ sealed class TaggregateTeventStore : ITaggregateStore
    ///<summary>Inside a unit of work that holds the taggregate, its instance. Otherwise one built from its history, read only.</summary>
    public TaggregateLookup<TTaggregate> Lookup<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
    {
-      var unitOfWork = _unitsOfWork.ForReading();
+      var unitOfWork = _unitsOfWork.FindOrCreateReadUnitOfWork();
       using var call = unitOfWork?.Calls.BeginSynchronous();
-      return unitOfWork?.ExistingSessionOf(this) is TeventStoreSession session && session.TryGetHeld(id, out var held)
-                ? TaggregateLookup<TTaggregate>.ForTheInstanceHeld(id, held)
+      return unitOfWork?.FindSession(this) is TeventStoreSession session && session.TryGetHeld(id, out var held)
+                ? TaggregateLookup<TTaggregate>.FromHeldInstance(id, held)
                 : RestoreReadOnlyInstance<TTaggregate>(id, TeventStore.GetTaggregateHistory(id));
    }
 
@@ -54,7 +54,7 @@ sealed class TaggregateTeventStore : ITaggregateStore
    /// deletions.</summary>
    public IReadOnlyCollection<ITaggregateReference<TTaggregate>> GetAllReferences<TTaggregate>() where TTaggregate : class, ITaggregate
    {
-      using var call = _unitsOfWork.ForReading()?.Calls.BeginSynchronous();
+      using var call = _unitsOfWork.FindOrCreateReadUnitOfWork()?.Calls.BeginSynchronous();
       var deleted = TeventStore.GetDeletedTaggregateIds();
       return [..TeventStore.StreamTaggregateIdsInCreationOrder(GetDistinctiveTeventInterface(GetDeclaredClass(typeof(TTaggregate))))
                            .Where(id => !deleted.Contains(id))
@@ -89,7 +89,7 @@ sealed class TaggregateTeventStore : ITaggregateStore
    {
       State.Assert(TaggregateClasses.Contains(typeof(TTaggregate)),
                    $"The tevent store persists no {typeof(TTaggregate).FullName}: it persists {string.Join(", ", TaggregateClasses.Select(it => it.FullName))}. Create a taggregate as the class declared where the store is composed.");
-      return (TTaggregate)_instantiator.NewInstanceOf(typeof(TTaggregate));
+      return (TTaggregate)_instantiator.CreateInstance(typeof(TTaggregate));
    }
 
    ///<summary>The taggregate <paramref name="id"/> built from <paramref name="history"/>, if it is the history of a <typeparamref name="TTaggregate"/>.<br/>
@@ -102,7 +102,7 @@ sealed class TaggregateTeventStore : ITaggregateStore
       if(!_teventsByClass[taggregateClass].IsInstanceOfType(firstTevent))
          return TaggregateLookup<TTaggregate>.HeldAsAnotherClass(id, FindDeclaredClassByCreationTevent(firstTevent));
 
-      var taggregate = (TTaggregate)_instantiator.NewInstanceOf(taggregateClass);
+      var taggregate = (TTaggregate)_instantiator.CreateInstance(taggregateClass);
       taggregate.LoadFromHistory(history);
       return TaggregateLookup<TTaggregate>.Found(id, taggregate);
    }

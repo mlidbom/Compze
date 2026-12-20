@@ -6,14 +6,14 @@ using Compze.Teventive.Taggregates.Tevents;
 namespace Compze.Teventive._internal;
 
 ///<summary>Wraps a tevent as a taggregate class wraps the tevents it publishes, with no instance of the class: for writing a tevent as<br/>
-/// a tevent store keeps it, without the taggregate that would publish it.</summary>
-static class TeventsAsTheirTaggregateClassPublishesThem
+/// a tevent store persists it, without the taggregate that would publish it.</summary>
+static class TaggregateTeventWrapper
 {
    ///<summary><paramref name="tevent"/>, wrapped as a <paramref name="taggregateClass"/> wraps it when it publishes it.</summary>
    internal static ITaggregateTevent<ITaggregateTeventWithIdentity> Wrap(Type taggregateClass, ITaggregateTeventWithIdentity tevent) =>
-      TaggregateIdentifyingTevent.WrapIn(WrapperTeventImplementationOf(taggregateClass), tevent);
+      TaggregateIdentifyingTevent.WrapIn(GetWrapperTeventImplementation(taggregateClass), tevent);
 
-   static Type WrapperTeventImplementationOf(Type taggregateClass)
+   static Type GetWrapperTeventImplementation(Type taggregateClass)
    {
       Argument.Assert(typeof(ITaggregateStoreInternals).IsAssignableFrom(taggregateClass) && !taggregateClass.IsAbstract,
                       $"{taggregateClass.FullName} is no class of taggregates that publish tevents: it derives from no Taggregate base class, or is abstract.");

@@ -34,7 +34,7 @@ public abstract class SharedTentity<TTentity, TTentityTevent, TTentityCreatedTev
    protected SharedTentity(SharedTentityCollection<TTentity, TTentityTevent, TTentityCreatedTevent> collection)
    {
       // ReSharper disable once VirtualMemberCallInConstructor The routing is a table in a static field, and the assertion that the class declares its own must run at construction.
-      TeventRouting.AssertDeclaresItsTeventAppliers(this, TeventAppliers);
+      TeventRouting.AssertTeventAppliersDeclared(this, TeventAppliers);
       _collection = collection;
    }
 

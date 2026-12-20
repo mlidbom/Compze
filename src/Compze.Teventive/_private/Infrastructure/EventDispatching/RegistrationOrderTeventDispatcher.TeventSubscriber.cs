@@ -5,7 +5,7 @@ using TessageTypeInspector = Compze.Tessaging.Validation._internal.TessageTypeIn
 
 namespace Compze.Teventive._private.Infrastructure.EventDispatching;
 
-partial class CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent> where TTevent : class, ITevent
+partial class RegistrationOrderTeventDispatcher<TTevent> where TTevent : class, ITevent
 {
    ///<summary>The <see cref="ITeventSubscriber{TTevent}"/> <see cref="Register"/> returns. Its own state is used only while holding the lock of the dispatcher's<br/>
    /// <see cref="Subscriptions"/>, so a subscription made, or the subscriber disposed, on one thread is atomic for every other.</summary>
@@ -62,14 +62,14 @@ partial class CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent> w
          }
       }
 
-      ///<summary>Adds <paramref name="subscription"/> to the dispatcher's subscriptions, through <paramref name="addToTheDispatchersSubscriptions"/>, and to this subscriber's.<br/>
-      /// Pass a static lambda as <paramref name="addToTheDispatchersSubscriptions"/>, so that subscribing allocates no closure.</summary>
-      TeventSubscriber Subscribe(RegisteredHandler subscription, Action<Subscriptions, RegisteredHandler> addToTheDispatchersSubscriptions)
+      ///<summary>Adds <paramref name="subscription"/> to the dispatcher's subscriptions, through <paramref name="registerSubscription"/>, and to this subscriber's.<br/>
+      /// Pass a static lambda as <paramref name="registerSubscription"/>, so that subscribing allocates no closure.</summary>
+      TeventSubscriber Subscribe(RegisteredHandler subscription, Action<Subscriptions, RegisteredHandler> registerSubscription)
       {
          using(_dispatcherSubscriptions.TakeLock())
          {
             AssertNotDisposed();
-            addToTheDispatchersSubscriptions(_dispatcherSubscriptions, subscription);
+            registerSubscription(_dispatcherSubscriptions, subscription);
             _subscriptions.Add(subscription);
          }
 

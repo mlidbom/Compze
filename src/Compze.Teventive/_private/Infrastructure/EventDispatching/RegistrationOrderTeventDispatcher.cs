@@ -12,12 +12,12 @@ namespace Compze.Teventive._private.Infrastructure.EventDispatching;
 /// <remarks>Safe to use from several threads at once, because the one <see cref="Subscriptions"/> holding every subscription, and the handlers each tevent type<br/>
 /// routes to, is. The handlers run outside its lock: a handler may dispatch, register or dispose a subscriber, on its own thread or any other,<br/>
 /// without deadlocking, and dispatches on several threads run their handlers at the same time.</remarks>
-partial class CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent> : IMutableTeventDispatcher<TTevent>
+partial class RegistrationOrderTeventDispatcher<TTevent> : IMutableTeventDispatcher<TTevent>
    where TTevent : class, ITevent
 {
    readonly Subscriptions _subscriptions;
 
-   internal CallMatchingHandlersInRegistrationOrderTeventDispatcher(TeventDispatcherConfig config) => _subscriptions = new Subscriptions(config);
+   internal RegistrationOrderTeventDispatcher(TeventDispatcherConfig config) => _subscriptions = new Subscriptions(config);
 
    public ITeventSubscriber<TTevent> Register() => new TeventSubscriber(_subscriptions);
 
@@ -25,7 +25,7 @@ partial class CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent> :
 
    public void Dispatch(IPublisherTevent<TTevent> wrapped)
    {
-      var handlers = _subscriptions.HandlersToCallFor(wrapped.GetType());
+      var handlers = _subscriptions.GetHandlers(wrapped.GetType());
       for(var i = 0; i < handlers.Length; i++)
       {
          handlers[i](wrapped);

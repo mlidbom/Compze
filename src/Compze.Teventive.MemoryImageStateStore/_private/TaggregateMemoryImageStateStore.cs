@@ -78,7 +78,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
       using var call = unitOfWork?.Calls.BeginSynchronous();
       EnsureLoaded();
       var found = SessionOf(unitOfWork) is {} session && session.TryGetHeld(id, out var held) ? held : Committed.InstanceOf(id);
-      return TaggregateLookup<TTaggregate>.ForTheInstanceHeld(id, found);
+      return TaggregateLookup<TTaggregate>.FromHeldInstance(id, found);
    }
 
    ///<summary>One reference for each taggregate, made at the first request, so that index lookups allocate none. A request for it as<br/>
@@ -171,9 +171,9 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
 
    ///<summary>This store's session in the unit of work of the ambient transaction, if that unit of work has needed the store yet.<br/>
    /// Allocates nothing.</summary>
-   internal MemoryImageStateStoreSession? SessionOf(TaggregateUnitOfWork? unitOfWork) => (MemoryImageStateStoreSession?)unitOfWork?.ExistingSessionOf(this);
+   internal MemoryImageStateStoreSession? SessionOf(TaggregateUnitOfWork? unitOfWork) => (MemoryImageStateStoreSession?)unitOfWork?.FindSession(this);
 
-   internal TaggregateUnitOfWork? AmbientUnitOfWork => Committed.ThisThreadIsInAConsistentRead ? null : _unitsOfWork.ForReading();
+   internal TaggregateUnitOfWork? AmbientUnitOfWork => Committed.ThisThreadIsInAConsistentRead ? null : _unitsOfWork.FindOrCreateReadUnitOfWork();
 
    bool HasAmbientSession()
    {

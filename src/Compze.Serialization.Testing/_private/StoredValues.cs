@@ -46,7 +46,7 @@ sealed class StoredValues
 
    ///<summary><paramref name="tevent"/>, wrapped as a <paramref name="taggregateClass"/> wraps it when it publishes it: what the tevent store stores.</summary>
    internal static ITaggregateTevent<ITaggregateTeventWithIdentity> TeventAsPublishedBy(Type taggregateClass, ITaggregateTeventWithIdentity tevent) =>
-      TeventsAsTheirTaggregateClassPublishesThem.Wrap(taggregateClass, tevent);
+      TaggregateTeventWrapper.Wrap(taggregateClass, tevent);
 
    ///<summary>What the tevent store stores of <paramref name="wrappedTevent"/>.</summary>
    internal string OfTevent(ITaggregateTevent<ITaggregateTeventWithIdentity> wrappedTevent) => _theStoresOwn.Write(StoredValueKind.Tevent, wrappedTevent.GetType(), wrappedTevent);

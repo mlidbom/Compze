@@ -73,7 +73,7 @@ recommendation of entry 14, with its three changes), and `Tevent<TTaggregate>` (
   by their type id. A snapshot known by its class's TypeId is kept in a file named by the class's sname.
 - **A tevent is wrapped as its taggregate class publishes it,** `Tevent<TTaggregate>`. The class declares its wrapper
   with the protected virtual instance property `Taggregate.WrapperTeventImplementation`, so Teventive reads it from an
-  instance made without running a constructor (`TeventsAsTheirTaggregateClassPublishesThem`, marked `hack:`). That gives
+  instance made without running a constructor (`_internal.TaggregateTeventWrapper`, marked `hack:`). That gives
   what publishing uses for every override that returns a type, as every override in Compze, Cloyt and JAStudio does.
 - **A class the stores keep with no value listed fails the check,** compze-owner-rep's change 2, widened, my call:
   every concrete class, in the assemblies the consumer declares, that is an `ISnapshotable<,>` taggregate (snapshots

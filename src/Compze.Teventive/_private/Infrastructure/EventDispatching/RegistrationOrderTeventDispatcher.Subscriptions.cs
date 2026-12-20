@@ -5,10 +5,10 @@ using Compze.Threading;
 
 namespace Compze.Teventive._private.Infrastructure.EventDispatching;
 
-partial class CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent> where TTevent : class, ITevent
+partial class RegistrationOrderTeventDispatcher<TTevent> where TTevent : class, ITevent
 {
    ///<summary>Every subscription registered with a dispatcher, in registration order, and the handlers each wrapper tevent type routes to:<br/>
-   /// resolved the first time a tevent in a wrapper of that type is dispatched, and kept until the subscriptions next change.</summary>
+   /// resolved the first time a tevent in a wrapper of that type is dispatched, and cached until the subscriptions next change.</summary>
    ///<remarks>Safe to use from several threads. Getting the handlers of a type already resolved, which is what nearly every dispatch does, takes no lock:<br/>
    /// the resolved handlers are a <see cref="Dictionary{TKey,TValue}"/> that is never changed once published. Resolving another type publishes a copy<br/>
    /// with that type added, and a change of subscriptions publishes an empty one. Everything else is done holding the lock <see cref="TakeLock"/> takes.</remarks>
@@ -17,7 +17,7 @@ partial class CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent> w
    sealed class Subscriptions
    {
       // ReSharper disable StaticMemberInGenericType One of each for every dispatcher of the same tevent type is all that is needed.
-      static readonly Dictionary<Type, Action<ITevent>[]> NoTypeResolved = [];
+      static readonly Dictionary<Type, Action<ITevent>[]> EmptyHandlerCache = [];
       static readonly Action<ITevent>[] NoHandlers = [];
       // ReSharper restore StaticMemberInGenericType
 
@@ -28,8 +28,8 @@ partial class CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent> w
       readonly IReadOnlySet<Type> _ignoredWrapperTeventTypes;
 
       ///<summary>The handlers each wrapper tevent type routes to, for every type resolved since the subscriptions last changed. Never changed once published,<br/>
-      /// so it is read without the lock; only <see cref="PublishResolvedHandlers"/> and <see cref="ForgetResolvedHandlers"/> replace it, holding the lock.</summary>
-      Dictionary<Type, Action<ITevent>[]> _handlersByResolvedWrapperTeventType = NoTypeResolved;
+      /// so it is read without the lock; only <see cref="PublishResolvedHandlers"/> and <see cref="ClearHandlerCache"/> replace it, holding the lock.</summary>
+      Dictionary<Type, Action<ITevent>[]> _handlersByResolvedWrapperTeventType = EmptyHandlerCache;
 
       internal Subscriptions(TeventDispatcherConfig config)
       {
@@ -40,19 +40,19 @@ partial class CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent> w
 
       ///<summary>The handlers to call, in order, for a tevent dispatched in a wrapper of <paramref name="wrapperTeventType"/>.<br/>
       /// Throws a <see cref="TeventUnhandledException"/> when no handler matches, unless the dispatcher's <see cref="TeventDispatcherConfig"/> lets such a tevent go unhandled.</summary>
-      internal Action<ITevent>[] HandlersToCallFor(Type wrapperTeventType) =>
+      internal Action<ITevent>[] GetHandlers(Type wrapperTeventType) =>
          Volatile.Read(ref _handlersByResolvedWrapperTeventType).TryGetValue(wrapperTeventType, out var handlers)
             ? handlers
-            : ResolveHandlersToCallFor(wrapperTeventType);
+            : ResolveHandlers(wrapperTeventType);
 
       ///<summary>Whether any handler matches a tevent dispatched in a wrapper of <paramref name="wrapperTeventType"/>.<br/>
-      /// Unlike <see cref="HandlersToCallFor"/> it does not check whether the tevent may go unhandled, so it publishes nothing it resolves:<br/>
+      /// Unlike <see cref="GetHandlers"/> it does not check whether the tevent may go unhandled, so it publishes nothing it resolves:<br/>
       /// a published empty list of handlers would let a later dispatch of a tevent that must not go unhandled pass without that check.</summary>
       internal bool HasHandlersFor(Type wrapperTeventType)
       {
          if(Volatile.Read(ref _handlersByResolvedWrapperTeventType).TryGetValue(wrapperTeventType, out var handlers)) return handlers.Length > 0;
 
-         using(TakeLock()) return MatchingHandlersFor(wrapperTeventType).Length > 0;
+         using(TakeLock()) return GetMatchingHandlers(wrapperTeventType).Length > 0;
       }
 
       ///<summary>Takes the lock on this instance, until the returned <see cref="HeldLock"/> is disposed.</summary>
@@ -81,31 +81,31 @@ partial class CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent> w
       ///<summary>Removes <paramref name="subscriptions"/>, every one of which must have been added here. Only while holding the lock <see cref="TakeLock"/> takes.</summary>
       internal void Remove(IEnumerable<RegisteredHandler> subscriptions)
       {
-         AssertTheLockIsHeld();
+         AssertLockHeld();
          foreach(var subscription in subscriptions)
          {
             var wasRegistered = _handlers.Remove(subscription) || _runBeforeHandlers.Remove(subscription) || _runAfterHandlers.Remove(subscription);
             State.Assert(wasRegistered, () => "Only a subscription that was added can be removed.");
          }
 
-         ForgetResolvedHandlers();
+         ClearHandlerCache();
       }
 
-      void Add(RegisteredHandler subscription, List<RegisteredHandler> subscriptionsOfItsKind)
+      void Add(RegisteredHandler subscription, List<RegisteredHandler> targetSubscriptions)
       {
-         AssertTheLockIsHeld();
-         subscriptionsOfItsKind.Add(subscription);
-         ForgetResolvedHandlers();
+         AssertLockHeld();
+         targetSubscriptions.Add(subscription);
+         ClearHandlerCache();
       }
 
-      Action<ITevent>[] ResolveHandlersToCallFor(Type wrapperTeventType)
+      Action<ITevent>[] ResolveHandlers(Type wrapperTeventType)
       {
          using(TakeLock())
          {
-            if(_handlersByResolvedWrapperTeventType.TryGetValue(wrapperTeventType, out var resolvedByAnotherThreadMeanwhile)) return resolvedByAnotherThreadMeanwhile;
+            if(_handlersByResolvedWrapperTeventType.TryGetValue(wrapperTeventType, out var concurrentlyResolvedHandlers)) return concurrentlyResolvedHandlers;
 
-            var handlers = MatchingHandlersFor(wrapperTeventType);
-            if(handlers.Length == 0 && !MayGoUnhandled(wrapperTeventType)) throw new TeventUnhandledException(typeof(CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent>), wrapperTeventType);
+            var handlers = GetMatchingHandlers(wrapperTeventType);
+            if(handlers.Length == 0 && !CanIgnoreUnhandled(wrapperTeventType)) throw new TeventUnhandledException(typeof(RegistrationOrderTeventDispatcher<TTevent>), wrapperTeventType);
 
             PublishResolvedHandlers(wrapperTeventType, handlers);
             return handlers;
@@ -120,9 +120,9 @@ partial class CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent> w
          Volatile.Write(ref _handlersByResolvedWrapperTeventType, resolved);
       }
 
-      void ForgetResolvedHandlers() => Volatile.Write(ref _handlersByResolvedWrapperTeventType, NoTypeResolved);
+      void ClearHandlerCache() => Volatile.Write(ref _handlersByResolvedWrapperTeventType, EmptyHandlerCache);
 
-      Action<ITevent>[] MatchingHandlersFor(Type wrapperTeventType)
+      Action<ITevent>[] GetMatchingHandlers(Type wrapperTeventType)
       {
          var result = new List<Action<ITevent>>();
          var hasFoundHandler = false;
@@ -130,7 +130,7 @@ partial class CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent> w
          // ReSharper disable once ForeachCanBePartlyConvertedToQueryUsingAnotherGetEnumerator LINQ would enumerate through the interface instead of List's struct enumerator in this performance-sensitive path.
          foreach(var registeredHandler in _handlers)
          {
-            var handler = registeredHandler.TryCreateHandlerFor(wrapperTeventType);
+            var handler = registeredHandler.TryCreateHandler(wrapperTeventType);
             if(handler == null) continue;
 
             if(!hasFoundHandler)
@@ -152,15 +152,15 @@ partial class CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent> w
             // ReSharper disable once ForeachCanBeConvertedToQueryUsingAnotherGetEnumerator LINQ would enumerate through the interface instead of List's struct enumerator in this performance-sensitive path.
             foreach(var registeredHandler in beforeOrAfterHandlers)
             {
-               var handler = registeredHandler.TryCreateHandlerFor(wrapperTeventType);
+               var handler = registeredHandler.TryCreateHandler(wrapperTeventType);
                if(handler != null) result.Add(handler);
             }
          }
       }
 
-      bool MayGoUnhandled(Type wrapperTeventType) => _ignoresAllUnhandled || _ignoredWrapperTeventTypes.Any(ignoredTeventType => ignoredTeventType.IsAssignableFrom(wrapperTeventType));
+      bool CanIgnoreUnhandled(Type wrapperTeventType) => _ignoresAllUnhandled || _ignoredWrapperTeventTypes.Any(ignoredTeventType => ignoredTeventType.IsAssignableFrom(wrapperTeventType));
 
-      void AssertTheLockIsHeld() => State.Assert(Monitor.IsEntered(this), () => "The subscriptions of a tevent dispatcher may change only while holding its lock.");
+      void AssertLockHeld() => State.Assert(Monitor.IsEntered(this), () => "The subscriptions of a tevent dispatcher may change only while holding its lock.");
 
       ///<summary>The lock on a <see cref="Subscriptions"/>, held until disposed. A <see langword="ref"/> <see langword="struct"/>, so holding it allocates nothing.</summary>
       internal readonly ref struct HeldLock(Subscriptions subscriptions)

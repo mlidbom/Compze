@@ -119,7 +119,7 @@ Canonical statements of the model:
 
 ### 2. The in-memory tevent dispatcher — DONE (2026-07-12)
 
-`CallMatchingHandlersInRegistrationOrderTeventDispatcher` implements the decided model: a subscription to an
+`EventDispatching.RegistrationOrderTeventDispatcher` implements the decided model: a subscription to an
 inner tevent type IS a subscription to `IPublisherIdentifyingTevent<T>` (`RegisteredHandler<THandledTevent>`),
 routing matches on wrapper types only, unwrapping happens only at delivery to inner-typed handlers, `Handles`
 keys on the same wrapper type `Dispatch` uses (so `ForWrapped` subscriptions are counted), the
