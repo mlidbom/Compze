@@ -61,23 +61,23 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
    ///<summary>The vocab and the sentence the store holds, each as an <see cref="ITaggregate"/>, as code that holds taggregates of several<br/>
    /// classes through a type they share holds them.</summary>
-   IReadOnlyList<ITaggregate> TheVocabAndTheSentenceAsTaggregates => [Reader.Get<StoredVocab>(VocabId), Reader.Get<StoredSentence>(SentenceId)];
+   IReadOnlyList<ITaggregate> VocabAndSentenceTaggregates => [Reader.Get<StoredVocab>(VocabId), Reader.Get<StoredSentence>(SentenceId)];
 
    ///<summary>The paths <see cref="ITaggregateJsonFiles.GetPath{TTaggregate}"/> gives the vocab's class and id, and the sentence's.</summary>
-   IReadOnlyList<string> PathsOfTheVocabAndTheSentenceByClassAndId => [JsonFiles.GetPath<StoredVocab>(VocabId), JsonFiles.GetPath<StoredSentence>(SentenceId)];
+   IReadOnlyList<string> VocabAndSentencePathsByClassAndId => [JsonFiles.GetPath<StoredVocab>(VocabId), JsonFiles.GetPath<StoredSentence>(SentenceId)];
 
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
    ///<summary>The full path of every file in the class folder <paramref name="classFolder"/>, at any depth, as the file system lists them.</summary>
-   private protected abstract IReadOnlyList<string> FilesIn(string classFolder);
+   private protected abstract IReadOnlyList<string> GetFiles(string classFolder);
 
    private protected abstract string ReadAllText(string path);
 
    ///<summary>The class and id of the taggregate whose file <paramref name="path"/> is, as data a failed assertion shows, or null.</summary>
    object? FindTaggregate(string path) => JsonFiles.FindTaggregate(path) is {} it ? new { Class = it.Class.FullName, it.Id.Value } : null;
 
-   object TheVocab => new { Class = typeof(StoredVocab).FullName, VocabId.Value };
+   object VocabFileTaggregate => new { Class = typeof(StoredVocab).FullName, VocabId.Value };
 
    object TheSentence => new { Class = typeof(StoredSentence).FullName, SentenceId.Value };
 
@@ -96,7 +96,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
    public class on_the_disk() : Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence(onAFileSystemInMemory: false)
    {
-      private protected override IReadOnlyList<string> FilesIn(string classFolder) =>
+      private protected override IReadOnlyList<string> GetFiles(string classFolder) =>
          Directory.Exists(ClassFolder(classFolder)) ? [..Directory.EnumerateFiles(ClassFolder(classFolder), "*", SearchOption.AllDirectories)] : [];
 
       private protected override string ReadAllText(string path) => File.ReadAllText(path);
@@ -106,12 +106,12 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
       [PCT] public void the_file_at_the_vocabs_GetPath_holds_what_compzes_serializer_makes_of_its_snapshot() =>
          ReadAllText(JsonFiles.GetPath<StoredVocab>(VocabId)).Must().Be(SerializedVocab(VocabId, "taberu", ""));
 
-      [PCT] public void FindTaggregate_each_file_in_the_vocab_folder_gives_the_vocab_alone() => FilesIn("vocab").Select(FindTaggregate).Must().SequenceEqual([TheVocab]);
+      [PCT] public void FindTaggregate_each_file_in_the_vocab_folder_gives_the_vocab_alone() => GetFiles("vocab").Select(FindTaggregate).Must().SequenceEqual([VocabFileTaggregate]);
 
-      [PCT] public void FindTaggregate_each_file_in_the_sentences_folder_gives_the_sentence_alone() => FilesIn("sentences").Select(FindTaggregate).Must().SequenceEqual([TheSentence]);
+      [PCT] public void FindTaggregate_each_file_in_the_sentences_folder_gives_the_sentence_alone() => GetFiles("sentences").Select(FindTaggregate).Must().SequenceEqual([TheSentence]);
 
       [PCT] public void GetPath_the_vocab_and_the_sentence_each_passed_as_an_ITaggregate_is_GetPath_its_class_and_id() =>
-         TheVocabAndTheSentenceAsTaggregates.Select(it => JsonFiles.GetPath(it)).Must().SequenceEqual(PathsOfTheVocabAndTheSentenceByClassAndId);
+         VocabAndSentenceTaggregates.Select(it => JsonFiles.GetPath(it)).Must().SequenceEqual(VocabAndSentencePathsByClassAndId);
 
       public sealed class and_a_unit_of_work_deletes_the_vocab : on_the_disk
       {
@@ -119,13 +119,13 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
          public and_a_unit_of_work_deletes_the_vocab()
          {
-            _vocabsFile = FilesIn("vocab").Single();
+            _vocabsFile = GetFiles("vocab").Single();
             InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
          }
 
-         [PCT] public void the_vocab_folder_holds_no_file() => FilesIn("vocab").Must().BeEmpty();
+         [PCT] public void the_vocab_folder_holds_no_file() => GetFiles("vocab").Must().BeEmpty();
 
-         [PCT] public void FindTaggregate_the_deleted_file_is_still_the_vocab() => FindTaggregate(_vocabsFile).Must().DeepEqual(TheVocab);
+         [PCT] public void FindTaggregate_the_deleted_file_is_still_the_vocab() => FindTaggregate(_vocabsFile).Must().DeepEqual(VocabFileTaggregate);
       }
    }
 
@@ -133,7 +133,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
    {
       IFileSystemInMemory FileSystem => _container.RootResolver.Resolve<IFileSystemInMemory>();
 
-      private protected override IReadOnlyList<string> FilesIn(string classFolder) =>
+      private protected override IReadOnlyList<string> GetFiles(string classFolder) =>
          [..FileSystem.Paths.Where(it => it.StartsWith(ClassFolder(classFolder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))];
 
       private protected override string ReadAllText(string path) => FileSystem.ReadAllText(path);
@@ -145,12 +145,12 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
       [PCT] public void the_file_at_the_vocabs_GetPath_holds_what_compzes_serializer_makes_of_its_snapshot() =>
          ReadAllText(JsonFiles.GetPath<StoredVocab>(VocabId)).Must().Be(SerializedVocab(VocabId, "taberu", ""));
 
-      [PCT] public void FindTaggregate_each_file_in_the_vocab_folder_gives_the_vocab_alone() => FilesIn("vocab").Select(FindTaggregate).Must().SequenceEqual([TheVocab]);
+      [PCT] public void FindTaggregate_each_file_in_the_vocab_folder_gives_the_vocab_alone() => GetFiles("vocab").Select(FindTaggregate).Must().SequenceEqual([VocabFileTaggregate]);
 
-      [PCT] public void FindTaggregate_each_file_in_the_sentences_folder_gives_the_sentence_alone() => FilesIn("sentences").Select(FindTaggregate).Must().SequenceEqual([TheSentence]);
+      [PCT] public void FindTaggregate_each_file_in_the_sentences_folder_gives_the_sentence_alone() => GetFiles("sentences").Select(FindTaggregate).Must().SequenceEqual([TheSentence]);
 
       [PCT] public void GetPath_the_vocab_and_the_sentence_each_passed_as_an_ITaggregate_is_GetPath_its_class_and_id() =>
-         TheVocabAndTheSentenceAsTaggregates.Select(it => JsonFiles.GetPath(it)).Must().SequenceEqual(PathsOfTheVocabAndTheSentenceByClassAndId);
+         VocabAndSentenceTaggregates.Select(it => JsonFiles.GetPath(it)).Must().SequenceEqual(VocabAndSentencePathsByClassAndId);
 
       [PCT] public void nothing_is_written_to_the_disk() => Directory.Exists(_folder.FullName).Must().BeFalse();
 
@@ -164,10 +164,10 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
          FindTaggregate(JsonFiles.GetPath<StoredVocab>(AVocabTheStoreDoesNotHold)).Must().DeepEqual(new { Class = typeof(StoredVocab).FullName, AVocabTheStoreDoesNotHold.Value });
 
       [PCT] public void FindTaggregate_the_vocabs_path_in_upper_case_is_the_vocab() =>
-         FindTaggregate(JsonFiles.GetPath<StoredVocab>(VocabId).ToUpperInvariant()).Must().DeepEqual(TheVocab);
+         FindTaggregate(JsonFiles.GetPath<StoredVocab>(VocabId).ToUpperInvariant()).Must().DeepEqual(VocabFileTaggregate);
 
       [PCT] public void FindTaggregate_the_vocabs_path_with_forward_slashes_is_the_vocab() =>
-         FindTaggregate(JsonFiles.GetPath<StoredVocab>(VocabId).Replace(Path.DirectorySeparatorChar, '/')).Must().DeepEqual(TheVocab);
+         FindTaggregate(JsonFiles.GetPath<StoredVocab>(VocabId).Replace(Path.DirectorySeparatorChar, '/')).Must().DeepEqual(VocabFileTaggregate);
 
       [PCT] public void FindTaggregate_the_vocabs_file_name_in_its_layout_under_the_stores_own_folder_is_null() =>
          FindTaggregate(FileInTheLayout(ClassFolder(".state-store"), VocabId)).Must().BeNull();
@@ -235,13 +235,13 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
          public and_a_unit_of_work_deletes_the_vocab()
          {
-            _vocabsFile = FilesIn("vocab").Single();
+            _vocabsFile = GetFiles("vocab").Single();
             InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
          }
 
-         [PCT] public void the_vocab_folder_holds_no_file() => FilesIn("vocab").Must().BeEmpty();
+         [PCT] public void the_vocab_folder_holds_no_file() => GetFiles("vocab").Must().BeEmpty();
 
-         [PCT] public void FindTaggregate_the_deleted_file_is_still_the_vocab() => FindTaggregate(_vocabsFile).Must().DeepEqual(TheVocab);
+         [PCT] public void FindTaggregate_the_deleted_file_is_still_the_vocab() => FindTaggregate(_vocabsFile).Must().DeepEqual(VocabFileTaggregate);
       }
 
       public class when_FindTaggregate_is_called_with_the_vocabs_path_and_its_upper_case_form : on_a_file_system_in_memory

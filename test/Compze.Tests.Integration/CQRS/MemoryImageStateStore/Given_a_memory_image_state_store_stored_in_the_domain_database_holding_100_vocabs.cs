@@ -30,7 +30,7 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_hold
    readonly IDependencyInjectionContainer _composition;
 
    readonly IReadOnlyList<EntityId> _vocabIds = [..Enumerable.Range(0, Vocabs).Select(_ => new EntityId(Guid.NewGuid()))];
-   IDependencyInjectionContainer _theMemoryImage;
+   IDependencyInjectionContainer _memoryImage;
 
    public Given_a_memory_image_state_store_stored_in_the_domain_database_holding_100_vocabs()
    {
@@ -44,26 +44,26 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_hold
                                                                                                    .StoreInDomainDatabase());
       builder.Registrar.LocalTessagingEngine(_ => {});
       _composition = builder.Build();
-      _theMemoryImage = _composition.CloneAndBuild();
-      _theMemoryImage.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
+      _memoryImage = _composition.CloneAndBuild();
+      _memoryImage.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
          foreach(var (id, index) in _vocabIds.Select((id, index) => (id, index))) ThreadRecordingVocab.Create(taggregates, id, $"question {index}", $"meaning {index}");
       });
    }
 
-   static RecordedThreads RestoringThreadsOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<RecordedThreads>();
+   static RecordedThreads GetRestoringThreads(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<RecordedThreads>();
 
    ///<summary>Each vocab's id with its meaning, as the memory image started last holds them, in the order of the ids.</summary>
-   IReadOnlyList<string> MeaningsOfTheVocabs =>
-      [.._theMemoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().GetAllReferences<ThreadRecordingVocab>().Select(it => $"{it.Id.Value}: {it.Current.Meaning}").Order(StringComparer.Ordinal)];
+   IReadOnlyList<string> VocabMeaningsById =>
+      [.._memoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().GetAllReferences<ThreadRecordingVocab>().Select(it => $"{it.Id.Value}: {it.Current.Meaning}").Order(StringComparer.Ordinal)];
 
    ///<summary>Each vocab's id with the meaning the unit of work gave it, in the order of the ids.</summary>
-   IReadOnlyList<string> MeaningsGiven => [.._vocabIds.Select((id, index) => $"{id.Value}: meaning {index}").Order(StringComparer.Ordinal)];
+   IReadOnlyList<string> ExpectedMeaningsById => [.._vocabIds.Select((id, index) => $"{id.Value}: meaning {index}").Order(StringComparer.Ordinal)];
 
    protected override async Task DisposeAsyncInternal()
    {
-      await _theMemoryImage.StopTheEngineAndDisposeAsync();
+      await _memoryImage.StopTheEngineAndDisposeAsync();
       await _composition.DisposeAsync();
    }
 
@@ -72,14 +72,14 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_hold
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await _theMemoryImage.StopTheEngineAndDisposeAsync();
-         _theMemoryImage = _composition.CloneAndBuild();
-         RestoringThreadsOf(_theMemoryImage).BeginRecording(eachWaitsForOneOnAnotherThread: true);
-         _theMemoryImage.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
+         await _memoryImage.StopTheEngineAndDisposeAsync();
+         _memoryImage = _composition.CloneAndBuild();
+         GetRestoringThreads(_memoryImage).BeginRecording(eachWaitsForOneOnAnotherThread: true);
+         _memoryImage.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
       }
 
-      [PCT] public void it_has_every_vocab_with_its_meaning() => MeaningsOfTheVocabs.Must().SequenceEqual(MeaningsGiven);
+      [PCT] public void it_has_every_vocab_with_its_meaning() => VocabMeaningsById.Must().SequenceEqual(ExpectedMeaningsById);
 
-      [PCT] public void the_restores_ran_on_more_than_one_thread() => RestoringThreadsOf(_theMemoryImage).Threads.Must().Satisfy(it => it.Count > 1);
+      [PCT] public void the_restores_ran_on_more_than_one_thread() => GetRestoringThreads(_memoryImage).Threads.Must().Satisfy(it => it.Count > 1);
    }
 }

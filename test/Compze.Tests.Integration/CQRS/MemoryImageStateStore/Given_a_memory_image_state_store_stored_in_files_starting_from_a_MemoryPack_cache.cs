@@ -26,28 +26,28 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
 {
    readonly List<IDependencyInjectionContainer> _containers = [];
    readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-memorypack-cache");
-   bool _keepsVocabsWithTags;
+   bool _persistVocabsWithTags;
    IDependencyInjectionContainer? _store;
 
    EntityId VocabId { get; } = new(Guid.NewGuid());
 
    string VocabFile => Path.Combine(_folder.FullName, "vocab", VocabId.Value.ToString("N")[..2], $"{VocabId.Value}.json");
 
-   string StoresOwnFolder => Path.Combine(_folder.FullName, ".state-store");
+   string MetadataFolder => Path.Combine(_folder.FullName, ".state-store");
 
    ///<summary>Every file in the store's own folder but its lock's and its open marker's.</summary>
-   IReadOnlyList<string> FilesInTheStoresOwnFolder => Directory.Exists(StoresOwnFolder) ? [..new DirectoryInfo(StoresOwnFolder).EnumerateFiles().Select(it => it.Name).Where(it => !TheStoresLockAndOpenMarker.Include(it))] : [];
+   IReadOnlyList<string> MetadataFilesExcludingLockAndMarker => Directory.Exists(MetadataFolder) ? [..new DirectoryInfo(MetadataFolder).EnumerateFiles().Select(it => it.Name).Where(it => !TheStoresLockAndOpenMarker.Include(it))] : [];
 
    ///<summary>The store last started.</summary>
    IDependencyInjectionContainer Store => _store!;
 
    ITaggregateStoreReader Reader => Store.RootResolver.Resolve<ITaggregateStoreReader>();
 
-   IReadOnlyList<Guid> IdsOfAllVocabs => [..Store.RootResolver.Resolve<ITaggregateStoreBulkReader>().GetAllReferences<CachedVocab>().Select(it => it.Id.Value).Order()];
+   IReadOnlyList<Guid> AllVocabIds => [..Store.RootResolver.Resolve<ITaggregateStoreBulkReader>().GetAllReferences<CachedVocab>().Select(it => it.Id.Value).Order()];
 
    ///<summary>Disposes the store started last, if any, as a process does as it ends, and starts another on the folder, as the next process<br/>
    /// does, and has it load the files, as its first use does: one memory image at a time uses a store's files.</summary>
-   async Task StartAStoreAsync()
+   async Task StartStoreAsync()
    {
       if(_store != null)
       {
@@ -58,7 +58,7 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.MemoryImageStateStore(store =>
       {
-         if(_keepsVocabsWithTags)
+         if(_persistVocabsWithTags)
             store.Taggregate(dependencies => new CachedVocabWithTags(dependencies))
                  .StoreInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache().FolderOf<CachedVocabWithTags>("vocab"));
          else
@@ -68,12 +68,12 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
       builder.Registrar.LocalTessagingEngine(_ => {});
       _store = builder.Build();
       _containers.Add(_store);
-      LoadTheFiles();
+      LoadFiles();
 
-      void LoadTheFiles()
+      void LoadFiles()
       {
          var bulkReader = Store.RootResolver.Resolve<ITaggregateStoreBulkReader>();
-         _ = _keepsVocabsWithTags ? bulkReader.GetAllReferences<CachedVocabWithTags>().Count : bulkReader.GetAllReferences<CachedVocab>().Count;
+         _ = _persistVocabsWithTags ? bulkReader.GetAllReferences<CachedVocabWithTags>().Count : bulkReader.GetAllReferences<CachedVocab>().Count;
       }
    }
 
@@ -81,11 +81,11 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
       Store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
    ///<summary>Changes the vocab's meaning in its file behind the store, as another program could, to text of the same length.</summary>
-   void ChangeTheMeaningInTheVocabsFile(bool keepingItsLastWriteTime)
+   void ChangeVocabFileMeaning(bool preserveLastWriteTime)
    {
       var lastWriteTime = File.GetLastWriteTimeUtc(VocabFile);
       File.WriteAllText(VocabFile, File.ReadAllText(VocabFile).Replace("\"to eat\"", "\"to EAT\"", StringComparison.Ordinal));
-      File.SetLastWriteTimeUtc(VocabFile, keepingItsLastWriteTime ? lastWriteTime : lastWriteTime.AddMinutes(1));
+      File.SetLastWriteTimeUtc(VocabFile, preserveLastWriteTime ? lastWriteTime : lastWriteTime.AddMinutes(1));
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -99,23 +99,23 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await StartAStoreAsync();
+         await StartStoreAsync();
          InUnitOfWork(taggregates => CachedVocab.Create(taggregates, VocabId, "taberu", "to eat"));
-         await StartAStoreAsync();
+         await StartStoreAsync();
       }
 
       [PCT] public void the_second_store_has_the_vocab() => Reader.Get<CachedVocab>(VocabId).Meaning.Must().Be("to eat");
 
       [PCT] public void the_stores_own_folder_holds_one_cache_file_and_no_temporary_file() =>
-         FilesInTheStoresOwnFolder.Must().Satisfy(it => it.Count == 1 && !it[0].EndsWith(".being-written", StringComparison.Ordinal));
+         MetadataFilesExcludingLockAndMarker.Must().Satisfy(it => it.Count == 1 && !it[0].EndsWith(".being-written", StringComparison.Ordinal));
 
       public class and_the_vocabs_file_changes_behind_the_stores_preserving_its_length_and_last_write_time : after_a_store_adds_a_vocab_and_a_second_store_starts_on_the_folder
       {
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            ChangeTheMeaningInTheVocabsFile(keepingItsLastWriteTime: true);
-            await StartAStoreAsync();
+            ChangeVocabFileMeaning(preserveLastWriteTime: true);
+            await StartStoreAsync();
          }
 
          [PCT] public void a_third_store_has_the_meaning_the_cache_holds_since_it_didnt_read_the_file() => Reader.Get<CachedVocab>(VocabId).Meaning.Must().Be("to eat");
@@ -126,8 +126,8 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            ChangeTheMeaningInTheVocabsFile(keepingItsLastWriteTime: false);
-            await StartAStoreAsync();
+            ChangeVocabFileMeaning(preserveLastWriteTime: false);
+            await StartStoreAsync();
          }
 
          [PCT] public void a_third_store_reads_the_changed_file() => Reader.Get<CachedVocab>(VocabId).Meaning.Must().Be("to EAT");
@@ -141,10 +141,10 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
          {
             await base.InitializeAsyncInternal();
             InUnitOfWork(taggregates => CachedVocab.Create(taggregates, _otherVocabId, "nomu", "to drink"));
-            await StartAStoreAsync();
+            await StartStoreAsync();
          }
 
-         [PCT] public void a_third_store_has_both_vocabs() => IdsOfAllVocabs.Must().SequenceEqual(new[] { VocabId.Value, _otherVocabId.Value }.Order());
+         [PCT] public void a_third_store_has_both_vocabs() => AllVocabIds.Must().SequenceEqual(new[] { VocabId.Value, _otherVocabId.Value }.Order());
       }
 
       public class and_the_second_store_deletes_the_vocab : after_a_store_adds_a_vocab_and_a_second_store_starts_on_the_folder
@@ -153,10 +153,10 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
          {
             await base.InitializeAsyncInternal();
             InUnitOfWork(taggregates => taggregates.GetForUpdate<CachedVocab>(VocabId).Delete());
-            await StartAStoreAsync();
+            await StartStoreAsync();
          }
 
-         [PCT] public void a_third_store_has_no_vocab() => IdsOfAllVocabs.Must().BeEmpty();
+         [PCT] public void a_third_store_has_no_vocab() => AllVocabIds.Must().BeEmpty();
       }
 
       public class and_the_vocabs_file_changes_behind_the_stores_preserving_its_length_and_last_write_time_and_a_store_persisting_vocabs_with_tags_starts
@@ -165,14 +165,14 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            ChangeTheMeaningInTheVocabsFile(keepingItsLastWriteTime: true);
-            _keepsVocabsWithTags = true;
-            await StartAStoreAsync();
+            ChangeVocabFileMeaning(preserveLastWriteTime: true);
+            _persistVocabsWithTags = true;
+            await StartStoreAsync();
          }
 
          [PCT] public void it_reads_the_file_since_the_cache_holds_snapshots_of_another_shape() => Reader.Get<CachedVocabWithTags>(VocabId).Meaning.Must().Be("to EAT");
 
-         [PCT] public void the_stores_own_folder_still_holds_one_cache_file() => FilesInTheStoresOwnFolder.Must().HaveCount(1);
+         [PCT] public void the_stores_own_folder_still_holds_one_cache_file() => MetadataFilesExcludingLockAndMarker.Must().HaveCount(1);
       }
    }
 
@@ -185,16 +185,16 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await StartAStoreAsync();
+         await StartStoreAsync();
          InUnitOfWork(taggregates =>
          {
             CachedVocab.Create(taggregates, VocabId, "taberu", "to eat", examples: _examples, deckIds: _deckIds);
             CachedVocab.Create(taggregates, _synonymId, "kuu", "to eat", synonymOf: VocabId, deckIds: []);
          });
-         await StartAStoreAsync();
+         await StartStoreAsync();
          VocabSnapshotsReadFromJson.Forget(VocabId.Value);
          VocabSnapshotsReadFromJson.Forget(_synonymId.Value);
-         await StartAStoreAsync();
+         await StartStoreAsync();
       }
 
       [PCT] public void the_last_store_takes_both_vocabs_from_the_cache_reading_neither_ones_file() =>

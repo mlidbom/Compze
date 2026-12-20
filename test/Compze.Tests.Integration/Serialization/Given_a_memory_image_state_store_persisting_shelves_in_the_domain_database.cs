@@ -27,10 +27,10 @@ public class Given_a_memory_image_state_store_persisting_shelves_in_the_domain_d
       : base(TestDatabaseSchemas.SetUpByThePool, store => store.Taggregate(dependencies => new Shelf(dependencies))
                                                                .StoreInDomainDatabase()) {}
 
-   private protected void StockTheShelf(ShelfContents contents) => InUnitOfWorkOf(TheMemoryImage, taggregates => Shelf.Stock(taggregates, ShelfId, contents));
+   private protected void StockTheShelf(ShelfContents contents) => RunInUnitOfWork(MemoryImage, taggregates => Shelf.Stock(taggregates, ShelfId, contents));
 
    ///<summary>What the shelf holds in the next memory image, which reads it from its row.</summary>
-   private protected async Task<ShelfContents> TheShelfInTheNextMemoryImageAsync() => ReaderOf(await TheNextMemoryImageAsync()).Get<Shelf>(ShelfId).Contents;
+   private protected async Task<ShelfContents> TheShelfInTheNextMemoryImageAsync() => GetReader(await RestartMemoryImageAsync()).Get<Shelf>(ShelfId).Contents;
 
    ///<summary>The snapshot the shelf's row holds, as another program reads it.</summary>
    protected string SnapshotInTheShelfsRow() => (string)OnTheDatabase($"SELECT Snapshot FROM {TheTable} WHERE Id = @id", ("@id", ShelfId.Value))!;
@@ -127,7 +127,7 @@ public class Given_a_memory_image_state_store_persisting_shelves_in_the_domain_d
       [PCT] public void the_unit_of_work_fails_naming_the_colour_type_and_its_assembly() =>
          _failure.Message.Must().Satisfy(it => it.Contains(typeof(Colour).FullName!, StringComparison.Ordinal) && it.Contains(typeof(Colour).Assembly.GetName().Name!, StringComparison.Ordinal));
 
-      [PCT] public async Task the_next_memory_image_has_no_shelf() => ReaderOf(await TheNextMemoryImageAsync()).TryGet<Shelf>(ShelfId, out _).Must().BeFalse();
+      [PCT] public async Task the_next_memory_image_has_no_shelf() => GetReader(await RestartMemoryImageAsync()).TryGet<Shelf>(ShelfId, out _).Must().BeFalse();
    }
 
    public class whose_row_holds_each_list_set_and_dictionary_with_its_type_id_as_compze_wrote_them_before : Given_a_memory_image_state_store_persisting_shelves_in_the_domain_database

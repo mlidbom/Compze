@@ -115,3 +115,14 @@ The expected **lock holder description** identifies the process.
 |---|---|
 | `MemoryImageStateStore.DisposalDuringAPreparedWrite` | `MemoryImageStateStore.PreparedWriteDisposal` |
 | `MemoryImageStateStore.SignalFromAnotherThread` | `MemoryImageStateStore.CrossThreadSignal` |
+
+The specifications distinguish an **expected snapshot** from the **committed instance** and
+**expected meanings** from the **indexed vocab ids**. A **write timeout** limits the wait for database work,
+and a separate **call return timeout** checks that the asynchronous call returns while the write is blocked.
+
+| Previous type | Current type |
+|---|---|
+| `Given_a_memory_image_state_store_stored_in_files.ParticipantThatRollsBack` | `Given_a_memory_image_state_store_stored_in_files.RollbackParticipant` |
+| `Given_a_memory_image_state_store_stored_in_files.DurableParticipantStandingForADatabase` | `Given_a_memory_image_state_store_stored_in_files.DurableDatabaseParticipant` |
+| `Given_a_memory_image_state_store_stored_in_files.ParticipantThatPutsAFileWhereAFolderIs` | `Given_a_memory_image_state_store_stored_in_files.FolderReplacementParticipant` |
+| `Given_a_memory_image_state_store_stored_in_files.TheStoresFolder` | `Given_a_memory_image_state_store_stored_in_files.StoreFolder` |

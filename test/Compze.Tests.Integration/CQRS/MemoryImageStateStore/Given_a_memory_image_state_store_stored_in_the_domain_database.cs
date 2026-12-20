@@ -36,7 +36,7 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
    ///<summary>The container each memory image is a clone of: clones share its database of the test database pool. It never uses the store itself.</summary>
    readonly IDependencyInjectionContainer _composition;
 
-   IDependencyInjectionContainer? _theMemoryImage;
+   IDependencyInjectionContainer? _memoryImage;
 
    protected EntityId VocabId { get; } = new(Guid.NewGuid());
 
@@ -44,142 +44,142 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
 
    ///<summary>The memory images on a database whose test database pool sets its schema up, or leaves it to the memory images, as production<br/>
    /// does, as <paramref name="schemas"/> says.</summary>
-   protected Given_a_memory_image_state_store_stored_in_the_domain_database(TestDatabaseSchemas schemas) : this(schemas, KeepingVocabsSentencesAndDecks) {}
+   protected Given_a_memory_image_state_store_stored_in_the_domain_database(TestDatabaseSchemas schemas) : this(schemas, ConfigureVocabSentenceAndDeckStorage) {}
 
    ///<summary>The memory images, on a database whose schema is set up as <paramref name="schemas"/> says, of the store that<br/>
-   /// <paramref name="declareTheStore"/> declares, which persists its changes in the domain database's tables.</summary>
-   protected Given_a_memory_image_state_store_stored_in_the_domain_database(TestDatabaseSchemas schemas, Action<MemoryImageStateStoreBuilder> declareTheStore) =>
-      _composition = BuildTheComposition(schemas, declareTheStore);
+   /// <paramref name="configureStore"/> declares, which persists its changes in the domain database's tables.</summary>
+   protected Given_a_memory_image_state_store_stored_in_the_domain_database(TestDatabaseSchemas schemas, Action<MemoryImageStateStoreBuilder> configureStore) =>
+      _composition = BuildComposition(schemas, configureStore);
 
    ///<summary>The memory image started last, starting one if none is.</summary>
-   protected IDependencyInjectionContainer TheMemoryImage => _theMemoryImage ??= _composition.CloneAndBuild();
+   protected IDependencyInjectionContainer MemoryImage => _memoryImage ??= _composition.CloneAndBuild();
 
    ///<summary>Disposes the memory image started last, as an application's process does as it ends, and starts the next on the database, as<br/>
    /// the application's next start does.</summary>
-   protected async Task<IDependencyInjectionContainer> TheNextMemoryImageAsync()
+   protected async Task<IDependencyInjectionContainer> RestartMemoryImageAsync()
    {
-      if(_theMemoryImage != null) await _theMemoryImage.StopTheEngineAndDisposeAsync();
-      return _theMemoryImage = _composition.CloneAndBuild();
+      if(_memoryImage != null) await _memoryImage.StopTheEngineAndDisposeAsync();
+      return _memoryImage = _composition.CloneAndBuild();
    }
 
    ///<summary>Has the DbPool reserve the domain database, which it empties, before any memory image uses it.</summary>
-   protected void ReserveTheDomainDatabase() => ReservedDatabase.Reserve();
+   protected void ReserveDomainDatabase() => ReservedDatabase.Reserve();
 
    protected IReservedDatabase ReservedDatabase => _composition.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase);
 
-   static IDependencyInjectionContainer BuildTheComposition(TestDatabaseSchemas schemas, Action<MemoryImageStateStoreBuilder> declareTheStore)
+   static IDependencyInjectionContainer BuildComposition(TestDatabaseSchemas schemas, Action<MemoryImageStateStoreBuilder> configureStore)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(schemas);
       builder.Registrar.RequireIntegrationTestTypeMappings();
       builder.Registrar.RegisterTestDomainDatabaseWithMemoryImageSqlLayer(DomainDatabase);
-      builder.Registrar.MemoryImageStateStore(declareTheStore);
+      builder.Registrar.MemoryImageStateStore(configureStore);
       builder.Registrar.LocalTessagingEngine(_ => {});
       return builder.Build();
    }
 
-   static void KeepingVocabsSentencesAndDecks(MemoryImageStateStoreBuilder store) =>
+   static void ConfigureVocabSentenceAndDeckStorage(MemoryImageStateStoreBuilder store) =>
       store.Taggregate(dependencies => new StoredVocab(dependencies))
            .Taggregate(dependencies => new StoredSentence(dependencies))
            .Taggregate(StoredDeck.Empty)
            .Index<StoredVocab, string>(it => [it.Question])
            .StoreInDomainDatabase();
 
-   protected static void InUnitOfWorkOf(IDependencyInjectionContainer memoryImage, Action<ITaggregateStoreUpdater> work) =>
+   protected static void RunInUnitOfWork(IDependencyInjectionContainer memoryImage, Action<ITaggregateStoreUpdater> work) =>
       memoryImage.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
-   protected static ITaggregateStoreReader ReaderOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<ITaggregateStoreReader>();
+   protected static ITaggregateStoreReader GetReader(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<ITaggregateStoreReader>();
 
-   protected static IMemoryImageStateStore TheStoreOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<IMemoryImageStateStore>();
+   protected static IMemoryImageStateStore GetStore(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<IMemoryImageStateStore>();
 
-   static IReadOnlySet<EntityId> IdsOfTheSentencesIn(IDependencyInjectionContainer memoryImage) =>
+   static IReadOnlySet<EntityId> GetSentenceIds(IDependencyInjectionContainer memoryImage) =>
       memoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().GetAllReferences<StoredSentence>().Select(it => it.Id).ToHashSet();
 
-   protected static IReadOnlyCollection<EntityId> IdsOfTheVocabsWithTheQuestion(IDependencyInjectionContainer memoryImage, string question) =>
+   protected static IReadOnlyCollection<EntityId> GetVocabIdsByQuestion(IDependencyInjectionContainer memoryImage, string question) =>
       [..memoryImage.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>().Lookup(question).Select(it => it.Id)];
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(_theMemoryImage != null) await _theMemoryImage.StopTheEngineAndDisposeAsync();
+      if(_memoryImage != null) await _memoryImage.StopTheEngineAndDisposeAsync();
       await _composition.DisposeAsync();
    }
 
    public class after_a_unit_of_work_adds_a_vocab : Given_a_memory_image_state_store_stored_in_the_domain_database
    {
-      public after_a_unit_of_work_adds_a_vocab() => InUnitOfWorkOf(TheMemoryImage, taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+      public after_a_unit_of_work_adds_a_vocab() => RunInUnitOfWork(MemoryImage, taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
 
       [PCT] public async Task the_next_memory_image_has_the_vocab_with_its_question() =>
-         ReaderOf(await TheNextMemoryImageAsync()).Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
+         GetReader(await RestartMemoryImageAsync()).Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
 
       [PCT] public async Task the_next_memory_images_index_finds_the_vocab_by_its_question() =>
-         IdsOfTheVocabsWithTheQuestion(await TheNextMemoryImageAsync(), "taberu").Must().SequenceEqual([VocabId]);
+         GetVocabIdsByQuestion(await RestartMemoryImageAsync(), "taberu").Must().SequenceEqual([VocabId]);
 
       [PCT] public async Task the_next_memory_image_has_the_vocab_with_the_id_its_snapshot_holds() =>
-         ReaderOf(await TheNextMemoryImageAsync()).Get<StoredVocab>(VocabId).Id.Must().Be(VocabId);
+         GetReader(await RestartMemoryImageAsync()).Get<StoredVocab>(VocabId).Id.Must().Be(VocabId);
 
       public class and_the_memory_image_loads_from_its_tables_again : after_a_unit_of_work_adds_a_vocab
       {
          readonly ChangesFoundInStorage _changes;
 
-         public and_the_memory_image_loads_from_its_tables_again() => _changes = TheStoreOf(TheMemoryImage).LoadFromStorage();
+         public and_the_memory_image_loads_from_its_tables_again() => _changes = GetStore(MemoryImage).LoadFromStorage();
 
          [PCT] public void it_reports_nothing_added_changed_or_removed() =>
             new { _changes.Added, _changes.Changed, _changes.Removed }.Must().Satisfy(it => it.Added.Count == 0 && it.Changed.Count == 0 && it.Removed.Count == 0);
 
-         [PCT] public void it_still_has_the_vocab() => ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
+         [PCT] public void it_still_has_the_vocab() => GetReader(MemoryImage).Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
       }
 
       public class and_a_unit_of_work_changes_its_meaning : after_a_unit_of_work_adds_a_vocab
       {
-         public and_a_unit_of_work_changes_its_meaning() => InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat"));
+         public and_a_unit_of_work_changes_its_meaning() => RunInUnitOfWork(MemoryImage, taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat"));
 
-         [PCT] public async Task the_next_memory_image_has_the_meaning() => ReaderOf(await TheNextMemoryImageAsync()).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
+         [PCT] public async Task the_next_memory_image_has_the_meaning() => GetReader(await RestartMemoryImageAsync()).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
       }
 
       public class and_a_unit_of_work_changes_its_question : after_a_unit_of_work_adds_a_vocab
       {
-         public and_a_unit_of_work_changes_its_question() => InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeQuestion("nomu"));
+         public and_a_unit_of_work_changes_its_question() => RunInUnitOfWork(MemoryImage, taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeQuestion("nomu"));
 
-         [PCT] public async Task the_next_memory_images_index_finds_the_vocab_by_its_new_question() => IdsOfTheVocabsWithTheQuestion(await TheNextMemoryImageAsync(), "nomu").Must().SequenceEqual([VocabId]);
+         [PCT] public async Task the_next_memory_images_index_finds_the_vocab_by_its_new_question() => GetVocabIdsByQuestion(await RestartMemoryImageAsync(), "nomu").Must().SequenceEqual([VocabId]);
 
-         [PCT] public async Task the_next_memory_images_index_finds_nothing_by_its_old_question() => IdsOfTheVocabsWithTheQuestion(await TheNextMemoryImageAsync(), "taberu").Must().BeEmpty();
+         [PCT] public async Task the_next_memory_images_index_finds_nothing_by_its_old_question() => GetVocabIdsByQuestion(await RestartMemoryImageAsync(), "taberu").Must().BeEmpty();
       }
 
       public class and_a_unit_of_work_deletes_it : after_a_unit_of_work_adds_a_vocab
       {
-         public and_a_unit_of_work_deletes_it() => InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
+         public and_a_unit_of_work_deletes_it() => RunInUnitOfWork(MemoryImage, taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
 
-         [PCT] public async Task the_next_memory_image_has_no_such_vocab() => ReaderOf(await TheNextMemoryImageAsync()).TryGet<StoredVocab>(VocabId, out _).Must().BeFalse();
+         [PCT] public async Task the_next_memory_image_has_no_such_vocab() => GetReader(await RestartMemoryImageAsync()).TryGet<StoredVocab>(VocabId, out _).Must().BeFalse();
 
          public class and_a_unit_of_work_adds_a_vocab_with_its_id_again : and_a_unit_of_work_deletes_it
          {
-            public and_a_unit_of_work_adds_a_vocab_with_its_id_again() => InUnitOfWorkOf(TheMemoryImage, taggregates => StoredVocab.Create(taggregates, VocabId, "nomu"));
+            public and_a_unit_of_work_adds_a_vocab_with_its_id_again() => RunInUnitOfWork(MemoryImage, taggregates => StoredVocab.Create(taggregates, VocabId, "nomu"));
 
-            [PCT] public async Task the_next_memory_image_has_the_new_vocab() => ReaderOf(await TheNextMemoryImageAsync()).Get<StoredVocab>(VocabId).Question.Must().Be("nomu");
+            [PCT] public async Task the_next_memory_image_has_the_new_vocab() => GetReader(await RestartMemoryImageAsync()).Get<StoredVocab>(VocabId).Question.Must().Be("nomu");
          }
       }
 
       public class and_the_memory_image_writes_every_taggregate_anew : after_a_unit_of_work_adds_a_vocab
       {
-         public and_the_memory_image_writes_every_taggregate_anew() => TheStoreOf(TheMemoryImage).WriteAllToStorage();
+         public and_the_memory_image_writes_every_taggregate_anew() => GetStore(MemoryImage).WriteAllToStorage();
 
-         [PCT] public async Task the_next_memory_image_has_the_vocab() => ReaderOf(await TheNextMemoryImageAsync()).Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
+         [PCT] public async Task the_next_memory_image_has_the_vocab() => GetReader(await RestartMemoryImageAsync()).Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
 
-         [PCT] public void loading_from_the_tables_again_reports_nothing_changed() => TheStoreOf(TheMemoryImage).LoadFromStorage().Changed.Must().BeEmpty();
+         [PCT] public void loading_from_the_tables_again_reports_nothing_changed() => GetStore(MemoryImage).LoadFromStorage().Changed.Must().BeEmpty();
       }
 
       public class and_a_unit_of_work_that_changes_its_meaning_fails_as_its_transaction_prepares : after_a_unit_of_work_adds_a_vocab
       {
          public and_a_unit_of_work_that_changes_its_meaning_fails_as_its_transaction_prepares() =>
-            Invoking(() => InUnitOfWorkOf(TheMemoryImage, taggregates =>
+            Invoking(() => RunInUnitOfWork(MemoryImage, taggregates =>
             {
                taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat");
                Transaction.Current!.FailOnPrepare();
             })).Must().Throw<TransactionAbortedException>();
 
-         [PCT] public void the_memory_image_still_has_the_vocab_without_a_meaning() => ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId).Meaning.Must().Be("");
+         [PCT] public void the_memory_image_still_has_the_vocab_without_a_meaning() => GetReader(MemoryImage).Get<StoredVocab>(VocabId).Meaning.Must().Be("");
 
-         [PCT] public async Task the_next_memory_image_has_the_vocab_without_a_meaning() => ReaderOf(await TheNextMemoryImageAsync()).Get<StoredVocab>(VocabId).Meaning.Must().Be("");
+         [PCT] public async Task the_next_memory_image_has_the_vocab_without_a_meaning() => GetReader(await RestartMemoryImageAsync()).Get<StoredVocab>(VocabId).Meaning.Must().Be("");
       }
    }
 
@@ -191,20 +191,20 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         InUnitOfWorkOf(TheMemoryImage, taggregates => StoredDeck.Create(taggregates, _deckId));
+         RunInUnitOfWork(MemoryImage, taggregates => StoredDeck.Create(taggregates, _deckId));
          //Each unit of work on a thread of its own, as a test's blocking actors are: forty of them blocked on thread-pool threads
          //starved the pool, and on Linux a synchronous socket read completes only once a pool thread handles the socket's event, so
          //the unit of work holding the deck waited for its database's response as long as the pool took to grow (2026-11-25).
-         var addingTheCards = Enumerable.Range(0, Cards).Select(card => Task.RunOnDedicatedThreadAsync(() => AddACard($"card {card}"))).ToArray();
+         var cardAdditions = Enumerable.Range(0, Cards).Select(card => Task.RunOnDedicatedThreadAsync(() => AddCard($"card {card}"))).ToArray();
          //They take a second or two. Far longer means a unit of work holding the deck's lock is stalled: the dump shows on what.
-         await Task.WhenAll(addingTheCards).WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), $"the {addingTheCards.Length} units of work adding cards to one deck");
+         await Task.WhenAll(cardAdditions).WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), $"the {cardAdditions.Length} units of work adding cards to one deck");
       }
 
-      void AddACard(string text) => InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.GetForUpdate<StoredDeck>(_deckId).AddCard(text));
+      void AddCard(string text) => RunInUnitOfWork(MemoryImage, taggregates => taggregates.GetForUpdate<StoredDeck>(_deckId).AddCard(text));
 
-      [PCT] public void the_memory_image_has_every_card() => ReaderOf(TheMemoryImage).Get<StoredDeck>(_deckId).Cards.InCreationOrder.Count.Must().Be(Cards);
+      [PCT] public void the_memory_image_has_every_card() => GetReader(MemoryImage).Get<StoredDeck>(_deckId).Cards.InCreationOrder.Count.Must().Be(Cards);
 
-      [PCT] public async Task the_next_memory_image_has_every_card() => ReaderOf(await TheNextMemoryImageAsync()).Get<StoredDeck>(_deckId).Cards.InCreationOrder.Count.Must().Be(Cards);
+      [PCT] public async Task the_next_memory_image_has_every_card() => GetReader(await RestartMemoryImageAsync()).Get<StoredDeck>(_deckId).Cards.InCreationOrder.Count.Must().Be(Cards);
    }
 
    public class after_forty_units_of_work_each_add_a_sentence_from_many_threads_at_once : Given_a_memory_image_state_store_stored_in_the_domain_database
@@ -215,13 +215,13 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         var memoryImage = TheMemoryImage;
+         var memoryImage = MemoryImage;
          //Rows of taggregates of their own, written at once: each unit of work on a thread of its own, as the deck's are above.
-         var addingTheSentences = _sentenceIds.Select(id => Task.RunOnDedicatedThreadAsync(() => InUnitOfWorkOf(memoryImage, taggregates => StoredSentence.Create(taggregates, id, $"sentence {id}")))).ToArray();
-         await Task.WhenAll(addingTheSentences).WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), $"the {addingTheSentences.Length} units of work adding a sentence each");
+         var sentenceAdditions = _sentenceIds.Select(id => Task.RunOnDedicatedThreadAsync(() => RunInUnitOfWork(memoryImage, taggregates => StoredSentence.Create(taggregates, id, $"sentence {id}")))).ToArray();
+         await Task.WhenAll(sentenceAdditions).WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), $"the {sentenceAdditions.Length} units of work adding a sentence each");
       }
 
       [PCT] public async Task the_next_memory_image_has_every_sentence() =>
-         IdsOfTheSentencesIn(await TheNextMemoryImageAsync()).Must().Satisfy(it => it.SetEquals(_sentenceIds));
+         GetSentenceIds(await RestartMemoryImageAsync()).Must().Satisfy(it => it.SetEquals(_sentenceIds));
    }
 }

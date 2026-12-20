@@ -41,7 +41,7 @@ public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_wo
 
    public Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green()
    {
-      _store = StartAStore();
+      _store = StartStore();
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => StoredTaggedNote.Create(unitOfWork.Resolve<ITaggregateStoreUpdater>(), NoteId, RedAndGreen));
    }
 
@@ -51,10 +51,10 @@ public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_wo
    {
       _containers.Remove(_store);
       await _store.StopTheEngineAndDisposeAsync();
-      _store = StartAStore();
+      _store = StartStore();
    }
 
-   IDependencyInjectionContainer StartAStore()
+   IDependencyInjectionContainer StartStore()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredTaggedNote(dependencies))

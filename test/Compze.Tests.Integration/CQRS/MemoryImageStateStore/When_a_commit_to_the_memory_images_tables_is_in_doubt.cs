@@ -23,9 +23,9 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
       LoseTheAcknowledgementOfTheChange(() => {});
       QuestionInTheDatabase().Must().Be(CommittedQuestion);
 
-      IdsOfTheVocabsWithTheQuestion(TheMemoryImage, CommittedQuestion).Must().SequenceEqual([VocabId]);
-      InUnitOfWorkOf(TheMemoryImage, updater => updater.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("a later meaning"));
-      var reloaded = ReaderOf(await TheNextMemoryImageAsync()).Get<StoredVocab>(VocabId);
+      GetVocabIdsByQuestion(MemoryImage, CommittedQuestion).Must().SequenceEqual([VocabId]);
+      RunInUnitOfWork(MemoryImage, updater => updater.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("a later meaning"));
+      var reloaded = GetReader(await RestartMemoryImageAsync()).Get<StoredVocab>(VocabId);
       new { reloaded.Question, reloaded.Meaning }.Must().Be(new { Question = CommittedQuestion, Meaning = "a later meaning" });
    }
 
@@ -33,7 +33,7 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
    {
       AddTheVocab();
       LoseTheAcknowledgementOfTheChange(() => {});
-      TheStoreOf(TheMemoryImage).WriteAllToStorage();
+      GetStore(MemoryImage).WriteAllToStorage();
       QuestionInTheDatabase().Must().Be(CommittedQuestion);
    }
 
@@ -42,9 +42,9 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
       AddTheVocab();
       LoseTheAcknowledgementOfTheChange(() => {});
       using(InjectedDatabaseCommandFailure.OfTheNextCommand(ReservedDatabase, sql => sql.Contains("FROM MemoryImageStateStoreTaggregate", StringComparison.Ordinal)))
-         Invoking(() => ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId)).Must().Throw<DbException>().Which.Message.Must().Contain(InjectedDatabaseCommandFailure.MissingTable);
+         Invoking(() => GetReader(MemoryImage).Get<StoredVocab>(VocabId)).Must().Throw<DbException>().Which.Message.Must().Contain(InjectedDatabaseCommandFailure.MissingTable);
 
-      ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId).Question.Must().Be(CommittedQuestion);
+      GetReader(MemoryImage).Get<StoredVocab>(VocabId).Question.Must().Be(CommittedQuestion);
    }
 
    [PCT] public async Task a_writer_already_waiting_for_the_taggregate_is_rejected_when_the_lock_is_released()
@@ -60,7 +60,7 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
       try
       {
          await holdsTheVocab.AwaitSignalOrPropagateFailureAsync(writing);
-         await InvokingAsync(() => TheMemoryImage.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
+         await InvokingAsync(() => MemoryImage.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
          {
             var waiting = unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdateAsync<StoredVocab>(VocabId);
             waiting.IsCompleted.Must().BeFalse();
@@ -68,7 +68,7 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
             var refusal = await InvokingAsync(async () => await waiting).Must().ThrowAsync<InvalidOperationException>();
             refusal.Which.Message.Must().Contain("in doubt");
             //This unit of work still holds the gate. An ordinary reader may not serve the old question either.
-            Invoking(() => ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId)).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("in doubt");
+            Invoking(() => GetReader(MemoryImage).Get<StoredVocab>(VocabId)).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("in doubt");
          })).Must().ThrowAsync<TransactionAbortedException>();
       }
       finally
@@ -76,18 +76,18 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
          mayCommit.Set();
          await writing;
       }
-      ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId).Question.Must().Be(CommittedQuestion);
+      GetReader(MemoryImage).Get<StoredVocab>(VocabId).Question.Must().Be(CommittedQuestion);
    }
 
    void AddTheVocab()
    {
       Xunit.Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.MySql, "This specification interrupts MySqlConnector's commit acknowledgement.");
-      InUnitOfWorkOf(TheMemoryImage, updater => StoredVocab.Create(updater, VocabId, "original"));
+      RunInUnitOfWork(MemoryImage, updater => StoredVocab.Create(updater, VocabId, "original"));
    }
 
    ///<summary>Changes the vocab's question in a unit of work whose commit's acknowledgement is lost: see <see cref="LostCommitAcknowledgement"/>.</summary>
    void LoseTheAcknowledgementOfTheChange(Action whileHoldingTheVocab) =>
-      LostCommitAcknowledgement.Of(() => InUnitOfWorkOf(TheMemoryImage, updater =>
+      LostCommitAcknowledgement.Of(() => RunInUnitOfWork(MemoryImage, updater =>
       {
          updater.GetForUpdate<StoredVocab>(VocabId).ChangeQuestion(CommittedQuestion);
          whileHoldingTheVocab();
