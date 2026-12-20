@@ -90,7 +90,7 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
 
    protected override async Task DisposeAsyncInternal()
    {
-      await _container.StopTheEngineAndDisposeAsync();
+      await _container.StopEngineAndDisposeAsync();
       _folder.Delete(recursive: true);
    }
 }

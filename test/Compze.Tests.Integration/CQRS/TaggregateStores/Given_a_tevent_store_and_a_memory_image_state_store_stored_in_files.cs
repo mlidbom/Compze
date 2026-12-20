@@ -48,7 +48,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_stored_in_files
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(_container != null) await _container.StopTheEngineAndDisposeAsync();
+      if(_container != null) await _container.StopEngineAndDisposeAsync();
    }
 
    ITaggregateStoreReader Reader => Container.RootResolver.Resolve<ITaggregateStoreReader>();

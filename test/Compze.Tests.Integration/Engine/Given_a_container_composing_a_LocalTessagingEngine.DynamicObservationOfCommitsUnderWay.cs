@@ -36,27 +36,27 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       ///<summary>Runs, on a thread of its own, a unit of work that publishes tevent <paramref name="sequenceNumber"/> and whose commit<br/>
       /// <paramref name="heldCommit"/> holds, after <paramref name="beforeItCommits"/> has returned.</summary>
-      Task PublishInAUnitOfWorkWhoseCommitIsHeldAsync(int sequenceNumber, ParticipantThatHoldsTheCommitAsItPrepares heldCommit, Action? beforeItCommits = null) =>
+      Task PublishInAUnitOfWorkWhoseCommitIsHeldAsync(int sequenceNumber, CommitBlockingPrepareParticipant heldCommit, Action? beforeItCommits = null) =>
          Task.RunOnDedicatedThreadAsync(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          {
             unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(sequenceNumber));
-            heldCommit.EnlistInTheAmbientTransaction();
+            heldCommit.EnlistInAmbientTransaction();
             beforeItCommits?.Invoke();
          }));
 
       public class when_a_dynamic_observer_is_created_while_the_commit_of_a_unit_of_work_that_published_tevent_1_is_under_way : with_an_observer_of_numbered_tevents_composed_with_the_engine
       {
-         readonly ParticipantThatHoldsTheCommitAsItPrepares _heldCommit = new();
+         readonly CommitBlockingPrepareParticipant _heldCommit = new();
 
          ///<summary>The unit of work that publishes tevent 1, on a thread of its own.</summary>
          protected Task TheUnitOfWork { get; private set; } = Task.CompletedTask;
 
          ///<summary>Creates the dynamic observer while the commit of <see cref="TheUnitOfWork"/> is held, then lets it go with<br/>
          /// <paramref name="end"/>.</summary>
-         async Task CreateTheDynamicObserverWhileTheCommitIsUnderWayThenAsync(Action<ParticipantThatHoldsTheCommitAsItPrepares> end)
+         async Task CreateTheDynamicObserverWhileTheCommitIsUnderWayThenAsync(Action<CommitBlockingPrepareParticipant> end)
          {
             TheUnitOfWork = PublishInAUnitOfWorkWhoseCommitIsHeldAsync(1, _heldCommit);
-            await _heldCommit.HoldsTheCommitAsync();
+            await _heldCommit.AwaitBlockedPrepareAsync();
             CreateTheDynamicObserver();
             end(_heldCommit);
          }
@@ -65,7 +65,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          {
             protected override async Task InitializeAsyncInternal()
             {
-               await CreateTheDynamicObserverWhileTheCommitIsUnderWayThenAsync(heldCommit => heldCommit.LetItCommit());
+               await CreateTheDynamicObserverWhileTheCommitIsUnderWayThenAsync(heldCommit => heldCommit.AllowCommit());
                await TheUnitOfWork;
                await Engine.AwaitNoTessagesInFlightAsync();
             }
@@ -78,7 +78,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          {
             protected override async Task InitializeAsyncInternal()
             {
-               await CreateTheDynamicObserverWhileTheCommitIsUnderWayThenAsync(heldCommit => heldCommit.RollItBack());
+               await CreateTheDynamicObserverWhileTheCommitIsUnderWayThenAsync(heldCommit => heldCommit.ForceRollback());
                await InvokingAsync(async () => await TheUnitOfWork).Must().ThrowAsync<TransactionAbortedException>();
                PublishInAUnitOfWork(new MyNumberedTevent(2));
                await Engine.AwaitNoTessagesInFlightAsync();
@@ -94,23 +94,23 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       public class when_a_dynamic_observer_is_created_while_the_commits_of_units_of_work_that_published_tevents_1_and_2_are_under_way_tevent_2s_ahead : with_an_observer_of_numbered_tevents_composed_with_the_engine
       {
          readonly IThreadGate _beforeTheFirstCommits = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "BeforeTheFirstCommits");
-         readonly ParticipantThatHoldsTheCommitAsItPrepares _theFirstsHeldCommit = new();
-         readonly ParticipantThatHoldsTheCommitAsItPrepares _theSecondsHeldCommit = new();
+         readonly CommitBlockingPrepareParticipant _theFirstsHeldCommit = new();
+         readonly CommitBlockingPrepareParticipant _theSecondsHeldCommit = new();
 
          protected override async Task InitializeAsyncInternal()
          {
             var first = PublishInAUnitOfWorkWhoseCommitIsHeldAsync(1, _theFirstsHeldCommit, beforeItCommits: () => _beforeTheFirstCommits.AwaitPassThrough());
             await _beforeTheFirstCommits.AwaitQueueLengthEqualToAsync(1);
             var second = PublishInAUnitOfWorkWhoseCommitIsHeldAsync(2, _theSecondsHeldCommit);
-            await _theSecondsHeldCommit.HoldsTheCommitAsync();
+            await _theSecondsHeldCommit.AwaitBlockedPrepareAsync();
             _beforeTheFirstCommits.Open();
-            await _theFirstsHeldCommit.HoldsTheCommitAsync();
+            await _theFirstsHeldCommit.AwaitBlockedPrepareAsync();
 
             CreateTheDynamicObserver();
 
-            _theSecondsHeldCommit.LetItCommit();
+            _theSecondsHeldCommit.AllowCommit();
             await second;
-            _theFirstsHeldCommit.LetItCommit();
+            _theFirstsHeldCommit.AllowCommit();
             await first;
             await Engine.AwaitNoTessagesInFlightAsync();
          }

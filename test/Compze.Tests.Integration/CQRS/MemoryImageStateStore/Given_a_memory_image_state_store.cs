@@ -75,7 +75,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(_container != null) await _container.StopTheEngineAndDisposeAsync();
+      if(_container != null) await _container.StopEngineAndDisposeAsync();
    }
 
    public class after_a_unit_of_work_adds_a_new_vocab : Given_a_memory_image_state_store

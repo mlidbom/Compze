@@ -105,7 +105,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    static IReadOnlyList<string> Sorted(params string[] paths) => [..paths.Order(StringComparer.OrdinalIgnoreCase)];
 
-   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();
 
    public class when_the_container_is_built : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {

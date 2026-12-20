@@ -11,3 +11,14 @@ The **handler thread gate** identifies the endpoint and the delivery guarantee.
 | Previous type | Current type |
 |---|---|
 | `Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler.MyExactlyOnceTommandHandledByTheRemoteEndpoint` | `Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler.RemoteExactlyOnceTommand` |
+
+## Containers and transactions
+
+The **matrix** selects the pluggable components. **Engine container shutdown** stops the engine
+before disposing the container. A **prepare gate** blocks commit until the specification
+allows commit or forces rollback.
+
+| Previous type | Current type |
+|---|---|
+| `Wiring.ContainersComposingAnEngine` | `Wiring.EngineContainerShutdown` |
+| `Transactions.ParticipantThatHoldsTheCommitAsItPrepares` | `Transactions.CommitBlockingPrepareParticipant` |

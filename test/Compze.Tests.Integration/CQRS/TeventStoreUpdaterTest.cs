@@ -49,7 +49,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
                                                              declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)));
    }
 
-   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();
 
    protected void UseInTransactionalScope([InstantHandle] Action<ITaggregateStoreUpdater> useSession)
       => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => useSession(unitOfWork.TaggregateStoreUpdater()));
@@ -400,7 +400,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
          }
          finally
          {
-            await clonedContainer.StopTheEngineAndDisposeAsync();
+            await clonedContainer.StopEngineAndDisposeAsync();
          }
       }
    }

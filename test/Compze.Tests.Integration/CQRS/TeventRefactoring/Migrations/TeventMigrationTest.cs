@@ -316,7 +316,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       }
       finally
       {
-         await Task.WhenAll(toDispose.Select(it => it.StopTheEngineAndDisposeAsync()));
+         await Task.WhenAll(toDispose.Select(it => it.StopEngineAndDisposeAsync()));
       }
    }
 
@@ -391,7 +391,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       }
       finally
       {
-         await Task.WhenAll(toDispose.Select(it => it.StopTheEngineAndDisposeAsync()));
+         await Task.WhenAll(toDispose.Select(it => it.StopEngineAndDisposeAsync()));
       }
    }
 
@@ -434,7 +434,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       }
       finally
       {
-         await Task.WhenAll(toDispose.Select(it => it.StopTheEngineAndDisposeAsync()));
+         await Task.WhenAll(toDispose.Select(it => it.StopEngineAndDisposeAsync()));
       }
    }
 
@@ -476,7 +476,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       }
       finally
       {
-         await Task.WhenAll(toDispose.Select(it => it.StopTheEngineAndDisposeAsync()));
+         await Task.WhenAll(toDispose.Select(it => it.StopEngineAndDisposeAsync()));
       }
    }
 
@@ -518,7 +518,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       }
       finally
       {
-         await Task.WhenAll(toDispose.Select(it => it.StopTheEngineAndDisposeAsync()));
+         await Task.WhenAll(toDispose.Select(it => it.StopEngineAndDisposeAsync()));
       }
    }
 
@@ -563,7 +563,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       }
       finally
       {
-         await Task.WhenAll(otherProcessContainer.StopTheEngineAsync(), container.StopTheEngineAsync());
+         await Task.WhenAll(otherProcessContainer.StopEngineAsync(), container.StopEngineAsync());
       }
    }
 }

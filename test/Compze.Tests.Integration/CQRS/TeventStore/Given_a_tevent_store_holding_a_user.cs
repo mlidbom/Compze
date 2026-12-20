@@ -43,14 +43,14 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
    {
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                              declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)),
-                                                             selectTheDbPool: selectDbPool);
+                                                             selectDbPool: selectDbPool);
       InUnitOfWork(taggregates => User.Register(taggregates, "registered@example.com", "password", _userId));
    }
 
    ///<summary>Selects a test database pool that gives the database one pooled connection: see <see cref="UnitsOfWork"/>.</summary>
    static void ConfigureSinglePooledConnection(IComponentRegistrar registrar) => registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase();
 
-   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();
 
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.TaggregateStoreUpdater()));
 

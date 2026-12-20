@@ -120,7 +120,7 @@ public class Given_a_memory_image_state_store_stored_in_files_holding_2500_vocab
 
    void Reload() => _store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
-   protected override async Task DisposeAsyncInternal() => await _store.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _store.StopEngineAndDisposeAsync();
 
    public class loading_on_four_threads : Given_a_memory_image_state_store_stored_in_files_holding_2500_vocabs
    {

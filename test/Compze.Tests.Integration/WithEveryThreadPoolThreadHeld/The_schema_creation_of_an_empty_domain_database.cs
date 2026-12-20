@@ -41,7 +41,7 @@ public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers);
-      builder.Registrar.CurrentTestsPluggableComponents(DomainDatabase)
+      builder.Registrar.RegisterMatrixComponents(DomainDatabase)
              .TypeIdentifierMapper(registrar => registrar.RequireIntegrationTestTypeMappings())
              .LocalTessagingEngine(_ => {});
       builder.Registrar.DocumentDb();
@@ -50,7 +50,7 @@ public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
       _container.RootResolver.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase).Reserve();
    }
 
-   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();
 
    [PCT] public void a_synchronous_first_unit_of_work_creates_the_schema_and_adds_a_user_to_the_tevent_store() =>
       EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => CQRS.User.Register(unitOfWork.TaggregateStoreUpdater(), "first@example.com", "password", EntityId.New()).Email),

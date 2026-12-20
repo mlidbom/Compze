@@ -43,7 +43,7 @@ public class The_tevent_store_none_has_used_that_sixty_four_units_of_work_add_us
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                              declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)));
 
-   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();
 
    [PCT] public void every_user_is_stored() =>
       EveryThreadPoolThreadHeld.Run(() =>

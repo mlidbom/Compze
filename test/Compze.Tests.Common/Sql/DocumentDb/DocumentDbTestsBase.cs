@@ -19,11 +19,11 @@ public abstract class DocumentDbTestsBase : UniversalTestBase
    /// test asks for <see cref="PerformanceTestDatabases.CommitDurability"/>.</param>
    protected DocumentDbTestsBase(CommitDurability durability) =>
       Container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireCommonTestTypeMappings(),
-                                                            selectTheDbPool: registrar => registrar.CurrentTestsDbPoolIfNotCloneContainer(durability: durability));
+                                                            selectDbPool: registrar => registrar.CurrentTestsDbPoolIfNotCloneContainer(durability: durability));
 
    protected IDependencyInjectionContainer Container { get; }
 
-   protected override async Task DisposeAsyncInternal() => await Container.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await Container.StopEngineAndDisposeAsync();
 
 
    protected void UseInTransactionalScope([InstantHandle] Action<IDocumentDbReader, IDocumentDbUpdater> useSession) =>

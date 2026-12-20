@@ -55,7 +55,7 @@ public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_wo
 
    protected override async Task DisposeAsyncInternal()
    {
-      await _store.StopTheEngineAndDisposeAsync();
+      await _store.StopEngineAndDisposeAsync();
       _folder.Dispose();
    }
 
@@ -161,7 +161,7 @@ public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_wo
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await _store.StopTheEngineAndDisposeAsync();
+         await _store.StopEngineAndDisposeAsync();
          _store = StartStore();
       }
 

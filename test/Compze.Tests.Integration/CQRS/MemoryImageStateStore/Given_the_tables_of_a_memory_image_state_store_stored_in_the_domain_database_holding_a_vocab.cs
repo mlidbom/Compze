@@ -88,7 +88,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
    protected async Task DisposeMemoryImageAsync(IDependencyInjectionContainer memoryImage)
    {
       _memoryImages.Remove(memoryImage);
-      await memoryImage.StopTheEngineAndDisposeAsync();
+      await memoryImage.StopEngineAndDisposeAsync();
    }
 
    protected IReservedDatabase ReservedDatabase => _composition.RootResolver.Resolve<IDbPool>().DatabaseFor(DomainDatabase);
@@ -117,8 +117,8 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var memoryImage in _memoryImages) await memoryImage.StopTheEngineAndDisposeAsync();
-      await _batchContainer.StopTheEngineAndDisposeAsync();
+      foreach(var memoryImage in _memoryImages) await memoryImage.StopEngineAndDisposeAsync();
+      await _batchContainer.StopEngineAndDisposeAsync();
       await _composition.DisposeAsync();
    }
 

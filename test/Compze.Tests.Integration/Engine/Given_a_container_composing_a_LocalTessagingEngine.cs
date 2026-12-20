@@ -81,7 +81,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
    ///<summary>Stops the engine, then disposes the container, as an application does, unless the context disposed it.</summary>
    protected override async Task DisposeAsyncInternal()
    {
-      if(_container != null && !_theContextDisposedTheContainer) await _container.StopTheEngineAndDisposeAsync();
+      if(_container != null && !_theContextDisposedTheContainer) await _container.StopEngineAndDisposeAsync();
    }
 
    public class after_publishing_an_unwrapped_tevent_through_the_unit_of_work_tevent_publisher : Given_a_container_composing_a_LocalTessagingEngine

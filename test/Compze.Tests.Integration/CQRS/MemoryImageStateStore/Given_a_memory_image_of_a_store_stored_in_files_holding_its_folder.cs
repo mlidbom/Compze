@@ -65,7 +65,7 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_files_holding_it
    ///<summary>Disposes the first memory image, as its process does as it ends, which releases the folder.</summary>
    protected async Task DisposeFirstImageAsync()
    {
-      await FirstImage.StopTheEngineAndDisposeAsync();
+      await FirstImage.StopEngineAndDisposeAsync();
       _isFirstImageDisposed = true;
    }
 
@@ -82,8 +82,8 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_files_holding_it
 
    protected override async Task DisposeAsyncInternal()
    {
-      await SecondImage.StopTheEngineAndDisposeAsync();
-      if(!_isFirstImageDisposed) await FirstImage.StopTheEngineAndDisposeAsync();
+      await SecondImage.StopEngineAndDisposeAsync();
+      if(!_isFirstImageDisposed) await FirstImage.StopEngineAndDisposeAsync();
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 

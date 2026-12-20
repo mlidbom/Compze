@@ -53,7 +53,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
    /// memory image hasn't loaded yet.</summary>
    async Task RestartApplicationAsync()
    {
-      if(_application != null) await _application.StopTheEngineAndDisposeAsync();
+      if(_application != null) await _application.StopEngineAndDisposeAsync();
       _application = _composition.CloneAndBuild();
    }
 
@@ -75,7 +75,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(_application != null) await _application.StopTheEngineAndDisposeAsync();
+      if(_application != null) await _application.StopEngineAndDisposeAsync();
       await _composition.DisposeAsync();
    }
 
@@ -214,7 +214,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
 
          protected override async Task DisposeAsyncInternal()
          {
-            await _secondApplication.StopTheEngineAndDisposeAsync();
+            await _secondApplication.StopEngineAndDisposeAsync();
             await base.DisposeAsyncInternal();
          }
 

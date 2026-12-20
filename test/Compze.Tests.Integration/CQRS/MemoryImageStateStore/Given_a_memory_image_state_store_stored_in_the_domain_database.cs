@@ -58,7 +58,7 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
    /// the application's next start does.</summary>
    protected async Task<IDependencyInjectionContainer> RestartMemoryImageAsync()
    {
-      if(_memoryImage != null) await _memoryImage.StopTheEngineAndDisposeAsync();
+      if(_memoryImage != null) await _memoryImage.StopEngineAndDisposeAsync();
       return _memoryImage = _composition.CloneAndBuild();
    }
 
@@ -100,7 +100,7 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(_memoryImage != null) await _memoryImage.StopTheEngineAndDisposeAsync();
+      if(_memoryImage != null) await _memoryImage.StopEngineAndDisposeAsync();
       await _composition.DisposeAsync();
    }
 

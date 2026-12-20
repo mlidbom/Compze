@@ -81,7 +81,7 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_the_domain_datab
    ///<summary>Disposes the first memory image, as its process does as it ends, which releases the tables.</summary>
    protected async Task DisposeFirstImageAsync()
    {
-      await FirstImage.StopTheEngineAndDisposeAsync();
+      await FirstImage.StopEngineAndDisposeAsync();
       _isFirstImageDisposed = true;
    }
 
@@ -101,8 +101,8 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_the_domain_datab
 
    protected override async Task DisposeAsyncInternal()
    {
-      await SecondImage.StopTheEngineAndDisposeAsync();
-      if(!_isFirstImageDisposed) await FirstImage.StopTheEngineAndDisposeAsync();
+      await SecondImage.StopEngineAndDisposeAsync();
+      if(!_isFirstImageDisposed) await FirstImage.StopEngineAndDisposeAsync();
       await _composition.DisposeAsync();
    }
 
@@ -181,8 +181,8 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_the_domain_datab
            .Must().Throw<TransactionAbortedException>().Which.ToString().Must().Contain("lost its lock");
          Invoking(() => FirstImage.RootResolver.Resolve<IMemoryImageStateStore>().WriteAllToStorage())
            .Must().Throw<Exception>().Which.ToString().Must().Contain("lost its lock");
-         await SecondImage.StopTheEngineAndDisposeAsync();
-         await _composition.CloneAndBuild().UseThenStopTheEngineAndDisposeAsync(fresh =>
+         await SecondImage.StopEngineAndDisposeAsync();
+         await _composition.CloneAndBuild().UseThenStopEngineAndDisposeAsync(fresh =>
          {
             GetReader(fresh).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
             GetReader(fresh).TryGet<StoredVocab>(otherId, out _).Must().BeFalse();
