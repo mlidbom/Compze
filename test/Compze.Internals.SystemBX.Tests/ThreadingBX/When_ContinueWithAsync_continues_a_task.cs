@@ -9,14 +9,14 @@ namespace Compze.Internals.SystemBX.Tests.ThreadingBX;
 /// calling thread.</summary>
 public class When_ContinueWithAsync_continues_a_task
 {
-   static readonly InvalidOperationException TheFailure = new();
+   static readonly InvalidOperationException Failure = new();
 
    [XF] public async Task the_continuation_is_given_the_finished_task()
    {
-      var finished = Task.FromException(TheFailure);
-      var idOfTheTaskGiven = 0;
-      await finished.ContinueWithAsync(it => idOfTheTaskGiven = it.Id);
-      idOfTheTaskGiven.Must().Be(finished.Id);
+      var finished = Task.FromException(Failure);
+      var receivedTaskId = 0;
+      await finished.ContinueWithAsync(it => receivedTaskId = it.Id);
+      receivedTaskId.Must().Be(finished.Id);
    }
 
    [XF] public async Task the_continuation_runs_once_the_task_has_finished()
@@ -30,32 +30,32 @@ public class When_ContinueWithAsync_continues_a_task
 
    [XF] public async Task the_continuation_runs_on_a_thread_pool_thread()
    {
-      var onAThreadPoolThread = false;
-      await Task.CompletedTask.ContinueWithAsync(_ => onAThreadPoolThread = Thread.CurrentThread.IsThreadPoolThread);
-      onAThreadPoolThread.Must().BeTrue();
+      var isThreadPoolThread = false;
+      await Task.CompletedTask.ContinueWithAsync(_ => isThreadPoolThread = Thread.CurrentThread.IsThreadPoolThread);
+      isThreadPoolThread.Must().BeTrue();
    }
 
    [XF] public async Task the_task_it_returns_fails_with_the_exception_the_continuation_throws() =>
-      (await InvokingAsync(() => Task.CompletedTask.ContinueWithAsync(_ => throw TheFailure)).Must().ThrowAsync<InvalidOperationException>()).Which.Must().Be(TheFailure);
+      (await InvokingAsync(() => Task.CompletedTask.ContinueWithAsync(_ => throw Failure)).Must().ThrowAsync<InvalidOperationException>()).Which.Must().Be(Failure);
 
    ///<summary>The wait in which the BCL's <see cref="Task.ContinueWith(Action{Task}, TaskScheduler)"/> runs the continuation on the waiting<br/>
    /// thread, about 3 times in 4. Repeated, so that a continuation run inline even now and then fails it.</summary>
    [XF] public async Task when_a_thread_pool_thread_continues_a_finished_task_and_at_once_waits_for_it_synchronously_the_continuation_never_runs_on_the_waiting_thread()
    {
-      var runsOnTheWaitingThread = 0;
+      var waitingThreadRunCount = 0;
       for(var repetition = 0; repetition < 50; repetition++)
       {
-         if(await Task.RunOnThreadPoolAsync(ContinuationRanOnTheWaitingThread)) runsOnTheWaitingThread++;
+         if(await Task.RunOnThreadPoolAsync(IsContinuationOnWaitingThread)) waitingThreadRunCount++;
       }
-      runsOnTheWaitingThread.Must().Be(0);
+      waitingThreadRunCount.Must().Be(0);
    }
 
-   static bool ContinuationRanOnTheWaitingThread()
+   static bool IsContinuationOnWaitingThread()
    {
-      var continuedOn = 0;
+      var continuationThreadId = 0;
 #pragma warning disable VSTHRD002 // Waiting synchronously, as a thread-pool thread, is the case this specifies.
-      Task.CompletedTask.ContinueWithAsync(_ => continuedOn = Environment.CurrentManagedThreadId).Wait();
+      Task.CompletedTask.ContinueWithAsync(_ => continuationThreadId = Environment.CurrentManagedThreadId).Wait();
 #pragma warning restore VSTHRD002
-      return continuedOn == Environment.CurrentManagedThreadId;
+      return continuationThreadId == Environment.CurrentManagedThreadId;
    }
 }

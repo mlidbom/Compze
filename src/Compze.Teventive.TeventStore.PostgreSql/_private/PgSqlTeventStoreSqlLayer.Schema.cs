@@ -41,5 +41,5 @@ partial class PgSqlTeventStoreSqlLayer
        """
    ];
 
-   public void SetupSchemaIfDatabaseUnInitialized() => _schemaManager.EnsureSchemaInitialized();
+   public void EnsureSchemaInitialized() => _schemaManager.EnsureSchemaInitialized();
 }

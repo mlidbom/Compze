@@ -10,7 +10,7 @@ namespace Compze.Teventive.Analyzers._private;
 /// </summary>
 /// <remarks>
 /// Found in the assembly that declares the root, where the tevent classes are declared, by going through its classes once for each<br/>
-/// root, the first time a warning asks for it: a class that lists the root among what it implements, and is one of the tevent classes<br/>
+/// root, on first use by a diagnostic: a class that lists the root among what it implements, and is one of the tevent classes<br/>
 /// of the taggregate whose whole hierarchy of tevents it belongs to.
 /// </remarks>
 sealed class RootTeventClasses
@@ -22,24 +22,24 @@ sealed class RootTeventClasses
 
    /// <summary>
    /// The class that implements <paramref name="root"/>, one of the tevent classes of the taggregate whose whole hierarchy of tevents<br/>
-   /// <paramref name="rootOfTheWholeHierarchy"/> roots, other than <paramref name="classWarnedOf"/>: null when the root's assembly<br/>
+   /// <paramref name="hierarchyRoot"/> roots, other than <paramref name="diagnosedClass"/>: null when the root's assembly<br/>
    /// declares none.
    /// </summary>
-   internal INamedTypeSymbol? ClassOf(INamedTypeSymbol root, INamedTypeSymbol rootOfTheWholeHierarchy, INamedTypeSymbol classWarnedOf) =>
-      _classesDeclaringRoot.GetOrAdd(root.OriginalDefinition, FindTheClassesDeclaring)
-                           .FirstOrDefault(it => !SymbolEqualityComparer.Default.Equals(it, classWarnedOf.OriginalDefinition)
-                                              && _tevents.IsOneOfTheTeventClassesOf(it, rootOfTheWholeHierarchy));
+   internal INamedTypeSymbol? FindRootClass(INamedTypeSymbol root, INamedTypeSymbol hierarchyRoot, INamedTypeSymbol diagnosedClass) =>
+      _classesDeclaringRoot.GetOrAdd(root.OriginalDefinition, FindDeclaringClasses)
+                           .FirstOrDefault(it => !SymbolEqualityComparer.Default.Equals(it, diagnosedClass.OriginalDefinition)
+                                              && _tevents.IsTeventClassInHierarchy(it, hierarchyRoot));
 
-   IReadOnlyList<INamedTypeSymbol> FindTheClassesDeclaring(INamedTypeSymbol root) =>
-      ClassesIn(root.ContainingAssembly.GlobalNamespace)
+   IReadOnlyList<INamedTypeSymbol> FindDeclaringClasses(INamedTypeSymbol root) =>
+      GetClasses(root.ContainingAssembly.GlobalNamespace)
         .Where(it => it.Interfaces.Any(@interface => SymbolEqualityComparer.Default.Equals(@interface.OriginalDefinition, root)))
         .ToList();
 
-   static IEnumerable<INamedTypeSymbol> ClassesIn(INamespaceSymbol @namespace) =>
-      @namespace.GetNamespaceMembers().SelectMany(ClassesIn)
-                .Concat(@namespace.GetTypeMembers().SelectMany(ItAndTheTypesNestedInIt))
+   static IEnumerable<INamedTypeSymbol> GetClasses(INamespaceSymbol @namespace) =>
+      @namespace.GetNamespaceMembers().SelectMany(GetClasses)
+                .Concat(@namespace.GetTypeMembers().SelectMany(GetTypeAndNestedTypes))
                 .Where(it => it.TypeKind == TypeKind.Class);
 
-   static IEnumerable<INamedTypeSymbol> ItAndTheTypesNestedInIt(INamedTypeSymbol type) =>
-      new[] { type }.Concat(type.GetTypeMembers().SelectMany(ItAndTheTypesNestedInIt));
+   static IEnumerable<INamedTypeSymbol> GetTypeAndNestedTypes(INamedTypeSymbol type) =>
+      new[] { type }.Concat(type.GetTypeMembers().SelectMany(GetTypeAndNestedTypes));
 }

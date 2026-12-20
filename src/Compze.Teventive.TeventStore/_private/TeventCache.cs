@@ -13,8 +13,8 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace Compze.Teventive.TeventStore._private;
 
-///<summary>The taggregate histories the tevent store has read and written, kept in memory, so that a read of a taggregate reads from the<br/>
-/// database only the tevents stored after the history the cache holds. Each history is kept with the highest inserted version it has seen.</summary>
+///<summary>The taggregate histories the tevent store has read and written, cached in memory, so that a read of a taggregate reads from the<br/>
+/// database only the tevents stored after the history the cache holds. The cache stores each history with the highest inserted version it has seen.</summary>
 ///<remarks>A transaction stores in a cache of its own, whose histories replace the shared cache's when the transaction commits. What a<br/>
 /// transaction gets is its own history of a taggregate: the one it stored, or else the one the shared cache held when the transaction first<br/>
 /// got it. So what it saves of a taggregate follows the history it read, whatever other transactions commit meanwhile.<br/>
@@ -68,7 +68,7 @@ class TeventCache : IDisposable, ITeventCache
          () => CurrentOverlay[taggregateId] = entry);
 
       ///<summary>The ambient transaction's history of the taggregate <paramref name="taggregateId"/>: the one it last stored, or else the one<br/>
-      /// the shared cache holds now, which the transaction keeps as its own from now on. <see cref="Entry.Empty"/> when neither holds one.</summary>
+      /// the shared cache holds now, which the transaction retains until it completes. <see cref="Entry.Empty"/> when neither holds one.</summary>
       internal Entry Get(EntityId taggregateId) => _monitor.Locked(() =>
       {
          var overlay = CurrentOverlay;
@@ -134,7 +134,7 @@ class TeventCache : IDisposable, ITeventCache
 
    ///<summary>Whether the ambient transaction has a history of its own of the taggregate <paramref name="id"/>: one it got or stored.<br/>
    /// False outside a transaction.</summary>
-   internal bool TheTransactionHasAHistoryOf(EntityId id) => Transaction.Current != null && _transactionalOverlay.Holds(id);
+   internal bool HasTransactionHistory(EntityId id) => Transaction.Current != null && _transactionalOverlay.Holds(id);
 
    public void Store(EntityId id, Entry entry)
    {

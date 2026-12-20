@@ -15,7 +15,7 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponents;
 /// <see cref="ISharedTentityTevent.EntityId"/> it carries - during live publishing and history replay alike.</summary>
 public class Given_a_project_taggregate_with_a_checklist_of_shared_tentities
 {
-   readonly ProjectTaggregate _project = new(ContainerTaggregateDependencies.WithTheSystemClock);
+   readonly ProjectTaggregate _project = new(ContainerTaggregateDependencies.SystemClockDependencies);
    readonly TeventsPublishedBy _published;
 
    public Given_a_project_taggregate_with_a_checklist_of_shared_tentities()

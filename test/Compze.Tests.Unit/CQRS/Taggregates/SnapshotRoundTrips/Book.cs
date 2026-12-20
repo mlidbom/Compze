@@ -51,7 +51,7 @@ class Book : Taggregate<Book, IBookTevent, BookTevent, IBookTevent<IBookTevent>,
 
    public static Book Create(BookServices services, string title, string author)
    {
-      var book = new Book(ContainerTaggregateDependencies.WithTheSystemClock, services);
+      var book = new Book(ContainerTaggregateDependencies.SystemClockDependencies, services);
       book.Publish(new BookTevent.Created(EntityId.New(), title, author));
       return book;
    }
@@ -61,7 +61,7 @@ class Book : Taggregate<Book, IBookTevent, BookTevent, IBookTevent<IBookTevent>,
    public BookSnapshot TakeSnapshot() =>
       new(Id,
           Title,
-          Handling(SnapshotHandling.LeavingOutTheAuthorWhenTakingIt) ? null : Author,
+          Handling(SnapshotHandling.OmitAuthorFromSnapshot) ? null : Author,
           [..Chapters.All],
           [..Tags.All],
           new Dictionary<string, int>(_starsByReader));
@@ -73,13 +73,13 @@ class Book : Taggregate<Book, IBookTevent, BookTevent, IBookTevent<IBookTevent>,
       Author = snapshot.Author;
 
       foreach(var (reader, stars) in snapshot.StarsByReader)
-         _starsByReader[reader] = Handling(SnapshotHandling.AddingAStarToEachRatingWhenRestoring) ? stars + 1 : stars;
+         _starsByReader[reader] = Handling(SnapshotHandling.IncrementRatingsOnRestore) ? stars + 1 : stars;
 
-      if(Handling(SnapshotHandling.ReversingTheChaptersWhenRestoring)) Chapters.RestoreFrom(snapshot.Chapters.Reverse());
-      else if(!Handling(SnapshotHandling.LeavingOutTheChaptersWhenRestoring)) Chapters.RestoreFrom(snapshot.Chapters);
+      if(Handling(SnapshotHandling.ReverseChaptersOnRestore)) Chapters.RestoreFrom(snapshot.Chapters.Reverse());
+      else if(!Handling(SnapshotHandling.OmitChaptersOnRestore)) Chapters.RestoreFrom(snapshot.Chapters);
 
-      if(Handling(SnapshotHandling.AddingTheTagsInReverseWhenRestoring)) Tags.RestoreFrom(snapshot.Tags.Reverse());
-      else if(!Handling(SnapshotHandling.LeavingOutTheTagsWhenRestoring)) Tags.RestoreFrom(snapshot.Tags);
+      if(Handling(SnapshotHandling.RestoreTagsInReverseOrder)) Tags.RestoreFrom(snapshot.Tags.Reverse());
+      else if(!Handling(SnapshotHandling.OmitTagsOnRestore)) Tags.RestoreFrom(snapshot.Tags);
    }
 
    bool Handling(SnapshotHandling handling) => _services.SnapshotHandling == handling;

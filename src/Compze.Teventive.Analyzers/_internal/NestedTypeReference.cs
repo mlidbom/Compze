@@ -18,28 +18,28 @@ sealed class NestedTypeReference
       Type = type;
    }
 
-   internal static NestedTypeReference? MissingNesting(SimpleNameSyntax name, INamedTypeSymbol type, INamedTypeSymbol outermost,
+   internal static NestedTypeReference? FindMissingNesting(SimpleNameSyntax name, INamedTypeSymbol type, INamedTypeSymbol outermost,
                                                        SemanticModel model, CancellationToken cancellation)
    {
       while(true)
       {
-         var reference = AsWritten(name);
+         var reference = GetReferenceSyntax(name);
          if(name.Identifier.ValueText != type.Name || name.Arity != type.Arity)
             return new NestedTypeReference(reference.Span, type);
          if(SymbolEqualityComparer.Default.Equals(type, outermost)) return null;
 
          var containingType = type.ContainingType!;
-         if(Qualifier(reference) is not {} qualifier)
+         if(FindQualifier(reference) is not {} qualifier)
             return new NestedTypeReference(new TextSpan(name.SpanStart, 0), containingType);
          if(!SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(qualifier, cancellation).Symbol, containingType))
             return new NestedTypeReference(qualifier.Span, containingType);
-         name = LastName(qualifier)!;
+         name = FindLastName(qualifier)!;
          type = containingType;
       }
    }
 
    /// <summary>The full reference ending at <paramref name="name"/>, in a type, an expression such as nameof, or a documentation link.</summary>
-   internal static SyntaxNode AsWritten(SimpleNameSyntax name) => name.Parent switch
+   internal static SyntaxNode GetReferenceSyntax(SimpleNameSyntax name) => name.Parent switch
    {
       QualifiedNameSyntax qualified when qualified.Right == name => qualified,
       MemberAccessExpressionSyntax member when member.Name == name => member,
@@ -48,7 +48,7 @@ sealed class NestedTypeReference
       _ => name
    };
 
-   internal static SimpleNameSyntax? LastName(SyntaxNode reference) => reference switch
+   internal static SimpleNameSyntax? FindLastName(SyntaxNode reference) => reference switch
    {
       QualifiedNameSyntax qualified => qualified.Right,
       MemberAccessExpressionSyntax member => member.Name,
@@ -58,7 +58,7 @@ sealed class NestedTypeReference
       _ => null
    };
 
-   static SyntaxNode? Qualifier(SyntaxNode reference) => reference switch
+   static SyntaxNode? FindQualifier(SyntaxNode reference) => reference switch
    {
       QualifiedNameSyntax qualified => qualified.Left,
       MemberAccessExpressionSyntax member => member.Expression,
@@ -69,7 +69,7 @@ sealed class NestedTypeReference
 
    /// <summary>When one reference qualifies another nested tevent, the warning belongs to the whole reference.</summary>
    internal static bool QualifiesAnotherNestedTevent(SyntaxNode reference, SemanticModel model, INamedTypeSymbol tevent, CancellationToken cancellation) =>
-      reference.Parent is {} parent && Qualifier(parent) == reference
+      reference.Parent is {} parent && FindQualifier(parent) == reference
       && model.GetSymbolInfo(parent, cancellation).Symbol is INamedTypeSymbol { TypeKind: TypeKind.Interface, ContainingType: not null } nested
       && nested.AllInterfaces.Contains(tevent, SymbolEqualityComparer.Default);
 }

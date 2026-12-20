@@ -41,7 +41,7 @@ public sealed class SharedTentityCollection<TTentity, TTentityTevent, TTentityCr
    /// <see cref="AddByPublishing"/>.</summary>
    public TTentity AddWhileRestoring(EntityId id)
    {
-      State.Assert(ItsTaggregateIsBeingRestored,
+      State.Assert(IsRestoringTaggregate,
                    $"A {typeof(TTentity).Name} is added without its created tevent only while its owner's taggregate is being restored from a snapshot, by its RestoreFrom. Add it by publishing its created tevent, with {nameof(AddByPublishing)}.");
       var tentity = CreateTentity();
       tentity.RestoreId(id);
@@ -49,7 +49,7 @@ public sealed class SharedTentityCollection<TTentity, TTentityTevent, TTentityCr
       return tentity;
    }
 
-   IEnumerable IEntityCollectionState.EntitiesWithTheirIdsInCreationOrder => _entities.InCreationOrderWithTheirIds;
+   IEnumerable IEntityCollectionState.EntriesInCreationOrder => _entities.EntriesInCreationOrder;
 
    private protected override void ApplyAdopted(IPublisherTevent<TTentityTevent> adopted)
    {

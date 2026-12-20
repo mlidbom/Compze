@@ -10,7 +10,7 @@ public abstract class TeventiveComponent<TParent,
                                         TComponent,
                                         TComponentTevent,
                                         TComponentTeventImplementation>
-    : TeventApplyingPart<TComponent, TComponentTevent>, ITeventiveInternals<TComponentTevent, TComponentTeventImplementation>, ITeventiveInATaggregate
+    : TeventApplyingPart<TComponent, TComponentTevent>, ITeventiveInternals<TComponentTevent, TComponentTeventImplementation>, ITaggregateRestoreState
     where TParent : ITeventiveInternals<TParentTevent, TParentTeventImplementation>
     where TParentTevent : class, ITaggregateTevent
     where TParentTeventImplementation : TaggregateTevent, TParentTevent
@@ -18,7 +18,7 @@ public abstract class TeventiveComponent<TParent,
     where TComponentTeventImplementation : TParentTeventImplementation, TComponentTevent
     where TComponent : TeventiveComponent<TParent, TParentTevent, TParentTeventImplementation, TComponent, TComponentTevent, TComponentTeventImplementation>
 {
-    static TeventiveComponent() => TaggregateTypeValidator<TComponent, TComponentTeventImplementation, TComponentTevent>.AssertStaticStructureIsValid();
+    static TeventiveComponent() => TaggregateTypeValidator<TComponent, TComponentTeventImplementation, TComponentTevent>.AssertValidStaticStructure();
 
     readonly TParent _parent;
 
@@ -27,7 +27,7 @@ public abstract class TeventiveComponent<TParent,
     TeventRouting ITeventiveInternals<TComponentTevent, TComponentTeventImplementation>.TeventAppliersInternal => TeventAppliers;
 #pragma warning restore CA1033 //These method should NOT clutter the public interface of this class they are unsafe.
 
-    bool ITeventiveInATaggregate.ItsTaggregateIsBeingRestored => ((ITeventiveInATaggregate)_parent).ItsTaggregateIsBeingRestored;
+    bool ITaggregateRestoreState.IsRestoringTaggregate => ((ITaggregateRestoreState)_parent).IsRestoringTaggregate;
 
     ///<summary>A component, or an entity, of <paramref name="parent"/>, whose routing is asserted to route this component's tevents to a part.</summary>
 #pragma warning disable CS0618 // This is just the type of infrastructure code the member is for

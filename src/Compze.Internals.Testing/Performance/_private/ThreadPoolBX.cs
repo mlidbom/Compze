@@ -4,15 +4,15 @@ namespace Compze.Internals.Testing.Performance._private;
 
 static class ThreadPoolBX
 {
-   public static void TryToEnsureSufficientIdleThreadsToRunTasksConcurrently(int concurrentTaskCount)
+   public static void WarmUpThreadPool(int concurrentTaskCount)
    {
-      using var waitForAllThreadsToStart = new CountdownEvent(concurrentTaskCount);
+      using var threadStartCountdown = new CountdownEvent(concurrentTaskCount);
 #pragma warning disable VSTHRD002 // Holding thread-pool threads until the pool has added enough of them is what this does.
       Task.WaitAll(Enumerable.Range(1, concurrentTaskCount).Select(_ => Task.RunOnThreadPoolAsync(() =>
       {
          // ReSharper disable AccessToDisposedClosure
-         waitForAllThreadsToStart.Signal(1);
-         waitForAllThreadsToStart.Wait();
+         threadStartCountdown.Signal(1);
+         threadStartCountdown.Wait();
       })).ToArray());
 #pragma warning restore VSTHRD002
    }

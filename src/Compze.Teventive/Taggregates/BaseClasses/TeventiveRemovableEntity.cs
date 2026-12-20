@@ -23,7 +23,7 @@ public abstract class TeventiveRemovableEntity<TParent,
     where TEntity : TeventiveRemovableEntity<TParent, TParentTevent, TParentTeventImplementation, TEntity, TEntityTevent, TEntityTeventImplementation, TEntityCreatedTevent, TEntityRemovedTevent, TEntityTeventIdGetterSetter>
     where TEntityTeventIdGetterSetter : ITeventEntityIdGetterSetter<TEntityTeventImplementation, TEntityTevent>
 {
-    static TeventiveRemovableEntity() => TaggregateTypeValidator<TEntity, TEntityTeventImplementation, TEntityTevent>.AssertStaticStructureIsValid();
+    static TeventiveRemovableEntity() => TaggregateTypeValidator<TEntity, TEntityTeventImplementation, TEntityTevent>.AssertValidStaticStructure();
 
     protected TeventiveRemovableEntity(TParent taggregate) : base(taggregate) {}
 
@@ -45,6 +45,6 @@ public abstract class TeventiveRemovableEntity<TParent,
     {
         public CollectionManager(TParent parent): base(parent) {}
 
-        protected override bool Removes(TEntityTevent tevent) => tevent is TEntityRemovedTevent;
+        protected override bool IsRemovalTevent(TEntityTevent tevent) => tevent is TEntityRemovedTevent;
     }
 }

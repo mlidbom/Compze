@@ -6,7 +6,7 @@ using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.TeventStore._private;
 
-///<summary>The <see cref="ITeventStoreReader"/> of a container: the histories the tevent store keeps.</summary>
+///<summary>The <see cref="ITeventStoreReader"/> of a container: the histories the tevent store persists.</summary>
 sealed class TeventStoreReader : ITeventStoreReader
 {
    readonly TaggregateTeventStore _store;
@@ -19,7 +19,7 @@ sealed class TeventStoreReader : ITeventStoreReader
    {
       Argument.Assert(version > 0);
       var history = GetHistory(taggregateId);
-      var taggregate = _store.ReadOnlyVersionFrom<TTaggregate>(taggregateId, [..history.Where(it => it.Tevent.TaggregateVersion <= version)]).Taggregate;
+      var taggregate = _store.RestoreReadOnlyVersion<TTaggregate>(taggregateId, [..history.Where(it => it.Tevent.TaggregateVersion <= version)]).Taggregate;
       Argument.Assert(version <= history.Count, $"Taggregate {taggregateId} has no version {version}: its latest is {history.Count}.");
       return taggregate;
    }

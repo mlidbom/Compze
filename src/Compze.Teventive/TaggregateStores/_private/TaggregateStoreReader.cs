@@ -4,7 +4,7 @@ using Compze.Teventive.TaggregateStores._internal;
 
 namespace Compze.Teventive.TaggregateStores._private;
 
-///<summary>The <see cref="ITaggregateStoreReader"/> and <see cref="ITaggregateStoreBulkReader"/> of a container: asks the store that keeps<br/>
+///<summary>The <see cref="ITaggregateStoreReader"/> and <see cref="ITaggregateStoreBulkReader"/> of a container: queries the store that persists<br/>
 /// each class.</summary>
 sealed class TaggregateStoreReader : ITaggregateStoreBulkReader
 {
@@ -15,14 +15,14 @@ sealed class TaggregateStoreReader : ITaggregateStoreBulkReader
    public TTaggregate Get<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate => Lookup<TTaggregate>(id).Taggregate;
 
    public bool TryGet<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate =>
-      Lookup<TTaggregate>(id).WasFound(out taggregate);
+      Lookup<TTaggregate>(id).TryGetTaggregate(out taggregate);
 
    public ITaggregateReference<TTaggregate> GetReference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
-      _routing.StoreKeeping(typeof(TTaggregate)).GetReference<TTaggregate>(id);
+      _routing.GetStore(typeof(TTaggregate)).GetReference<TTaggregate>(id);
 
    public IReadOnlyCollection<ITaggregateReference<TTaggregate>> GetAllReferences<TTaggregate>() where TTaggregate : class, ITaggregate =>
-      _routing.StoreKeeping(typeof(TTaggregate)).GetAllReferences<TTaggregate>();
+      _routing.GetStore(typeof(TTaggregate)).GetAllReferences<TTaggregate>();
 
    TaggregateLookup<TTaggregate> Lookup<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
-      _routing.StoreKeeping(typeof(TTaggregate)).Lookup<TTaggregate>(id);
+      _routing.GetStore(typeof(TTaggregate)).Lookup<TTaggregate>(id);
 }

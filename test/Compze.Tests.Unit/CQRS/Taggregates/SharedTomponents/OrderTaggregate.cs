@@ -44,7 +44,7 @@ class BillingAddressTevent<T>(T tevent) : OrderTevent, IOrderTevent.BillingAddre
 }
 
 ///<summary>The owner side of the shared tomponent fixture: an order with TWO members of the same shared tomponent type.<br/>
-/// Only the slots' adopting wrapper tevent types tell the two apart - the inner tevent types are identical.</summary>
+/// Only the slots' adopting wrapper tevent types distinguish the two - the inner tevent types are identical.</summary>
 class OrderTaggregate : Taggregate<OrderTaggregate, IOrderTevent, OrderTevent, IOrderTevent<IOrderTevent>, OrderTevent<OrderTevent>>
 {
    static class Slots
@@ -74,7 +74,7 @@ class OrderTaggregate : Taggregate<OrderTaggregate, IOrderTevent, OrderTevent, I
 
    public static OrderTaggregate Create()
    {
-      var order = new OrderTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
+      var order = new OrderTaggregate(ContainerTaggregateDependencies.SystemClockDependencies);
       order.PublishCreated();
       return order;
    }
@@ -84,7 +84,7 @@ class OrderTaggregate : Taggregate<OrderTaggregate, IOrderTevent, OrderTevent, I
 
    public static OrderTaggregate LoadFromHistory(IEnumerable<ITaggregateTevent<ITaggregateTevent>> history)
    {
-      var order = new OrderTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
+      var order = new OrderTaggregate(ContainerTaggregateDependencies.SystemClockDependencies);
       ((ITaggregate)order).LoadFromHistory(history);
       return order;
    }

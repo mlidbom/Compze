@@ -7,7 +7,7 @@ using Compze.Teventive.Taggregates.BaseClasses.Shared;
 
 namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponents;
 
-///<summary>The reusable-library side of the shared tentity fixture: a checklist item any taggregate can keep a checklist of.<br/>
+///<summary>The reusable-library side of the shared tentity fixture: a checklist item usable in any taggregate's checklist.<br/>
 /// Every tevent states the <see cref="ISharedTentityTevent.EntityId"/> of the item it belongs to as ordinary domain data.</summary>
 interface IChecklistItemTevent : ISharedTentityTevent
 {

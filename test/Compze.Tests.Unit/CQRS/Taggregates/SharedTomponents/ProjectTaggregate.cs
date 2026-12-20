@@ -17,7 +17,7 @@ interface IProjectTevent : ITaggregateTevent
 
    ///<summary>The adopting wrapper tevent of the project's checklist slot: an <see cref="IProjectTevent"/> that adopts an<br/>
    /// <see cref="IChecklistItemTevent"/> into the project's tevent hierarchy. The whole checklist - every <see cref="ChecklistItem"/> in it -<br/>
-   /// publishes through this one wrapper type; individual items are told apart by the <see cref="ISharedTentityTevent.EntityId"/> their tevents carry.</summary>
+   /// publishes through this one wrapper type; individual items are distinguished by the <see cref="ISharedTentityTevent.EntityId"/> their tevents carry.</summary>
    interface Checklist<out T> : IProjectTevent, IPublisherTevent<T> where T : IChecklistItemTevent;
 }
 
@@ -58,34 +58,34 @@ class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectT
 
    ///<summary>Whether <see cref="RestoreFrom"/> leaves out the checklist, as a mistaken restore would: for the specifications of the check that a<br/>
    /// snapshot loses nothing.</summary>
-   readonly bool _restoreLeavesOutTheChecklist;
+   readonly bool _omitChecklistOnRestore;
 
-   internal ProjectTaggregate(TaggregateDependencies dependencies) : this(dependencies, restoreLeavesOutTheChecklist: false) {}
+   internal ProjectTaggregate(TaggregateDependencies dependencies) : this(dependencies, omitChecklistOnRestore: false) {}
 
-   ProjectTaggregate(TaggregateDependencies dependencies, bool restoreLeavesOutTheChecklist) : base(dependencies)
+   ProjectTaggregate(TaggregateDependencies dependencies, bool omitChecklistOnRestore) : base(dependencies)
    {
-      _restoreLeavesOutTheChecklist = restoreLeavesOutTheChecklist;
+      _omitChecklistOnRestore = omitChecklistOnRestore;
       Checklist = new SharedTentityCollection<ChecklistItem, IChecklistItemTevent, IChecklistItemTevent.Added>(Slots.Checklist.BindTo(this));
    }
 
    ///<summary>A new, empty instance, to restore from a snapshot.</summary>
    internal static ProjectTaggregate Empty(TaggregateDependencies dependencies) => new(dependencies);
 
-   internal static ProjectTaggregate CreateWhoseRestoreLeavesOutItsChecklist()
+   internal static ProjectTaggregate CreateWithIncompleteChecklistRestore()
    {
-      var project = new ProjectTaggregate(ContainerTaggregateDependencies.WithTheSystemClock, restoreLeavesOutTheChecklist: true);
+      var project = new ProjectTaggregate(ContainerTaggregateDependencies.SystemClockDependencies, omitChecklistOnRestore: true);
       project.PublishCreated();
       return project;
    }
 
-   internal static ProjectTaggregate EmptyWhoseRestoreLeavesOutItsChecklist(TaggregateDependencies dependencies) => new(dependencies, restoreLeavesOutTheChecklist: true);
+   internal static ProjectTaggregate CreateEmptyWithIncompleteChecklistRestore(TaggregateDependencies dependencies) => new(dependencies, omitChecklistOnRestore: true);
 
    public ProjectSnapshot TakeSnapshot() => new(Id, [..Checklist.Select(it => it.TakeSnapshot())]);
 
    public void RestoreFrom(ProjectSnapshot snapshot)
    {
       RestoreIdentity(snapshot.Id);
-      if(_restoreLeavesOutTheChecklist) return;
+      if(_omitChecklistOnRestore) return;
       foreach(var item in snapshot.Checklist) Checklist.AddWhileRestoring(item.Id).RestoreFrom(item);
    }
 
@@ -94,7 +94,7 @@ class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectT
    ///<summary>A new project, in no store.</summary>
    public static ProjectTaggregate Create()
    {
-      var project = new ProjectTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
+      var project = new ProjectTaggregate(ContainerTaggregateDependencies.SystemClockDependencies);
       project.PublishCreated();
       return project;
    }
@@ -104,7 +104,7 @@ class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectT
 
    public static ProjectTaggregate LoadFromHistory(IEnumerable<ITaggregateTevent<ITaggregateTevent>> history)
    {
-      var project = new ProjectTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
+      var project = new ProjectTaggregate(ContainerTaggregateDependencies.SystemClockDependencies);
       ((ITaggregate)project).LoadFromHistory(history);
       return project;
    }

@@ -6,7 +6,7 @@ using Compze.Teventive.TaggregateStores._internal;
 namespace Compze.Teventive.TaggregateStores._private;
 
 ///<summary>The <see cref="ITaggregateStoreUpdater"/> of a unit of work's scope: changes the taggregates of each class through the<br/>
-/// session of the store that keeps it, in the <see cref="TaggregateUnitOfWork"/> of the ambient transaction.</summary>
+/// session of the store that persists it, in the <see cref="TaggregateUnitOfWork"/> of the ambient transaction.</summary>
 sealed class TaggregateStoreUpdater : ITaggregateStoreUpdater
 {
    readonly TaggregateStoreRouting _routing;
@@ -31,35 +31,35 @@ sealed class TaggregateStoreUpdater : ITaggregateStoreUpdater
       LookupForUpdate<TTaggregate>(id, cancellationToken).Taggregate;
 
    public bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate, CancellationToken cancellationToken = default) where TTaggregate : class, ITaggregate =>
-      LookupForUpdate<TTaggregate>(id, cancellationToken).WasFound(out taggregate);
+      LookupForUpdate<TTaggregate>(id, cancellationToken).TryGetTaggregate(out taggregate);
 
    public Task<TTaggregate> GetForUpdateAsync<TTaggregate>(EntityId id, CancellationToken cancellationToken = default) where TTaggregate : class, ITaggregate
    {
-      return TaggregateFoundAsync(LookupForUpdateAsync<TTaggregate>(id, cancellationToken));
+      return GetTaggregateAsync(LookupForUpdateAsync<TTaggregate>(id, cancellationToken));
 
-      static async Task<TTaggregate> TaggregateFoundAsync(Task<TaggregateLookup<TTaggregate>> lookup) => (await lookup.caf()).Taggregate;
+      static async Task<TTaggregate> GetTaggregateAsync(Task<TaggregateLookup<TTaggregate>> lookup) => (await lookup.caf()).Taggregate;
    }
 
    public Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id, CancellationToken cancellationToken = default) where TTaggregate : class, ITaggregate
    {
-      return TaggregateFoundOrNullAsync(LookupForUpdateAsync<TTaggregate>(id, cancellationToken));
+      return FindTaggregateAsync(LookupForUpdateAsync<TTaggregate>(id, cancellationToken));
 
-      static async Task<TTaggregate?> TaggregateFoundOrNullAsync(Task<TaggregateLookup<TTaggregate>> lookup) => (await lookup.caf()).TaggregateOrNull;
+      static async Task<TTaggregate?> FindTaggregateAsync(Task<TaggregateLookup<TTaggregate>> lookup) => (await lookup.caf()).TaggregateOrNull;
    }
 
    ///<remarks>A get for update that <paramref name="cancellationToken"/> cancels rolls the unit of work back: see<br/>
-   /// <see cref="TaggregateUnitOfWork.RollBackAfter"/>.</remarks>
+   /// <see cref="TaggregateUnitOfWork.RollBackOnCancellation"/>.</remarks>
    TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate
    {
-      var unitOfWork = _unitsOfWork.AmbientBeginningIt();
+      var unitOfWork = _unitsOfWork.GetOrCreateAmbientUnitOfWork();
       using var call = unitOfWork.Calls.BeginSynchronous();
       try
       {
-         return unitOfWork.SessionOf(_routing.StoreKeeping(typeof(TTaggregate))).LookupForUpdate<TTaggregate>(id, cancellationToken);
+         return unitOfWork.GetOrCreateSession(_routing.GetStore(typeof(TTaggregate))).LookupForUpdate<TTaggregate>(id, cancellationToken);
       }
       catch(OperationCanceledException cancelled) when(cancellationToken.IsCancellationRequested)
       {
-         unitOfWork.RollBackAfter(cancelled);
+         unitOfWork.RollBackOnCancellation(cancelled);
          throw;
       }
    }
@@ -68,21 +68,21 @@ sealed class TaggregateStoreUpdater : ITaggregateStoreUpdater
    /// transaction or one that overlaps another, throws at once, not from the task.</remarks>
    Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate
    {
-      var unitOfWork = _unitsOfWork.AmbientBeginningIt();
+      var unitOfWork = _unitsOfWork.GetOrCreateAmbientUnitOfWork();
       return LookupDuringCallAsync(unitOfWork.Calls.BeginAsynchronous());
 
       async Task<TaggregateLookup<TTaggregate>> LookupDuringCallAsync(IDisposable call)
       {
          using(call)
          {
-            var session = unitOfWork.Calls.InSynchronousCallback(() => unitOfWork.SessionOf(_routing.StoreKeeping(typeof(TTaggregate))));
+            var session = unitOfWork.Calls.InSynchronousCallback(() => unitOfWork.GetOrCreateSession(_routing.GetStore(typeof(TTaggregate))));
             try
             {
                return await session.LookupForUpdateAsync<TTaggregate>(id, cancellationToken).caf();
             }
             catch(OperationCanceledException cancelled) when(cancellationToken.IsCancellationRequested)
             {
-               unitOfWork.RollBackAfter(cancelled);
+               unitOfWork.RollBackOnCancellation(cancelled);
                throw;
             }
          }
@@ -91,8 +91,8 @@ sealed class TaggregateStoreUpdater : ITaggregateStoreUpdater
 
    public TTaggregate Create<TTaggregate>() where TTaggregate : class, ITaggregate
    {
-      var unitOfWork = _unitsOfWork.AmbientBeginningIt();
+      var unitOfWork = _unitsOfWork.GetOrCreateAmbientUnitOfWork();
       using var call = unitOfWork.Calls.BeginSynchronous();
-      return unitOfWork.SessionOf(_routing.StoreKeeping(typeof(TTaggregate))).Create<TTaggregate>();
+      return unitOfWork.GetOrCreateSession(_routing.GetStore(typeof(TTaggregate))).Create<TTaggregate>();
    }
 }

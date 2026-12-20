@@ -73,17 +73,17 @@ partial class MySqlTeventStoreSqlLayer
 
    }
 
-   public TeventNeighborhood LoadTeventNeighborHood(TessageId teventId)
+   public TeventNeighborhood LoadTeventNeighborhood(TessageId teventId)
    {
-      //var lockHintToMinimizeRiskOfDeadlocksByTakingUpdateLockOnInitialRead = "With(UPDLOCK, READCOMMITTED, ROWLOCK)";
-      const string lockHintToMinimizeRiskOfDeadlocksByTakingUpdateLockOnInitialRead = "";
+      //var initialReadUpdateLockHint = "With(UPDLOCK, READCOMMITTED, ROWLOCK)";
+      const string initialReadUpdateLockHint = "";
 
       const string selectStatement = $"""
 
                              SELECT  CAST({Tevent.ReadOrder} AS char(39)),        
                                      (select cast({Tevent.ReadOrder} as char(39)) from {Tevent.TableName} e1 where e1.{Tevent.ReadOrder} < {Tevent.TableName}.{Tevent.ReadOrder} order by {Tevent.ReadOrder} desc limit 1) PreviousReadOrder,
                                      (select cast({Tevent.ReadOrder} as char(39)) from {Tevent.TableName} e1 where e1.{Tevent.ReadOrder} > {Tevent.TableName}.{Tevent.ReadOrder} order by {Tevent.ReadOrder} limit 1) NextReadOrder
-                             FROM    {Tevent.TableName} {lockHintToMinimizeRiskOfDeadlocksByTakingUpdateLockOnInitialRead} 
+                             FROM    {Tevent.TableName} {initialReadUpdateLockHint} 
                              where {Tevent.TeventId} = @{Tevent.TeventId}
                              """;
 

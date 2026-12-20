@@ -28,7 +28,7 @@ public abstract class Tentity<TParent,
    where TTentity : Tentity<TParent, TParentTevent, TParentTeventImplementation, TTentity, TTentityTeventImplementation, TTentityTevent, TTentityCreatedTevent, TTentityTeventIdGetterSetter>
    where TTentityTeventIdGetterSetter : ITeventEntityIdGetterSetter<TTentityTeventImplementation, TTentityTevent>
 {
-   static Tentity() => TaggregateTypeValidator<TTentity, TTentityTeventImplementation, TTentityTevent>.AssertStaticStructureIsValid();
+   static Tentity() => TaggregateTypeValidator<TTentity, TTentityTeventImplementation, TTentityTevent>.AssertValidStaticStructure();
 
    static readonly TTentityTeventIdGetterSetter IdGetterSetter = Constructor.For<TTentityTeventIdGetterSetter>.DefaultConstructor.Instance();
 
@@ -82,12 +82,12 @@ public abstract class Tentity<TParent,
       {
          _parent = parent;
 #pragma warning disable CS0618 // This is just the type of infrastructure code the member is for
-         parent.TeventAppliersInternal.AssertRoutesToAPart<TTentityTevent>(parent, this);
+         parent.TeventAppliersInternal.AssertPartRoute<TTentityTevent>(parent, this);
 #pragma warning restore CS0618
       }
 
-      protected override EntityId IdOf(TTentityTevent tevent) => IdGetter.GetEntityId(tevent)._assert().NotNull();
-      protected override bool Creates(TTentityTevent tevent) => tevent is TTentityCreatedTevent;
+      protected override EntityId GetEntityId(TTentityTevent tevent) => IdGetter.GetEntityId(tevent)._assert().NotNull();
+      protected override bool IsCreationTevent(TTentityTevent tevent) => tevent is TTentityCreatedTevent;
 
       ///<summary>A new entity of the parent. It applies its created tevent itself, which gives it its id.</summary>
       protected override TTentity CreateEntity() => Constructor.For<TTentity>.WithArguments<TParent>.Instance(_parent);
@@ -96,7 +96,7 @@ public abstract class Tentity<TParent,
 
       public TTentity AddWhileRestoring(EntityId id)
       {
-         State.Assert(((ITeventiveInATaggregate)_parent).ItsTaggregateIsBeingRestored,
+         State.Assert(((ITaggregateRestoreState)_parent).IsRestoringTaggregate,
                       $"A {typeof(TTentity).Name} is added without its created tevent only while its taggregate is being restored from a snapshot, by its RestoreFrom. Add it by publishing its created tevent, with {nameof(AddByPublishing)}.");
          var entity = CreateEntity();
          entity._id = id;

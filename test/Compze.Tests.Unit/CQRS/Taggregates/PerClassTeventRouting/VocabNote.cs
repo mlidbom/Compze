@@ -135,7 +135,7 @@ class Note : Taggregate<Note, INoteTevent, NoteTevent, INoteTevent<INoteTevent>,
    protected static readonly TeventRouting<Note, INoteTevent> NoteAppliers = DeclareAppliers(it => it
      .For<INoteTevent.Created>(static (_, _) => {})
      .For<INoteTevent.Renamed>(static (note, tevent) => note.Name = tevent.Name)
-     .For<INoteTevent.Renamed>(static (note, _) => note.NameAsTheLaterRenamedApplierFoundIt = note.Name)
+     .For<INoteTevent.Renamed>(static (note, _) => note.NameObservedBySecondRenamedApplier = note.Name)
      .IgnoreUnhandled<INoteTevent.Archived>());
 
    ///<summary>None: the note declares its tevent handlers for its subclasses to extend, since a taggregate's tevent handlers start at the root, as its appliers do.</summary>
@@ -149,7 +149,7 @@ class Note : Taggregate<Note, INoteTevent, NoteTevent, INoteTevent<INoteTevent>,
    public string Name { get; private set; } = "";
 
    ///<summary>The name as the second applier of a renaming found it: the new name, if the first, declared before it, ran first.</summary>
-   public string NameAsTheLaterRenamedApplierFoundIt { get; private set; } = "";
+   public string NameObservedBySecondRenamedApplier { get; private set; } = "";
 
    public void Rename(string name) => Publish(new NoteTevent.Renamed(name));
 
@@ -168,14 +168,14 @@ class VocabNote : Note
    }
 
    static readonly TeventRouting<VocabNote, INoteTevent> VocabNoteAppliers = NoteAppliers.Extend<VocabNote>(it => it
-     .For<INoteTevent.Renamed>(static (vocab, _) => vocab.QuestionAsTheVocabsRenamedApplierFoundIt = vocab.Question)
+     .For<INoteTevent.Renamed>(static (vocab, _) => vocab.QuestionObservedByVocabRenamedApplier = vocab.Question)
      .Component(static vocab => vocab.Forms)
      .Entities(static vocab => vocab._senses)
      .Entities(static vocab => vocab._examples)
      .SharedTomponent(Slots.Audio));
 
    static readonly TeventRouting<VocabNote, INoteTevent> VocabNoteHandlers = NoteHandlers.Extend<VocabNote>(it => it
-     .For<IVocabTevent.Forms.Updated>(static (vocab, _) => vocab.Forms.PublishTheCount()));
+     .For<IVocabTevent.Forms.Updated>(static (vocab, _) => vocab.Forms.PublishCount()));
 
    protected override TeventRouting TeventAppliers => VocabNoteAppliers;
    protected override TeventRouting TeventHandlers => VocabNoteHandlers;
@@ -204,18 +204,18 @@ class VocabNote : Note
    public string Question => $"{Name}?";
 
    ///<summary>The question as the vocab's own applier of a renaming found it: the new name's, if the note's appliers ran first.</summary>
-   public string QuestionAsTheVocabsRenamedApplierFoundIt { get; private set; } = "";
+   public string QuestionObservedByVocabRenamedApplier { get; private set; } = "";
 
    public static VocabNote Create()
    {
-      var vocab = new VocabNote(ContainerTaggregateDependencies.WithTheSystemClock);
+      var vocab = new VocabNote(ContainerTaggregateDependencies.SystemClockDependencies);
       vocab.PublishCreated();
       return vocab;
    }
 
    public static VocabNote LoadFromHistory(IEnumerable<ITaggregateTevent<ITaggregateTevent>> history)
    {
-      var vocab = new VocabNote(ContainerTaggregateDependencies.WithTheSystemClock);
+      var vocab = new VocabNote(ContainerTaggregateDependencies.SystemClockDependencies);
       ((ITaggregate)vocab).LoadFromHistory(history);
       return vocab;
    }
@@ -244,8 +244,8 @@ class FormsComponent : TeventiveComponent<VocabNote, INoteTevent, NoteTevent, Fo
    public int Count { get; private set; }
 
    public void Update(string allForms) => Publish(new VocabTevent.Forms.Updated(allForms));
-   public void PublishTheCount() => Publish(new VocabTevent.Forms.Counted(All.Count));
-   public void PublishATeventNoApplierHandles() => Publish(new VocabTevent.Forms.RoutedNowhere());
+   public void PublishCount() => Publish(new VocabTevent.Forms.Counted(All.Count));
+   public void PublishUnhandledTevent() => Publish(new VocabTevent.Forms.RoutedNowhere());
 }
 
 ///<summary>An entity of a vocab, in a collection the vocab's routing routes to, with a routing of its own.</summary>
@@ -269,7 +269,7 @@ class VocabExample : TeventiveRemovableEntity<VocabNote, INoteTevent, NoteTevent
 {
    static readonly TeventRouting<VocabExample, IVocabTevent.Example> ExampleAppliers = DeclareAppliers(it => it
      .For<IVocabTevent.Example.Edited>(static (example, tevent) => example.Text = tevent.Text)
-     .For<IVocabTevent.Example.Removed>(static (example, _) => example.WasInTheVocabsExamplesWhenItAppliedItsRemoval = example._vocab.Examples.Contains(example.Id)));
+     .For<IVocabTevent.Example.Removed>(static (example, _) => example.WasPresentDuringRemoval = example._vocab.Examples.Contains(example.Id)));
 
    protected override TeventRouting TeventAppliers => ExampleAppliers;
 
@@ -278,7 +278,7 @@ class VocabExample : TeventiveRemovableEntity<VocabNote, INoteTevent, NoteTevent
    public VocabExample(VocabNote vocab) : base(vocab) => _vocab = vocab;
 
    public string Text { get; private set; } = "";
-   public bool WasInTheVocabsExamplesWhenItAppliedItsRemoval { get; private set; }
+   public bool WasPresentDuringRemoval { get; private set; }
 
    public void Edit(string text) => Publish(new VocabTevent.Example.Edited(text));
    public void Remove() => Publish(new VocabTevent.Example.Removed());

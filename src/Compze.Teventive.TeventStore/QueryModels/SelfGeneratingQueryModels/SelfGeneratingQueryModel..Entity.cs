@@ -57,13 +57,13 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
       internal class CollectionManager : RoutedEntityCollection<TEntity, TEntityTevent>, ICollectionManager
       {
 #pragma warning disable CS0618 // This is just the type of infrastructure code the member is for
-         internal CollectionManager(IParent parent) => parent.TeventAppliersInternal.AssertRoutesToAPart<TEntityTevent>(parent, this);
+         internal CollectionManager(IParent parent) => parent.TeventAppliersInternal.AssertPartRoute<TEntityTevent>(parent, this);
 #pragma warning restore CS0618
 
          public IReadOnlyEntityCollection<TEntity> Entities => ManagedEntities;
 
-         protected override EntityId IdOf(TEntityTevent tevent) => IdGetter.GetEntityId(tevent)._assert().NotNull();
-         protected override bool Creates(TEntityTevent tevent) => tevent is TEntityCreatedTevent;
+         protected override EntityId GetEntityId(TEntityTevent tevent) => IdGetter.GetEntityId(tevent)._assert().NotNull();
+         protected override bool IsCreationTevent(TEntityTevent tevent) => tevent is TEntityCreatedTevent;
          protected override TEntity CreateEntity() => Constructor.For<TEntity>.DefaultConstructor.Instance();
       }
    }
