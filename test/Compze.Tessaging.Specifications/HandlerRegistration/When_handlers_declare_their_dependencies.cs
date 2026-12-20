@@ -27,9 +27,9 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
          {
             endpoint.RegisterTypermediaHandlers(handle =>
             {
-               handle.Tueries.ForTuery(HandleWithResult<TheAnswerTuery>());
-               handle.Tommands.ForTommand(HandleWithResult<RememberNumberTommand>())
-                  .ForTommand(Handle<RememberNumberWithoutAnsweringTommand>());
+               handle.Tueries.ForTuery(HandleWithResult<NumberTuery>());
+               handle.Tommands.ForTommand(HandleWithResult<RecordNumberTommand>())
+                  .ForTommand(Handle<RecordNumberVoidTommand>());
             });
             endpoint.RegisterTessageBusHandlers(handle =>
             {
@@ -41,8 +41,8 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
          },
          Tueries = handle => handle.ForTuery(HandleWithResultAsync<AddTuery>()),
          TypermediaTommands = handle => handle
-            .ForTommand(HandleWithResultAsync<TommandTheNavigatingEndpointServes>())
-            .ForTommand(HandleAsync<ThrowingTommandTheNavigatingEndpointServes>()),
+            .ForTommand(HandleWithResultAsync<LoopbackTommand>())
+            .ForTommand(HandleAsync<ThrowingLoopbackTommand>()),
          BestEffortTevents = handle => handle.ForTevent(HandleAsync<ICancellationTevent.WhoseHandlerWaitsForIt>()),
          ExactlyOnceTevents = handle => handle.ForTevent(HandleAsync<IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace>()),
          ExactlyOnceTommands = handle => handle.ForTommand(HandleAsync<TommandNoEndpointHandles>()),
@@ -68,8 +68,8 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
             endpoint.RegisterTypermediaHandlers(handle =>
             {
                handle.Tueries.ForTuery(HandleWithResultAsync<AddTuery>());
-               handle.Tommands.ForTommand(HandleWithResultAsync<TommandTheNavigatingEndpointServes>())
-                  .ForTommand(HandleAsync<ThrowingTommandTheNavigatingEndpointServes>());
+               handle.Tommands.ForTommand(HandleWithResultAsync<LoopbackTommand>())
+                  .ForTommand(HandleAsync<ThrowingLoopbackTommand>());
             });
             endpoint.RegisterTessageBusHandlers(handle =>
             {
@@ -79,10 +79,10 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
             });
             endpoint.RegisterDeferredTessageBusHandlers(handle => handle.ForTommand(HandleAsync<DeferredStep>()));
          },
-         Tueries = handle => handle.ForTuery(HandleWithResult<TheAnswerTuery>()),
+         Tueries = handle => handle.ForTuery(HandleWithResult<NumberTuery>()),
          TypermediaTommands = handle => handle
-            .ForTommand(HandleWithResult<RememberNumberTommand>())
-            .ForTommand(Handle<RememberNumberWithoutAnsweringTommand>()),
+            .ForTommand(HandleWithResult<RecordNumberTommand>())
+            .ForTommand(Handle<RecordNumberVoidTommand>()),
          BestEffortTevents = handle => handle.ForTevent(Handle<ICancellationTevent.WhoseHandlerWaitsForIt>()),
          ExactlyOnceTevents = handle => handle.ForTevent(HandleAsync<IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace>()),
          ExactlyOnceTommands = handle => handle.ForTommand(HandleAsync<TommandNoEndpointHandles>()),
@@ -107,9 +107,9 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
          {
             endpoint.RegisterTypermediaHandlers(handle =>
             {
-               handle.Tueries.ForTuery(HandleWithResult<TheAnswerTuery>());
-               handle.Tommands.ForTommand(HandleWithResult<RememberNumberTommand>())
-                  .ForTommand(Handle<RememberNumberWithoutAnsweringTommand>());
+               handle.Tueries.ForTuery(HandleWithResult<NumberTuery>());
+               handle.Tommands.ForTommand(HandleWithResult<RecordNumberTommand>())
+                  .ForTommand(Handle<RecordNumberVoidTommand>());
             });
             endpoint.RegisterTessageBusHandlers(handle =>
             {
@@ -121,8 +121,8 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
          },
          Tueries = handle => handle.ForTuery(HandleWithResultAsync<AddTuery>()),
          TypermediaTommands = handle => handle
-            .ForTommand(HandleWithResultAsync<TommandTheNavigatingEndpointServes>())
-            .ForTommand(HandleAsync<ThrowingTommandTheNavigatingEndpointServes>()),
+            .ForTommand(HandleWithResultAsync<LoopbackTommand>())
+            .ForTommand(HandleAsync<ThrowingLoopbackTommand>()),
          BestEffortTevents = handle => handle.ForTevent(HandleAsync<ICancellationTevent.WhoseHandlerWaitsForIt>()),
          ExactlyOnceTevents = handle => handle.ForTevent(HandleAsync<IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace>()),
          ExactlyOnceTommands = handle => handle.ForTommand(HandleAsync<TommandNoEndpointHandles>()),
@@ -148,8 +148,8 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
             endpoint.RegisterTypermediaHandlers(handle =>
             {
                handle.Tueries.ForTuery(HandleWithResultAsync<AddTuery>());
-               handle.Tommands.ForTommand(HandleWithResultAsync<TommandTheNavigatingEndpointServes>())
-                  .ForTommand(HandleAsync<ThrowingTommandTheNavigatingEndpointServes>());
+               handle.Tommands.ForTommand(HandleWithResultAsync<LoopbackTommand>())
+                  .ForTommand(HandleAsync<ThrowingLoopbackTommand>());
             });
             endpoint.RegisterTessageBusHandlers(handle =>
             {
@@ -159,10 +159,10 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
             });
             endpoint.RegisterDeferredTessageBusHandlers(handle => handle.ForTommand(HandleAsync<DeferredStep>()));
          },
-         Tueries = handle => handle.ForTuery(HandleWithResult<TheAnswerTuery>()),
+         Tueries = handle => handle.ForTuery(HandleWithResult<NumberTuery>()),
          TypermediaTommands = handle => handle
-            .ForTommand(HandleWithResult<RememberNumberTommand>())
-            .ForTommand(Handle<RememberNumberWithoutAnsweringTommand>()),
+            .ForTommand(HandleWithResult<RecordNumberTommand>())
+            .ForTommand(Handle<RecordNumberVoidTommand>()),
          BestEffortTevents = handle => handle.ForTevent(Handle<ICancellationTevent.WhoseHandlerWaitsForIt>()),
          ExactlyOnceTevents = handle => handle.ForTevent(HandleAsync<IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace>()),
          ExactlyOnceTommands = handle => handle.ForTommand(HandleAsync<TommandNoEndpointHandles>()),
@@ -201,12 +201,12 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
          await host.StartAsync();
 
          var navigator = endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
-         (await navigator.GetAsync(new TheAnswerTuery())).Value.Must().Be(dependencyCount + 1);
+         (await navigator.GetAsync(new NumberTuery())).Value.Must().Be(dependencyCount + 1);
          (await navigator.GetAsync(new AddTuery())).Value.Must().Be(dependencyCount + 1);
-         (await navigator.PostAsync(RememberNumberTommand.Create(1))).Value.Must().Be(dependencyCount + 1);
-         (await navigator.PostAsync(TommandTheNavigatingEndpointServes.Create(1))).Value.Must().Be(dependencyCount + 1);
-         await navigator.PostAsync(RememberNumberWithoutAnsweringTommand.Create(1));
-         await navigator.PostAsync(new ThrowingTommandTheNavigatingEndpointServes());
+         (await navigator.PostAsync(RecordNumberTommand.Create(1))).Value.Must().Be(dependencyCount + 1);
+         (await navigator.PostAsync(LoopbackTommand.Create(1))).Value.Must().Be(dependencyCount + 1);
+         await navigator.PostAsync(RecordNumberVoidTommand.Create(1));
+         await navigator.PostAsync(new ThrowingLoopbackTommand());
 
          var publisher = endpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>();
          await publisher.PublishAsync(new TeventWhoseHandlerWaitsForItsCancellation());
@@ -220,12 +220,12 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
       }
 
       _invocations.Count.Must().Be(14);
-      Expect<TheAnswerTuery>(false);
+      Expect<NumberTuery>(false);
       Expect<AddTuery>(true);
-      Expect<RememberNumberTommand>(false);
-      Expect<TommandTheNavigatingEndpointServes>(true);
-      Expect<RememberNumberWithoutAnsweringTommand>(false);
-      Expect<ThrowingTommandTheNavigatingEndpointServes>(true);
+      Expect<RecordNumberTommand>(false);
+      Expect<LoopbackTommand>(true);
+      Expect<RecordNumberVoidTommand>(false);
+      Expect<ThrowingLoopbackTommand>(true);
       Expect<TeventWhoseHandlerWaitsForItsCancellation>(false);
       Expect<TeventWhoseHandlerWaitsForItsCancellation>(true);
       Expect<TeventWhoseHandlersAllGiveUpTheirPlace>(true);

@@ -13,13 +13,13 @@ namespace Compze.Tessaging.Specifications.Typermedia;
 
 public partial class When_a_remote_endpoint_serves_concurrent_calls
 {
-   [PCT] public async Task a_legacy_client_receives_a_protocol_refusal_before_any_request_can_be_dispatched()
+   [PCT] public async Task a_legacy_client_receives_a_protocol_rejection_before_any_request_can_be_dispatched()
    {
-      using var patience = new CancellationTokenSource(Patience);
-      await using(var oldClient = await TestClientConnection.OpenAsync(_endpoint.Address!, patience.Token))
+      using var timeout = new CancellationTokenSource(CallTimeout);
+      await using(var oldClient = await TestClientConnection.OpenAsync(_endpoint.Address!, timeout.Token))
       {
-         await oldClient.Stream.WriteAsync(new byte[] { 6 }, patience.Token);
-         try { (await oldClient.Stream.ReadAsync(new byte[1], patience.Token)).Must().Be(0); }
+         await oldClient.Stream.WriteAsync(new byte[] { 6 }, timeout.Token);
+         try { (await oldClient.Stream.ReadAsync(new byte[1], timeout.Token)).Must().Be(0); }
          catch(IOException) {} //The server closed on the legacy first byte.
       }
       _server.Posts.Must().Be(0);
@@ -39,8 +39,8 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
    {
       var instance = Guid.NewGuid();
       var typeId = _endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(GreetingTuery)).CanonicalString;
-      using var patience = new CancellationTokenSource(Patience);
-      var token = patience.Token;
+      using var timeout = new CancellationTokenSource(CallTimeout);
+      var token = timeout.Token;
       var names = Enumerable.Range(1, 64).Select(id => $"old-{id}").ToArray();
       try
       {
@@ -75,8 +75,8 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
    {
       await using var peer = TestServerPeer.CreateForCurrentTransport();
       var address = peer.Address;
-      using var patience = new CancellationTokenSource(Patience);
-      var token = patience.Token;
+      using var timeout = new CancellationTokenSource(CallTimeout);
+      var token = timeout.Token;
 
       var written = _client.ConnectAsync(address);
       await peer.AcceptExchangesAsync(window: 1, token);
@@ -97,8 +97,8 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
    {
       await using var peer = TestServerPeer.CreateForCurrentTransport();
       var address = peer.Address;
-      using var patience = new CancellationTokenSource(Patience);
-      var token = patience.Token;
+      using var timeout = new CancellationTokenSource(CallTimeout);
+      var token = timeout.Token;
 
       var first = _client.ConnectAsync(address);
       await peer.AcceptConnectionAndReadIntroductionAsync(token);

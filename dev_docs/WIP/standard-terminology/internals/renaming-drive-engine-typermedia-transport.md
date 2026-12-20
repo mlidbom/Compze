@@ -130,3 +130,37 @@ The public design rules, mapping identifiers and serialized properties are uncha
 
 The **client handshake** consists of the preface and introduction. A **timeout token** bounds the specification's
 wait. The **handler deadline offsets** use the send and response times.
+
+## Typermedia specifications
+
+A **loopback** request runs on the navigating endpoint. A **tuery result** can be copied across that boundary.
+**External actions** occur outside the database. Their transaction records are tested separately. The mapped
+tessages retain all GUIDs and serialized members. Endpoint identity strings remain unchanged.
+
+| Before | After |
+|---|---|
+| `Typermedia.TueryAnswer` | `Typermedia.TueryResult` |
+| `Typermedia.TueryBothEndpointsHandle` | `Typermedia.SharedTuery` |
+| `Typermedia.TueryOnlyTheSecondEndpointHandles` | `Typermedia.SecondEndpointOnlyTuery` |
+| `Typermedia.TueryServedByTheLateEndpoint` | `Typermedia.LateEndpointTuery` |
+| `Typermedia.TueryNothingServes` | `Typermedia.UnhandledTuery` |
+| `Typermedia.TueryTheNavigatingEndpointServes` | `Typermedia.LoopbackTuery` |
+| `Typermedia.TommandTheNavigatingEndpointServes` | `Typermedia.LoopbackTommand` |
+| `Typermedia.ThrowingTommandTheNavigatingEndpointServes` | `Typermedia.ThrowingLoopbackTommand` |
+| `Typermedia.TheAnswerTuery` | `Typermedia.NumberTuery` |
+| `Typermedia.RememberNumberWithoutAnsweringTommand` | `Typermedia.RecordNumberVoidTommand` |
+| `Typermedia.RememberNumberTommand` | `Typermedia.RecordNumberTommand` |
+| `Typermedia.OutsideActionAnswer` | `Typermedia.ExternalActionResult` |
+| `Typermedia.ActOutsideTheDatabase` | `Typermedia.ExternalActionTommand` |
+| `Typermedia.ActOutsideTheDatabaseWithoutAnswering` | `Typermedia.ExternalActionVoidTommand` |
+| `Typermedia.FailOutsideTheDatabase` | `Typermedia.FailingExternalActionTommand` |
+| `Typermedia.ActOutsideTheDatabaseUntilCancelled` | `Typermedia.CancellableExternalActionTommand` |
+| `Typermedia.RecordThenActOutsideTheDatabase` | `Typermedia.RecordedExternalActionTommand` |
+| `Typermedia.RecordThatAnOutsideActionBegins` | `Typermedia.RecordExternalActionStartTommand` |
+| `Typermedia.TommandDeclaringBothKinds` | `Typermedia.DualKindTypermediaTommand` |
+| `NavigationSpecification_specification.AnsweringEndpointDeclaration` | `NavigationSpecification_specification.ServingEndpointDeclaration` |
+| `Given_an_endpoint_navigating_typermedia_it_serves_itself_through_handlers_registered_in_their_asynchronous_forms.after_each_synchronous_call_is_refused` | `Given_an_endpoint_navigating_typermedia_it_serves_itself_through_handlers_registered_in_their_asynchronous_forms.after_each_synchronous_call_is_rejected` |
+| `Given_a_pure_client_connecting_to_an_address_where_nothing_listens.EndpointThatStopsDeclaration` | `Given_a_pure_client_connecting_to_an_address_where_nothing_listens.StoppedEndpointDeclaration` |
+| `Typermedia.When_a_pure_client_connects_to_an_address_where_nothing_answers_the_connect` | `Typermedia.When_a_pure_client_connects_to_an_address_where_nothing_responds_to_the_connection_attempt` |
+| `Given_an_endpoint_serving_non_transactional_typermedia_tommands.when_a_remote_caller_posts_one_whose_handler_answers` | `Given_an_endpoint_serving_non_transactional_typermedia_tommands.when_a_remote_caller_posts_one_whose_handler_returns_a_result` |
+| `Given_an_endpoint_serving_non_transactional_typermedia_tommands.when_a_remote_caller_posts_one_whose_handler_answers_nothing` | `Given_an_endpoint_serving_non_transactional_typermedia_tommands.when_a_remote_caller_posts_one_whose_handler_returns_no_result` |

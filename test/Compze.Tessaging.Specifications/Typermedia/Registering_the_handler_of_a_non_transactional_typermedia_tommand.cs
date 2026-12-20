@@ -15,7 +15,7 @@ namespace Compze.Tessaging.Specifications.Typermedia;
 
 ///<summary>The handler of an <see cref="INonTransactionalTypermediaTommand"/> runs outside any unit of work, so only<br/>
 /// <see cref="ITypermediaHandlerRegistrar.NonTransactionalTommands"/> registers it, and it registers nothing that must be handled<br/>
-/// transactionally. Each refusal fails the endpoint's registration, naming why.</summary>
+/// transactionally. Each rejection fails the endpoint's registration, naming why.</summary>
 public class Registering_the_handler_of_a_non_transactional_typermedia_tommand : UniversalTestBase
 {
    [PCT] public async Task with_the_handlers_that_run_in_a_unit_of_work_fails_naming_NonTransactionalTommands()
@@ -40,7 +40,7 @@ public class Registering_the_handler_of_a_non_transactional_typermedia_tommand :
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
-        .ForTommand((ActOutsideTheDatabaseWithoutAnswering _) => {});
+        .ForTommand((ExternalActionVoidTommand _) => {});
    }
 
    sealed class EndpointRegisteringATommandDeclaringBothKinds : BestEffortEndpointDeclaration<EndpointRegisteringATommandDeclaringBothKinds>, IEndpointIdentity
@@ -51,6 +51,6 @@ public class Registering_the_handler_of_a_non_transactional_typermedia_tommand :
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterNonTransactionalTypermediaTommandHandlers(INonTransactionalTypermediaTommandHandlerRegistrar handle) => handle
-        .ForTommand((TommandDeclaringBothKinds _) => {});
+        .ForTommand((DualKindTypermediaTommand _) => {});
    }
 }

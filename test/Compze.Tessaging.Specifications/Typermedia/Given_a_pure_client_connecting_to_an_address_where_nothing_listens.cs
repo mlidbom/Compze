@@ -15,28 +15,28 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>What a pure client (<see cref="TypermediaClient"/>) is told when nothing listens at the address it connects to:<br/>
+///<summary>What a pure client (<see cref="TypermediaClient"/>) receives when nothing listens at the address it connects to:<br/>
 /// a <see cref="TessageNotExecutedException"/>, whatever the transport. Nothing was sent, so nothing can have executed.</summary>
 public class Given_a_pure_client_connecting_to_an_address_where_nothing_listens : UniversalTestBase
 {
    readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
    readonly BestEffortEndpoint _endpoint;
-   EndpointAddress _addressWhereNothingListens = null!;
+   EndpointAddress _unusedAddress = null!;
 
-   public Given_a_pure_client_connecting_to_an_address_where_nothing_listens() => _endpoint = _host.RegisterEndpoint(new EndpointThatStopsDeclaration());
+   public Given_a_pure_client_connecting_to_an_address_where_nothing_listens() => _endpoint = _host.RegisterEndpoint(new StoppedEndpointDeclaration());
 
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      var addressTheEndpointListenedAt = _endpoint.Address!;
+      var previousListenAddress = _endpoint.Address!;
       await _endpoint.StopAsync();
-      _addressWhereNothingListens = WithAPortNoServerIsEverGiven(addressTheEndpointListenedAt);
+      _unusedAddress = UseNonEphemeralPort(previousListenAddress);
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
    [PCT] public async Task connecting_throws_TessageNotExecutedException() =>
-      await InvokingAsync(() => CurrentTestsTypermediaClient.ConnectToAsync(_addressWhereNothingListens, registrar => registrar.RequireTessagingSpecificationTypeMappings()))
+      await InvokingAsync(() => CurrentTestsTypermediaClient.ConnectToAsync(_unusedAddress, registrar => registrar.RequireTessagingSpecificationTypeMappings()))
            .Must().ThrowAsync<TessageNotExecutedException>();
 
    ///<summary>The address with its port, if the transport's addresses have one, replaced by a port outside the range the<br/>
@@ -44,12 +44,12 @@ public class Given_a_pure_client_connecting_to_an_address_where_nothing_listens 
    ///<remarks>The port the endpoint listened at is free once it has stopped, and the operating system may give it to<br/>
    /// another test's server at any moment. A connect to it would then reach that server. A named pipe's address is never<br/>
    /// anyone else's.</remarks>
-   static EndpointAddress WithAPortNoServerIsEverGiven(EndpointAddress address) =>
+   static EndpointAddress UseNonEphemeralPort(EndpointAddress address) =>
       address.Uri.Port == -1
          ? address
          : new EndpointAddress(new UriBuilder(address.Uri) { Port = 1 }.Uri);
 
-   class EndpointThatStopsDeclaration : BestEffortEndpointDeclaration<EndpointThatStopsDeclaration>, IEndpointIdentity
+   class StoppedEndpointDeclaration : BestEffortEndpointDeclaration<StoppedEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "EndpointThatStops";
       public static EndpointId Id => new(Guid.Parse("b7b1e9a2-6f0c-4d57-9a43-2c8e5d1f7a60"));
