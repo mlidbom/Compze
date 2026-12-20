@@ -34,7 +34,7 @@ partial class BestEffortTeventQueues : IDisposable
    internal BestEffortTeventQueues(IReadOnlyList<EndpointId> requiredPeers, IReadOnlyList<EndpointId> peersWithOfflineQueueingDisabled, ITypeMap typeMap, ITessagesInFlightTracker tessagesInFlightTracker)
    {
       State.Assert(!requiredPeers.Intersect(peersWithOfflineQueueingDisabled).Any(),
-                   $"Required peers need offline queueing until discovery. Offline queueing is disabled for these required peers: {string.Join(", ", requiredPeers.Intersect(peersWithOfflineQueueingDisabled))}.");
+                   $"Peers {string.Join(", ", requiredPeers.Intersect(peersWithOfflineQueueingDisabled))} were passed to both EndpointBuilder.RequirePeers and EndpointBuilder.DoNotQueueTeventsFor. The endpoint must queue tevents for required peers until it discovers them.");
       _typeMap = typeMap;
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _peersWithOfflineQueueingDisabled = [..peersWithOfflineQueueingDisabled];
