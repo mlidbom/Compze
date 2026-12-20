@@ -218,6 +218,6 @@ tevent interfaces. The list price example registers a handler for a price change
 | `Taggregates.NoCollision3` | `Taggregates.TeventNaming` |
 | `NoCollision3.Unhelpful` | `TeventNaming.TeventSubscriptionExamples` |
 
-The **file-backed** and **table-backed** memory image state stores use the same registration
+Memory image state stores with storage **in files** or **in tables** use the same registration
 and email update examples. The **consistent read** pairs the user's email with all matching
 user ids. The table operation deletes rows of the retired class.

@@ -149,7 +149,7 @@ static class TaggregateStoresExample
       return container;
    }
 
-   internal static IDependencyInjectionContainer ComposeFileBackedMemoryImageStateStore(DirectoryInfo folder)
+   internal static IDependencyInjectionContainer ComposeMemoryImageStateStoreInFiles(DirectoryInfo folder)
    {
       #region composing-the-memory-image-state-store
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
@@ -166,7 +166,7 @@ static class TaggregateStoresExample
       return container;
    }
 
-   internal static IDependencyInjectionContainer ComposeTableBackedMemoryImageStateStore(string connectionString)
+   internal static IDependencyInjectionContainer ComposeMemoryImageStateStoreInTables(string connectionString)
    {
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
       #region stored-in-tables
