@@ -49,7 +49,7 @@ public class The_network_endpoint_registry : UniversalTestBase
 
    NetworkEndpointRegistry OpenTheRegistry(EndPoint? serverAddress = null)
    {
-      var registry = NetworkEndpointRegistry.OpenOnServerAt(RegistryName, serverAddress ?? _registryServerProcess.RegistryServerAddressOnceWritten());
+      var registry = NetworkEndpointRegistry.Open(RegistryName, serverAddress ?? _registryServerProcess.RegistryServerAddressOnceWritten());
       _registries.Add(registry);
       return registry;
    }

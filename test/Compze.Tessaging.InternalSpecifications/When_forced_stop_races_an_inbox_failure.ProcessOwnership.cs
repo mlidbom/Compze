@@ -61,7 +61,7 @@ public partial class When_forced_stop_races_an_inbox_failure
       {
          endpoint.ServiceLocator.Resolve<FatalFailures>().Report(fatal);
          await cancelled.Task.WaitAsync(TestTimeout);
-         var early = await host.AwaitFatalStopOfAsync(endpoint, TestTimeout);
+         var early = await host.AwaitFatalStopAsync(endpoint, TestTimeout);
          early.Message.Must().Contain(Receiver.Name).Contain("Work is still running").Contain("process lock is still held");
          timeout = (await InvokingAsync(() => endpoint.StopAsync().WaitAsync(TestTimeout)).Must().ThrowAsync<TimeoutException>()).Which;
          early.Flatten().InnerExceptions.Must().SequenceEqual([fatal, timeout]);

@@ -14,19 +14,19 @@ namespace Compze.Tests.Integration.Tessaging;
 public class ReadinessTypes_specification
 {
    [XF] public void an_explicit_set_containing_a_tevent_type_fails_loud_naming_the_type_and_the_allowed_kinds() =>
-      Invoking(() => ReadinessTypes.These(typeof(MyBestEffortTevent)))
+      Invoking(() => ReadinessTypes.From(typeof(MyBestEffortTevent)))
          .Must().Throw<Exception>()
          .Which.Message.Must().Contain(nameof(MyBestEffortTevent))
          .Contain("not a remotable single-handler tessage type");
 
    [XF] public void an_explicit_empty_set_fails_loud() =>
-      Invoking(() => ReadinessTypes.These([]))
+      Invoking(() => ReadinessTypes.From([]))
          .Must().Throw<Exception>()
          .Which.Message.Must().Contain("Awaiting readiness for nothing");
 
    [XF] public void a_reflected_assembly_set_contains_the_assemblys_single_handler_types_and_nothing_else()
    {
-      var types = ReadinessTypes.InAssemblyContaining<MyExactlyOnceTommandHandledOnlyByTheLateEndpoint>().Types;
+      var types = ReadinessTypes.FromAssemblyContaining<MyExactlyOnceTommandHandledOnlyByTheLateEndpoint>().Types;
 
       types.Must().Contain(typeof(MyExactlyOnceTommandHandledOnlyByTheLateEndpoint));
       types.Must().Contain(typeof(MyTueryHandledOnlyByTheLateEndpoint));
@@ -36,19 +36,19 @@ public class ReadinessTypes_specification
 
    [XF] public void a_reflected_assembly_set_that_would_be_empty_fails_loud() =>
       //System.Private.CoreLib contains no tessage types at all.
-      Invoking(() => ReadinessTypes.InAssemblyContaining<object>())
+      Invoking(() => ReadinessTypes.FromAssemblyContaining<object>())
          .Must().Throw<Exception>()
          .Which.Message.Must().Contain("contains no remotable single-handler tessage types");
 
    [XF] public void a_namespace_set_contains_the_namespace_subtrees_single_handler_types()
    {
-      var types = ReadinessTypes.InNamespaceOf<MyExactlyOnceTommandHandledOnlyByTheLateEndpoint>().Types;
+      var types = ReadinessTypes.FromNamespaceOf<MyExactlyOnceTommandHandledOnlyByTheLateEndpoint>().Types;
 
       types.Must().Contain(typeof(MyExactlyOnceTommandHandledOnlyByTheLateEndpoint));
       types.Must().Contain(typeof(MyTueryHandledOnlyByTheLateEndpoint));
    }
 
    [XF] public void walking_up_namespace_levels_widens_the_subtree() =>
-      ReadinessTypes.InNamespaceOf<MyExactlyOnceTommandHandledOnlyByTheLateEndpoint>(levelsToWalkUpBeforeRecursingDown: 1).Types.Count
-                    .Must().BeGreaterThanOrEqualTo(ReadinessTypes.InNamespaceOf<MyExactlyOnceTommandHandledOnlyByTheLateEndpoint>().Types.Count);
+      ReadinessTypes.FromNamespaceOf<MyExactlyOnceTommandHandledOnlyByTheLateEndpoint>(ancestorLevels: 1).Types.Count
+                    .Must().BeGreaterThanOrEqualTo(ReadinessTypes.FromNamespaceOf<MyExactlyOnceTommandHandledOnlyByTheLateEndpoint>().Types.Count);
 }

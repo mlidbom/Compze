@@ -71,7 +71,7 @@ public class When_stopping_with_an_inbox_command_blocked_on_the_database_server(
       var mark = await FailFirstTommandAsync();
       await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(ReceiversDatabase, sql => sql.ContainsOrdinal("FailedWrappedTeventTypeId = NULL")))
       {
-         var retry = ReceiversAdministration.ThisEndpoint.PostAsync(mark.Retry._assert().NotNull());
+         var retry = ReceiversAdministration.Navigator.PostAsync(mark.Retry._assert().NotNull());
          await blocked.AwaitBlockedAsync(TestTimeout);
          await StopReceiverAsync(new CancellationToken(canceled: true)).WaitAsync(TestTimeout);
          await InvokingAsync(() => retry).Must().ThrowAsync<OperationCanceledException>();
@@ -81,7 +81,7 @@ public class When_stopping_with_an_inbox_command_blocked_on_the_database_server(
       var remaining = (await GetFailedTessagesAsync(ReceiversAdministration)).FailedTessages.Single();
       remaining.MarkedFailedAt.Must().Be(mark.MarkedFailedAt);
       remaining.FailedHandlingAttempts.Must().Be(1);
-      await ReceiversAdministration.ThisEndpoint.PostAsync(remaining.Retry._assert().NotNull());
+      await ReceiversAdministration.Navigator.PostAsync(remaining.Retry._assert().NotNull());
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
       HandledTommandNumbers.Must().SequenceEqual([2, 1]);
    }

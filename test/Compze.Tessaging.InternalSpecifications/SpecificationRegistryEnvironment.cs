@@ -21,7 +21,7 @@ class SpecificationRegistryEnvironment : IEndpointEnvironment
 
    public void Configure(EndpointBuilder endpointBuilder)
    {
-      endpointBuilder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
+      endpointBuilder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
       endpointBuilder.ParticipateIn(_registry);
    }
 

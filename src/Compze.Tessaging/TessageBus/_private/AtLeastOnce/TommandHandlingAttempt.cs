@@ -10,6 +10,6 @@ sealed class TommandHandlingAttempt(TommandHandlingAttemptId id, TommandHandling
    public TommandHandlingAttemptId Id { get; } = id;
    public TommandHandlingAttemptId? PreviousAttemptWithoutOutcome { get; } = previous;
    public CancellationToken CancellationToken { get; } = cancellationToken;
-   public void RecordAtOnce(IStrictlyLocalTommand record) => _recorder.Record(record, CancellationToken);
-   public Task RecordAtOnceAsync(IStrictlyLocalTommand record) => _recorder.RecordAsync(record, CancellationToken);
+   public void CommitRecord(IStrictlyLocalTommand record) => _recorder.Record(record, CancellationToken);
+   public Task CommitRecordAsync(IStrictlyLocalTommand record) => _recorder.RecordAsync(record, CancellationToken);
 }

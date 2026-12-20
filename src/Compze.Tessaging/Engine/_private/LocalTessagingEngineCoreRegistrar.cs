@@ -13,7 +13,7 @@ using Compze.TypeIdentifiers.DependencyInjection;
 namespace Compze.Tessaging.Engine._private;
 
 ///<summary>Registers the engine's core into a container: the gathered <see cref="TessageHandlerRegistrations"/>, the<br/>
-/// <see cref="TessageHandlerRoster"/> built from them when the container's singletons materialize, the one<br/>
+/// <see cref="TessageHandlerMap"/> built from them when the container's singletons materialize, the one<br/>
 /// <see cref="TessageHandlerExecutor"/>, the <see cref="LocalTessagingEngine"/> with the parts it creates — its<br/>
 /// <see cref="AdmissionOfUnitsOfWork"/> and its <see cref="TeventObservationDispatcher"/>, the engine's only background machinery —<br/>
 /// the <see cref="IDynamicTeventObservers"/> that creates dynamic observers, the <see cref="ITessagesInFlightTracker"/> the engine<br/>
@@ -31,8 +31,8 @@ static class LocalTessagingEngineCoreRegistrar
       return registrar
             .RegisterTypeMap()
             .Register(Singleton.For<TessageHandlerRegistrations>().Instance(handlerRegistrations),
-                      Singleton.For<TessageHandlerRoster>().CreatedBy((TessageHandlerRegistrations registrations, ITypeMap typeMap) => registrations.BuildRoster(typeMap)),
-                      Singleton.For<TessageHandlerExecutor>().CreatedBy((TessageHandlerRoster roster, IScopeFactory scopeFactory) => new TessageHandlerExecutor(roster, scopeFactory)),
+                      Singleton.For<TessageHandlerMap>().CreatedBy((TessageHandlerRegistrations registrations, ITypeMap typeMap) => registrations.BuildRoster(typeMap)),
+                      Singleton.For<TessageHandlerExecutor>().CreatedBy((TessageHandlerMap roster, IScopeFactory scopeFactory) => new TessageHandlerExecutor(roster, scopeFactory)),
                       Singleton.For<ITessagesInFlightTracker>().Instance(tessagesInFlightTracker),
                       Singleton.For<IDynamicTeventObservers>().CreatedBy((TeventObservationDispatcher observationDispatcher) => new DynamicTeventObservers(observationDispatcher)))
             .Register(LocalTessagingEngine.RegisterWith)

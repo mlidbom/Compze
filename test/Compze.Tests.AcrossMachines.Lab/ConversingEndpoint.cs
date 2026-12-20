@@ -28,8 +28,8 @@ static class ConversingEndpoint
    public static async Task HoldConversationAsync(IPEndPoint registryServerListensAt, ConversationOptions options)
    {
       await using var registryServer = EndpointRegistryServer.StartListeningAt(registryServerListensAt);
-      LabReport.Line($"the registry server listens at {registryServer.ListensAt} in {System.Environment.MachineName}");
-      await using var registry = NetworkEndpointRegistry.OpenOnServerAt(LabRegistry.Name, registryServer.ListensAt);
+      LabReport.Line($"the registry server listens at {registryServer.Address} in {System.Environment.MachineName}");
+      await using var registry = NetworkEndpointRegistry.Open(LabRegistry.Name, registryServer.Address);
 
       var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder());
       await using(host)
@@ -38,7 +38,7 @@ static class ConversingEndpoint
          await host.StartAsync();
 
          var finding = Stopwatch.StartNew();
-         await endpoint.AwaitReadinessAsync(ReadinessTypes.These(typeof(TueryAskedFromAnotherMachine)), timeout: PatienceWithFindingTheLabEndpoint);
+         await endpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(TueryAskedFromAnotherMachine)), timeout: PatienceWithFindingTheLabEndpoint);
          LabReport.Line($"found the lab endpoint through the registry in {LabReport.MillisecondsOf(finding)} ms");
 
          await new Conversation(endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>(), options).HoldAsync();

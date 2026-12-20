@@ -212,7 +212,7 @@ as it does the legacy ones, and a version 3 pipe client declines a version 2 pip
    once. Nothing advances a later row around this one. Existing route registration/backlog loading and old-stream
    termination before replacement still apply.
 4. An inbox acknowledgement promises durable receipt. Its handler belongs to the inbox from then on. Its claim,
-   transactional effects and success mark commit together. With `HandlingOrder.AsAdmitted` the head holds its place
+   transactional effects and success mark commit together. With `HandlingOrder.Ordered` the head holds its place
    through failed tries and backoff. The endpoint's `RetryPolicy` owns the deliberate terminal failure that frees
    the line. A caller deadline, `RequestAborted`, a missing acknowledgement and an outbox delivery failure each
    leave that policy alone. Existing explicit choices of handling order and administrative retry retain their

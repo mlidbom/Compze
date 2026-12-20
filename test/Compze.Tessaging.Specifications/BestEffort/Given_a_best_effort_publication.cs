@@ -184,7 +184,7 @@ public partial class Given_a_best_effort_publication
       public static EndpointId Id { get; } = new(Guid.Parse("5644ba17-f158-4229-962b-517a23c50d53"));
       protected override IReadOnlyList<EndpointId> RequiredPeers => _requiredPeers;
 
-      protected override IReadOnlyList<EndpointId> PeersNotQueuedFor => [OptOutSubscriber.Id];
+      protected override IReadOnlyList<EndpointId> UnqueuedPeers => [OptOutSubscriber.Id];
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       internal int LocalPublications { get; private set; }
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) =>

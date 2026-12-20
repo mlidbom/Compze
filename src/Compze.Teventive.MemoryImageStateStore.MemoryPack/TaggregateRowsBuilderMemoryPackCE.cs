@@ -5,7 +5,7 @@ using Compze.Teventive.MemoryImageStateStore.MemoryPack._private;
 namespace Compze.Teventive.MemoryImageStateStore.MemoryPack;
 
 ///<summary>Has a memory image state store with its storage in tables start from a MemoryPack cache:<br/>
-/// <c>rows =&gt; rows.StartingFromAMemoryPackCache(new DirectoryInfo(cacheFolder))</c>.</summary>
+/// <c>rows =&gt; rows.UseMemoryPackCache(new DirectoryInfo(cacheFolder))</c>.</summary>
 public static class TaggregateRowsBuilderMemoryPackCE
 {
    extension(TaggregateRowsBuilder @this)
@@ -22,11 +22,6 @@ public static class TaggregateRowsBuilderMemoryPackCE
       /// The database computes each row's hash whenever the row is written, whatever writes it, so a restored backup or a row changed by hand<br/>
       /// is read, never taken stale from the cache: see<br/>
       /// <see cref="MemoryImageStateStoreBuilder.StoreInDomainDatabase"/>.</remarks>
-      public TaggregateRowsBuilder StartingFromAMemoryPackCache(DirectoryInfo folder)
-      {
-         //review-naming: StartingFromAMemoryPackCache(folder), the rows' counterpart of the files' StartingFromAMemoryPackCache(), whose cache
-         //   is in the store's own folder.
-         return @this.StartFrom(new MemoryPackLoadCacheFormat(), folder);
-      }
+      public TaggregateRowsBuilder UseMemoryPackCache(DirectoryInfo folder) => @this.StartFrom(new MemoryPackLoadCacheFormat(), folder);
    }
 }

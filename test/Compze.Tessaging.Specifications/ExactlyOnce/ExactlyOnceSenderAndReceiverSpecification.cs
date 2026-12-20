@@ -119,7 +119,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
 
    ///<summary>The first page of the tessages the endpoint <paramref name="administration"/> administers marked failed.</summary>
    protected static async Task<FailedTessagesPage> GetFailedTessagesAsync(ITessagingAdministration administration) =>
-      await administration.ThisEndpoint.GetAsync(EndpointAdministration.FailedTessages);
+      await administration.Navigator.GetAsync(EndpointAdministration.FailedTessages);
 
 
    ///<summary>Builds a host of the Sender and the Receiver over the endpoints' databases, starts it, and awaits the endpoints<br/>
@@ -265,11 +265,11 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    /// failure it marked it failed with, which identifies the handling attempt and the tommand (<see cref="IntentionalHandlerFailureException"/>).<br/>
    /// Disposing the host then doesn't report that failure.</summary>
    protected async Task<string> GetTommandFailureMessageAsync() =>
-      (await _host!.AwaitHandlingFailureOfAsync<NumberedExactlyOnceTommand>()).Exception.Message;
+      (await _host!.AwaitHandlingFailureAsync<NumberedExactlyOnceTommand>()).Exception.Message;
 
    ///<summary>Awaits the Receiver stopping on a fatal failure of its own, and returns what its <see cref="IEndpoint.Stopped"/> task<br/>
    /// faulted with. Disposing the host then doesn't throw it.</summary>
-   protected Task<AggregateException> AwaitFatalReceiverStopAsync(TimeSpan timeout) => _host!.AwaitFatalStopOfAsync(Receiver, timeout);
+   protected Task<AggregateException> AwaitFatalReceiverStopAsync(TimeSpan timeout) => _host!.AwaitFatalStopAsync(Receiver, timeout);
 
    ///<summary>The numbers of the tommands whose handler's failures <paramref name="hostDisposalException"/> reports, in the<br/>
    /// order it reports them: none when the host's disposal threw nothing.</summary>

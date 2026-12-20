@@ -37,7 +37,7 @@ static partial class ExchangeFraming
       stream.Write(Preface);
       stream.Write(introduction.Encoded);
       var endpointsVersion = ReadPeersVersion(stream);
-      if(endpointsVersion != Version) throw new EndpointSpeaksAnotherProtocolVersionException(thisProcessSpeaks: Version, theEndpointSpeaks: endpointsVersion);
+      if(endpointsVersion != Version) throw new ProtocolVersionMismatchException(thisProcessSpeaks: Version, theEndpointSpeaks: endpointsVersion);
       Span<byte> maximum = stackalloc byte[sizeof(ushort)];
       stream.ReadExactly(maximum);
       var window = BinaryPrimitives.ReadUInt16LittleEndian(maximum);

@@ -33,11 +33,11 @@ sealed class TaggregateClassFiles
    ///<summary>The taggregate whose file <paramref name="fullPath"/> is, or null when it is no taggregate's file of the class: the id its<br/>
    /// name gives, if <see cref="GetPath"/> gives that id's file as <paramref name="fullPath"/>, ignoring case, so that the layout is<br/>
    /// written once, in <see cref="GetPath"/>. A name that is the empty id is no taggregate's: no taggregate has that id.</summary>
-   internal TaggregateOfAFile? FindTaggregate(string fullPath) =>
+   internal TaggregateFileIdentity? FindTaggregate(string fullPath) =>
       Guid.TryParse(Path.GetFileNameWithoutExtension(fullPath), out var id)
    && id != Guid.Empty
    && GetPath(new EntityId(id)).EqualsOrdinalIgnoreCase(fullPath)
-         ? new TaggregateOfAFile(TaggregateClass, new EntityId(id))
+         ? new TaggregateFileIdentity(TaggregateClass, new EntityId(id))
          : null;
 
    ///<summary>Every file of the class: each .json file under its folder, at any depth, as <paramref name="files"/> hold them now, with<br/>
@@ -49,7 +49,7 @@ sealed class TaggregateClassFiles
          ? [..files.GetFiles(Folder.FullName, includeSubfolders: true).Where(it => it.FullPath.EndsWithOrdinalIgnoreCase(FileExtension))]
          : [];
 
-   ///<summary>The files of one class as <see cref="TaggregateFilesBuilder.FolderOf{TTaggregate}"/> declares them, before the store's folder is known.</summary>
+   ///<summary>The files of one class as <see cref="TaggregateFilesBuilder.UseFolder{TTaggregate}"/> declares them, before the store's folder is known.</summary>
    internal sealed class Declaration
    {
       const string ReservedFolderName = TaggregateJsonFiles.MetadataFolderName;
@@ -91,7 +91,7 @@ sealed class TaggregateClassFiles
       {
          var guid = typeMap.TryGetId(TaggregateClass, out var typeId) ? typeId.Guid : null;
          State.Assert(guid.HasValue,
-                      $"The memory image state store persists {TaggregateClass.FullName} in files, in a folder named by the GUID the type map maps the class to, and the type map maps it to none of its own. Map it, as your other types are mapped: map.Map<{TaggregateClass.Name}>(\"<a GUID of its own>\"). Or name its folder: FolderOf<{TaggregateClass.Name}>(\"<its folder>\").");
+                      $"The memory image state store persists {TaggregateClass.FullName} in files, in a folder named by the GUID the type map maps the class to, and the type map maps it to none of its own. Map it, as your other types are mapped: map.Map<{TaggregateClass.Name}>(\"<a GUID of its own>\"). Or name its folder: UseFolder<{TaggregateClass.Name}>(\"<its folder>\").");
          return guid.Value.ToString();
       }
 

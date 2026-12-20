@@ -98,7 +98,7 @@ public class When_an_endpoint_that_partitions_its_handling_order_by_key_stops_wi
       readonly When_an_endpoint_that_partitions_its_handling_order_by_key_stops_with_steps_waiting_and_starts_again _specification;
       internal TheEndpoint(When_an_endpoint_that_partitions_its_handling_order_by_key_stops_with_steps_waiting_and_starts_again specification) => _specification = specification;
 
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.PartitionTheHandlingOrderBy(tessage => tessage is KeyedStep { Key: {} key } ? OrderingPartitionId.Named(key) : null);
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.PartitionHandlingOrderBy(tessage => tessage is KeyedStep { Key: {} key } ? OrderingPartitionId.FromName(key) : null);
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 

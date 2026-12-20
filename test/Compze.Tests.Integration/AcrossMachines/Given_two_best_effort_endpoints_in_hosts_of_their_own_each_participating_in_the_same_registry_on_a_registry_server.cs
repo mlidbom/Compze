@@ -37,8 +37,8 @@ public class Given_two_best_effort_endpoints_in_hosts_of_their_own_each_particip
 
    public Given_two_best_effort_endpoints_in_hosts_of_their_own_each_participating_in_the_same_registry_on_a_registry_server()
    {
-      _registryOfTheAskingHost = NetworkEndpointRegistry.OpenOnServerAt(RegistryName, _server.ListensAt);
-      _registryOfTheAnsweringHost = NetworkEndpointRegistry.OpenOnServerAt(RegistryName, _server.ListensAt);
+      _registryOfTheAskingHost = NetworkEndpointRegistry.Open(RegistryName, _server.Address);
+      _registryOfTheAnsweringHost = NetworkEndpointRegistry.Open(RegistryName, _server.Address);
 
       _askingHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.ParticipatingIn(_registryOfTheAskingHost));
       _askingEndpoint = _askingHost.RegisterEndpoint(new AskingEndpointDeclaration());

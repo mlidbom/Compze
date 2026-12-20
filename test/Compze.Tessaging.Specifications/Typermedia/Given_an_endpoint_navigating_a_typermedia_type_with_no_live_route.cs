@@ -69,7 +69,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route :
 
    [PCT] public async Task readiness_uses_the_same_clock_for_its_own_patience()
    {
-      var waiting = _navigatorEndpoint.AwaitReadinessAsync(ReadinessTypes.These(typeof(TueryNothingServes)), timeout: TimeSpan.FromMinutes(2));
+      var waiting = _navigatorEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(TueryNothingServes)), timeout: TimeSpan.FromMinutes(2));
       _clock.Advance(TimeSpan.FromMinutes(1));
       waiting.IsCompleted.Must().BeFalse();
       _clock.Advance(TimeSpan.FromMinutes(1));

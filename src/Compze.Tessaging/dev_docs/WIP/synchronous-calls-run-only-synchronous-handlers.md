@@ -77,7 +77,7 @@ calls the asynchronous form, so by the time the roster has it, the difference is
   forms below.
   The extension classes (`ITueryHandlerRegistrarCE` and the others) already route each synchronous overload, with its
   dependencies, to these, so they need no change.
-- **Each handler the `TessageHandlerRoster` holds knows whether it is synchronous:** it can run synchronously only if it
+- **Each handler the `TessageHandlerMap` holds knows whether it is synchronous:** it can run synchronously only if it
   is, and asynchronously either way.
 - **`TessageHandlerExecutor` gets a synchronous form of each `Execute…Async`,** which asserts first that every handler it
   is about to run is synchronous, then runs them on the calling thread. `TypermediaHandlerExecutor` likewise, for the
@@ -149,7 +149,7 @@ then rolls back: as today. The new assertion runs before any handler or any SQL.
 ## A synchronous send, by each of its paths
 
 `IUnitOfWorkTommandSender.Send` takes the path `SendAsync` takes, chosen the same way, by the endpoint's
-`TessageHandlerRoster`: a deferred handler on this endpoint, a handler on this endpoint run inline, or a handler elsewhere.
+`TessageHandlerMap`: a deferred handler on this endpoint, a handler on this endpoint run inline, or a handler elsewhere.
 Each step below is today's step of `SendAsync`, in the same order, run on the calling thread, in the caller's unit of
 work, whose transaction is T. Its token works as `SendAsync`'s does: before the rows are written it gives the send up,
 which throws `OperationCanceledException` and rolls T back.
@@ -294,7 +294,7 @@ public interface IExactlyOnceTommandHandlerRegistrar
    //existing: the two asynchronous forms
 
    ///<summary>The synchronous form of ForTommand: a handler that a synchronous Send can run inline.</summary>
-   IExactlyOnceTommandHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.AsAdmitted, TimeSpan? transactionTimeout = null) where TTommand : IExactlyOnceTommand;
+   IExactlyOnceTommandHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTommand : IExactlyOnceTommand;
 }
 
 public interface IExactlyOnceTeventHandlerRegistrar
@@ -302,13 +302,13 @@ public interface IExactlyOnceTeventHandlerRegistrar
    //existing: the two asynchronous forms
 
    ///<summary>The synchronous form of ForTevent: a handler that a synchronous publish, such as a taggregate's, can run.</summary>
-   IExactlyOnceTeventHandlerRegistrar ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.AsAdmitted, TimeSpan? transactionTimeout = null) where TTevent : ITevent;
+   IExactlyOnceTeventHandlerRegistrar ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTevent : ITevent;
 }
 
 public interface IBestEffortTeventHandlerRegistrar
 {
    //changed: the synchronous form takes what its asynchronous form takes
-   IBestEffortTeventHandlerRegistrar ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.AsAdmitted, TimeSpan? transactionTimeout = null) where TTevent : ITevent;
+   IBestEffortTeventHandlerRegistrar ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTevent : ITevent;
 }
 
 //new in IExactlyOnceTommandHandlerRegistrarCE and IExactlyOnceTeventHandlerRegistrarCE: Action<TTommand> or Action<TTevent>,

@@ -6,7 +6,7 @@ can be handled at the same time as another's. An *ordering partition* is a set o
 at a time, in the order they arrived, at the same time as the tessages of other partitions.
 
 An endpoint declares its *ordering partitioner* on its builder: a function that names the partition of each tessage
-whose handlers keep their place in the order, or declines it by returning `null`. Here, every tevent about an order is
+whose handlers are ordered, or returns `null` for it. Here, every tevent about an order is
 in that order's partition:
 
 [!code-csharp[](ordering-partitions.cs#declaring_an_ordering_partitioner)]
@@ -17,10 +17,10 @@ in that order's partition:
   time, so what they share in memory needs locking, and in the database they can wait for each other's locks.
 - **A tessage that keeps failing blocks only its own partition,** until the endpoint's `RetryPolicy` gives up on it
   and marks it failed. The partition then goes on with the tessages behind it.
-- **A tessage the partitioner declines keeps its place among all the others:** it is handled once every tessage that
-  arrived before it and keeps its place has been, alone, and those that arrive after it wait for it. Declaring a
+- **A tessage the partitioner returns null for is ordered among all the others:** it is handled once every ordered tessage that
+  arrived before it has been, alone, and those that arrive after it wait for it. Declaring a
   partitioner gives up only the order between tessages of different partitions.
-- **A tessage whose handlers all give up their place,** with `HandlingOrder.None`, is in no partition, and the
+- **A tessage whose handlers are all unordered,** with `HandlingOrder.Unordered`, is in no partition, and the
   partitioner isn't called for it.
 
 ## At-least-once tommands
@@ -28,12 +28,12 @@ in that order's partition:
 The partitioner is called for an at-least-once tommand of a
 [nontransactional handler](nontransactional-tommand-handlers.md) too:
 
-- **One it puts in a partition keeps its place there** until it is handled or marked failed. The tessages of its
+- **One it puts in a partition is ordered there** until it is handled or marked failed. The tessages of its
   partition that arrive after it wait for it, those of transactional handlers too. While it waits for its next attempt,
-  it keeps its place, and the outside work of the tommands behind it waits.
+  it stays in the order, and the outside work of the tommands behind it waits.
 - **Its handling attempts count against its registration's `MaximumConcurrentHandlingAttempts`,** not the 20, and its
   waits between attempts count against nothing.
-- **One it declines keeps no place,** as in an endpoint without a partitioner: it runs whatever arrived before it.
+- **One it returns null for is unordered,** as in an endpoint without a partitioner: it runs whatever arrived before it.
 
 So the outside work for one thing, such as handing an agent its messages, runs one tommand at a time, in the order the
 tommands arrived, with no transaction held while it runs.
@@ -50,18 +50,18 @@ The partitioner returns an `OrderingPartitionId`, made from what the tessage con
 
 - **A `Guid`,** which converts to an `OrderingPartitionId` by itself, such as an order's id.
 - **`OrderingPartitionId.FromEntityId(id)`,** for an `EntityId`, such as a taggregate's.
-- **`OrderingPartitionId.Named(name)`,** for a thing with no `Guid` for an id, and for a partition that is no one thing's.
+- **`OrderingPartitionId.FromName(name)`,** for a thing with no `Guid` for an id, and for a partition that is no one thing's.
 
 ## What the partitioner must be
 
 - **The same result for the same tessage,** for as long as the process runs. It reads nothing but the tessage, and does
-  no input or output. The endpoint calls it once for each tessage, as the tessage takes its place in the order, and calls it
+  no input or output. The endpoint calls it once for each tessage, as the tessage enters the order, and calls it
   again after a restart. A new deployment of the endpoint may partition differently: nothing stored holds a partition.
 - **It sees a tommand, or a tevent as it was published,** without its publisher's wrapper.
 - **It doesn't throw.** It decides the order the endpoint handles its tessages in, so one that throws is broken: the
   endpoint stops, on a fatal failure that `IEndpoint.Stopped` reports. Fix it, and start the endpoint again. A tessage
   whose body the endpoint can't read, as after a deployment that changed its class, isn't given to the partitioner: it
-  keeps the place of one declined, and is marked failed at its first handling attempt.
+  is ordered as one the partitioner returned null for, and is marked failed at its first handling attempt.
 
 ## Choosing the partition
 

@@ -40,10 +40,10 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
 
    ///<summary>The peers this endpoint deliberately queues nothing for — see<br/>
    /// <see cref="EndpointBuilder.DoNotQueueTeventsFor"/>. Empty by default.</summary>
-   protected virtual IReadOnlyList<EndpointId> PeersNotQueuedFor => [];
+   protected virtual IReadOnlyList<EndpointId> UnqueuedPeers => [];
 
    ///<summary>The endpoint's handler-availability timeout — see<br/>
-   /// <see cref="EndpointBuilder.HandlerAvailabilityTimeout"/>. Null — the default — means the endpoint's<br/>
+   /// <see cref="EndpointBuilder.SetHandlerAvailabilityTimeout"/>. Null — the default — means the endpoint's<br/>
    /// standard timeout.</summary>
    protected virtual TimeSpan? HandlerAvailabilityTimeout => null;
 
@@ -84,10 +84,10 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
    /// <c>Declare</c> override, then the build.</summary>
    private protected void ConfigureSharedAspects(EndpointBuilder builder)
    {
-      if(HandlerAvailabilityTimeout is {} patience) builder.HandlerAvailabilityTimeout(patience);
+      if(HandlerAvailabilityTimeout is {} patience) builder.SetHandlerAvailabilityTimeout(patience);
 
       builder.RequirePeers([.. RequiredPeers])
-             .DoNotQueueTeventsFor([.. PeersNotQueuedFor])
+             .DoNotQueueTeventsFor([.. UnqueuedPeers])
              .RegisterComponents(RegisterComponents)
              .RegisterTessageBusHandlers(handle => RegisterBestEffortTeventHandlers(handle.BestEffortTevents))
              .RegisterTypermediaHandlers(handle =>

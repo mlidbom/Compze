@@ -53,7 +53,7 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
       var original = new StartForReload(_reload);
       await BeginReloadAsync(original, StartTime.AddMinutes(1));
       await _stopped.Task.WaitAsync(Patience);
-      (await _host.AwaitHandlingFailureOfAsync<StartForReload>()).Exception.Message.Must().Be("The host accepted the start but its confirmation was lost.");
+      (await _host.AwaitHandlingFailureAsync<StartForReload>()).Exception.Message.Must().Be("The host accepted the start but its confirmation was lost.");
       ReloadState().Must().Be((Reload.Stage.NeedsAttention, 2));
 
       var resumed = new StartForReload(_reload);
@@ -150,7 +150,7 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
          registrar.ForTommand<StartForReload, ITommandHandlingAttempt>(_scenario.StartOutsideAsync, new TommandExecutionPolicy<StartForReload>
          {
-            MaximumConcurrentHandlingAttempts = 1, CancelHandlingAttemptAfter = TimeSpan.FromMinutes(5), RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero),
+            MaximumConcurrentHandlingAttempts = 1, HandlingAttemptTimeout = TimeSpan.FromMinutes(5), RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero),
             OnGivingUp = (step, _) => new TommandHandlerResult(new ReloadStartTevent.Unconfirmed(step.Reload, step.Id))
          });
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) =>

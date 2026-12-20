@@ -56,7 +56,7 @@ public class Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_reg
    class EnvironmentDeclaringNoDiscoveryRegistry : IEndpointEnvironment
    {
       public void Configure(EndpointBuilder endpointBuilder) =>
-         endpointBuilder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
+         endpointBuilder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
          endpointBuilder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(connectionStringName: endpointBuilder.Configuration.Id.ToString()));

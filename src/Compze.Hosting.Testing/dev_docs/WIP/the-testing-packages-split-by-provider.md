@@ -78,7 +78,7 @@ static TestingEndpointHost Create(IDependencyInjectionContainer rootContainer,
                                   Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase = null)
 ```
 
-The first builds and owns the root. The second borrows the caller's root, including across host restarts. Apply transport through `EndpointBuilder.TransportProtocol`. The exactly-once environment passes the existing typed builder to `configureDomainDatabase`. The standard binding, **review-naming: `TestingEndpointHost.DatabaseByEndpointId`**, supplies the durable endpoint id as the pool reservation name. Distinct endpoints remain isolated and an endpoint restarted on the same live root reopens its data. A custom binding can explicitly join two endpoints to the same database. A best-effort host needs no persistence callback or pool. An exactly-once declaration without a binding fails at composition. Keep decorating `host.Environment` for tests in which two endpoints deliberately share another key. Serializers for the chosen features are registered on the root and their registrations arrive with the clones. This preserves the DI registrations' own lifetime semantics without running a serializer switch on a clone.
+The first builds and owns the root. The second borrows the caller's root, including across host restarts. Apply transport through `EndpointBuilder.TransportProtocol`. The exactly-once environment passes the existing typed builder to `configureDomainDatabase`. The standard binding, **review-naming: `TestingEndpointHost.UseDatabasePerEndpointId`**, supplies the durable endpoint id as the pool reservation name. Distinct endpoints remain isolated and an endpoint restarted on the same live root reopens its data. A custom binding can explicitly join two endpoints to the same database. A best-effort host needs no persistence callback or pool. An exactly-once declaration without a binding fails at composition. Keep decorating `host.Environment` for tests in which two endpoints deliberately share another key. Serializers for the chosen features are registered on the root and their registrations arrive with the clones. This preserves the DI registrations' own lifetime semantics without running a serializer switch on a clone.
 
 ```csharp
 var builder = new MicrosoftContainerBuilder();
@@ -88,7 +88,7 @@ builder.Registrar.PgSqlTestDatabases()
 await using var host = TestingEndpointHost.Create(
    builder,
    registerTransport: registrar => registrar.NamedPipeEndpointTransport(),
-   configureDomainDatabase: TestingEndpointHost.DatabaseByEndpointId(PgSqlDomainDatabaseRegistrar.PgSqlDomainDatabase,
+   configureDomainDatabase: TestingEndpointHost.UseDatabasePerEndpointId(PgSqlDomainDatabaseRegistrar.PgSqlDomainDatabase,
                                                                      PgSqlTessagingRegistrar.PgSqlTessagingSqlLayer));
 ```
 

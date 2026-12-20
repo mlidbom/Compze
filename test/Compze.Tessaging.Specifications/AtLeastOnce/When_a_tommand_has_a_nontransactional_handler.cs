@@ -153,18 +153,18 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
       _remoteResults.ToArray().Must().BeEmpty();
       _release.TrySetResult();
       await Await(106);
-      var failures = await _worker.ServiceLocator.Resolve<ITessagingAdministration>().ThisEndpoint.GetAsync(EndpointAdministration.FailedTessages);
+      var failures = await _worker.ServiceLocator.Resolve<ITessagingAdministration>().Navigator.GetAsync(EndpointAdministration.FailedTessages);
       failures.FailedTessages.Single().FailedHandlingAttempts.Must().Be(1);
       failures.FailedTessages.Single().Retry.Must().BeNull();
       _remoteResults.ToArray().Must().SequenceEqual([106]);
-      await _host!.AwaitHandlingFailureOfAsync<OutsideStep>();
+      await _host!.AwaitHandlingFailureAsync<OutsideStep>();
    }
 
    internal async Task<TommandHandlerResult> RunAsync(OutsideStep step, ITommandHandlingAttempt attempt)
    {
       Transaction.Current.Must().BeNull();
       _handlingAttempts.Enqueue((step.Number, attempt.Id.Number, attempt.PreviousAttemptWithoutOutcome?.Number));
-      await attempt.RecordAtOnceAsync(new RecordBeginning(step.Number));
+      await attempt.CommitRecordAsync(new RecordBeginning(step.Number));
       using var cancel = attempt.CancellationToken.Register(() => _attemptCancelled.TrySetResult());
       if(_waitForStop)
       {
@@ -196,7 +196,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
 
    sealed class RetryOnce : IRetryPolicy<OutsideStep>
    {
-      public ITommandRetryDecision AfterFailure(OutsideStep tommand, IFailedTommandHandlingAttempt failedAttempt) =>
+      public ITommandRetryDecision Decide(OutsideStep tommand, IFailedTommandHandlingAttempt failedAttempt) =>
          failedAttempt.FailedHandlingAttempts == 1 && !failedAttempt.TimedOut ? ITommandRetryDecision.RetryAfter(TimeSpan.FromMinutes(1)) : ITommandRetryDecision.GiveUp;
    }
 
@@ -210,11 +210,11 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
          registrar.ForTommand<OutsideStep, ITommandHandlingAttempt>(scenario.RunAsync, new TommandExecutionPolicy<OutsideStep>
          {
-            CancelHandlingAttemptAfter = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 2, RetryPolicy = new RetryOnce(),
+            HandlingAttemptTimeout = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 2, RetryPolicy = new RetryOnce(),
             OnGivingUp = (step, _) => new TommandHandlerResult(new NumberedExactlyOnceTevent(step.Number + 100))
          }).ForTommand<SynchronousOutsideStep>(scenario.RunOnCallingThread, new TommandExecutionPolicy<SynchronousOutsideStep>
          {
-            CancelHandlingAttemptAfter = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
+            HandlingAttemptTimeout = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
          });
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar registrar) =>

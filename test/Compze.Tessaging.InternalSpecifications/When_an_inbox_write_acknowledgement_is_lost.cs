@@ -52,7 +52,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
       var map = resolver.Resolve<ITypeMap>();
       var serializer = resolver.Resolve<TessagingSerializer>();
       await using var engine = new Inbox.HandlerExecutionEngine(new NullOpTessagesInFlightTracker(), resolver.Resolve<TessageHandlerExecutor>(),
-         resolver.Resolve<TessageHandlerRoster>(), resolver.Resolve<OrderingPartitioner>(), resolver.Resolve<IScopeFactory>(), storage, runner,
+         resolver.Resolve<TessageHandlerMap>(), resolver.Resolve<OrderingPartitioner>(), resolver.Resolve<IScopeFactory>(), storage, runner,
          RetryPolicy.GiveUpAfter(TimeSpan.Zero), administration, Receiver.Id, resolver.Resolve<InboxClock>());
       await using var inbox = new Inbox(engine, storage, resolver.Resolve<TeventObservationDispatcher>(), administration, runner, map, serializer, resolver.Resolve<FatalFailures>(), resolver.Resolve<EndpointConfiguration>());
       await inbox.OpenAsync(CancellationToken.None);
@@ -107,7 +107,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
       await administration.StopAsync();
       if(lost != LostAcknowledgement.Handling)
       {
-         var stopped = await host.AwaitFatalStopOfAsync(endpoint, TestTimeout); //Awaited, so disposing the host doesn't throw it.
+         var stopped = await host.AwaitFatalStopAsync(endpoint, TestTimeout); //Awaited, so disposing the host doesn't throw it.
          stopped.Flatten().InnerExceptions.Single().InnerException!.Message.Must().Contain("acknowledgement lost");
       }
 

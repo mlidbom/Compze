@@ -8,15 +8,15 @@ using Compze.Threading.ResourceAccess;
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 
 ///<summary>A file system in memory, for specifications: a memory image state store composed with<br/>
-/// <see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory(TaggregateFilesBuilder)"/> writes and reads its files here instead of on the disk, one such<br/>
-/// file system for each container. It is also the <see cref="IFileSystemInMemory"/> through which a specification reads and changes them.</summary>
+/// <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder)"/> writes and reads its files here instead of on the disk, one such<br/>
+/// file system for each container. It is also the <see cref="IInMemoryFileSystem"/> through which a specification reads and changes them.</summary>
 ///<remarks>The store's lock is always free: a store composed on another container's file system in memory, to start again on the same files,<br/>
 /// takes it whether or not that container's store is still open.<br/>
 /// A folder exists only as the paths of the files in it. Paths are compared as full paths, ignoring case, as on Windows.<br/>
 /// Each write gives the file a last write time later than any given before, so that two writes within one tick of the container's<br/>
 /// clock still differ, so the store can detect a changed file on reload and when using a load cache. A restart of the machine<br/>
 /// (<see cref="RestartMachine"/>) is later than every write before it in the same way.</remarks>
-sealed class FileSystemInMemory(TimeProvider clock) : IFileSystem, IFileSystemInMemory
+sealed class InMemoryFileSystem(TimeProvider clock) : IFileSystem, IInMemoryFileSystem
 {
    static readonly UTF8Encoding Utf8WithoutByteOrderMark = new(encoderShouldEmitUTF8Identifier: false);
    readonly IThreadShared<NonThreadSafeFiles> _files = IThreadShared.New(new NonThreadSafeFiles(clock));

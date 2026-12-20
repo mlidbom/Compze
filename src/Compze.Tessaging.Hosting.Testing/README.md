@@ -12,13 +12,13 @@ builder.Registrar.PgSqlTestDatabases();
 
 await using var host = TestingEndpointHost.Create(
    builder, registrar => registrar.NamedPipeEndpointTransport(),
-   TestingEndpointHost.DatabaseByEndpointId(PgSqlDomainDatabaseRegistrar.PgSqlDomainDatabase,
+   TestingEndpointHost.UseDatabasePerEndpointId(PgSqlDomainDatabaseRegistrar.PgSqlDomainDatabase,
                                             PgSqlTessagingRegistrar.PgSqlTessagingSqlLayer));
 var backend = host.RegisterEndpoint(new BackendEndpointDeclaration());
 await host.StartAsync();
 ```
 
-Select the pool on the root before declaring any named database. The production database declaration then draws connection strings from that pool. `DatabaseByEndpointId` uses the endpoint id as its reservation name. Distinct endpoints get distinct databases, and a restarted endpoint reopens its data for as long as that root lives. Supply a custom `configureDomainDatabase` binding for endpoints deliberately sharing a database.
+Select the pool on the root before declaring any named database. The production database declaration then draws connection strings from that pool. `UseDatabasePerEndpointId` uses the endpoint id as its reservation name. Distinct endpoints get distinct databases, and a restarted endpoint reopens its data for as long as that root lives. Supply a custom `configureDomainDatabase` binding for endpoints deliberately sharing a database.
 
 A host created without `configureDomainDatabase` binds no database, and leaves the binding to the environment each exactly-once endpoint is registered in: a decorator of the host's `Environment`, which binds the endpoint's own in its `ConfigureDomainDatabase`. Registering an endpoint that nothing binds a database of fails, naming the missing declaration.
 
@@ -38,7 +38,7 @@ await host.AwaitNoTessagesInFlightAsync();
 
 - For a best-effort tevent, the publisher's host waits for the transport acknowledgement or a drop. The subscriber acknowledges after handling. Its host counts the tevent from arrival through handling or dismissal, even if the connection ends meanwhile. A host running both endpoints waits for both.
 - An inbox stops counting a tessage it holds while its ordering partition is offline. Bringing the partition back online puts it in flight again.
-- A tessage that keeps its place in the handling order stays in flight while it waits for another attempt. One set aside until its next attempt is due counts again when it rejoins the queue.
+- An ordered tessage stays in flight while it waits for another attempt. One set aside until its next attempt is due counts again when it rejoins the queue.
 - That holds only while nothing else publishes or brings work back into flight.
 
 ## Await the failure a test expects
@@ -48,7 +48,7 @@ Disposing the host rethrows each failure of a tessage's handling that an endpoin
 ```csharp
 await sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new ShipOrderTommand(orderId));
 
-var failure = await host.AwaitHandlingFailureOfAsync<ShipOrderTommand>();
+var failure = await host.AwaitHandlingFailureAsync<ShipOrderTommand>();
 //failure.Endpoint is the id of the endpoint that marked the tommand failed; failure.Exception is what its handling failed with.
 ```
 
@@ -62,7 +62,7 @@ var failure = await host.AwaitHandlingFailureOfAsync<ShipOrderTommand>();
 An endpoint stops at once on a fatal failure of its own machinery, such as a tevent it can't deserialize, and its `Stopped` task faults with it. Disposing the host throws each such failure, so that a test fails when one of its endpoints stops in a way it didn't expect. A test that means an endpoint to stop so awaits the stop, which returns what the endpoint stopped on and prevents the host from throwing it:
 
 ```csharp
-var fatalStop = await host.AwaitFatalStopOfAsync(subscriber);
+var fatalStop = await host.AwaitFatalStopAsync(subscriber);
 //fatalStop is what the subscriber's Stopped task faulted with.
 ```
 
@@ -98,21 +98,21 @@ A pure Typermedia client uses `TypermediaClient.Build` in its own container, the
 
 ## Stand in for an endpoint whose connections fail
 
-To specify what a client does when its connection to an endpoint fails, give it the address of an `IEndpointThatFailsItsConnections`. It listens as an endpoint of the chosen transport does, serves nothing, and fails each connection a client opens to it in the way a `ConnectionFailure` says.
+To specify what a client does when its connection to an endpoint fails, give it the address of an `IConnectionFailingEndpoint`. It listens as an endpoint of the chosen transport does, serves nothing, and fails each connection a client opens to it in the way a `ConnectionFailure` says.
 
 ```csharp
-await using var endpoint = IEndpointThatFailsItsConnections.ListeningOnANamedPipe(
-   ConnectionFailure.BreakEachConnection,
-   asEachClientConnects: () => serverProcess.Kill(entireProcessTree: true));
+await using var endpoint = IConnectionFailingEndpoint.StartListeningOnNamedPipe(
+   ConnectionFailure.ImmediateDisconnect,
+   onClientConnected: () => serverProcess.Kill(entireProcessTree: true));
 
 //Give endpoint.Address to the client under test, as it would get any endpoint's address.
 ```
 
-`ListeningOverTcp(IPAddress.Loopback, ...)` listens over TCP instead.
+`StartListeningOnTcp(IPAddress.Loopback, ...)` listens over TCP instead.
 
-- **`ConnectionFailure.BreakEachConnection`** breaks each connection as soon as the client has opened it, before the client could send anything over it, as a connection breaks when the endpoint's process ends. The client is notified that nothing it requested was done: a `TessageNotExecutedException`.
-- **`asEachClientConnects`,** which is optional, runs as each client connects, before its connection fails: the moment for the test to act, such as ending the process the client would otherwise have reached.
-- **Disposing the endpoint** stops it, and throws what failed meanwhile, such as `asEachClientConnects`.
+- **`ConnectionFailure.ImmediateDisconnect`** breaks each connection as soon as the client has opened it, before the client could send anything over it, as a connection breaks when the endpoint's process ends. The client is notified that nothing it requested was done: a `TessageNotExecutedException`.
+- **`onClientConnected`,** which is optional, runs as each client connects, before its connection fails: the moment for the test to act, such as ending the process the client would otherwise have reached.
+- **Disposing the endpoint** stops it, and throws what failed meanwhile, such as `onClientConnected`.
 
 The ways a connection can fail are Compze's to add, each a `ConnectionFailure` of its own.
 
