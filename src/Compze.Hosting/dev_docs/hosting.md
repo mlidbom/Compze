@@ -24,7 +24,7 @@ alone.
 ### Two ways to converse: Tessaging's two siblings
 
 Compze gives application code two **communication styles** — two different ways for endpoints and clients to
-converse, both built on the one Tessaging paradigm: conversation through *tessages*, messages routed by their
+converse, both built on Tessaging: conversation through *tessages*, messages routed by their
 .NET type. (Compze names its message concepts with a leading *t*: a *tessage* is a message, a *tevent* an
 event, a *tommand* a command, a *tuery* a query.)
 
@@ -43,7 +43,7 @@ carries a tessage is chosen by reading its type.
 
 ### The three composed shapes
 
-There are exactly three things an application composes, all in `Compze.Tessaging` (the paradigm itself —
+There are exactly three things an application composes, all in `Compze.Tessaging` (the model itself —
 tessage kinds, the consistency law, the engine — is
 [Tessaging](../../Compze.Tessaging/dev_docs/tessaging.md)):
 
@@ -70,7 +70,7 @@ declaration fails loud at build, naming what is missing.
 | **The host mechanism** | `Compze.Hosting` | No — `EndpointHost` starts and disposes `IEndpoint`s it never looks inside |
 | **The composed shapes** | `Compze.Tessaging` (`Compze.Tessaging.Endpoints`, `Compze.Tessaging.Engine`, the Typermedia namespaces) | Yes — the endpoint types compose both siblings, always |
 
-The host mechanism implements the contracts without referencing what an endpoint speaks: it hands each
+The host mechanism implements the contracts without referencing what an endpoint speaks: it passes each
 registered declaration a fresh container builder from its factory and receives the built `IEndpoint` back
 (`RegisterEndpoint(declaration)` — the declaration's `Build` runs in the host's environment). What each
 endpoint actually is — is declared at the outermost layer: the application or the test.
@@ -174,7 +174,7 @@ convergence. Two composing mechanisms make that nobody's race to lose (see
   availability a send would not have to wait for. Awaited on a started endpoint, typically at startup
   before opening traffic, it front-loads the discovery wait a waiting send would otherwise make the first
   unlucky caller pay; an orchestrator's readiness probe wires to it. The type sets come from the
-  `ReadinessTypes` reflection factories ((`FromAssemblyContaining`, `FromNamespaceOf`)), which admit only the
+  reflection factories `ReadinessTypes.FromAssemblyContaining` and `ReadinessTypes.FromNamespaceOf`, which admit only the
   remotable single-handler kinds — tevents are multi-subscriber, have no one handler to await, and their
   delivery is fully served by the peer topology's queue-while-down machinery.
 
@@ -217,7 +217,7 @@ advisory lock on every backend that needs one, correct across connections and pr
 
 ## The engine — when there is nothing to host
 
-Everything above assumes an endpoint that converses with other endpoints. But the paradigm's purely
+Everything above assumes an endpoint that converses with other endpoints. But Tessaging's purely
 synchronous core is valuable entirely on its own, inside a single process: publishing tevents that
 restructure the internal flow of an application, and executing strictly local tueries and tommands through
 the `ILocalTypermediaNavigatorSession`. Everything in that core runs synchronously, on the calling thread,
