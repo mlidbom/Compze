@@ -174,7 +174,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
   - a `State.Assert` in the coordinator (`Succeeded`, `OnHandlingAttemptFailed`, `MarkFailedExclusivelyAsync`);
   - a failure in `AdministrationTeventDispatcher.PublishTessageHandlingAttemptFailed`, which runs after the failed handling attempt was recorded,
     outside the try.
-- **What it hides:** the task never reaches `DoneWith`, so it stays in the coordinator's `_executing` set
+- **What it hides:** the task never reaches `CoordinatorState.CompleteExecution`, so it stays in the coordinator's `_executing` set
   (`Inbox.HandlerExecutionEngine.Coordinator.cs:391`). If it is ordered (`HandlingOrder.Ordered`,
   the default ordering), `_aTessageKeepingItsPlaceExecutes` stays true, and `TryGetDispatchableTessage` never
   dispatches another in-order tessage. The endpoint keeps receiving and storing tessages, and handles none of them in

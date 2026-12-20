@@ -141,7 +141,7 @@ From the full run on threadripper, 2026-12-04, with the whole suite running alon
 
 | Test sproj | Tests | Wall seconds | Compze code it uses |
 |---|---:|---:|---|
-| Threading.Specifications | 1,065 | 364.8 | Tests.Infrastructure (`UniversalTestBase`, `SpecificationTaskBX`, `IntentionalSpecificationException`, `EveryThreadPoolThreadHeld`, `ExplicitTestInAChildProcess`, `ManagedAllocation`), Internals.Testing (`TimeAsserter`, `StopwatchBX`), SystemCE, and specifications of SystemCE's own async locks |
+| Threading.Specifications | 1,065 | 364.8 | Tests.Infrastructure (`UniversalTestBase`, `SpecificationTaskBX`, `IntentionalSpecificationException`, `EveryThreadPoolThreadHeld`, `XUnit.ExplicitTestProcess`, `ManagedAllocation`), Internals.Testing (`TimeAsserter`, `StopwatchBX`), SystemCE, and specifications of SystemCE's own async locks |
 | Must.Specifications | 356 | 14.2 | SystemCE (`DateTimeBX.ParseInvariant`, `Through`), Abstractions (`EntityId`, in 2 files) |
 | Threading.Testing.Specifications | 92 | 8.3 | Tests.Infrastructure (`UniversalTestBase`, `SpecificationTaskBX`, `IntentionalSpecificationException`, `TaskTimeoutDiagnosticsBX`), SystemCE |
 | Threading.InternalSpecifications | 29 | 7.5 | Tests.Infrastructure (`UniversalTestBase`), SystemCE (`TimeSpanBX.Seconds`) |
@@ -250,7 +250,7 @@ work, some of it prepared before. This one has no protocol to replace, DbPool's 
    - **Shipped code:** Must copies its 25 or so helpers; Threading.Testing copies three, drops its log lines and
      `FailTransactionOnPreparePostPassThrough`, and so its Internals.Logging dependency.
    - **A test harness of their own:** `UniversalTestBase`, `SpecificationTaskBX`, `IntentionalSpecificationException`,
-     `ManagedAllocation`, `TaskTimeoutDiagnosticsBX`, `ExplicitTestInAChildProcess`, `EveryThreadPoolThreadHeld`,
+     `ManagedAllocation`, `TaskTimeoutDiagnosticsBX`, `XUnit.ExplicitTestProcess`, `EveryThreadPoolThreadHeld`,
      `TimeAsserter` with `StopwatchBX` and `EnvMultiply`: some 800 lines. DbPool's harness already holds copies of most of
      them, so this would be the third copy. Better: `EveryThreadPoolThreadHeld` becomes public in Threading.Testing, as
      DbPool's plan already proposed, and Compze and DbPool take it from there.

@@ -92,7 +92,7 @@ What still couples the two, and stays:
 - **Compze's specifications follow Compze.Sql's commands** through the `DiagnosticListener` named `Compze.Sql.Specifications`,
   whose `CommandTextAssigned` event `Compze.Internals.Sql.Common.Commands.DbCommandBX.SetCommandText` writes with the command:
   Compze.Tests.Infrastructure's `ServerDatabaseCommandBlocker`, `InjectedDatabaseCommandFailure` and
-  `ConnectionOfADatabaseCommand`. Across fprojs, renaming the listener or the event, or writing something else, breaks them
+  `Sql.DatabaseCommandConnectionCapture`. Across fprojs, renaming the listener or the event, or writing something else, breaks them
   at their next take of Compze.Sql's packages. `DbCommandBX`'s documentation of the listener says so.
 - **Black-box specifications of the backends' API** exist only as Compze's integration tests: see "Specifications" below.
   They don't block the move: the interner and DI moved with their own specifications only, and Compze's suite runs over
@@ -137,7 +137,7 @@ Compze.DbPool and Compze.TypeIdentifiers.Interning's SQL layers.
 | Sproj used | What | What a move takes |
 |---|---|---|
 | Compze.Internals.Logging | 13 members: `CompzeLogger.For`, `ILogger.Info` and `ILogger.Warning`, in `LongDatabaseWaits.cs` (slow statements and opens), `DatabaseProcessLockSession.cs` (a lock's session ended before its release) and `DbCommandBX.LogCommand` | Drop the log lines, as the interner's copies did, or a seam: see below |
-| Compze.Internals.SystemBX | 11 members: `EnumerableBX.ForEach`, `IThrowOnReentrancyAsyncLock`, `TransactionScopeBX.Execute` and `SuppressAmbientAsync`, `TransactionBX.NoTransactionEscalationScope` and `OnCompleted`, `DateTimeBX.ToUniversalTimeSafely` | Copies, as DI's and the interner's took |
+| Compze.Internals.SystemBX | 11 members: `EnumerableBX.ForEach`, `IThrowOnReentrancyAsyncLock`, `TransactionScopeBX.Execute` and `SuppressAmbientAsync`, `TransactionBX.NoTransactionEscalationScope` and `OnCompleted`, `DateTimeBX.ToUniversalTimeRequiringKind` | Copies, as DI's and the interner's took |
 | | `DurableResourcesOfTransactions.TakesPart` and `DurableResource.ThatCanShareItsTransaction` | **Not a copy:** see below |
 | Compze.Abstractions | `IConfigurationParameterProvider.GetString`, in the three `…DomainDatabase(connectionStringName)` overloads | The interface moves with its only reader, or .NET's configuration takes its place: see below |
 
@@ -212,7 +212,7 @@ at exact versions. So the ways out are:
 ## Specifications
 
 - **Compze.Sql.InternalSpecifications** tested the internals on Compze.Tests.Infrastructure's matrix (`TestEnv.SqlLayer`,
-  `CurrentTestsDbPoolIfNotCloneContainer`) and Compze.Internals.Testing. Since `d0c059289` it runs on Compze.Sql's testing
+  `MatrixDbPoolRegistrations.RegisterMatrixDbPoolIfNeeded`) and Compze.Internals.Testing. Since `d0c059289` it runs on Compze.Sql's testing
   packages and DbPool directly, as the interner's specifications have since `0bc490135`. While it lives in Compze's
   repository, its `EachSqlLayerTheoryAttribute` reads Compze's combinations file. `EveryThreadPoolThreadHeldNamespacePolicy`
   counts its copy of `EveryThreadPoolThreadHeld`.
