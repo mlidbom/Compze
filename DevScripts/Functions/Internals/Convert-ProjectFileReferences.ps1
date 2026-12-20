@@ -8,7 +8,7 @@ function Convert-ProjectFileReferences {
     .DESCRIPTION
     Used when projects move between repositories, where FlexRef's sync can't help: the projects that arrive in a repository
     that doesn't use FlexRef need plain references, and the projects that stay behind reference the moved ones as packages
-    at a version Compze chose, where FlexRef's sync would keep the flex reference's floating version.
+    at a version Compze chose, where FlexRef's sync would retain the flex reference's floating version.
 
     For each flex reference, the block of two ItemGroups that FlexRef writes, with its marking comment, Decide gets the
     package id and the full path of the ProjectReference's project, and returns:
@@ -20,7 +20,7 @@ function Convert-ProjectFileReferences {
     ProjectReference to it, as when that project has just arrived.
 
     The converted flex references go into one ItemGroup where the first of them was. The file's line endings and byte order
-    mark are kept. Returns whether the file changed.
+    mark are preserved. Returns whether the file changed.
 
     .PARAMETER ProjectFile
     The .csproj to rewrite.

@@ -6,7 +6,7 @@ PowerShell commands for Compze development workflows.
 
 **Scripts that make changes should NOT log everything they do. They should only write output if something goes wrong.**
 
-This keeps the console clean and makes it easy to spot actual problems. Success should be silent.
+This makes problems easier to spot. Success should be silent.
 
 ## Setup
 
