@@ -7,9 +7,9 @@
 // when it passed. C-Test skips a test assembly whose inputs hash the same now: a run of it would run the same code on the
 // same inputs. The record is a JSON file in the checkout's obj folder, which git ignores. Run with dotnet run --file:
 //
-//   TestAssembliesThatPassed.cs unchanged <record> [--test-process-environment-variables <name>=<value>...]
+//   PassedTestAssemblyRecord.cs unchanged <record> [--test-process-environment-variables <name>=<value>...]
 //     Writes JSON: for each test assembly in the record, whether it is unchanged since it passed, and if not, why it runs.
-//   TestAssembliesThatPassed.cs update <record> [--test-process-environment-variables <name>=<value>...] [--passed <test assembly>...] [--failed <test assembly>...]
+//   PassedTestAssemblyRecord.cs update <record> [--test-process-environment-variables <name>=<value>...] [--passed <test assembly>...] [--failed <test assembly>...]
 //     Records the inputs of each test assembly that passed, as they are now, and forgets each that failed.
 //
 // A test assembly is given by the path of its DLL. The test process environment variables are those C-Test gives the test
@@ -25,7 +25,7 @@ using System.Xml.Linq;
 using Compze.Threading.Interprocess.ResourceAccess;
 
 var command = args[0];
-using var record = new TestAssembliesThatPassedRecord(args[1]);
+using var record = new PassedTestAssemblyRecord(args[1]);
 var testProcessEnvironmentVariables = ArgumentsAfter("--test-process-environment-variables").Select(it => it.Split('=', 2)).ToDictionary(it => it[0], it => it[1]);
 switch(command)
 {
@@ -51,15 +51,15 @@ IEnumerable<string> ArgumentsAfter(string option) =>
 /// <remarks>The C-Test runs of one checkout may run at the same time, and so may their reads and writes of its record: a write
 /// that replaced the file while another process read it failed with access denied, and of two updates at once, the second
 /// would undo the first. So the file is read and written only under a mutex for its path.</remarks>
-class TestAssembliesThatPassedRecord : IDisposable
+class PassedTestAssemblyRecord : IDisposable
 {
-   readonly IProcessShared<TestAssembliesThatPassedRecordFile> _file;
+   readonly IProcessShared<PassedTestAssemblyRecordFile> _file;
 
-   public TestAssembliesThatPassedRecord(string path)
+   public PassedTestAssemblyRecord(string path)
    {
       var fullPath = Path.GetFullPath(path);
       var mutexName = $"Compze.TestAssembliesThatPassed.{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fullPath.ToUpperInvariant())))}";
-      _file = IProcessShared.Local(mutexName, new TestAssembliesThatPassedRecordFile(fullPath));
+      _file = IProcessShared.Local(mutexName, new PassedTestAssemblyRecordFile(fullPath));
    }
 
    public void Dispose() => _file.Dispose();
@@ -68,23 +68,23 @@ class TestAssembliesThatPassedRecord : IDisposable
    /// was when it passed, for a run whose test processes are given <paramref name="testProcessEnvironmentVariables"/>.</summary>
    public IReadOnlyList<TestAssemblyComparison> Comparisons(IReadOnlyDictionary<string, string> testProcessEnvironmentVariables)
    {
-      var inputsWhenTheyPassed = _file.Locked(file => file.Read());
-      var recorded = inputsWhenTheyPassed.Keys.Select(path => new TestAssembly(path)).Where(testAssembly => testAssembly.IsBuiltAndItsProjectIsThere).ToList();
-      var currentInputs = TestAssemblyInputs.Of(recorded.Where(testAssembly => !testAssembly.TestsReadOutsideTheOutputFolder()).ToList(), testProcessEnvironmentVariables);
+      var recordedInputs = _file.Locked(file => file.Read());
+      var recorded = recordedInputs.Keys.Select(path => new TestAssembly(path)).Where(testAssembly => testAssembly.IsBuiltWithExistingProject).ToList();
+      var currentInputs = TestAssemblyInputs.Collect(recorded.Where(testAssembly => !testAssembly.HasInputsOutsideOutputFolders()).ToList(), testProcessEnvironmentVariables);
       return recorded.Select(testAssembly => currentInputs.TryGetValue(testAssembly, out var inputs)
-                                                ? Comparison(testAssembly, inputsWhenTheyPassed[testAssembly.Path], inputs)
+                                                ? Comparison(testAssembly, recordedInputs[testAssembly.Path], inputs)
                                                 : new TestAssemblyComparison(testAssembly, "its project file says that its tests read outside its output folder"))
                      .ToList();
    }
 
-   static TestAssemblyComparison Comparison(TestAssembly testAssembly, SortedDictionary<string, string> whenItPassed, SortedDictionary<string, string> currentInputs)
+   static TestAssemblyComparison Comparison(TestAssembly testAssembly, SortedDictionary<string, string> recordedInputs, SortedDictionary<string, string> currentInputs)
    {
-      var changed = whenItPassed.Keys.Union(currentInputs.Keys)
-                                .Where(input => whenItPassed.GetValueOrDefault(input) != currentInputs.GetValueOrDefault(input))
+      var changed = recordedInputs.Keys.Union(currentInputs.Keys)
+                                .Where(input => recordedInputs.GetValueOrDefault(input) != currentInputs.GetValueOrDefault(input))
                                 .Order(StringComparer.Ordinal)
                                 .ToList();
       return changed.Count == 0
-                ? new TestAssemblyComparison(testAssembly, whyItRuns: null)
+                ? new TestAssemblyComparison(testAssembly, runReason: null)
                 : new TestAssemblyComparison(testAssembly, $"changed since it passed: {string.Join(", ", changed.Take(3))}{(changed.Count > 3 ? $" and {changed.Count - 3} more" : "")}");
    }
 
@@ -94,22 +94,22 @@ class TestAssembliesThatPassedRecord : IDisposable
    /// gone. <paramref name="testProcessEnvironmentVariables"/> are those the run gave its test processes.</summary>
    public void Update(IReadOnlyList<TestAssembly> passed, IReadOnlyList<TestAssembly> failed, IReadOnlyDictionary<string, string> testProcessEnvironmentVariables)
    {
-      var recordable = passed.Where(testAssembly => testAssembly.IsBuiltAndItsProjectIsThere && !testAssembly.TestsReadOutsideTheOutputFolder()).ToList();
-      var inputsOfThoseThatPassed = TestAssemblyInputs.Of(recordable, testProcessEnvironmentVariables);
+      var recordable = passed.Where(testAssembly => testAssembly.IsBuiltWithExistingProject && !testAssembly.HasInputsOutsideOutputFolders()).ToList();
+      var passedAssemblyInputs = TestAssemblyInputs.Collect(recordable, testProcessEnvironmentVariables);
 
       _file.Locked(file =>
       {
          var inputsByTestAssembly = file.Read();
          foreach(var testAssembly in failed) inputsByTestAssembly.Remove(testAssembly.Path);
-         foreach(var (testAssembly, inputs) in inputsOfThoseThatPassed) inputsByTestAssembly[testAssembly.Path] = inputs;
-         foreach(var path in inputsByTestAssembly.Keys.Where(path => !new TestAssembly(path).IsBuiltAndItsProjectIsThere).ToList()) inputsByTestAssembly.Remove(path);
+         foreach(var (testAssembly, inputs) in passedAssemblyInputs) inputsByTestAssembly[testAssembly.Path] = inputs;
+         foreach(var path in inputsByTestAssembly.Keys.Where(path => !new TestAssembly(path).IsBuiltWithExistingProject).ToList()) inputsByTestAssembly.Remove(path);
          file.Write(inputsByTestAssembly);
       });
    }
 }
 
 /// <summary>The JSON file the record is stored in: for each test assembly, by its path, the hashes of its inputs when it passed.</summary>
-class TestAssembliesThatPassedRecordFile(string path)
+class PassedTestAssemblyRecordFile(string path)
 {
    public Dictionary<string, SortedDictionary<string, string>> Read()
    {
@@ -133,12 +133,12 @@ class TestAssembliesThatPassedRecordFile(string path)
 }
 
 /// <summary>Whether a test assembly is unchanged since it passed, and if not, why it runs.</summary>
-class TestAssemblyComparison(TestAssembly testAssembly, string? whyItRuns)
+class TestAssemblyComparison(TestAssembly testAssembly, string? runReason)
 {
    public string Path { get; } = testAssembly.Path;
    public string Name { get; } = testAssembly.Name;
    public bool Unchanged => WhyItRuns is null;
-   public string? WhyItRuns { get; } = whyItRuns;
+   public string? WhyItRuns { get; } = runReason;
 }
 
 /// <summary>A test assembly, by the path of its DLL in its project's output folder.</summary>
@@ -158,21 +158,21 @@ class TestAssembly
    /// <summary>Whether its DLL is built, and its project is still there. A project removed from the repository, or moved out of
    /// it, leaves its output folder behind, untracked, in a checkout that built it: the DLL there is no longer a test assembly
    /// of the checkout's.</summary>
-   public bool IsBuiltAndItsProjectIsThere => File.Exists(Path) && _projectFile.Value is not null;
+   public bool IsBuiltWithExistingProject => File.Exists(Path) && _projectFile.Value is not null;
 
    /// <summary>The DLL's name without its extension, as the file system has it: a test run's results give the path in lower case.</summary>
    public string Name => System.IO.Path.GetFileNameWithoutExtension(Directory.GetFiles(OutputFolder, System.IO.Path.GetFileName(Path)).Single());
 
    /// <summary>Whether its project file sets CompzeTestsReadOutsideTheOutputFolder to true: its tests read files outside its
    /// output folder that aren't another project's output, such as the repository's source files, so its inputs can't be known.</summary>
-   public bool TestsReadOutsideTheOutputFolder() =>
+   public bool HasInputsOutsideOutputFolders() =>
       ProjectProperty("CompzeTestsReadOutsideTheOutputFolder").Any(value => value.Equals("true", StringComparison.OrdinalIgnoreCase));
 
    /// <summary>The output folders of the other projects whose output its tests read, such as a program they start, which its
    /// project file names in CompzeTestsReadTheOutputFolderOf, separated by semicolons. Each project builds into a folder of its
    /// own, so another project's output folder is this one's with that project's folder in place of this one's: beside this
    /// project's folder, or in another of the repository's top-level folders, as a project in src/ is for one in test/.</summary>
-   public IReadOnlyList<string> OtherOutputFoldersItsTestsRead() =>
+   public IReadOnlyList<string> GetAdditionalInputFolders() =>
       ProjectProperty("CompzeTestsReadTheOutputFolderOf")
          .SelectMany(value => value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
          .Select(OutputFolderOf)
@@ -180,14 +180,14 @@ class TestAssembly
 
    string OutputFolderOf(string project)
    {
-      var thisProjectsFolder = ProjectFile.Directory!;
-      var projectsFolders = thisProjectsFolder.Parent!.Parent!.EnumerateDirectories()
-                                              .Select(topLevelFolder => new DirectoryInfo(System.IO.Path.Combine(topLevelFolder.FullName, project)))
-                                              .Where(folder => folder.Exists)
-                                              .ToList();
-      if(projectsFolders.Count != 1)
-         throw new InvalidOperationException($"{ProjectFile.Name} says its tests read the output folder of {project}, but the repository's top-level folders hold {projectsFolders.Count} folders named so: {string.Join(", ", projectsFolders.Select(it => it.FullName))}.");
-      var outputFolder = System.IO.Path.Combine(projectsFolders[0].FullName, System.IO.Path.GetRelativePath(thisProjectsFolder.FullName, OutputFolder));
+      var projectFolder = ProjectFile.Directory!;
+      var matchingProjectFolders = projectFolder.Parent!.Parent!.EnumerateDirectories()
+                                                .Select(topLevelFolder => new DirectoryInfo(System.IO.Path.Combine(topLevelFolder.FullName, project)))
+                                                .Where(folder => folder.Exists)
+                                                .ToList();
+      if(matchingProjectFolders.Count != 1)
+         throw new InvalidOperationException($"{ProjectFile.Name} says its tests read the output folder of {project}, but the repository's top-level folders hold {matchingProjectFolders.Count} folders named so: {string.Join(", ", matchingProjectFolders.Select(it => it.FullName))}.");
+      var outputFolder = System.IO.Path.Combine(matchingProjectFolders[0].FullName, System.IO.Path.GetRelativePath(projectFolder.FullName, OutputFolder));
       return Directory.Exists(outputFolder)
                 ? outputFolder
                 : throw new InvalidOperationException($"{ProjectFile.Name} says its tests read the output folder of {project}, but {outputFolder} isn't there.");
@@ -195,7 +195,7 @@ class TestAssembly
 
    IEnumerable<string> ProjectProperty(string name) => XDocument.Load(ProjectFile.FullName).Descendants(name).Select(property => property.Value.Trim());
 
-   /// <summary>Its project file. Only for a test assembly that <see cref="IsBuiltAndItsProjectIsThere"/>.</summary>
+   /// <summary>Its project file. Only for a test assembly that <see cref="IsBuiltWithExistingProject"/>.</summary>
    FileInfo ProjectFile => _projectFile.Value ?? throw new InvalidOperationException($"Found no project file in {OutputFolder} or a folder above it.");
 
    ///<summary>The project file named after the assembly, in the output folder or a folder above it, or null when there is none.
@@ -229,9 +229,9 @@ class TestAssembly
 /// compiled after a comment changed would differ.</remarks>
 static class TestAssemblyInputs
 {
-   public static IReadOnlyDictionary<TestAssembly, SortedDictionary<string, string>> Of(IReadOnlyCollection<TestAssembly> testAssemblies, IReadOnlyDictionary<string, string> testProcessEnvironmentVariables)
+   public static IReadOnlyDictionary<TestAssembly, SortedDictionary<string, string>> Collect(IReadOnlyCollection<TestAssembly> testAssemblies, IReadOnlyDictionary<string, string> testProcessEnvironmentVariables)
    {
-      var files = testAssemblies.SelectMany(testAssembly => FilesTheTestsLoad(testAssembly).Select(file => (TestAssembly: testAssembly, File: file))).ToArray();
+      var files = testAssemblies.SelectMany(testAssembly => GetTestInputFiles(testAssembly).Select(file => (TestAssembly: testAssembly, File: file))).ToArray();
       var hashes = new string[files.Length];
       Parallel.For(0, files.Length, index => hashes[index] = HashOfFile(files[index].File));
 
@@ -259,13 +259,13 @@ static class TestAssemblyInputs
       return environment;
    }
 
-   static IEnumerable<string> FilesTheTestsLoad(TestAssembly testAssembly) =>
-      testAssembly.OtherOutputFoldersItsTestsRead()
+   static IEnumerable<string> GetTestInputFiles(TestAssembly testAssembly) =>
+      testAssembly.GetAdditionalInputFolders()
                   .Prepend(testAssembly.OutputFolder)
                   .SelectMany(folder => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
-                  .Where(file => !HasExtension(file, ".pdb") && !IsTheDocumentationOfTheAssemblyBesideIt(file));
+                  .Where(file => !HasExtension(file, ".pdb") && !IsAssemblyDocumentationFile(file));
 
-   static bool IsTheDocumentationOfTheAssemblyBesideIt(string file) =>
+   static bool IsAssemblyDocumentationFile(string file) =>
       HasExtension(file, ".xml") && File.Exists(Path.ChangeExtension(file, ".dll"));
 
    static bool HasExtension(string file, string extension) => Path.GetExtension(file).Equals(extension, StringComparison.OrdinalIgnoreCase);
@@ -275,13 +275,13 @@ static class TestAssemblyInputs
    static string HashOfFile(string file)
    {
       var content = File.ReadAllBytes(file);
-      if(IsAnAssembly(content)) ZeroWhatItsPdbPutsIn(content);
+      if(IsAssembly(content)) ClearBuildIdentifiersAndDebugData(content);
       return HashOf(content);
    }
 
    static string HashOf(byte[] content) => Convert.ToHexString(SHA256.HashData(content));
 
-   static bool IsAnAssembly(byte[] content)
+   static bool IsAssembly(byte[] content)
    {
       if(content.Length < 2 || content[0] != 'M' || content[1] != 'Z') return false;
       using var reader = new PEReader(new MemoryStream(content, writable: false));
@@ -290,7 +290,7 @@ static class TestAssemblyInputs
 
    /// <summary>Zeroes the time stamp and checksum in the PE headers, the time stamps and data of the debug directory's entries,
    /// and the module version ID: what a deterministic build derives from the PDB, or from a hash of the rest.</summary>
-   static void ZeroWhatItsPdbPutsIn(byte[] assembly)
+   static void ClearBuildIdentifiersAndDebugData(byte[] assembly)
    {
       const int coffTimeStampOffset = 4;
       const int peChecksumOffset = 64;

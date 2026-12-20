@@ -8,7 +8,7 @@ function Get-TestProjectsAFilterCanMatch {
     <class>.<method>, the filter can match: xUnit names a test so, with a + between a nested class and the class it is
     nested in. A method counts whether the class declares it or inherits it, as a test class may inherit every test it
     has from a package's class. A condition on anything but FullyQualifiedName, such as a trait, may hold in any project.
-    Internals/TestProjectsAFilterCanMatch.cs, which dotnet run builds the first time, says exactly how it reads a filter
+    Internals/TestProjectSelection.cs, which dotnet run builds the first time, says exactly how it reads a filter
     and an assembly.
 
     It errs on the side of running: a project it can't read runs. Whether a project is a test project only MSBuild can
@@ -36,7 +36,7 @@ function Get-TestProjectsAFilterCanMatch {
     )
 
     # Standard error is captured too, for the reason a failure gives; standard output alone is the JSON.
-    $output = dotnet run --file (Join-Path $PSScriptRoot 'TestProjectsAFilterCanMatch.cs') -- match $script:CompzeSolutionPath $Filter 2>&1
+    $output = dotnet run --file (Join-Path $PSScriptRoot 'TestProjectSelection.cs') -- match $script:CompzeSolutionPath $Filter 2>&1
     if ($LASTEXITCODE -ne 0) {
         throw "Finding the test projects the filter $Filter can match failed:`n$(($output | ForEach-Object { "$_" }) -join "`n")"
     }

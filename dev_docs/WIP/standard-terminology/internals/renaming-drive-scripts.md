@@ -80,3 +80,39 @@ run ID when the current run must wait.
 | `ReleaseRepository.AddPackageWithAVersionOfItsOwn` | `ReleaseRepository.AddIndependentlyVersionedPackage` |
 | `ScenarioPackage.IsAHeading` | `ScenarioPackage.IsHeading` |
 | `Scenarios.CiRunsFirstJobs` | `Scenarios.CiCoverageJobResults` |
+
+## File-based programs
+
+**Test project selection** reports candidate projects and selection reasons. **Executed tests** come from TRX files.
+The **passed test assembly record** stores input hashes. Its path, mutex prefix, JSON keys, MSBuild properties
+and the JSON and TSV fields read by other scripts retain their spellings. Types here have no namespace.
+
+| Before | After |
+|---|---|
+| `CompiledAssembly.BaseTypeInThisAssembly` | `CompiledAssembly.FindLocalBaseType` |
+| `SignatureAsText.Of` | `SignatureAsText.Format` |
+| `ParameterlessConstructors.In` | `ParameterlessConstructors.GetPublicAndProtectedConstructors` |
+| `ExtensionBlocks.ReceiversOfTheMarkers` | `ExtensionBlocks.GetReceiversByMarker` |
+| `PublicSurface.Of` | `PublicSurface.Read` |
+| `UsageReport.HoldsAnApprovedException` | `UsageReport.HasApprovedException` |
+| `UsageReport.DeclaresTheType` | `UsageReport.IsTypeDeclarationFile` |
+| `TestAssembly.TestsReadOutsideTheOutputFolder` | `TestAssembly.HasInputsOutsideOutputFolders` |
+| `TestAssembly.OtherOutputFoldersItsTestsRead` | `TestAssembly.GetAdditionalInputFolders` |
+| `TestAssemblyInputs.Of` | `TestAssemblyInputs.Collect` |
+| `TestAssemblyInputs.FilesTheTestsLoad` | `TestAssemblyInputs.GetTestInputFiles` |
+| `TestAssemblyInputs.IsTheDocumentationOfTheAssemblyBesideIt` | `TestAssemblyInputs.IsAssemblyDocumentationFile` |
+| `TestAssemblyInputs.IsAnAssembly` | `TestAssemblyInputs.IsAssembly` |
+| `TestAssemblyInputs.ZeroWhatItsPdbPutsIn` | `TestAssemblyInputs.ClearBuildIdentifiersAndDebugData` |
+| `TestAssembliesThatPassedRecord` | `PassedTestAssemblyRecord` |
+| `TestAssembliesThatPassedRecordFile` | `PassedTestAssemblyRecordFile` |
+| `TestsThatRan.In` | `ExecutedTests.FromTrxFolder` |
+| `TestsThatRan.WithNamesItDoesNotRead` | `ExecutedTests.FindMissingTestNames` |
+| `TestProjectsAFilterCanMatch.Of` | `TestProjectSelection.FromFilter` |
+| `SolutionProject.TheSolutionBuilds` | `SolutionProject.IsBuildEnabledForProject` |
+| `SolutionProject.ThatRuns` | `SolutionProject.CreateSelectedProject` |
+| `SolutionProject.WhyItRuns` | `SolutionProject.GetSelectionReason` |
+| `SolutionProject.SetsItsOwnAssemblyName` | `SolutionProject.HasExplicitAssemblyName` |
+| `AssemblyInOutputFolder.TestNamesItCanHold` | `AssemblyInOutputFolder.GetPossibleTestNames` |
+| `TestsThatRan` | `ExecutedTests` |
+| `TestProjectsAFilterCanMatch` | `TestProjectSelection` |
+| `ProjectThatRuns` | `SelectedTestProject` |

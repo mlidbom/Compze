@@ -6,7 +6,7 @@ function Compare-TestAssembliesWithTheirLastPass {
     .DESCRIPTION
     A test assembly is unchanged when its inputs, what it loads when it runs, hash the same as when it passed: the files in its
     output folder, and the environment its tests read. A run of it would then run the same code on the same inputs.
-    Internals/TestAssembliesThatPassed.cs, which dotnet run builds the first time, says what counts and how it is hashed.
+    Internals/PassedTestAssemblyRecord.cs, which dotnet run builds the first time, says what counts and how it is hashed.
 
     A test assembly whose project sets CompzeTestsReadOutsideTheOutputFolder to true is never unchanged: its output folder
     doesn't hold all it reads.
@@ -29,7 +29,7 @@ function Compare-TestAssembliesWithTheirLastPass {
 
     $environmentVariables = @($TestProcessEnvironmentVariables.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" })
     # Standard error is captured too, for the reason a failure gives; standard output alone is the JSON.
-    $output = dotnet run --file (Join-Path $PSScriptRoot 'TestAssembliesThatPassed.cs') -- unchanged $script:TestAssembliesThatPassedRecordPath --test-process-environment-variables @environmentVariables 2>&1
+    $output = dotnet run --file (Join-Path $PSScriptRoot 'PassedTestAssemblyRecord.cs') -- unchanged $script:TestAssembliesThatPassedRecordPath --test-process-environment-variables @environmentVariables 2>&1
     if ($LASTEXITCODE -ne 0) {
         throw "Comparing the test assemblies with their last pass failed:`n$(($output | ForEach-Object { "$_" }) -join "`n")"
     }

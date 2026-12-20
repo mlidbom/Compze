@@ -26,7 +26,7 @@ function C-Test {
 
     It records a test assembly as passed when its test run completed with no test failing and its test process alive to the
     end, in every iteration, and not under -Filter. It forgets one whose run failed, under -Filter too. The record is in the
-    checkout's obj folder; Internals/TestAssembliesThatPassed.cs stores it and documents the hash inputs. -All, and -Filter,
+    checkout's obj folder; Internals/PassedTestAssemblyRecord.cs stores it and documents the hash inputs. -All, and -Filter,
     skip nothing for having passed.
 
     Under -Filter, it runs only the test projects that can hold a test the filter matches: see -Filter.
@@ -129,7 +129,7 @@ function C-Test {
     <class>.<method>, the filter can match. That is how xUnit names a test, with a + between a nested class and the class
     it is nested in, as in FullyQualifiedName~Given_a_thing+when_it_moves. A method counts whether the class declares it or
     inherits it. A condition on anything but FullyQualifiedName, such as a trait, may hold in any test project, and a filter
-    it can't read runs them all. With -Verbose, it says why each runs. Internals/TestProjectsAFilterCanMatch.cs says
+    it can't read runs them all. With -Verbose, it says why each runs. Internals/TestProjectSelection.cs says
     exactly how it reads a filter.
 
     A project that isn't built, as with -NoBuild after building only some projects, can't run its tests: it lists the

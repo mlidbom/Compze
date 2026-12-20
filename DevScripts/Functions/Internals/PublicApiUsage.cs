@@ -110,13 +110,13 @@ sealed class PublicApiItem
    ///<summary>Where a method's body starts in its declaring file, by its PDB.</summary>
    public int? Line { get; init; }
    ///<summary>Whether its type has other overloads of the method, so that its name in source doesn't identify the overload in use.</summary>
-   public bool IsOneOfSeveralOverloads { get; init; }
+   public bool IsOverloaded { get; init; }
 
    public bool IsType => MemberKind == "type";
    public bool IsStaticClass => TypeKind == "static class";
    ///<summary>The name a use of it spells in source: the type's own name, without its namespace or the types it is nested in, or the member's.</summary>
    public string SpelledName => IsType ? TypeName.Split('.')[^1] : MemberName;
-   public string DisplayName => IsType ? TypeName : IsOneOfSeveralOverloads ? $"{TypeName}.{MemberName}, the overload whose body starts at line {Line}" : $"{TypeName}.{MemberName}";
+   public string DisplayName => IsType ? TypeName : IsOverloaded ? $"{TypeName}.{MemberName}, the overload whose body starts at line {Line}" : $"{TypeName}.{MemberName}";
 }
 
 ///<summary>What a compiled assembly references of Compze's assemblies: each type, and each member, from its TypeRef and MemberRef tables.</summary>
@@ -181,7 +181,7 @@ sealed class CompzeReferences
 static class PublicSurface
 {
    ///<summary>Members every caller reaches through a .NET interface or base type, or the compiler calls: how often a name occurs says nothing of them.</summary>
-   static readonly HashSet<string> NamesTheRuntimeOrCompilerCall =
+   static readonly HashSet<string> RuntimeOrCompilerInvokedMembers =
    [
       "Equals", "GetHashCode", "ToString", "Dispose", "DisposeAsync", "GetEnumerator", "GetAsyncEnumerator", "MoveNext",
       "MoveNextAsync", "Current", "Reset", "CompareTo", "Deconstruct", "AppendLiteral", "AppendFormatted", "GetAwaiter"
@@ -210,7 +210,7 @@ static class PublicSurface
       return metadataName;
    }
 
-   public static List<PublicApiItem> Of(string library, string assemblyPath, string compzeRoot)
+   public static List<PublicApiItem> Read(string library, string assemblyPath, string compzeRoot)
    {
       var items = new List<PublicApiItem>();
       using var peReader = new PEReader(File.OpenRead(assemblyPath));
@@ -253,7 +253,7 @@ static class PublicSurface
 
          items.Add(Item("type", "", typeFiles));
          if(kind is "enum" or "delegate") continue;
-         var isAnAwaiter = type.GetMethods().Any(it => reader.GetString(reader.GetMethodDefinition(it).Name) == "GetResult");
+         var isAwaiter = type.GetMethods().Any(it => reader.GetString(reader.GetMethodDefinition(it).Name) == "GetResult");
 
          foreach(var methodHandle in type.GetMethods())
          {
@@ -262,7 +262,7 @@ static class PublicSurface
             if(!IsVisible(method.Attributes) || (method.Attributes & MethodAttributes.SpecialName) != 0 || name.Contains('<') || name.Contains('.')) continue;
             if(IsOverride(method.Attributes)) continue;
             var memberName = MemberNameOf(name);
-            if(NamesTheRuntimeOrCompilerCall.Contains(memberName) || isAnAwaiter && AwaiterPattern.Contains(memberName)) continue;
+            if(RuntimeOrCompilerInvokedMembers.Contains(memberName) || isAwaiter && AwaiterPattern.Contains(memberName)) continue;
             items.Add(memberName == name
                          ? Item("method", memberName, [FileOf(methodHandle)], MethodShapeOf(reader, method.Signature), LineOf(methodHandle))
                          : Item("property", memberName, [FileOf(methodHandle)]));
@@ -273,7 +273,7 @@ static class PublicSurface
             var accessors = property.GetAccessors();
             var accessor = accessors.Getter.IsNil ? accessors.Setter : accessors.Getter;
             var name = reader.GetString(property.Name);
-            if(accessor.IsNil || name.Contains('.') || NamesTheRuntimeOrCompilerCall.Contains(name)) continue;
+            if(accessor.IsNil || name.Contains('.') || RuntimeOrCompilerInvokedMembers.Contains(name)) continue;
             var attributes = reader.GetMethodDefinition(accessor).Attributes;
             if(!IsVisible(attributes) || IsOverride(attributes)) continue;
             items.Add(Item("property", name, [FileOf(accessor)]));
@@ -358,7 +358,7 @@ sealed class CompzeCheckout
                                    .Where(it => it.assembly != null)
                                    .ToDictionary(it => it.library, it => it.assembly!, StringComparer.OrdinalIgnoreCase);
       ReportedLibraries = LibraryAssemblies.Keys.Where(library => projectPatterns.Count == 0 || projectPatterns.Any(pattern => Matches(library, pattern))).Order().ToList();
-      PublicApi = ReportedLibraries.SelectMany(library => PublicSurface.Of(library, LibraryAssemblies[library], root)).ToList();
+      PublicApi = ReportedLibraries.SelectMany(library => PublicSurface.Read(library, LibraryAssemblies[library], root)).ToList();
       ReferencesByLibrary = LibraryAssemblies.ToDictionary(it => it.Key, it => new CompzeReferences(it.Value), StringComparer.OrdinalIgnoreCase);
    }
 
@@ -415,7 +415,7 @@ sealed class ConsumerRepository
    public bool ReferencesCompze { get; }
    public TrackedSource? Source { get; }
    public List<(string project, DateTime built, CompzeReferences references)> BuiltProjects { get; } = [];
-   public List<string> ProjectsWithoutABuild { get; } = [];
+   public List<string> UnbuiltProjects { get; } = [];
 
    public ConsumerRepository(string path)
    {
@@ -434,7 +434,7 @@ sealed class ConsumerRepository
                          ? new DirectoryInfo(bin).EnumerateFiles(assemblyName + ".dll", SearchOption.AllDirectories).Where(it => it.Length > 0).MaxBy(it => it.LastWriteTimeUtc)
                          : null;
          var project = System.IO.Path.GetRelativePath(path, projectFile).Replace('\\', '/');
-         if(newest == null) ProjectsWithoutABuild.Add(project);
+         if(newest == null) UnbuiltProjects.Add(project);
          else BuiltProjects.Add((project, newest.LastWriteTime, new CompzeReferences(newest.FullName)));
       }
    }
@@ -452,26 +452,26 @@ sealed class Usage
 {
    public required PublicApiItem Item { get; init; }
    public required List<string> CompzeLibraries { get; init; }
-   public required int FilesInItsOwnLibrary { get; init; }
+   public required int ReferencingFilesInDeclaringLibrary { get; init; }
    public required List<string> CompzeTestProjects { get; init; }
    ///<summary>The rest of the checkout that names it: "docs", the samples, by folder, and "DevScripts".</summary>
    public required List<string> ElsewhereInCompze { get; init; }
    ///<summary>Whether a file that declares it holds a rationale:violation-approved: comment, such as one saying why it stays without users.</summary>
-   public required bool ApprovedExceptionInItsFile { get; init; }
+   public required bool HasApprovedExceptionInSource { get; init; }
    public required List<string> RepositoriesByCompiledReference { get; init; }
    public required List<string> RepositoriesBySourceOnly { get; init; }
 
    public int RepositoryCount => RepositoriesByCompiledReference.Count + RepositoriesBySourceOnly.Count;
    public string Users => string.Join(", ", RepositoriesByCompiledReference.Concat(RepositoriesBySourceOnly.Select(it => "~" + it)));
 
-   public IEnumerable<string> TestProjectsOtherThanItsOwnSpecifications => CompzeTestProjects.Where(it => !CompzeCheckout.IsOwnSpecificationOf(it, Item.Library));
+   public IEnumerable<string> OtherTestProjects => CompzeTestProjects.Where(it => !CompzeCheckout.IsOwnSpecificationOf(it, Item.Library));
 
    ///<summary>"own specifications" when they name it, and the other test projects, by name while there are few.</summary>
    public string CompzeTests
    {
       get
       {
-         var others = TestProjectsOtherThanItsOwnSpecifications.ToList();
+         var others = OtherTestProjects.ToList();
          var parts = new List<string>();
          if(others.Count < CompzeTestProjects.Count) parts.Add("own specifications");
          if(others.Count is > 0 and <= 3) parts.AddRange(others);
@@ -509,14 +509,14 @@ sealed class UsageReport
    /// Overloads of one shape, and a property with an accessor read as a method, are one item: no build distinguishes them.
    /// Overloads that differ in their number of parameters or generic parameters are items of their own.
    ///</summary>
-   static PublicApiItem Merged(List<PublicApiItem> sameShape, bool isOneOfSeveralOverloads)
+   static PublicApiItem Merged(List<PublicApiItem> sameShape, bool isOverloaded)
    {
       var first = sameShape[0];
       return new PublicApiItem
       {
          Library = first.Library, FullTypeName = first.FullTypeName, TypeName = first.TypeName, TypeKind = first.TypeKind, MemberKind = first.MemberKind,
          MemberName = first.MemberName, DeclaringFiles = sameShape.SelectMany(it => it.DeclaringFiles).ToHashSet(StringComparer.OrdinalIgnoreCase),
-         MethodShape = first.MethodShape, Line = sameShape.Min(it => it.Line), IsOneOfSeveralOverloads = isOneOfSeveralOverloads
+         MethodShape = first.MethodShape, Line = sameShape.Min(it => it.Line), IsOverloaded = isOverloaded
       };
    }
 
@@ -534,38 +534,38 @@ sealed class UsageReport
       {
          Item = item,
          CompzeLibraries = compzeLibraries,
-         FilesInItsOwnLibrary = areas.Count(it => it.area == ("src", item.Library) && !ownFiles.Contains(it.file) && !DeclaresTheType(it.file, item)),
+         ReferencingFilesInDeclaringLibrary = areas.Count(it => it.area == ("src", item.Library) && !ownFiles.Contains(it.file) && !IsTypeDeclarationFile(it.file, item)),
          CompzeTestProjects = areas.Where(it => it.area.area == "test").Select(it => it.area.project).Distinct().Order().ToList(),
          ElsewhereInCompze = areas.Select(it => it.area)
                                   .Where(it => it.area is "docs" or "samples" or "devscripts")
                                   .Select(it => it.area switch { "docs" => "docs", "samples" => "samples/" + it.project, _ => "DevScripts" })
                                   .Distinct().Order().ToList(),
-         ApprovedExceptionInItsFile = ownFiles.Any(HoldsAnApprovedException),
+         HasApprovedExceptionInSource = ownFiles.Any(HasApprovedException),
          RepositoriesByCompiledReference = byCompiledReference,
          RepositoriesBySourceOnly = _consumers.Where(it => !byCompiledReference.Contains(it.Name) && it.MentionsInSource(item)).Select(it => it.Name).ToList()
       };
    }
 
-   readonly Dictionary<string, bool> _filesHoldingAnApprovedException = new(StringComparer.OrdinalIgnoreCase);
+   readonly Dictionary<string, bool> _approvedExceptionsByFile = new(StringComparer.OrdinalIgnoreCase);
 
-   bool HoldsAnApprovedException(string relativePath)
+   bool HasApprovedException(string relativePath)
    {
-      if(!_filesHoldingAnApprovedException.TryGetValue(relativePath, out var holds))
+      if(!_approvedExceptionsByFile.TryGetValue(relativePath, out var holds))
       {
          var path = Path.Combine(_compze.Root, relativePath);
-         _filesHoldingAnApprovedException[relativePath] = holds = File.Exists(path) && File.ReadAllText(path).Contains("rationale:violation-approved:", StringComparison.Ordinal);
+         _approvedExceptionsByFile[relativePath] = holds = File.Exists(path) && File.ReadAllText(path).Contains("rationale:violation-approved:", StringComparison.Ordinal);
       }
       return holds;
    }
 
    ///<summary>A type's declaring files are what its PDB names, which an interface without method bodies, or an enum, leaves empty: then its declaration says.</summary>
-   bool DeclaresTheType(string relativePath, PublicApiItem item)
+   bool IsTypeDeclarationFile(string relativePath, PublicApiItem item)
       => item.IsType && Regex.IsMatch(File.ReadAllText(Path.Combine(_compze.Root, relativePath)), $@"\b(class|interface|struct|enum|record|delegate\s[^(]*)\s+{Regex.Escape(item.SpelledName)}\b");
 
    bool IsCandidate(Usage usage)
    {
       if(usage.CompzeLibraries.Count > 0 || usage.RepositoryCount > _maxUsers) return false;
-      return !CompzeCheckout.IsTestingLibrary(usage.Item.Library) || !usage.TestProjectsOtherThanItsOwnSpecifications.Any();
+      return !CompzeCheckout.IsTestingLibrary(usage.Item.Library) || !usage.OtherTestProjects.Any();
    }
 
    ///<summary>
@@ -591,7 +591,7 @@ sealed class UsageReport
       foreach(var consumer in _consumers)
       {
          var builds = consumer.BuiltProjects.Count == 0 ? "no builds" : $"built {consumer.BuiltProjects.Min(it => it.built):yyyy-MM-dd} to {consumer.BuiltProjects.Max(it => it.built):yyyy-MM-dd}";
-         text.AppendLine($"- **{consumer.Name}** ({consumer.Path}): {consumer.BuiltProjects.Count + consumer.ProjectsWithoutABuild.Count} projects, {consumer.BuiltProjects.Count} of them built, {builds}.");
+         text.AppendLine($"- **{consumer.Name}** ({consumer.Path}): {consumer.BuiltProjects.Count + consumer.UnbuiltProjects.Count} projects, {consumer.BuiltProjects.Count} of them built, {builds}.");
       }
       foreach(var other in _notConsumers) text.AppendLine($"- **{other.Name}** ({other.Path}): references no Compze package; not searched.");
       text.AppendLine();
@@ -629,8 +629,8 @@ sealed class UsageReport
          text.AppendLine("|---|---|---|---|---|---|");
          foreach(var usage in library.OrderBy(it => it.RepositoryCount).ThenBy(it => it.Item.TypeName + "." + it.Item.MemberName, StringComparer.Ordinal).ThenBy(it => it.Item.Line))
          {
-            var kind = (usage.Item.IsType ? usage.Item.TypeKind : usage.Item.MemberKind) + (usage.ApprovedExceptionInItsFile ? ", approved exception in its file" : "");
-            text.AppendLine($"| `{usage.Item.DisplayName}` | {kind} | {usage.FilesInItsOwnLibrary} | {usage.CompzeTests} | {string.Join(", ", usage.ElsewhereInCompze)} | {usage.Users} |");
+            var kind = (usage.Item.IsType ? usage.Item.TypeKind : usage.Item.MemberKind) + (usage.HasApprovedExceptionInSource ? ", approved exception in its file" : "");
+            text.AppendLine($"| `{usage.Item.DisplayName}` | {kind} | {usage.ReferencingFilesInDeclaringLibrary} | {usage.CompzeTests} | {string.Join(", ", usage.ElsewhereInCompze)} | {usage.Users} |");
          }
       }
       return text.ToString();
@@ -643,7 +643,7 @@ sealed class UsageReport
       var listed = Listed().ToHashSet();
       foreach(var usage in _usages)
          text.AppendLine(string.Join('\t', usage.Item.Library, usage.Item.FullTypeName, usage.Item.TypeKind, usage.Item.MemberKind, usage.Item.MemberName, string.Join(' ', usage.CompzeLibraries),
-                                     usage.FilesInItsOwnLibrary, string.Join(' ', usage.CompzeTestProjects), string.Join(' ', usage.ElsewhereInCompze), usage.ApprovedExceptionInItsFile,
+                                     usage.ReferencingFilesInDeclaringLibrary, string.Join(' ', usage.CompzeTestProjects), string.Join(' ', usage.ElsewhereInCompze), usage.HasApprovedExceptionInSource,
                                      string.Join(' ', usage.RepositoriesByCompiledReference), string.Join(' ', usage.RepositoriesBySourceOnly), listed.Contains(usage)));
       return text.ToString();
    }

@@ -77,17 +77,17 @@ sealed class CompiledAssembly : IDisposable
 
    public IEnumerable<Use> UsesOf(IReadOnlyDictionary<string, CompiledAssembly> providers)
    {
-      var typesWithAMemberUsed = new HashSet<(string Provider, string Type)>();
+      var typesWithReferencedMembers = new HashSet<(string Provider, string Type)>();
       foreach(var handle in _reader.MemberReferences)
       {
          var reference = _reader.GetMemberReference(handle);
          if(TypeReferenceOf(reference.Parent) is not { } typeReference) continue;
          var (assembly, type) = _signatures.AssemblyAndFullNameOf(typeReference);
          if(assembly == null || !providers.TryGetValue(assembly, out var provider)) continue;
-         typesWithAMemberUsed.Add((provider.Name, type));
+         typesWithReferencedMembers.Add((provider.Name, type));
          var member = _reader.GetString(reference.Name);
          var signature = reference.GetKind() == MemberReferenceKind.Method
-                            ? SignatureAsText.Of(reference.DecodeMethodSignature(_signatures, null))
+                            ? SignatureAsText.Format(reference.DecodeMethodSignature(_signatures, null))
                             : reference.DecodeFieldSignature(_signatures, null);
          yield return new Use(provider.Name, type, member, signature, provider.VisibilityOfMember(type, member, signature));
       }
@@ -95,7 +95,7 @@ sealed class CompiledAssembly : IDisposable
       foreach(var handle in _reader.TypeReferences)
       {
          var (assembly, type) = _signatures.AssemblyAndFullNameOf(handle);
-         if(assembly == null || !providers.TryGetValue(assembly, out var provider) || typesWithAMemberUsed.Contains((provider.Name, type))) continue;
+         if(assembly == null || !providers.TryGetValue(assembly, out var provider) || typesWithReferencedMembers.Contains((provider.Name, type))) continue;
          yield return new Use(provider.Name, type, "", "", provider.VisibilityOfType(type));
       }
    }
@@ -106,7 +106,7 @@ sealed class CompiledAssembly : IDisposable
    string VisibilityOfMember(string type, string member, string signature)
    {
       if(!_typesByFullName.Value.TryGetValue(type, out var handle)) return "unknown";
-      for(TypeDefinitionHandle? declaring = handle; declaring is { } current; declaring = BaseTypeInThisAssembly(current))
+      for(TypeDefinitionHandle? declaring = handle; declaring is { } current; declaring = FindLocalBaseType(current))
       {
          if(DeclarationOf(current, member, signature) is { } isVisible)
             return IsVisibleOutside(handle) && isVisible ? "public" : "internal";
@@ -120,7 +120,7 @@ sealed class CompiledAssembly : IDisposable
       foreach(var methodHandle in type.GetMethods())
       {
          var method = _reader.GetMethodDefinition(methodHandle);
-         if(_reader.GetString(method.Name) != member || SignatureAsText.Of(method.DecodeSignature(_signatures, null)) != signature) continue;
+         if(_reader.GetString(method.Name) != member || SignatureAsText.Format(method.DecodeSignature(_signatures, null)) != signature) continue;
          return (method.Attributes & MethodAttributes.MemberAccessMask) is MethodAttributes.Public or MethodAttributes.Family or MethodAttributes.FamORAssem;
       }
       foreach(var fieldHandle in type.GetFields())
@@ -132,7 +132,7 @@ sealed class CompiledAssembly : IDisposable
       return null;
    }
 
-   TypeDefinitionHandle? BaseTypeInThisAssembly(TypeDefinitionHandle handle)
+   TypeDefinitionHandle? FindLocalBaseType(TypeDefinitionHandle handle)
    {
       var baseType = _reader.GetTypeDefinition(handle).BaseType;
       if(baseType.IsNil) return null;
@@ -185,7 +185,7 @@ sealed class SignatureAsText : ISignatureTypeProvider<string, object?>
 
    public SignatureAsText(MetadataReader reader) => _reader = reader;
 
-   public static string Of(MethodSignature<string> signature) =>
+   public static string Format(MethodSignature<string> signature) =>
       $"{(signature.GenericParameterCount > 0 ? $"<{signature.GenericParameterCount}>" : "")}({string.Join(", ", signature.ParameterTypes)}) : {signature.ReturnType}";
 
    ///<summary>The assembly a type reference resolves to, or null for one in the referencing assembly's own module, and the<br/>
@@ -230,7 +230,7 @@ sealed class SignatureAsText : ISignatureTypeProvider<string, object?>
    public string GetGenericTypeParameter(object? genericContext, int index) => $"!{index}";
    public string GetGenericMethodParameter(object? genericContext, int index) => $"!!{index}";
    public string GetModifiedType(string modifier, string unmodifiedType, bool isRequired) => $"{unmodifiedType} {(isRequired ? "modreq" : "modopt")}({modifier})";
-   public string GetFunctionPointerType(MethodSignature<string> signature) => $"method {Of(signature)}";
+   public string GetFunctionPointerType(MethodSignature<string> signature) => $"method {Format(signature)}";
 
    static string FullNameOf(MetadataReader reader, TypeDefinitionHandle handle)
    {
