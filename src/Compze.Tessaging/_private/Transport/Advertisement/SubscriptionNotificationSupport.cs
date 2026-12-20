@@ -3,7 +3,7 @@ using Compze.Tessaging.Endpoints;
 
 namespace Compze.Tessaging._private.Transport.Advertisement;
 
-///<summary>The optional part of <see cref="EndpointInformation"/> that tells peers this instance understands
+///<summary>The optional part of <see cref="EndpointInformation"/> that indicates to peers this instance understands
 /// subscription notifications. An empty set advertises support for sending them with no handlers of its own.</summary>
 sealed class SubscriptionNotificationSupport
 {

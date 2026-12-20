@@ -43,33 +43,33 @@ interface ITessagesInFlightTracker
 
     ///<summary>The sender queued <paramref name="transportTessage"/> for best-effort delivery to <paramref name="remoteEndpointId"/>.<br/>
     /// It stays in flight until <see cref="BestEffortDeliveryEnded"/>.</summary>
-    void QueuedForBestEffortDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId);
+    void QueuedForBestEffortDelivery(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId);
 
     ///<summary>The sender finished posting <paramref name="transportTessage"/> to <paramref name="remoteEndpointId"/> or dropped it.<br/>
     /// A failed post can leave the subscriber still handling the tevent.</summary>
-    void BestEffortDeliveryEnded(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId);
+    void BestEffortDeliveryEnded(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId);
 
     ///<summary>Tracks <paramref name="transportTessage"/> until <see cref="ExactlyOnceDeliveryCompleted"/>.<br/>
     /// The timeout report includes the current <paramref name="deliveryStreamStep"/>.</summary>
-    void QueuedForExactlyOnceDelivery(TransportTessage.OutGoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamStep);
+    void QueuedForExactlyOnceDelivery(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamStep);
 
     ///<summary>The sender's exactly-once delivery stream to <paramref name="receiverId"/> is done with<br/>
     /// <paramref name="transportTessage"/>: the receiver acknowledged it, and the sender marked it as received. Should the<br/>
     /// marking fail, the stream reports that failure, and the sender's next process delivers the tessage again.</summary>
-    void ExactlyOnceDeliveryCompleted(TransportTessage.OutGoing transportTessage, EndpointId receiverId);
+    void ExactlyOnceDeliveryCompleted(TransportTessage.Outgoing transportTessage, EndpointId receiverId);
 
     ///<summary>Tracks handling of <paramref name="tessage"/> until <see cref="HandlingEnded"/>.<br/>
     /// Tracking starts at arrival for best-effort subscribers, at enqueue for the inbox and at commit<br/>
     /// for self-sends. The timeout report includes <paramref name="handlingStep"/> when available.</summary>
-    void EnqueuedForHandling(TransportTessage.InComing tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingStep);
+    void EnqueuedForHandling(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingStep);
 
     ///<summary>The endpoint <paramref name="handlingEndpointId"/> handled <paramref name="tessage"/>, dropped a best-effort tevent<br/>
     /// or marked a tessage failed with <paramref name="exception"/>.</summary>
-    void HandlingEnded(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception? exception);
+    void HandlingEnded(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception? exception);
 
     ///<summary>Records the exception from the latest failed handling attempt for the timeout report.<br/>
     /// The tessage remains in flight until handling ends, including any retries.</summary>
-    void HandlingAttemptFailed(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception exception);
+    void HandlingAttemptFailed(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception exception);
 
     ///<summary>A tevent was queued on one observer's dispatch queue — observation work now in flight until the matching<br/>
     /// <see cref="TeventObservationDispatched"/>. Reported per matching observer: a tevent three observers observe is three<br/>

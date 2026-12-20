@@ -17,7 +17,7 @@ static class FramedConnectionWire
    ///<summary>A typermedia tuery, as a request frame's code.</summary>
    internal const byte TypermediaTuery = 3;
 
-   ///<summary>The handler ran and answered, as a response frame's code.</summary>
+   ///<summary>The handler returned successfully, as a response frame's code.</summary>
    internal const byte Success = 1;
 
    ///<summary>How many outstanding requests an endpoint accepts on a connection.</summary>
@@ -27,18 +27,18 @@ static class FramedConnectionWire
    internal const int IntroductionLength = 16 + sizeof(ulong);
 
    ///<summary>What either side of a connection says first: <c>CPZE</c> and the version of the wire, <see cref="TestTransportProtocol.Version"/>.</summary>
-   internal static byte[] Preface => PrefaceOfVersion(TestTransportProtocol.Version);
+   internal static byte[] Preface => CreatePreface(TestTransportProtocol.Version);
 
    ///<summary>The preface of a peer that speaks <paramref name="version"/> of the wire: every version has <c>CPZE</c> and<br/>
    /// its number for one.</summary>
-   internal static byte[] PrefaceOfVersion(byte version) => [(byte)'C', (byte)'P', (byte)'Z', (byte)'E', version];
+   internal static byte[] CreatePreface(byte version) => [(byte)'C', (byte)'P', (byte)'Z', (byte)'E', version];
 
    ///<summary>Whether the current test's transport speaks this wire over a named pipe, and not over a TCP socket.</summary>
-   internal static bool IsSpokenOverANamedPipeInTheCurrentTest => TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes;
+   internal static bool UsesNamedPipes => TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes;
 
    ///<summary>What a client says of itself after its preface: which client instance it is, and which of that instance's<br/>
    /// connections this one is.</summary>
-   internal static byte[] Introduction(Guid clientInstance, ulong connectionNumber)
+   internal static byte[] EncodeIntroduction(Guid clientInstance, ulong connectionNumber)
    {
       var introduction = new byte[IntroductionLength];
       clientInstance.TryWriteBytes(introduction, bigEndian: true, out _);
@@ -48,7 +48,7 @@ static class FramedConnectionWire
 
    ///<summary>A whole frame: its length, <paramref name="kind"/>, <paramref name="code"/>, <paramref name="exchangeId"/>,<br/>
    /// and what <paramref name="extensionsAndPayload"/> writes.</summary>
-   internal static byte[] Frame(byte kind, byte code, ulong exchangeId, Action<BinaryWriter> extensionsAndPayload)
+   internal static byte[] EncodeFrame(byte kind, byte code, ulong exchangeId, Action<BinaryWriter> extensionsAndPayload)
    {
       using var frame = new MemoryStream();
       using var writer = new BinaryWriter(frame, Encoding.UTF8, leaveOpen: true);
@@ -64,8 +64,8 @@ static class FramedConnectionWire
 
    ///<summary>The request frame of a typermedia tuery whose caller says that <paramref name="millisecondsRemaining"/><br/>
    /// remain until its deadline: two minutes, unless the specification says otherwise.</summary>
-   internal static byte[] TueryFrame(ulong exchangeId, string typeId, string typeName, string serializedTuery, long millisecondsRemaining = 120_000) =>
-      Frame(RequestFrame, TypermediaTuery, exchangeId, writer =>
+   internal static byte[] EncodeTueryFrame(ulong exchangeId, string typeId, string typeName, string serializedTuery, long millisecondsRemaining = 120_000) =>
+      EncodeFrame(RequestFrame, TypermediaTuery, exchangeId, writer =>
       {
          writer.Write((ushort)sizeof(long));
          writer.Write(millisecondsRemaining);
@@ -76,7 +76,7 @@ static class FramedConnectionWire
       });
 
    internal static async Task WriteFrameAsync(Stream stream, byte kind, byte code, ulong exchangeId, Action<BinaryWriter> extensionsAndPayload, CancellationToken token) =>
-      await stream.WriteAsync(Frame(kind, code, exchangeId, extensionsAndPayload), token);
+      await stream.WriteAsync(EncodeFrame(kind, code, exchangeId, extensionsAndPayload), token);
 
    internal static void WriteString(BinaryWriter writer, string value)
    {
@@ -85,7 +85,7 @@ static class FramedConnectionWire
       writer.Write(bytes);
    }
 
-   ///<summary>Reads a response frame, and answers the id of the exchange it ends and the outcome it reports.</summary>
+   ///<summary>Reads a response frame, and returns the id of the exchange it ends and the outcome it reports.</summary>
    internal static async Task<(ulong Id, byte Outcome)> ReadOutcomeAsync(Stream stream, CancellationToken token)
    {
       var frame = await ReadFrameAsync(stream, token);
@@ -93,7 +93,7 @@ static class FramedConnectionWire
       return (BinaryPrimitives.ReadUInt64LittleEndian(frame.AsSpan(2)), frame[1]);
    }
 
-   ///<summary>Reads a request frame, and answers the id of the exchange it begins.</summary>
+   ///<summary>Reads a request frame, and returns the id of the exchange it begins.</summary>
    internal static async Task<ulong> ReadRequestIdAsync(Stream stream, CancellationToken token)
    {
       var frame = await ReadFrameAsync(stream, token);

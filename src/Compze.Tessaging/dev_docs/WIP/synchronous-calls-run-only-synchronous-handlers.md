@@ -68,7 +68,7 @@ Of the `todo:urgent` waits the backlog lists, this removes the three in `LocalTy
 ## Inside: how a handler knows it is synchronous
 
 Each sync form of a public registrar is now a default interface method that wraps the handler in a completed `Task` and
-calls the asynchronous form, so by the time the roster has it, the difference is gone. Instead:
+calls the asynchronous form, so by the time the handler map has it, the difference is gone. Instead:
 
 - **The sync forms become members that Compze's registrars implement,** without a default body, and record the handler
   as synchronous: `IBestEffortTeventHandlerRegistrar.ForTevent(Action<TTevent, IUnitOfWorkResolver>)`,
@@ -90,7 +90,7 @@ What `Publish` does, in the caller's unit of work, whose transaction is T. The o
 1. Assert that there is a T and that the engine hasn't stopped.
 2. Choose the remote delivery the tevent's type demands, and validate it (`UnitOfWorkTeventPublisher.FindRemoteDelivery`): in memory, and synchronous
    already.
-3. Queue the tevent for the observers at T's commit (`TeventObservationDispatcher.QueueAtTheCommitOf`): synchronous
+3. Queue the tevent for the observers at T's commit (`TeventObservationDispatcher.EnqueueOnCommit`): synchronous
    already.
 4. Look up the participation handlers matching the tevent's wrapper type, and **assert that every one is synchronous**:
    the new step, in `TessageHandlerExecutor.ExecuteTeventHandlers`, before it runs the first. A refused publish throws in T,
@@ -215,17 +215,17 @@ A synchronous `Get` or `Post` to a type the endpoint serves itself goes through 
 the transport server would a request that arrived over the wire, so a remotable API behaves the same wherever it is
 served. Before this change it waited for the asynchronous loopback. As built:
 
-- **Refused before anything else** when the type's handler is asynchronous, from the roster, before the request is built:
+- **Rejected before anything else** when the type's handler is asynchronous, from the handler map, before the request is built:
   `SynchronousCall.Get` and `SynchronousCall.Post` name the call and say to call `GetAsync` or `PostAsync`.
 - **Otherwise the same steps, synchronously:** the request is serialized and validated as now; `TransportRequestHandlerMap`
   gets a synchronous loopback dispatch with the same admission, so stopping the endpoint still drains it, the same
   deadline check, and the same classification of failures into a `TransportResponse`, shared with the asynchronous
   dispatch; Typermedia's request handlers get synchronous forms of their three kinds; the reply is decoded as now.
-- **The handler's token:** today the executing side's lifetime (`RemoteCallLifetime.OfAnExecution`) cancels on the
-  thread pool, so that code a handler registers on its token never runs on the `PoolFreeTimer`'s thread, and its
+- **The handler's token:** today the executing side's lifetime (`RemoteCallLifetime.CreateForExecution`) cancels on the
+  thread pool, so that code a handler registers on its token never runs on the `Transport.DedicatedThreadTimer`'s thread, and its
   `DisposeAsync` waits for that cancellation. A synchronous loopback needs a lifetime that keeps the first property
   without the pool: one that, when the call ends early, cancels on a thread of its own, started then, and whose `Dispose`
-  joins that thread. A call that ends normally starts no thread. Built as `RemoteCallLifetime.OfASynchronousExecution`;
+  joins that thread. A call that ends normally starts no thread. Built as `RemoteCallLifetime.CreateForSynchronousExecution`;
   its `Dispose` refuses a lifetime that cancels on the pool, and `DisposeAsync` one that cancels on a thread of its own.
 - **Cancelling it:** the handler runs on the caller's thread, so a caller that cancels a synchronous loopback call waits
   for the handler to return, or to give up on its token. The asynchronous loopback stops waiting at once, and leaves the
@@ -275,7 +275,7 @@ public interface IUnitOfWorkTommandSender
    //existing: SendAsync
 
    ///<summary>Sends <paramref name="tommand"/> within the caller's unit of work, exactly-once, as SendAsync does, on the calling thread:
-   /// inline to a handler in this endpoint's roster, which must be registered in its synchronous form; to this endpoint's own inbox
+   /// inline to a handler in this endpoint's handler map, which must be registered in its synchronous form; to this endpoint's own inbox
    /// when the handler is deferred; or through the outbox to the endpoint that handles it, waiting for one at most the endpoint's
    /// handler-availability patience.</summary>
    void Send(IExactlyOnceTommand tommand, CancellationToken cancellationToken = default);
@@ -348,7 +348,7 @@ included. By compze-owner-rep, the same day:
 
 - **Failing at registration.** True only where one kind of call reaches a handler. A near case: an endpoint that stores a
   taggregate type, with an asynchronous participation handler subscribed to its tevents. Even there it isn't certain that
-  the taggregate publishes a tevent of the subscribed type, and checking it would couple Tessaging's roster to Teventive's
+  the taggregate publishes a tevent of the subscribed type, and checking it would couple Tessaging's handler map to Teventive's
   stores. The check at the call fails just as surely, the first time the code runs.
 - **Running a taggregate's asynchronous handlers later in the unit of work,** at an asynchronous point before the commit.
   It would change when handlers run relative to the taggregate's cascade, which a handler may rely on, and a synchronous
@@ -399,7 +399,7 @@ Done the same day, after its branch reached main (c1866ddbf), with a row for the
 Each builds with no warnings and passes, committed and pushed as it lands. Done ones are marked with their commit:
 
 1. **Registrations remember whether a handler is synchronous.** The registrars implement the synchronous forms, and the
-   roster and the executors carry the difference. No behavior changes. *Done: 9eea33792.* Built as `TessageHandler` and
+   handler map and the executors carry the difference. No behavior changes. *Done: 9eea33792.* Built as `TessageHandler` and
    `TessageHandlerWithResult`, each a handler in the form it was registered in.
 2. **The local navigators:** `Execute` runs synchronous handlers on the calling thread and refuses asynchronous ones.
    *Done: 674b31578.* The refusal's message lives in `SynchronousCall`, named by the call's verb and its asynchronous form.

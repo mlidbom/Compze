@@ -365,7 +365,7 @@ Besides the address it listens on:
     across machines, whose connect to its registry server had 10 seconds of its own until then.
   - Specified on one machine for both transports: a pure client's connect to an address nothing answers at
     fails with `TessageNotExecutedException` within the five seconds
-    (`When_a_pure_client_connects_to_an_address_where_nothing_answers_the_connect`). Keepalive cannot be
+    (`When_a_pure_client_connects_to_an_address_where_nothing_responds_to_the_connection_attempt`). Keepalive cannot be
     specified on one machine, whose operating system answers the probes.
   - Run 2026-11-14 on .NET 10, against a server that accepts and never responds, and an address nothing answers
     at: both `HttpClient.Timeout` and `ConnectTimeout` end the request in a `TaskCanceledException` whose

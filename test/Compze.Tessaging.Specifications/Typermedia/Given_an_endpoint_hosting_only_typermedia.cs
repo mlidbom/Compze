@@ -17,7 +17,7 @@ using Compze.Tessaging.Typermedia.Client;
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tessaging.Specifications.Typermedia;
-///<summary>The end-to-end proof that a typermedia-only composition works: a best-effort endpoint whose roster holds only typermedia handlers serves a remote client.</summary>
+///<summary>The end-to-end proof that a typermedia-only composition works: a best-effort endpoint whose handler map holds only typermedia handlers serves a remote client.</summary>
 public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
 {
    readonly TestingEndpointHost _host;
@@ -54,13 +54,13 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
          .ForTuery(Option<Greeting> (OptionalGreetingTuery tuery) => tuery.Exists ? new Greeting { Message = "Hello Ada!" } : Option.None)
-         .ForTuery((LocalLookupTuery tuery) => Lookup.Answer(tuery.Exists))
-         .ForTuery((LookupTuery tuery) => Lookup.Answer(tuery.Exists))
+         .ForTuery((LocalLookupTuery tuery) => Lookup.Create(tuery.Exists))
+         .ForTuery((LookupTuery tuery) => Lookup.Create(tuery.Exists))
          .ForTuery((GreetingTuery tuery) => new Greeting { Message = $"Hello {tuery.Name}!" });
 
       protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
-         .ForTommand((LocalLookupTommand tommand) => Lookup.Answer(tommand.Exists))
-         .ForTommand((LookupTommand tommand) => Lookup.Answer(tommand.Exists))
+         .ForTommand((LocalLookupTommand tommand) => Lookup.Create(tommand.Exists))
+         .ForTommand((LookupTommand tommand) => Lookup.Create(tommand.Exists))
          .ForTommand((RegisterGreeterTommand tommand) => new GreeterRegistered { Name = tommand.Name });
    }
 
@@ -82,7 +82,7 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
    [PCT] public void a_remote_client_posting_a_tommand_receives_the_handlers_result() =>
       _client.Navigator.Post(RegisterGreeterTommand.Create("Greta")).Name.Must().Be("Greta");
 
-   [PCT] public void a_remote_tuery_answering_an_option_restores_Some_with_its_value_and_None()
+   [PCT] public void a_remote_tuery_returning_an_option_restores_Some_with_its_value_and_None()
    {
       _client.Navigator.Get(new OptionalGreetingTuery { Exists = true }).Must().Satisfy(it => it is Option<Greeting>.Some { Value.Message: "Hello Ada!" });
       _client.Navigator.Get(new OptionalGreetingTuery { Exists = false }).Must().Satisfy(it => it is Option<Greeting>.None);

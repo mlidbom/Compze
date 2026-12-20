@@ -31,7 +31,7 @@ partial class Inbox
          // ReSharper disable once MemberCanBePrivate.Local Resharper is just confused....
          internal class HandlerExecutionTask
          {
-            internal readonly TransportTessage.InComing TransportTessage;
+            internal readonly TransportTessage.Incoming TransportTessage;
             readonly Coordinator _coordinator;
             readonly Func<object, IUnitOfWorkResolver, CancellationToken, Task> _tessageTask;
             readonly ITaskRunner _taskRunner;
@@ -197,7 +197,7 @@ partial class Inbox
             Exception? FindDeserializationFailure()
             {
                Step.StartStep("deserializing it");
-               return TransportTessage.TheFailureToDeserializeAndKeepIt();
+               return TransportTessage.DeserializeAndCacheOrReturnFailure();
             }
 
             ///<summary>Records <paramref name="permanentFailure"/> and marks the tessage failed on its first handling attempt<br/>
@@ -239,7 +239,7 @@ partial class Inbox
                      await _tessageStorage.DeleteHandledAsync(TransportTessage, _stopping).caf();
                      _stopping.ThrowIfCancellationRequested();
                      Step.StartStep("running its handlers");
-                     await _tessageTask(TransportTessage.DeserializeTessageAndCacheForNextCall(), unitOfWork, _stopping).caf();
+                     await _tessageTask(TransportTessage.GetOrDeserializeTessage(), unitOfWork, _stopping).caf();
                      Step.StartStep("committing the unit of work that handled it");
                   }, _transactionTimeout).caf();
                }
@@ -328,7 +328,7 @@ partial class Inbox
             FailingTessage AsFailingTessage() =>
                new(TessageId, Sender, TransportTessage.TessageTypeId.Type, TransportTessage.DeserializedApplicationTessage, _failureHistory.FailedHandlingAttempts, _failureHistory.FailingDuration);
 
-            internal HandlerExecutionTask(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailureHistory failureHistory, InboxHandlingChoices inboxHandling, HandlingOrderScope orderScope, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, NonTransactionalTommandRegistration? nonTransactionalHandler, CancellationToken stopping)
+            internal HandlerExecutionTask(TransportTessage.Incoming transportTessage, EndpointId sender, HandlingFailureHistory failureHistory, InboxHandlingChoices inboxHandling, HandlingOrderScope orderScope, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, NonTransactionalTommandRegistration? nonTransactionalHandler, CancellationToken stopping)
             {
                TessageId = transportTessage.TessageId;
                TransportTessage = transportTessage;
@@ -347,7 +347,7 @@ partial class Inbox
                _stopping = stopping;
                if(transportTessage.TessageTypeId.Type == typeof(ScheduledTeventPublication))
                {
-                  EarliestHandlingTimeUtc = ((ScheduledTeventPublication)transportTessage.DeserializeTessageAndCacheForNextCall()).EarliestHandlingTimeUtc;
+                  EarliestHandlingTimeUtc = ((ScheduledTeventPublication)transportTessage.GetOrDeserializeTessage()).EarliestHandlingTimeUtc;
                   _tessageTask = (publication, unitOfWork, cancellationToken) => ((ScheduledTeventPublication)publication).PublishAsync(unitOfWork, cancellationToken);
                }
                else _tessageTask = CreateTessageTask();
@@ -358,7 +358,7 @@ partial class Inbox
                TransportTessage.TessageTypeEnum switch
                {
                   //The whole wrapped tevent travels the wire, so a received tevent arrives already wrapped; Wrapped normalizes and passes it through unchanged.
-                  TransportTessageType.ExactlyOnceTevent  => (tessage, unitOfWork, cancellationToken) => _executor.ExecuteTeventHandlersAsync(PublisherTevent.Wrapped((ITevent)tessage), unitOfWork, cancellationToken),
+                  TransportTessageType.ExactlyOnceTevent  => (tessage, unitOfWork, cancellationToken) => _executor.ExecuteTeventHandlersAsync(PublisherTevent.WrapIfNeeded((ITevent)tessage), unitOfWork, cancellationToken),
                   TransportTessageType.ExactlyOnceTommand => (tessage, unitOfWork, cancellationToken) => _executor.ExecuteTommandHandlerAsync((IExactlyOnceTommand)tessage, unitOfWork, cancellationToken),
                   TransportTessageType.BestEffortTevent => throw new ArgumentOutOfRangeException(),
                   _                                     => throw new ArgumentOutOfRangeException()

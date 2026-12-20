@@ -14,13 +14,13 @@ class NullOpTessagesInFlightTracker : ITessagesInFlightTracker
    public void ConnectionInstallationFinished(EndpointId peerId) {}
    public void OutboxNumberingDue() {}
    public void OutboxNumberingRan() {}
-   public void QueuedForBestEffortDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) {}
-   public void QueuedForExactlyOnceDelivery(TransportTessage.OutGoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamStep) {}
-   public void ExactlyOnceDeliveryCompleted(TransportTessage.OutGoing transportTessage, EndpointId receiverId) {}
-   public void EnqueuedForHandling(TransportTessage.InComing tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingStep) {}
-   public void HandlingEnded(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception? exception) {}
-   public void HandlingAttemptFailed(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception exception) {}
-   public void BestEffortDeliveryEnded(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) {}
+   public void QueuedForBestEffortDelivery(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId) {}
+   public void QueuedForExactlyOnceDelivery(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamStep) {}
+   public void ExactlyOnceDeliveryCompleted(TransportTessage.Outgoing transportTessage, EndpointId receiverId) {}
+   public void EnqueuedForHandling(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingStep) {}
+   public void HandlingEnded(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception? exception) {}
+   public void HandlingAttemptFailed(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception exception) {}
+   public void BestEffortDeliveryEnded(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId) {}
    public void TeventObservationQueued(Type wrapperTeventType) {}
    public void TeventObservationDispatched(Type wrapperTeventType) {}
 }

@@ -58,7 +58,7 @@ public class Stopping_remote_request_admission
       var request = new TransportRequest(TransportRequestKind.TypermediaTuery, TessageId.New(),
          receiver.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(DisconnectedPeerTuery)), "{}", budget: new RemoteCallBudget(Typermedia.RemoteCallDeadline.Minutes(1), TimeProvider.System));
       var response = await DispatchAsync(receiver, request);
-      response.Outcome.Must().Be(TransportOutcome.RefusedBeforeExecution);
+      response.Outcome.Must().Be(TransportOutcome.RejectedBeforeExecution);
       response.FailureType.Must().Be(typeof(Engine.Exceptions.NoHandlerException).FullName!);
    }
 
@@ -73,7 +73,7 @@ public class Stopping_remote_request_admission
          var request = new TransportRequest(TransportRequestKind.TypermediaTuery, TessageId.New(), typeId, nameof(DisconnectedPeerTuery),
                                             body, budget: new RemoteCallBudget(Typermedia.RemoteCallDeadline.Minutes(1), TimeProvider.System));
          var response = await DispatchAsync(receiver, request);
-         response.Outcome.Must().Be(TransportOutcome.RefusedBeforeExecution);
+         response.Outcome.Must().Be(TransportOutcome.RejectedBeforeExecution);
          response.FailureType.Must().NotBe(typeof(Engine.Exceptions.NoHandlerException).FullName!);
       }
    }

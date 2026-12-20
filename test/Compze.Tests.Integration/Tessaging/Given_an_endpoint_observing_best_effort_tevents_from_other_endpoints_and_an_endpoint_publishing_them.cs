@@ -47,14 +47,14 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
 
    ///<summary>A dynamic observer on the observing endpoint, which records the sequence number of each tevent it observes<br/>
    /// and passes through <paramref name="gate"/>.</summary>
-   IDisposable ObserveOnTheObservingEndpoint(ConcurrentQueue<int> observedSequenceNumbers, IThreadGate gate) =>
+   IDisposable ObserveAtSubscriber(ConcurrentQueue<int> observedSequenceNumbers, IThreadGate gate) =>
       _observingEndpoint.ServiceLocator.Resolve<IDynamicTeventObservers>().ObserveTevents(observe => observe.ForTevent((IMyPriceTevent.Quoted tevent) =>
       {
          observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
          gate.AwaitPassThrough();
       }));
 
-   void PublishOnThePublishingEndpoint(int sequenceNumber) =>
+   void PublishAtSource(int sequenceNumber) =>
       _publishingEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
          unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyBestEffortTevent { SequenceNumber = sequenceNumber }));
 
@@ -68,8 +68,8 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
       {
          await base.InitializeAsyncInternal();
          //No wait between creating the observer and publishing: the observing endpoint's peer already routes the subscribed tevents to it.
-         Observation = ObserveOnTheObservingEndpoint(ObservedSequenceNumbers, ObserverGate);
-         PublishOnThePublishingEndpoint(1);
+         Observation = ObserveAtSubscriber(ObservedSequenceNumbers, ObserverGate);
+         PublishAtSource(1);
          await ObserverGate.AwaitPassedThroughCountEqualToAsync(1);
       }
 
@@ -84,8 +84,8 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
          {
             await base.InitializeAsyncInternal();
             Observation.Dispose();
-            ObserveOnTheObservingEndpoint(_observedBySecondObserver, _secondObserverGate);
-            PublishOnThePublishingEndpoint(2);
+            ObserveAtSubscriber(_observedBySecondObserver, _secondObserverGate);
+            PublishAtSource(2);
             //Tevent 2 is queued for the dynamic observers as it arrives, so once the second observer has observed it, the disposed
             //one had been left out of the arrival's queueing.
             await _secondObserverGate.AwaitPassedThroughCountEqualToAsync(1);

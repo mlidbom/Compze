@@ -130,7 +130,7 @@ public partial class When_delivery_is_interrupted
          backlog.Select(it => (it.TessageId, it.DeliveryStreamSequenceNumber)).Must().SequenceEqual(expected);
       }
 
-      string Described(IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)> batch) =>
+      string Described(IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)> batch) =>
          string.Join(" ", batch.Select(it => names[it.Tessage.TessageId]));
       async Task InterruptReplyAsync(CancellationToken token)
       {

@@ -29,14 +29,14 @@ public class Given_a_peer_advertising_types_the_endpoint_does_not_map : Universa
    readonly TestingEndpointHost _host;
 #pragma warning restore CA2213
    readonly BestEffortEndpoint _endpoint;
-   readonly ConcurrentQueue<int> _sequenceNumbersThePeerReceived = [];
-   readonly IThreadGate _peersHandlerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(10), nameof(_peersHandlerGate));
+   readonly ConcurrentQueue<int> _receivedSequenceNumbers = [];
+   readonly IThreadGate _peerHandlerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(10), nameof(_peerHandlerGate));
 
    public Given_a_peer_advertising_types_the_endpoint_does_not_map()
    {
       _host = MatrixEndpointHost.Create();
-      _endpoint = _host.RegisterEndpoint(new EndpointMappingOnlyTheCommonTestTypes());
-      _host.RegisterEndpoint(new PeerSubscribingAlsoToATeventOfTheIntegrationTests(this));
+      _endpoint = _host.RegisterEndpoint(new CommonMappingsEndpoint());
+      _host.RegisterEndpoint(new IntegrationTeventSubscriber(this));
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -45,39 +45,39 @@ public class Given_a_peer_advertising_types_the_endpoint_does_not_map : Universa
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
          unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyBestEffortTevent { SequenceNumber = 1 }));
-      await _peersHandlerGate.AwaitPassedThroughCountEqualToAsync(1);
+      await _peerHandlerGate.AwaitPassedThroughCountEqualToAsync(1);
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
    [PCT] public void the_endpoint_is_still_running() => _endpoint.IsRunning.Must().BeTrue();
 
-   [PCT] public void the_peer_receives_the_tevent_the_endpoint_publishes_of_a_type_the_endpoint_maps() => _sequenceNumbersThePeerReceived.Must().SequenceEqual([1]);
+   [PCT] public void the_peer_receives_the_tevent_the_endpoint_publishes_of_a_type_the_endpoint_maps() => _receivedSequenceNumbers.Must().SequenceEqual([1]);
 
-   class EndpointMappingOnlyTheCommonTestTypes : BestEffortEndpointDeclaration<EndpointMappingOnlyTheCommonTestTypes>, IEndpointIdentity
+   class CommonMappingsEndpoint : BestEffortEndpointDeclaration<CommonMappingsEndpoint>, IEndpointIdentity
    {
-      public static string Name => "EndpointMappingOnlyTheCommonTestTypes";
+      public static string Name => "CommonMappingsEndpoint";
       public static EndpointId Id { get; } = new(Guid.Parse("9D2A6C14-E583-4B7F-A06D-3F81B5C9E247"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireCommonTestTypeMappings();
    }
 
-   class PeerSubscribingAlsoToATeventOfTheIntegrationTests(Given_a_peer_advertising_types_the_endpoint_does_not_map specification)
-      : BestEffortEndpointDeclaration<PeerSubscribingAlsoToATeventOfTheIntegrationTests>, IEndpointIdentity
+   class IntegrationTeventSubscriber(Given_a_peer_advertising_types_the_endpoint_does_not_map specification)
+      : BestEffortEndpointDeclaration<IntegrationTeventSubscriber>, IEndpointIdentity
    {
       readonly Given_a_peer_advertising_types_the_endpoint_does_not_map _specification = specification;
 
-      public static string Name => "PeerSubscribingAlsoToATeventOfTheIntegrationTests";
+      public static string Name => "IntegrationTeventSubscriber";
       public static EndpointId Id { get; } = new(Guid.Parse("4F7E1B93-2C6A-4D58-9E30-B8A5D17F62C1"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-        .ForTevent((IBestEffortTeventOfTheIntegrationTests _) => {})
+        .ForTevent((IIntegrationBestEffortTevent _) => {})
         .ForTevent((IMyPriceTevent.Quoted tevent) =>
          {
-            _specification._sequenceNumbersThePeerReceived.Enqueue(tevent.SequenceNumber);
-            _specification._peersHandlerGate.AwaitPassThrough();
+            _specification._receivedSequenceNumbers.Enqueue(tevent.SequenceNumber);
+            _specification._peerHandlerGate.AwaitPassThrough();
          });
    }
 }

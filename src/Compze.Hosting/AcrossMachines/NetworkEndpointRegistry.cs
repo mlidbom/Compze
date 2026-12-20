@@ -146,7 +146,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    }
 
    Stream ConnectToServer() =>
-      TcpConnection.StreamOver(TcpConnection.Connect(_serverAddress, VanishedMachineDetection.PatienceForTheConnect, _disposing.Token));
+      TcpConnection.CreateNetworkStream(TcpConnection.Connect(_serverAddress, VanishedMachineDetection.ConnectionTimeout, _disposing.Token));
 
    void SendAnnouncementUpdates(RegistryConnection connection, CancellationToken connectionEnds)
    {
@@ -187,7 +187,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    {
       SocketException => $"no connection could be made: {failure.Message}",
       IOException => $"the connection ended: {failure.Message}",
-      TimeoutException => $"nothing responded to a connect within {VanishedMachineDetection.PatienceForTheConnect.TotalSeconds:0} seconds",
+      TimeoutException => $"nothing responded to a connect within {VanishedMachineDetection.ConnectionTimeout.TotalSeconds:0} seconds",
       _ => throw new UnreachableException($"Unexpected registry connection failure of type {failure.GetType()}.")
    };
 

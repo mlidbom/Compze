@@ -38,7 +38,7 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
 
    EndpointRegistryServer(IPEndPoint listenAddress)
    {
-      _listeningSocket = TcpListeningSocket.StartListeningAt(listenAddress);
+      _listeningSocket = TcpListeningSocket.StartListening(listenAddress);
       Address = (IPEndPoint)_listeningSocket.LocalEndPoint._assert().NotNull();
       Stopped = Task.Run(ServeUntilStoppedAsync).Unwrap();
    }
@@ -117,7 +117,7 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
 
    async Task ServeParticipantAsync(Socket connectedSocket)
    {
-      var connection = new RegistryConnection(TcpConnection.StreamOver(connectedSocket));
+      var connection = new RegistryConnection(TcpConnection.CreateNetworkStream(connectedSocket));
       try
       {
          await new RegistryParticipant(connection, _registries).ServeConnectionAsync(_stopping.Token).caf();

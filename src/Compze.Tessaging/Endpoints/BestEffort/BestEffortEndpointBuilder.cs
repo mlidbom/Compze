@@ -26,7 +26,7 @@ public sealed class BestEffortEndpointBuilder : EndpointBuilder
    /// downgrading the guarantee instead is data loss dressed as success.</summary>
    private protected override ISet<TypeId> ValidateHandlerMapAndGetAdvertisedTypeIds(TessageHandlerMap handlerMap)
    {
-      var exactlyOnceTessageTypes = handlerMap.RegisteredTypesDemandingExactlyOnceDelivery();
+      var exactlyOnceTessageTypes = handlerMap.GetRegisteredTypesRequiringExactlyOnceDelivery();
       State.Assert(exactlyOnceTessageTypes.Count == 0,
                    $"This best-effort endpoint wires no exactly-once delivery machinery — no inbox to persist, dedup, and retry with — but handlers are registered for tessage types whose declared contract demands it: {string.Join(", ", exactlyOnceTessageTypes.Select(it => it.FullName))}. A subscription takes the tessage type's full declared guarantee (observation included: observing a remote exactly-once tevent still requires receiving it exactly-once), and an endpoint that cannot honor a guarantee must not advertise for it. Declare an exactly-once endpoint instead, or handle tessage types that declare no exactly-once contract.");
 

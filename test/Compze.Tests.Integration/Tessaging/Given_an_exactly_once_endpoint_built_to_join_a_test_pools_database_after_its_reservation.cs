@@ -51,8 +51,8 @@ public class Given_an_exactly_once_endpoint_built_to_join_a_test_pools_database_
       var thrown = Invoking(() => _secondHost.RegisterEndpoint(new BetaDeclaration(), new NamedDomainDatabaseEnvironment(_secondHost.Environment, DomainDatabaseName)))
                   .Must().Throw<Exception>().Which;
 
-      var whatThePoolThrewWithinWhatTheContainerWrappedItIn = thrown.GetBaseException();
-      whatThePoolThrewWithinWhatTheContainerWrappedItIn.Message.Must().Contain("TestDatabaseSchemas.CreatedByTheirUsers");
+      var poolFailure = thrown.GetBaseException();
+      poolFailure.Message.Must().Contain("TestDatabaseSchemas.CreatedByTheirUsers");
    }
 
    class AlphaDeclaration : ExactlyOnceEndpointDeclaration<AlphaDeclaration>, IEndpointIdentity

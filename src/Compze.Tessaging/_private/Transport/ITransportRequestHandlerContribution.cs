@@ -4,7 +4,7 @@ namespace Compze.Tessaging._private.Transport;
 /// (<see cref="IEndpointTransportServer"/>): which <see cref="TransportRequestKind"/>s the style serves, and how.<br/>
 /// Registered as a component set member (<c>Singleton.ForSet</c>) by the style's transport registration; the server<br/>
 /// resolves the whole set and serves the union.</summary>
-///<remarks><see cref="TransportRequestKind.EndpointDiscoveryQuery"/> is never contributed — the server itself answers<br/>
+///<remarks><see cref="TransportRequestKind.EndpointDiscoveryQuery"/> is never contributed — the server itself handles<br/>
 /// endpoint-discovery queries, because every endpoint serves discovery no matter what it speaks.</remarks>
 interface ITransportRequestHandlerContribution
 {

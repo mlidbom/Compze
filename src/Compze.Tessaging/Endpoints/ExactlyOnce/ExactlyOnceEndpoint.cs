@@ -176,19 +176,19 @@ public class ExactlyOnceEndpoint : Endpoint
    ///<summary>Ends the watch for a request, if the endpoint watches, and waits for it to end, with the work run when requested to hand over, if that<br/>
    /// runs: <paramref name="stop"/> forcing itself cancels that work. Then gives <paramref name="stop"/> what the work failed on, which doesn't<br/>
    /// force it. The watch that started a handover's stop has ended as it started it, its work too.</summary>
-   private protected override async Task StopHandoverMonitoringAsync(LocalTessagingEngine.Stopping stop)
+   private protected override async Task StopHandoverMonitoringAsync(LocalTessagingEngine.StopOperation stop)
    {
       if(_handoverMonitoringCancellation is not {} stopWatching) return;
       var callbackCancellation = _handoverCallbackCancellation._assert().NotNull();
       await stopWatching.CancelAsync().caf();
-      var forcedStopRegistration = stop.CancelledWhenForced.Register(callbackCancellation.Cancel);
+      var forcedStopRegistration = stop.ForcedStopToken.Register(callbackCancellation.Cancel);
       //refactor: A handover callback that awaits IEndpoint.StopAsync or endpoint disposal waits for a stop
       //   that is itself waiting for the callback. Only the stop timeout breaks the deadlock, after the 30-second
       //   grace period and five-second final join. ExactlyOnceEndpointBuilder.OnHandoverRequested documents
       //   this restriction. An async-local guard would also affect work started and left running by the callback.
       await _handoverMonitor.caf(ConfigureAwaitOptions.SuppressThrowing);
       await forcedStopRegistration.DisposeAsync().caf();
-      if(_handoverCallbackFailure is {} failure) stop.KeepWithoutForcing(failure);
+      if(_handoverCallbackFailure is {} failure) stop.RecordFailureWithoutForcingStop(failure);
       await _handoverMonitor.caf();
       stopWatching.Dispose();
       callbackCancellation.Dispose();

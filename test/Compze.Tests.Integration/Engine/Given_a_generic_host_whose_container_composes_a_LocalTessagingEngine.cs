@@ -40,7 +40,7 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
          _observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
       })));
       var hostBuilder = new HostBuilder().ConfigureServices(configureServices);
-      UseTheContainerAsTheServiceProviderOf(hostBuilder, builder);
+      UseContainerAsServiceProvider(hostBuilder, builder);
       _host = hostBuilder.Build();
    }
 
@@ -55,7 +55,7 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
       }
    }
 
-   async Task StopAndDisposeTheHostAsync()
+   async Task StopAndDisposeHostAsync()
    {
       await _host.StopAsync();
       await ((IAsyncDisposable)_host).DisposeAsync();
@@ -63,22 +63,22 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
 
    public class whose_application_stops_the_engine_in_a_hosted_service_after_it_has_run_while_an_async_observer_still_has_published_tevents_to_observe : Given_a_generic_host_whose_container_composes_a_LocalTessagingEngine
    {
-      IReadOnlyList<int> _observedWhenTheDisposalCompleted = [];
+      IReadOnlyList<int> _observationsAtDisposal = [];
 
       public whose_application_stops_the_engine_in_a_hosted_service_after_it_has_run_while_an_async_observer_still_has_published_tevents_to_observe()
-         : base(services => services.AddHostedService(provider => new StopsTheEngineAsTheHostStops(provider.GetRequiredService<ILocalTessagingEngine>()))) {}
+         : base(services => services.AddHostedService(provider => new EngineShutdownService(provider.GetRequiredService<ILocalTessagingEngine>()))) {}
 
       protected override async Task InitializeAsyncInternal()
       {
          await RunThenPublishAsync();
-         await StopAndDisposeTheHostAsync();
-         _observedWhenTheDisposalCompleted = [.._observedSequenceNumbers];
+         await StopAndDisposeHostAsync();
+         _observationsAtDisposal = [.._observedSequenceNumbers];
       }
 
       [PCT] public void every_tevent_published_before_the_host_stopped_has_been_observed_when_the_disposal_completes() =>
-         _observedWhenTheDisposalCompleted.Must().SequenceEqual([1, 2, 3, 4, 5]);
+         _observationsAtDisposal.Must().SequenceEqual([1, 2, 3, 4, 5]);
 
-      sealed class StopsTheEngineAsTheHostStops(ILocalTessagingEngine engine) : IHostedService
+      sealed class EngineShutdownService(ILocalTessagingEngine engine) : IHostedService
       {
          readonly ILocalTessagingEngine _engine = engine;
          public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -88,21 +88,21 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
 
    public class whose_application_does_not_stop_the_engine_after_it_has_run : Given_a_generic_host_whose_container_composes_a_LocalTessagingEngine
    {
-      Exception _failureOfTheDisposal = null!;
+      Exception _disposalFailure = null!;
 
       public whose_application_does_not_stop_the_engine_after_it_has_run() : base(_ => {}) {}
 
       protected override async Task InitializeAsyncInternal()
       {
          await RunThenPublishAsync();
-         _failureOfTheDisposal = (await InvokingAsync(StopAndDisposeTheHostAsync).Must().ThrowAsync<Exception>()).Which;
+         _disposalFailure = (await InvokingAsync(StopAndDisposeHostAsync).Must().ThrowAsync<Exception>()).Which;
       }
 
       [PCT] public void disposing_the_host_throws_saying_to_stop_the_engine_first() =>
-         _failureOfTheDisposal.ToString().Must().Contain($"Stop it first, with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}");
+         _disposalFailure.ToString().Must().Contain($"Stop it first, with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}");
    }
 
-   static void UseTheContainerAsTheServiceProviderOf(IHostBuilder hostBuilder, IContainerBuilder builder)
+   static void UseContainerAsServiceProvider(IHostBuilder hostBuilder, IContainerBuilder builder)
    {
       switch(builder)
       {

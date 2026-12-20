@@ -82,8 +82,8 @@ partial class HandlerAvailability : IHandlerAvailability
 
       internal Exception CreateTimeoutException() =>
          _liveRoutes.Count == 0
-            ? NoHandlerForTypermediaTypeException.BecausePatienceIsExhausted(_tessageType, _availability._timeout.Duration, _availability._peerRegistry.GetHandlerIds(_tessageType), _incompatibleEndpoints)
-            : MultipleHandlersForTypermediaTypeException.BecausePatienceIsExhausted(_tessageType, _availability._timeout.Duration, [.._liveRoutes.Select(route => route.HandlerEndpointId)]);
+            ? NoHandlerForTypermediaTypeException.FromHandlerAvailabilityTimeout(_tessageType, _availability._timeout.Duration, _availability._peerRegistry.GetHandlerIds(_tessageType), _incompatibleEndpoints)
+            : MultipleHandlersForTypermediaTypeException.FromHandlerAvailabilityTimeout(_tessageType, _availability._timeout.Duration, [.._liveRoutes.Select(route => route.HandlerEndpointId)]);
    }
 
    public EndpointId AwaitBindableReceiver(Type tommandType, CancellationToken cancellationToken)
@@ -116,7 +116,7 @@ partial class HandlerAvailability : IHandlerAvailability
    ///<summary>A local handler, a bindable tommand receiver or exactly one live request/response route<br/>
    /// allows a send to proceed immediately. The outbox queues a tommand for a single known offline receiver.</summary>
    bool IsHandlerAvailable(Type tessageType) =>
-      _handlerMap.HandlesTheSingleHandlerType(tessageType)
+      _handlerMap.HasTommandOrTueryHandler(tessageType)
       || (tessageType.Is<IAtLeastOnceTommand>()
              ? _router.FindLiveHandlerConnection(tessageType) != null || _peerRegistry.GetHandlerIds(tessageType).Count == 1
              : _router.GetTypermediaRoutes(tessageType).Count == 1);

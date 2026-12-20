@@ -61,7 +61,7 @@ public abstract class TeventApplyingRoot<TRoot, TTevent> : VersionedEntity<TRoot
    }
 
    ///<summary>Whether <paramref name="tevent"/>, published by a publisher that declares no wrapper of its own, would reach any of the appliers of this root's class.</summary>
-   private protected bool HasApplier(TTevent tevent) => TeventAppliers.HasRoutesFor(PublisherTevent.WrapperTypeFor(tevent.GetType()));
+   private protected bool HasApplier(TTevent tevent) => TeventAppliers.HasRoutesFor(PublisherTevent.GetWrapperType(tevent.GetType()));
 
    ///<summary>Asserts every invariant of this root: those of <see cref="AssertInvariantsAreMet"/>, and those its base class adds.</summary>
    private protected virtual void AssertInvariants() => AssertInvariantsAreMet();

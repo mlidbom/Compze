@@ -18,5 +18,5 @@ sealed class ProtocolIncompatibleEndpoint
    ///<summary>For whoever deploys: where the endpoint listens, which version it and this process speak, and which of the<br/>
    /// two processes to upgrade.</summary>
    internal string Description =>
-      $"The endpoint at {_address.Uri} speaks version {_versionMismatch.EndpointProtocolVersion} of Compze's transport protocol and this process speaks version {_versionMismatch.LocalProtocolVersion}. {_versionMismatch.WhichToUpgrade}";
+      $"The endpoint at {_address.Uri} speaks version {_versionMismatch.EndpointProtocolVersion} of Compze's transport protocol and this process speaks version {_versionMismatch.LocalProtocolVersion}. {_versionMismatch.UpgradeGuidance}";
 }

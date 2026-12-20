@@ -16,15 +16,15 @@ public class NoHandlerForTypermediaTypeException : TessageNotExecutedException
 {
    NoHandlerForTypermediaTypeException(string message) : base(message) {}
 
-   internal static NoHandlerForTypermediaTypeException BecausePatienceIsExhausted(Type tessageType, TimeSpan patience, IReadOnlyList<EndpointId> rememberedHandlerIds, IReadOnlyList<ProtocolIncompatibleEndpoint> endpointsPassedOver) => new(
-      $"No connected endpoint advertises a handler for the typermedia type {tessageType.GetFullNameCompilable()}, and none appeared within the endpoint's handler-availability timeout (waited {patience.TotalSeconds:0.###}s). "
-      + (rememberedHandlerIds.Count == 0
+   internal static NoHandlerForTypermediaTypeException FromHandlerAvailabilityTimeout(Type tessageType, TimeSpan timeout, IReadOnlyList<EndpointId> knownHandlerEndpointIds, IReadOnlyList<ProtocolIncompatibleEndpoint> incompatibleEndpoints) => new(
+      $"No connected endpoint advertises a handler for the typermedia type {tessageType.GetFullNameCompilable()}, and none appeared within the endpoint's handler-availability timeout (waited {timeout.TotalSeconds:0.###}s). "
+      + (knownHandlerEndpointIds.Count == 0
             ? "Nothing this endpoint has ever discovered serves the type: almost certainly a deployment or configuration error — the endpoint serving it is not deployed, does not announce to this endpoint's registry, or does not advertise the type."
-            : $"Known peers whose last-known advertisement serves it: {string.Join(", ", rememberedHandlerIds)} — the handler peer is known and currently down, and did not return in time.")
-      + (endpointsPassedOver.Count == 0
+            : $"Known peers whose last-known advertisement serves it: {string.Join(", ", knownHandlerEndpointIds)} — the handler peer is known and currently down, and did not return in time.")
+      + (incompatibleEndpoints.Count == 0
             ? ""
-            : $" This endpoint could not ask every registered endpoint what it serves, so the handler may be one of these: {string.Join(" ", endpointsPassedOver.Select(it => it.Description))}"));
+            : $" This endpoint could not retrieve advertisements from these registered endpoints, one of which may have the handler: {string.Join(" ", incompatibleEndpoints.Select(it => it.Description))}"));
 
-   internal static NoHandlerForTypermediaTypeException BecauseTheClientIsConnectedToNoHandler(Type tessageType) => new(
+   internal static NoHandlerForTypermediaTypeException FromClientConnections(Type tessageType) => new(
       $"No connected endpoint advertises a handler for the typermedia type {tessageType.GetFullNameCompilable()}. An external client application connects explicitly to every endpoint it navigates: connect to the endpoint serving this type before navigating it.");
 }

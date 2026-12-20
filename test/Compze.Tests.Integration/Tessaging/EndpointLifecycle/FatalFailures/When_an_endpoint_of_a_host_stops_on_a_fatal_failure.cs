@@ -84,7 +84,7 @@ public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTest
       while(!_host.Stopped.IsCompleted && DateTime.UtcNow < publishingDeadline)
       {
          _publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
-            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new BestEffortTeventOfTheIntegrationTests()));
+            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new IntegrationBestEffortTevent()));
          await Task.Delay(TimeSpan.FromMilliseconds(100));
       }
       await _host.Stopped.AwaitCompletionWithinAsync(StopTimeout);

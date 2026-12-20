@@ -5,18 +5,18 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.Hosting.Testing._private;
 
-///<summary>The <see cref="IConnectionFailingEndpoint"/>: listens through a <see cref="ConnectionListenerOutsideAnyEndpoint"/>,<br/>
+///<summary>The <see cref="IConnectionFailingEndpoint"/>: listens through a <see cref="StandaloneConnectionListener"/>,<br/>
 /// and fails each connection it accepts on a task of its own, so that the listener goes on accepting meanwhile.</summary>
 sealed class ConnectionFailingEndpoint : IConnectionFailingEndpoint
 {
-   readonly ConnectionListenerOutsideAnyEndpoint _listener;
+   readonly StandaloneConnectionListener _listener;
    readonly ConnectionFailure _failure;
    readonly Action? _onClientConnected;
    readonly CancellationTokenSource _stopping = new();
    readonly IThreadShared<List<Task>> _connectionFailureTasks = IThreadShared.New(new List<Task>());
    bool _disposed;
 
-   internal ConnectionFailingEndpoint(ConnectionListenerOutsideAnyEndpoint listener, ConnectionFailure failure, Action? onClientConnected)
+   internal ConnectionFailingEndpoint(StandaloneConnectionListener listener, ConnectionFailure failure, Action? onClientConnected)
    {
       _listener = listener;
       _failure = failure;
@@ -49,7 +49,7 @@ sealed class ConnectionFailingEndpoint : IConnectionFailingEndpoint
       await Task.WhenAll(connectionFailureTasks).caf(ConfigureAwaitOptions.SuppressThrowing);
       _stopping.Dispose();
 
-      List<Exception> failures = [.._listener.FailuresThatEndedItsAccepting, ..connectionFailureTasks.SelectMany(it => it.Exception?.InnerExceptions ?? [])];
+      List<Exception> failures = [.._listener.FatalAcceptFailures, ..connectionFailureTasks.SelectMany(it => it.Exception?.InnerExceptions ?? [])];
       if(failures.Count != 0) throw new AggregateException($"The endpoint that fails its connections at {Address.Uri} failed itself.", failures);
    }
 }

@@ -14,7 +14,7 @@ namespace Compze.Tessaging.Specifications.Typermedia;
 
 public class When_retracting_an_endpoints_address_fails
 {
-   [PCT] public async Task the_failed_stop_refuses_loopback_before_the_container_is_disposed()
+   [PCT] public async Task the_failed_stop_rejects_loopback_before_the_container_is_disposed()
    {
       await using var host = MatrixEndpointHost.Create();
       Receiver declaration;
@@ -28,12 +28,12 @@ public class When_retracting_an_endpoints_address_fails
       }
 
       var navigator = endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
-      (await navigator.GetAsync(new TheAnswerTuery())).Value.Must().Be(1);
+      (await navigator.GetAsync(new NumberTuery())).Value.Must().Be(1);
 
       try
       {
          await InvokingAsync(() => endpoint.StopAsync()).Must().ThrowAsync<ObjectDisposedException>();
-         await InvokingAsync(() => navigator.GetAsync(new TheAnswerTuery())).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
+         await InvokingAsync(() => navigator.GetAsync(new NumberTuery())).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
          declaration.HandlerEntries.Must().Be(1);
       }
       finally
@@ -51,6 +51,6 @@ public class When_retracting_an_endpoints_address_fails
       protected override void Declare(BestEffortEndpointBuilder endpoint) => endpoint.AnnounceAddressTo(_registry);
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) =>
-         handle.ForTuery((TheAnswerTuery _) => new NumberResource { Value = Interlocked.Increment(ref HandlerEntries) });
+         handle.ForTuery((NumberTuery _) => new NumberResource { Value = Interlocked.Increment(ref HandlerEntries) });
    }
 }

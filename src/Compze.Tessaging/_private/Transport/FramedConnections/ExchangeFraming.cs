@@ -18,16 +18,16 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 /// (<see cref="ClientConnection"/>), and the server's side asynchronously.</remarks>
 static partial class ExchangeFraming
 {
-   ///<summary>The version of the protocol: the byte that ends each side's preface. Two peers of different versions refuse<br/>
-   /// each other, and each learns the other's version from its preface (<see cref="ReadPeersVersionAsync"/>).</summary>
+   ///<summary>The version of the protocol: the byte that ends each side's preface. Two peers of different versions reject<br/>
+   /// each other, and each learns the other's version from its preface (<see cref="ReadPeerProtocolVersionAsync"/>).</summary>
    internal const byte Version = 6;
    const byte RequestFrame = 1;
    const byte ResponseFrame = 2;
    const byte CancellationFrame = 3;
    internal const ushort Window = 64;
-   static readonly byte[] WhatThePrefaceOfEveryVersionBeginsWith = [(byte)'C', (byte)'P', (byte)'Z', (byte)'E'];
-   static readonly byte[] Preface = [..WhatThePrefaceOfEveryVersionBeginsWith, Version];
-   static readonly TimeSpan PatienceForARefusedClientToCloseItsConnection = TimeSpan.FromSeconds(2);
+   static readonly byte[] PrefacePrefix = [(byte)'C', (byte)'P', (byte)'Z', (byte)'E'];
+   static readonly byte[] Preface = [..PrefacePrefix, Version];
+   static readonly TimeSpan RejectedClientCloseTimeout = TimeSpan.FromSeconds(2);
    static Encoding Utf8 => TransportText.Utf8;
 
    ///<summary>The client's opening of a connection: its preface and <paramref name="introduction"/>, then the server's<br/>
@@ -36,8 +36,8 @@ static partial class ExchangeFraming
    {
       stream.Write(Preface);
       stream.Write(introduction.Encoded);
-      var endpointsVersion = ReadPeersVersion(stream);
-      if(endpointsVersion != Version) throw new ProtocolVersionMismatchException(thisProcessSpeaks: Version, theEndpointSpeaks: endpointsVersion);
+      var endpointProtocolVersion = ReadPeerProtocolVersion(stream);
+      if(endpointProtocolVersion != Version) throw new ProtocolVersionMismatchException(localProtocolVersion: Version, endpointProtocolVersion: endpointProtocolVersion);
       Span<byte> maximum = stackalloc byte[sizeof(ushort)];
       stream.ReadExactly(maximum);
       var window = BinaryPrimitives.ReadUInt16LittleEndian(maximum);
@@ -61,70 +61,61 @@ static partial class ExchangeFraming
       await stream.WriteAsync(acceptance, token).caf();
    }
 
-   ///<summary>Tells a client that speaks another version of the protocol which version this endpoint speaks, by the preface<br/>
-   /// it would have accepted a client of its own version with, and reads what the client still says until the client<br/>
-   /// closes the connection, for <see cref="PatienceForARefusedClientToCloseItsConnection"/> at most. The caller closes the<br/>
-   /// connection after it.</summary>
-   ///<remarks>It reads while it writes, since a client says all its first words before it reads the answer, and this<br/>
-   /// endpoint does not know how many they are in the client's version. Over a pipe a client's words reach the endpoint<br/>
-   /// only as the endpoint reads them, so an endpoint that answered before it read on would wait for a client that waits<br/>
-   /// for it.</remarks>
-   ///<remarks>It reads until the client closes the connection, since an endpoint that closed it first would close it with<br/>
-   /// words of the client's unread. A connection closed so is reset rather than ended, which can discard what the client<br/>
-   /// has not read of the answer yet.</remarks>
-   internal static async Task RefuseClientOfAnotherVersionAsync(Stream stream, CancellationToken token)
+   ///<summary>Sends the server's preface to a client using an incompatible protocol version. Waits up to<br/>
+   /// <see cref="RejectedClientCloseTimeout"/> for the client to disconnect before the caller closes the connection.</summary>
+   ///<remarks>The client writes its entire introduction before reading the response. The server reads concurrently<br/>
+   /// with the write so neither side blocks on a full pipe. Closing with unread bytes can reset the connection<br/>
+   /// and discard the response before the client reads it.</remarks>
+   internal static async Task RejectIncompatibleClientAsync(Stream stream, CancellationToken token)
    {
-      using var patience = CancellationTokenSource.CreateLinkedTokenSource(token);
-      patience.CancelAfter(PatienceForARefusedClientToCloseItsConnection);
+      using var closeTimeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+      closeTimeout.CancelAfter(RejectedClientCloseTimeout);
       try
       {
-         await Task.WhenAll(stream.WriteAsync(Preface, patience.Token).AsTask(),
-                            ReadUntilThePeerClosesTheConnectionAsync(stream, patience.Token)).caf();
+         await Task.WhenAll(stream.WriteAsync(Preface, closeTimeout.Token).AsTask(),
+                            DrainUntilDisconnectAsync(stream, closeTimeout.Token)).caf();
       }
-      catch(OperationCanceledException) when(!token.IsCancellationRequested) //The patience ran out, which is this method's own time limit and not a failure: the client is given no longer to read the answer and close the connection.
+      catch(OperationCanceledException) when(!token.IsCancellationRequested) //The timeout for the rejected client to disconnect expired.
       {
       }
    }
 
-   static async Task ReadUntilThePeerClosesTheConnectionAsync(Stream stream, CancellationToken token)
+   static async Task DrainUntilDisconnectAsync(Stream stream, CancellationToken token)
    {
-      var whatThePeerStillSays = new byte[256];
-      while(await stream.ReadAsync(whatThePeerStillSays, token).caf() != 0) {}
+      var discardBuffer = new byte[256];
+      while(await stream.ReadAsync(discardBuffer, token).caf() != 0) {}
    }
 
-   ///<summary>Reads the peer's preface, the first thing either side of a connection says, and answers the version of the<br/>
-   /// protocol that it names.</summary>
-   ///<remarks>What every version of the protocol has to keep, so that peers of different versions can tell each other<br/>
-   /// which they speak: a preface is <c>CPZE</c> and then one byte, the version. A client says its preface first. An<br/>
-   /// endpoint answers with its own, also to a client whose version it does not speak, before that client's connection is<br/>
-   /// closed (<see cref="RefuseClientOfAnotherVersionAsync"/>).</remarks>
-   internal static async Task<byte> ReadPeersVersionAsync(Stream stream, CancellationToken token)
+   ///<summary>Reads the peer's preface and returns its protocol version.</summary>
+   ///<remarks>Every version starts with <c>CPZE</c> and a single version byte. The client sends its preface first.<br/>
+   /// The endpoint responds with its own even on a mismatch (<see cref="RejectIncompatibleClientAsync"/>).</remarks>
+   internal static async Task<byte> ReadPeerProtocolVersionAsync(Stream stream, CancellationToken token)
    {
       var oneByte = new byte[1];
-      foreach(var expected in WhatThePrefaceOfEveryVersionBeginsWith)
+      foreach(var expected in PrefacePrefix)
       {
          await stream.ReadExactlyAsync(oneByte, token).caf();
-         RequireWhatEveryPrefaceBeginsWith(expected, oneByte[0]);
+         ValidatePrefaceByte(expected, oneByte[0]);
       }
       await stream.ReadExactlyAsync(oneByte, token).caf();
       return oneByte[0];
    }
 
-   ///<summary>The client's side of <see cref="ReadPeersVersionAsync"/>, with blocking reads.</summary>
-   static byte ReadPeersVersion(Stream stream)
+   ///<summary>The client's side of <see cref="ReadPeerProtocolVersionAsync"/>, with blocking reads.</summary>
+   static byte ReadPeerProtocolVersion(Stream stream)
    {
       Span<byte> oneByte = stackalloc byte[1];
-      foreach(var expected in WhatThePrefaceOfEveryVersionBeginsWith)
+      foreach(var expected in PrefacePrefix)
       {
          stream.ReadExactly(oneByte);
-         RequireWhatEveryPrefaceBeginsWith(expected, oneByte[0]);
+         ValidatePrefaceByte(expected, oneByte[0]);
       }
       stream.ReadExactly(oneByte);
       return oneByte[0];
    }
 
-   ///<summary>The preface is read a byte at a time, so that a peer that speaks something else is refused at its first wrong byte.</summary>
-   static void RequireWhatEveryPrefaceBeginsWith(byte expected, byte received)
+   ///<summary>The preface is read a byte at a time, so that a peer that speaks something else is rejected at its first wrong byte.</summary>
+   static void ValidatePrefaceByte(byte expected, byte received)
    {
       if(received != expected) throw new InvalidDataException("The peer does not speak Compze's transport protocol: what it said first is not a preface of it.");
    }
@@ -134,7 +125,7 @@ static partial class ExchangeFraming
       try { return EncodeRequestFields(request); }
       catch(Exception cause) when(cause is EncoderFallbackException or OverflowException or IOException)
       {
-         throw PeerExchangeFailedException.BeforeSending($"Could not encode {request.Kind} {request.TessageId} ({request.PayloadTypeIdString}) as a request frame.", cause);
+         throw PeerExchangeFailedException.FromSendPreparationFailure($"Could not encode {request.Kind} {request.TessageId} ({request.PayloadTypeIdString}) as a request frame.", cause);
       }
    }
 
@@ -143,13 +134,13 @@ static partial class ExchangeFraming
       {
          writer.Write((ushort)(request.Budget.HasValue ? sizeof(long) : 0));
          if(request.Budget.HasValue) writer.Write(0L);
-         if(request.ExactlyOnceTessages is {} tessages) WriteTheExactlyOnceTessages(tessages, writer);
-         else WriteThePayloadOf(request, writer);
+         if(request.ExactlyOnceTessages is {} tessages) WriteExactlyOnceTessages(tessages, writer);
+         else WritePayload(request, writer);
       });
 
    ///<summary>Writes the tessages of a <see cref="TransportRequestKind.ExactlyOnceTessages"/> request: their sender, which they share,<br/>
    /// and their count, then for each its id, its type's id and name, its body, its sequence number and its declared predecessor.</summary>
-   static void WriteTheExactlyOnceTessages(IReadOnlyList<TransportRequest.ExactlyOnceTessage> tessages, BinaryWriter writer)
+   static void WriteExactlyOnceTessages(IReadOnlyList<TransportRequest.ExactlyOnceTessage> tessages, BinaryWriter writer)
    {
       WriteString(writer, tessages[0].DeliveryStreamPosition.SenderEndpointId.Value.ToString());
       writer.Write(tessages.Count);
@@ -164,7 +155,7 @@ static partial class ExchangeFraming
       }
    }
 
-   static void WriteThePayloadOf(TransportRequest request, BinaryWriter writer)
+   static void WritePayload(TransportRequest request, BinaryWriter writer)
    {
       WriteString(writer, request.TessageId.ToString());
       WriteString(writer, request.PayloadTypeIdString);
@@ -184,7 +175,7 @@ static partial class ExchangeFraming
    /// or the cancellation of one, which has no request.</summary>
    internal static async Task<(ulong Id, TransportRequest? Request)> ReadRequestOrCancellationAsync(Stream stream, IClientInstancePresence sender, TimeProvider clock, CancellationToken token)
    {
-      using var frame = ReaderFor(await ReadFrameAsync(stream, token).caf());
+      using var frame = CreateFrameReader(await ReadFrameAsync(stream, token).caf());
       var direction = frame.ReadByte();
       var kind = (TransportRequestKind)frame.ReadByte();
       var id = ReadExchangeId(frame);
@@ -198,21 +189,21 @@ static partial class ExchangeFraming
       if(!Enum.IsDefined(kind)) throw new InvalidDataException($"Unknown transport request kind {kind}.");
       var hasDeadline = TransportRequest.IsTypermedia(kind);
       if(frame.ReadUInt16() != (hasDeadline ? sizeof(long) : 0)) throw new InvalidDataException("Invalid request extensions.");
-      RemoteCallBudget? budget = hasDeadline ? RemoteCallBudget.ArrivingWith(frame.ReadInt64(), clock) : null;
+      RemoteCallBudget? budget = hasDeadline ? RemoteCallBudget.FromRemainingMilliseconds(frame.ReadInt64(), clock) : null;
       if(kind == TransportRequestKind.ExactlyOnceTessages)
       {
-         var tessages = ReadTheExactlyOnceTessages(frame);
+         var tessages = ReadExactlyOnceTessages(frame);
          RequireEndOfFrame(frame);
          return (id, new TransportRequest(tessages, sender));
       }
-      var (tessageId, typeId, typeName, body, publisher) = ReadThePayloadOf(kind, frame);
+      var (tessageId, typeId, typeName, body, publisher) = ReadPayload(kind, frame);
       RequireEndOfFrame(frame);
       return (id, new TransportRequest(kind, tessageId, typeId, typeName, body, budget, publisher, sender));
    }
 
    ///<summary>Reads the tessages of a <see cref="TransportRequestKind.ExactlyOnceTessages"/> request, as<br/>
-   /// <see cref="WriteTheExactlyOnceTessages"/> writes them.</summary>
-   static IReadOnlyList<TransportRequest.ExactlyOnceTessage> ReadTheExactlyOnceTessages(BinaryReader frame)
+   /// <see cref="WriteExactlyOnceTessages"/> writes them.</summary>
+   static IReadOnlyList<TransportRequest.ExactlyOnceTessage> ReadExactlyOnceTessages(BinaryReader frame)
    {
       var sender = new EndpointId(Guid.Parse(ReadString(frame)));
       var count = frame.ReadInt32();
@@ -231,7 +222,7 @@ static partial class ExchangeFraming
       return tessages;
    }
 
-   static (TessageId TessageId, string TypeId, string TypeName, string Body, EndpointInstance? Publisher) ReadThePayloadOf(TransportRequestKind kind, BinaryReader frame)
+   static (TessageId TessageId, string TypeId, string TypeName, string Body, EndpointInstance? Publisher) ReadPayload(TransportRequestKind kind, BinaryReader frame)
    {
       var tessageId = new TessageId(Guid.Parse(ReadString(frame)));
       var typeId = ReadString(frame);
@@ -261,13 +252,13 @@ static partial class ExchangeFraming
          {
             WriteString(writer, response.FailureType);
             WriteString(writer, response.Detail);
-            if(response.Outcome == TransportOutcome.RefusedAwaitingItsPredecessor) writer.Write(response.LastAdmittedSequenceNumber._assert().NotNull().Value);
+            if(response.Outcome == TransportOutcome.RejectedAwaitingPredecessor) writer.Write(response.LastAdmittedSequenceNumber._assert().NotNull().Value);
          }
       });
 
    internal static (ulong Id, TransportResponse Response) ReadResponse(Stream stream)
    {
-      using var frame = ReaderFor(ReadFrame(stream));
+      using var frame = CreateFrameReader(ReadFrame(stream));
       if(frame.ReadByte() != ResponseFrame) throw new InvalidDataException("Expected a response.");
       var outcome = (TransportOutcome)frame.ReadByte();
       var id = ReadExchangeId(frame);
@@ -277,9 +268,9 @@ static partial class ExchangeFraming
          TransportOutcome.Success => TransportResponse.Success(ReadString(frame)),
          TransportOutcome.StoppingBeforeExecution => TransportResponse.Stopping,
          TransportOutcome.ExpiredBeforeExecution => TransportResponse.Expired,
-         TransportOutcome.HandlerFailed or TransportOutcome.RefusedBeforeExecution or TransportOutcome.OutcomeUnknown =>
+         TransportOutcome.HandlerFailed or TransportOutcome.RejectedBeforeExecution or TransportOutcome.OutcomeUnknown =>
             TransportResponse.Failure(outcome, ReadString(frame), ReadString(frame)),
-         TransportOutcome.RefusedAwaitingItsPredecessor => TransportResponse.RefusedAwaitingItsPredecessor(ReadString(frame), ReadString(frame), frame.ReadInt64()),
+         TransportOutcome.RejectedAwaitingPredecessor => TransportResponse.RejectedAwaitingPredecessor(ReadString(frame), ReadString(frame), frame.ReadInt64()),
          _ => throw new InvalidDataException($"Unknown transport outcome {outcome}.")
       };
       RequireEndOfFrame(frame);
@@ -313,11 +304,11 @@ static partial class ExchangeFraming
       const int MillisecondsRemainingOffset = IdOffset + sizeof(ulong) + sizeof(ushort);
       readonly Memory<byte> _bytes = bytes;
       readonly RemoteCallBudget? _budget = budget;
-      internal Task WriteAsync(Stream stream, ulong id, CancellationToken token) => stream.WriteAsync(BytesFor(id), token).AsTask();
+      internal Task WriteAsync(Stream stream, ulong id, CancellationToken token) => stream.WriteAsync(PrepareFrameBytes(id), token).AsTask();
 
-      internal void Write(Stream stream, ulong id) => stream.Write(BytesFor(id).Span);
+      internal void Write(Stream stream, ulong id) => stream.Write(PrepareFrameBytes(id).Span);
 
-      Memory<byte> BytesFor(ulong id)
+      Memory<byte> PrepareFrameBytes(ulong id)
       {
          BinaryPrimitives.WriteUInt64LittleEndian(_bytes.Span[IdOffset..], id);
          if(_budget is {} budget) BinaryPrimitives.WriteInt64LittleEndian(_bytes.Span[MillisecondsRemainingOffset..], budget.MillisecondsRemaining);
@@ -325,14 +316,14 @@ static partial class ExchangeFraming
       }
    }
 
-   static BinaryReader ReaderFor(ArraySegment<byte> bytes) =>
+   static BinaryReader CreateFrameReader(ArraySegment<byte> bytes) =>
       new(new MemoryStream(bytes.Array!, bytes.Offset, bytes.Count, writable: false), Utf8);
 
    static async Task<ArraySegment<byte>> ReadFrameAsync(Stream stream, CancellationToken token)
    {
       var prefix = new byte[sizeof(int)];
       await stream.ReadExactlyAsync(prefix, token).caf();
-      var length = FrameLengthFrom(prefix);
+      var length = ReadFrameLength(prefix);
 
       //Grow only as bytes arrive. A truncated prefix claiming a very large payload must not allocate its declared size.
       using var frame = new MemoryStream(Math.Min(length, 8192));
@@ -354,7 +345,7 @@ static partial class ExchangeFraming
    {
       Span<byte> prefix = stackalloc byte[sizeof(int)];
       stream.ReadExactly(prefix);
-      var length = FrameLengthFrom(prefix);
+      var length = ReadFrameLength(prefix);
 
       //Grow only as bytes arrive. A truncated prefix claiming a very large payload must not allocate its declared size.
       using var frame = new MemoryStream(Math.Min(length, 8192));
@@ -372,7 +363,7 @@ static partial class ExchangeFraming
       return new ArraySegment<byte>(frame.GetBuffer(), 0, length);
    }
 
-   static int FrameLengthFrom(ReadOnlySpan<byte> prefix)
+   static int ReadFrameLength(ReadOnlySpan<byte> prefix)
    {
       var length = BinaryPrimitives.ReadInt32LittleEndian(prefix);
       return length >= 12 ? length : throw new InvalidDataException($"Invalid frame length {length}.");

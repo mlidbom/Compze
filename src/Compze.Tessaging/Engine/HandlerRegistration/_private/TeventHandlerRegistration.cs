@@ -25,13 +25,13 @@ sealed class TeventHandlerRegistration
    }
 
    ///<summary>The registration of <paramref name="handler"/>, for tevents compatible with <typeparamref name="TTevent"/>.</summary>
-   internal static TeventHandlerRegistration For<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, InboxHandlingChoices inboxHandling) where TTevent : ITevent
+   internal static TeventHandlerRegistration Create<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, InboxHandlingChoices inboxHandling) where TTevent : ITevent
    {
       TessageInspector.AssertValidForSubscription<TTevent>();
       return new TeventHandlerRegistration(typeof(TTevent),
                                            typeof(TTevent).Is<IPublisherTevent<ITevent>>()
-                                              ? handler.Taking<ITevent>(wrappedTevent => (TTevent)wrappedTevent)
-                                              : handler.Taking<ITevent>(wrappedTevent => (TTevent)((IPublisherTevent<ITevent>)wrappedTevent).Tevent),
+                                              ? handler.Adapt<ITevent>(wrappedTevent => (TTevent)wrappedTevent)
+                                              : handler.Adapt<ITevent>(wrappedTevent => (TTevent)((IPublisherTevent<ITevent>)wrappedTevent).Tevent),
                                            inboxHandling);
    }
 
@@ -43,10 +43,10 @@ sealed class TeventHandlerRegistration
    internal TessageHandler<ITevent, IUnitOfWorkResolver> Handler { get; }
 
    ///<summary>How the endpoint's inbox handles the tevents, as far as this handler decides: see<br/>
-   /// <see cref="InboxHandlingChoices.OfATeventRunning"/>.</summary>
+   /// <see cref="InboxHandlingChoices.FromTeventHandlers"/>.</summary>
    internal InboxHandlingChoices InboxHandling { get; }
 
    ///<summary>Whether a tevent whose wrapper is of <paramref name="wrapperTeventType"/> runs this handler: whether the wrapper is<br/>
    /// compatible with the subscription's wrapper type.</summary>
-   internal bool MatchesTeventsWrappedAs(Type wrapperTeventType) => _subscribedWrapperType.IsAssignableFrom(wrapperTeventType);
+   internal bool IsMatchingWrapperType(Type wrapperTeventType) => _subscribedWrapperType.IsAssignableFrom(wrapperTeventType);
 }

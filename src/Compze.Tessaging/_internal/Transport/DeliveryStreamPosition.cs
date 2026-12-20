@@ -14,7 +14,7 @@ namespace Compze.Tessaging._internal.Transport;
 /// undelivered tessage whose type the receiver's shrunk advertisement renounced, and its sequence number then never<br/>
 /// arrives. So each delivery attempt declares its predecessor — the largest lower sequence number still deliverable or<br/>
 /// already received, freshly computed from the sender's durable dispatching rows — and the receiving inbox admits a tessage<br/>
-/// only when its admission high-water mark equals that declared predecessor, refusing any other (redeliveries at or below the<br/>
+/// only when its admission high-water mark equals that declared predecessor, rejecting any other (redeliveries at or below the<br/>
 /// mark excepted, as duplicates). That is what makes exactly-once in-order delivery hold by construction at the receiver<br/>
 /// instead of resting on invariants about sender behavior.</remarks>
 class DeliveryStreamPosition
