@@ -28,12 +28,12 @@ public class Given_a_tevent_store_whose_build_of_version_0_persisted_a_tevent_mi
    {
       IReadOnlyList<ITeventMigration> migrations = [];
       var build0 = CreateTeventStoreAndDocumentDb(0, () => migrations);
-      build0.ScopeFactory.ExecuteUnitOfWork(unitOfWork => ReceiptBookAsOfVersion0.CreateNotingTheReceipts(unitOfWork.Resolve<ITaggregateStoreUpdater>(), BookId, Receipts));
+      build0.ScopeFactory.ExecuteUnitOfWork(unitOfWork => ReceiptBookAsOfVersion0.CreateWithNotedReceipts(unitOfWork.Resolve<ITaggregateStoreUpdater>(), BookId, Receipts));
       migrations = [new NotedToAddedReceiptMigration()];
       build0.ScopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ITeventStore>().PersistMigrations());
       await EndAsync(build0);
 
-      _migration = await CreateMigrator(alsoDeclaring: it => it.ConfigureTeventStoreSqlLayer()).MigrateAsync();
+      _migration = await CreateMigrator(configureServices: it => it.ConfigureTeventStoreSqlLayer()).MigrateAsync();
 
       var build1 = CreateTeventStoreAndDocumentDb(1);
       build1.ScopeFactory.ExecuteUnitOfWork(unitOfWork => _bookReceipts = unitOfWork.Resolve<ITaggregateStoreReader>().Get<ReceiptBook>(BookId).Receipts);

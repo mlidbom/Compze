@@ -60,7 +60,7 @@ public class LoadingFromTablesBenchmarks
             foreach(var note in notes) CachedNote.Numbered(taggregates, note);
          });
       store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
-      await store.StopTheEngineAndDisposeAsync();
+      await store.StopEngineAndDisposeAsync();
    }
 
    [GlobalCleanup]
@@ -99,12 +99,12 @@ public class LoadingFromTablesBenchmarks
          foreach(var note in store.RootResolver.Resolve<ITaggregateStoreBulkReader>().GetAllReferences<CachedNote>().Take(ChangedNotes))
             taggregates.GetForUpdate<CachedNote>(note.Id).ChangeAnswer($"The answer as of change {change}.");
       });
-      await store.StopTheEngineAndDisposeAsync();
+      await store.StopEngineAndDisposeAsync();
 
       _freshStore = BuildStoreContainer(useLoadCache: true);
    }
 
-   [IterationCleanup] public Task DisposeFreshStoreAsync() => _freshStore.StopTheEngineAndDisposeAsync();
+   [IterationCleanup] public Task DisposeFreshStoreAsync() => _freshStore.StopEngineAndDisposeAsync();
 
    [Benchmark(Baseline = true)] public StorageChanges LoadAllRowsWithoutCache() => Load();
 

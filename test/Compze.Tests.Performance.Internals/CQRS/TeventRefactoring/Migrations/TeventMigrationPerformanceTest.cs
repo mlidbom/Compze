@@ -52,7 +52,7 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
    protected override async Task DisposeAsyncInternal()
    {
       if(_container != null)
-         await _container.StopTheEngineAndDisposeAsync();
+         await _container.StopEngineAndDisposeAsync();
    }
 
    async Task AssertUncachedAndCachedTaggregateLoadTimes(TimeSpan maxUncachedLoadTime, TimeSpan maxCachedLoadTime, IReadOnlyList<ITeventMigration> migrations)
@@ -65,14 +65,14 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
          description: "Uncached loading",
          maxTotal: maxUncachedLoadTime,
          setup: () => clonedContainer = _container!.CloneAndBuild(),
-         tearDownAsync: async Task () => await clonedContainer._assert().NotNull().StopTheEngineAndDisposeAsync(),
+         tearDownAsync: async Task () => await clonedContainer._assert().NotNull().StopEngineAndDisposeAsync(),
          action: () =>
          {
             LoadWithClonedContainer(clonedContainer!);
             return Task.CompletedTask;
          });
 
-      await _container!.CloneAndBuild().UseThenStopTheEngineAndDisposeAsync(cachingContainer =>
+      await _container!.CloneAndBuild().UseThenStopEngineAndDisposeAsync(cachingContainer =>
       {
          LoadWithClonedContainer(cachingContainer); //Warm up cache
 

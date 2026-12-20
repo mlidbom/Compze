@@ -147,7 +147,7 @@ static class ConsumerBuild
          new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable)
            .WithSpecificDiagnosticOptions(RelevantSdkWarningIds.Concat(TeventStructureWarningIds).Select(it => new KeyValuePair<string, ReportDiagnostic>(it, ReportDiagnostic.Warn))
                                                                            .Append(new KeyValuePair<string, ReportDiagnostic>(MissingTeventClassId, ReportDiagnostic.Suppress))));
-      compilation.GetDiagnostics(cancellation).ErrorsAsTheCompilerWritesThem().Must().BeEmpty();
+      compilation.GetDiagnostics(cancellation).GetFormattedErrors().Must().BeEmpty();
       return (source, compilation);
    }
 
@@ -173,11 +173,11 @@ static class ConsumerBuild
    static ImmutableArray<DiagnosticAnalyzer> LoadSdkAndPackageAnalyzers()
    {
       var sdkAnalyzers = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "SdkCodeQualityAnalyzers"), "*.dll")
-                                  .SelectMany(it => new AnalyzerAssembly(it).Analyzers())
+                                  .SelectMany(it => new AnalyzerAssembly(it).LoadAnalyzers())
                                   .Where(it => it.SupportedDiagnostics.Any(diagnostic => RelevantSdkWarningIds.Contains(diagnostic.Id)))
                                   .ToList();
-      var teventiveAnalyzers = AnalyzerAssembly.BesideTheSpecifications("Compze.Teventive.Analyzers.dll").Analyzers();
-      var compzeTessagingAbstractionsAnalyzers = AnalyzerAssembly.BesideTheSpecifications("Compze.Tessaging.Abstractions.Analyzers.dll").Analyzers();
+      var teventiveAnalyzers = AnalyzerAssembly.FromTestOutput("Compze.Teventive.Analyzers.dll").LoadAnalyzers();
+      var compzeTessagingAbstractionsAnalyzers = AnalyzerAssembly.FromTestOutput("Compze.Tessaging.Abstractions.Analyzers.dll").LoadAnalyzers();
       sdkAnalyzers.Must().NotBeEmpty();
       teventiveAnalyzers.Must().HaveCount(7);
       compzeTessagingAbstractionsAnalyzers.Must().HaveCount(2);

@@ -21,18 +21,18 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.WithOneConnectionPerDatabase;
 
-///<summary>The type-id interner of a domain database that a document db keeps dogs in, on a test database pool that gives the database one<br/>
+///<summary>The type-id interner of a domain database that a document db stores dogs in, on a test database pool that gives the database one<br/>
 /// pooled connection (<see cref="MatrixDbPoolRegistrations.RegisterSingleConnectionMatrixDbPool"/>). The interner reads and<br/>
 /// writes outside any unit of work's transaction, through a pool of its own on the database, never the database's pool that units of work<br/>
 /// hold their transactions' connections from. So it interns a type whatever connections units of work hold, from inside a unit of work<br/>
 /// too, and what it interns is committed whatever that unit of work does.</summary>
 ///<remarks>A type is interned as it is first stored: inside a unit of work, which may hold a lock that other units of work wait for, each<br/>
-/// holding its connection. From their pool, the interning would wait for a connection only they can give back.</remarks>
+/// holding its connection. From their pool, the interning would wait for a connection only they can release.</remarks>
 public class The_interner : UniversalTestBase
 {
-   readonly IDependencyInjectionContainer _container = TheContainer();
+   readonly IDependencyInjectionContainer _container = CreateContainer();
 
-   static IDependencyInjectionContainer TheContainer()
+   static IDependencyInjectionContainer CreateContainer()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.RegisterSingleConnectionMatrixDbPool()
@@ -44,28 +44,28 @@ public class The_interner : UniversalTestBase
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
 
-   ///<summary>The type id of a type that nothing has stored in the database: the type of a user's registration, which only a tevent store stores.</summary>
-   TypeId TheTypeNewToTheDatabase => _container.RootResolver.Resolve<ITypeMap>().GetId(typeof(UserRegistered));
+   ///<summary>The type id of a type that nothing has stored in the database: the type of a user's registration, which only a tevent store persists.</summary>
+   TypeId InitiallyUninternedTypeId => _container.RootResolver.Resolve<ITypeMap>().GetId(typeof(UserRegistered));
 
-   ITypeIdInterner TheInterner => _container.RootResolver.Resolve<ITypeIdInterner>();
+   ITypeIdInterner Interner => _container.RootResolver.Resolve<ITypeIdInterner>();
 
    ///<summary>The type the database knows <paramref name="internedId"/> as, read by an interner that has read nothing before, as at the<br/>
    /// application's next start.</summary>
-   TypeId TheTypeTheDatabaseKnowsAs(int internedId) =>
+   TypeId GetTypeIdFromNewInterner(int internedId) =>
       TypeIdInterner.For(_container.RootResolver.Resolve<ITypeIdInternerPersistence>(), _container.RootResolver.Resolve<ITypeMap>()).GetTypeId(internedId);
 
    ///<summary>Saves a new dog: the unit of work's transaction reads and writes the document db's table on the database's only connection,<br/>
    /// which it then holds until it completes.</summary>
-   static void HoldTheDatabasesOnlyConnection(IUnitOfWorkResolver unitOfWork) => unitOfWork.DocumentDbUpdater().Save(new Dog());
+   static void HoldSoleDatabaseConnection(IUnitOfWorkResolver unitOfWork) => unitOfWork.DocumentDbUpdater().Save(new Dog());
 
    [PCT] public void inside_a_unit_of_work_that_holds_the_databases_only_connection_it_interns_a_type_new_to_the_database()
    {
       var internedId = _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
-         HoldTheDatabasesOnlyConnection(unitOfWork);
-         return TheInterner.GetOrInternId(TheTypeNewToTheDatabase);
+         HoldSoleDatabaseConnection(unitOfWork);
+         return Interner.GetOrInternId(InitiallyUninternedTypeId);
       });
-      TheTypeTheDatabaseKnowsAs(internedId).Must().Be(TheTypeNewToTheDatabase);
+      GetTypeIdFromNewInterner(internedId).Must().Be(InitiallyUninternedTypeId);
    }
 
    [PCT] public void a_type_it_interned_inside_a_unit_of_work_that_then_rolled_back_stays_interned()
@@ -73,36 +73,36 @@ public class The_interner : UniversalTestBase
       int? internedId = null;
       Invoking(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
-         HoldTheDatabasesOnlyConnection(unitOfWork);
-         internedId = TheInterner.GetOrInternId(TheTypeNewToTheDatabase);
-         throw new RollBackTheUnitOfWorkException();
-      })).Must().Throw<RollBackTheUnitOfWorkException>();
-      TheTypeTheDatabaseKnowsAs(internedId!.Value).Must().Be(TheTypeNewToTheDatabase);
+         HoldSoleDatabaseConnection(unitOfWork);
+         internedId = Interner.GetOrInternId(InitiallyUninternedTypeId);
+         throw new UnitOfWorkRollbackException();
+      })).Must().Throw<UnitOfWorkRollbackException>();
+      GetTypeIdFromNewInterner(internedId!.Value).Must().Be(InitiallyUninternedTypeId);
    }
 
    [PCT] public async Task while_a_unit_of_work_on_another_thread_holds_the_databases_only_connection_it_interns_a_type_new_to_the_database()
    {
-      var completionOfTheHoldingUnitOfWork = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
+      var connectionReleaseGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
       var holdingUnitOfWork = Task.RunOnDedicatedThreadAsync(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
-         HoldTheDatabasesOnlyConnection(unitOfWork);
-         completionOfTheHoldingUnitOfWork.AwaitPassThrough();
+         HoldSoleDatabaseConnection(unitOfWork);
+         connectionReleaseGate.AwaitPassThrough();
       }));
-      await completionOfTheHoldingUnitOfWork.AwaitQueueLengthEqualToAsync(1);
+      await connectionReleaseGate.AwaitQueueLengthEqualToAsync(1);
 
       int internedId;
       try
       {
-         internedId = TheInterner.GetOrInternId(TheTypeNewToTheDatabase);
+         internedId = Interner.GetOrInternId(InitiallyUninternedTypeId);
       }
       finally
       {
-         completionOfTheHoldingUnitOfWork.Open();
+         connectionReleaseGate.Open();
       }
 
       await holdingUnitOfWork;
-      TheTypeTheDatabaseKnowsAs(internedId).Must().Be(TheTypeNewToTheDatabase);
+      GetTypeIdFromNewInterner(internedId).Must().Be(InitiallyUninternedTypeId);
    }
 
-   sealed class RollBackTheUnitOfWorkException : Exception;
+   sealed class UnitOfWorkRollbackException : Exception;
 }

@@ -19,7 +19,7 @@ public class TeventStoreTeventSerializerPerformanceTests : UniversalTestBase
 
    public TeventStoreTeventSerializerPerformanceTests()
    {
-      var builder = TestEnv.DIContainer.CreateWithCurrentTestsPluggableComponents();
+      var builder = TestEnv.DIContainer.CreateMatrixContainerBuilder();
       builder.Registrar.TypeIdentifierMapper(registrar => registrar.RequirePerformanceTestTypeMappings());
       TeventStoreSerializer.RegisterWith(builder.Registrar);
       _container = builder.Build();

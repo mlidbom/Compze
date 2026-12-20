@@ -77,7 +77,7 @@ class Dog : Animal
 
 class Examples
 {
-   public void Enumerables()
+   public void ShowEnumerableCovariance()
    {
       #region enumerable-type-compatibility
       IEnumerable<object> objects = [new(), new()];
@@ -86,7 +86,7 @@ class Examples
       #endregion
    }
 
-   public void Listeners()
+   public void RegisterBirthHandlers()
    {
       IBestEffortTeventHandlerRegistrar registrar = null!;
 

@@ -6,11 +6,11 @@ namespace Compze.Tests.Benchmarks;
 
 ///<summary>Shuts down a container that composes a <see cref="ILocalTessagingEngine"/> as an application does: the engine stops first,<br/>
 /// then the container is disposed.</summary>
-static class ContainersComposingAnEngine
+static class EngineContainerShutdown
 {
    extension(IDependencyInjectionContainer @this)
    {
-      internal async Task StopTheEngineAndDisposeAsync()
+      internal async Task StopEngineAndDisposeAsync()
       {
          await @this.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
          await @this.DisposeAsync();

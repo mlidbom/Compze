@@ -19,8 +19,8 @@ public class Exactly_once_guarantee_tests : EndpointHostTestBase
    {
       await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommand());
 
-      await MyExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
-      (await MyExactlyOnceTommandHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(2, WaitTimeout.Seconds(2)))
+      await BackendExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
+      (await BackendExactlyOnceTommandHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(2, WaitTimeout.Seconds(2)))
                                      .Must()
                                      .Be(false, "handler should execute exactly once");
    }
@@ -37,18 +37,18 @@ public class Exactly_once_guarantee_tests : EndpointHostTestBase
 
    [PCT] public async Task ExactlyOnceTommand_handler_executes_exactly_once_even_when_handler_is_slow()
    {
-      MyExactlyOnceTommandHandlerThreadGate.Close();
+      BackendExactlyOnceTommandHandlerThreadGate.Close();
 
       await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommand());
 
-      await MyExactlyOnceTommandHandlerThreadGate.AwaitQueueLengthEqualToAsync(1);
+      await BackendExactlyOnceTommandHandlerThreadGate.AwaitQueueLengthEqualToAsync(1);
 
       // Wait long enough for the retry poller to have fired multiple times (polling at 500ms, first backoff at 500ms)
       await Task.Delay(2.Seconds());
 
-      MyExactlyOnceTommandHandlerThreadGate.Open();
-      await MyExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
-      (await MyExactlyOnceTommandHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(2, WaitTimeout.Seconds(2)))
+      BackendExactlyOnceTommandHandlerThreadGate.Open();
+      await BackendExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
+      (await BackendExactlyOnceTommandHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(2, WaitTimeout.Seconds(2)))
                                      .Must()
                                      .Be(false, "handler should execute exactly once even when slow");
    }
@@ -62,7 +62,7 @@ public class Exactly_once_guarantee_tests : EndpointHostTestBase
                     }))
                    .Must().ThrowAsync<TransactionAbortedException>();
 
-      (await MyExactlyOnceTommandHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(1)))
+      (await BackendExactlyOnceTommandHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(1)))
                                      .Must()
                                      .Be(false, "tommand should not reach handler");
    }

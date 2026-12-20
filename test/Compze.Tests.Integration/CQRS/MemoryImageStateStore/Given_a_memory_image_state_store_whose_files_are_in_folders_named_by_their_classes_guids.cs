@@ -56,7 +56,7 @@ public abstract class Given_a_memory_image_state_store_whose_files_are_in_folder
    void RunInUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
-   protected override async Task DisposeAsyncInternal() => await _store.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _store.StopEngineAndDisposeAsync();
 
    public class whose_tagged_notes_are_in_a_folder_named_for_them_after_a_unit_of_work_adds_a_vocab_and_a_sentence
       : Given_a_memory_image_state_store_whose_files_are_in_folders_named_by_their_classes_guids

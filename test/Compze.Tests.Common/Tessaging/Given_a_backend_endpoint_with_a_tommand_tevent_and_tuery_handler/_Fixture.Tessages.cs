@@ -44,7 +44,7 @@ public class MyExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
 
 ///<summary>An exactly-once tommand whose handler lives on the Remote endpoint (<see cref="MyExactlyOnceTommand"/>'s lives on the<br/>
 /// Backend), so specifications can send from the Backend toward a handler endpoint that may be down or replaced.</summary>
-public class MyExactlyOnceTommandHandledByTheRemoteEndpoint : Remotable.ExactlyOnce.Tommand;
+public class RemoteExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
 
 ///<summary>An exactly-once tommand no endpoint registers a handler for: sending it must fail loud — a tommand routes to<br/>
 /// whichever endpoint advertises its type, and nothing advertises this one.</summary>

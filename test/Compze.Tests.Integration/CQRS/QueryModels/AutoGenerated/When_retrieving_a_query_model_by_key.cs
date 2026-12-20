@@ -34,7 +34,7 @@ public class When_retrieving_a_query_model_by_key : UniversalTestBase
       });
    }
 
-   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();
 
    [PCT] public void TryGet_returns_false_when_no_taggregate_history_backs_the_key()
    {

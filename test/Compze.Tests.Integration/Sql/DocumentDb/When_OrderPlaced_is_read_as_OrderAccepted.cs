@@ -117,7 +117,7 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
       _before.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().TryGet<OrderAccepted>(_placed, out _)).Must().BeFalse();
    }
 
-   [PCT] public void a_mutation_refuses_a_second_document_added_by_an_old_deployment_after_the_cache_was_warmed()
+   [PCT] public void a_mutation_rejects_a_second_document_added_by_an_old_deployment_after_the_cache_was_warmed()
    {
       _after.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _accepted, Description = "accepted" }));
       _before.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderPlaced { Id = _accepted, Description = "placed" }));

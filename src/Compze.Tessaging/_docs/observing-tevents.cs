@@ -73,7 +73,7 @@ class WelcomeMailer
          await publisher.PublishAsync(new WelcomeMailed(registered.AccountId));
       }));
 
-   //Before the engine stops: a welcome being mailed then publishes that it was, before the stop begins.
+   //Called before the engine stops, so that a welcome being mailed publishes WelcomeMailed before the stop begins.
    public Task EndAsync() => _observation.EndAsync();
 }
 #endregion

@@ -14,10 +14,10 @@ namespace Compze.Tests.Benchmarks;
 ///<summary>A BenchmarkDotNet diagnoser that adds a column of the processor time each operation of a benchmark cost, on every thread of the<br/>
 /// process together: what the operation's work and the threads it starts cost the machine, beside the time it took, which BenchmarkDotNet<br/>
 /// measures. Declared on a benchmark class with <see cref="ProcessorTimeDiagnoserAttribute"/>.</summary>
-///<remarks>Work handed to other threads can take less time than it costs the machine: an operation that starts threads, or wakes them, pays<br/>
+///<remarks>Work delegated to other threads can take less time than it costs the machine: an operation that starts threads, or wakes them, pays<br/>
 /// for that in processor time even where it shortens the operation. A process that runs much at once, such as a test run, pays more for it<br/>
 /// than a quiet benchmark process measures, so what this column shows is the least it costs.</remarks>
-///<remarks>It reads the process's processor time (<see cref="Process.TotalProcessorTime"/>, user and kernel) as the actual iterations begin and<br/>
+///<remarks>It reads the process's processor time (<see cref="Process.TotalProcessorTime"/>, user and kernel) as the actual iterations start and<br/>
 /// end, and divides what they took by their operations. So it counts, as part of each operation, what else the process did meanwhile, such<br/>
 /// as BenchmarkDotNet's bookkeeping between iterations, the garbage collector, and an iteration's setup and cleanup. It measures the process<br/>
 /// it runs in, so only benchmarks that run in this process, as <see cref="Program"/> runs every one, are measured.</remarks>
@@ -25,8 +25,8 @@ sealed class ProcessorTimeDiagnoser : IDiagnoser
 {
    internal static readonly ProcessorTimeDiagnoser Default = new();
 
-   TimeSpan _processorTimeAsTheActualIterationsBegan;
-   TimeSpan _processorTimeOfTheActualIterations;
+   TimeSpan _initialProcessorTime;
+   TimeSpan _actualIterationProcessorTime;
 
    ProcessorTimeDiagnoser() {}
 
@@ -38,21 +38,21 @@ sealed class ProcessorTimeDiagnoser : IDiagnoser
 
    public void Handle(HostSignal signal, DiagnoserActionParameters parameters)
    {
-      if(signal == HostSignal.BeforeActualRun) _processorTimeAsTheActualIterationsBegan = ProcessorTimeOfThisProcess();
-      else if(signal == HostSignal.AfterActualRun) _processorTimeOfTheActualIterations = ProcessorTimeOfThisProcess() - _processorTimeAsTheActualIterationsBegan;
+      if(signal == HostSignal.BeforeActualRun) _initialProcessorTime = GetProcessProcessorTime();
+      else if(signal == HostSignal.AfterActualRun) _actualIterationProcessorTime = GetProcessProcessorTime() - _initialProcessorTime;
    }
 
    public IEnumerable<Metric> ProcessResults(DiagnoserResults results)
    {
       var operations = results.Measurements.Where(it => it is { IterationMode: IterationMode.Workload, IterationStage: IterationStage.Actual }).Sum(it => it.Operations);
-      yield return new Metric(ProcessorTimePerOperation.Descriptor, _processorTimeOfTheActualIterations.TotalNanoseconds / operations);
+      yield return new Metric(ProcessorTimePerOperation.Descriptor, _actualIterationProcessorTime.TotalNanoseconds / operations);
    }
 
    public void DisplayResults(ILogger logger) {}
 
    public IEnumerable<ValidationError> Validate(ValidationParameters validationParameters) => [];
 
-   static TimeSpan ProcessorTimeOfThisProcess()
+   static TimeSpan GetProcessProcessorTime()
    {
       using var process = Process.GetCurrentProcess();
       return process.TotalProcessorTime;

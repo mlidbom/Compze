@@ -20,7 +20,7 @@ namespace Compze.Tests.CodePolicies;
 /// pure extension point, and a test implementing one is doing exactly what a consumer's application does. An abstraction Compze
 /// <em>does</em> implement is a component Compze owns and composes, so a second implementation declared by a test stands in for the
 /// real one. Compze also implements some of the abstractions it invites consumers to implement — a tessage, a taggregate, an
-/// endpoint environment — so those are named in <see cref="ExtensionPointsConsumersImplement"/>, which is a statement about the
+/// endpoint environment — so those are named in <see cref="ConsumerExtensionPoints"/>, which is a statement about the
 /// framework's design and not a list of tolerated violations. The fix for a violation is to compose the shipped implementation, and
 /// — when the specification needs to observe or await something that implementation does not expose — to add that observation to the
 /// production abstraction, where the consumers who need the same thing can reach it too.</remarks>
@@ -30,14 +30,14 @@ public static partial class ProductionComponentSubstitutionPolicy
    {
       CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
 
-      var abstractionsCompzeImplements = AbstractionsCompzeImplements();
+      var implementationByAbstraction = GetCompzeImplementationsByAbstraction();
 
       var violations = TestAssemblies()
                       .SelectMany(assembly => assembly.GetTypes()
                                                       .Where(type => !type.IsInterface
                                                                   && !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false)
                                                                   && !KnownViolations.TestDoublesForProductionComponents.Contains(type.FullName))
-                                                      .SelectMany(type => SubstitutedComponentsOf(type, abstractionsCompzeImplements)))
+                                                      .SelectMany(type => FindComponentSubstitutions(type, implementationByAbstraction)))
                       .Distinct()
                       .Order(StringComparer.Ordinal)
                       .ToList();
@@ -48,7 +48,7 @@ public static partial class ProductionComponentSubstitutionPolicy
    ///<summary>The abstractions Compze declares for a consumer's own application to implement, each named by the root of its family
    /// — everything deriving from a root is an extension point too. Compze implements these itself as well, so without naming them
    /// every specification that models a domain or configures an endpoint would read as a substitution.</summary>
-   static readonly Type[] ExtensionPointsConsumersImplement =
+   static readonly Type[] ConsumerExtensionPoints =
    [
       typeof(Tessaging.TessageTypes.ITessage),                        // every tevent, tommand and tuery
       typeof(Abstractions.IEntity),                                   // taggregates and the entities within them
@@ -64,21 +64,21 @@ public static partial class ProductionComponentSubstitutionPolicy
       typeof(Threading.Interprocess.ResourceAccess.IInterprocessObjectSerializer<>) // how an interprocess object crosses the process boundary
    ];
 
-   static IEnumerable<string> SubstitutedComponentsOf(Type testType, Dictionary<Type, Type> abstractionsCompzeImplements)
+   static IEnumerable<string> FindComponentSubstitutions(Type testType, Dictionary<Type, Type> implementationByAbstraction)
    {
-      var implementedAbstractions = CompzeAbstractionsImplementedBy(testType).ToList();
-      if(implementedAbstractions.Intersect(ExtensionPointsConsumersImplement).Any()) return [];
+      var implementedAbstractions = GetImplementedCompzeAbstractions(testType).ToList();
+      if(implementedAbstractions.Intersect(ConsumerExtensionPoints).Any()) return [];
 
       return MostDerived(implementedAbstractions)
-            .Where(abstractionsCompzeImplements.ContainsKey)
-            .Select(abstraction => $"{testType.FullName} implements {abstraction.FullName}, which Compze implements: {abstractionsCompzeImplements[abstraction].FullName}");
+            .Where(implementationByAbstraction.ContainsKey)
+            .Select(abstraction => $"{testType.FullName} implements {abstraction.FullName}, which Compze implements: {implementationByAbstraction[abstraction].FullName}");
    }
 
    ///<summary>The abstractions in <paramref name="abstractions"/> that no other abstraction in the set already derives from — the
    /// ones that actually say what the type is. Reporting the whole inheritance closure would bury each violation under the dozen
    /// base interfaces it drags along.</summary>
    static IEnumerable<Type> MostDerived(IReadOnlyList<Type> abstractions) =>
-      abstractions.Where(abstraction => !abstractions.Any(other => other != abstraction && CompzeAbstractionsImplementedBy(other).Contains(abstraction)));
+      abstractions.Where(abstraction => !abstractions.Any(other => other != abstraction && GetImplementedCompzeAbstractions(other).Contains(abstraction)));
 
    ///<summary>The loaded assemblies built from a <c>test/</c> project — the ones this policy governs. Everything else is either a
    /// shipped library or a sample.</summary>
@@ -90,32 +90,32 @@ public static partial class ProductionComponentSubstitutionPolicy
    ///<remarks>Public only, since only a public seam lets a test substitute a component without any <see cref="InternalsVisibleToAttribute"/>
    /// grant. An internal abstraction is reachable only from a white-box specification project, whose grant
    /// <see cref="TestProjectInternalsVisibleToPolicy"/> governs, and which specifies an internal component through the seams it has.</remarks>
-   static Dictionary<Type, Type> AbstractionsCompzeImplements()
+   static Dictionary<Type, Type> GetCompzeImplementationsByAbstraction()
    {
-      var abstractionsCompzeImplements = new Dictionary<Type, Type>();
+      var implementationByAbstraction = new Dictionary<Type, Type>();
       foreach(var implementation in AppDomain.CurrentDomain.AllCompzeLibraryTypes().Where(type => type is { IsAbstract: false, IsInterface: false }))
-         foreach(var abstraction in CompzeAbstractionsImplementedBy(implementation).Where(abstraction => abstraction.IsVisible))
-            abstractionsCompzeImplements.TryAdd(abstraction, implementation);
+         foreach(var abstraction in GetImplementedCompzeAbstractions(implementation).Where(abstraction => abstraction.IsVisible))
+            implementationByAbstraction.TryAdd(abstraction, implementation);
 
-      return abstractionsCompzeImplements;
+      return implementationByAbstraction;
    }
 
    ///<summary>Every interface and base class of <paramref name="type"/> that a Compze library declares, generic types reduced to
    /// their generic type definition so an implementation of <c>ISomething&lt;TThing&gt;</c> is recognised as an implementation of
    /// <c>ISomething&lt;&gt;</c>.</summary>
-   static IEnumerable<Type> CompzeAbstractionsImplementedBy(Type type) =>
+   static IEnumerable<Type> GetImplementedCompzeAbstractions(Type type) =>
       type.GetInterfaces()
-          .Concat(BaseClassesOf(type))
-          .Where(IsDeclaredByACompzeLibrary)
+          .Concat(GetBaseClasses(type))
+          .Where(IsDeclaredByCompzeLibrary)
           .Select(abstraction => abstraction.IsGenericType ? abstraction.GetGenericTypeDefinition() : abstraction);
 
-   static IEnumerable<Type> BaseClassesOf(Type type)
+   static IEnumerable<Type> GetBaseClasses(Type type)
    {
       for(var baseClass = type.BaseType; baseClass is not null && baseClass != typeof(object); baseClass = baseClass.BaseType)
          yield return baseClass;
    }
 
-   static bool IsDeclaredByACompzeLibrary(Type type)
+   static bool IsDeclaredByCompzeLibrary(Type type)
    {
       var declaringAssembly = type.Assembly.GetName().Name!;
       return declaringAssembly.StartsWithOrdinal("Compze.") && !CompzeRepository.IsTestProject(declaringAssembly);

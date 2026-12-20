@@ -41,7 +41,7 @@ class APIDraft01
 
    enum TessageHandlerGroupFlags
    {
-      RunHandlersInParallelWithEachOther,
+      ParallelHandlers,
    }
 
 
@@ -99,7 +99,7 @@ class APIDraft01
             .RegisterEndPoint<ForumsEndpoint>();
 
          var total = new TessageHandlerGroup(
-            TessageHandlerGroupFlags.RunHandlersInParallelWithEachOther,
+            TessageHandlerGroupFlags.ParallelHandlers,
             new TessageHandlerGroup(
                new TessageHandler()
             ),

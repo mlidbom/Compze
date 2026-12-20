@@ -18,20 +18,20 @@ public class When_a_unit_of_work_publishes_while_another_that_published_to_the_s
 
    [PCT] public async Task it_commits_while_the_first_is_held_and_both_reach_the_remote_handler()
    {
-      var scopes = BackendEndPoint.ServiceLocator.Resolve<IScopeFactory>();
-      var firstCommit = new ParticipantThatHoldsTheCommitAsItPrepares();
+      var scopes = BackendEndpoint.ServiceLocator.Resolve<IScopeFactory>();
+      var firstCommit = new CommitBlockingPrepareParticipant();
       var first = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
          await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyExactlyOnceTevent());
-         firstCommit.EnlistInTheAmbientTransaction();
+         firstCommit.EnlistInAmbientTransaction();
       }));
-      await firstCommit.HoldsTheCommitAsync();
+      await firstCommit.AwaitBlockedPrepareAsync();
 
       var second = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
                                      await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyExactlyOnceTevent())));
       var secondCommittedBeforeFirstRelease = await CompletesWithinAsync(second, CommitTimeout);
 
-      firstCommit.LetItCommit();
+      firstCommit.AllowCommit();
       await first.WaitAsync(CommitTimeout);
       await second.WaitAsync(CommitTimeout);
       await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));

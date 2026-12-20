@@ -40,7 +40,7 @@ public class TessageHandlerMap_specification : UniversalTestBase
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(_container != null) await _container.StopTheEngineAndDisposeAsync();
+      if(_container != null) await _container.StopEngineAndDisposeAsync();
    }
 
    public class with_nothing_declared_every_missing_handler_lookup_throws_NoHandlerException_naming_the_type : TessageHandlerMap_specification

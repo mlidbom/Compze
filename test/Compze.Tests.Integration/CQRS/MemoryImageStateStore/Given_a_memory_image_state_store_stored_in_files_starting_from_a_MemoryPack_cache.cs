@@ -51,7 +51,7 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
    {
       if(_store != null)
       {
-         await _store.StopTheEngineAndDisposeAsync();
+         await _store.StopEngineAndDisposeAsync();
          _containers.Remove(_store);
       }
 
@@ -90,7 +90,7 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var container in _containers) await container.StopTheEngineAndDisposeAsync();
+      foreach(var container in _containers) await container.StopEngineAndDisposeAsync();
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 
