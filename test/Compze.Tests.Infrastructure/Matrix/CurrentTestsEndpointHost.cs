@@ -16,11 +16,12 @@ public static class CurrentTestsEndpointHost
    /// specifications of production's schema creation do the latter.</param>
    ///<param name="durability">Whether a commit to the endpoints' databases returns before or after the server has it on disk: as the server<br/>
    /// is set up unless given. A performance test asks for <see cref="PerformanceTestDatabases.CommitDurability"/>.</param>
-   public static TestingEndpointHost Create(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, CommitDurability durability = CommitDurability.Fastest)
+   ///<param name="reservationLength">How long each of the pool's reservations lasts: the pool's default when null.</param>
+   public static TestingEndpointHost Create(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, CommitDurability durability = CommitDurability.Fastest, TimeSpan? reservationLength = null)
    {
       var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
       var builder = components.DiContainer.CreateTestingContainerBuilder();
-      components.SqlLayer.RegisterDbPool(builder.Registrar, schemas, durability: durability);
+      components.SqlLayer.RegisterDbPool(builder.Registrar, schemas, reservationLength, durability);
       return TestingEndpointHost.Create(builder, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
    }
 

@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.SystemBX;
@@ -23,6 +24,10 @@ class SenderAndReceiver : IAsyncDisposable
    readonly IIndependentTeventPublisher _sendersTeventPublisher;
    readonly IIndependentTommandSender _sendersTommandSender;
    readonly IScopeFactory _sendersScopes;
+   readonly IRootResolver _receiversServices;
+
+   ///<summary>The Receiver's pooled database.</summary>
+   internal IReservedDatabase ReceiversDatabase => _receiversServices.Resolve<IDbPool>().DatabaseFor(ReceiverDeclaration.Id.ToString());
 
    ///<summary>Passed through once by each tessage the Receiver handles.</summary>
    readonly IThreadGate _handled = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "Handled by the Receiver");
@@ -30,9 +35,11 @@ class SenderAndReceiver : IAsyncDisposable
    ///<param name="receiversHandlingOrder">The <see cref="HandlingOrder"/> the Receiver's handlers are registered with.</param>
    internal SenderAndReceiver(HandlingOrder receiversHandlingOrder)
    {
-      _host = CurrentTestsEndpointHost.Create(durability: PerformanceTestDatabases.CommitDurability);
+      //wip: The reservation of an hour is scaffolding for the measurements of topic d7ece0419d194b98b7900496cd760cec, whose facts hold
+      //   their databases for minutes: revert it once they are done.
+      _host = CurrentTestsEndpointHost.Create(durability: PerformanceTestDatabases.CommitDurability, reservationLength: TimeSpan.FromHours(1));
       var sender = _host.RegisterEndpoint(new SenderDeclaration());
-      _host.RegisterEndpoint(new ReceiverDeclaration(_handled, receiversHandlingOrder));
+      _receiversServices = _host.RegisterEndpoint(new ReceiverDeclaration(_handled, receiversHandlingOrder)).ServiceLocator;
       _sendersTeventPublisher = sender.ServiceLocator.Resolve<IIndependentTeventPublisher>();
       _sendersTommandSender = sender.ServiceLocator.Resolve<IIndependentTommandSender>();
       _sendersScopes = sender.ServiceLocator.Resolve<IScopeFactory>();
