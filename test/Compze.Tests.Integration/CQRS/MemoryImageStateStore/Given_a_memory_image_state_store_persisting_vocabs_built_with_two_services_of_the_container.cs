@@ -45,7 +45,7 @@ public class Given_a_memory_image_state_store_persisting_vocabs_built_with_two_s
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
-   bool WasBuiltWithTheContainersServices(StoredVocab vocab) =>
+   bool HasContainerServices(StoredVocab vocab) =>
       ReferenceEquals(vocab.Dictionary, _container.RootResolver.Resolve<VocabDictionary>())
    && ReferenceEquals(vocab.Readings, _container.RootResolver.Resolve<VocabReadings>());
 
@@ -53,7 +53,7 @@ public class Given_a_memory_image_state_store_persisting_vocabs_built_with_two_s
 
    public class when_a_unit_of_work_changes_the_vocab : Given_a_memory_image_state_store_persisting_vocabs_built_with_two_services_of_the_container
    {
-      readonly StoredVocab _theCopyTheUnitOfWorkChanged;
+      readonly StoredVocab _modifiedCopy;
 
       public when_a_unit_of_work_changes_the_vocab()
       {
@@ -63,11 +63,11 @@ public class Given_a_memory_image_state_store_persisting_vocabs_built_with_two_s
             copy = taggregates.GetForUpdate<StoredVocab>(VocabId);
             copy.ChangeMeaning("to eat");
          });
-         _theCopyTheUnitOfWorkChanged = copy!;
+         _modifiedCopy = copy!;
       }
 
       [PCT] public void the_copy_the_unit_of_work_changed_was_built_with_the_containers_two_services() =>
-         WasBuiltWithTheContainersServices(_theCopyTheUnitOfWorkChanged).Must().BeTrue();
+         HasContainerServices(_modifiedCopy).Must().BeTrue();
 
       [PCT] public void the_reader_gets_the_change() => Reader.Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
    }
@@ -77,7 +77,7 @@ public class Given_a_memory_image_state_store_persisting_vocabs_built_with_two_s
       public when_the_store_reloads_its_files() => _container.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
       [PCT] public void the_vocab_the_store_restored_was_built_with_the_containers_two_services() =>
-         WasBuiltWithTheContainersServices(Reader.Get<StoredVocab>(VocabId)).Must().BeTrue();
+         HasContainerServices(Reader.Get<StoredVocab>(VocabId)).Must().BeTrue();
 
       [PCT] public void the_vocab_holds_its_state() => Reader.Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
    }

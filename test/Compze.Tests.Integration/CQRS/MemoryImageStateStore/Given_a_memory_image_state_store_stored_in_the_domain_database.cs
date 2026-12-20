@@ -72,7 +72,7 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(schemas);
       builder.Registrar.RequireIntegrationTestTypeMappings();
-      builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
+      builder.Registrar.RegisterTestDomainDatabaseWithMemoryImageSqlLayer(DomainDatabase);
       builder.Registrar.MemoryImageStateStore(declareTheStore);
       builder.Registrar.LocalTessagingEngine(_ => {});
       return builder.Build();

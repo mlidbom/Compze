@@ -107,3 +107,11 @@ Nested specifications describe **rejection**, **retrieval** and **preservation**
 | `Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence.when_asked_for_every_taggregate_of_a_class` | `Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence.when_retrieving_every_taggregate_of_a_class` |
 | `Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence.when_a_unit_of_work_that_added_a_new_vocab_and_deleted_the_stored_one_asks_for_every_vocab` | `Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence.when_a_unit_of_work_that_added_a_new_vocab_and_deleted_the_stored_one_retrieves_every_vocab` |
 | `Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence.when_a_unit_of_work_on_another_thread_begins_while_the_change_before_a_reload_runs` | `Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence.when_a_unit_of_work_on_another_thread_starts_while_the_change_before_a_reload_runs` |
+
+For **handover**, the **first image** holds the lock while the **second image** requests it.
+The expected **lock holder description** identifies the process.
+
+| Previous type | Current type |
+|---|---|
+| `MemoryImageStateStore.DisposalDuringAPreparedWrite` | `MemoryImageStateStore.PreparedWriteDisposal` |
+| `MemoryImageStateStore.SignalFromAnotherThread` | `MemoryImageStateStore.CrossThreadSignal` |

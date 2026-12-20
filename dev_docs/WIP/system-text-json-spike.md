@@ -86,7 +86,7 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
 - The endpoint host process speaks the serializer its specification runs on.
 - The memory image state store specifications' `SnapshotTexts` give the exact text per serializer.
 - Three memory image state store specifications waited for good when a unit of work on another thread failed:
-  `SignalFromAnotherThread` ends that, on main's terms too.
+  `MemoryImageStateStore.CrossThreadSignal` ends that, on main's terms too.
 
 ## Speed
 

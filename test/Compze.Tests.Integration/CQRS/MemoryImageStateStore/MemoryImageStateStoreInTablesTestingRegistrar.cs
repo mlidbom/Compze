@@ -12,15 +12,15 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// consumer declares them: the database's public registrar extension, then the store's SQL layer for it.</summary>
 static class MemoryImageStateStoreInTablesTestingRegistrar
 {
-   internal static IComponentRegistrar CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(this IComponentRegistrar registrar, string connectionStringName)
+   internal static IComponentRegistrar RegisterTestDomainDatabaseWithMemoryImageSqlLayer(this IComponentRegistrar registrar, string connectionStringName)
    {
       registrar.CurrentTestsDbPoolIfNotCloneContainer();
-      return TestEnv.SqlLayer.DeclareDatabase(registrar, connectionStringName).CurrentTestsMemoryImageStateStoresSqlLayer();
+      return TestEnv.SqlLayer.DeclareDatabase(registrar, connectionStringName).RegisterTestMemoryImageSqlLayer();
    }
 
    ///<summary>Registers the memory image state store's SQL layer of the current test's persistence layer, for the domain database the<br/>
    /// container declares already, beside whatever other SQL layers store their tables in it.</summary>
-   internal static IComponentRegistrar CurrentTestsMemoryImageStateStoresSqlLayer(this IComponentRegistrar registrar) => TestEnv.SqlLayer switch
+   internal static IComponentRegistrar RegisterTestMemoryImageSqlLayer(this IComponentRegistrar registrar) => TestEnv.SqlLayer switch
    {
       SqlLayer.MsSql => registrar.MsSqlMemoryImageStateStoreSqlLayer(),
       SqlLayer.MySql => registrar.MySqlMemoryImageStateStoreSqlLayer(),

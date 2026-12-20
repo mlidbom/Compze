@@ -37,7 +37,7 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_hold
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       builder.Registrar.RequireIntegrationTestTypeMappings();
-      builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
+      builder.Registrar.RegisterTestDomainDatabaseWithMemoryImageSqlLayer(DomainDatabase);
       builder.Registrar.Register(Singleton.For<RecordedThreads>().CreatedBy(() => new RecordedThreads()));
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(TrackedTransient.For<ThreadRecordingVocab>().CreatedBy((TaggregateDependencies dependencies, RecordedThreads threads) => new ThreadRecordingVocab(dependencies, threads)))
                                                                                                    .LoadOnThreads(4)

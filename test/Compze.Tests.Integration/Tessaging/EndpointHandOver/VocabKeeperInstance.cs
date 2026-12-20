@@ -122,6 +122,6 @@ sealed class VocabKeeperInstance : IAsyncDisposable
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder builder) =>
-         builder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(builder.Configuration.Id.ToString()).CurrentTestsMemoryImageStateStoresSqlLayer());
+         builder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(builder.Configuration.Id.ToString()).RegisterTestMemoryImageSqlLayer());
    }
 }

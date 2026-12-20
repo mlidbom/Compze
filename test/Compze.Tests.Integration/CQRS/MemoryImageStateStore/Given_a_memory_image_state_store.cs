@@ -436,7 +436,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
             vocab.ChangeMeaning("first");
             if(!letTheFirstCommit.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException("The second unit of work did not start its get for update.");
          }));
-         await _theFirstUnitOfWorkHasTheVocab.AwaitUnlessItsSetterFails(first);
+         await _theFirstUnitOfWorkHasTheVocab.AwaitSignalOrPropagateFailureAsync(first);
 
          try
          {

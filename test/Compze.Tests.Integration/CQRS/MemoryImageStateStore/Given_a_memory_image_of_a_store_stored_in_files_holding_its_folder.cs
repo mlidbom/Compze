@@ -30,92 +30,92 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 public abstract class Given_a_memory_image_of_a_store_stored_in_files_holding_its_folder : UniversalTestBase
 {
    readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-held");
-   bool _theFirstIsDisposed;
+   bool _isFirstImageDisposed;
 
    protected EntityId VocabId { get; } = new(Guid.NewGuid());
 
-   protected IDependencyInjectionContainer TheFirst { get; }
+   protected IDependencyInjectionContainer FirstImage { get; }
 
-   protected IDependencyInjectionContainer TheSecond { get; }
+   protected IDependencyInjectionContainer SecondImage { get; }
 
-   protected Given_a_memory_image_of_a_store_stored_in_files_holding_its_folder(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage)
+   protected Given_a_memory_image_of_a_store_stored_in_files_holding_its_folder(WaitTimeout storageLockTimeout)
    {
-      TheFirst = StartAMemoryImage(waitingForAnotherMemoryImageToReleaseTheStorage);
-      InUnitOfWorkOf(TheFirst, taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
-      TheSecond = StartAMemoryImage(waitingForAnotherMemoryImageToReleaseTheStorage);
+      FirstImage = StartMemoryImage(storageLockTimeout);
+      RunInUnitOfWork(FirstImage, taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+      SecondImage = StartMemoryImage(storageLockTimeout);
    }
 
-   IDependencyInjectionContainer StartAMemoryImage(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage)
+   IDependencyInjectionContainer StartMemoryImage(WaitTimeout storageLockTimeout)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                           .WaitingForAnotherMemoryImageToReleaseTheStorage(waitingForAnotherMemoryImageToReleaseTheStorage)
+                                                           .WaitingForAnotherMemoryImageToReleaseTheStorage(storageLockTimeout)
                                                            .StoreInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       return builder.Build();
    }
 
-   protected static void InUnitOfWorkOf(IDependencyInjectionContainer memoryImage, Action<ITaggregateStoreUpdater> work) =>
+   protected static void RunInUnitOfWork(IDependencyInjectionContainer memoryImage, Action<ITaggregateStoreUpdater> work) =>
       memoryImage.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
-   protected static ITaggregateStoreReader ReaderOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<ITaggregateStoreReader>();
+   protected static ITaggregateStoreReader GetReader(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<ITaggregateStoreReader>();
 
    protected string Folder => _folder.FullName;
 
    ///<summary>Disposes the first memory image, as its process does as it ends, which releases the folder.</summary>
-   protected async Task DisposeTheFirstAsync()
+   protected async Task DisposeFirstImageAsync()
    {
-      await TheFirst.StopTheEngineAndDisposeAsync();
-      _theFirstIsDisposed = true;
+      await FirstImage.StopTheEngineAndDisposeAsync();
+      _isFirstImageDisposed = true;
    }
 
    ///<summary>Disposes the first memory image while a unit of work of it still runs, as a host whose stop of the engine timed out<br/>
    /// disposes its container: the running engine rejects disposal, and the container disposes the store, which releases the<br/>
    /// folder, all the same.</summary>
-   protected async Task DisposeTheFirstWhileItsEngineRunsAsync()
+   protected async Task DisposeFirstImageWithRunningEngineAsync()
    {
-      _theFirstIsDisposed = true;
-      (await InvokingAsync(() => TheFirst.DisposeAsync().AsTask()).Must().ThrowAsync<Exception>()).Which.ToString().Must().Contain("was disposed before it had stopped");
+      _isFirstImageDisposed = true;
+      (await InvokingAsync(() => FirstImage.DisposeAsync().AsTask()).Must().ThrowAsync<Exception>()).Which.ToString().Must().Contain("was disposed before it had stopped");
    }
 
-   protected string TheHolderAsItRecordsItself => $"held for the memory image state store with its storage in {Folder}, by process {Environment.ProcessId} (";
+   protected string ExpectedLockHolderDescription => $"held for the memory image state store with its storage in {Folder}, by process {Environment.ProcessId} (";
 
    protected override async Task DisposeAsyncInternal()
    {
-      await TheSecond.StopTheEngineAndDisposeAsync();
-      if(!_theFirstIsDisposed) await TheFirst.StopTheEngineAndDisposeAsync();
+      await SecondImage.StopTheEngineAndDisposeAsync();
+      if(!_isFirstImageDisposed) await FirstImage.StopTheEngineAndDisposeAsync();
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 
    public class and_the_second_is_declared_to_wait_for_nothing : Given_a_memory_image_of_a_store_stored_in_files_holding_its_folder
    {
-      readonly TimeoutException _refusal;
+      readonly TimeoutException _lockTimeout;
 
       public and_the_second_is_declared_to_wait_for_nothing() : base(WaitTimeout.Zero) =>
-         _refusal = Invoking(() => ReaderOf(TheSecond).TryGet<StoredVocab>(VocabId, out _)).Must().Throw<TimeoutException>().Which;
+         _lockTimeout = Invoking(() => GetReader(SecondImage).TryGet<StoredVocab>(VocabId, out _)).Must().Throw<TimeoutException>().Which;
 
       [PCT] public void the_seconds_first_use_fails_saying_another_holds_the_folder() =>
-         _refusal.Message.Must().Contain($"The memory image state store with its storage in {Folder} is held by another");
+         _lockTimeout.Message.Must().Contain($"The memory image state store with its storage in {Folder} is held by another");
 
       [PCT] public void the_rejection_names_the_process_holding_the_folder_its_machine_and_since_when() =>
-         _refusal.Message.Must().Contain(TheHolderAsItRecordsItself).Contain($") on {Environment.MachineName}, since ");
+         _lockTimeout.Message.Must().Contain(ExpectedLockHolderDescription).Contain($") on {Environment.MachineName}, since ");
 
       [PCT] public void the_rejection_says_how_to_have_a_memory_image_wait_for_the_holder() =>
-         _refusal.Message.Must().Contain(nameof(MemoryImageStateStoreBuilder.WaitingForAnotherMemoryImageToReleaseTheStorage));
+         _lockTimeout.Message.Must().Contain(nameof(MemoryImageStateStoreBuilder.WaitingForAnotherMemoryImageToReleaseTheStorage));
 
       public class and_a_unit_of_work_of_the_first_then_changes_the_vocabs_meaning : and_the_second_is_declared_to_wait_for_nothing
       {
          public and_a_unit_of_work_of_the_first_then_changes_the_vocabs_meaning() =>
-            InUnitOfWorkOf(TheFirst, taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat"));
+            RunInUnitOfWork(FirstImage, taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat"));
 
-         [PCT] public void the_first_reads_the_new_meaning() => ReaderOf(TheFirst).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
+         [PCT] public void the_first_reads_the_new_meaning() => GetReader(FirstImage).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
       }
 
       public class and_the_first_is_then_disposed : and_the_second_is_declared_to_wait_for_nothing
       {
-         protected override Task InitializeAsyncInternal() => DisposeTheFirstAsync();
+         protected override Task InitializeAsyncInternal() => DisposeFirstImageAsync();
 
-         [PCT] public void the_seconds_next_use_loads_the_vocab_the_first_added() => ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
+         [PCT] public void the_seconds_next_use_loads_the_vocab_the_first_added() => GetReader(SecondImage).Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
       }
 
       ///<summary>A unit of work of the first changes the vocab's meaning, and the first is disposed before the unit of work commits, as a host<br/>
@@ -123,99 +123,99 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_files_holding_it
       /// before the first's unit of work commits.</summary>
       public class and_a_unit_of_work_of_the_first_changing_the_vocab_commits_after_the_first_is_disposed_and_the_second_has_changed_it : and_the_second_is_declared_to_wait_for_nothing
       {
-         TransactionAbortedException _theFirstsCommitFailure = null!;
-         ChangesFoundInStorage _aReloadOfTheSecond = null!;
+         TransactionAbortedException _firstCommitFailure = null!;
+         ChangesFoundInStorage _secondImageReload = null!;
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _theFirstsCommitFailure = (await InvokingAsync(() => TheFirst.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
+            _firstCommitFailure = (await InvokingAsync(() => FirstImage.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
             {
                (await unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdateAsync<StoredVocab>(VocabId)).ChangeMeaning("to eat");
-               await DisposeTheFirstWhileItsEngineRunsAsync();
-               TransactionScopeBX.SuppressAmbient(() => InUnitOfWorkOf(TheSecond, theSeconds => theSeconds.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to drink")));
+               await DisposeFirstImageWithRunningEngineAsync();
+               TransactionScopeBX.SuppressAmbient(() => RunInUnitOfWork(SecondImage, secondUpdater => secondUpdater.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to drink")));
             })).Must().ThrowAsync<TransactionAbortedException>()).Which;
-            _aReloadOfTheSecond = TheSecond.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
+            _secondImageReload = SecondImage.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
          }
 
          [PCT] public void the_first_units_of_work_rolls_back_because_its_store_is_disposed() =>
-            _theFirstsCommitFailure.Message.Must().Contain($"The memory image state store with its storage in {Folder} is disposed");
+            _firstCommitFailure.Message.Must().Contain($"The memory image state store with its storage in {Folder} is disposed");
 
-         [PCT] public void a_reload_of_the_second_finds_no_taggregate_changed() => _aReloadOfTheSecond.Changed.Must().BeEmpty();
+         [PCT] public void a_reload_of_the_second_finds_no_taggregate_changed() => _secondImageReload.Changed.Must().BeEmpty();
 
-         [PCT] public void after_a_reload_the_second_reads_the_meaning_it_gave() => ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Meaning.Must().Be("to drink");
+         [PCT] public void after_a_reload_the_second_reads_the_meaning_it_gave() => GetReader(SecondImage).Get<StoredVocab>(VocabId).Meaning.Must().Be("to drink");
       }
 
       ///<summary>The host disposes its container without waiting for the engine to stop. The write is prepared,
       /// and the transaction cannot commit until the second memory image tries to take the storage again.</summary>
       public class and_the_first_is_disposed_with_its_engine_still_running_while_its_write_is_prepared : and_the_second_is_declared_to_wait_for_nothing
       {
-         TimeoutException _refusalDuringDisposal = null!;
+         TimeoutException _lockTimeoutDuringDisposal = null!;
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _refusalDuringDisposal = await DisposalDuringAPreparedWrite.DisposeWithoutStoppingTheEngineAsync(
-               TheFirst, TheSecond, VocabId, DisposeTheFirstWhileItsEngineRunsAsync);
+            _lockTimeoutDuringDisposal = await PreparedWriteDisposal.DisposeWithRunningEngineAsync(
+               FirstImage, SecondImage, VocabId, DisposeFirstImageWithRunningEngineAsync);
          }
 
          [PCT] public void the_first_still_holds_the_storage_until_its_write_commits() =>
-            _refusalDuringDisposal.Message.Must().Contain(TheHolderAsItRecordsItself);
+            _lockTimeoutDuringDisposal.Message.Must().Contain(ExpectedLockHolderDescription);
 
-         [PCT] public void the_second_loads_the_meaning_the_unit_of_work_gave() => ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
+         [PCT] public void the_second_loads_the_meaning_the_unit_of_work_gave() => GetReader(SecondImage).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
       }
 
       ///<summary>The first memory image initiates engine shutdown after the write prepares. Its container finishes
       /// disposing after commit, before the unit of work returns.</summary>
       public class and_the_first_is_disposed_while_a_unit_of_work_of_it_changing_the_vocab_commits : and_the_second_is_declared_to_wait_for_nothing
       {
-         bool _theDisposalEndedBeforeTheCommit;
+         bool _isDisposalCompleteBeforeCommit;
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _theDisposalEndedBeforeTheCommit = await DisposalDuringAPreparedWrite.DidShutdownEndBeforeCommitAsync(TheFirst, VocabId, DisposeTheFirstAsync);
+            _isDisposalCompleteBeforeCommit = await PreparedWriteDisposal.IsShutdownCompleteBeforeCommitAsync(FirstImage, VocabId, DisposeFirstImageAsync);
          }
 
-         [PCT] public void the_disposal_ends_only_once_the_unit_of_work_has_committed() => _theDisposalEndedBeforeTheCommit.Must().BeFalse();
+         [PCT] public void the_disposal_ends_only_once_the_unit_of_work_has_committed() => _isDisposalCompleteBeforeCommit.Must().BeFalse();
 
-         [PCT] public void the_second_loads_the_meaning_the_unit_of_work_gave() => ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
+         [PCT] public void the_second_loads_the_meaning_the_unit_of_work_gave() => GetReader(SecondImage).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
       }
    }
 
    public class and_the_second_is_declared_to_wait_half_a_second : Given_a_memory_image_of_a_store_stored_in_files_holding_its_folder
    {
-      readonly TimeoutException _refusal;
+      readonly TimeoutException _lockTimeout;
       readonly TimeSpan _waited;
 
       public and_the_second_is_declared_to_wait_half_a_second() : base(WaitTimeout.Milliseconds(500))
       {
          var waiting = Stopwatch.StartNew();
-         _refusal = Invoking(() => ReaderOf(TheSecond).TryGet<StoredVocab>(VocabId, out _)).Must().Throw<TimeoutException>().Which;
+         _lockTimeout = Invoking(() => GetReader(SecondImage).TryGet<StoredVocab>(VocabId, out _)).Must().Throw<TimeoutException>().Which;
          _waited = waiting.Elapsed;
       }
 
       [PCT] public void the_seconds_first_use_fails_once_the_half_second_has_passed() => _waited.Must().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(500));
 
       [PCT] public void the_rejection_says_how_long_it_waited_and_names_the_process_holding_the_folder() =>
-         _refusal.Message.Must().Contain($"which this one waited {TimeSpan.FromMilliseconds(500)} for to release it").Contain(TheHolderAsItRecordsItself);
+         _lockTimeout.Message.Must().Contain($"which this one waited {TimeSpan.FromMilliseconds(500)} for to release it").Contain(ExpectedLockHolderDescription);
    }
 
    public class and_the_second_is_declared_to_wait_ten_seconds_and_the_first_is_disposed_while_it_waits : Given_a_memory_image_of_a_store_stored_in_files_holding_its_folder
    {
-      string? _questionTheSecondRead;
+      string? _secondImageQuestion;
 
       public and_the_second_is_declared_to_wait_ten_seconds_and_the_first_is_disposed_while_it_waits() : base(WaitTimeout.Seconds(10)) {}
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         var theSecondsFirstUse = Task.RunOnDedicatedThreadAsync(() => _questionTheSecondRead = ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Question);
+         var secondImageFirstUse = Task.RunOnDedicatedThreadAsync(() => _secondImageQuestion = GetReader(SecondImage).Get<StoredVocab>(VocabId).Question);
          await Task.Delay(TimeSpan.FromMilliseconds(300)); //The second has begun waiting by then, far more often than not; if not, it takes the free folder later.
-         await DisposeTheFirstAsync();
-         await theSecondsFirstUse.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the second memory image's first use, waiting for the first to release the folder");
+         await DisposeFirstImageAsync();
+         await secondImageFirstUse.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the second memory image's first use, waiting for the first to release the folder");
       }
 
-      [PCT] public void the_second_loads_the_vocab_the_first_added() => _questionTheSecondRead.Must().Be("taberu");
+      [PCT] public void the_second_loads_the_vocab_the_first_added() => _secondImageQuestion.Must().Be("taberu");
    }
 }

@@ -410,7 +410,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
             vocab.ChangeMeaning("to dine");
             _theWriteHadReturnedWhenTheUnitOfWorkFinishedChangingTheVocab = _theWriteHasReturned;
          }));
-         await _theUnitOfWorkHasTheVocab.AwaitUnlessItsSetterFails(unitOfWork);
+         await _theUnitOfWorkHasTheVocab.AwaitSignalOrPropagateFailureAsync(unitOfWork);
          MemoryImageStateStore.WriteAllToStorage();
          _theWriteHasReturned = true;
          await unitOfWork;
@@ -462,7 +462,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
             Thread.Sleep(200);
             vocab.ChangeMeaning("to dine");
          }));
-         await _theUnitOfWorkHasTheVocab.AwaitUnlessItsSetterFails(unitOfWork);
+         await _theUnitOfWorkHasTheVocab.AwaitSignalOrPropagateFailureAsync(unitOfWork);
          _reloaded = MemoryImageStateStore.LoadFromStorage();
          await unitOfWork;
       }
@@ -515,7 +515,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
          }));
          try
          {
-            await holding.AwaitUnlessItsSetterFails(holder);
+            await holding.AwaitSignalOrPropagateFailureAsync(holder);
             TransactionStatus? statusWhenTheGetReturned = null;
             var failure = await InvokingAsync(() => _container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
             {

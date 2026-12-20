@@ -64,7 +64,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
       builder.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()
              .RequireIntegrationTestTypeMappings()
              .CurrentTestsStandaloneStorage(DomainDatabase)
-             .CurrentTestsMemoryImageStateStoresSqlLayer()
+             .RegisterTestMemoryImageSqlLayer()
              .DocumentDb()
              .TeventStore(store => store.Taggregate(dependencies => new User(dependencies)))
              .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))

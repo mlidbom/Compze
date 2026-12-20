@@ -59,7 +59,7 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
       }));
       try
       {
-         await holdsTheVocab.AwaitUnlessItsSetterFails(writing);
+         await holdsTheVocab.AwaitSignalOrPropagateFailureAsync(writing);
          await InvokingAsync(() => TheMemoryImage.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
          {
             var waiting = unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdateAsync<StoredVocab>(VocabId);

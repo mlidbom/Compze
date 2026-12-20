@@ -68,7 +68,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
    static IDependencyInjectionContainer BuildTheComposition(WaitTimeout memoryImagesWaitForTheTables)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
+      builder.Registrar.RegisterTestDomainDatabaseWithMemoryImageSqlLayer(DomainDatabase);
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                                                                           .WaitingForAnotherMemoryImageToReleaseTheStorage(memoryImagesWaitForTheTables)
                                                                                                           .StoreInDomainDatabase());
