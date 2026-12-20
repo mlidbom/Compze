@@ -17,3 +17,18 @@ for dynamic observers. An observation contains matching tevents in publication o
 | `TessageHandlerMap_specification.Answer` | `TessageHandlerMap_specification.Result` | Result of a handler lookup specification's tessage. |
 | `declared_by_an_endpoint.TheApplicationsEndpointDeclaration` | `declared_by_an_endpoint.ApplicationEndpointDeclaration` | Declares the same handlers as the plain container. |
 | `Given_one_method_declaring_an_applications_handlers_and_observers.TheApplicationsTuery` | `Given_one_method_declaring_an_applications_handlers_and_observers.ApplicationTuery` | Strictly local tuery used in both compositions. |
+
+## Engine lifecycle
+
+| Before | After | Meaning |
+|---|---|---|
+| `_private.IWireOfTheEngine` | `_private.IEndpointLifecycle` | The endpoint callbacks for shutdown, handover and dynamic subscriptions. |
+| `_private.TheEngineOfTheContainer` | `_private.ContainerEngineAccessor` | Looks up the engine during cleanup without creating it. |
+| `_private.AdmissionOfUnitsOfWork` | `_private.UnitOfWorkAdmission` | Tracks the units of work admitted to publish or send. |
+| `LocalTessagingEngine.RefusalOfTheCommitOfTheUnitOfWorkTheStopRunsIn` | `LocalTessagingEngine.StopCallerCommitRejection` | Rejects the stop caller's commit during preparation. |
+| `LocalTessagingEngine.StopStarter` | `LocalTessagingEngine.StopTrigger` | Explicit stop, disposal, internal fatal failure or handover. |
+| `LocalTessagingEngine.Stopping` | `LocalTessagingEngine.StopOperation` | Coordinates the stop phases and handover. |
+
+The **stop target** identifies the endpoint or engine. **Pending units of work** exclude the **stop caller's unit of work**.
+A **grace period** precedes a forced stop. The **final join** bounds the caller's wait after a forced stop.
+A **handover timeout** applies after the stop phases. **Unreported stop failures** are reported at disposal.

@@ -28,7 +28,7 @@ namespace Compze.Tessaging.Engine._private;
 /// reported to the <see cref="ITessagesInFlightTracker"/>, so the testing host's at-rest wait covers the observation queues.<br/>
 /// Created with the engine, stopped before the container tears down — no observation is discarded — because the drain runs<br/>
 /// observers and observers need the container's scopes: the engine's stop, an endpoint's or a plain container's<br/>
-/// (<see cref="ILocalTessagingEngine.StopAsync"/>), first closes the <see cref="AdmissionOfUnitsOfWork"/> and waits for the units<br/>
+/// (<see cref="ILocalTessagingEngine.StopAsync"/>), first closes the <see cref="UnitOfWorkAdmission"/> and waits for the units<br/>
 /// of work it admitted, then reaches <see cref="StopAsync"/>, after which nothing more can be queued. For a composition whose<br/>
 /// engine hasn't stopped when its container is disposed, the container runs that stop as the first step of asynchronous disposal: the<br/>
 /// <see cref="LocalTessagingEngine"/> that owns this sees to it.</remarks>
@@ -185,7 +185,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
          : "";
 
    ///<summary>The dispatch's part of the stop of the engine, <paramref name="whatStops"/>, which has closed its<br/>
-   /// <see cref="AdmissionOfUnitsOfWork"/> and waited for every unit of work it admitted: waits until each has committed its places<br/>
+   /// <see cref="UnitOfWorkAdmission"/> and waited for every unit of work it admitted: waits until each has committed its places<br/>
    /// in the queues or withdrawn them, drains every queue, however long it takes, then marks the dispatch stopped. From then on nothing can be<br/>
    /// queued, and an observer created is refused. It doesn't wait for <paramref name="theUnitOfWorkTheStopRunsIn"/>, which can end<br/>
    /// only after the stop has. The engine's stop bounds how long its caller waits, and goes on.</summary>

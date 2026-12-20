@@ -11,40 +11,35 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Engine._private;
 
-///<summary>The engine of a container, in a plain container's composition and in an endpoint's alike: it creates and owns its parts,<br/>
-/// the <see cref="AdmissionOfUnitsOfWork"/> and the <see cref="TeventObservationDispatcher"/>, and its container's one lifecycle.<br/>
-/// A plain container reaches it as its <see cref="ILocalTessagingEngine"/>; an endpoint gives it its wire, and drives the same<br/>
-/// lifecycle through it.</summary>
-///<remarks>Its one lifecycle: its one stop, which a call, an endpoint's disposal or the first fatal failure starts, and which<br/>
-/// anything after joins; <see cref="Stopped"/>; and the rules for which call reports what the stop failed on. With a wire, an<br/>
-/// endpoint's (<see cref="AttachTheWire"/>), the stop takes the wire down around the engine's own phases, and the endpoint's lifecycle<br/>
-/// is its engine's.</remarks>
-///<remarks>Its own phases of a stop: <see cref="CloseTheAdmissionOfUnitsOfWorkAsync"/>, which refuses every unit of work that would<br/>
-/// begin publishing or sending and waits for those it admitted before, then <see cref="DrainTheObserversForGoodAsync"/>. The<br/>
-/// observers run in scopes of the engine's container, so the engine must have stopped before the container is disposed: its<br/>
-/// <see cref="Dispose"/> refuses otherwise.</remarks>
+///<summary>Owns <see cref="UnitOfWorkAdmission"/> and <see cref="TeventObservationDispatcher"/> for one container.<br/>
+/// A plain container exposes the engine as <see cref="ILocalTessagingEngine"/>. An endpoint integrates its lifecycle<br/>
+/// through <see cref="AttachEndpointLifecycle"/>.</summary>
+///<remarks>The first stop request, endpoint disposal or fatal failure starts a single stop operation.<br/>
+/// Subsequent requests join it. <see cref="CloseUnitOfWorkAdmissionAsync"/> rejects new units of work and waits<br/>
+/// for admitted ones. <see cref="DrainAndStopObserversAsync"/> completes dispatch before the container is disposed<br/>
+/// because observers run in its scopes.</remarks>
 sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
 {
    ///<summary>Registers the engine, and its parts as the engine creates them, so that the engine exists whenever one of them does.</summary>
    internal static void RegisterWith(IComponentRegistrar registrar) =>
-      registrar.Register(Singleton.For<TheEngineOfTheContainer>().CreatedBy(() => new TheEngineOfTheContainer()),
-                         Singleton.For<LocalTessagingEngine>().CreatedBy((TessageHandlerMap handlerMap, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, FatalFailures fatalFailures, TheEngineOfTheContainer theEngineOfTheContainer, TimeProvider clock)
-                                                                            => new LocalTessagingEngine(handlerMap, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner, fatalFailures, theEngineOfTheContainer, clock)),
-                         Singleton.For<AdmissionOfUnitsOfWork>().CreatedBy((LocalTessagingEngine engine) => engine.Admission),
+      registrar.Register(Singleton.For<ContainerEngineAccessor>().CreatedBy(() => new ContainerEngineAccessor()),
+                         Singleton.For<LocalTessagingEngine>().CreatedBy((TessageHandlerMap handlerMap, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, FatalFailures fatalFailures, ContainerEngineAccessor engineAccessor, TimeProvider clock)
+                                                                            => new LocalTessagingEngine(handlerMap, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner, fatalFailures, engineAccessor, clock)),
+                         Singleton.For<UnitOfWorkAdmission>().CreatedBy((LocalTessagingEngine engine) => engine.Admission),
                          Singleton.For<TeventObservationDispatcher>().CreatedBy((LocalTessagingEngine engine) => engine.ObservationDispatcher));
 
-   LocalTessagingEngine(TessageHandlerMap handlerMap, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, FatalFailures fatalFailures, TheEngineOfTheContainer theEngineOfTheContainer, TimeProvider clock)
+   LocalTessagingEngine(TessageHandlerMap handlerMap, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, FatalFailures fatalFailures, ContainerEngineAccessor engineAccessor, TimeProvider clock)
    {
       _fatalFailures = fatalFailures;
       _clock = clock;
-      Admission = new AdmissionOfUnitsOfWork();
-      ObservationDispatcher = new TeventObservationDispatcher(handlerMap, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner, AssertADynamicObserverMissesNothing);
-      StoppingOnTheFirstFatalFailure = StopOnTheFirstFatalFailureAsync();
-      theEngineOfTheContainer.Created(this);
+      Admission = new UnitOfWorkAdmission();
+      ObservationDispatcher = new TeventObservationDispatcher(handlerMap, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner, AssertDynamicObserverSubscriptionCovered);
+      StopOnFatalFailureTask = StopOnFirstFatalFailureAsync();
+      engineAccessor.SetEngine(this);
    }
 
-   ///<summary>Admits the units of work that publish or send through the engine, and refuses them once a stop has begun.</summary>
-   internal AdmissionOfUnitsOfWork Admission { get; }
+   ///<summary>Admits the units of work that publish or send through the engine, and rejects new ones when stopping.</summary>
+   internal UnitOfWorkAdmission Admission { get; }
 
    ///<summary>Dispatches committed tevents to their observers: the engine's only background work.</summary>
    internal TeventObservationDispatcher ObservationDispatcher { get; }
@@ -61,35 +56,32 @@ sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
 
    public async Task StopAsync(CancellationToken cancellationToken = default)
    {
-      AssertCanBeStoppedFrom(UnitOfWorkId.OfTheAmbientTransaction(), $"{nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}", "the engine");
-      await StartOrJoinTheStopAsync(StopStarter.ACallOfStopAsync, cancellationToken).caf();
+      AssertStopAllowed(UnitOfWorkId.OfTheAmbientTransaction(), $"{nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}", "the engine");
+      await StartOrJoinStopAsync(StopTrigger.ExplicitStop, cancellationToken).caf();
    }
 
    public async Task AwaitNoTessagesInFlightAsync(CancellationToken cancellationToken = default)
    {
       await ObservationDispatcher.DrainAsync(cancellationToken: cancellationToken).caf();
-      //Once the engine stops on a fatal failure, nothing in flight is no answer: a queue that failed dropped what it had.
+      //A failed queue may have dropped observations even when no tessages remain in flight.
       if(_fatalFailures.FirstReported.IsCompleted) await Stopped.caf();
    }
 
-   ///<summary>Asserts that a stop may begin in <paramref name="unitOfWork"/>, the unit of work the call asking for it runs in, if any: not<br/>
-   /// in one that has published or sent through the engine, which the stop would wait for, and which can't end before the stop does.<br/>
-   /// <paramref name="theCall"/> is what asked for the stop, and <paramref name="whatItStops"/> what it stops, as its failure names them.</summary>
-   internal void AssertCanBeStoppedFrom(UnitOfWorkId? unitOfWork, string theCall, string whatItStops) =>
+   ///<summary>Rejects <paramref name="stopCaller"/> if <paramref name="unitOfWork"/> has published or sent through<br/>
+   /// <paramref name="stopTarget"/>. The stop would wait for the caller's own unit of work to finish.</summary>
+   internal void AssertStopAllowed(UnitOfWorkId? unitOfWork, string stopCaller, string stopTarget) =>
       State.Assert(!Admission.HasAdmitted(unitOfWork),
-                   $"{theCall} was called in a unit of work that has published or sent through {whatItStops}, so it could never complete: it waits for every such unit of work to commit or roll back, and this one can't end until the stop has. Call it once the unit of work has ended.");
+                   $"{stopCaller} was called in a unit of work that has published or sent through {stopTarget}, so it could never complete: it waits for every such unit of work to commit or roll back, and this one can't end until the stop has. Call it once the unit of work has ended.");
 
-   ///<summary>Asserts that <paramref name="observer"/>, a dynamic observer about to be created, would observe every tevent it subscribes<br/>
-   /// to, wherever those are published. A plain container's engine has every tevent published through it; an endpoint's asks its wire.</summary>
-   void AssertADynamicObserverMissesNothing(TeventObserverRegistration observer) => _wire?.AssertADynamicObserverMissesNothingItsPeersPublish(observer);
+   ///<summary>Checks that the endpoint subscribed to all tevent types required by <paramref name="observer"/>.<br/>
+   /// A plain container receives only local publications and needs no subscription check.</summary>
+   void AssertDynamicObserverSubscriptionCovered(TeventObserverRegistration observer) => _endpointLifecycle?.AssertDynamicObserverSubscriptionCovered(observer);
 
-   ///<summary>The engine's first phase of a stop: refuses every unit of work that would begin publishing or sending from now on, then<br/>
-   /// waits, holding no thread, until every unit of work it admitted before has committed or rolled back, but<br/>
-   /// <paramref name="theUnitOfWorkTheStopRunsIn"/>, which can end only after the stop has: <see cref="AdmissionOfUnitsOfWork.CloseAsync"/>.</summary>
-   Task CloseTheAdmissionOfUnitsOfWorkAsync(Action<IReadOnlyList<string>> reportTheUnitsOfWorkItWaitsFor, UnitOfWorkId? theUnitOfWorkTheStopRunsIn) =>
-      Admission.CloseAsync(WhatItsStopStops, reportTheUnitsOfWorkItWaitsFor, theUnitOfWorkTheStopRunsIn);
+   ///<summary>Closes admission and awaits admitted units of work except <paramref name="stopCallerUnitOfWork"/>.<br/>
+   /// <see cref="UnitOfWorkAdmission.CloseAsync"/> reports these to <paramref name="reportPendingUnitsOfWork"/>.</summary>
+   Task CloseUnitOfWorkAdmissionAsync(Action<IReadOnlyList<string>> reportPendingUnitsOfWork, UnitOfWorkId? stopCallerUnitOfWork) =>
+      Admission.CloseAsync(StopTargetDescription, reportPendingUnitsOfWork, stopCallerUnitOfWork);
 
-   ///<summary>The engine's second phase of a stop: waits until every tevent committed has been observed by every observer that observes<br/>
-   /// it, then refuses anything more for the observers: <see cref="TeventObservationDispatcher.StopAsync"/>.</summary>
-   Task DrainTheObserversForGoodAsync(UnitOfWorkId? theUnitOfWorkTheStopRunsIn) => ObservationDispatcher.StopAsync(WhatItsStopStops, theUnitOfWorkTheStopRunsIn);
+   ///<summary>Drains committed observations and closes the dispatcher through <see cref="TeventObservationDispatcher.StopAsync"/>.</summary>
+   Task DrainAndStopObserversAsync(UnitOfWorkId? stopCallerUnitOfWork) => ObservationDispatcher.StopAsync(StopTargetDescription, stopCallerUnitOfWork);
 }

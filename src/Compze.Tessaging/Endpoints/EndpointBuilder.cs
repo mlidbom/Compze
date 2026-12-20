@@ -380,8 +380,8 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 
    static async Task StopTheEngineIfCreatedThenDisposeAsync(IDependencyInjectionContainer container)
    {
-      if(container.Resolve<TheEngineOfTheContainer>().IfCreated is {} engine)
-         await engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.Disposal, CancellationToken.None).caf(ConfigureAwaitOptions.SuppressThrowing);
+      if(container.Resolve<ContainerEngineAccessor>().EngineOrNull is {} engine)
+         await engine.StartOrJoinStopAsync(LocalTessagingEngine.StopTrigger.Disposal, CancellationToken.None).caf(ConfigureAwaitOptions.SuppressThrowing);
       await container.DisposeAsync().caf();
    }
 

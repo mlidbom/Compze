@@ -36,19 +36,19 @@ static class UnitOfWorkTeventPublisherRegistrar
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Scoped.For<IUnitOfWorkTeventPublisher, ITaggregateTeventPublisher>()
-                                  .CreatedBy((TessageHandlerExecutor executor, AdmissionOfUnitsOfWork admission, TeventObservationDispatcher observationDispatcher, IComponentSet<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IComponentSet<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, TeventTypeClosures teventTypeClosures, IScopeResolver scopeResolver)
+                                  .CreatedBy((TessageHandlerExecutor executor, UnitOfWorkAdmission admission, TeventObservationDispatcher observationDispatcher, IComponentSet<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IComponentSet<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, TeventTypeClosures teventTypeClosures, IScopeResolver scopeResolver)
                                                 => new UnitOfWorkTeventPublisher(executor, admission, observationDispatcher, exactlyOnceDeliveryLegs, bestEffortDeliveryLegs, teventTypeClosures, scopeResolver)))
                   .Register(TeventTypeClosures.RegisterWith);
 
    readonly TessageHandlerExecutor _executor;
-   readonly AdmissionOfUnitsOfWork _admission;
+   readonly UnitOfWorkAdmission _admission;
    readonly TeventObservationDispatcher _observationDispatcher;
    readonly IExactlyOnceTeventDeliveryLeg? _exactlyOnceDeliveryLeg;
    readonly IBestEffortTeventDeliveryLeg? _bestEffortDeliveryLeg;
    readonly TeventTypeClosures _teventTypeClosures;
    readonly IScopeResolver _scopeResolver;
 
-   UnitOfWorkTeventPublisher(TessageHandlerExecutor executor, AdmissionOfUnitsOfWork admission, TeventObservationDispatcher observationDispatcher, IEnumerable<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IEnumerable<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, TeventTypeClosures teventTypeClosures, IScopeResolver scopeResolver)
+   UnitOfWorkTeventPublisher(TessageHandlerExecutor executor, UnitOfWorkAdmission admission, TeventObservationDispatcher observationDispatcher, IEnumerable<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IEnumerable<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, TeventTypeClosures teventTypeClosures, IScopeResolver scopeResolver)
    {
       _executor = executor;
       _admission = admission;
@@ -89,7 +89,7 @@ static class UnitOfWorkTeventPublisherRegistrar
    }
 
    ///<summary>The caller's unit of work, which <paramref name="wrappedTevent"/> is published within: asserted to exist, and admitted by<br/>
-   /// the engine's <see cref="AdmissionOfUnitsOfWork"/>, which refuses it once the engine's stop has begun.</summary>
+   /// the engine's <see cref="UnitOfWorkAdmission"/>, which refuses it once the engine's stop has begun.</summary>
    IUnitOfWorkResolver UnitOfWorkToPublishWithin(IPublisherTevent<ITevent> wrappedTevent)
    {
       State.Assert(Transaction.Current != null,

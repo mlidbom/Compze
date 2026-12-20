@@ -32,18 +32,18 @@ static class UnitOfWorkTommandSenderRegistrar
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Scoped.For<IUnitOfWorkTommandSender>()
-                                  .CreatedBy((TessageHandlerMap roster, TessageHandlerExecutor executor, AdmissionOfUnitsOfWork admission, IOutbox outbox, IInbox inbox, IScopeResolver scopeResolver)
+                                  .CreatedBy((TessageHandlerMap roster, TessageHandlerExecutor executor, UnitOfWorkAdmission admission, IOutbox outbox, IInbox inbox, IScopeResolver scopeResolver)
                                                 => new UnitOfWorkTommandSender(roster, executor, admission, outbox, inbox, scopeResolver)));
 
    readonly TessageHandlerMap _roster;
    readonly TessageHandlerExecutor _executor;
-   readonly AdmissionOfUnitsOfWork _admission;
+   readonly UnitOfWorkAdmission _admission;
    readonly IOutbox _outbox;
    readonly IInbox _inbox;
    readonly IScopeResolver _scopeResolver;
    readonly IUsageGuard _contextGuard;
 
-   public UnitOfWorkTommandSender(TessageHandlerMap roster, TessageHandlerExecutor executor, AdmissionOfUnitsOfWork admission, IOutbox outbox, IInbox inbox, IScopeResolver scopeResolver)
+   public UnitOfWorkTommandSender(TessageHandlerMap roster, TessageHandlerExecutor executor, UnitOfWorkAdmission admission, IOutbox outbox, IInbox inbox, IScopeResolver scopeResolver)
    {
       _roster = roster;
       _executor = executor;
@@ -108,7 +108,7 @@ static class UnitOfWorkTommandSenderRegistrar
    }
 
    ///<summary>Admits the caller's unit of work, which sends <paramref name="tommand"/>, to the engine's<br/>
-   /// <see cref="AdmissionOfUnitsOfWork"/>, which refuses it once the endpoint's stop has begun, and returns it. Called once the<br/>
+   /// <see cref="UnitOfWorkAdmission"/>, which refuses it once the endpoint's stop has begun, and returns it. Called once the<br/>
    /// tommand is valid to send, so that a send that breaks a transaction policy says so first.</summary>
    IUnitOfWorkResolver AdmitTheUnitOfWorkSending(IAtLeastOnceTommand tommand)
    {

@@ -176,12 +176,12 @@ public class ExactlyOnceEndpoint : Endpoint
    ///<summary>Ends the watch for a request, if the endpoint watches, and waits for it to end, with the work run when requested to hand over, if that<br/>
    /// runs: <paramref name="stop"/> forcing itself cancels that work. Then gives <paramref name="stop"/> what the work failed on, which doesn't<br/>
    /// force it. The watch that started a handover's stop has ended as it started it, its work too.</summary>
-   private protected override async Task StopWatchingForAnAskAsync(LocalTessagingEngine.Stopping stop)
+   private protected override async Task StopWatchingForAnAskAsync(LocalTessagingEngine.StopOperation stop)
    {
       if(_stopWatchingForAnAsk is not {} stopWatching) return;
       var cancelTheWork = _cancelTheWorkWhenAskedToHandOver._assert().NotNull();
       await stopWatching.CancelAsync().caf();
-      var cancellingTheWorkWhenForced = stop.CancelledWhenForced.Register(cancelTheWork.Cancel);
+      var cancellingTheWorkWhenForced = stop.ForcedStopToken.Register(cancelTheWork.Cancel);
       //refactor: A stop that the work run when asked to hand over begins itself, by awaiting IEndpoint.StopAsync or the endpoint's
       //   disposal, waits here for that work, which waits for the stop: a deadlock until the stop's 30-second grace and 5-second final
       //   join have run out, when the stop's TimeoutException fails the work, and the stop goes on. It is documented on
@@ -189,7 +189,7 @@ public class ExactlyOnceEndpoint : Endpoint
       //   work that it starts and doesn't await would carry too (compze-owner-rep's review, 2026-12-10).
       await _watchingForAnAsk.caf(ConfigureAwaitOptions.SuppressThrowing);
       await cancellingTheWorkWhenForced.DisposeAsync().caf();
-      if(_whatTheWorkWhenAskedToHandOverFailedOn is {} failure) stop.KeepWithoutForcing(failure);
+      if(_whatTheWorkWhenAskedToHandOverFailedOn is {} failure) stop.RecordFailureWithoutForcingStop(failure);
       await _watchingForAnAsk.caf();
       stopWatching.Dispose();
       cancelTheWork.Dispose();

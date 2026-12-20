@@ -15,7 +15,7 @@ namespace Compze.Tessaging.Engine._private;
 ///<summary>Registers the engine's core into a container: the gathered <see cref="TessageHandlerRegistrations"/>, the<br/>
 /// <see cref="TessageHandlerMap"/> built from them when the container's singletons materialize, the one<br/>
 /// <see cref="TessageHandlerExecutor"/>, the <see cref="LocalTessagingEngine"/> with the parts it creates — its<br/>
-/// <see cref="AdmissionOfUnitsOfWork"/> and its <see cref="TeventObservationDispatcher"/>, the engine's only background machinery —<br/>
+/// <see cref="UnitOfWorkAdmission"/> and its <see cref="TeventObservationDispatcher"/>, the engine's only background machinery —<br/>
 /// the <see cref="IDynamicTeventObservers"/> that creates dynamic observers, the <see cref="ITessagesInFlightTracker"/> the engine<br/>
 /// reports its observation bookkeeping to, and the task runner and background-exception reporter it dispatches through. The one<br/>
 /// wiring home both the plain-container composition (<see cref="LocalTessagingEngineRegistrar.LocalTessagingEngine"/>) and the<br/>

@@ -10,7 +10,7 @@ namespace Compze.Tessaging.Engine._private;
 /// Tevent handlers share one transaction. Remotable navigation, including loopback, uses <see cref="Typermedia._private.TypermediaHandlerExecutor"/>
 /// to distinguish a missing registration from a failure during execution or commit.</summary>
 ///<remarks>Each execution has a synchronous form, for a <see cref="SynchronousCall"/>, which runs only handlers registered in their<br/>
-/// synchronous form, on the calling thread, and refuses one registered in its asynchronous form before running any; and an asynchronous<br/>
+/// synchronous form, on the calling thread, and rejects one registered in its asynchronous form before running any; and an asynchronous<br/>
 /// form, which runs either.</remarks>
 class TessageHandlerExecutor
 {
@@ -29,7 +29,7 @@ class TessageHandlerExecutor
    public void ExecuteTeventHandlers(IPublisherTevent<ITevent> wrappedTevent, IUnitOfWorkResolver unitOfWork, SynchronousCall call)
    {
       var registrations = _handlerMap.GetMatchingTeventHandlerRegistrations(wrappedTevent.GetType());
-      call.AssertItCanRunEveryOneOf(registrations, wrappedTevent.Tevent);
+      call.AssertSynchronousTeventHandlers(registrations, wrappedTevent.Tevent);
       foreach(var registration in registrations)
          registration.Handler.Run(wrappedTevent, unitOfWork);
    }
@@ -56,7 +56,7 @@ class TessageHandlerExecutor
    public void ExecuteTommandHandler(ITommand tommand, IUnitOfWorkResolver unitOfWork, SynchronousCall call)
    {
       var handler = _handlerMap.GetRegisteredVoidTommandHandler(tommand.GetType());
-      call.AssertItCanRunTheHandlerOf(tommand.GetType(), handler.IsSynchronous);
+      call.AssertSynchronousHandler(tommand.GetType(), handler.IsSynchronous);
       handler.Run(tommand, unitOfWork);
    }
 
@@ -70,16 +70,16 @@ class TessageHandlerExecutor
    public Task ExecuteTommandHandlerAsync(ITommand tommand, IUnitOfWorkResolver unitOfWork, CancellationToken cancellationToken) =>
       _handlerMap.GetRegisteredVoidTommandHandler(tommand.GetType()).RunAsync(tommand, unitOfWork, cancellationToken);
 
-   ///<summary>Executes the single handler for <paramref name="tommand"/>, whose result answers the caller, within <paramref name="unitOfWork"/>,<br/>
+   ///<summary>Executes the single handler for <paramref name="tommand"/>, which returns a result, within <paramref name="unitOfWork"/>,<br/>
    /// on the calling thread, for <paramref name="call"/>.</summary>
    public TResult ExecuteTommandHandler<TResult>(ITommand<TResult> tommand, IUnitOfWorkResolver unitOfWork, SynchronousCall call) where TResult : class
    {
       var handler = _handlerMap.GetRegisteredTommandHandlerWithResult(tommand.GetType());
-      call.AssertItCanRunTheHandlerOf(tommand.GetType(), handler.IsSynchronous);
+      call.AssertSynchronousHandler(tommand.GetType(), handler.IsSynchronous);
       return (TResult)handler.Run(tommand, unitOfWork);
    }
 
-   ///<summary>Executes the single handler for <paramref name="tommand"/>, whose result answers the caller, within <paramref name="unitOfWork"/>.</summary>
+   ///<summary>Executes the single handler for <paramref name="tommand"/>, which returns a result, within <paramref name="unitOfWork"/>.</summary>
    ///<param name="tommand">The tommand.</param>
    ///<param name="unitOfWork">The unit of work the handler runs in.</param>
    ///<param name="cancellationToken">The token of the navigating caller, handed to the handler.</param>
@@ -91,7 +91,7 @@ class TessageHandlerExecutor
    public TResult ExecuteTueryHandler<TResult>(ITuery<TResult> tuery, IScopeResolver scope, SynchronousCall call) where TResult : class
    {
       var handler = _handlerMap.GetRegisteredTueryHandler(tuery.GetType());
-      call.AssertItCanRunTheHandlerOf(tuery.GetType(), handler.IsSynchronous);
+      call.AssertSynchronousHandler(tuery.GetType(), handler.IsSynchronous);
       return (TResult)handler.Run(tuery, scope);
    }
 
