@@ -132,6 +132,7 @@
   </Folder>
   <Folder Name="/Compze.Serialization/Specifications/">
     <Project Path="test/Compze.Serialization.Testing.Specifications/Compze.Serialization.Testing.Specifications.csproj" />
+    <Project Path="test/Compze.SerializedDataMigrations.Specifications/Compze.SerializedDataMigrations.Specifications.csproj" />
     <Project Path="test/Compze.StoredFormats.Specifications/Compze.StoredFormats.Specifications.csproj" />
   </Folder>
   <Folder Name="/Compze.Internals/SystemBX/">

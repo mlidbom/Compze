@@ -1,0 +1,178 @@
+using System.Diagnostics;
+using Compze.Abstractions;
+using Compze.DbPool;
+using Compze.DependencyInjection;
+using Compze.DependencyInjection.Abstractions;
+using Compze.SerializedData;
+using Compze.SerializedDataMigrations.Specifications.TheStoredTypes;
+using Compze.Sql.Testing;
+using Compze.Tests.Infrastructure.Sql;
+using Compze.Tessaging.Engine;
+using Compze.Tessaging.Engine.Wiring;
+using Compze.Tessaging.MicrosoftSql.Wiring;
+using Compze.Tessaging.MySql.Wiring;
+using Compze.Tessaging.PostgreSql.Wiring;
+using Compze.Teventive.MemoryImageStateStore;
+using Compze.Teventive.MemoryImageStateStore.MemoryPack;
+using Compze.Teventive.MemoryImageStateStore.MicrosoftSql.Wiring;
+using Compze.Teventive.MemoryImageStateStore.MySql.Wiring;
+using Compze.Teventive.MemoryImageStateStore.PostgreSql.Wiring;
+using Compze.Teventive.TaggregateStores;
+using Compze.Tests.Infrastructure.Matrix;
+using Compze.Internals.Testing;
+using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.XUnit;
+using Compze.TypeIdentifiers;
+using Compze.UnitOfWork;
+
+namespace Compze.SerializedDataMigrations.Specifications.TestInfrastructure;
+
+///<summary>The domain database of an application, of the current test's persistence layer, which the containers of the application's<br/>
+/// builds of version 0 and of version 1 use, one after another, as its deployments do (<see cref="TheBuilds"/>): its memory images, its<br/>
+/// endpoints, and the program that migrates the database's serialized data.</summary>
+public abstract class AnApplicationsDomainDatabase : UniversalTestBase
+{
+   protected const string DatabaseName = "Office";
+
+   readonly IDependencyInjectionContainer _root;
+   readonly List<IDependencyInjectionContainer> _containers = [];
+   readonly List<IDependencyInjectionContainer> _memoryImages = [];
+
+   protected AnApplicationsDomainDatabase()
+   {
+      var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      //The builds compose the database differently, and use it one after another: the pool leaves the schema to them, as production does.
+      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers);
+      _root = builder.Build();
+   }
+
+   ///<summary>The id of the receipt book the memory images store.</summary>
+   protected EntityId TheBooksId { get; } = new(Guid.NewGuid());
+
+   ///<summary>The receipts the specifications store, as the build of version 1 has them.</summary>
+   protected static IReadOnlyList<Receipt> TheReceipts { get; } =
+   [
+      new(Guid.Parse("6d1f4b2a-0c3e-4f59-8a71-2b9c0d4e5f61"), accepted: true, refusalReason: null),
+      new(Guid.Parse("a2e4c6b8-1d3f-4a5c-9e7b-0f2d4c6e8a92"), accepted: false, refusalReason: "Too late")
+   ];
+
+   ///<summary>A container builder of the build of <paramref name="version"/>, 0 or 1, cloned from a root whose test database pool every container<br/>
+   /// shares: with the build's type map, and as a build of version 0, the version it declares of this assembly's serialized data.</summary>
+   protected IContainerBuilder ABuilderOfTheBuild(int version)
+   {
+      var builder = _root.CreateCloneContainerBuilder();
+      builder.Registrar.Register(Singleton.For<ITypeMap>().Instance(TheBuilds.TypeMapOf(version)));
+      if(version == 0) builder.Registrar.OverrideSerializedDataVersionOfAssemblyContaining<Receipt>(version: 0);
+      return builder;
+   }
+
+   ///<summary>Builds the container <paramref name="builder"/> composes, which the specification disposes.</summary>
+   protected IDependencyInjectionContainer Built(IContainerBuilder builder)
+   {
+      var container = builder.Build();
+      _containers.Add(container);
+      return container;
+   }
+
+   ///<summary>The memory image of a start of the build of <paramref name="version"/>: a container whose memory image state store stores the<br/>
+   /// build's receipt book in the domain database's tables, starting from a MemoryPack load cache in <paramref name="loadCache"/>, if given.</summary>
+   protected IDependencyInjectionContainer AMemoryImageOfTheBuild(int version, DirectoryInfo? loadCache = null)
+   {
+      var builder = ABuilderOfTheBuild(version);
+      TheDomainDatabase(builder.Registrar).TheMemoryImageStateStoresSqlLayer();
+      builder.Registrar.MemoryImageStateStore(store => (version == 0 ? store.Taggregate(dependencies => new ReceiptBookAsOfVersion0(dependencies))
+                                                                     : store.Taggregate(dependencies => new ReceiptBook(dependencies)))
+                                                 .StoredInTheDomainDatabase(rows =>
+                                                  {
+                                                     if(loadCache != null) rows.StartingFromAMemoryPackCache(loadCache);
+                                                  }));
+      builder.Registrar.LocalTessagingEngine(_ => {});
+      var memoryImage = builder.Build();
+      _memoryImages.Add(memoryImage);
+      return memoryImage;
+   }
+
+   ///<summary>Has <paramref name="memoryImage"/>, of the build of <paramref name="version"/>, store the receipt book with <see cref="TheReceipts"/>.</summary>
+   protected void StoreTheBookIn(IDependencyInjectionContainer memoryImage, int version) =>
+      memoryImage.ExecuteUnitOfWork(unitOfWork =>
+      {
+         var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
+         if(version == 0) ReceiptBookAsOfVersion0.Create(taggregates, TheBooksId, TheReceipts);
+         else ReceiptBook.Create(taggregates, TheBooksId, TheReceipts);
+      });
+
+   ///<summary>The receipts of the book that <paramref name="memoryImage"/>, of the build of version 1, has.</summary>
+   protected IReadOnlyList<Receipt> TheReceiptsIn(IDependencyInjectionContainer memoryImage) =>
+      memoryImage.RootResolver.Resolve<ITaggregateStoreReader>().Get<ReceiptBook>(TheBooksId).Receipts;
+
+   ///<summary>Stops the engine of <paramref name="memoryImage"/> and disposes it, as an application's process ends: once, however often it is<br/>
+   /// called.</summary>
+   protected async Task EndAsync(IDependencyInjectionContainer memoryImage)
+   {
+      if(!_memoryImages.Remove(memoryImage)) return;
+      var engine = memoryImage.RootResolver.Resolve<ILocalTessagingEngine>();
+      if(!engine.Stopped.IsCompleted) await engine.StopAsync();
+      await memoryImage.DisposeAsync();
+   }
+
+   ///<summary>The migrator of the application's migration program, of the build of version 1: its container declares the domain database, the<br/>
+   /// SQL layers of the stores the application's builds use, and the build's type map, as the program declares them.</summary>
+   protected ISerializedDataMigrator TheMigrationProgramsMigrator(Action<IComponentRegistrar>? alsoDeclaring = null)
+   {
+      var builder = ABuilderOfTheBuild(TheBuilds.Version1);
+      TheDomainDatabase(builder.Registrar).TheTessagingSqlLayer().TheMemoryImageStateStoresSqlLayer();
+      alsoDeclaring?.Invoke(builder.Registrar);
+      return Built(builder).RootResolver.Resolve<ISerializedDataMigrator>();
+   }
+
+   ///<summary>The <see cref="InvalidOperationException"/> by which <paramref name="action"/> refuses what it is asked, as a container refuses a<br/>
+   /// database and a migrator refuses to migrate one: null if it returns. Any other exception it throws fails the specification.</summary>
+   protected static async Task<InvalidOperationException?> RefusalOfAsync(Func<Task> action)
+   {
+      try
+      {
+         await action();
+         return null;
+      }
+      catch(InvalidOperationException refusal)
+      {
+         return refusal;
+      }
+   }
+
+   ///<summary>The domain database, as another program reaches it.</summary>
+   protected IReservedDatabase TheDatabaseAsAnotherProgramReachesIt => _root.RootResolver.Resolve<IDbPool>().DatabaseFor(DatabaseName);
+
+   ///<summary>Declares the domain database the application's containers share.</summary>
+   protected static IComponentRegistrar TheDomainDatabase(IComponentRegistrar registrar) => TestEnv.SqlLayer.DeclareDatabase(registrar, DatabaseName);
+
+   protected override async Task DisposeAsyncInternal()
+   {
+      foreach(var memoryImage in Enumerable.Reverse(_memoryImages.ToArray())) await EndAsync(memoryImage);
+      foreach(var container in Enumerable.Reverse(_containers)) await container.DisposeAsync();
+      await _root.DisposeAsync();
+   }
+}
+
+///<summary>The SQL layers of the current test's persistence layer, for the domain database a container declares already.</summary>
+static class CurrentTestsSqlLayers
+{
+   extension(IComponentRegistrar @this)
+   {
+      internal IComponentRegistrar TheMemoryImageStateStoresSqlLayer() => TestEnv.SqlLayer switch
+      {
+         SqlLayer.MsSql => @this.MsSqlMemoryImageStateStoreSqlLayer(),
+         SqlLayer.MySql => @this.MySqlMemoryImageStateStoreSqlLayer(),
+         SqlLayer.PgSql => @this.PgSqlMemoryImageStateStoreSqlLayer(),
+         _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
+      };
+
+      internal IComponentRegistrar TheTessagingSqlLayer() => TestEnv.SqlLayer switch
+      {
+         SqlLayer.MsSql => @this.MsSqlTessagingSqlLayer(),
+         SqlLayer.MySql => @this.MySqlTessagingSqlLayer(),
+         SqlLayer.PgSql => @this.PgSqlTessagingSqlLayer(),
+         _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
+      };
+   }
+}
