@@ -1,4 +1,4 @@
-namespace Compze.Serialization;
+namespace Compze.SerializedData;
 
 ///<summary>Declares that a member was renamed in a version of its assembly's serialized data: before <see cref="Version"/>, its values<br/>
 /// were serialized as <see cref="PreviousName"/>.<br/>

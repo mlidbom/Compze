@@ -1,7 +1,7 @@
 using System.Reflection;
 using Compze.Contracts;
 
-namespace Compze.Serialization;
+namespace Compze.SerializedData;
 
 ///<summary>The serialized data version of each assembly: the versions that a build declares, that a domain database records its data to<br/>
 /// be at, or that an endpoint reports to another endpoint.</summary>

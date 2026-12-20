@@ -1,4 +1,4 @@
-namespace Compze.Serialization;
+namespace Compze.SerializedData;
 
 ///<summary>Declares that a member was removed from a type in a version of its assembly's serialized data: before <see cref="Version"/>,<br/>
 /// the type's values were serialized with a member named <see cref="Name"/>.<br/>

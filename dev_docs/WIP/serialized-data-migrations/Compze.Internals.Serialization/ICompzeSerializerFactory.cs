@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization.Metadata;
-using Compze.Serialization;
+using Compze.SerializedData;
 using Compze.TypeIdentifiers;
 
 namespace Compze.Internals.Serialization;

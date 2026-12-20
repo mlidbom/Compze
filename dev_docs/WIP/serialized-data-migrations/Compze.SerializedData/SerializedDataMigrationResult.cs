@@ -1,10 +1,11 @@
-namespace Compze.Serialization;
+namespace Compze.SerializedData;
 
 ///<summary>What <see cref="ISerializedDataMigrator.MigrateAsync"/> did: the versions it migrated the database from and to, and how many<br/>
 /// values it rewrote.</summary>
 public sealed class SerializedDataMigrationResult
 {
-   internal SerializedDataMigrationResult(SerializedDataVersions from, SerializedDataVersions to, long rewrittenValueCount)
+   ///<summary>The result of a migration from <paramref name="from"/> to <paramref name="to"/> that rewrote <paramref name="rewrittenValueCount"/> values.</summary>
+   public SerializedDataMigrationResult(SerializedDataVersions from, SerializedDataVersions to, long rewrittenValueCount)
    {
       From = from;
       To = to;

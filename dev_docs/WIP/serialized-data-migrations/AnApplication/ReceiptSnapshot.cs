@@ -1,4 +1,4 @@
-using Compze.Serialization;
+using Compze.SerializedData;
 
 [assembly: SerializedDataVersion(1)]
 

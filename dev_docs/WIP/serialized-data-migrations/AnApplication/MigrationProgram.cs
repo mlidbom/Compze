@@ -1,7 +1,7 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
-using Compze.Serialization;
+using Compze.SerializedData;
 using Compze.Sql.PostgreSql.Wiring;
 using Compze.Tessaging.PostgreSql.Wiring;
 using Compze.Teventive.MemoryImageStateStore.PostgreSql.Wiring;

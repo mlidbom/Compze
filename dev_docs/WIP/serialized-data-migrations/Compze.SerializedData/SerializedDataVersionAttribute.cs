@@ -1,4 +1,4 @@
-namespace Compze.Serialization;
+namespace Compze.SerializedData;
 
 ///<summary>Declares the serialized data version of an assembly: a number its developers increase each time they change how the assembly's<br/>
 /// types are serialized in a way that previously serialized data doesn't match, such as renaming a member whose values are stored.<br/>
