@@ -33,18 +33,18 @@ public class Allocating_a_book
    }
 
    [XF] public void an_empty_book_allocates_at_most_1_600_bytes() =>
-      ManagedAllocation.Of(() => new Book(ContainerTaggregateDependencies.SystemClockDependencies, _services)).Must().Satisfy(it => it.Bytes <= 1_600);
+      ManagedAllocation.Measure(() => new Book(ContainerTaggregateDependencies.SystemClockDependencies, _services)).Must().Satisfy(it => it.Bytes <= 1_600);
 
-   [XF] public void a_copy_restored_from_a_snapshot_allocates_at_most_2_100_bytes() => ManagedAllocation.Of(RestoredCopy).Must().Satisfy(it => it.Bytes <= 2_100);
+   [XF] public void a_copy_restored_from_a_snapshot_allocates_at_most_2_100_bytes() => ManagedAllocation.Measure(RestoredCopy).Must().Satisfy(it => it.Bytes <= 2_100);
 
    [XF] public void publishing_a_tevent_the_book_applies_allocates_at_most_1_000_bytes() =>
-      ManagedAllocation.Of(() => _book._mutate(it => it.Rate("reader three", 3))).Must().Satisfy(it => it.Bytes <= 1_000);
+      ManagedAllocation.Measure(() => _book._mutate(it => it.Rate("reader three", 3))).Must().Satisfy(it => it.Bytes <= 1_000);
 
    [XF] public void publishing_a_tevent_its_component_applies_allocates_at_most_1_000_bytes() =>
-      ManagedAllocation.Of(() => _book._mutate(it => it.Chapters.Add("another"))).Must().Satisfy(it => it.Bytes <= 1_000);
+      ManagedAllocation.Measure(() => _book._mutate(it => it.Chapters.Add("another"))).Must().Satisfy(it => it.Bytes <= 1_000);
 
    [XF] public void publishing_a_tevent_its_shared_tomponent_applies_allocates_at_most_1_200_bytes() =>
-      ManagedAllocation.Of(() => _book._mutate(it => it.Tags.Add(_tagsNotYetAdded.Dequeue()))).Must().Satisfy(it => it.Bytes <= 1_200);
+      ManagedAllocation.Measure(() => _book._mutate(it => it.Tags.Add(_tagsNotYetAdded.Dequeue()))).Must().Satisfy(it => it.Bytes <= 1_200);
 
    Book RestoredCopy()
    {

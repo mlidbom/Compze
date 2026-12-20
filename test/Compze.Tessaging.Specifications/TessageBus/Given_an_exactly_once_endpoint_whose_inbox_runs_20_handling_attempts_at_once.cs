@@ -28,7 +28,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_inbox_runs_20_handlin
    ///<summary>Number of immediate handling attempts before the first retry delay.</summary>
    const int HandlingAttemptsBeforeFirstDelay = 3;
 
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
    readonly ConcurrentQueue<int> _handled = new();
    readonly ConcurrentDictionary<int, int> _handlingAttemptsByStep = new();

@@ -24,7 +24,7 @@ public class Given_a_best_effort_endpoint : UniversalTestBase
 
    public Given_a_best_effort_endpoint()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new Declaration());
    }
 
@@ -48,7 +48,7 @@ public class Given_a_best_effort_endpoint : UniversalTestBase
          await Administration.Navigator.GetAsync(EndpointAdministration.FailedTessages);
       }).Must().ThrowAsync<TransactionPolicyViolationException>();
 
-   [PCT] public async Task its_administration_navigator_refuses_null_tueries_and_tommands()
+   [PCT] public async Task its_administration_navigator_rejects_null_tueries_and_tommands()
    {
       await InvokingAsync(() => Administration.Navigator.GetAsync<FailedTessagesPage>(null!)).Must().ThrowAsync<ArgumentNullException>();
       await InvokingAsync(() => Administration.Navigator.PostAsync(null!)).Must().ThrowAsync<ArgumentNullException>();

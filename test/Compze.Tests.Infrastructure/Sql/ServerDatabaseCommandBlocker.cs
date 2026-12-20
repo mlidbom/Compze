@@ -40,7 +40,7 @@ public sealed partial class ServerDatabaseCommandBlocker : IAsyncDisposable, IOb
       var blocker = new ServerDatabaseCommandBlocker(serverLock, matches, afterMatchedSql);
       try
       {
-         if(Convert.ToInt32(await ScalarAsync(serverLock.Holder, serverLock.SqlToTakeTheLock).ConfigureAwait(false), CultureInfo.InvariantCulture) != 1)
+         if(Convert.ToInt32(await ScalarAsync(serverLock.Holder, serverLock.TakeLockSql).ConfigureAwait(false), CultureInfo.InvariantCulture) != 1)
             throw new InvalidOperationException("The specification could not take its database lock.");
          blocker._listeners = DiagnosticListener.AllListeners.Subscribe(blocker);
          return blocker;
@@ -53,15 +53,15 @@ public sealed partial class ServerDatabaseCommandBlocker : IAsyncDisposable, IOb
    }
 
    ///<summary>The executing command, once the server confirms it is waiting on this fixture's lock.</summary>
-   public Task<DbCommand> AwaitBlockedAsync(TimeSpan patience) => AwaitLockWaitAsync(blocked: true, patience);
-   public Task AwaitNoLongerBlockedAsync(TimeSpan patience) => AwaitLockWaitAsync(blocked: false, patience);
+   public Task<DbCommand> AwaitBlockedAsync(TimeSpan timeout) => AwaitLockWaitAsync(blocked: true, timeout);
+   public Task AwaitNoLongerBlockedAsync(TimeSpan timeout) => AwaitLockWaitAsync(blocked: false, timeout);
 
-   async Task<DbCommand> AwaitLockWaitAsync(bool blocked, TimeSpan patience)
+   async Task<DbCommand> AwaitLockWaitAsync(bool blocked, TimeSpan timeout)
    {
-      using var deadline = new CancellationTokenSource(patience);
+      using var deadline = new CancellationTokenSource(timeout);
       var waiter = await _waiter.Task.WaitAsync(deadline.Token).ConfigureAwait(false);
       await using var read = _lock.Holder.CreateCommand();
-      read.CommandText = _lock.SqlCountingBlockedSessions(waiter.SessionId);
+      read.CommandText = _lock.GetBlockedSessionCountSql(waiter.SessionId);
       var expectedCount = blocked ? 1 : 0;
       while(Convert.ToInt32(await read.ExecuteScalarAsync(deadline.Token).ConfigureAwait(false), CultureInfo.InvariantCulture) != expectedCount)
          await Task.Delay(TimeSpan.FromMilliseconds(20), deadline.Token).ConfigureAwait(false);
@@ -88,10 +88,10 @@ public sealed partial class ServerDatabaseCommandBlocker : IAsyncDisposable, IOb
    {
       if(_waiter.Task.IsCompleted || entry.Value is not DbCommand { Connection: {} connection } command) return;
       if(!_lock.SharesDatabaseWith(connection)) return;
-      if(_matches(command.CommandText) && _waiter.TrySetResult((_lock.SessionId(connection), command)))
+      if(_matches(command.CommandText) && _waiter.TrySetResult((_lock.GetSessionId(connection), command)))
          command.CommandText = _afterMatchedSql
-                                  ? command.CommandText.TrimEnd().TrimEnd(';') + "; " + _lock.SqlToWaitForTheLock
-                                  : _lock.SqlToWaitForTheLock + command.CommandText;
+                                  ? command.CommandText.TrimEnd().TrimEnd(';') + "; " + _lock.WaitForLockSql
+                                  : _lock.WaitForLockSql + command.CommandText;
    }
 
    public void OnCompleted() {}

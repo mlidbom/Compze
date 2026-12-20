@@ -46,9 +46,9 @@ What the law means concretely:
   tessage's kind decides the *shape* of the conversation — a fact fans out, an instruction has one
   receiver, an ask returns a value. The handler's *home* and *registration* decide the when and the
   atomicity.
-- **In-boundary is immediate and transactional.** Every handler in the endpoint's roster that responds to
+- **In-boundary is immediate and transactional.** Every handler in the endpoint's handler map that responds to
   something raised within an execution runs *inside* that execution: tevent handlers participate in the
-  publisher's transaction; a tommand whose handler is in the roster executes inline, in the sender's
+  publisher's transaction; a tommand whose handler is in the handler map executes inline, in the sender's
   execution. The endpoint's entire state — domain consequences, query models, tessaging bookkeeping —
   commits atomically, once, per execution. In-boundary failure fails the execution: everything rolls back
   together, which is precisely what the law demands.
@@ -66,7 +66,7 @@ What the law means concretely:
   what crossing the boundary guarantees; the law governs what happens within. A best-effort endpoint with
   no durable state satisfies the law trivially — inline handling *is* its consistency.
 
-Because the roster is fixed per endpoint instance, a given tommand type is *always*-inline,
+Because the handler map is fixed per endpoint instance, a given tommand type is *always*-inline,
 *always*-deferred or *never*-inline for that instance — there is no per-send lottery. Moving a handler
 across an endpoint boundary, and deferring a tommand handler, are therefore the framework's two consistency
 levers, and both are deliberately visible: in the topology, and where the handler is registered. Moving a
@@ -106,12 +106,12 @@ handling, all of it on the caller's execution, in the caller's execution context
 
 The engine owns four things:
 
-1. **The roster** — the closed set of what this component understands.
+1. **The handler map** — the closed set of what this component understands.
 2. **The executor** — the one implementation of handler execution.
 3. **The application-facing interfaces** — the publishers and navigators application code injects.
 4. **Tevent observation** — the transaction-ignoring watch surface.
 
-### The roster
+### The handler map
 
 The `TessageHandlerMap` is an immutable map from tessage type to handler, produced when the engine is
 built and never modified afterward:
@@ -120,13 +120,13 @@ built and never modified afterward:
   it is compatible with, through the type hierarchy.
 - **Tueries and tommands** (of either sibling) have exactly one handler each; declaring a second handler
   for the same type explodes at build.
-- The roster is the single source of truth for the engine's **advertisement**: the remotable types it
+- The handler map is the single source of truth for the engine's **advertisement**: the remotable types it
   serves, as canonical type-id strings, computed once. An engine's advertisement can only change by
   building a new engine — which is what a process restart does.
 
 ### The executor
 
-One choreography — the `TessageHandlerExecutor` — executes **the roster's full response** to a tessage in
+One choreography — the `TessageHandlerExecutor` — executes **the handler map's full response** to a tessage in
 one execution context:
 
 - a **tevent**'s response is *every* compatible handler, all within the one unit of work — the tessage is
@@ -135,8 +135,8 @@ one execution context:
 - a **tuery** handler runs in a scope — it receives an `IScopeResolver`.
 
 Every arrival path calls this one executor: the application-facing interfaces (including a tommand send whose handler is in
-the roster — the inline path the consistency law mandates), an endpoint's inbox, an endpoint's transport
-server. There is exactly one implementation of "run this roster's response correctly", and therefore
+the handler map — the inline path the consistency law mandates), an endpoint's inbox, an endpoint's transport
+server. There is exactly one implementation of "run this handler map's response correctly", and therefore
 exactly one policy for its failures: a tessage of a single-handler kind that reaches an engine with no
 handler for it raises the no-handler exception family — which, per
 [peers](peers.md), is exclusively the patience-exhausted failure.
@@ -211,7 +211,7 @@ implements it too, keeping methods of its own that return `EndpointBuilder` for 
 takes it declares an application's handlers for either composition.
 
 The registrar exists only inside the callback. Nothing can hold a registrar and mutate the engine later:
-the callback's end is the registration's end, the build closes the roster, and any attempt to register
+the callback's end is the registration's end, the build closes the handler map, and any attempt to register
 afterward explodes. Encapsulation and chainability come from the same shape.
 
 There is one handler registrar per communication style: the TessageBus's takes tevents and exactly-once
@@ -278,7 +278,7 @@ Three concepts, deliberately orthogonal:
 - **The domain (or subdomain)** owns the database and the model. **A database belongs to a domain — never
   to an endpoint.** The domain's aggregates, query models, and stores live in it, shared among the domain's
   endpoints as the domain designers see fit — domain data is not Tessaging's business.
-- **The endpoint** is a consistency-and-handling unit *within* a domain: its own container, engine, roster,
+- **The endpoint** is a consistency-and-handling unit *within* a domain: its own container, engine, handler map,
   identity, address, and segregated tessaging state. An endpoint can be a microservice inside a
   potentially huge domain, knowing almost nothing of the rest of it — it declares its own type mappings and
   its own serializer, which is what makes extracting it to its own process a deployment act rather than an
@@ -325,8 +325,8 @@ boundary guarantees:
   `IUnitOfWorkTommandSender` / `IIndependentTommandSender`.
 
 Both endpoint types serve **all four message kinds, unconditionally**. What an endpoint understands is its
-roster; what it tells peers is its advertisement; which machinery carries a given tessage is decided by the
-tessage's type *and the consistency law*: a send whose handler is in the roster executes inline, in the
+handler map; what it announces to peers is its advertisement; which machinery carries a given tessage is decided by the
+tessage's type *and the consistency law*: a send whose handler is in the handler map executes inline, in the
 sender's execution — exactly-once by construction, no delivery machinery involved — unless the handler is
 deferred, when the endpoint's own inbox handles it after the sender commits, and a send whose handler lives
 elsewhere crosses the boundary through the tier's machinery. Typermedia behaves identically
@@ -356,7 +356,7 @@ Discovery is one question: every endpoint serves the endpoint-information query 
 server, answering with its name, its `EndpointId`, and its advertisement. One advertisement describes
 everything the endpoint serves, for every message kind.
 
-Routes lead only to *other* endpoints. Nothing self-addressed ever crosses the wire: the roster serves
+Routes lead only to *other* endpoints. Nothing self-addressed ever crosses the wire: the handler map serves
 tommands inline and tevents by in-boundary participation, so the router maintains no connection to self.
 
 ### Peer memory and administration

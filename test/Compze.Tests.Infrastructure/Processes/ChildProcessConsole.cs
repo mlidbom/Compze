@@ -7,15 +7,15 @@ namespace Compze.Tests.Infrastructure.Processes;
 /// the pipe is full, and whatever it was doing with them: a stall of the harness's own, not of what is specified.</remarks>
 public static class ChildProcessConsole
 {
-   ///<summary>Hands each line <paramref name="stream"/> carries to <paramref name="eachLine"/>, on a thread of its own named<br/>
+   ///<summary>Passes each line <paramref name="stream"/> carries to <paramref name="onLine"/>, on a thread of its own named<br/>
    /// <paramref name="threadName"/>, until the stream ends, as it does when the child process exits. The task it returns completes once<br/>
-   /// the stream has ended and its last line has been handed on: the child's exit alone doesn't mean that what it wrote last has been read.</summary>
-   public static Task ReadOnAThreadOfItsOwn(StreamReader stream, string threadName, Action<string> eachLine)
+   /// the stream has ended and its last line has been passed to the callback: the child's exit alone doesn't mean that what it wrote last has been read.</summary>
+   public static Task ReadOnDedicatedThreadAsync(StreamReader stream, string threadName, Action<string> onLine)
    {
       var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       new Thread(() =>
       {
-         while(stream.ReadLine() is {} line) eachLine(line);
+         while(stream.ReadLine() is {} line) onLine(line);
          ended.SetResult();
       }) { IsBackground = true, Name = threadName }.Start();
       return ended.Task;

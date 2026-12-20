@@ -65,7 +65,7 @@ but how a connection is listened for and opened it shares with the TCP transport
 (`Compze.Tessaging._private.Transport.FramedConnections`).
 
 - **Addressing** (`NamedPipeAddress`): `compze.pipe://localhost/<pipe-name>`. A pipe name is generated fresh
-  per server start (`NewUniquePipeName`) — the same-machine analog of the HTTP transport's dynamically
+  per server start (`NamedPipeAddress.CreateUniquePipeName`) — the same-machine analog of the HTTP transport's dynamically
   allocated ports, and the "fresh address per start" the design rule demands.
 - **The shape**: the endpoint runs **one transport server** (on this transport a
   `FramedConnectionEndpointTransportServer` listening through a `NamedPipeConnectionListener`) — listening on

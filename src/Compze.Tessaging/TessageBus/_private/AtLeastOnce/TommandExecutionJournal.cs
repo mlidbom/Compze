@@ -56,7 +56,7 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
    internal Task RetryAsync(TessageId id, AttemptState failed, AttemptState retry) =>
       TransitionAsync(id, failed, retry, _ => Task.CompletedTask);
 
-   internal Task CompleteAsync(TransportTessage.InComing input, AttemptState expected, TommandHandlerResult result, DateTime? markedFailedUtc)
+   internal Task CompleteAsync(TransportTessage.Incoming input, AttemptState expected, TommandHandlerResult result, DateTime? markedFailedUtc)
    {
       var outputs = new PendingTommandResult(result, _serializer);
       return TransitionAsync(input.TessageId, expected, null, async scope =>

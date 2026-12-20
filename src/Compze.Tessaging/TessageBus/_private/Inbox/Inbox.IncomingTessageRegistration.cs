@@ -40,10 +40,10 @@ partial class Inbox
       }
 
       ///<summary>Registers <paramref name="tessages"/> in stream order and enqueues newly admitted tessages.</summary>
-      internal Task RegisterAsync(IReadOnlyList<TransportTessage.InComing> tessages) =>
+      internal Task RegisterAsync(IReadOnlyList<TransportTessage.Incoming> tessages) =>
          _senderRegistrations.RunExclusivelyForSenderAsync(GetSender(tessages), () => RegisterSenderBatchAsync(tessages));
 
-      static EndpointId GetSender(IReadOnlyList<TransportTessage.InComing> tessages)
+      static EndpointId GetSender(IReadOnlyList<TransportTessage.Incoming> tessages)
       {
          Argument.Assert(tessages.Count > 0);
          var sender = tessages[0].DeliveryStreamPosition._assert().NotNull().SenderEndpointId;
@@ -52,7 +52,7 @@ partial class Inbox
          return sender;
       }
 
-      async Task RegisterSenderBatchAsync(IReadOnlyList<TransportTessage.InComing> tessages)
+      async Task RegisterSenderBatchAsync(IReadOnlyList<TransportTessage.Incoming> tessages)
       {
          if(Volatile.Read(ref _failedRegistration) is {} failedRegistration) throw new TessageRejectedAfterFailedRegistrationException(tessages[0], failedRegistration);
 
@@ -66,7 +66,7 @@ partial class Inbox
          foreach(var (tessage, observerTevent) in registration.NewTessages) EnqueueForObservationAndHandling(tessage, observerTevent);
       }
 
-      async Task<BatchRegistration> RegisterInStorageAsync(IReadOnlyList<TransportTessage.InComing> tessages)
+      async Task<BatchRegistration> RegisterInStorageAsync(IReadOnlyList<TransportTessage.Incoming> tessages)
       {
          var saving = tessages[0];
          try
@@ -95,18 +95,18 @@ partial class Inbox
 
       ///<summary>The tevent to queue for the endpoint's observers, if <paramref name="tessage"/> is an exactly-once tevent any observe:<br/>
       /// read in the transaction that saves it, so that a body that can't be read rolls the registration back.</summary>
-      IPublisherTevent<ITevent>? CreateObserverTevent(TransportTessage.InComing tessage) =>
-         tessage.TessageTypeEnum == TransportTessageType.ExactlyOnceTevent && _observationDispatcher.AnyTeventObserversFor(tessage.TessageTypeId.Type)
-            ? PublisherTevent.Wrapped((ITevent)tessage.DeserializeTessageAndCacheForNextCall())
+      IPublisherTevent<ITevent>? CreateObserverTevent(TransportTessage.Incoming tessage) =>
+         tessage.TessageTypeEnum == TransportTessageType.ExactlyOnceTevent && _observationDispatcher.HasMatchingObservers(tessage.TessageTypeId.Type)
+            ? PublisherTevent.WrapIfNeeded((ITevent)tessage.GetOrDeserializeTessage())
             : null;
 
       sealed class BatchRegistration(long? rejectedAt)
       {
          internal long? RejectedAt { get; } = rejectedAt;
-         internal List<(TransportTessage.InComing Tessage, IPublisherTevent<ITevent>? ObserverTevent)> NewTessages { get; } = [];
+         internal List<(TransportTessage.Incoming Tessage, IPublisherTevent<ITevent>? ObserverTevent)> NewTessages { get; } = [];
       }
 
-      void EnqueueForObservationAndHandling(TransportTessage.InComing tessage, IPublisherTevent<ITevent>? observerTevent)
+      void EnqueueForObservationAndHandling(TransportTessage.Incoming tessage, IPublisherTevent<ITevent>? observerTevent)
       {
          try
          {

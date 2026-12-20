@@ -13,38 +13,35 @@ static class NamedPipeAddress
    const string Scheme = "compze.pipe";
 
    ///<summary>What the name of every pipe begins with, whatever the version of the protocol its server speaks.</summary>
-   const string WhatEveryPipeNameBeginsWith = "Compze.";
+   const string UnversionedPrefix = "Compze.";
 
-   ///<summary>What the name of every pipe of this version of the protocol begins with. A client connects only to pipes of<br/>
-   /// its own version, and tells from the name of any other pipe which version its server speaks<br/>
-   /// (<see cref="VersionSpokenByTheServerOf"/>).</summary>
-   static readonly string PipeNamePrefix = $"{WhatEveryPipeNameBeginsWith}v{ExchangeFraming.Version}.";
+   ///<summary>Prefix for pipes using this protocol version. <see cref="FindServerProtocolVersion"/> identifies<br/>
+   /// the server version before the client connects.</summary>
+   static readonly string VersionedPrefix = $"{UnversionedPrefix}v{ExchangeFraming.Version}.";
 
-   ///<summary>A pipe name no other server is using: the named-pipe analog of asking the OS for a free port.</summary>
-   public static string NewUniquePipeName() => $"{PipeNamePrefix}{Guid.NewGuid():N}";
+   ///<summary>Creates a unique pipe identifier for a server instance.</summary>
+   public static string CreateUniquePipeName() => $"{VersionedPrefix}{Guid.NewGuid():N}";
 
    ///<summary>The <see cref="EndpointAddress"/> a server listening on <paramref name="pipeName"/> publishes for clients to connect to.</summary>
    public static EndpointAddress CreateLocalAddressForPipe(string pipeName) => new(new Uri($"{Scheme}://localhost/{pipeName}"));
 
    ///<summary>The pipe name to connect to for <paramref name="address"/>. Asserts that the address belongs to this transport.</summary>
-   public static string PipeNameFrom(EndpointAddress address)
+   public static string GetPipeName(EndpointAddress address)
    {
       Argument.Assert(address.Uri.Scheme == Scheme);
       return address.Uri.AbsolutePath.Trim('/');
    }
 
-   ///<summary>The version of the protocol that the server of the pipe named <paramref name="pipeName"/> speaks, which the<br/>
-   /// name says. Null when the name is not one that a server of any version gives its pipe.</summary>
-   ///<remarks>What every version has to keep, so that a client of another version can tell: a pipe is named<br/>
-   /// <c>Compze.v&lt;version&gt;.</c> and then what makes its name unique. The first version alone named its pipes<br/>
-   /// <c>Compze.</c> and 32 hexadecimal digits, with no version.</remarks>
-   internal static int? VersionSpokenByTheServerOf(string pipeName)
+   ///<summary>Returns the protocol version encoded in <paramref name="pipeName"/>, or null for an unrecognized format.</summary>
+   ///<remarks>The prefix is <c>Compze.v&lt;version&gt;.</c> followed by a unique suffix. Version 1 used<br/>
+   /// <c>Compze.</c> followed by 32 hexadecimal digits.</remarks>
+   internal static int? FindServerProtocolVersion(string pipeName)
    {
-      if(!pipeName.StartsWithOrdinal(WhatEveryPipeNameBeginsWith)) return null;
-      var afterTheBeginning = pipeName[WhatEveryPipeNameBeginsWith.Length..];
-      if(Guid.TryParseExact(afterTheBeginning, "N", out _)) return 1;
+      if(!pipeName.StartsWithOrdinal(UnversionedPrefix)) return null;
+      var suffix = pipeName[UnversionedPrefix.Length..];
+      if(Guid.TryParseExact(suffix, "N", out _)) return 1;
 
-      return afterTheBeginning.Split('.', count: 2) is [['v', .. var version], { Length: > 0 }] &&
+      return suffix.Split('.', count: 2) is [['v', .. var version], { Length: > 0 }] &&
              int.TryParseInvariant(version, NumberStyles.None, out var versionNumber)
                 ? versionNumber
                 : null;
@@ -52,7 +49,7 @@ static class NamedPipeAddress
 
    internal static bool Exists(string pipeName)
    {
-      if(!pipeName.StartsWithOrdinal(PipeNamePrefix) || !Guid.TryParseExact(pipeName[PipeNamePrefix.Length..], "N", out _))
+      if(!pipeName.StartsWithOrdinal(VersionedPrefix) || !Guid.TryParseExact(pipeName[VersionedPrefix.Length..], "N", out _))
          return false;
       if(OperatingSystem.IsWindows())
          return Directory.EnumerateFiles(@"\\.\pipe\", pipeName).Any();

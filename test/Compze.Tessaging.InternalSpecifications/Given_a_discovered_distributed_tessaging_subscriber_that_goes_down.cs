@@ -43,7 +43,7 @@ public class Given_a_discovered_distributed_tessaging_subscriber_that_goes_down 
 {
    static readonly WaitTimeout HandlerTimeout = WaitTimeout.Seconds(30);
 
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
    readonly IEndpointHost _publisherHost;
    readonly BestEffortEndpoint _publisherEndpoint;
    IEndpointHost _subscriberHost;
@@ -185,11 +185,11 @@ public class Given_a_discovered_distributed_tessaging_subscriber_that_goes_down 
    ///<summary>Queueing begins when the connection drops and draining when it returns, so each step waits for the connection to
    /// be in the state that step is about.</summary>
    async Task AwaitPublisherConnectionAsync() =>
-      (await PublishersRouter.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(() => PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublisherRouterTimeout))
+      (await PublishersRouter.TryAwaitRoutingConditionAsync(() => PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublisherRouterTimeout))
         .Must().Be(true, "the publisher's router connects to the subscriber");
 
    async Task AwaitPublisherDisconnectionAsync() =>
-      (await PublishersRouter.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(() => !PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublisherRouterTimeout))
+      (await PublishersRouter.TryAwaitRoutingConditionAsync(() => !PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublisherRouterTimeout))
         .Must().Be(true, "the publisher's router drops its connection to the subscriber");
 
    static readonly WaitTimeout PublisherRouterTimeout = WaitTimeout.Seconds(30);

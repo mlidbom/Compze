@@ -24,24 +24,24 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
 
    public TResult Execute<TResult>(IStrictlyLocalTommand<TResult> tommand, CancellationToken cancellationToken = default) where TResult : class
    {
-      AssertValidToExecuteAndNotCancelled(tommand, cancellationToken);
-      //CommonAssertion has asserted the caller's ambient transaction (an IStrictlyLocalTommand must be sent transactionally), so the caller's scope IS a unit of work - From certifies exactly that.
+      AssertExecutionAllowed(tommand, cancellationToken);
+      //The transaction check in TessageValidator.AssertValidToExecuteLocally ensures the caller has an ambient transaction.
       return _executor.ExecuteTommandHandler(tommand, IUnitOfWorkResolver.InTheAmbientTransaction(_scopeResolver), SynchronousCall.Execute);
    }
 
    public void Execute(IStrictlyLocalTommand tommand, CancellationToken cancellationToken = default)
    {
-      AssertValidToExecuteAndNotCancelled(tommand, cancellationToken);
+      AssertExecutionAllowed(tommand, cancellationToken);
       _executor.ExecuteTommandHandler(tommand, IUnitOfWorkResolver.InTheAmbientTransaction(_scopeResolver), SynchronousCall.Execute);
    }
 
    public TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery, CancellationToken cancellationToken = default) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class
    {
-      AssertValidToExecuteAndNotCancelled(tuery, cancellationToken);
+      AssertExecutionAllowed(tuery, cancellationToken);
 
       // ReSharper disable once SuspiciousTypeConversion.Global
       //Todo: Test and stop disabling ReSharper warning
-      if(tuery is ICreateMyOwnResultTuery<TResult> selfCreating)
+      if(tuery is IResultCreatingTuery<TResult> selfCreating)
          return TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult());
 
       return _executor.ExecuteTueryHandler(tuery, _scopeResolver, SynchronousCall.Execute);
@@ -49,30 +49,30 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
 
    public async Task<TResult> ExecuteAsync<TResult>(IStrictlyLocalTommand<TResult> tommand, CancellationToken cancellationToken = default) where TResult : class
    {
-      AssertValidToExecuteAndNotCancelled(tommand, cancellationToken);
+      AssertExecutionAllowed(tommand, cancellationToken);
       return await _executor.ExecuteTommandHandlerAsync(tommand, IUnitOfWorkResolver.InTheAmbientTransaction(_scopeResolver), cancellationToken).caf();
    }
 
    public async Task ExecuteAsync(IStrictlyLocalTommand tommand, CancellationToken cancellationToken = default)
    {
-      AssertValidToExecuteAndNotCancelled(tommand, cancellationToken);
+      AssertExecutionAllowed(tommand, cancellationToken);
       await _executor.ExecuteTommandHandlerAsync(tommand, IUnitOfWorkResolver.InTheAmbientTransaction(_scopeResolver), cancellationToken).caf();
    }
 
    public async Task<TResult> ExecuteAsync<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery, CancellationToken cancellationToken = default) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class
    {
-      AssertValidToExecuteAndNotCancelled(tuery, cancellationToken);
+      AssertExecutionAllowed(tuery, cancellationToken);
 
       // ReSharper disable once SuspiciousTypeConversion.Global
       //Todo: Test and stop disabling ReSharper warning
-      if(tuery is ICreateMyOwnResultTuery<TResult> selfCreating)
+      if(tuery is IResultCreatingTuery<TResult> selfCreating)
          return TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult());
 
       return await _executor.ExecuteTueryHandlerAsync(tuery, _scopeResolver, cancellationToken).caf();
    }
 
    ///<summary>Asserts the call is valid, and runs no handler for a caller whose <paramref name="cancellationToken"/> is already cancelled.</summary>
-   void AssertValidToExecuteAndNotCancelled(ITessage tessage, CancellationToken cancellationToken)
+   void AssertExecutionAllowed(ITessage tessage, CancellationToken cancellationToken)
    {
       _contextGuard.EnsureAccessValid();
       TessageValidator.AssertValidToExecuteLocally(tessage);

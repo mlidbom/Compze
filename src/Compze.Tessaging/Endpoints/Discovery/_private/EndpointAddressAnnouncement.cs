@@ -16,7 +16,7 @@ sealed class EndpointAddressAnnouncement
    readonly EndpointId _endpoint;
    readonly IReadOnlyList<IEndpointAddressAnnouncer> _announcers;
    EndpointAddress? _announcedAddress;
-   TimeSpan? _successorAnnouncesWithin;
+   TimeSpan? _successorAnnouncementTimeout;
 
    internal EndpointAddressAnnouncement(EndpointId endpoint, IReadOnlyList<IEndpointAddressAnnouncer> announcers)
    {
@@ -32,22 +32,21 @@ sealed class EndpointAddressAnnouncement
    {
       State.Assert(_announcedAddress == null, $"The address of endpoint {_endpoint} is already announced.");
       _announcedAddress = address;
-      AnnounceTheAddress(address);
+      AnnounceAddress(address);
    });
 
    ///<summary>Announces the endpoint's address again, unless it has been retracted.</summary>
-   internal void AnnounceAgainUnlessRetracted() => _monitor.Locked(() =>
+   internal void ReannounceIfActive() => _monitor.Locked(() =>
    {
-      if(_announcedAddress is {} address) AnnounceTheAddress(address);
+      if(_announcedAddress is {} address) AnnounceAddress(address);
    });
 
-   ///<summary>Has the retraction, when it comes, tell each announcer that can (<see cref="IEndpointAddressAnnouncerTellingOfASuccessor"/>)<br/>
-   /// that a successor of the endpoint announces it within <paramref name="successorAnnouncesWithin"/>. Once the address is retracted, it<br/>
-   /// tells of nothing.</summary>
-   internal void ExpectASuccessorWithin(TimeSpan successorAnnouncesWithin) => _monitor.Locked(() => _successorAnnouncesWithin = successorAnnouncesWithin);
+   ///<summary>Configures retraction to notify each <see cref="IHandoverAwareEndpointAddressAnnouncer"/><br/>
+   /// of the expected successor. Has no effect after retraction.</summary>
+   internal void ExpectSuccessor(TimeSpan successorAnnouncementTimeout) => _monitor.Locked(() => _successorAnnouncementTimeout = successorAnnouncementTimeout);
 
-   ///<summary>Retracts the endpoint's address, if it was announced, telling of a successor if one is expected<br/>
-   /// (<see cref="ExpectASuccessorWithin"/>). <paramref name="reportStopPhase"/> is told of each announcer before it is asked to retract.</summary>
+   ///<summary>Retracts the address and announces any expected successor (<see cref="ExpectSuccessor"/>).<br/>
+   /// Reports each announcer to <paramref name="reportStopPhase"/> before retraction.</summary>
    internal void Retract(Action<string> reportStopPhase) => _monitor.Locked(() =>
    {
       if(_announcedAddress is not {} address) return;
@@ -55,19 +54,19 @@ sealed class EndpointAddressAnnouncement
       foreach(var announcer in _announcers)
       {
          reportStopPhase($"retracting its address in {announcer.GetType().Name}.{nameof(IEndpointAddressAnnouncer.RetractEndpointAddress)} on managed thread {Environment.CurrentManagedThreadId}");
-         RetractTheAddress(announcer, address);
+         RetractAddress(announcer, address);
       }
    });
 
-   void RetractTheAddress(IEndpointAddressAnnouncer announcer, EndpointAddress address)
+   void RetractAddress(IEndpointAddressAnnouncer announcer, EndpointAddress address)
    {
-      if(_successorAnnouncesWithin is {} successorAnnouncesWithin && announcer is IEndpointAddressAnnouncerTellingOfASuccessor tellingOfASuccessor)
-         tellingOfASuccessor.RetractEndpointAddressForASuccessor(_endpoint, address, successorAnnouncesWithin);
+      if(_successorAnnouncementTimeout is {} successorAnnouncementTimeout && announcer is IHandoverAwareEndpointAddressAnnouncer handoverAnnouncer)
+         handoverAnnouncer.RetractEndpointAddressForSuccessor(_endpoint, address, successorAnnouncementTimeout);
       else
          announcer.RetractEndpointAddress(_endpoint, address);
    }
 
-   void AnnounceTheAddress(EndpointAddress address)
+   void AnnounceAddress(EndpointAddress address)
    {
       foreach(var announcer in _announcers)
          announcer.AnnounceEndpointAddress(_endpoint, address);

@@ -19,17 +19,17 @@ namespace Compze.Tests.Integration.Hosting;
 ///<summary>A process standing in for a test process of a consumer of Compze.Tessaging.Hosting.Testing, whose testing host runs an<br/>
 /// exactly-once endpoint with a tommand runner in an environment of the test's own that binds the endpoint's database, the host<br/>
 /// binding none: as a consumer's environment does that gives each of its endpoints a database of its own. The process's temp folder,<br/>
-/// and the folder of the account running it, where the account's production endpoints keep their tommand runner locks, are the<br/>
+/// and the folder of the account running it, where the account's production endpoints store their tommand runner locks, are the<br/>
 /// specification's own.</summary>
 public class When_a_testing_host_runs_an_exactly_once_endpoint_that_binds_its_own_database : UniversalTestBase
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
-   readonly TemporaryDirectory _itsTempFolder = new();
-   readonly TemporaryDirectory _theFolderOfTheAccountRunningIt = new();
+   static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(60);
+   readonly TemporaryDirectory _tempFolder = new();
+   readonly TemporaryDirectory _accountFolder = new();
 
    ///<summary>Its pool reserves the database the endpoint binds, and shares it with the process.</summary>
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                  ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers))
+                                                                  ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers))
                                                                   .Build();
 
    EndpointHostProcessHandle? _testProcess;
@@ -38,11 +38,11 @@ public class When_a_testing_host_runs_an_exactly_once_endpoint_that_binds_its_ow
 
    protected override async Task InitializeAsyncInternal()
    {
-      var theEndpointsDatabase = await _rootContainer.RootResolver.Resolve<IDbPool>().DatabaseFor(EndpointHostProcessEndpointIdentity.Id.ToString()).SharedWithAnotherProcessAsync();
-      _testProcess = EndpointHostProcessHandle.StartStandingInForATestProcessHostingAnEndpointThatBindsItsOwnDatabase(_itsTempFolder.Directory, _theFolderOfTheAccountRunningIt.Directory,
-                                                                                                                       theEndpointsDatabase);
-      using var patience = new CancellationTokenSource(Patience);
-      await TestProcess.AddressOfItsStartedEndpointAsync(patience.Token);
+      var endpointDatabase = await _rootContainer.RootResolver.Resolve<IDbPool>().DatabaseFor(EndpointHostProcessEndpointIdentity.Id.ToString()).SharedWithAnotherProcessAsync();
+      _testProcess = EndpointHostProcessHandle.StartTestingHostWithEndpointDatabase(_tempFolder.Directory, _accountFolder.Directory,
+                                                                                                                       endpointDatabase);
+      using var startupCancellation = new CancellationTokenSource(ProcessTimeout);
+      await TestProcess.AwaitEndpointAddressAsync(startupCancellation.Token);
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -51,34 +51,34 @@ public class When_a_testing_host_runs_an_exactly_once_endpoint_that_binds_its_ow
       {
          if(_testProcess != null)
          {
-            using var patience = new CancellationTokenSource(Patience);
-            await _testProcess.EndItAsATestProcessEndsAsync(patience.Token);
+            using var exitCancellation = new CancellationTokenSource(ProcessTimeout);
+            await _testProcess.EndTestProcessAsync(exitCancellation.Token);
             await _testProcess.DisposeAsync();
          }
          await _rootContainer.DisposeAsync();
       }
       finally
       {
-         _itsTempFolder.Dispose();
-         _theFolderOfTheAccountRunningIt.Dispose();
+         _tempFolder.Dispose();
+         _accountFolder.Dispose();
       }
    }
 
-   DirectoryInfo TheFolderOfTheTommandRunnerLocksOfTestsInItsTempFolder => new(Path.Combine(_itsTempFolder.Directory.FullName, "Compze", "Tests", "TommandRunners"));
+   DirectoryInfo TestTommandRunnerLockFolder => new(Path.Combine(_tempFolder.Directory.FullName, "Compze", "Tests", "TommandRunners"));
 
-   DirectoryInfo TheCompzeFolderOfTheAccountRunningIt => new(Path.Combine(_theFolderOfTheAccountRunningIt.Directory.FullName, "Compze"));
+   DirectoryInfo AccountCompzeFolder => new(Path.Combine(_accountFolder.Directory.FullName, "Compze"));
 
-   static IReadOnlyList<string> FilesIn(DirectoryInfo folder) =>
+   static IReadOnlyList<string> GetFiles(DirectoryInfo folder) =>
       folder.Exists ? [..folder.EnumerateFiles("*", SearchOption.AllDirectories).Select(it => Path.GetRelativePath(folder.FullName, it.FullName))] : [];
 
    ///<summary>A runner lock's file is named after a hash of its name, so the lock is found by the description its holder writes beside it,<br/>
    /// which names the endpoint.</summary>
    [PCT] public void the_endpoints_tommand_runner_lock_is_in_the_folder_of_the_tommand_runner_locks_of_tests_in_its_temp_folder() =>
-      HolderDescriptionsIn(TheFolderOfTheTommandRunnerLocksOfTestsInItsTempFolder).Must().Satisfy(it => it.Any(description => description.Contains(EndpointHostProcessEndpointIdentity.Id.ToString(), StringComparison.Ordinal)));
+      GetLockHolderDescriptions(TestTommandRunnerLockFolder).Must().Satisfy(it => it.Any(description => description.Contains(EndpointHostProcessEndpointIdentity.Id.ToString(), StringComparison.Ordinal)));
 
-   static IReadOnlyList<string> HolderDescriptionsIn(DirectoryInfo folder) =>
+   static IReadOnlyList<string> GetLockHolderDescriptions(DirectoryInfo folder) =>
       folder.Exists ? [..folder.EnumerateFiles("*.holder", SearchOption.AllDirectories).Select(it => File.ReadAllText(it.FullName))] : [];
 
    [PCT] public void nothing_is_in_the_Compze_folder_of_the_account_running_it() =>
-      FilesIn(TheCompzeFolderOfTheAccountRunningIt).Must().BeEmpty();
+      GetFiles(AccountCompzeFolder).Must().BeEmpty();
 }

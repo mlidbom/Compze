@@ -66,18 +66,17 @@ public class EndpointHost : IEndpointHost
    public BestEffortEndpoint RegisterEndpoint(IBestEffortEndpointDeclaration declaration) => RegisterEndpoint(declaration, Environment);
 
    public ExactlyOnceEndpoint RegisterEndpoint(IExactlyOnceEndpointDeclaration declaration, IEndpointEnvironment environment) =>
-      RegisterEndpoint(containerBuilder => declaration.Build(containerBuilder, EnvironmentToBuildIn(environment)));
+      RegisterEndpoint(containerBuilder => declaration.Build(containerBuilder, GetBuildEnvironment(environment)));
 
    public BestEffortEndpoint RegisterEndpoint(IBestEffortEndpointDeclaration declaration, IEndpointEnvironment environment) =>
-      RegisterEndpoint(containerBuilder => declaration.Build(containerBuilder, EnvironmentToBuildIn(environment)));
+      RegisterEndpoint(containerBuilder => declaration.Build(containerBuilder, GetBuildEnvironment(environment)));
 
-   ///<summary>The environment this host builds an endpoint in, given <paramref name="environmentItIsRegisteredIn"/>: that one itself,<br/>
-   /// unless the host gives every endpoint it hosts something whatever environment it is registered in, by decorating it.</summary>
-   internal virtual IEndpointEnvironment EnvironmentToBuildIn(IEndpointEnvironment environmentItIsRegisteredIn) => environmentItIsRegisteredIn;
+   ///<summary>The host can decorate <paramref name="registeredEnvironment"/> before building an endpoint.</summary>
+   internal virtual IEndpointEnvironment GetBuildEnvironment(IEndpointEnvironment registeredEnvironment) => registeredEnvironment;
 
    bool _isStarted;
    readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   Task? _stoppingTheOtherEndpointsOnAFatalFailure;
+   Task? _fatalStopMonitor;
 
    public Task Stopped
    {
@@ -93,38 +92,38 @@ public class EndpointHost : IEndpointHost
       State.Assert(!_isStarted, Endpoints.None(endpoint => endpoint.IsRunning));
       this.Log().Info($"Starting with {Endpoints.Count} endpoint(s)");
 
-      var starts = ActOnEachEndpoint.Run("start", _endpoints, endpoint => endpoint.StartAsync(cancellationToken));
-      await starts.EndAsync().caf();
-      if(!starts.Succeeded) throw await UnwindTheStartAsync(starts, cancellationToken).caf();
+      var starts = EndpointOperationBatch.Run("start", _endpoints, endpoint => endpoint.StartAsync(cancellationToken));
+      await starts.AwaitCompletionAsync().caf();
+      if(!starts.Succeeded) throw await RollBackStartupAsync(starts, cancellationToken).caf();
 
       _isStarted = true;
-      _stoppingTheOtherEndpointsOnAFatalFailure = StopTheOtherEndpointsWhenOneFailsAsync([.._endpoints]);
+      _fatalStopMonitor = StopRemainingEndpointsOnFailureAsync([.._endpoints]);
    }
 
    ///<summary>Unwinds a start that failed or was cancelled, so that it leaves no endpoint running: stops each endpoint whose own start<br/>
    /// completed, gracefully unless <paramref name="cancellationToken"/> is cancelled. Each of the other endpoints left nothing of itself<br/>
    /// running as its start ended (<see cref="IEndpoint.StartAsync"/>). Returns what ended the start, for the start to throw: the failures of the<br/>
    /// endpoints' <paramref name="starts"/> and of the stops, or, when the start was cancelled and none failed, the cancellation.</summary>
-   async Task<Exception> UnwindTheStartAsync(ActOnEachEndpoint starts, CancellationToken cancellationToken)
+   async Task<Exception> RollBackStartupAsync(EndpointOperationBatch starts, CancellationToken cancellationToken)
    {
       var wasCancelled = cancellationToken.IsCancellationRequested;
       this.Log().Info($"Stopping the endpoints that started: the host's start {(wasCancelled ? "was cancelled" : "failed")}");
-      var stops = ActOnEachEndpoint.Run("stop", starts.EndpointsWhoseActSucceeded, endpoint => endpoint.StopAsync(cancellationToken));
-      await stops.EndAsync().caf();
-      return wasCancelled ? WhatEndedTheCancelledStart() : FailedActOfAnEndpoint.AsOne([..starts.Failures, ..stops.Failures]);
+      var stops = EndpointOperationBatch.Run("stop", starts.SuccessfulEndpoints, endpoint => endpoint.StopAsync(cancellationToken));
+      await stops.AwaitCompletionAsync().caf();
+      return wasCancelled ? CreateStartupCancellationException() : EndpointOperationFailure.CreateAggregateException([..starts.Failures, ..stops.Failures]);
 
-      Exception WhatEndedTheCancelledStart()
+      Exception CreateStartupCancellationException()
       {
-         FailedActOfAnEndpoint[] failures = [..starts.Failures.Concat(stops.Failures).Where(it => !it.WasCancelled)];
+         EndpointOperationFailure[] failures = [..starts.Failures.Concat(stops.Failures).Where(it => !it.WasCancelled)];
          return failures.Length > 0
-                   ? FailedActOfAnEndpoint.AsOne(failures, whatHappenedFirst: "The host's start was cancelled")
+                   ? EndpointOperationFailure.CreateAggregateException(failures, context: "The host's start was cancelled")
                    : new OperationCanceledException("The host's start was cancelled, and its endpoints have stopped.", cancellationToken);
       }
    }
 
    ///<summary>Requests a stop of the other endpoints on the first failure. A fatal failure with work still running<br/>
    /// faults the host immediately. The watcher continues through the remaining endpoints' stop outcomes.</summary>
-   async Task StopTheOtherEndpointsWhenOneFailsAsync(IReadOnlyList<Endpoint> endpoints)
+   async Task StopRemainingEndpointsOnFailureAsync(IReadOnlyList<Endpoint> endpoints)
    {
       var pending = endpoints.ToDictionary(endpoint => endpoint.Stopped);
       Task? stoppingOthers = null;
@@ -135,7 +134,7 @@ public class EndpointHost : IEndpointHost
          pending.Remove(stopped);
          if(!stopped.IsFaulted) continue;
 
-         if(endpoint.ReportedFatalFailureWithWorkStillRunning) _stopped.TrySetException(stopped.Exception!.InnerExceptions);
+         if(endpoint.HasReportedFatalFailureBeforeStopCompletion) _stopped.TrySetException(stopped.Exception!.InnerExceptions);
          if(stoppingOthers != null) continue;
          //todo:review: whether a host should stop its other endpoints when one stops on a failure is to be considered. They may
          //   well go on alone, as endpoints in processes of their own would. Accepted for now (Magnus, 2026-11-29).
@@ -177,7 +176,7 @@ public class EndpointHost : IEndpointHost
          var attempts = Task.WhenAll(_endpoints.Select((endpoint, index) => endpoint.DisposeWithinStopTimeoutAsync(release => deferred[index] = release)));
          await failures.RunAsync(attempts.WithAggregateExceptionsAsync).caf();
 
-         //A disposal refused in a unit of work leaves that endpoint running. Its owner must retry outside the unit of work.
+         //A disposal rejected in a unit of work leaves that endpoint running. Its owner must retry outside the unit of work.
          if(_endpoints.Where((_, index) => deferred[index] == null).All(it => it.Disposal is { IsCompleted: true }))
          {
             _disposed = true;
@@ -208,8 +207,8 @@ public class EndpointHost : IEndpointHost
 
    async Task FinishDisposalAsync()
    {
-      if(_stoppingTheOtherEndpointsOnAFatalFailure == null) _stopped.TrySetResult();
-      else await _stoppingTheOtherEndpointsOnAFatalFailure.caf();
+      if(_fatalStopMonitor == null) _stopped.TrySetResult();
+      else await _fatalStopMonitor.caf();
       await ReleaseHostResourcesAsync().caf();
    }
 

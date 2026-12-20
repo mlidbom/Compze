@@ -32,18 +32,18 @@ static class UnitOfWorkTommandSenderRegistrar
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Scoped.For<IUnitOfWorkTommandSender>()
-                                  .CreatedBy((TessageHandlerMap handlerMap, TessageHandlerExecutor executor, AdmissionOfUnitsOfWork admission, IOutbox outbox, IInbox inbox, IScopeResolver scopeResolver)
+                                  .CreatedBy((TessageHandlerMap handlerMap, TessageHandlerExecutor executor, UnitOfWorkAdmission admission, IOutbox outbox, IInbox inbox, IScopeResolver scopeResolver)
                                                 => new UnitOfWorkTommandSender(handlerMap, executor, admission, outbox, inbox, scopeResolver)));
 
    readonly TessageHandlerMap _handlerMap;
    readonly TessageHandlerExecutor _executor;
-   readonly AdmissionOfUnitsOfWork _admission;
+   readonly UnitOfWorkAdmission _admission;
    readonly IOutbox _outbox;
    readonly IInbox _inbox;
    readonly IScopeResolver _scopeResolver;
    readonly IUsageGuard _contextGuard;
 
-   public UnitOfWorkTommandSender(TessageHandlerMap handlerMap, TessageHandlerExecutor executor, AdmissionOfUnitsOfWork admission, IOutbox outbox, IInbox inbox, IScopeResolver scopeResolver)
+   public UnitOfWorkTommandSender(TessageHandlerMap handlerMap, TessageHandlerExecutor executor, UnitOfWorkAdmission admission, IOutbox outbox, IInbox inbox, IScopeResolver scopeResolver)
    {
       _handlerMap = handlerMap;
       _executor = executor;
@@ -61,13 +61,13 @@ static class UnitOfWorkTommandSenderRegistrar
       AssertCanSend(tommand);
       cancellationToken.ThrowIfCancellationRequested();
       //The consistency law, as for SendAsync.
-      if(_handlerMap.DefersTheHandlingOf(tommand.GetType()))
+      if(_handlerMap.IsTommandHandlingDeferred(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
          AdmitSendingUnitOfWork(tommand);
          _inbox.AdmitSelfSentTommand(tommand);
       }
-      else if(_handlerMap.HandlesTommand(tommand.GetType()))
+      else if(_handlerMap.HasTommandHandler(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
          _executor.ExecuteTommandHandler(tommand, AdmitSendingUnitOfWork(tommand), SynchronousCall.Send);
@@ -88,13 +88,13 @@ static class UnitOfWorkTommandSenderRegistrar
       //The consistency law: in-boundary is immediate and transactional, unless the handler's registration defers it. Because
       //the handler map is fixed per endpoint instance, a given tommand type is always-inline or never-inline for this endpoint -
       //there is no per-send lottery.
-      if(_handlerMap.DefersTheHandlingOf(tommand.GetType()))
+      if(_handlerMap.IsTommandHandlingDeferred(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
          AdmitSendingUnitOfWork(tommand);
          await _inbox.AdmitSelfSentTommandAsync(tommand, cancellationToken).caf();
       }
-      else if(_handlerMap.HandlesTommand(tommand.GetType()))
+      else if(_handlerMap.HasTommandHandler(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
          await _executor.ExecuteTommandHandlerAsync(tommand, AdmitSendingUnitOfWork(tommand), cancellationToken).caf();
@@ -108,7 +108,7 @@ static class UnitOfWorkTommandSenderRegistrar
    }
 
    ///<summary>Admits the caller's unit of work, which sends <paramref name="tommand"/>, to the engine's<br/>
-   /// <see cref="AdmissionOfUnitsOfWork"/>, which rejects it once the endpoint's stop has begun, and returns it. Called once the<br/>
+   /// <see cref="UnitOfWorkAdmission"/>, which rejects it once the endpoint's stop has begun, and returns it. Called once the<br/>
    /// tommand is valid to send, so that a send that breaks a transaction policy says so first.</summary>
    IUnitOfWorkResolver AdmitSendingUnitOfWork(IAtLeastOnceTommand tommand)
    {

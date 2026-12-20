@@ -22,7 +22,7 @@ namespace Compze.Tessaging.Specifications.TessageBus;
 /// <see cref="IUnitOfWorkTommandSender.Send"/>, which runs an inline handler only if it was registered in its synchronous form.</summary>
 public abstract class Given_an_exactly_once_endpoint_sending_tommands_synchronously : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
    readonly List<UnitOfWorkId> _handlerUnitsOfWork = [];
 

@@ -111,10 +111,10 @@ abstract class StoredDeckTevent : TaggregateTevent, IStoredDeckTevent
    {
       public EntityId CardId { get; private set; } = null!;
 
-      [UsedImplicitly] internal sealed class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Card, IStoredDeckTevent.Card>
+      [UsedImplicitly] internal sealed class IdGetterSetter : ITeventEntityIdGetterSetter<Card, IStoredDeckTevent.Card>
       {
          public void SetEntityId(Card tevent, EntityId id) => tevent.CardId = id;
-         public EntityId GetId(IStoredDeckTevent.Card tevent) => tevent.CardId;
+         public EntityId GetEntityId(IStoredDeckTevent.Card tevent) => tevent.CardId;
       }
 
       internal sealed class Added : Card, IStoredDeckTevent.Card.Added

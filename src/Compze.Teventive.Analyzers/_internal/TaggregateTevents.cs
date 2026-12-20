@@ -52,7 +52,7 @@ sealed class TaggregateTevents
                                  compilation.GetTypeByMetadataName("Compze.Teventive.Taggregates.Tevents.ITaggregateTeventWithIdentity"),
                                  taggregateTeventClass,
                                  publisherTeventInterface,
-                                 compilation.GetTypeByMetadataName("Compze.Teventive.Taggregates.Tevents.IGetSetTaggregateEntityTeventEntityId`2"))
+                                 compilation.GetTypeByMetadataName("Compze.Teventive.Taggregates.Tevents.ITeventEntityIdGetterSetter`2"))
          : null;
 
    /// <summary>
@@ -207,7 +207,7 @@ sealed class TaggregateTevents
       type.TypeKind == TypeKind.Class
       && (IsDerivedFromCompzeWrapperTevent(type) || IsTeventClass(type) && type.AllInterfaces.Any(IsIPublisherTevent));
 
-   /// <summary>Whether <paramref name="type"/> gets and sets the id of a tentity's tevents: it implements Compze's <c>IGetSetTaggregateEntityTeventEntityId</c>.</summary>
+   /// <summary>Whether <paramref name="type"/> gets and sets the id of a tentity's tevents: it implements Compze's <c>ITeventEntityIdGetterSetter</c>.</summary>
    internal bool IsTentityTeventIdAccessor(INamedTypeSymbol type) =>
       _entityIdGetterSetterInterface is not null
       && type.AllInterfaces.Any(it => SymbolEqualityComparer.Default.Equals(it.OriginalDefinition, _entityIdGetterSetterInterface));

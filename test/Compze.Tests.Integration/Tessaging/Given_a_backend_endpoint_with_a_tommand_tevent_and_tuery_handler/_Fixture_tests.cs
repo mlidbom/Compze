@@ -14,10 +14,10 @@ public class EndpointHostTest_Tests : EndpointHostTestBase
    {
       MyExactlyOnceTommandHandlerThreadGate.ThrowPostPassThrough(_thrownException);
       await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommand());
-      await AssertDisposingHostThrowsAggregateExceptionHierarchyContainingThrownExceptionAsANonAggregateException();
+      await AssertHostDisposalAggregatesHandlerFailureAsync();
    }
 
-   [PCT]  public async Task If_tommand_handler_with_result_throws_disposing_host_throws_AggregateException_containing_the_thrown_exception_and_SendAsync_throws_TessageHandlerFailedException()
+   [PCT]  public async Task If_tommand_handler_with_result_throws_PostAsync_throws_TessageHandlerFailedException()
    {
       TommandHandlerWithResultThreadGate.ThrowPostPassThrough(_thrownException);
       await InvokingAsync(async () => await Navigator.PostAsync(MyAtMostOnceTypermediaTommandWithResult.Create()))
@@ -28,10 +28,10 @@ public class EndpointHostTest_Tests : EndpointHostTestBase
    {
       MyRemoteTaggregateTeventHandlerThreadGate.ThrowPostPassThrough(_thrownException);
       await Navigator.PostAsync(MyCreateTaggregateTommand.Create());
-      await AssertDisposingHostThrowsAggregateExceptionHierarchyContainingThrownExceptionAsANonAggregateException();
+      await AssertHostDisposalAggregatesHandlerFailureAsync();
    }
 
-   [PCT]  public async Task If_tuery_handler_throws_disposing_host_throws_AggregateException_containing_the_thrown_exception_and_SendAsync_throws_TessageHandlerFailedException()
+   [PCT]  public async Task If_tuery_handler_throws_GetAsync_throws_TessageHandlerFailedException()
    {
       TueryHandlerThreadGate.ThrowPostPassThrough(_thrownException);
       //urgent: this seems to do some pretty strange async related things
@@ -39,7 +39,7 @@ public class EndpointHostTest_Tests : EndpointHostTestBase
                          .Must().ThrowAsync<TessageHandlerFailedException>();
    }
 
-   async Task AssertDisposingHostThrowsAggregateExceptionHierarchyContainingThrownExceptionAsANonAggregateException()
+   async Task AssertHostDisposalAggregatesHandlerFailureAsync()
    {
       var exception = (await InvokingAsync(async Task () => await Host.DisposeAsync())
                             .Must().ThrowAsync<AggregateException>()).Which;

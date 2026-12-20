@@ -42,12 +42,12 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
       //The database pool lives in the root container, so every host sharing it resolves DomainDatabaseName to the one
       //domain database - including the extra hosts the catalog-rule specifications below start endpoints from.
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                              ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers))
+                              ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers))
                               .Build();
-      _host = CurrentTestsEndpointHost.Create(_rootContainer);
+      _host = MatrixEndpointHost.Create(_rootContainer);
 
-      _firstNeighbor = _host.RegisterEndpoint(new FirstNeighborEndpointDeclaration(_firstNeighborReplyHandlerGate), new EnvironmentJoiningANamedDomainDatabase(_host.Environment, DomainDatabaseName));
-      _secondNeighbor = _host.RegisterEndpoint(new SecondNeighborEndpointDeclaration(_secondNeighborHandlerGate), new EnvironmentJoiningANamedDomainDatabase(_host.Environment, DomainDatabaseName));
+      _firstNeighbor = _host.RegisterEndpoint(new FirstNeighborEndpointDeclaration(_firstNeighborReplyHandlerGate), new NamedDomainDatabaseEnvironment(_host.Environment, DomainDatabaseName));
+      _secondNeighbor = _host.RegisterEndpoint(new SecondNeighborEndpointDeclaration(_secondNeighborHandlerGate), new NamedDomainDatabaseEnvironment(_host.Environment, DomainDatabaseName));
    }
 
    class FirstNeighborEndpointDeclaration : ExactlyOnceEndpointDeclaration<FirstNeighborEndpointDeclaration>, IEndpointIdentity
@@ -61,7 +61,7 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((MyReplyTommandHandledByTheFirstNeighbor _) => _replyHandlerGate.AwaitPassThroughAsync());
+         .ForTommand((FirstNeighborReplyTommand _) => _replyHandlerGate.AwaitPassThroughAsync());
    }
 
    class SecondNeighborEndpointDeclaration : ExactlyOnceEndpointDeclaration<SecondNeighborEndpointDeclaration>, IEndpointIdentity
@@ -75,10 +75,10 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((MyTommandHandledByTheSecondNeighbor _) => _handlerGate.AwaitPassThroughAsync());
+         .ForTommand((SecondNeighborTommand _) => _handlerGate.AwaitPassThroughAsync());
    }
 
-   class EndpointDeclarationClaimingTheFirstNeighborsName : ExactlyOnceEndpointDeclaration<EndpointDeclarationClaimingTheFirstNeighborsName>, IEndpointIdentity
+   class DuplicateNeighborNameDeclaration : ExactlyOnceEndpointDeclaration<DuplicateNeighborNameDeclaration>, IEndpointIdentity
    {
       public static string Name => FirstNeighborEndpointDeclaration.Name;
       public static EndpointId Id { get; } = new(Guid.Parse("B088560F-C004-4640-8E60-A58503FD949D"));
@@ -86,7 +86,7 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
    }
 
-   class EndpointDeclarationReclaimingTheFirstNeighborsIdUnderANewName : ExactlyOnceEndpointDeclaration<EndpointDeclarationReclaimingTheFirstNeighborsIdUnderANewName>, IEndpointIdentity
+   class RenamedNeighborDeclaration : ExactlyOnceEndpointDeclaration<RenamedNeighborDeclaration>, IEndpointIdentity
    {
       public static string Name => "RenamedNeighbor";
       public static EndpointId Id => FirstNeighborEndpointDeclaration.Id;
@@ -104,18 +104,18 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
 
    [PCT] public async Task a_tommand_sent_to_the_second_neighbor_is_handled_there_and_its_reply_tommand_comes_back()
    {
-      await _firstNeighbor.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyTommandHandledByTheSecondNeighbor());
+      await _firstNeighbor.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new SecondNeighborTommand());
       await _secondNeighborHandlerGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
 
-      await _secondNeighbor.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyReplyTommandHandledByTheFirstNeighbor());
+      await _secondNeighbor.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new FirstNeighborReplyTommand());
       await _firstNeighborReplyHandlerGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 
 
    [PCT] public async Task a_third_endpoint_claiming_an_occupied_name_with_a_different_id_fails_loud_naming_the_collision()
    {
-      var otherHost = CurrentTestsEndpointHost.Create(_rootContainer);
-      otherHost.RegisterEndpoint(new EndpointDeclarationClaimingTheFirstNeighborsName(), new EnvironmentJoiningANamedDomainDatabase(otherHost.Environment, DomainDatabaseName));
+      var otherHost = MatrixEndpointHost.Create(_rootContainer);
+      otherHost.RegisterEndpoint(new DuplicateNeighborNameDeclaration(), new NamedDomainDatabaseEnvironment(otherHost.Environment, DomainDatabaseName));
 
       var startFailure = (await InvokingAsync(async () => await otherHost.StartAsync()).Must().ThrowAsync<AggregateException>()).Which;
       startFailure.Flatten().InnerExceptions.Single().Message.Must()
@@ -125,20 +125,20 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
       await otherHost.DisposeAsync();
    }
 
-   [PCT] public async Task an_endpoint_reclaiming_its_id_under_a_new_name_fails_loud_naming_the_remembered_name()
+   [PCT] public async Task an_endpoint_reclaiming_its_id_under_a_new_name_fails_loud_naming_the_registered_name()
    {
-      var otherHost = CurrentTestsEndpointHost.Create(_rootContainer);
-      otherHost.RegisterEndpoint(new EndpointDeclarationReclaimingTheFirstNeighborsIdUnderANewName(), new EnvironmentJoiningANamedDomainDatabase(otherHost.Environment, DomainDatabaseName));
+      var otherHost = MatrixEndpointHost.Create(_rootContainer);
+      otherHost.RegisterEndpoint(new RenamedNeighborDeclaration(), new NamedDomainDatabaseEnvironment(otherHost.Environment, DomainDatabaseName));
 
       var startFailure = (await InvokingAsync(async () => await otherHost.StartAsync()).Must().ThrowAsync<AggregateException>()).Which;
       startFailure.Flatten().InnerExceptions.Single().Message.Must()
                   .Contain($"registered in this domain database's endpoint catalog under the name '{FirstNeighborEndpointDeclaration.Name}'")
-                  .Contain(EndpointDeclarationReclaimingTheFirstNeighborsIdUnderANewName.Name);
+                  .Contain(RenamedNeighborDeclaration.Name);
 
       await otherHost.DisposeAsync();
    }
 }
 
-public class MyTommandHandledByTheSecondNeighbor : Remotable.ExactlyOnce.Tommand;
+public class SecondNeighborTommand : Remotable.ExactlyOnce.Tommand;
 
-public class MyReplyTommandHandledByTheFirstNeighbor : Remotable.ExactlyOnce.Tommand;
+public class FirstNeighborReplyTommand : Remotable.ExactlyOnce.Tommand;

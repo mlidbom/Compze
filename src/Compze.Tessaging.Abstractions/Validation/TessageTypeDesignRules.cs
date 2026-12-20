@@ -28,14 +28,14 @@ public static class TessageTypeDesignRules
    {
       var violations = assemblies.SelectMany(assembly => assembly.GetTypes())
                                  .Where(type => type.Is<ITessage>())
-                                 .Select(TryFindViolationIn)
+                                 .Select(FindViolation)
                                  .OfType<string>()
                                  .ToList();
 
       if(violations.Count != 0) throw new TessageTypeDesignViolationException(violations.Join($"{Environment.NewLine}{Environment.NewLine}"));
    }
 
-   static string? TryFindViolationIn(Type tessageType)
+   static string? FindViolation(Type tessageType)
    {
       try
       {

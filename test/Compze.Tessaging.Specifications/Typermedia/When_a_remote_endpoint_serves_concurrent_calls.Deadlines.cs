@@ -22,16 +22,16 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
          var second = navigator.GetAsync(new GreetingTuery { Name = path + "-other" });
          try
          {
-            await Task.WhenAll(cancelled.Entered.Task, other.Entered.Task).WaitAsync(Patience);
+            await Task.WhenAll(cancelled.Entered.Task, other.Entered.Task).WaitAsync(CallTimeout);
             await caller.CancelAsync();
-            var cancellation = (await InvokingAsync(() => first.WaitAsync(Patience)).Must().ThrowAsync<RemoteCallCanceledException>()).Which;
+            var cancellation = (await InvokingAsync(() => first.WaitAsync(CallTimeout)).Must().ThrowAsync<RemoteCallCanceledException>()).Which;
             cancellation.CancellationToken.Must().Be(caller.Token);
             cancellation.MayHaveExecuted.Must().BeTrue();
             first.IsCanceled.Must().BeTrue();
-            await cancelled.CancellationObserved.Task.WaitAsync(Patience);
+            await cancelled.CancellationObserved.Task.WaitAsync(CallTimeout);
             other.CancellationObserved.Task.IsCompleted.Must().BeFalse();
             other.Release.TrySetResult();
-            (await second.WaitAsync(Patience)).Message.Must().Be(path + "-other");
+            (await second.WaitAsync(CallTimeout)).Message.Must().Be(path + "-other");
          }
          finally { _server.ReleaseAll(); }
       }
@@ -49,7 +49,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       _server.Posts.Must().Be(0);
    }
 
-   [PCT] public async Task an_expired_deadline_refuses_the_post_without_entering_the_handler()
+   [PCT] public async Task an_expired_deadline_rejects_the_post_without_entering_the_handler()
    {
       var deadline = new RemoteCallDeadline(DateTimeOffset.UtcNow.AddSeconds(-1));
       var failure = (await InvokingAsync(() => _client.Navigator.PostAsync(RegisterGreeterTommand.Create("expired"), deadline: deadline))
@@ -64,10 +64,10 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       var attempt = _client.Navigator.GetAsync(new GreetingTuery { Name = "expires" }, deadline: RemoteCallDeadline.Seconds(2));
       try
       {
-         await held.Entered.Task.WaitAsync(Patience);
-         var failure = (await InvokingAsync(() => attempt.WaitAsync(Patience)).Must().ThrowAsync<TessageOutcomeUnknownException>()).Which;
+         await held.Entered.Task.WaitAsync(CallTimeout);
+         var failure = (await InvokingAsync(() => attempt.WaitAsync(CallTimeout)).Must().ThrowAsync<TessageOutcomeUnknownException>()).Which;
          (failure.InnerException is TimeoutException).Must().BeTrue();
-         await held.CancellationObserved.Task.WaitAsync(Patience);
+         await held.CancellationObserved.Task.WaitAsync(CallTimeout);
       }
       finally { held.Release.TrySetResult(); }
    }
@@ -76,26 +76,26 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
    {
       var deadline = new RemoteCallDeadline(TimeSpan.FromSeconds(30));
       var navigation = NavigationSpecification.Get(new GreetingTuery { Name = "chain" })
-                                              .Post(answer => RegisterGreeterTommand.Create(answer.Message))
+                                              .Post(it => RegisterGreeterTommand.Create(it.Message))
                                               .Post(_ => new RecordCallDeadlineTommand());
       var result = _client.Navigator.NavigateAsync(navigation, deadline: deadline);
       var first = _server.Call("chain");
       try
       {
-         HowMuchLaterThanTheCallersDeadline(await first.Entered.Task.WaitAsync(Patience)).Must().Satisfy(IsOnlyTheTimeTheStepWasOnItsWay);
+         GetCallerDeadlineOffset(await first.Entered.Task.WaitAsync(CallTimeout)).Must().Satisfy(IsWithinTransitTimeLimit);
          //A budget that began again at each step would give the steps after this one deadlines three seconds later.
          await Task.Delay(TimeSpan.FromSeconds(3));
       }
       finally { first.Release.TrySetResult(); }
-      await result.WaitAsync(Patience);
-      HowMuchLaterThanTheCallersDeadline(await _server.ResultPostDeadline.Task.WaitAsync(Patience)).Must().Satisfy(IsOnlyTheTimeTheStepWasOnItsWay);
-      HowMuchLaterThanTheCallersDeadline(await _server.VoidPostDeadline.Task.WaitAsync(Patience)).Must().Satisfy(IsOnlyTheTimeTheStepWasOnItsWay);
+      await result.WaitAsync(CallTimeout);
+      GetCallerDeadlineOffset(await _server.ResultPostDeadline.Task.WaitAsync(CallTimeout)).Must().Satisfy(IsWithinTransitTimeLimit);
+      GetCallerDeadlineOffset(await _server.VoidPostDeadline.Task.WaitAsync(CallTimeout)).Must().Satisfy(IsWithinTransitTimeLimit);
 
-      TimeSpan HowMuchLaterThanTheCallersDeadline(RemoteCallDeadline theDeadlineAStepsHandlerSaw) => theDeadlineAStepsHandlerSaw.Instant - deadline.Instant;
+      TimeSpan GetCallerDeadlineOffset(RemoteCallDeadline handlerDeadline) => handlerDeadline.Instant - deadline.Instant;
 
       //A step carries the time that remained when it was sent, and its receiver counts that from when it arrived: never
       //earlier than the caller's deadline, and later by the time the step was on its way.
-      static bool IsOnlyTheTimeTheStepWasOnItsWay(TimeSpan later) => later >= TimeSpan.Zero && later < TimeSpan.FromSeconds(2);
+      static bool IsWithinTransitTimeLimit(TimeSpan offset) => offset >= TimeSpan.Zero && offset < TimeSpan.FromSeconds(2);
    }
 
    [PCT] public async Task an_omitted_deadline_is_five_minutes_from_the_callers_entry()
@@ -105,11 +105,11 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       var held = _server.Call("default");
       try
       {
-         var instant = (await held.Entered.Task.WaitAsync(Patience)).Instant.ToUnixTimeMilliseconds();
+         var instant = (await held.Entered.Task.WaitAsync(CallTimeout)).Instant.ToUnixTimeMilliseconds();
          (instant >= before && instant <= DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeMilliseconds()).Must().BeTrue();
       }
       finally { held.Release.TrySetResult(); }
-      await call.WaitAsync(Patience);
+      await call.WaitAsync(CallTimeout);
    }
 
    [PCT] public async Task cancellation_while_waiting_for_capacity_on_a_framed_connection_is_proven_before_execution()
@@ -118,15 +118,15 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       var holding = names.Select(name => _client.Navigator.GetAsync(new GreetingTuery { Name = name })).ToArray();
       try
       {
-         await Task.WhenAll(names.Select(name => _server.Call(name).Entered.Task)).WaitAsync(Patience);
+         await Task.WhenAll(names.Select(name => _server.Call(name).Entered.Task)).WaitAsync(CallTimeout);
          using var caller = new CancellationTokenSource();
          var waiting = _client.Navigator.PostAsync(RegisterGreeterTommand.Create("waiting"), caller.Token);
          await caller.CancelAsync();
-         var cancellation = (await InvokingAsync(() => waiting.WaitAsync(Patience)).Must().ThrowAsync<RemoteCallCanceledException>()).Which;
+         var cancellation = (await InvokingAsync(() => waiting.WaitAsync(CallTimeout)).Must().ThrowAsync<RemoteCallCanceledException>()).Which;
          cancellation.MayHaveExecuted.Must().BeFalse();
          _server.Posts.Must().Be(0);
       }
       finally { _server.ReleaseAll(); }
-      await Task.WhenAll(holding).WaitAsync(Patience);
+      await Task.WhenAll(holding).WaitAsync(CallTimeout);
    }
 }

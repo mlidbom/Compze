@@ -14,7 +14,7 @@ public class When_a_peer_advertises_no_subscription_notification_support
       await using var publisher = await DeliveryRelay.StartAsync(topology.Sending.Address!, serveLegacyAdvertisement: true);
       await using var subscriber = await DeliveryRelay.StartAsync(topology.Receiving.Address!, serveLegacyAdvertisement: true);
 
-      await topology.SubscriberDiscovery.DiscoverAsync(topology.Receiving, new ControlledEndpointDiscovery.Peer(topology.Sending, typeof(TheAnswerTuery), publisher.Address));
+      await topology.SubscriberDiscovery.DiscoverAsync(topology.Receiving, new ControlledEndpointDiscovery.Peer(topology.Sending, typeof(NumberTuery), publisher.Address));
       await topology.ConnectPublisherAsync(subscriber.Address);
       await topology.PublishAsync(41);
       (await topology.NextTeventAsync()).Must().Be(41);

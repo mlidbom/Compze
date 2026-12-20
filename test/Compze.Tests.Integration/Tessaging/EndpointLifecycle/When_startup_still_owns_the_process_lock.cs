@@ -19,11 +19,11 @@ public class When_startup_still_owns_the_process_lock
    [PCT] public async Task a_forced_stop_times_out_while_the_registry_holds_startup_and_only_its_eventual_stop_admits_a_successor()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var root = builder.Build();
-      using var firstRegistry = new EndpointRegistryInATemporaryDirectory();
-      using var blockedRegistry = new EndpointRegistryInATemporaryDirectory();
-      using var mutex = EndpointRegistryInATemporaryDirectory.OpenMutexIn(blockedRegistry.Directory);
+      using var firstRegistry = new TemporaryEndpointRegistry();
+      using var blockedRegistry = new TemporaryEndpointRegistry();
+      using var mutex = TemporaryEndpointRegistry.OpenMutexIn(blockedRegistry.Directory);
       var environment = new EnvironmentWithRegistries(firstRegistry.Registry, blockedRegistry.Registry);
       var endpoint = new Discoverer().Build(root.CreateCloneContainerBuilder(), environment);
       await using var successor = new Discoverer().Build(root.CreateCloneContainerBuilder(), environment);
@@ -59,10 +59,10 @@ public class When_startup_still_owns_the_process_lock
       public void Configure(EndpointBuilder builder)
       {
          builder.AnnounceAddressTo(_firstRegistry).AnnounceAddressTo(_blockedRegistry);
-         builder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
+         builder.ConfigureTransport(registrar => registrar.RegisterMatrixEndpointTransport());
       }
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder builder) =>
-         builder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(builder.Configuration.Id.ToString()));
+         builder.ConfigurePersistence(registrar => registrar.RegisterMatrixEndpointPersistence(builder.Configuration.Id.ToString()));
    }
 
    sealed class Discoverer : ExactlyOnceEndpointDeclaration<Discoverer>, IEndpointIdentity

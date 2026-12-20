@@ -30,27 +30,26 @@ namespace Compze.Hosting.AcrossMachines;
 public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAsyncDisposable
 {
    //review-naming: NetworkEndpointRegistry, as the name beside InterprocessEndpointRegistry of the registry that reaches across machines. Chosen without asking.
-   static readonly TimeSpan PauseBetweenAttemptsToConnect = TimeSpan.FromSeconds(1);
+   static readonly TimeSpan ReconnectInterval = TimeSpan.FromSeconds(1);
 
    readonly string _registryName;
-   readonly EndPoint _registryServerListensAt;
+   readonly EndPoint _serverAddress;
    readonly IAwaitableThreadShared<Participation> _participation = IAwaitableThreadShared.New(new Participation());
    readonly CancellationTokenSource _disposing = new();
    readonly Task _participating;
-   ///<summary>Reports to the log the attempts to connect that find the server not there once per run of them, rather than at every<br/>
-   /// attempt, every <see cref="PauseBetweenAttemptsToConnect"/>: the first, and each later one that fails another way.</summary>
-   readonly IFailuresReportedOncePerRun _attemptsThatFindTheServerNotThere;
+   ///<summary>Reports the first connection failure and changes in the failure until the connection recovers.</summary>
+   readonly IFailuresReportedOncePerRun _connectionFailures;
 
    ///<summary>Opens the registry named <paramref name="registryName"/> on the <see cref="EndpointRegistryServer"/> that<br/>
    /// listens at <paramref name="serverAddress"/>: an <see cref="IPEndPoint"/>, or a <see cref="DnsEndPoint"/> for a<br/>
    /// server known by its host name. Returns at once, and connects in the background.</summary>
    public static NetworkEndpointRegistry Open(string registryName, EndPoint serverAddress) => new(registryName, serverAddress);
 
-   NetworkEndpointRegistry(string registryName, EndPoint registryServerListensAt)
+   NetworkEndpointRegistry(string registryName, EndPoint serverAddress)
    {
       _registryName = registryName;
-      _registryServerListensAt = registryServerListensAt;
-      _attemptsThatFindTheServerNotThere = IFailuresReportedOncePerRun.New(failure => this.Log().Warning($"The registry '{_registryName}' has no connection to its registry server at {_registryServerListensAt}: {WhyTheServerIsNotThere(failure)}. It lists no endpoints until it has one, and tries to connect every {PauseBetweenAttemptsToConnect.TotalSeconds} s; the log reports again only an attempt that fails another way."));
+      _serverAddress = serverAddress;
+      _connectionFailures = IFailuresReportedOncePerRun.New(failure => this.Log().Warning($"The registry '{_registryName}' has no connection to its registry server at {_serverAddress}: {DescribeConnectionFailure(failure)}. It lists no endpoints until it has one, and tries to connect every {ReconnectInterval.TotalSeconds} s; the log reports again only an attempt that fails another way."));
       _participating = Task.RunOnDedicatedThreadAsync(ParticipateUntilDisposed);
    }
 
@@ -99,7 +98,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
       {
          try
          {
-            ParticipateOverOneConnection();
+            RunConnection();
          }
          catch(OperationCanceledException) when(_disposing.IsCancellationRequested) //This registry is being disposed.
          {
@@ -111,54 +110,54 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
          }
          catch(SocketException noConnection) //Nothing listens at the address, or the network has no way to it.
          {
-            NoteThatTheServerIsNotThere(noConnection);
+            ReportConnectionFailure(noConnection);
          }
          catch(IOException connectionEnded) //The server stopped or its process ended, or its machine vanished and the operating system gave the connection up.
          {
-            NoteThatTheServerIsNotThere(connectionEnded);
+            ReportConnectionFailure(connectionEnded);
          }
-         catch(TimeoutException nothingAnswered) //Nothing answered the connect: the server's machine is not there, or a firewall drops the connect.
+         catch(TimeoutException connectionTimeout) //The server did not respond before the connection timeout.
          {
-            NoteThatTheServerIsNotThere(nothingAnswered);
+            ReportConnectionFailure(connectionTimeout);
          }
 
-         _disposing.Token.WaitHandle.WaitOne(PauseBetweenAttemptsToConnect);
+         _disposing.Token.WaitHandle.WaitOne(ReconnectInterval);
       }
    }
 
    ///<summary>Connects to the server and converses with it until the connection ends, or this registry is disposed.<br/>
    /// The membership is what the server reports for as long as the conversation lasts, and nothing after it.</summary>
-   void ParticipateOverOneConnection()
+   void RunConnection()
    {
-      using var connection = new RegistryConnection(StreamConnectedToTheServer());
+      using var connection = new RegistryConnection(ConnectToServer());
       using var closeOnDisposal = _disposing.Token.Register(connection.Dispose); //Ends a blocking read or write under way.
       try
       {
          connection.SendRegistryName(_registryName);
-         NoteThatTheServerIsThere();
-         connection.RunBothDirectionsUntilEitherEnds(sending: connectionEnds => SendAnnouncementsWheneverTheyChange(connection, connectionEnds),
+         ReportConnectionEstablished();
+         connection.RunDuplex(sending: connectionEnds => SendAnnouncementUpdates(connection, connectionEnds),
                                                      receiving: connectionEnds => ReceiveMembership(connection, connectionEnds),
                                                      _disposing.Token);
       }
       finally
       {
-         _participation.Update(it => it.MembershipIsNoLongerKnown());
+         _participation.Update(it => it.ClearMembership());
       }
    }
 
-   Stream StreamConnectedToTheServer() =>
-      TcpConnection.StreamOver(TcpConnection.Connect(_registryServerListensAt, VanishedMachineDetection.PatienceForTheConnect, _disposing.Token));
+   Stream ConnectToServer() =>
+      TcpConnection.CreateNetworkStream(TcpConnection.Connect(_serverAddress, VanishedMachineDetection.ConnectionTimeout, _disposing.Token));
 
-   void SendAnnouncementsWheneverTheyChange(RegistryConnection connection, CancellationToken connectionEnds)
+   void SendAnnouncementUpdates(RegistryConnection connection, CancellationToken connectionEnds)
    {
       long? versionSent = null;
       while(!connectionEnds.IsCancellationRequested)
-         versionSent = SendAnnouncementsOnceTheyAreOfAnotherVersionThan(versionSent, connection, connectionEnds);
+         versionSent = SendNextAnnouncementVersion(versionSent, connection, connectionEnds);
    }
 
    ///<summary>Waits until what this process announces is of another version than <paramref name="versionSent"/>, sends it,<br/>
    /// and returns the version it sent. Sends at once when nothing was sent before.</summary>
-   long SendAnnouncementsOnceTheyAreOfAnotherVersionThan(long? versionSent, RegistryConnection connection, CancellationToken connectionEnds)
+   long SendNextAnnouncementVersion(long? versionSent, RegistryConnection connection, CancellationToken connectionEnds)
    {
       var (announcements, version) = _participation.ReadWhen(it => it.AnnouncementsVersion != versionSent,
                                                              it => (it.Announcements, it.AnnouncementsVersion),
@@ -172,32 +171,30 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
       while(!connectionEnds.IsCancellationRequested)
       {
          var membership = connection.ReceiveAnnouncements();
-         _participation.Update(it => it.MembershipIs(membership));
+         _participation.Update(it => it.UpdateMembership(membership));
       }
    }
 
-   ///<summary>Reports that an attempt found the server not there, failing with <paramref name="failure"/>, once per run of such attempts<br/>
-   /// (<see cref="_attemptsThatFindTheServerNotThere"/>). Reports nothing while this registry is being disposed: what ends its<br/>
-   /// connection then is the disposal, which says nothing of the server.</summary>
-   void NoteThatTheServerIsNotThere(Exception failure)
+   ///<summary>Reports <paramref name="failure"/> unless disposal is closing the connection.</summary>
+   void ReportConnectionFailure(Exception failure)
    {
       if(_disposing.IsCancellationRequested) return;
-      _attemptsThatFindTheServerNotThere.Report(failure);
+      _connectionFailures.Report(failure);
    }
 
-   ///<summary>Why an attempt that failed with <paramref name="failure"/> found the server not there, for the log.</summary>
-   static string WhyTheServerIsNotThere(Exception failure) => failure switch
+   ///<summary>Describes a connection failure for the registry log.</summary>
+   static string DescribeConnectionFailure(Exception failure) => failure switch
    {
       SocketException => $"no connection could be made: {failure.Message}",
       IOException => $"the connection ended: {failure.Message}",
-      TimeoutException => $"nothing responded to a connect within {VanishedMachineDetection.PatienceForTheConnect.TotalSeconds:0} seconds",
-      _ => throw new UnreachableException($"An attempt to connect that failed with {failure.GetType()} isn't one that finds the server not there.")
+      TimeoutException => $"nothing responded to a connect within {VanishedMachineDetection.ConnectionTimeout.TotalSeconds:0} seconds",
+      _ => throw new UnreachableException($"Unexpected registry connection failure of type {failure.GetType()}.")
    };
 
-   void NoteThatTheServerIsThere()
+   void ReportConnectionEstablished()
    {
-      _attemptsThatFindTheServerNotThere.ARoundSucceeded();
-      this.Log().Info($"The registry '{_registryName}' is connected to its registry server at {_registryServerListensAt}.");
+      _connectionFailures.ARoundSucceeded();
+      this.Log().Info($"The registry '{_registryName}' is connected to its registry server at {_serverAddress}.");
    }
 
    ///<summary>This process's participation in the registry: what it announces there, and the registry's membership as the<br/>
@@ -230,8 +227,8 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
       bool IsAnnouncedAt(EndpointId endpointId, EndpointAddress address) =>
          _announcedAddressByEndpoint.TryGetValue(endpointId, out var announcedAddress) && announcedAddress == address;
 
-      internal void MembershipIs(IReadOnlyList<EndpointAnnouncement> everythingAnnouncedInTheRegistry) => Membership = [..everythingAnnouncedInTheRegistry.Select(it => it.Address)];
+      internal void UpdateMembership(IReadOnlyList<EndpointAnnouncement> announcements) => Membership = [..announcements.Select(it => it.Address)];
 
-      internal void MembershipIsNoLongerKnown() => Membership = [];
+      internal void ClearMembership() => Membership = [];
    }
 }

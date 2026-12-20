@@ -49,7 +49,7 @@ sealed class HandoverTopology : IAsyncDisposable
    ///<summary>A new instance of the publisher, started, which has not discovered the subscriber yet. It is newer than every instance<br/>
    /// started before it, as a peer orders them: created in a later millisecond.</summary>
    ///<remarks>A peer orders two instances by the millisecond each was created in, and two created in one millisecond by the<br/>
-   /// rest of their ids, which are random (Compze.Tessaging's <c>EndpointInstance.StartedAfter</c>). Two instances started one<br/>
+   /// rest of their ids, which are random (Compze.Tessaging's <c>EndpointInstance.IsNewerThan</c>). Two instances started one<br/>
    /// after the other can be created in one millisecond, and the later one would then be the older one half the time.</remarks>
    internal async Task<PublisherInstance> StartPublisherInstanceAsync()
    {

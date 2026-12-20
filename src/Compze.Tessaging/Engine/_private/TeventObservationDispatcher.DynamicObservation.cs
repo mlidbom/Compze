@@ -24,28 +24,28 @@ sealed partial class TeventObservationDispatcher
       public Task EndAsync(CancellationToken cancellationToken = default)
       {
          //review-naming: EndAsync, the end that waits, beside Dispose, the end that doesn't.
-         State.Assert(!_queues.Any(it => it.IsTheCurrentExecutionInsideACallOfItsObserver),
+         State.Assert(!_queues.Any(it => it.IsCurrentObserverQueue),
                       () => $"{nameof(IDynamicTeventObservation.EndAsync)} was called from inside a call of one of the observers it ends, so it would wait for itself. Dispose the observation instead, which ends them without waiting.");
          Dispose();
-         return TheEndOfTheirLastCallsAsync(cancellationToken);
+         return AwaitFinalObserverCallsAsync(cancellationToken);
       }
 
       ///<summary>Completes as the last of the observers' calls under way returns, on the thread that runs that call's end, or at<br/>
       /// once when none is under way. Cancelling <paramref name="cancellationToken"/> cancels it.</summary>
-      Task TheEndOfTheirLastCallsAsync(CancellationToken cancellationToken)
+      Task AwaitFinalObserverCallsAsync(CancellationToken cancellationToken)
       {
          if(_queues.Count == 0) return Task.CompletedTask;
-         var theEnd = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-         var queuesWithACallUnderWay = IThreadShared.New(new HashSet<ObserverDispatchQueue>(_queues));
-         var cancellation = cancellationToken.Register(() => theEnd.TrySetCanceled(cancellationToken));
+         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+         var pendingQueues = IThreadShared.New(new HashSet<ObserverDispatchQueue>(_queues));
+         var cancellation = cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
          foreach(var queue in _queues)
-            queue.AfterItsLastCall(() =>
+            queue.OnFinalCallCompleted(() =>
             {
-               if(!queuesWithACallUnderWay.Locked(it => it.Remove(queue) && it.Count == 0)) return;
+               if(!pendingQueues.Locked(it => it.Remove(queue) && it.Count == 0)) return;
                cancellation.Unregister();
-               theEnd.TrySetResult();
+               completion.TrySetResult();
             });
-         return theEnd.Task;
+         return completion.Task;
       }
    }
 }

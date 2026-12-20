@@ -12,8 +12,8 @@ static class TestCasePluggableComponentsExtractor
    ///<summary>The pluggable components the running test runs with, when it is a <see cref="PCTAttribute"/> test. Null when it isn't,<br/>
    /// such as a plain fact, or when no test runs on this async context, such as while a fixture is created.</summary>
    ///<remarks>A <see cref="PCTAttribute"/> test whose components can't be read throws, saying why.</remarks>
-   public static PluggableComponents? TryExtractPluggableComponents() => TheRunningTestIsAPCTTest() ? ToPluggableComponents() : null;
+   public static PluggableComponents? TryExtractPluggableComponents() => IsCurrentTestMatrixCase() ? ToPluggableComponents() : null;
 
-   static bool TheRunningTestIsAPCTTest() =>
+   static bool IsCurrentTestMatrixCase() =>
       TestContext.Current.TestMethod is IXunitTestMethod { Method: var method } && method.IsDefined(typeof(PCTAttribute), inherit: true);
 }

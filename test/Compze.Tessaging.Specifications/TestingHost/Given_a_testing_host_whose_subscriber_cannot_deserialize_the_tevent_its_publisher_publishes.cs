@@ -26,11 +26,11 @@ namespace Compze.Tessaging.Specifications.TestingHost;
 ///</summary>
 public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent_its_publisher_publishes : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly BestEffortEndpoint _publisher;
    readonly BestEffortEndpoint _subscriber;
    bool _hostIsDisposed;
-   string? _whatDisposingTheHostThrew;
+   string? _hostDisposalFailure;
 
    public Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent_its_publisher_publishes()
    {
@@ -50,12 +50,12 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
    }
 
    protected TestingEndpointHost Host => _host;
-   protected BestEffortEndpoint ThePublisher => _publisher;
-   protected BestEffortEndpoint TheSubscriber => _subscriber;
+   protected BestEffortEndpoint PublisherEndpoint => _publisher;
+   protected BestEffortEndpoint SubscriberEndpoint => _subscriber;
    ///<summary>The whole text of what disposing the host threw, inner exceptions included: null when it threw nothing.</summary>
-   protected string? WhatDisposingTheHostThrew => _whatDisposingTheHostThrew;
+   protected string? HostDisposalFailure => _hostDisposalFailure;
 
-   protected async Task DisposeTheHostAsync()
+   protected async Task DisposeHostAsync()
    {
       _hostIsDisposed = true;
       try
@@ -64,23 +64,23 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
       }
       catch(AggregateException exception)
       {
-         _whatDisposingTheHostThrew = exception.ToString();
+         _hostDisposalFailure = exception.ToString();
       }
    }
 
    public class when_the_specification_awaits_the_fatal_stop_of_the_subscriber_with_no_tevent_published : Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent_its_publisher_publishes
    {
-      TimeoutException _whatAwaitingThrew = null!;
+      TimeoutException _fatalStopTimeout = null!;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _whatAwaitingThrew = (await InvokingAsync(() => Host.AwaitFatalStopAsync(TheSubscriber, TimeSpan.FromSeconds(1))).Must().ThrowAsync<TimeoutException>()).Which;
-         await DisposeTheHostAsync();
+         _fatalStopTimeout = (await InvokingAsync(() => Host.AwaitFatalStopAsync(SubscriberEndpoint, TimeSpan.FromSeconds(1))).Must().ThrowAsync<TimeoutException>()).Which;
+         await DisposeHostAsync();
       }
 
-      [PCT] public void awaiting_it_throws_a_TimeoutException_naming_the_subscriber() => _whatAwaitingThrew.Message.Must().Contain(Subscriber.Name);
-      [PCT] public void disposing_the_host_throws_nothing() => WhatDisposingTheHostThrew.Must().BeNull();
+      [PCT] public void awaiting_it_throws_a_TimeoutException_naming_the_subscriber() => _fatalStopTimeout.Message.Must().Contain(Subscriber.Name);
+      [PCT] public void disposing_the_host_throws_nothing() => HostDisposalFailure.Must().BeNull();
    }
 
    public class after_the_publisher_published_the_tevent : Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent_its_publisher_publishes
@@ -88,7 +88,7 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         ThePublisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(work =>
+         PublisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(work =>
             work.Resolve<IUnitOfWorkTeventPublisher>().Publish(new TeventWithFailingSetter()));
       }
 
@@ -99,12 +99,12 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _fatalStop = await Host.AwaitFatalStopAsync(TheSubscriber);
-            await DisposeTheHostAsync();
+            _fatalStop = await Host.AwaitFatalStopAsync(SubscriberEndpoint);
+            await DisposeHostAsync();
          }
 
          [PCT] public void what_it_returns_holds_the_deserialization_failure() => _fatalStop.ToString().Must().Contain(TeventWithFailingSetter.Failure);
-         [PCT] public void disposing_the_host_throws_nothing() => WhatDisposingTheHostThrew.Must().BeNull();
+         [PCT] public void disposing_the_host_throws_nothing() => HostDisposalFailure.Must().BeNull();
       }
 
       public class when_the_specification_awaits_no_fatal_stop : after_the_publisher_published_the_tevent
@@ -112,28 +112,28 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await TheSubscriber.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
-            await DisposeTheHostAsync();
+            await SubscriberEndpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
+            await DisposeHostAsync();
          }
 
          [PCT] public void disposing_the_host_throws_the_failure_the_subscriber_stopped_on() =>
-            WhatDisposingTheHostThrew.Must().Satisfy(it => it != null && it.Contains(TeventWithFailingSetter.Failure, StringComparison.Ordinal));
+            HostDisposalFailure.Must().Satisfy(it => it != null && it.Contains(TeventWithFailingSetter.Failure, StringComparison.Ordinal));
       }
 
       public class when_the_specification_awaits_the_fatal_stop_of_the_publisher_which_the_host_stopped : after_the_publisher_published_the_tevent
       {
-         InvalidOperationException _whatAwaitingThrew = null!;
+         InvalidOperationException _fatalStopError = null!;
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await Host.AwaitFatalStopAsync(TheSubscriber);
-            _whatAwaitingThrew = (await InvokingAsync(() => Host.AwaitFatalStopAsync(ThePublisher)).Must().ThrowAsync<InvalidOperationException>()).Which;
-            await DisposeTheHostAsync();
+            await Host.AwaitFatalStopAsync(SubscriberEndpoint);
+            _fatalStopError = (await InvokingAsync(() => Host.AwaitFatalStopAsync(PublisherEndpoint)).Must().ThrowAsync<InvalidOperationException>()).Which;
+            await DisposeHostAsync();
          }
 
          [PCT] public void awaiting_it_throws_saying_the_publisher_did_not_stop_on_a_fatal_failure_of_its_own() =>
-            _whatAwaitingThrew.Message.Must().Contain(Publisher.Name).Contain("not on a fatal failure of its own");
+            _fatalStopError.Message.Must().Contain(Publisher.Name).Contain("not on a fatal failure of its own");
       }
    }
 

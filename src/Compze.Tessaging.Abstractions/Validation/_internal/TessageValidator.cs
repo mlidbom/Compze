@@ -10,7 +10,7 @@ static class TessageValidator
 {
    public static void AssertValidToExecuteLocally(ITessage tessage)
    {
-      CommonAssertions(tessage);
+      AssertCommonRules(tessage);
 
       if(tessage is IMustBeSentTransactionally && Transaction.Current == null)
          throw new MissingTransactionException(tessage);
@@ -18,13 +18,13 @@ static class TessageValidator
 
    public static void AssertValidToSendRemote(ITessage tessage)
    {
-      CommonAssertions(tessage);
+      AssertCommonRules(tessage);
 
 #pragma warning disable IDE0010
       switch(tessage)
       {
          case IStrictlyLocalTessage strictlyLocalTessage:
-            throw new AttemptToSendStrictlyLocalTessageRemotelyException(strictlyLocalTessage);
+            throw new StrictlyLocalTessageRemoteSendException(strictlyLocalTessage);
          case IMustBeSentTransactionally when Transaction.Current == null:
             throw new MissingTransactionException(tessage);
          case ICannotBeSentRemotelyFromWithinTransaction when Transaction.Current != null:
@@ -33,7 +33,7 @@ static class TessageValidator
 #pragma warning restore IDE0010
    }
 
-   static void CommonAssertions(ITessage tessage)
+   static void AssertCommonRules(ITessage tessage)
    {
       Argument.NotNull(tessage);
       TessageTypeInspector.AssertValid(tessage.GetType());
@@ -55,9 +55,9 @@ static class TessageValidator
    class TransactionPresentException(ITessage tessage) :
       TransactionPolicyViolationException($"{tessage.GetType().FullName} is {typeof(ICannotBeSentRemotelyFromWithinTransaction).FullName} but there is a transaction.");
 
-   class AttemptToSendStrictlyLocalTessageRemotelyException(IStrictlyLocalTessage tessage) : Exception(RemoteSendOfStrictlyLocalTessageTessage(tessage))
+   class StrictlyLocalTessageRemoteSendException(IStrictlyLocalTessage tessage) : Exception(GetErrorMessage(tessage))
    {
-      static string RemoteSendOfStrictlyLocalTessageTessage(IStrictlyLocalTessage tessage) => $"""
+      static string GetErrorMessage(IStrictlyLocalTessage tessage) => $"""
 
 
                                                                                                {tessage.GetType().FullName} cannot be sent remotely because it implements {typeof(IStrictlyLocalTessage)}.

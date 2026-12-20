@@ -14,29 +14,29 @@ namespace Compze.Tests.Integration.Tessaging.Given_a_backend_endpoint_with_a_tom
 /// as it prepares: its rows are written, and it has yet to commit. A second unit of work publishes a tevent to the same receiver.</summary>
 public class When_a_unit_of_work_publishes_while_another_that_published_to_the_same_receiver_is_held_in_its_commit : EndpointHostTestBase
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+   static readonly TimeSpan CommitTimeout = TimeSpan.FromSeconds(15);
 
    [PCT] public async Task it_commits_while_the_first_is_held_and_both_reach_the_remote_handler()
    {
       var scopes = BackendEndPoint.ServiceLocator.Resolve<IScopeFactory>();
-      var theFirstsCommit = new ParticipantThatHoldsTheCommitAsItPrepares();
+      var firstCommit = new ParticipantThatHoldsTheCommitAsItPrepares();
       var first = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
          await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyExactlyOnceTevent());
-         theFirstsCommit.EnlistInTheAmbientTransaction();
+         firstCommit.EnlistInTheAmbientTransaction();
       }));
-      await theFirstsCommit.HoldsTheCommitAsync();
+      await firstCommit.HoldsTheCommitAsync();
 
       var second = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
                                      await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyExactlyOnceTevent())));
-      var theSecondCommittedWhileTheFirstWasHeld = await CompletesWithinAsync(second, Patience);
+      var secondCommittedBeforeFirstRelease = await CompletesWithinAsync(second, CommitTimeout);
 
-      theFirstsCommit.LetItCommit();
-      await first.WaitAsync(Patience);
-      await second.WaitAsync(Patience);
+      firstCommit.LetItCommit();
+      await first.WaitAsync(CommitTimeout);
+      await second.WaitAsync(CommitTimeout);
       await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
 
-      theSecondCommittedWhileTheFirstWasHeld.Must().BeTrue();
+      secondCommittedBeforeFirstRelease.Must().BeTrue();
    }
 
    static async Task<bool> CompletesWithinAsync(Task task, TimeSpan time)

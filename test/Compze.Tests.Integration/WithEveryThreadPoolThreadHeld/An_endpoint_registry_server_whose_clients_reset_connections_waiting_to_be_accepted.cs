@@ -32,7 +32,7 @@ public class An_endpoint_registry_server_whose_clients_reset_connections_waiting
       await base.InitializeAsyncInternal();
       var announcingRegistry = OpenTheRegistry();
       announcingRegistry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _announcedAddress);
-      announcingRegistry.AddressesListedOnceTheyAre(_announcedAddress); //By now the server has the announcement.
+      announcingRegistry.AwaitListedAddresses(_announcedAddress); //By now the server has the announcement.
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -52,6 +52,6 @@ public class An_endpoint_registry_server_whose_clients_reset_connections_waiting
    [XF] public void a_registry_opened_after_them_lists_an_address_another_announced()
    {
       EveryThreadPoolThreadHeld.Run(() => ConnectionsResetWhileWaitingToBeAccepted.MakeTo(_server.Address));
-      OpenTheRegistry().AddressesListedOnceTheyAre(_announcedAddress).Must().SequenceEqual([_announcedAddress]);
+      OpenTheRegistry().AwaitListedAddresses(_announcedAddress).Must().SequenceEqual([_announcedAddress]);
    }
 }

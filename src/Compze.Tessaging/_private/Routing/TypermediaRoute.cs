@@ -3,10 +3,8 @@ using Compze.Tessaging.Endpoints.Discovery;
 
 namespace Compze.Tessaging._private.Routing;
 
-///<summary>A live route for a typermedia type: a connected endpoint whose current advertisement handles the type, and the<br/>
-/// address its typermedia tessages travel to. What <see cref="ITessagingRouter.TypermediaRoutesFor"/> answers with —<br/>
-/// interpreting the count (none, one, several) is the asker's business, not routing's: waiting sends wait for the list to<br/>
-/// become a single entry (see <see cref="HandlerAvailability.IHandlerAvailability"/>).</summary>
+///<summary>A connected endpoint advertising a typermedia handler and the address that accepts its tessages.<br/>
+/// <see cref="HandlerAvailability.IHandlerAvailability"/> waits for a single route.</summary>
 class TypermediaRoute
 {
    ///<summary>The identity of the connected endpoint advertising the handler.</summary>

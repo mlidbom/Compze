@@ -2,11 +2,10 @@ using Compze.SystemBX.CollectionsBX.GenericBX;
 
 namespace Compze.Hosting.AcrossMachines._private;
 
-///<summary>The registries an <see cref="EndpointRegistryServer"/> keeps, apart from each other by name. A registry is there<br/>
-/// from when its first participant names it.</summary>
+///<summary>Registries hosted by <see cref="EndpointRegistryServer"/>, each created when its first participant connects.</summary>
 sealed class NamedRegistries
 {
    readonly Dictionary<string, NamedRegistry> _registriesByName = new();
 
-   internal NamedRegistry Named(string registryName) => _registriesByName.GetOrAdd(registryName, () => new NamedRegistry());
+   internal NamedRegistry GetOrAdd(string registryName) => _registriesByName.GetOrAdd(registryName, () => new NamedRegistry());
 }

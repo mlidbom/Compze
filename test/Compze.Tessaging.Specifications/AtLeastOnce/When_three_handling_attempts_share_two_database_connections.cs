@@ -29,9 +29,9 @@ public class When_three_handling_attempts_share_two_database_connections : Unive
    [PCT] public async Task two_results_commit_while_the_third_results_local_handler_waits()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolWithConnectionLimitPerDatabase(2);
+      builder.Registrar.RegisterMatrixDbPoolWithConnectionLimit(2);
       await using var root = builder.Build();
-      await using var host = CurrentTestsEndpointHost.Create(root);
+      await using var host = MatrixEndpointHost.Create(root);
       var worker = host.RegisterEndpoint(new Worker(this));
       await host.StartAsync();
       var sender = worker.ServiceLocator.Resolve<IIndependentTommandSender>();

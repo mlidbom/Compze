@@ -8,10 +8,10 @@ namespace Compze.Teventive.Taggregates.BaseClasses.Shared;
 
 ///<summary>A slot of a class, and one owner of that class: what the constructor of the shared tomponent in that slot of that owner takes.<br/>
 /// A ref struct, so making one and passing it on allocates nothing, and it can't be stored.</summary>
-public readonly ref struct SharedTomponentSlotInAnOwner<TTomponentTevent>
+public readonly ref struct BoundSharedTomponentSlot<TTomponentTevent>
    where TTomponentTevent : class, ITevent
 {
-   internal SharedTomponentSlotInAnOwner(object owner, ISharedTomponentSlot<TTomponentTevent> slot)
+   internal BoundSharedTomponentSlot(object owner, ISharedTomponentSlot<TTomponentTevent> slot)
    {
       Owner = owner;
       Slot = slot;
@@ -42,10 +42,10 @@ public sealed class SharedTomponentSlot<TOwner, TOwnerTevent, TOwnerTeventImplem
 
    ///<param name="adoptingWrapperTeventImplementation">The implementation class of <typeparamref name="TAdoptingWrapperTevent"/>, such as <c>typeof(SeeAlsoTevent&lt;&gt;)</c>.<br/>
    /// Its generic type definition is closed over each tevent's own type, as a taggregate's wrapper tevent implementation is.</param>
-   ///<param name="tomponentOf">Gets the shared tomponent in this slot from an owner. It must hold no state: every owner of the class shares it.</param>
+   ///<param name="getTomponent">Gets the shared tomponent in this slot from an owner. It must hold no state: every owner of the class shares it.</param>
    ///<exception cref="ArgumentException"><paramref name="adoptingWrapperTeventImplementation"/> doesn't implement <typeparamref name="TAdoptingWrapperTevent"/>, such as another slot's:<br/>
    /// this slot's tevents would then be routed to the other slot's tomponent.</exception>
-   public SharedTomponentSlot(Type adoptingWrapperTeventImplementation, Func<TOwner, SharedTomponent<TTomponentTevent>> tomponentOf)
+   public SharedTomponentSlot(Type adoptingWrapperTeventImplementation, Func<TOwner, SharedTomponent<TTomponentTevent>> getTomponent)
    {
       Argument.Assert(typeof(ITeventiveInternals<TOwnerTevent, TOwnerTeventImplementation>).IsAssignableFrom(typeof(TOwner)),
                       $"A slot's owner publishes the tevents adopted through it, so {typeof(TOwner)} must be a taggregate or a component whose tevents are {typeof(TOwnerTevent)}.");
@@ -53,11 +53,11 @@ public sealed class SharedTomponentSlot<TOwner, TOwnerTevent, TOwnerTeventImplem
                       $"The adopting wrapper tevent implementation {adoptingWrapperTeventImplementation} passed to a slot for {typeof(TAdoptingWrapperTevent)} does not implement it. " +
                             $"Another slot's wrapper would route this slot's tevents to that slot's tomponent.");
       _adoptingWrapperTeventImplementation = adoptingWrapperTeventImplementation;
-      _getTomponent = tomponentOf;
+      _getTomponent = getTomponent;
    }
 
    ///<summary>This slot in <paramref name="owner"/>: what the shared tomponent in it is constructed with.</summary>
-   public SharedTomponentSlotInAnOwner<TTomponentTevent> In(TOwner owner) => new(owner, this);
+   public BoundSharedTomponentSlot<TTomponentTevent> BindTo(TOwner owner) => new(owner, this);
 
    ///<summary>The owner's tevent that adopts <paramref name="tevent"/>: this slot's adopting wrapper tevent, around it. What the shared tomponent's publishing<br/>
    /// publishes, and what an owner puts in a snapshot for the shared tomponent in this slot.</summary>
@@ -69,7 +69,7 @@ public sealed class SharedTomponentSlot<TOwner, TOwnerTevent, TOwnerTeventImplem
    {
       var tomponent = _getTomponent(owner);
       State.Assert(tomponent.IsInSlot(this),
-                   $"The shared tomponent the slot for {typeof(TAdoptingWrapperTevent)} gets from a {typeof(TOwner)} was not constructed with that slot. Construct it with this slot's In(owner).");
+                   $"The shared tomponent the slot for {typeof(TAdoptingWrapperTevent)} gets from a {typeof(TOwner)} was not constructed with that slot. Construct it with this slot's BindTo(owner).");
       return tomponent;
    }
 

@@ -19,21 +19,21 @@ namespace Compze.Tests.Integration.AcrossMachines;
 /// process to accept connections, as the system's firewall forbidding them would, and a client connects: accepting the<br/>
 /// connection fails. A server that can't accept is broken, so it stops at once, as disposal stops it, and its<br/>
 /// <see cref="EndpointRegistryServer.Stopped"/> task fails with what accepting failed with.</summary>
-///<remarks>The server runs in a process of its own, which forbids itself to accept when this specification asks it to.</remarks>
+///<remarks>The server runs in a process of its own, which forbids itself to accept on request from this specification.</remarks>
 ///<remarks>Only on Linux: no Windows process can have the system forbid it to accept, and nothing else that a specification can do<br/>
 /// makes accepting fail there.</remarks>
 public class When_the_operating_system_forbids_a_registry_server_to_accept_connections : UniversalTestBase
 {
-   const string OnlyLinuxLetsAProcessForbidItselfToAccept = "Only Linux lets a process forbid itself to accept connections.";
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+   const string LinuxOnlyReason = "Only Linux lets a process forbid itself to accept connections.";
+   static readonly TimeSpan ConnectionTimeout = TimeSpan.FromSeconds(30);
 
-   readonly DirectoryInfo _workDirectory = TestProcessDirectory.Subdirectory("registry-server-forbidden-to-accept").CreateSubdirectory(Guid.NewGuid().ToString("N"));
+   readonly DirectoryInfo _workDirectory = TestProcessDirectory.GetOrCreateSubdirectory("registry-server-forbidden-to-accept").CreateSubdirectory(Guid.NewGuid().ToString("N"));
    readonly EndpointAddress _announcedAddress = new(new Uri("compze.tcp://192.0.2.1:1001/"));
    EndpointHostProcessHandle? _serverProcess;
    NetworkEndpointRegistry? _registryOpenedBefore;
    Socket? _client;
-   IPEndPoint _serverListensAt = null!;
-   string _typeOfWhatStoppedTheServer = null!;
+   IPEndPoint _serverAddress = null!;
+   string _serverFailureType = null!;
 
    public static bool OnLinux => OperatingSystem.IsLinux();
 
@@ -42,16 +42,16 @@ public class When_the_operating_system_forbids_a_registry_server_to_accept_conne
       await base.InitializeAsyncInternal();
       if(!OnLinux) return;
 
-      _serverProcess = EndpointHostProcessHandle.StartHostingARegistryServer(_workDirectory, canBeForbiddenToAccept: true);
-      _serverListensAt = _serverProcess.RegistryServerAddressOnceWritten();
-      _registryOpenedBefore = NetworkEndpointRegistry.Open("the registry opened before", _serverListensAt);
+      _serverProcess = EndpointHostProcessHandle.StartRegistryServer(_workDirectory, enableAcceptRestriction: true);
+      _serverAddress = _serverProcess.AwaitRegistryServerAddress();
+      _registryOpenedBefore = NetworkEndpointRegistry.Open("the registry opened before", _serverAddress);
       _registryOpenedBefore.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _announcedAddress);
-      _registryOpenedBefore.AddressesListedOnceTheyAre(_announcedAddress); //By now the server serves the registry.
+      _registryOpenedBefore.AwaitListedAddresses(_announcedAddress); //By now the server serves the registry.
 
-      using var patience = new CancellationTokenSource(Patience);
-      await _serverProcess.ForbidItsRegistryServerToAcceptAsync(patience.Token);
-      await ConnectAClientAsync(patience.Token);
-      _typeOfWhatStoppedTheServer = await _serverProcess.TypeOfWhatStoppedTheRegistryServerAsync(patience.Token);
+      using var connectionCancellation = new CancellationTokenSource(ConnectionTimeout);
+      await _serverProcess.DisableRegistryServerAcceptAsync(connectionCancellation.Token);
+      await ConnectClientAsync(connectionCancellation.Token);
+      _serverFailureType = await _serverProcess.AwaitRegistryServerFailureTypeAsync(connectionCancellation.Token);
    }
 
    ///<summary>Connects <see cref="_client"/> to the server, whose attempt to accept the connection then fails.</summary>
@@ -60,10 +60,10 @@ public class When_the_operating_system_forbids_a_registry_server_to_accept_conne
    /// operating system then resets the connections in the listener's queue. This process may look at its connect only after that,<br/>
    /// such as when its thread pool is busy, and the connect then fails with <see cref="SocketError.ConnectionReset"/>. Either way<br/>
    /// the connection was made: a connection the server had refused would fail with <see cref="SocketError.ConnectionRefused"/>.</remarks>
-   async Task ConnectAClientAsync(CancellationToken patience)
+   async Task ConnectClientAsync(CancellationToken cancellationToken)
    {
-      _client = new Socket(_serverListensAt.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
-      try { await _client.ConnectAsync(_serverListensAt, patience); }
+      _client = new Socket(_serverAddress.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+      try { await _client.ConnectAsync(_serverAddress, cancellationToken); }
       catch(SocketException reset) when(reset.SocketErrorCode == SocketError.ConnectionReset) {}
    }
 
@@ -76,18 +76,18 @@ public class When_the_operating_system_forbids_a_registry_server_to_accept_conne
       await base.DisposeAsyncInternal();
    }
 
-   [XF(Skip = OnlyLinuxLetsAProcessForbidItselfToAccept, SkipUnless = nameof(OnLinux))]
+   [XF(Skip = LinuxOnlyReason, SkipUnless = nameof(OnLinux))]
    public void the_servers_Stopped_task_fails_with_the_SocketException_accepting_failed_with() =>
-      _typeOfWhatStoppedTheServer.Must().Be(typeof(SocketException).FullName);
+      _serverFailureType.Must().Be(typeof(SocketException).FullName);
 
-   [XF(Skip = OnlyLinuxLetsAProcessForbidItselfToAccept, SkipUnless = nameof(OnLinux))]
-   public void the_registry_opened_before_lists_no_address() => _registryOpenedBefore!.AddressesListedOnceTheyAre().Must().BeEmpty();
+   [XF(Skip = LinuxOnlyReason, SkipUnless = nameof(OnLinux))]
+   public void the_registry_opened_before_lists_no_address() => _registryOpenedBefore!.AwaitListedAddresses().Must().BeEmpty();
 
-   [XF(Skip = OnlyLinuxLetsAProcessForbidItselfToAccept, SkipUnless = nameof(OnLinux))]
+   [XF(Skip = LinuxOnlyReason, SkipUnless = nameof(OnLinux))]
    public async Task the_server_refuses_connections()
    {
-      using var anotherClient = new Socket(_serverListensAt.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
-      (await InvokingAsync(async () => await anotherClient.ConnectAsync(_serverListensAt)).Must().ThrowAsync<SocketException>())
+      using var anotherClient = new Socket(_serverAddress.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+      (await InvokingAsync(async () => await anotherClient.ConnectAsync(_serverAddress)).Must().ThrowAsync<SocketException>())
         .Which.SocketErrorCode.Must().Be(SocketError.ConnectionRefused);
    }
 }

@@ -72,7 +72,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       _receiversRetryPolicy = receiversRetryPolicy;
       _endpointClock = endpointClock;
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                              ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                              ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                               .Build();
    }
 
@@ -133,7 +133,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
 
    protected TestingEndpointHost BuildHost()
    {
-      _host = CurrentTestsEndpointHost.Create(_rootContainer);
+      _host = MatrixEndpointHost.Create(_rootContainer);
       Sender = _host.RegisterEndpoint(new SenderDeclaration(_endpointClock));
       Receiver = _host.RegisterEndpoint(new ReceiverDeclaration(this));
       return _host;

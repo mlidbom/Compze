@@ -69,7 +69,7 @@ public abstract class TeventiveComponent<TParent,
        where TEntityTeventImplementation : TComponentTeventImplementation, TEntityTevent
        where TEntityCreatedTevent : TEntityTevent
        where TEntity : Entity<TEntity, TEntityTevent, TEntityTeventImplementation, TEntityCreatedTevent, TEntityTeventIdGetterSetter>
-       where TEntityTeventIdGetterSetter : IGetSetTaggregateEntityTeventEntityId<TEntityTeventImplementation, TEntityTevent>;
+       where TEntityTeventIdGetterSetter : ITeventEntityIdGetterSetter<TEntityTeventImplementation, TEntityTevent>;
 
     public abstract class RemovableEntity<TEntity,
                                           TEntityTevent,
@@ -92,5 +92,5 @@ public abstract class TeventiveComponent<TParent,
        where TEntityCreatedTevent : TEntityTevent
        where TEntityRemovedTevent : TEntityTevent
        where TEntity : RemovableEntity<TEntity, TEntityTevent, TEntityTeventImplementation, TEntityCreatedTevent, TEntityRemovedTevent, TEntityTeventIdGetterSetter>
-       where TEntityTeventIdGetterSetter : IGetSetTaggregateEntityTeventEntityId<TEntityTeventImplementation, TEntityTevent>;
+       where TEntityTeventIdGetterSetter : ITeventEntityIdGetterSetter<TEntityTeventImplementation, TEntityTevent>;
 }

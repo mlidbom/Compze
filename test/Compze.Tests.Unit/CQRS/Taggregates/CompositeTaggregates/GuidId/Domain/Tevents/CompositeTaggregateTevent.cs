@@ -43,11 +43,11 @@ abstract class CompositeTaggregateTevent : TaggregateTevent, ICompositeTaggregat
          public EntityId EntityId { get; private set; } = null!;
 
 #pragma warning disable CA1812 // Used via reflection in taggregate infrastructure
-         [UsedImplicitly] public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Entity, ICompositeTaggregateTevent.Component.Entity>
+         [UsedImplicitly] public class IdGetterSetter : ITeventEntityIdGetterSetter<Entity, ICompositeTaggregateTevent.Component.Entity>
 #pragma warning restore CA1812
          {
             public void SetEntityId(Entity tevent, EntityId id) => tevent.EntityId = id;
-            public EntityId GetId(ICompositeTaggregateTevent.Component.Entity tevent) => tevent.EntityId;
+            public EntityId GetEntityId(ICompositeTaggregateTevent.Component.Entity tevent) => tevent.EntityId;
          }
 
          public new class Created : Entity, ICompositeTaggregateTevent.Component.Entity.Created
@@ -74,11 +74,11 @@ abstract class CompositeTaggregateTevent : TaggregateTevent, ICompositeTaggregat
          public EntityId NonRemovableEntityId { get; private set; } = null!;
 
 #pragma warning disable CA1812 // Used via reflection in taggregate infrastructure
-         [UsedImplicitly] public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<NonRemovableEntity, ICompositeTaggregateTevent.Component.NonRemovableEntity>
+         [UsedImplicitly] public class IdGetterSetter : ITeventEntityIdGetterSetter<NonRemovableEntity, ICompositeTaggregateTevent.Component.NonRemovableEntity>
 #pragma warning restore CA1812
          {
             public void SetEntityId(NonRemovableEntity tevent, EntityId id) => tevent.NonRemovableEntityId = id;
-            public EntityId GetId(ICompositeTaggregateTevent.Component.NonRemovableEntity tevent) => tevent.NonRemovableEntityId;
+            public EntityId GetEntityId(ICompositeTaggregateTevent.Component.NonRemovableEntity tevent) => tevent.NonRemovableEntityId;
          }
 
          public new class Created : NonRemovableEntity, ICompositeTaggregateTevent.Component.NonRemovableEntity.Created
@@ -104,11 +104,11 @@ abstract class CompositeTaggregateTevent : TaggregateTevent, ICompositeTaggregat
       public EntityId EntityId { get; private set; } = null!;
 
 #pragma warning disable CA1812 // Used via reflection in taggregate infrastructure
-      [UsedImplicitly] public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Entity, ICompositeTaggregateTevent.Entity>
+      [UsedImplicitly] public class IdGetterSetter : ITeventEntityIdGetterSetter<Entity, ICompositeTaggregateTevent.Entity>
 #pragma warning restore CA1812
       {
          public void SetEntityId(Entity tevent, EntityId id) => tevent.EntityId = id;
-         public EntityId GetId(ICompositeTaggregateTevent.Entity tevent) => tevent.EntityId;
+         public EntityId GetEntityId(ICompositeTaggregateTevent.Entity tevent) => tevent.EntityId;
       }
 
       public new class Created : Entity, ICompositeTaggregateTevent.Entity.Created
@@ -134,11 +134,11 @@ abstract class CompositeTaggregateTevent : TaggregateTevent, ICompositeTaggregat
          public EntityId NestedEntityId { get; private set; } = null!;
 
 #pragma warning disable CA1812 // Used via reflection in taggregate infrastructure
-         [UsedImplicitly] public new class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<NestedEntity, ICompositeTaggregateTevent.Entity.NestedEntity>
+         [UsedImplicitly] public new class IdGetterSetter : ITeventEntityIdGetterSetter<NestedEntity, ICompositeTaggregateTevent.Entity.NestedEntity>
 #pragma warning restore CA1812
          {
             public void SetEntityId(NestedEntity tevent, EntityId id) => tevent.NestedEntityId = id;
-            public EntityId GetId(ICompositeTaggregateTevent.Entity.NestedEntity tevent) => tevent.NestedEntityId;
+            public EntityId GetEntityId(ICompositeTaggregateTevent.Entity.NestedEntity tevent) => tevent.NestedEntityId;
          }
 
          public new class Created : NestedEntity, ICompositeTaggregateTevent.Entity.NestedEntity.Created

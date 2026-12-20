@@ -19,22 +19,22 @@ public class Given_a_network_registry_opened_before_its_registry_server_exists :
 {
    const string RegistryName = "the registry opened before its server";
 
-   readonly IPEndPoint _whereTheServerWillListen = ALoopbackAddressNothingListensAt();
+   readonly IPEndPoint _serverAddress = GetUnusedLoopbackAddress();
    readonly NetworkEndpointRegistry _registry;
    readonly EndpointAddress _address = new(new Uri("compze.tcp://192.0.2.1:1001/"));
    EndpointRegistryServer? _server;
-   NetworkEndpointRegistry? _registryOpenedOnceTheServerListens;
+   NetworkEndpointRegistry? _registryOpenedAfterStartup;
 
    public Given_a_network_registry_opened_before_its_registry_server_exists()
    {
-      _registry = NetworkEndpointRegistry.Open(RegistryName, _whereTheServerWillListen);
+      _registry = NetworkEndpointRegistry.Open(RegistryName, _serverAddress);
       _registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _address);
    }
 
    protected override async Task DisposeAsyncInternal()
    {
       await _registry.DisposeAsync();
-      if(_registryOpenedOnceTheServerListens != null) await _registryOpenedOnceTheServerListens.DisposeAsync();
+      if(_registryOpenedAfterStartup != null) await _registryOpenedAfterStartup.DisposeAsync();
       if(_server != null) await _server.DisposeAsync();
    }
 
@@ -44,19 +44,19 @@ public class Given_a_network_registry_opened_before_its_registry_server_exists :
    {
       public once_the_registry_server_starts_listening()
       {
-         _server = EndpointRegistryServer.StartListeningAt(_whereTheServerWillListen);
-         _registryOpenedOnceTheServerListens = NetworkEndpointRegistry.Open(RegistryName, _whereTheServerWillListen);
+         _server = EndpointRegistryServer.StartListeningAt(_serverAddress);
+         _registryOpenedAfterStartup = NetworkEndpointRegistry.Open(RegistryName, _serverAddress);
       }
 
-      [XF] public void it_lists_the_address_it_was_announced() => _registry.AddressesListedOnceTheyAre(_address).Must().SequenceEqual([_address]);
-      [XF] public void a_registry_opened_on_the_same_name_lists_the_address() => _registryOpenedOnceTheServerListens!.AddressesListedOnceTheyAre(_address).Must().SequenceEqual([_address]);
+      [XF] public void it_lists_the_address_it_was_announced() => _registry.AwaitListedAddresses(_address).Must().SequenceEqual([_address]);
+      [XF] public void a_registry_opened_on_the_same_name_lists_the_address() => _registryOpenedAfterStartup!.AwaitListedAddresses(_address).Must().SequenceEqual([_address]);
    }
 
    ///<summary>An address on loopback with a port that was free a moment ago: the operating system picked it for a listener<br/>
    /// that is closed again.</summary>
-   static IPEndPoint ALoopbackAddressNothingListensAt()
+   static IPEndPoint GetUnusedLoopbackAddress()
    {
-      using var listenerGivenAFreePort = TcpListenerOnAFreePort.StartOnLoopback();
-      return (IPEndPoint)listenerGivenAFreePort.LocalEndpoint;
+      using var ephemeralListener = EphemeralPortTcpListener.StartOnLoopback();
+      return (IPEndPoint)ephemeralListener.LocalEndpoint;
    }
 }

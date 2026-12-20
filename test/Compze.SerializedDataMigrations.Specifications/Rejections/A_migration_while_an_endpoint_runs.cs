@@ -22,7 +22,7 @@ public class A_migration_while_an_endpoint_runs : ApplicationDomainDatabase
 
    protected override async Task InitializeAsyncInternal()
    {
-      using var registry = new EndpointRegistryInATemporaryDirectory();
+      using var registry = new TemporaryEndpointRegistry();
       using var clock = new RunningFakeTimeProvider();
       await using var clerking = new Clerk(version: 0, clock).Build(CreateContainerBuilder(0), new ApplicationEnvironment(registry.Registry));
       await clerking.StartAsync();

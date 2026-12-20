@@ -35,7 +35,7 @@ public class Given_a_cat_taggregate_inheriting_from_an_animal_taggregate
       ///<summary>The wrapped tevent <paramref name="animal"/>, new and empty, publishes as it registers its birth.</summary>
       static ITaggregateTevent<ITaggregateTevent> PublishBirthTevent(AnimalTaggregate animal)
       {
-         var published = new TeventsPublishedBy(animal);
+         var published = new PublishedTeventRecorder(animal);
          animal.RegisterBirth();
          return published.All.Single();
       }
