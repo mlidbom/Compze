@@ -165,7 +165,7 @@ public abstract class AnApplicationsDomainDatabase : UniversalTestBase
    }
 
    ///<summary>Declares the domain database the application's containers share.</summary>
-   protected static IComponentRegistrar TheDomainDatabase(IComponentRegistrar registrar) => TestEnv.SqlLayer.DeclareDatabase(registrar, DatabaseName);
+   internal static IComponentRegistrar TheDomainDatabase(IComponentRegistrar registrar) => TestEnv.SqlLayer.DeclareDatabase(registrar, DatabaseName);
 
    protected override async Task DisposeAsyncInternal()
    {

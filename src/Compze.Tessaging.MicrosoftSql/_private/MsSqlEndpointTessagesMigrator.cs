@@ -53,9 +53,10 @@ sealed class MsSqlEndpointTessagesMigrator : ISerializedDataStoreMigrator
    /// <paramref name="undelivered"/>, a condition on the row <c>t</c>.</summary>
    static Task<IReadOnlyList<EndpointTessagesMigration.StoredTessageType>> StoredTypesAsync(ICompzeDbConnection<DbCommand, DbDataReader> session, string table, string undelivered, CancellationToken cancellationToken) =>
       session.ReadRowsAsync(command => command.SetCommandText($"""
-                                                               SELECT t.{Inbox.TypeId}, MAX(n.{InternedTypes.CurrentName}), MAX(CASE WHEN {undelivered} THEN 1 ELSE 0 END)
-                                                               FROM {table} t LEFT JOIN {InternedTypes.TableName} n ON n.{InternedTypes.Id} = t.{Inbox.TypeId}
-                                                               GROUP BY t.{Inbox.TypeId}
+                                                               SELECT r.{Inbox.TypeId}, MAX(n.{InternedTypes.CurrentName}), MAX(r.Undelivered)
+                                                               FROM (SELECT t.{Inbox.TypeId}, CASE WHEN {undelivered} THEN 1 ELSE 0 END AS Undelivered FROM {table} t) r
+                                                                    LEFT JOIN {InternedTypes.TableName} n ON n.{InternedTypes.Id} = r.{Inbox.TypeId}
+                                                               GROUP BY r.{Inbox.TypeId}
                                                                """),
                             reader => new EndpointTessagesMigration.StoredTessageType(reader.GetInt32(0),
                                                                                       reader.IsDBNull(1) ? null : reader.GetString(1),
