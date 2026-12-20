@@ -10,19 +10,18 @@ namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 /// an <see cref="IProcessLockFamily"/> in its <c>locks</c> subfolder, with a runner lock for each endpoint and store, beside the domain's<br/>
 /// id in <c>domain.id</c>, which the database's runner row records. By default <c>Compze/TommandRunners</c> in the account's local<br/>
 /// application data folder: an endpoint names another with <see cref="ExactlyOnceEndpointBuilder.StoreTommandRunnerLocksIn"/>.</summary>
-///<remarks>The family deletes a runner lock's files as the lock is released, and those a process left as it died, so the folder keeps no<br/>
-/// file for every store an endpoint ever ran with. Takes of different runner locks never wait for each other.</remarks>
-///<remarks>Earlier versions of Tessaging kept their own lock domain in the same folder, with other files, which only they touch:<br/>
-/// <see cref="TommandRunnerLockDomainOfEarlierVersions"/>.</remarks>
+///<remarks>Releasing a runner lock removes its files. The lock family also removes files left by terminated processes.<br/>
+/// Independent runner locks can be acquired concurrently. Earlier versions stored different files in this folder<br/>
+/// (<see cref="LegacyTommandRunnerLockDomain"/>).</remarks>
 sealed class TommandRunnerLockDomain(DirectoryInfo? folder = null)
 {
    const string IdFileName = "domain.id";
    const string LocksFolderName = "locks";
-   const string LockNameOfTheId = "lock domain id";
+   const string DomainIdLockName = "lock domain id";
 
    readonly DirectoryInfo? _folder = folder;
 
-   internal DirectoryInfo Directory()
+   internal DirectoryInfo GetOrCreateDirectory()
    {
       if(_folder is {} folder)
       {
@@ -35,27 +34,27 @@ sealed class TommandRunnerLockDomain(DirectoryInfo? folder = null)
       return System.IO.Directory.CreateDirectory(Path.Combine(accountDirectory, "Compze", "TommandRunners"));
    }
 
-   ///<summary>The lock domain that earlier versions of Tessaging kept in this domain's folder.</summary>
-   internal TommandRunnerLockDomainOfEarlierVersions EarlierVersions() => new(Directory());
+   ///<summary>The lock domain that earlier versions of Tessaging stored in this domain's folder.</summary>
+   internal LegacyTommandRunnerLockDomain GetLegacyDomain() => new(GetOrCreateDirectory());
 
-   internal static async Task<string?> MachineIdAsync(CancellationToken cancellationToken) =>
+   internal static async Task<string?> FindMachineIdAsync(CancellationToken cancellationToken) =>
       OperatingSystem.IsWindows() ? Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography", "MachineGuid", null) as string
       : OperatingSystem.IsLinux() && File.Exists("/etc/machine-id") ? (await File.ReadAllTextAsync("/etc/machine-id", cancellationToken).caf()).Trim() : null;
 
    ///<summary>Returns the domain's id, which the domain gets the first time it is opened, under the domain's lock named<br/>
-   /// <see cref="LockNameOfTheId"/>, so that two processes opening a new domain at once agree on its id.</summary>
+   /// <see cref="DomainIdLockName"/>, so that two processes opening a new domain at once agree on its id.</summary>
    internal async Task<Guid> OpenAsync(CancellationToken cancellationToken)
    {
-      var directory = Directory();
-      using var lockOfTheId = await LocksIn(directory).LockNamed(LockNameOfTheId).TakeAsync("reading or creating the tommand runner lock domain's id", WaitTimeout.Infinite, cancellationToken).caf();
+      var directory = GetOrCreateDirectory();
+      using var domainIdLock = await CreateLockFamily(directory).LockNamed(DomainIdLockName).TakeAsync("reading or creating the tommand runner lock domain's id", WaitTimeout.Infinite, cancellationToken).caf();
       return await ReadOrCreateIdAsync(directory, cancellationToken).caf();
    }
 
    ///<summary>Takes the runner lock <paramref name="name"/> for <paramref name="purpose"/> as soon as no other holder holds it.</summary>
    internal Task<IProcessLockHold> TakeRunnerLockAsync(string name, string purpose, CancellationToken cancellationToken) =>
-      LocksIn(Directory()).LockNamed(name).TakeAsync(purpose, WaitTimeout.Infinite, cancellationToken);
+      CreateLockFamily(GetOrCreateDirectory()).LockNamed(name).TakeAsync(purpose, WaitTimeout.Infinite, cancellationToken);
 
-   static IProcessLockFamily LocksIn(DirectoryInfo directory) => IProcessLockFamily.New(directory.CreateSubdirectory(LocksFolderName));
+   static IProcessLockFamily CreateLockFamily(DirectoryInfo directory) => IProcessLockFamily.New(directory.CreateSubdirectory(LocksFolderName));
 
    ///<summary>Called under the lock of the id.</summary>
    static async Task<Guid> ReadOrCreateIdAsync(DirectoryInfo directory, CancellationToken cancellationToken)

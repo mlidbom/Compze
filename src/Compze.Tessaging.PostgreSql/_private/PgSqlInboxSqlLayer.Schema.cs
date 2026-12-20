@@ -36,7 +36,7 @@ partial class PgSqlInboxSqlLayer
            {Tessage.ExceptionType}                varchar(500)                        NULL,
            {Tessage.ExceptionStackTrace}          text                                NULL,
            {Tessage.ExceptionMessage}             text                                NULL,
-           {Tessage.FailingTimeMilliseconds}      bigint                              NOT NULL  DEFAULT 0,
+           {Tessage.FailingDurationMilliseconds}      bigint                              NOT NULL  DEFAULT 0,
            {Tessage.FailedWrappedTeventTypeId}    int                                 NULL,
            {Tessage.MarkedFailedUtc}              timestamptz                         NULL,
            {Tessage.AttemptNumber}                int                                 NULL,

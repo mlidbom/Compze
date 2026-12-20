@@ -20,7 +20,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
    readonly Guid _generation = Guid.NewGuid();
    IProcessLockHold? _runnerLock;
    //A failed stop can leave a writer alive. Only a joined close or process death releases its OS hold.
-   static readonly IThreadShared<HashSet<IProcessLockHold>> HeldByThisProcess = IThreadShared.New(new HashSet<IProcessLockHold>());
+   static readonly IThreadShared<HashSet<IProcessLockHold>> ProcessRunnerLocks = IThreadShared.New(new HashSet<IProcessLockHold>());
 
    internal Guid Generation => _generation;
 
@@ -34,27 +34,27 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
          return fresh;
       }).caf();
 
-      var directory = _lockDomain.Directory();
+      var directory = _lockDomain.GetOrCreateDirectory();
       var domain = await _lockDomain.OpenAsync(cancellationToken).caf();
-      var machine = await TommandRunnerLockDomain.MachineIdAsync(cancellationToken).caf();
+      var machine = await TommandRunnerLockDomain.FindMachineIdAsync(cancellationToken).caf();
       var runnerLockName = $"{_endpointId}-{initial.StoreId:N}";
       var purpose = $"running at-least-once tommands of endpoint {_endpointId}";
       var runnerLock = await _lockDomain.TakeRunnerLockAsync(runnerLockName, purpose, cancellationToken).caf();
       try
       {
-         var earlierVersionsDomain = await _lockDomain.EarlierVersions().IdAsync(cancellationToken).caf();
-         using var earlierVersionsRunnerLock = initial.IsOpenIn(earlierVersionsDomain, machine)
-                                                  ? await _lockDomain.EarlierVersions().TryTakeTheRunnerLockAsync(runnerLockName, purpose, cancellationToken).caf()
+         var legacyDomainId = await _lockDomain.GetLegacyDomain().FindIdAsync(cancellationToken).caf();
+         using var legacyRunnerLock = initial.IsOpenIn(legacyDomainId, machine)
+                                                  ? await _lockDomain.GetLegacyDomain().TryTakeRunnerLockAsync(runnerLockName, purpose, cancellationToken).caf()
                                                   : null;
          await TransactionScopeBX.ExecuteAsync(async () =>
          {
             var owner = (await ReadLockedAsync(forUpdate: true, cancellationToken).caf())._assert().NotNull();
             State.Assert(owner.StoreId == initial.StoreId);
             //An earlier version's generation on this machine is its process's: while this one holds that version's runner lock, the process is dead.
-            var isADeadEarlierVersionsGeneration = earlierVersionsRunnerLock != null && owner.IsOpenIn(earlierVersionsDomain, machine);
-            State.Assert(owner.Generation == null || owner.IsFrom(domain, machine) || isADeadEarlierVersionsGeneration, () =>
+            var isAbandonedLegacyGeneration = legacyRunnerLock != null && owner.IsOpenIn(legacyDomainId, machine);
+            State.Assert(owner.Generation == null || owner.IsFrom(domain, machine) || isAbandonedLegacyGeneration, () =>
                $"Endpoint {_endpointId} has an unclosed tommand runner generation {owner.Generation} on {owner.Location}. " +
-               (owner.IsOpenIn(earlierVersionsDomain, machine)
+               (owner.IsOpenIn(legacyDomainId, machine)
                    ? "An earlier version of Tessaging, before 0.40.0-alpha, runs it on this machine: stop that process, then start this one. "
                    : $"Its lock domain is {owner.LockDomainId}, while this process sees {domain} in {directory.FullName}. " +
                      "Restart under the previous account with its original machine-local directory or restore that persistent volume. " +
@@ -62,7 +62,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
             await WriteAsync(owner.Opened(domain, machine, _generation), false, cancellationToken).caf();
          }).caf();
          _runnerLock = runnerLock;
-         HeldByThisProcess.Locked(it => it.Add(runnerLock));
+         ProcessRunnerLocks.Locked(it => it.Add(runnerLock));
       }
       catch
       {
@@ -90,7 +90,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
          await WriteAsync(owner.Closed(), false, CancellationToken.None).caf();
       }).caf();
       runnerLock.Dispose();
-      HeldByThisProcess.Locked(it => it.Remove(runnerLock));
+      ProcessRunnerLocks.Locked(it => it.Remove(runnerLock));
       _runnerLock = null;
    }
 

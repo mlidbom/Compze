@@ -8,22 +8,22 @@ using Compze.UnitOfWork;
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
 ///<summary>The method's returned tessages, in order, for the completion transaction. A local participation handler
-/// can modify a tessage before its transaction rolls back. Preserve each original payload for a subsequent try
+/// can modify a tessage before its transaction rolls back. Preserve each original payload for a subsequent attempt
 /// of the same completion, using the endpoint's serializer.</summary>
-sealed class TommandResultToCommit
+sealed class PendingTommandResult
 {
    readonly TessagingSerializer _serializer;
    readonly (Type Type, string Body)[] _originalPayloads;
    IReadOnlyList<IAtLeastOnceTessage>? _firstDelivery;
 
-   internal TommandResultToCommit(TommandHandlerResult result, TessagingSerializer serializer)
+   internal PendingTommandResult(TommandHandlerResult result, TessagingSerializer serializer)
    {
       _serializer = serializer;
       _firstDelivery = result.Tessages;
       _originalPayloads = [..result.Tessages.Select(it => (it.GetType(), serializer.SerializeTessage(it)))];
    }
 
-   internal async Task DeliverWithinAsync(IUnitOfWorkResolver scope)
+   internal async Task DeliverAsync(IUnitOfWorkResolver scope)
    {
       var tessages = _firstDelivery ?? _originalPayloads.Select(it => (IAtLeastOnceTessage)_serializer.DeserializeTessage(it.Type, it.Body));
       _firstDelivery = null;

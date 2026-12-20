@@ -15,6 +15,6 @@ interface ITommandExecutionSqlLayer
    Task<AttemptState?> ReadAttemptAsync(TessageId id, CancellationToken cancellationToken);
 
    ///<summary>Stores <paramref name="attempt"/> in the columns of the tommand's unhandled inbox row, the count of failed attempts, the<br/>
-   /// failing time and the last failure included. The row's deletion, as the tommand is handled, removes it.</summary>
+   /// failing duration and the last failure included. The row's deletion, as the tommand is handled, removes it.</summary>
    Task WriteAttemptAsync(TessageId id, AttemptState attempt, CancellationToken cancellationToken);
 }

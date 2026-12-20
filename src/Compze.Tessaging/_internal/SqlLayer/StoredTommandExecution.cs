@@ -14,16 +14,16 @@ static class StoredTommandExecution
    internal const string RunnerOwnershipColumns = $"{Runner.StoreId}, {Runner.LockDomainId}, {Runner.Generation}, {Runner.Location}, {Runner.MachineId}";
 
    ///<summary>The columns of a tommand's inbox row that store its <see cref="AttemptState"/>, in the order <see cref="ReadAttempt"/> reads<br/>
-   /// them. Five of them are the inbox's own, which every tessage's failed handling writes: the count of failures, the failing time and<br/>
+   /// them. Five of them are the inbox's own, which every tessage's failed handling writes: the count of failures, the failing duration and<br/>
    /// the last exception.</summary>
-   internal const string AttemptColumns = $"{Inbox.AttemptNumber}, {Inbox.AttemptGeneration}, {Inbox.AttemptPhase}, {Inbox.ExceptionCount}, {Inbox.FailingTimeMilliseconds}, " +
+   internal const string AttemptColumns = $"{Inbox.AttemptNumber}, {Inbox.AttemptGeneration}, {Inbox.AttemptPhase}, {Inbox.ExceptionCount}, {Inbox.FailingDurationMilliseconds}, " +
                                           $"{Inbox.RetryDueUtc}, {Inbox.LastFailureUtc}, {Inbox.LastFailureWasTimeout}, {Inbox.ExceptionType}, {Inbox.ExceptionMessage}, {Inbox.ExceptionStackTrace}";
 
    ///<summary>The assignments of an <c>UPDATE</c> of a tommand's inbox row that store its <see cref="AttemptState"/>, each from the<br/>
    /// parameter named as its column.</summary>
    internal const string AttemptAssignments = $"{Inbox.AttemptNumber} = @{Inbox.AttemptNumber}, {Inbox.AttemptGeneration} = @{Inbox.AttemptGeneration}, " +
                                               $"{Inbox.AttemptPhase} = @{Inbox.AttemptPhase}, {Inbox.ExceptionCount} = @{Inbox.ExceptionCount}, " +
-                                              $"{Inbox.FailingTimeMilliseconds} = @{Inbox.FailingTimeMilliseconds}, {Inbox.RetryDueUtc} = @{Inbox.RetryDueUtc}, " +
+                                              $"{Inbox.FailingDurationMilliseconds} = @{Inbox.FailingDurationMilliseconds}, {Inbox.RetryDueUtc} = @{Inbox.RetryDueUtc}, " +
                                               $"{Inbox.LastFailureUtc} = @{Inbox.LastFailureUtc}, {Inbox.LastFailureWasTimeout} = @{Inbox.LastFailureWasTimeout}, " +
                                               $"{Inbox.ExceptionType} = @{Inbox.ExceptionType}, {Inbox.ExceptionMessage} = @{Inbox.ExceptionMessage}, " +
                                               $"{Inbox.ExceptionStackTrace} = @{Inbox.ExceptionStackTrace}";

@@ -13,12 +13,12 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 ///<summary>For each publisher endpoint whose best-effort tevents this endpoint receives, its <em>delivering instance</em>: the one<br/>
 /// instance of that publisher whose tevents and start notices this endpoint accepts. A <em>handover</em> is the delivering<br/>
 /// instance changing to a newer instance of the publisher, as when the publisher restarts, or hands over to a new process.<br/>
-/// It is what keeps a publisher's tevents in the order they were published across its instances: this endpoint handles one<br/>
+/// Handover preserves publication order across instances: this endpoint handles one<br/>
 /// tevent of a publisher at a time, and once it has let anything of a newer instance through, nothing of an older one.</summary>
 ///<remarks>During a handover, the instance being replaced is the <em>previous instance</em>, and this endpoint finishes with it<br/>
 /// before the new one's tevents are handled and its start notices accepted: it handles the one tevent the previous<br/>
 /// instance may still have in flight, or sees the previous instance's connection end, or gives up waiting after<br/>
-/// <see cref="HandoverLimit"/>. What the previous instance delivers after that is dropped, as best-effort allows.</remarks>
+/// <see cref="HandoverTimeout"/>. What the previous instance delivers after that is dropped, as best-effort allows.</remarks>
 ///<remarks>Which instance is newer is decided by when the instances were created (<see cref="EndpointInstance.StartedAfter"/>),<br/>
 /// never by which of them reached this endpoint first. An older instance becomes the delivering instance again only once the<br/>
 /// delivering instance's connection has ended and nothing of it is being handled, as when a new instance crashed while the old<br/>
@@ -29,9 +29,9 @@ sealed class DeliveringPublisherInstances : IDisposable
 {
    ///<summary>How long, at most, a handover waits for the previous instance's tevent in flight, while that instance stays<br/>
    /// connected and delivers nothing: about the time the TCP transport takes to notice a vanished machine<br/>
-   /// (<see cref="VanishedMachineDetection"/>). A handover can't tell an instance with nothing in flight from one whose tevent is<br/>
+   /// (<see cref="VanishedMachineDetection"/>). A handover cannot distinguish an idle instance from one whose tevent is<br/>
    /// still on its way, so such a handover always waits this long.</summary>
-   internal static readonly TimeSpan HandoverLimit = TimeSpan.FromSeconds(10);
+   internal static readonly TimeSpan HandoverTimeout = TimeSpan.FromSeconds(10);
 
    internal static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(Singleton.For<DeliveringPublisherInstances>()
@@ -53,32 +53,32 @@ sealed class DeliveringPublisherInstances : IDisposable
    /// presence is <paramref name="sender"/>, with <paramref name="handle"/> once its turn comes. Drops it instead when<br/>
    /// it came from an older instance than the delivering one, or the previous instance already had its tevent, or<br/>
    /// this endpoint stopped while the tevent waited.</summary>
-   internal async Task HandleInTurnAsync(EndpointInstance publisher, IClientInstancePresence sender, Func<Task> handle)
+   internal async Task HandleInPublisherOrderAsync(EndpointInstance publisher, IClientInstancePresence sender, Func<Task> handle)
    {
-      var itsPublisher = _monitor.Update(() =>
+      var publisherState = _monitor.Update(() =>
       {
-         var it = PublisherCalled(publisher.Endpoint);
-         it.Arrived(publisher, sender);
+         var it = GetOrCreatePublisher(publisher.Endpoint);
+         it.OnInstanceActivity(publisher, sender);
          return it;
       });
       bool handling;
-      try { handling = await _monitor.UpdateWhenAsync(() => itsPublisher.CanDecideOnATeventOf(publisher), () => itsPublisher.TakesATeventOf(publisher), _stopping.Token).caf(); }
+      try { handling = await _monitor.UpdateWhenAsync(() => publisherState.CanDecideTeventHandling(publisher), () => publisherState.TryStartHandlingTevent(publisher), _stopping.Token).caf(); }
       catch(OperationCanceledException) when(_stopping.IsCancellationRequested) { return; }
       if(!handling) return;
       try { await handle().caf(); }
-      finally { _monitor.Update(itsPublisher.HandledATevent); }
+      finally { _monitor.Update(publisherState.OnTeventHandled); }
    }
 
    ///<summary>Accepts <paramref name="notice"/>, received over the connections whose presence is <paramref name="sender"/>: a start<br/>
    /// notice of the delivering instance requests the publisher's start-notice handlers once this endpoint has finished with any<br/>
    /// previous instance, and one of an older instance is acknowledged and ignored. Not accepted when the notice is for another<br/>
    /// instance of this endpoint, names a publisher no handler is registered for, or this endpoint is stopping.</summary>
-   ///<remarks>The acknowledgement is answered at once, whatever waits: it tells the publisher that the notice arrived.</remarks>
+   ///<remarks>The acknowledgement immediately confirms receipt, even if the handlers must wait.</remarks>
    internal SubscriptionAcknowledgement Accept(DeliveryStartedOrResumedNotice notice, IClientInstancePresence sender)
    {
       if(!_handlers.CanAccept(notice) || _stopping.IsCancellationRequested) return new SubscriptionAcknowledgement(false);
       var publisher = new EndpointInstance(notice.Publisher, notice.PublisherInstance);
-      _monitor.Update(() => PublisherCalled(notice.Publisher).NoticeArrived(publisher, sender, () => _handlers.Accept(notice)));
+      _monitor.Update(() => GetOrCreatePublisher(notice.Publisher).OnNoticeReceived(publisher, sender, () => _handlers.Accept(notice)));
       return new SubscriptionAcknowledgement(true);
    }
 
@@ -95,7 +95,7 @@ sealed class DeliveringPublisherInstances : IDisposable
 
    public void Dispose() => _stopping.Dispose();
 
-   Publisher PublisherCalled(EndpointId endpoint)
+   Publisher GetOrCreatePublisher(EndpointId endpoint)
    {
       if(!_publishers.TryGetValue(endpoint, out var publisher)) _publishers.Add(endpoint, publisher = new Publisher(endpoint, this));
       return publisher;
@@ -109,72 +109,71 @@ sealed class DeliveringPublisherInstances : IDisposable
       readonly DeliveringPublisherInstances _owner = owner;
       Instance? _delivering;
       Instance? _previous;
-      bool _handlingATevent;
+      bool _isHandlingTevent;
 
-      ///<summary>Takes note of something of <paramref name="instance"/> arriving over <paramref name="sender"/>: a newer instance<br/>
-      /// than the delivering one starts a handover to it, and an older one takes the delivering instance's place when the<br/>
-      /// delivering instance is gone.</summary>
-      internal void Arrived(EndpointInstance instance, IClientInstancePresence sender)
+      ///<summary>Records a tevent or notice from <paramref name="instance"/> over <paramref name="sender"/>.<br/>
+      /// A newer instance starts a handover. An older instance can resume delivery after the current one disconnects.</summary>
+      internal void OnInstanceActivity(EndpointInstance instance, IClientInstancePresence sender)
       {
-         if(_delivering == null) _delivering = new Instance(instance, sender, requestsItsStartNoticeHandlersItself: false);
+         if(_delivering == null) _delivering = new Instance(instance, sender, requestStartHandlersOnHandover: false);
          else if(_delivering.Is(instance)) _delivering.Sender = sender;
-         else if(_previous?.Is(instance) == true) FollowThePreviousInstanceTo(sender);
-         else if(instance.StartedAfter(_delivering.Identity)) HandOverTo(new Instance(instance, sender, requestsItsStartNoticeHandlersItself: false));
-         else if(TheDeliveringInstanceIsGone)
+         else if(_previous?.Is(instance) == true) UpdatePreviousInstanceConnection(sender);
+         else if(instance.StartedAfter(_delivering.Identity)) HandOverTo(new Instance(instance, sender, requestStartHandlersOnHandover: false));
+         else if(IsDeliveringInstanceDisconnectedAndIdle)
          {
             _owner.Log().Info($"{_delivering.Identity} delivers no more: its connection has ended. Best-effort tevents of the earlier {instance} are handled again, from now on.");
-            HandOverTo(new Instance(instance, sender, requestsItsStartNoticeHandlersItself: true));
+            HandOverTo(new Instance(instance, sender, requestStartHandlersOnHandover: true));
          }
       }
 
       ///<summary>Whether a tevent of <paramref name="instance"/> can now be handled or dropped: one of the delivering instance waits<br/>
       /// for the handover to finish and for the tevent before it; one of the previous instance, for the tevent it was handling.</summary>
-      internal bool CanDecideOnATeventOf(EndpointInstance instance)
+      internal bool CanDecideTeventHandling(EndpointInstance instance)
       {
-         if(_delivering?.Is(instance) == true) return _previous == null && !_handlingATevent;
-         if(_previous?.Is(instance) == true) return _previous.HadItsTeventDuringTheHandover || !_handlingATevent;
+         if(_delivering?.Is(instance) == true) return _previous == null && !_isHandlingTevent;
+         if(_previous?.Is(instance) == true) return _previous.HasAcceptedFinalTevent || !_isHandlingTevent;
          return true;
       }
 
-      ///<summary>Whether a tevent of <paramref name="instance"/> is to be handled, rather than dropped, now that it<br/>
-      /// <see cref="CanDecideOnATeventOf"/>: the delivering instance's are, and so is the previous instance's one tevent.</summary>
-      internal bool TakesATeventOf(EndpointInstance instance)
+      ///<summary>Starts handling a tevent from the delivering instance or the previous instance's final tevent.<br/>
+      /// Call only after <see cref="CanDecideTeventHandling"/> returns true.</summary>
+      internal bool TryStartHandlingTevent(EndpointInstance instance)
       {
          if(_delivering?.Is(instance) == true)
          {
-            _handlingATevent = true;
+            _isHandlingTevent = true;
             return true;
          }
-         if(_previous?.Is(instance) != true || _previous.HadItsTeventDuringTheHandover)
+         if(_previous?.Is(instance) != true || _previous.HasAcceptedFinalTevent)
          {
             _owner.Log().Info($"Dropped a best-effort tevent of {instance}: it delivers no more, since {_delivering!.Identity} is delivering.");
             return false;
          }
-         _previous.HadItsTeventDuringTheHandover = true;
-         _handlingATevent = true;
+         _previous.HasAcceptedFinalTevent = true;
+         _isHandlingTevent = true;
          return true;
       }
 
-      internal void HandledATevent()
+      internal void OnTeventHandled()
       {
-         _handlingATevent = false;
-         FinishTheHandoverIfItIsDue();
+         _isHandlingTevent = false;
+         CompleteHandoverIfReady();
       }
 
       ///<summary>A start notice of <paramref name="instance"/> arrived over <paramref name="sender"/>: <paramref name="accept"/> runs when<br/>
       /// the notice is the delivering instance's and no handover is under way, or else when the handover finishes. A notice of an<br/>
       /// older instance is ignored.</summary>
-      internal void NoticeArrived(EndpointInstance instance, IClientInstancePresence sender, Action accept)
+      internal void OnNoticeReceived(EndpointInstance instance, IClientInstancePresence sender, Action accept)
       {
-         Arrived(instance, sender);
+         OnInstanceActivity(instance, sender);
          if(_delivering?.Is(instance) != true) return;
          if(_previous == null) accept();
-         else _delivering.AcceptWhenItDelivers(accept);
+         else _delivering.DeferNoticeAcceptance(accept);
       }
 
-      internal void Stop() => _previous?.StopWaitingForTheHandoverLimit();
+      internal void Stop() => _previous?.StopHandoverTimer();
 
-      bool TheDeliveringInstanceIsGone => _delivering!.Sender.Ended.IsCompleted && !(_previous == null && _handlingATevent);
+      bool IsDeliveringInstanceDisconnectedAndIdle => _delivering!.Sender.Ended.IsCompleted && !(_previous == null && _isHandlingTevent);
 
       ///<summary>Starts a handover to <paramref name="next"/>. When one is already under way, its previous instance stays the<br/>
       /// previous instance, and the instance it was handing over to, which never got to deliver, is replaced by <paramref name="next"/>.</summary>
@@ -183,75 +182,75 @@ sealed class DeliveringPublisherInstances : IDisposable
          if(_previous == null)
          {
             var previous = _previous = _delivering!;
-            previous.HadItsTeventDuringTheHandover = _handlingATevent;
-            previous.StartWaitingForTheHandoverLimit(_owner._clock, () => _owner._monitor.Update(() =>
+            previous.HasAcceptedFinalTevent = _isHandlingTevent;
+            previous.StartHandoverTimer(_owner._clock, () => _owner._monitor.Update(() =>
             {
                if(_previous != previous || _owner._stopping.IsCancellationRequested) return;
-               previous.TheHandoverLimitPassed = true;
-               FinishTheHandoverIfItIsDue();
+               previous.HasHandoverTimedOut = true;
+               CompleteHandoverIfReady();
             }));
-            WatchForTheEndOfThePreviousInstancesConnection();
+            MonitorPreviousInstanceDisconnect();
          }
          _delivering = next;
-         FinishTheHandoverIfItIsDue();
+         CompleteHandoverIfReady();
       }
 
-      void FollowThePreviousInstanceTo(IClientInstancePresence sender)
+      void UpdatePreviousInstanceConnection(IClientInstancePresence sender)
       {
          _previous!.Sender = sender;
-         WatchForTheEndOfThePreviousInstancesConnection();
+         MonitorPreviousInstanceDisconnect();
       }
 
-      void WatchForTheEndOfThePreviousInstancesConnection() =>
-         _ = _previous!.Sender.Ended.ContinueWith(_ => _owner._monitor.Update(FinishTheHandoverIfItIsDue), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+      void MonitorPreviousInstanceDisconnect() =>
+         _ = _previous!.Sender.Ended.ContinueWith(_ => _owner._monitor.Update(CompleteHandoverIfReady), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
 
       ///<summary>Finishes the handover once this endpoint is done with the previous instance: nothing of it is being handled, and<br/>
-      /// it had its one tevent, or its connection has ended, or the handover limit has passed.</summary>
-      void FinishTheHandoverIfItIsDue()
+      /// it has accepted its final tevent, its connection has ended or the handover timeout has expired.</summary>
+      void CompleteHandoverIfReady()
       {
-         if(_previous == null || _handlingATevent) return;
-         if(!(_previous.HadItsTeventDuringTheHandover || _previous.Sender.Ended.IsCompleted || _previous.TheHandoverLimitPassed)) return;
-         if(_previous.TheHandoverLimitPassed && !_previous.HadItsTeventDuringTheHandover && !_previous.Sender.Ended.IsCompleted)
-            _owner.Log().Warning($"Best-effort delivery passed from {_previous.Identity} to {_delivering!.Identity} after waiting {HandoverLimit} for the earlier instance's last tevent, which may be lost: it stayed connected and delivered nothing.");
-         _previous.StopWaitingForTheHandoverLimit();
+         if(_previous == null || _isHandlingTevent) return;
+         if(!(_previous.HasAcceptedFinalTevent || _previous.Sender.Ended.IsCompleted || _previous.HasHandoverTimedOut)) return;
+         if(_previous.HasHandoverTimedOut && !_previous.HasAcceptedFinalTevent && !_previous.Sender.Ended.IsCompleted)
+            _owner.Log().Warning($"Best-effort delivery passed from {_previous.Identity} to {_delivering!.Identity} after waiting {HandoverTimeout} for the earlier instance's last tevent, which may be lost: it stayed connected and delivered nothing.");
+         _previous.StopHandoverTimer();
          _previous = null;
-         _delivering!.StartsDelivering(_owner._handlers, _endpoint);
+         _delivering!.StartDelivery(_owner._handlers, _endpoint);
       }
    }
 
    ///<summary>One instance of a publisher, as this endpoint knows it.</summary>
-   sealed class Instance(EndpointInstance identity, IClientInstancePresence sender, bool requestsItsStartNoticeHandlersItself)
+   sealed class Instance(EndpointInstance identity, IClientInstancePresence sender, bool requestStartHandlersOnHandover)
    {
-      readonly List<Action> _acceptWhenItDelivers = [];
-      readonly bool _requestsItsStartNoticeHandlersItself = requestsItsStartNoticeHandlersItself;
-      ITimer? _handoverLimit;
+      readonly List<Action> _pendingNoticeAcceptances = [];
+      readonly bool _requestStartHandlersOnHandover = requestStartHandlersOnHandover;
+      ITimer? _handoverTimer;
 
       internal EndpointInstance Identity { get; } = identity;
 
       ///<summary>The presence of the client instance the instance's latest tevent or notice came from.</summary>
       internal IClientInstancePresence Sender { get; set; } = sender;
 
-      ///<summary>As the previous instance: whether it has had its one tevent since the handover started, handled or being handled.</summary>
-      internal bool HadItsTeventDuringTheHandover { get; set; }
+      ///<summary>Whether the previous instance's final tevent is being handled or has already been handled.</summary>
+      internal bool HasAcceptedFinalTevent { get; set; }
 
-      ///<summary>As the previous instance: whether the handover has waited <see cref="HandoverLimit"/> for it.</summary>
-      internal bool TheHandoverLimitPassed { get; set; }
+      ///<summary>As the previous instance: whether the handover has waited <see cref="DeliveringPublisherInstances.HandoverTimeout"/> for it.</summary>
+      internal bool HasHandoverTimedOut { get; set; }
 
       internal bool Is(EndpointInstance instance) => Identity == instance;
 
-      internal void AcceptWhenItDelivers(Action accept) => _acceptWhenItDelivers.Add(accept);
+      internal void DeferNoticeAcceptance(Action accept) => _pendingNoticeAcceptances.Add(accept);
 
-      internal void StartWaitingForTheHandoverLimit(TimeProvider clock, Action limitPassed) =>
-         _handoverLimit = clock.CreateTimer(_ => limitPassed(), null, HandoverLimit, Timeout.InfiniteTimeSpan);
-      internal void StopWaitingForTheHandoverLimit() => _handoverLimit?.Dispose();
+      internal void StartHandoverTimer(TimeProvider clock, Action onTimeout) =>
+         _handoverTimer = clock.CreateTimer(_ => onTimeout(), null, HandoverTimeout, Timeout.InfiniteTimeSpan);
+      internal void StopHandoverTimer() => _handoverTimer?.Dispose();
 
       ///<summary>A handover to this instance finished: it accepts the start notices that waited for that, and, when it took the place<br/>
       /// of a newer instance that is gone, requests the start-notice handlers of <paramref name="publisher"/> itself.</summary>
-      internal void StartsDelivering(SubscriptionNotificationHandlers handlers, EndpointId publisher)
+      internal void StartDelivery(SubscriptionNotificationHandlers handlers, EndpointId publisher)
       {
-         if(_requestsItsStartNoticeHandlersItself) handlers.RequestFor(publisher);
-         _acceptWhenItDelivers.ForEach(accept => accept());
-         _acceptWhenItDelivers.Clear();
+         if(_requestStartHandlersOnHandover) handlers.RequestHandlersFor(publisher);
+         _pendingNoticeAcceptances.ForEach(accept => accept());
+         _pendingNoticeAcceptances.Clear();
       }
    }
 }

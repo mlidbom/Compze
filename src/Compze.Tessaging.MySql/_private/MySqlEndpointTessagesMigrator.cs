@@ -29,8 +29,8 @@ sealed class MySqlEndpointTessagesMigrator : ISerializedDataStoreMigrator
 
    public async Task VerifyStoredTypesAreMappedAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
    {
-      var tables = new List<EndpointTessagesMigration.StoredTessagesOfATable>();
-      foreach(var endpoint in await _endpoints.EndpointsAsync().caf())
+      var tables = new List<EndpointTessagesMigration.TableTessageTypes>();
+      foreach(var endpoint in await _endpoints.GetEndpointsAsync().caf())
          await migration.ExecuteBatchAsync(async session =>
          {
             var endpointsTables = endpoint.Tables;
@@ -38,13 +38,13 @@ sealed class MySqlEndpointTessagesMigrator : ISerializedDataStoreMigrator
             tables.Add(new(endpoint, "inbox", await StoredTypesAsync(session, endpointsTables.InboxTessages, undelivered: "1 = 1", cancellationToken).caf()));
             tables.Add(new(endpoint, "outbox", await StoredTypesAsync(session, endpointsTables.OutboxTessages, undelivered: $"EXISTS (SELECT 1 FROM {endpointsTables.OutboxTessageDispatching} d WHERE d.{Dispatching.TessageId} = t.{Outbox.TessageId} AND d.{Dispatching.IsReceived} = 0)", cancellationToken).caf()));
          }, cancellationToken).caf();
-      _endpoints.AssertTheTypesOfTheTessagesAreMapped(tables);
+      _endpoints.AssertStoredTessageTypesMapped(tables);
    }
 
    public async Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
    {
-      var rewriting = _endpoints.RewritingFrom(migration.From, migration.VerifyRewrittenValue);
-      foreach(var endpoint in await _endpoints.EndpointsAsync().caf())
+      var rewriting = _endpoints.CreateRewriter(migration.From, migration.VerifyRewrittenValue);
+      foreach(var endpoint in await _endpoints.GetEndpointsAsync().caf())
       {
          await RewriteEachTessageAsync(migration, endpoint.Tables.InboxTessages, Inbox.Body, (tessageId, typeId, body) => rewriting.RewriteInInbox(endpoint, tessageId, typeId, body), cancellationToken).caf();
          await RewriteEachTessageAsync(migration, endpoint.Tables.OutboxTessages, Outbox.SerializedTessage, (tessageId, typeId, body) => rewriting.RewriteInOutbox(endpoint, tessageId, typeId, body), cancellationToken).caf();

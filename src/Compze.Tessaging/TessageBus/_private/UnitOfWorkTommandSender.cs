@@ -65,7 +65,7 @@ static class UnitOfWorkTommandSenderRegistrar
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
          AdmitTheUnitOfWorkSending(tommand);
-         _inbox.AdmitTommandSentToItself(tommand);
+         _inbox.AdmitSelfSentTommand(tommand);
       }
       else if(_roster.HandlesTommand(tommand.GetType()))
       {
@@ -92,7 +92,7 @@ static class UnitOfWorkTommandSenderRegistrar
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
          AdmitTheUnitOfWorkSending(tommand);
-         await _inbox.AdmitTommandSentToItselfAsync(tommand, cancellationToken).caf();
+         await _inbox.AdmitSelfSentTommandAsync(tommand, cancellationToken).caf();
       }
       else if(_roster.HandlesTommand(tommand.GetType()))
       {

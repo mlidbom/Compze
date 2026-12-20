@@ -15,7 +15,7 @@ partial class MsSqlOutboxSqlLayer
 {
    ///<remarks>UPDLOCK+HOLDLOCK serializes racing first numberings of the same receiver on the not-yet-existing row's range, as the<br/>
    /// endpoint catalog's TryInsertEntryAsync does, and the row's update lock is held to the end of the transaction.</remarks>
-   public async Task<long> LockTheCounterOfAsync(EndpointId receiverId, CancellationToken cancellationToken) =>
+   public async Task<long> LockDeliveryStreamCounterAsync(EndpointId receiverId, CancellationToken cancellationToken) =>
       (long)(await _connectionFactory.UseCommandAsync(
                 async command => await command.SetCommandText(
                                                  $"""
@@ -37,11 +37,11 @@ partial class MsSqlOutboxSqlLayer
                                               .ExecuteCancellableScalarAsync(cancellationToken).caf(), cancellationToken).caf())!;
 
    ///<remarks>A locking read, whether the database reads committed from snapshots or not: it waits for a row whose commit is in doubt,<br/>
-   /// such as one a stranding is changing. Cancellable while it waits, as the counter's lock is, so that a stop isn't held up by it.<br/>
-   /// It reads the unnumbered rows through their index, and finds each one's tessage by a seek, as <see cref="GetTheUnnumberedUpToAsync"/><br/>
+   /// such as one a stranding is changing. Cancellable while it waits, as the counter's lock is, so that it cannot block shutdown.<br/>
+   /// It reads the unnumbered rows through their index, and finds each one's tessage by a seek, as <see cref="GetUnnumberedTessagesUpToAsync"/><br/>
    /// does, whatever the plan SQL Server compiled: one compiled while the tables were small scanned them whole, numbered rows included,<br/>
    /// and waited for every row the delivery streams were marking as received.</remarks>
-   public async Task<long> GetTheBoundOfTheUnnumberedAsync(CancellationToken cancellationToken) =>
+   public async Task<long> GetUnnumberedUpperBoundAsync(CancellationToken cancellationToken) =>
       Convert.ToInt64(await _connectionFactory.UseCommandAsync(
                          async command => await command.SetCommandText(
                                                           $"""
@@ -56,7 +56,7 @@ partial class MsSqlOutboxSqlLayer
                                                        .ExecuteCancellableScalarAsync(cancellationToken).caf(), cancellationToken).caf(),
                       System.Globalization.CultureInfo.InvariantCulture);
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage>> GetTheUnnumberedUpToAsync(long bound, int most, CancellationToken cancellationToken)
+   public async Task<IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage>> GetUnnumberedTessagesUpToAsync(long bound, int maxCount, CancellationToken cancellationToken)
    {
       var raw = await _connectionFactory.ReadRowsAsync(
          command => _ = command.SetCommandText(
@@ -72,7 +72,7 @@ partial class MsSqlOutboxSqlLayer
 
                                    """)
                                .AddParameter("Bound", bound)
-                               .AddParameter("Most", most),
+                               .AddParameter("Most", maxCount),
          reader => (TessageId: new TessageId(reader.GetGuid(0)), TypeId: reader.GetInt32(1), Body: reader.GetString(2), ReceiverId: new EndpointId(reader.GetGuid(3))),
          cancellationToken).caf();
       return [..raw.Select(row => new ITessagingSqlLayer.UnnumberedTessage(row.ReceiverId, row.TessageId, _typeIdInterner.GetTypeId(row.TypeId), row.Body))];
@@ -102,9 +102,9 @@ partial class MsSqlOutboxSqlLayer
                                            """)
                                        .AddParameter(CounterTable.EndpointId, receiverId.Value)
                                        .AddParameter("LastAssigned", lastAssigned)
-                                       .AddNVarcharMaxParameter("Numbers", AsAJsonArray(numbers))
+                                       .AddNVarcharMaxParameter("Numbers", SerializeSequenceNumbers(numbers))
                                        .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
 
-   static string AsAJsonArray(IReadOnlyList<(TessageId TessageId, long SequenceNumber)> numbers) =>
+   static string SerializeSequenceNumbers(IReadOnlyList<(TessageId TessageId, long SequenceNumber)> numbers) =>
       $"[{string.Join(",", numbers.Select(it => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"[\"{it.TessageId.Value:D}\",{it.SequenceNumber}]")))}]";
 }

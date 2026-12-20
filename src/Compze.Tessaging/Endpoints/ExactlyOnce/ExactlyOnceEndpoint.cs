@@ -203,11 +203,11 @@ public class ExactlyOnceEndpoint : Endpoint
 
    ///<summary>Joins self-sent admissions and, when all writer joins succeeded, closes the tommand runner and leaves the process lock to be<br/>
    /// released once the endpoint's container is disposed (<see cref="ReleaseTheProcessLockAsync"/>). See<br/>
-   /// <see cref="IInbox.StopAdmittingTessagesSentToItselfAsync"/>.</summary>
+   /// <see cref="IInbox.CloseSelfSendAdmissionAsync"/>.</summary>
    private protected override async Task FinishProcessOwnershipAsync(bool writersJoined, Action<string> reportStopPhase)
    {
       reportStopPhase("joining the admissions of the tessages it sent itself");
-      await _inbox.StopAdmittingTessagesSentToItselfAsync(unitsOfWork => reportStopPhase(WaitingForTheApplicationsOwn(unitsOfWork))).caf();
+      await _inbox.CloseSelfSendAdmissionAsync(unitsOfWork => reportStopPhase(WaitingForTheApplicationsOwn(unitsOfWork))).caf();
       if(!writersJoined) return;
 
       reportStopPhase("closing its tommand runner");
