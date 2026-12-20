@@ -136,7 +136,7 @@ than the time between the two starts are ordered wrong. The subscriber then drop
 is still connected, and takes the newer one back, with its start-notice handlers, when the older one's connection
 closes. Nothing older than what was re-read is handled: the order holds; only more is lost. When the two instances also
 discover each other through a registry, the one this order makes older stops: see
-[when two instances of an endpoint meet](../when-two-instances-of-an-endpoint-meet.md).
+[when two instances of an endpoint discover each other](../when-two-instances-of-an-endpoint-discover-each-other.md).
 
 ## Walk-through: exactly-once is untouched
 

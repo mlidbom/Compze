@@ -322,7 +322,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
    /// more than the time between the two starts, or one machine's clock was set back by more than that between them, the<br/>
    /// instance that actually started last is the one that stops. It says so, naming the other, and subscribers order the two<br/>
    /// instances' tevents by the same order, so none are handled out of order: see<br/>
-   /// <c>src/Compze.Tessaging/dev_docs/when-two-instances-of-an-endpoint-meet.md</c>.</remarks>
+   /// <c>src/Compze.Tessaging/dev_docs/when-two-instances-of-an-endpoint-discover-each-other.md</c>.</remarks>
    ///<remarks>An exactly-once endpoint runs in exactly one process at a time: its process lock rejects a second instance at<br/>
    /// its start. Discovering another instance means the two store their state in different domain databases, a misconfiguration,<br/>
    /// and whichever instance discovers the other stops.</remarks>

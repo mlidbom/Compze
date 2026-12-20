@@ -55,7 +55,7 @@ sealed class EndpointInstance : IEquatable<EndpointInstance>
    ///<remarks>Clock skew can reverse the order of creation. All peers still compare the same ids,<br/>
    /// so a subscriber may drop additional best-effort tevents but never handles them out of order.<br/>
    /// When two best-effort instances discover each other, the older by this ordering stops and reports the other.<br/>
-   /// See <c>src/Compze.Tessaging/dev_docs/when-two-instances-of-an-endpoint-meet.md</c>.</remarks>
+   /// See <c>src/Compze.Tessaging/dev_docs/when-two-instances-of-an-endpoint-discover-each-other.md</c>.</remarks>
    internal bool IsNewerThan(EndpointInstance other)
    {
       Argument.Assert(other.Endpoint == Endpoint, $"Only two instances of one endpoint are ordered: {this} and {other} are not.");
