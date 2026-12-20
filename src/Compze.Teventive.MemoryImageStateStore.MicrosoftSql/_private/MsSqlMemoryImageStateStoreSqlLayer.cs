@@ -101,23 +101,23 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    public Task<string> TheDatabaseAsync() => _processLocks.TheirDatabaseAsync();
 
    ///<remarks>The shared table lock, held until the transaction ends, waits for outstanding writes and keeps the rows from changing.</remarks>
-   public void ReadAll(IReadOnlyList<string> classNames, Action<TaggregateRow> eachRow)
+   public void ReadAll(IReadOnlyList<string> typeIds, Action<TaggregateRow> eachRow)
    {
       _schemaManager.EnsureSchemaInitialized();
       _loadsConnectionPool.UseReader(command => command.SetCommandText($"""
-                                                                     SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)
-                                                                     WHERE {Schema.ClassName} IN ({ClassNameParameters(command, classNames)});
+                                                                     SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)
+                                                                     WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)});
                                                                      """),
                                      reader => HandEachRow(reader, eachRow));
    }
 
    ///<remarks>The shared table lock, held until the transaction ends, waits for outstanding writes and keeps the rows from changing.</remarks>
-   public IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> classNames)
+   public IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> typeIds)
    {
       _schemaManager.EnsureSchemaInitialized();
       return _loadsConnectionPool.ReadRows(command => command.SetCommandText($"""
-                                                                            SELECT {Schema.Id}, {Schema.ClassName}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)
-                                                                            WHERE {Schema.ClassName} IN ({ClassNameParameters(command, classNames)});
+                                                                            SELECT {Schema.Id}, {Schema.TypeId}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)
+                                                                            WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)});
                                                                             """),
                                            reader => new ListedRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), new SnapshotHash(reader.GetFieldValue<byte[]>(2))));
    }
@@ -127,7 +127,7 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _loadsConnectionPool.UseConnection(connection =>
       {
          foreach(var someIds in ids.Chunk(IdsPerCommand))
-            connection.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.Id} IN ({IdParameters(command, someIds)});"),
+            connection.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.Id} IN ({IdParameters(command, someIds)});"),
                                  reader => HandEachRow(reader, eachRow));
       });
 
@@ -140,19 +140,19 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       return string.Join(", ", ids.Select((_, index) => $"@{Schema.Id}{index}"));
    }
 
-   ///<summary>Hands <paramref name="eachRow"/> each row of <paramref name="reader"/>'s result as it is read: its id, class name, snapshot and hash.</summary>
+   ///<summary>Hands <paramref name="eachRow"/> each row of <paramref name="reader"/>'s result as it is read: its id, its class's TypeId, its snapshot and its hash.</summary>
    static void HandEachRow(SqlDataReader reader, Action<TaggregateRow> eachRow)
    {
       while(reader.Read()) eachRow(new TaggregateRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetString(2), new SnapshotHash(reader.GetFieldValue<byte[]>(3))));
    }
 
-   ///<summary>A parameter of <paramref name="command"/> for each of <paramref name="classNames"/>, as a list for an IN clause; NULL, which<br/>
+   ///<summary>A parameter of <paramref name="command"/> for each of <paramref name="typeIds"/>, as a list for an IN clause; NULL, which<br/>
    /// matches nothing, for none.</summary>
-   static string ClassNameParameters(SqlCommand command, IReadOnlyList<string> classNames)
+   static string TypeIdParameters(SqlCommand command, IReadOnlyList<string> typeIds)
    {
-      if(classNames.Count == 0) return "NULL";
-      for(var index = 0; index < classNames.Count; index++) command.AddNVarcharParameter($"{Schema.ClassName}{index}", Schema.ClassNameLength, classNames[index]);
-      return string.Join(", ", classNames.Select((_, index) => $"@{Schema.ClassName}{index}"));
+      if(typeIds.Count == 0) return "NULL";
+      for(var index = 0; index < typeIds.Count; index++) command.AddNVarcharParameter($"{Schema.TypeId}{index}", Schema.TypeIdLength, typeIds[index]);
+      return string.Join(", ", typeIds.Select((_, index) => $"@{Schema.TypeId}{index}"));
    }
 
    ///<summary>Updates each row, and inserts one that isn't there: safe without a range lock, since the memory image writing the rows holds<br/>
@@ -188,14 +188,14 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 
    static SqlCommand TheUpsertOf(SqlCommand command, TaggregateRowToSave row) =>
       command.SetCommandText($"""
-                              UPDATE {Schema.TaggregateTable} SET {Schema.ClassName} = @{Schema.ClassName}, {Schema.Snapshot} = @{Schema.Snapshot}
+                              UPDATE {Schema.TaggregateTable} SET {Schema.TypeId} = @{Schema.TypeId}, {Schema.Snapshot} = @{Schema.Snapshot}
                               WHERE {Schema.Id} = @{Schema.Id};
                               IF @@ROWCOUNT = 0
-                                 INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.ClassName}, {Schema.Snapshot})
-                                 VALUES (@{Schema.Id}, @{Schema.ClassName}, @{Schema.Snapshot});
+                                 INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.TypeId}, {Schema.Snapshot})
+                                 VALUES (@{Schema.Id}, @{Schema.TypeId}, @{Schema.Snapshot});
                               """)
              .AddParameter(Schema.Id, row.Id.Value)
-             .AddNVarcharParameter(Schema.ClassName, Schema.ClassNameLength, row.ClassName)
+             .AddNVarcharParameter(Schema.TypeId, Schema.TypeIdLength, row.TypeId)
              .AddNVarcharMaxParameter(Schema.Snapshot, row.Snapshot);
 
    static SqlCommand TheDeleteOf(SqlCommand command, EntityId id) =>

@@ -5,7 +5,7 @@ using Compze.Teventive.MemoryImageStateStore.MemoryPack._private;
 namespace Compze.Teventive.MemoryImageStateStore.MemoryPack;
 
 ///<summary>Has a memory image state store kept in tables start from a MemoryPack cache:<br/>
-/// <c>rows.StartingFromAMemoryPackCache(new DirectoryInfo(cacheFolder)).ClassNamed&lt;VocabNote&gt;("vocab")</c>.</summary>
+/// <c>rows =&gt; rows.StartingFromAMemoryPackCache(new DirectoryInfo(cacheFolder))</c>.</summary>
 public static class TaggregateRowsBuilderMemoryPackCE
 {
    extension(TaggregateRowsBuilder @this)
@@ -16,7 +16,7 @@ public static class TaggregateRowsBuilderMemoryPackCE
       /// is composed. Mark each <see cref="EntityId"/> member <c>[MemoryPackAllowSerialize]</c> so MemoryPack's source generator accepts it.<br/>
       /// The cache writes it as its <see cref="Guid"/>. An <see cref="ImmutableValueEqualityList{T}"/> member needs no attribute, even for<br/>
       /// <see cref="EntityId"/> items. Each item uses MemoryPack's formatter for its type.<br/>
-      /// <paramref name="folder"/> is the store's own. The cache keeps a file for each class there, using the same identifier as in the rows,<br/>
+      /// <paramref name="folder"/> is the store's own. The cache keeps a file for each class there, named by the class's TypeId, as the rows hold it,<br/>
       /// and writes it whole after a start that read any row or found one gone. A change to a snapshot type's fields makes the store read<br/>
       /// every row of the class once, and write the cache anew.<br/>
       /// The database computes each row's hash whenever the row is written, whatever writes it, so a restored backup or a row changed by hand<br/>

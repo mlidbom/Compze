@@ -101,8 +101,9 @@ a prohibition. The fproj takes, in this order:
    Of the Compze.* components to be built outside Compze's fproj, Magnus: "for most that will not be possible without a
    Compze.Internals.Serialization project". It needed steps of its own first: each component's serializer of its own, the
    serializer declarations gone, a public `ICompzeSerializer`, and specifications on that alone. Compze released it a last
-   time at 0.77.0-alpha, and takes it at that version, `CompzeInternalsSerializationVersion`, until Compze.Infrastructure
-   releases it in a version line of its own, Serialization, above 0.77.0-alpha.
+   time at 0.77.0-alpha. Compze.Infrastructure releases it from 0.78.0-alpha, in a version line of its own, Serialization,
+   which Compze takes at `CompzeInternalsSerializationVersion`. It requires Compze.SerializedData, what an application
+   declares about its serialized data, a line of its own too, which Compze takes at `CompzeSerializedDataVersion`.
 4. **Compze.UnitOfWork,** after the rename, with Compze.Internals.UnitOfWork, its hooks for Compze's frameworks, and
    Compze.Internals.TransactionsBX, Compze's helpers for `System.Transactions`, which the SQL plumbing builds on too: topic
    [Compze.UnitOfWork and the transaction helpers move into Compze.Infrastructure](cloyt:topic?id=89a776fd48414a738888d87c15aa89e8).

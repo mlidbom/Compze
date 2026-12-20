@@ -20,13 +20,11 @@ partial class PgSqlMemoryImageStateStoreSqlLayer
        CREATE TABLE IF NOT EXISTS {Schema.TaggregateTable}
        (
            {Schema.Id}        UUID         NOT NULL PRIMARY KEY,
-           {Schema.ClassName} VARCHAR({Schema.ClassNameLength}) NOT NULL,
+           {Schema.TypeId} VARCHAR({Schema.TypeIdLength}) NOT NULL,
            {Schema.Snapshot}  TEXT         NOT NULL,
            {SnapshotHashColumn}
        )
        """,
-      //A table created before the hash existed gets it here, and PostgreSQL computes it for every row it holds.
-      $"ALTER TABLE {Schema.TaggregateTable} ADD COLUMN IF NOT EXISTS {SnapshotHashColumn}",
       $"CREATE SEQUENCE IF NOT EXISTS {Schema.Ownership} AS bigint CACHE 1",
       $"""
        CREATE OR REPLACE FUNCTION WriteMemoryImageRow(expectedGeneration bigint, rowId uuid, rowClass text, rowSnapshot text)
@@ -40,9 +38,9 @@ partial class PgSqlMemoryImageStateStoreSqlLayer
           END IF;
 
           IF rowClass IS NOT NULL THEN
-             INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.ClassName}, {Schema.Snapshot})
+             INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.TypeId}, {Schema.Snapshot})
              VALUES (rowId, rowClass, rowSnapshot)
-             ON CONFLICT ({Schema.Id}) DO UPDATE SET {Schema.ClassName} = EXCLUDED.{Schema.ClassName},
+             ON CONFLICT ({Schema.Id}) DO UPDATE SET {Schema.TypeId} = EXCLUDED.{Schema.TypeId},
                                                       {Schema.Snapshot} = EXCLUDED.{Schema.Snapshot};
           ELSIF rowId IS NOT NULL THEN
              DELETE FROM {Schema.TaggregateTable} WHERE {Schema.Id} = rowId;

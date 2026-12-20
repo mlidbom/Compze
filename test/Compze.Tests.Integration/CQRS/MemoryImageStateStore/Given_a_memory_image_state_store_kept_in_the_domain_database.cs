@@ -83,9 +83,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
            .Taggregate(dependencies => new StoredSentence(dependencies))
            .Taggregate(StoredDeck.Empty)
            .Index<StoredVocab, string>(it => [it.Question])
-           .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")
-                                                  .ClassNamed<StoredSentence>("sentence")
-                                                  .ClassNamed<StoredDeck>("deck"));
+           .StoredInTheDomainDatabase();
 
    protected static void InUnitOfWorkOf(IDependencyInjectionContainer memoryImage, Action<ITaggregateStoreUpdater> work) =>
       memoryImage.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));

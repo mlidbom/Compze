@@ -106,6 +106,7 @@ class UserSnapshot(EntityId id, string email)
 class UserTypeMappings : IAssemblyTypeMapper
 {
    public void Map(IAssemblyTypeMappingRegistrar map) => map
+      .Map<User>("12c90a36-c746-4abc-9073-05cbef8a9cf1")
       .Map<IUserTevent>("ef02a7c7-939b-446d-8815-53ce207ef1a4")
       .Map<IUserTevent.IPropertyUpdated>("afe08b01-7cb9-4bf0-98bf-741b0bc538ad")
       .Map<IUserTevent.IPropertyUpdated.IEmail>("e7715993-23e8-4b28-95df-45e13732eb52")
@@ -174,7 +175,7 @@ static class TaggregateStoresExample
                       .PgSqlMemoryImageStateStoreSqlLayer()
                       .MemoryImageStateStore(store => store
                          .Taggregate(User.Empty)
-                         .StoredInTheDomainDatabase(rows => rows.ClassNamed<User>("user")))
+                         .StoredInTheDomainDatabase())
                       .LocalTessagingEngine(UserHandlers.Declare);
       #endregion
       var container = containerBuilder.Build();
@@ -191,18 +192,19 @@ static class TaggregateStoresExample
                       .PgSqlMemoryImageStateStoreSqlLayer();
       await using var container = containerBuilder.Build();
 
-      var renamedRows = await container.RootResolver.Resolve<ITaggregateTables>()
-                                       .RunHoldingTheTablesAsync("renaming the class name \"member\" to \"user\"", WaitTimeout.Seconds(75), async (session, cancellation) =>
+      var deletedRows = await container.RootResolver.Resolve<ITaggregateTables>()
+                                       .RunHoldingTheTablesAsync("deleting the rows of the retired class Member", WaitTimeout.Seconds(75), async (session, cancellation) =>
                                         {
                                            await using var transaction = await session.BeginTransactionAsync(cancellation);
                                            await using var command = session.CreateCommand();
                                            command.Transaction = transaction;
-                                           command.CommandText = "UPDATE MemoryImageStateStoreTaggregate SET ClassName = 'user' WHERE ClassName = 'member'";
-                                           var renamed = await command.ExecuteNonQueryAsync(cancellation);
+                                           //The TypeId Member was mapped to, as the type map writes it.
+                                           command.CommandText = "DELETE FROM MemoryImageStateStoreTaggregate WHERE TypeId = '5f0e7c21-9a3b-4d6e-8c41-2b7a9e0d3f18, 0'";
+                                           var deleted = await command.ExecuteNonQueryAsync(cancellation);
                                            await transaction.CommitAsync(cancellation);
-                                           return renamed;
+                                           return deleted;
                                         });
-      Console.WriteLine($"Renamed {renamedRows} rows.");
+      Console.WriteLine($"Deleted {deletedRows} rows.");
       #endregion
    }
 

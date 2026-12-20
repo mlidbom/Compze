@@ -2,23 +2,25 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using Compze.Internals.Serialization;
+using Compze.SerializedData;
 
 namespace Compze.Serialization.Testing._private;
 
-///<summary>A serialization sample: the JSON a store kept of a value, with the <see cref="StoredValueKind"/> of the value and what the<br/>
-/// store knows it as: a snapshot by the name its taggregate's class is stored under, and any other value by its type id.</summary>
-///<remarks>Kept in a file of its own, which holds the JSON as the store wrote it, and, for whoever reads the file, the .NET name its type<br/>
-/// had when it was written.</remarks>
+///<summary>A serialization sample: the JSON a store wrote of a value, with the <see cref="StoredValueKind"/> of the value, what the store<br/>
+/// knows it as: a snapshot by the name its taggregate's class is stored under, and any other value by its type id, and the serialized data<br/>
+/// versions it was stored at.</summary>
+///<remarks>Stored in a file of its own, which holds the JSON as the store wrote it, the versions unless every assembly was at version 0,<br/>
+/// and, for whoever reads the file, the .NET name its type had when it was written.</remarks>
 sealed class Sample
 {
    static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-   Sample(StoredValueKind kind, string storedAs, string writtenAs, string json, FileInfo? file)
+   Sample(StoredValueKind kind, string storedAs, string writtenAs, SerializedDataVersions serializedDataVersions, string json, FileInfo? file)
    {
       Kind = kind;
       StoredAs = storedAs;
       WrittenAs = writtenAs;
+      SerializedDataVersions = serializedDataVersions;
       Json = json;
       File = file;
    }
@@ -31,35 +33,46 @@ sealed class Sample
    ///<summary>The .NET name of the value's type when it was written: for whoever reads the file.</summary>
    internal string WrittenAs { get; }
 
+   ///<summary>The serialized data versions the build that wrote it declared: those it was stored at. A file that records none was stored at<br/>
+   /// version 0 of every assembly, as every sample was before assemblies declared versions.</summary>
+   internal SerializedDataVersions SerializedDataVersions { get; }
+
    ///<summary>The JSON the store wrote.</summary>
    internal string Json { get; }
 
-   ///<summary>The file this sample is kept in, or null for one not yet kept.</summary>
+   ///<summary>The file this sample is stored in, or null for one not yet stored.</summary>
    internal FileInfo? File { get; }
 
    ///<summary>What this sample guards: the shape of values of what it is stored as, of its kind. Two samples that guard the same are one too many.</summary>
    internal string WhatItGuards => field ??= $"{Kind}\n{StoredAs}\n{StoredShape.Of(Json)}";
 
-   ///<summary>A sample of a value a store wrote as <paramref name="json"/>, not yet kept in a file.</summary>
-   internal static Sample Of(StoredValueKind kind, string storedAs, string writtenAs, string json) => new(kind, storedAs, writtenAs, json, file: null);
+   ///<summary>A sample of a value a store wrote as <paramref name="json"/> at <paramref name="serializedDataVersions"/>, not yet stored in a file.</summary>
+   internal static Sample Of(StoredValueKind kind, string storedAs, string writtenAs, SerializedDataVersions serializedDataVersions, string json) =>
+      new(kind, storedAs, writtenAs, serializedDataVersions, json, file: null);
 
-   ///<summary>The sample kept in <paramref name="file"/>.</summary>
-   internal static Sample KeptIn(FileInfo file)
+   ///<summary>The sample stored in <paramref name="file"/>.</summary>
+   internal static Sample StoredIn(FileInfo file)
    {
       using var content = JsonDocument.Parse(System.IO.File.ReadAllText(file.FullName));
       var root = content.RootElement;
       return new Sample(Enum.Parse<StoredValueKind>(root.GetProperty(nameof(Kind)).GetString()!),
                         root.GetProperty(nameof(StoredAs)).GetString()!,
                         root.GetProperty(nameof(WrittenAs)).GetString()!,
+                        SerializedDataVersionsIn(root),
                         root.GetProperty("Stored").GetRawText(),
                         file);
+
+      static SerializedDataVersions SerializedDataVersionsIn(JsonElement root) =>
+         root.TryGetProperty(nameof(SerializedDataVersions), out var versions)
+            ? SerializedDataVersions.From(versions.EnumerateObject().Select(it => KeyValuePair.Create(it.Name, it.Value.GetInt32())))
+            : SerializedDataVersions.Zero;
    }
 
-   ///<summary>Keeps this sample in a new file of its own in <paramref name="folder"/>, under a folder for its kind, named <paramref name="name"/><br/>
+   ///<summary>Stores this sample in a new file of its own in <paramref name="folder"/>, under a folder for its kind, named <paramref name="name"/><br/>
    /// and a hash of what it is stored as and its shape, so that samples added on two branches don't take one file.</summary>
    ///<remarks>A sample whose file was changed by hand, such as to hold what an earlier build wrote, keeps its file's name, which then may be<br/>
    /// the name of a sample of another shape: that one takes the name with the next free number.</remarks>
-   internal FileInfo KeepIn(DirectoryInfo folder, string name)
+   internal FileInfo StoreIn(DirectoryInfo folder, string name)
    {
       var file = AFreeFile(Directory.CreateDirectory(Path.Combine(folder.FullName, $"{Kind}s")), $"{name}.{HashOfWhatItIsStoredAsAndItsShape()}");
       System.IO.File.WriteAllText(file.FullName, Content(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
@@ -78,11 +91,17 @@ sealed class Sample
         {
           "{{nameof(Kind)}}": {{Quoted(Kind.ToString())}},
           "{{nameof(StoredAs)}}": {{Quoted(StoredAs)}},
-          "{{nameof(WrittenAs)}}": {{Quoted(WrittenAs)}},
+          "{{nameof(WrittenAs)}}": {{Quoted(WrittenAs)}},{{SerializedDataVersionsLine()}}
           "Stored": {{Json.ReplaceLineEndings("\n").Replace("\n", "\n  ", StringComparison.Ordinal)}}
         }
 
         """.ReplaceLineEndings("\n");
+
+   ///<summary>The line of the file that records <see cref="SerializedDataVersions"/>, or nothing at version 0 of every assembly.</summary>
+   string SerializedDataVersionsLine() =>
+      SerializedDataVersions.ByAssemblyName.Count == 0
+         ? ""
+         : $"\n  \"{nameof(SerializedDataVersions)}\": {{ {string.Join(", ", SerializedDataVersions.ByAssemblyName.Select(it => $"{Quoted(it.Key)}: {it.Value}"))} }},";
 
    static string Quoted(string text) => JsonSerializer.Serialize(text, Readable);
 

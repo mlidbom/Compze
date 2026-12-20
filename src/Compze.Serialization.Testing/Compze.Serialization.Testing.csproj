@@ -9,6 +9,9 @@
    <ItemGroup>
       <PackageReference Include="Compze.Internals.Serialization" Version="$(CompzeInternalsSerializationVersion)" />
    </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.SerializedData" Version="$(CompzeSerializedDataVersion)" />
+   </ItemGroup>
    <!-- Compze.DocumentDb — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' == 'true'">
       <PackageReference Include="Compze.DocumentDb" Version="*-*" />

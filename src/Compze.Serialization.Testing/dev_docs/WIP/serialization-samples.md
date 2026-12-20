@@ -68,8 +68,9 @@ recommendation of entry 14, with its three changes), and `Tevent<TTaggregate>` (
 - **What the check counts as a loss:** a member the sample holds with a value that doesn't come back equal when read and
   written again; numbers by value, `$type`s by the type they resolve to. Member order, formatting, members held as null,
   members only today's build writes and members the type names as removed are no loss.
-- **Snapshots are known by the name their class is stored under,** as `FolderOf` and `ClassNamed` name it, and read as
-  the snapshot type listed under that name: a snapshot type needs no type id. The other kinds are known by their type id.
+- **Snapshots are known by their class's TypeId, or by a name of the class's own,** such as the folder `FolderOf`
+  gives it, and read as the snapshot type listed under it: a snapshot type needs no type id. The other kinds are known
+  by their type id. A snapshot known by its class's TypeId is kept in a file named by the class's sname.
 - **A tevent is wrapped as its taggregate class publishes it,** `Tevent<TTaggregate>`. The class declares its wrapper
   with the protected virtual instance property `Taggregate.WrapperTeventImplementation`, so Teventive reads it from an
   instance made without running a constructor (`TeventsAsTheirTaggregateClassPublishesThem`, marked `hack:`). That gives
@@ -115,6 +116,36 @@ array behind a collection interface. Its samples are checked in beside it.
 - **A change to one of these forms on purpose** deletes the samples it no longer reads, with a changelog entry that tells
   consumers that what their stores hold no longer reads.
 - **Left out:** Compze's internal stored tessages, such as `ScheduledTeventPublication`, which the public API can't build.
+
+## Serialized data versions: step 5 of the data migrations (2026-12-20)
+
+The design of topic [Automated data-upgrade migrations](cloyt:topic?id=52f340630065403485558b65c688653a) ignores the
+declarations of Compze.SerializedData at run time: only a migration applies them. A build past a rename could then no
+longer read a sample stored before it. Step 5,
+[Data migrations step 5: serialization samples say which versions they were stored at](cloyt:topic?id=9c2581f71c754d9c838bfb447b953042),
+in the pow [data-migrations-samples-and-page](pow:5f099d8e1aa1d25cf10c5892a3b3e705):
+
+- **A sample's file records the versions it was stored at,** `SerializedDataVersions`: those the storing build declares, of
+  the assemblies `ITypeMapCE.AssembliesOfItsTypes` gives, which is what a domain database records too. Left out at
+  version 0 of every assembly, so that every sample stored before, and those of a consumer that declares no version, are
+  unchanged.
+- **A sample is read as a migration reads a stored value:** with each store's serializer at the sample's versions, its
+  `At(versions, typeMap)`, and written with the store's own serializer. It is compared through `IStoredJson.At` at the
+  sample's versions, so that a renamed member under its new name is no loss. The stores' migrators, step 4, use the same
+  `At` forms. No sample reads a tessage skipping unknown members, so `SkippingUnknownMembersAt` is used only in
+  `TessagingSerializer.At`, for the inbox's migrator.
+- **The coverage of members** lists a sample's members through `IStoredJson.At` at its versions too, so a member renamed
+  since a sample was stored holds a value in it under its current name.
+- **A sample below an assembly's `MinimumSupportedVersion`, or above the build's version, fails the check** in a section of
+  its own, without being read. Below the minimum, the message says to delete it with the declarations only it needed.
+- **What a failing sample's message recommends** stays `[JsonPropertyName]` and `[RemovedMembers]`, as does the README,
+  until step 6 is released with the stores' migrators: `[RenamedFrom]` alone would leave a consumer with containers that
+  refuse their old rows and nothing to run (serialized-data-migration-tooling, 2026-12-20).
+- **The specifications' domain** declares version 2, with `MinimumSupportedVersion = 1`: renames on a tessage and on a
+  tevent interface's property, and a member removed from a document. The cat's snapshot keeps `[JsonPropertyName]` and
+  `[RemovedMembers]`: `When_the_stored_classes_are_named_by_their_assembly` lists it with no type map of the domain's
+  assembly, which a type with declarations would be refused in, and those attributes must go on working until they are
+  removed.
 
 ## Weighed and not chosen
 

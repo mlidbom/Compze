@@ -124,7 +124,6 @@ public class LoadingFromTablesBenchmarks
                                                   .StoredInTheDomainDatabase(rows =>
                                                    {
                                                       if(startingFromACache) rows.StartingFromAMemoryPackCache(TheCacheFolder);
-                                                      rows.ClassNamed<CachedNote>("note");
                                                    }))
              .LocalTessagingEngine(_ => {});
       return builder.Build();

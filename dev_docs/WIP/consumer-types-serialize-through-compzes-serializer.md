@@ -178,7 +178,7 @@ reading. Loading took 377 ms with Compze's serializer, against 395 ms with Syste
 - **Options for Compze's format,** such as camelCase: a format for every consumer, not one per store.
 - **Rows naming their class by its `TypeId`.** `rows.ClassNamed<User>("user")` is a rename-safe name for a class, which is
   the type map's job too. I first recommended replacing it, but a row's class name is how part 3 finds what the earlier
-  reader reads, so it stays. Worth another look once JAStudio and Cloyt have moved.
+  reader reads, so it stayed. Done on 2026-12-20: the rows hold their class's `TypeId`, and `ClassNamed` is gone.
 
 ## Increments
 

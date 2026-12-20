@@ -3,6 +3,7 @@ using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
+using Compze.TypeIdentifiers;
 using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
@@ -17,13 +18,13 @@ sealed class TaggregateJsonFiles : ITaggregateJsonFiles
 
    readonly IReadOnlyDictionary<Type, FilesOfAClass> _classes;
 
-   ///<summary>The store in <paramref name="folder"/>, whose files are laid out as <paramref name="declarations"/> declare<br/>
-   /// and hold the JSON <paramref name="snapshots"/> writes.</summary>
-   internal TaggregateJsonFiles(DirectoryInfo folder, IEnumerable<FilesOfAClass.Declaration> declarations, SnapshotJson snapshots)
+   ///<summary>The store in <paramref name="folder"/>, whose files are laid out as <paramref name="declarations"/> declare, with the folders<br/>
+   /// declared by no name named by the GUIDs <paramref name="typeMap"/> maps their classes to, and hold the JSON <paramref name="snapshots"/> writes.</summary>
+   internal TaggregateJsonFiles(DirectoryInfo folder, IEnumerable<FilesOfAClass.Declaration> declarations, ITypeMap typeMap, SnapshotJson snapshots)
    {
       Folder = Path.GetFullPath(folder.FullName);
       OwnFolder = Path.Combine(Folder, OwnFolderName);
-      _classes = declarations.Select(it => it.In(Folder)).ToDictionary(it => it.TaggregateClass);
+      _classes = declarations.Select(it => it.In(Folder, typeMap)).ToDictionary(it => it.TaggregateClass);
       Snapshots = snapshots;
    }
 

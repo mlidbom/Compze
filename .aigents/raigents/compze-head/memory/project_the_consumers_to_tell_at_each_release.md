@@ -5,11 +5,16 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 48f4f44e-0b8e-467c-b869-d482d7ff83e4
-  modified: 2026-12-19T12:20:22.543Z
+  modified: 2026-12-20T07:27:53.803Z
 ---
 
 Since 2026-12-19 utilities-head, threading-head, di-head and dbpool-head tell the consumers of their own releases, Loynks
 before a Threading tag included: I passed this list on to them.
+
+**Each notice also names the consumer's own pins of Compze's packages that move to the new version,** by id, from its
+`Directory.Packages.props`: Compze.Internals.SystemBX among them, which is Compze's own and so moves with every release.
+Deskmancer read "raise every Compze line together" beside "versions from other repositories unchanged" as keeping
+Compze.Internals.SystemBX at 0.78.0-alpha, and its restore refused (NU1109, 0.80.0-alpha, 2026-12-20).
 
 **Each notice names every version Compze's packages require from another repository:** DbPool, Threading with
 Interprocess and Testing, DI (from the first release after the DI swap), each Utilities family, as

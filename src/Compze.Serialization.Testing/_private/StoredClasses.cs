@@ -6,12 +6,12 @@ using Compze.Teventive.Taggregates.Tevents;
 
 namespace Compze.Serialization.Testing._private;
 
-///<summary>The classes of the assemblies a consumer declares whose instances Compze's stores keep: the taggregates that are<br/>
+///<summary>The classes of the assemblies a consumer declares whose instances Compze stores: the taggregates that are<br/>
 /// <see cref="ISnapshotable{TSelf,TSnapshot}"/>, the <see cref="IExactlyOnceTessage"/>s and the <see cref="ITaggregateTeventWithIdentity"/>s,<br/>
 /// which a tevent store, and Tessaging's delivery guarantees, require of a tevent.</summary>
-static class ClassesTheStoresKeep
+static class StoredClasses
 {
-   ///<summary>The classes of <paramref name="assemblies"/> whose instances Compze's stores keep.</summary>
+   ///<summary>The classes of <paramref name="assemblies"/> whose instances Compze stores.</summary>
    internal static IEnumerable<Type> In(IEnumerable<Assembly> assemblies) =>
       assemblies.SelectMany(it => it.GetTypes())
                 .Where(it => it is { IsClass: true, IsAbstract: false, IsGenericTypeDefinition: false } && !it.IsDefined(typeof(CompilerGeneratedAttribute)))

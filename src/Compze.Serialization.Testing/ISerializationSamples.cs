@@ -8,29 +8,30 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Serialization.Testing;
 
-///<summary>The serialization samples of a specification: what Compze's stores wrote of values of your types, each sample kept in a file<br/>
-/// of its own, checked in with your code, and read back by every later build. A change that would keep a new build from reading what an<br/>
-/// earlier build stored, such as a stored member renamed without keeping its stored name, then fails the specification, not the first<br/>
+///<summary>The serialization samples of a specification: what Compze's stores wrote of values of your types, each sample stored in a file<br/>
+/// of its own, checked in with your code, and read back by every later build. A change that would stop a new build from reading what an<br/>
+/// earlier build stored, such as a stored member renamed without its stored name declared, then fails the specification, not the first<br/>
 /// read in production.</summary>
-///<remarks>A specification lists a value of each shape your stores keep, and asserts that every sample reads back:<br/>
+///<remarks>A specification lists a value of each shape your stores store, and asserts that every sample reads back:<br/>
 /// <code>
 /// [Fact] public void What_earlier_builds_stored_reads_back() =&gt;
 ///    ISerializationSamples.In("SerializationSamples", [typeof(VocabNote).Assembly], types =&gt; types.MapTypesFromAssemblyContaining&lt;VocabNote&gt;())
-///                         .Snapshot&lt;VocabNote, VocabSnapshot&gt;("vocab", AVocabWithEveryMemberSet())
+///                         .Snapshot&lt;VocabNote, VocabSnapshot&gt;(AVocabWithEveryMemberSet())
 ///                         .Tevent&lt;User&gt;(new UserRegistered(userId, "someone@example.com"))
 ///                         .Tessage(new RenameVocab(vocabId, "to eat"))
 ///                         .AssertEachReadsBack();
 /// </code></remarks>
 public interface ISerializationSamples
 {
-   ///<summary>The samples kept in <paramref name="folder"/>, beside the specification's source file, of the classes your stores keep in<br/>
+   ///<summary>The samples stored in <paramref name="folder"/>, beside the specification's source file, of the classes your stores store in<br/>
    /// <paramref name="assembliesOfTheStoredClasses"/>.</summary>
    ///<param name="folder">The folder of the samples, relative to the folder of the specification's source file.</param>
-   ///<param name="assembliesOfTheStoredClasses">The assemblies whose classes your stores keep: <see cref="AssertEachReadsBack"/> requires a<br/>
+   ///<param name="assembliesOfTheStoredClasses">The assemblies whose classes your stores store: <see cref="AssertEachReadsBack"/> requires a<br/>
    /// value listed of each.</param>
    ///<param name="declareTypes">Declares, as your endpoint declares them, the assemblies of the types the samples hold with a type id: a<br/>
-   /// tevent, a tessage, a document, and a value behind an interface. Compze's own are declared for you. A consumer whose stored values hold<br/>
-   /// no type of its own with a type id, such as one that stores only snapshots, leaves it out.</param>
+   /// tevent, a tessage, a document, a value behind an interface, and a taggregate class whose snapshots are known by its type id. Compze's<br/>
+   /// own are declared for you. A consumer whose samples hold no type of its own with a type id, such as one whose snapshots are all<br/>
+   /// listed by a name, leaves it out.</param>
    ///<param name="specificationFile">Leave it out: the compiler gives the path of the calling source file.</param>
    static ISerializationSamples In(string folder,
                                    IEnumerable<Assembly> assembliesOfTheStoredClasses,
@@ -38,35 +39,52 @@ public interface ISerializationSamples
                                    [CallerFilePath] string specificationFile = "") =>
       new _private.SerializationSamples(_private.TheSamplesFolder.Of(folder, specificationFile), [..assembliesOfTheStoredClasses], declareTypes ?? (types => types));
 
-   ///<summary>Lists <paramref name="snapshot"/>, a snapshot of a <typeparamref name="TTaggregate"/>, as a memory image state store keeps it<br/>
-   /// in the folder or the table of the class it calls <paramref name="storedAs"/>: the name that <c>TaggregateFilesBuilder.FolderOf</c><br/>
-   /// or <c>TaggregateRowsBuilder.ClassNamed</c> gives the class.</summary>
-   ///<remarks>The samples of a class are known by that name, as the store knows its files or rows by it: they are read as the snapshot type<br/>
-   /// the class has when they are read, whatever its type had when they were written.</remarks>
+   ///<summary>Lists <paramref name="snapshot"/>, a snapshot of a <typeparamref name="TTaggregate"/>, as a memory image state store stores it,<br/>
+   /// among the samples of the class, which are known by the class's <see cref="TypeId"/>: renaming or moving the class changes nothing.<br/>
+   /// Its sample files are named by the class's name, which is only for reading them.</summary>
+   ///<remarks>The class needs a mapping in the type map, in an assembly declared to it through <c>declareTypes</c> of<br/>
+   /// <see cref="In"/>: listing the snapshot of a class it has no <see cref="TypeId"/> for throws, naming the class. The samples of a class are<br/>
+   /// read as the snapshot type the class has when they are read, whatever its type had when they were written.</remarks>
+   ISerializationSamples Snapshot<TTaggregate, TSnapshot>(TSnapshot snapshot)
+      where TTaggregate : ISnapshotable<TTaggregate, TSnapshot>
+      where TSnapshot : notnull;
+
+   ///<summary>Lists <paramref name="snapshot"/>, a snapshot of a <typeparamref name="TTaggregate"/>, as a memory image state store stores it,<br/>
+   /// among the samples of the class it calls <paramref name="storedAs"/>: a name of the class's own that outlives renaming it, such as the<br/>
+   /// folder <c>TaggregateFilesBuilder.FolderOf</c> gives the class. Without a name, the samples are known by the class's<br/>
+   /// <see cref="TypeId"/>: see <see cref="Snapshot{TTaggregate,TSnapshot}(TSnapshot)"/>.</summary>
+   ///<remarks>The samples of a class are known by that name: they are read as the snapshot type the class has when they are read, whatever<br/>
+   /// its type had when they were written.</remarks>
    ISerializationSamples Snapshot<TTaggregate, TSnapshot>(string storedAs, TSnapshot snapshot)
       where TTaggregate : ISnapshotable<TTaggregate, TSnapshot>
       where TSnapshot : notnull;
 
-   ///<summary>Lists <paramref name="tevent"/>, a tevent a <typeparamref name="TTaggregate"/> publishes, as the tevent store keeps it: wrapped<br/>
+   ///<summary>Lists <paramref name="tevent"/>, a tevent a <typeparamref name="TTaggregate"/> publishes, as the tevent store stores it: wrapped<br/>
    /// as that taggregate class wraps the tevents it publishes.</summary>
    ISerializationSamples Tevent<TTaggregate>(ITaggregateTeventWithIdentity tevent) where TTaggregate : ITaggregate;
 
-   ///<summary>Lists <paramref name="tessage"/> as an endpoint's inbox and outbox keep it.</summary>
+   ///<summary>Lists <paramref name="tessage"/> as an endpoint's inbox and outbox store it.</summary>
    ISerializationSamples Tessage(IExactlyOnceTessage tessage);
 
-   ///<summary>Lists <paramref name="document"/> as the document db keeps it.</summary>
+   ///<summary>Lists <paramref name="document"/> as the document db stores it.</summary>
    ISerializationSamples Document(object document);
 
    ///<summary>Asserts that every sample in the folder reads back with nothing lost, that a value is listed of every class your stores<br/>
-   /// keep, and that every member today's build writes of a value listed holds a value in some sample. First keeps a new sample of each value listed whose shape no sample of its type has: the same members holding values, nested<br/>
-   /// the same way, holding values of the same types. It then fails, listing the new samples, so that they are committed with the change<br/>
-   /// that made them.</summary>
+   /// store, and that every member today's build writes of a value listed holds a value in some sample. First stores a new sample of each<br/>
+   /// value listed whose shape no sample of its type has: the same members holding values, nested the same way, holding values of the same<br/>
+   /// types. It then fails, listing the new samples, so that they are committed with the change that made them.</summary>
    ///<remarks>A sample reads back when its type is still known, by its type id or, for a snapshot, by its class's name; when it reads as<br/>
-   /// the store would read it, refusing a member the type no longer has; and when what was read, written again, holds every member the<br/>
-   /// sample holds with a value, with an equal value. Member order, formatting, members the sample doesn't hold or holds as null, members<br/>
-   /// only today's build writes and members the type names as removed with<br/>
+   /// a migration of a domain database would read it, refusing a member the type no longer has; and when what was read, written again by<br/>
+   /// the store, holds every member the sample holds with a value, with an equal value. Member order, formatting, members the sample<br/>
+   /// doesn't hold or holds as null, members only today's build writes and members the type names as removed with<br/>
    /// <see cref="Compze.Internals.Serialization.RemovedMembersAttribute"/> make no difference.</remarks>
-   ///<remarks>The classes your stores keep are, in the assemblies of the stored classes, the taggregates that are<br/>
+   ///<remarks>A sample is read at the serialized data versions it was stored at: those that the build that stored it declared with<br/>
+   /// <see cref="Compze.SerializedData.SerializedDataVersionAttribute"/>, of the assemblies the type map has types of, which its file records.<br/>
+   /// A member renamed or removed in a later version, as Compze.SerializedData's declarations say, is read as it was stored then, and is no<br/>
+   /// loss. A sample whose file records no versions was stored at version 0 of every assembly. A sample stored at a version of an assembly<br/>
+   /// below its <see cref="Compze.SerializedData.SerializedDataVersionAttribute.MinimumSupportedVersion"/>, or above the version the build<br/>
+   /// declares, doesn't read back.</remarks>
+   ///<remarks>The classes your stores store are, in the assemblies of the stored classes, the taggregates that are<br/>
    /// <see cref="ISnapshotable{TSelf,TSnapshot}"/>, the <see cref="IExactlyOnceTessage"/>s and the <see cref="ITaggregateTeventWithIdentity"/>s.</remarks>
    ///<remarks>A member holds no value when it holds null, <see cref="Compze.Abstractions.Option{T}.None"/>, or a collection with no items: a<br/>
    /// sample guards only the members it holds values in. A member is its type's, which stores it under its name wherever the type sits: a<br/>

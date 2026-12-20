@@ -38,7 +38,10 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
   dependencies, Dictionary dictionary) => new User(dependencies, dictionary))`.
 - **`StoredInJsonFiles`** keeps a file for each taggregate, in a folder of its class's own, which
   `files => files.FolderOf<User>("users")` declares: a user's file is
-  `users/<the first two hex digits of its id>/<its id>.json`. It holds the snapshot as Compze's serializer writes it:
+  `users/<the first two hex digits of its id>/<its id>.json`. Declared with no name, `FolderOf<User>()`, the folder is
+  named by the GUID `User` is mapped to in the type map, such as `12c90a36-c746-4abc-9073-05cbef8a9cf1`, so that renaming
+  or moving the class changes no path. A name of the folder's own suits files that people read by their paths, as in
+  version control. The file holds the snapshot as Compze's serializer writes it:
 
   ```json
   {
@@ -53,10 +56,16 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
   and on which thread: otherwise the store loads at its first use, on that use's thread.
 
 ## Kept in tables
-In the domain database's tables, a row for each taggregate holds its class, by the name declared for it,
-and its snapshot:
+In the domain database's tables, a row for each taggregate holds its class, by the class's type identity, and its
+snapshot:
 
 [!code-csharp[](taggregate-stores.cs#stored-in-tables)]
+
+Each class the store keeps is mapped to a [type identity](~/Compze/Tessaging/_docs/endpoints.md#type-identities) of
+its own, as [the tevent store's tevents are](the-tevent-store.md): `.Map<User>("12c90a36-c746-4abc-9073-05cbef8a9cf1")`.
+So the class can be renamed or moved, and its rows are still read. The store declares the class's assembly to the type
+map itself, and a store that keeps a class with no mapping fails at its first use, naming the class. A store reads only the rows of the classes it keeps, and leaves the rows of a class it
+no longer keeps as they are.
 
 `PgSqlMemoryImageStateStoreSqlLayer()` is the store's SQL for PostgreSQL. Compze.Teventive.MemoryImageStateStore.MicrosoftSql
 and .MySql have the others. The rows are written in the unit of work's database transaction, so they commit
@@ -65,8 +74,8 @@ store keeps its taggregates in memory only.
 
 ### Holding the tables for a batch
 
-A change to the rows themselves, such as renaming the name a class is declared with, must run while no memory image
-holds them. `ITaggregateTables.RunHoldingTheTablesAsync` holds the tables with the lock a memory image's first load
+A change to the rows themselves, such as deleting the rows of a class the store no longer keeps, must run while no
+memory image holds them. `ITaggregateTables.RunHoldingTheTablesAsync` holds the tables with the lock a memory image's first load
 takes, and runs the batch on the database session that holds the lock. The container needs only the domain database and
 the store's SQL layer, which registers `ITaggregateTables`: no store, and none of the application's taggregates.
 
@@ -80,7 +89,7 @@ the store's SQL layer, which registers `ITaggregateTables`: no store, and none o
   no part in any ambient transaction: the batch begins its own. If the session dies, the lock goes with it, and so do
   the batch's later commands. The session is ended after the batch, also when the batch throws, and the exception
   comes out of the call.
-- **It returns what the batch returns,** such as the number of rows renamed above, once the session is ended. A batch
+- **It returns what the batch returns,** such as the number of rows deleted above, once the session is ended. A batch
   that returns nothing makes it return a plain `Task`.
 
 ## Loading on several threads
@@ -157,7 +166,7 @@ store writes it anew whenever a start finds it out of date.
 
 - **Kept in files:** `files => files.StartingFromAMemoryPackCache().FolderOf<User>("users")` keeps the cache in the
   store's own folder. A start reads only the files that are new, or whose length or last write time changed since.
-- **Kept in tables:** `rows => rows.StartingFromAMemoryPackCache(new DirectoryInfo(cacheFolder)).ClassNamed<User>("user")`
+- **Kept in tables:** `rows => rows.StartingFromAMemoryPackCache(new DirectoryInfo(cacheFolder))`
   keeps the cache in a folder of the store's own on the application's machine. A start reads each row's id and the hash
   of its snapshot, takes from the cache each snapshot it holds with that hash, and reads only the other rows. The
   database computes the hash whenever a row is written, so a row that changed by any means, such as a restored backup or

@@ -4,6 +4,24 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.PostgreSql will be
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.82.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.81.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.80.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.79.0-alpha
+
+- **Breaking: the column `ClassName` of `MemoryImageStateStoreTaggregate` is now `TypeId`,** and holds the `TypeId` of
+  each row's class. Convert the tables an earlier version wrote before this version starts on them: see
+  Compze.Teventive.MemoryImageStateStore's changelog.
+
 ## 0.78.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

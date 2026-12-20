@@ -1,9 +1,12 @@
 # Project orientation
 
-> **Greenfield — there is no production.** Zero deployed applications, no persisted data, and **no
-> backward-compatibility constraints**. Any format, identifier, schema, or behavior may change freely —
-> optimize for the best long-term design, never hedge for migration safety. (Code must still build and the
-> full test suite must still pass.)
+> **Alpha, with real data at its consumers.** Compze's packages are in alpha, and there are **no
+> backward-compatibility constraints**: any public API, format, identifier, schema or behavior may change when
+> there is good reason. Optimize for the best long-term design, never hedge for migration safety. But stored
+> data exists: Cloyt and JAStudio store their data through Compze, and migrate when Compze breaks it. So a
+> change that breaks what is stored, or what processes on different builds send each other, is made knowingly,
+> and its changelog entry says what it breaks, so that the consumers can migrate. (Code must still build and
+> the full test suite must still pass.)
 
 ## What Compze is
 

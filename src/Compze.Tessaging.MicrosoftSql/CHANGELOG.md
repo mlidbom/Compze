@@ -4,6 +4,25 @@ All notable changes to Compze.Tessaging.MicrosoftSql will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.82.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.81.0-alpha
+
+- **Requires Compze.TypeIdentifiers 0.71.0-alpha (was 0.70.2-alpha), and Compze.Internals.TypeIdentifiers.Interning
+  0.72.0-alpha (was 0.71.0-alpha),** where it uses the interner; the interner's SQL backends stay at 0.71.0-alpha. The
+  interner requires the core's exact version, so an application that pins Compze.TypeIdentifiers or the interner
+  raises the two together.
+
+## 0.80.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.79.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.78.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
