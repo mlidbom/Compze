@@ -20,7 +20,7 @@ public abstract class A_migration_of_tevents_and_documents_of_a_type_its_program
    protected override async Task InitializeAsyncInternal()
    {
       var build0 = CreateTeventStoreAndDocumentDb(0);
-      build0.ExecuteUnitOfWork(unitOfWork =>
+      build0.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          ReceiptBookAsOfVersion0.Create(unitOfWork.Resolve<ITaggregateStoreUpdater>(), BookId, Receipts);
          unitOfWork.Resolve<IDocumentDbUpdater>().Save("the-refused-receipt", Receipts[1].AsOfVersion0());

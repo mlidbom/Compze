@@ -19,7 +19,7 @@ public class When_a_stored_document_has_an_unknown_member
       using(var writer = DocumentRoundTrip.Documents(root))
       {
          BuildWithNewerTapi(writer.RootResolver.Resolve<ITypeMap>);
-         writer.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(key, new Newer.Run(17, "Ada")));
+         writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(key, new Newer.Run(17, "Ada")));
       }
 
       using var reader = DocumentRoundTrip.Documents(root);

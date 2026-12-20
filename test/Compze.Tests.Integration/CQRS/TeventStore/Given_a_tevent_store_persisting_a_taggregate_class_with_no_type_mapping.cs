@@ -33,7 +33,7 @@ public class Given_a_tevent_store_persisting_a_taggregate_class_with_no_type_map
    public class after_a_unit_of_work_creates_one : Given_a_tevent_store_persisting_a_taggregate_class_with_no_type_mapping
    {
       public after_a_unit_of_work_creates_one() =>
-         _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Create<UserWithNoTypeMapping>().Register("registered@example.com", "password", _userId));
+         _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Create<UserWithNoTypeMapping>().Register("registered@example.com", "password", _userId));
 
       [PCT] public void the_reader_gets_it() => _container.RootResolver.Resolve<ITaggregateStoreReader>().Get<UserWithNoTypeMapping>(_userId).Email.Must().Be("registered@example.com");
    }

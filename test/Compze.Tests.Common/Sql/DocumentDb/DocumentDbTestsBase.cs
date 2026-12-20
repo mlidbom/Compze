@@ -27,7 +27,7 @@ public abstract class DocumentDbTestsBase : UniversalTestBase
 
 
    protected void UseInTransactionalScope([InstantHandle] Action<IDocumentDbReader, IDocumentDbUpdater> useSession) =>
-      Container.ExecuteUnitOfWork(unitOfWork => useSession(unitOfWork.DocumentDbReader(), unitOfWork.DocumentDbUpdater()));
+      Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => useSession(unitOfWork.DocumentDbReader(), unitOfWork.DocumentDbUpdater()));
 
    protected void UseInScope([InstantHandle] Action<IDocumentDbReader> useSession) => Container.ScopeFactory.ExecuteInIsolatedScope(scope => useSession(scope.DocumentDbReader()));
 }

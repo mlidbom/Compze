@@ -35,7 +35,7 @@ public class When_the_interner_cannot_read_its_spelling_table
       var stored = interner.GetOrInternId(known);
 
       var occupied = Guid.NewGuid();
-      container.ExecuteUnitOfWork(scope => scope.Resolve<IDocumentDbUpdater>().Save(occupied, "stored by another type"));
+      container.ScopeFactory.ExecuteUnitOfWork(scope => scope.Resolve<IDocumentDbUpdater>().Save(occupied, "stored by another type"));
 
       MoveTheSpellingTableAwayFromItsName(container.RootResolver.Resolve<DbPool.IDbPool>().DatabaseFor(database));
 

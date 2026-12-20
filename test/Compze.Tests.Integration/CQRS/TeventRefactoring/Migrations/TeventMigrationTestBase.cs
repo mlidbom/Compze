@@ -80,25 +80,25 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       Log.Info("Expected History: ");
       expected.ForEach(e => Log.Info($"      {e}"));
 
-      var initialTaggregate = container.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), scenario.TaggregateId, scenario.OriginalHistory));
+      var initialTaggregate = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), scenario.TaggregateId, scenario.OriginalHistory));
 
       clock.Advance(1.Hours()); //So that a tevent a migration stamped with the time it ran would differ from the expected one.
       startingMigrations.ForEach(migrations.Add);
       ClearCache(container);
 
-      var migratedHistory = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
+      var migratedHistory = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
                                                                                                  .GetForUpdate<TestTaggregate>(initialTaggregate.Id))
                                           .History;
 
       AssertStreamsAreIdenticalExceptForEventIds(expected, migratedHistory, "Loaded un-cached taggregate");
 
-      var migratedCachedHistory = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
+      var migratedCachedHistory = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
                                                                                                        .GetForUpdate<TestTaggregate>(initialTaggregate.Id))
                                                 .History;
       AssertStreamsAreIdenticalExceptForEventIds(expected, migratedCachedHistory, "Loaded cached taggregate");
 
       Log.Info("  Streaming all tevents in store");
-      var streamedTevents = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore()
+      var streamedTevents = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore()
                                                                                                  .ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
                                                                                                  .Tevents()
                                                                                                  .ToList());
@@ -109,7 +109,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       var clonedContainer = container.CloneAndBuild();
       try
       {
-         migratedHistory = clonedContainer.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
+         migratedHistory = clonedContainer.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
                                                                                                             .GetForUpdate<TestTaggregate>(initialTaggregate.Id))
                                                .History;
          AssertStreamsAreIdenticalExceptForEventIds(expected, migratedHistory, "Loaded taggregate");
@@ -119,12 +119,12 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
          persistScope.Resolver.TeventStore()
                      .PersistMigrations();
 
-         migratedHistory = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
+         migratedHistory = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
                                                                                                 .GetForUpdate<TestTaggregate>(initialTaggregate.Id))
                                          .History;
          AssertStreamsAreIdenticalExceptForEventIds(expected, migratedHistory, "Loaded taggregate");
 
-         migratedHistory = clonedContainer.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
+         migratedHistory = clonedContainer.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
                                                                                                             .GetForUpdate<TestTaggregate>(initialTaggregate.Id))
                                                .History;
       }
@@ -136,7 +136,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       AssertStreamsAreIdenticalExceptForEventIds(expected, migratedHistory, "Loaded taggregate");
 
       Log.Info("Streaming all tevents in store");
-      streamedTevents = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore()
+      streamedTevents = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore()
                                                                                              .ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
                                                                                              .Tevents()
                                                                                              .ToList());
@@ -145,13 +145,13 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       Log.Info("  Disable all migrations so that none are used when reading from the tevent stores");
       migrations.Clear();
 
-      migratedHistory = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
+      migratedHistory = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
                                                                                              .GetForUpdate<TestTaggregate>(initialTaggregate.Id))
                                       .History;
       AssertStreamsAreIdenticalExceptForEventIds(expected, migratedHistory, "loaded taggregate");
 
       Log.Info("Streaming all tevents in store");
-      streamedTevents = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore()
+      streamedTevents = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore()
                                                                                              .ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
                                                                                              .Tevents()
                                                                                              .ToList());
@@ -161,13 +161,13 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       var clonedContainer2 = container.CloneAndBuild();
       try
       {
-         migratedHistory = clonedContainer2.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
+         migratedHistory = clonedContainer2.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
                                                                                                               .GetForUpdate<TestTaggregate>(initialTaggregate.Id))
                                                 .History;
          AssertStreamsAreIdenticalExceptForEventIds(expected, migratedHistory, "Loaded taggregate");
 
          Log.Info("Streaming all tevents in store");
-         streamedTevents = clonedContainer2.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore()
+         streamedTevents = clonedContainer2.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore()
                                                                                                               .ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
                                                                                                               .Tevents()
                                                                                                               .ToList());

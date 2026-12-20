@@ -54,7 +54,7 @@ public class Given_a_container_declaring_a_domain_database_and_only_the_document
 
    public class after_a_unit_of_work_saves_a_user : Given_a_container_declaring_a_domain_database_and_only_the_document_db
    {
-      public after_a_unit_of_work_saves_a_user() => _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.DocumentDbUpdater().Save(_user));
+      public after_a_unit_of_work_saves_a_user() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.DocumentDbUpdater().Save(_user));
 
       [PCT] public void a_scope_after_it_gets_the_user_with_its_email() =>
          _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<User>(_user.Id)).Email.Must().Be(_user.Email);

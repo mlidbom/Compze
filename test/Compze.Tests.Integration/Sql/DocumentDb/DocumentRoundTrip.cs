@@ -16,7 +16,7 @@ static class DocumentRoundTrip
    {
       using var root = Root();
       using var writer = Documents(root);
-      writer.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(Guid.NewGuid(), document));
+      writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(Guid.NewGuid(), document));
    }
 
    internal static void StoreAndRead<T>(T document, Action<T> check) where T : class
@@ -25,7 +25,7 @@ static class DocumentRoundTrip
       var key = Guid.NewGuid();
       using(var writer = Documents(root))
       {
-         writer.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(key, document));
+         writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(key, document));
          check(writer.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<T>(key)));
       }
 

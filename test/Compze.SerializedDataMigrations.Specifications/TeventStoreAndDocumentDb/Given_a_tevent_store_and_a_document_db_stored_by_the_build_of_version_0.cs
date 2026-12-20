@@ -26,7 +26,7 @@ public class Given_a_tevent_store_and_a_document_db_stored_by_the_build_of_versi
    protected override async Task InitializeAsyncInternal()
    {
       var build0 = CreateTeventStoreAndDocumentDb(0);
-      build0.ExecuteUnitOfWork(unitOfWork =>
+      build0.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          ReceiptBookAsOfVersion0.Create(unitOfWork.Resolve<ITaggregateStoreUpdater>(), BookId, Receipts);
          unitOfWork.Resolve<IDocumentDbUpdater>().Save(DocumentKey, DocumentReceipt.AsOfVersion0());
@@ -46,7 +46,7 @@ public class Given_a_tevent_store_and_a_document_db_stored_by_the_build_of_versi
    protected IReadOnlyList<Receipt> GetBookReceipts(IDependencyInjectionContainer build1)
    {
       IReadOnlyList<Receipt> receipts = null!;
-      build1.ExecuteUnitOfWork(unitOfWork => receipts = unitOfWork.Resolve<ITaggregateStoreReader>().Get<ReceiptBook>(BookId).Receipts);
+      build1.ScopeFactory.ExecuteUnitOfWork(unitOfWork => receipts = unitOfWork.Resolve<ITaggregateStoreReader>().Get<ReceiptBook>(BookId).Receipts);
       return receipts;
    }
 
@@ -81,7 +81,7 @@ public class Given_a_tevent_store_and_a_document_db_stored_by_the_build_of_versi
             await base.InitializeAsyncInternal();
             var build1 = CreateTeventStoreAndDocumentDb(1);
             _bookReceipts = GetBookReceipts(build1);
-            build1.ExecuteUnitOfWork(unitOfWork => _storedReceipt = unitOfWork.Resolve<IDocumentDbReader>().Get<Receipt>(DocumentKey));
+            build1.ScopeFactory.ExecuteUnitOfWork(unitOfWork => _storedReceipt = unitOfWork.Resolve<IDocumentDbReader>().Get<Receipt>(DocumentKey));
          }
 
          [PCT] public void the_book_has_the_receipts() => _bookReceipts.Must().SequenceEqual(Receipts);

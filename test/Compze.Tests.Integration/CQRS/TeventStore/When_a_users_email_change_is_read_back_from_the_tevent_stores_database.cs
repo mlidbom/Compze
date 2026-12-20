@@ -30,7 +30,7 @@ public class When_a_users_email_change_is_read_back_from_the_tevent_stores_datab
    {
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                              declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new UserChangingItsEmailWithAnyTevent(dependencies)));
-      _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Create<UserChangingItsEmailWithAnyTevent>().Register("registered@example.com", "password", _userId));
+      _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Create<UserChangingItsEmailWithAnyTevent>().Register("registered@example.com", "password", _userId));
    }
 
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
@@ -38,7 +38,7 @@ public class When_a_users_email_change_is_read_back_from_the_tevent_stores_datab
    ///<summary>The user's email as read back from the database, after a unit of work changes it with <paramref name="emailChange"/>.</summary>
    string ReadEmailAfterChange(UserTevent emailChange)
    {
-      _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<UserChangingItsEmailWithAnyTevent>(_userId).ChangeEmailWith(emailChange));
+      _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<UserChangingItsEmailWithAnyTevent>(_userId).ChangeEmailWith(emailChange));
       _container.RootResolver.Resolve<ITeventCache>().Clear();
       return _container.RootResolver.Resolve<ITaggregateStoreReader>().Get<UserChangingItsEmailWithAnyTevent>(_userId).Email;
    }

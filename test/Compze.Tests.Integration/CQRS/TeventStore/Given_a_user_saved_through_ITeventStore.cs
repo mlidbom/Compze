@@ -39,7 +39,7 @@ public class Given_a_user_saved_through_ITeventStore : UniversalTestBase
 
    ///<summary>Saves the tevents the user has published since the last save, in a transaction that doesn't read the user.</summary>
    void SaveNewUserTevents() =>
-      _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().SaveSingleTaggregateTevents([.. _published.TakeNewTevents().Cast<ITaggregateTevent<ITaggregateTeventWithIdentity>>()]));
+      _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().SaveSingleTaggregateTevents([.. _published.TakeNewTevents().Cast<ITaggregateTevent<ITaggregateTeventWithIdentity>>()]));
 
    int UserEmailChangeCount => _container.RootResolver.Resolve<ITeventStoreReader>().GetHistory(_user.Id).Count(it => it.Tevent is IUserTevent.ChangedEmail);
 

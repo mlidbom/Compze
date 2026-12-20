@@ -52,7 +52,7 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
 
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
-   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) => _container.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.TaggregateStoreUpdater()));
+   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.TaggregateStoreUpdater()));
 
    int UserEmailChangeCount => _container.RootResolver.Resolve<ITeventStoreReader>().GetHistory(_userId).Count(it => it.Tevent is IUserTevent.ChangedEmail);
 
