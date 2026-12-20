@@ -32,7 +32,7 @@ For full BDD rationale and examples, see the [Compze.xUnitBDD package documentat
   fact can't advance is changed to wait on its container's clock.
 - **The one exception: it's proven that a fact on a `FakeTimeProvider` can't cover what it specifies.** Magnus,
   2026-12-19: "Unless it is proven that TimeProvider based tests are insufficient, we don't write tests that wait for
-  30 seconds". The endpoint hand-over specifications had slept through 30-second timeouts, about 5 minutes of every CI job.
+  30 seconds". The endpoint handover specifications had slept through 30-second timeouts, about 5 minutes of every CI job.
 
 ## Base Class
 

@@ -80,6 +80,11 @@ Done in the published pages, the packages' READMEs, the doc comments of every fi
 `_private` namespaces, and the exception, log and analyzer messages, with the specifications that assert on a message's
 text. The internals pass follows the same table.
 
+Also done, 2026-12-20: Compze's own rules under `.claude/rules` and its skills `releasing-compze-packages` and
+`diagnosing-ci-flakiness`. Not yet: the live documents under `dev_docs` and `src/*/dev_docs`, which wait for the
+renaming drive, since its haigents change the snames those documents cite; `DevScripts`, whose command parameters
+and help texts are a surface of their own; the website's example code and the samples.
+
 Main is merged into the branch at Compze 0.86.0-alpha, 2026-12-20. What it added for consumers to read follows the
 table too: the pages "Serialized data versions" and "Migrating a domain database", Compze.Serialization.Testing's doc
 comments, README and messages, and the migrations' messages. It added no public type or member. Each later merge of
@@ -115,15 +120,17 @@ main is read the same way: the lines it added to pages, READMEs, public doc comm
 | patience | timeout, handler-availability timeout | |
 | lets go of | releases | |
 | keeps to, of a structure or a naming | follows | |
+| keeps or gives up its place in the handling order | is ordered, is unordered, since group 7 | "An unordered tessage is handled as soon as it is admitted" |
+| declines, of a partitioner | returns null for, since group 7 | "The partitioner returns null for a tessage it has no partition for" |
+| the roster, of handlers | the handler map, since group 4 | |
+| a file system in memory | an in-memory file system, since group 11 | |
 
 Left as they are:
 
 - **Plain English with no technical term behind it:** "keeps failing", "keeps trying", "keeps serving", "keep alive",
   "the compiler keeps the two apart", "tries to take", and the sentences that define the kinds of tessage: "a tommand
   tells its one handler to do something", "a tuery asks its one handler a question".
-- **"Hands over", the verb for handover between processes.** The noun "hand-over" waits for group 3.
-- **"Keeps its place" in the handling order,** and "declines" for a partitioner: they wait for group 7, which decides
-  the terms of `TessageBus.HandlingOrder`.
+- **"Hands over", the verb for handover between processes.** The noun is "handover" since group 3.
 - **"At rest" for stored tevents,** which is the standard sense.
 
 ### Row 1 in full
