@@ -4,7 +4,7 @@ using Compze.Contracts;
 
 namespace Compze.Teventive.TaggregateStores._private;
 
-///<summary>Routes each taggregate class to the one store of a container that keeps it: the store that declares that class, or, for a<br/>
+///<summary>Routes each taggregate class to the one store of a container that persists it: the store that declares that class, or, for a<br/>
 /// base class such as the root of a hierarchy of note classes, the store that declares its subclasses.</summary>
 sealed class TaggregateStoreRouting
 {
@@ -13,19 +13,19 @@ sealed class TaggregateStoreRouting
 
    internal TaggregateStoreRouting(IEnumerable<ITaggregateStore> stores) => _stores = [..stores];
 
-   internal ITaggregateStore StoreKeeping(Type taggregateClass) => _storesByClass.GetOrAdd(taggregateClass, FindTheStoreKeeping);
+   internal ITaggregateStore GetStore(Type taggregateClass) => _storesByClass.GetOrAdd(taggregateClass, ResolveStore);
 
-   ITaggregateStore FindTheStoreKeeping(Type taggregateClass)
+   ITaggregateStore ResolveStore(Type taggregateClass)
    {
-      var storesKeepingIt = _stores.Where(store => store.TaggregateClasses.Any(it => it.IsAssignableTo(taggregateClass))).ToList();
-      State.Assert(storesKeepingIt.Count > 0,
-                   $"No taggregate store persists {taggregateClass.FullName}. Declare the class for a store where the store is composed. {DescriptionOfTheStores()}");
-      State.Assert(storesKeepingIt.Count == 1,
-                   $"More than one taggregate store persists classes that are {taggregateClass.FullName}, so it is not clear which store to query. {DescriptionOfTheStores()}");
-      return storesKeepingIt[0];
+      var matchingStores = _stores.Where(store => store.TaggregateClasses.Any(it => it.IsAssignableTo(taggregateClass))).ToList();
+      State.Assert(matchingStores.Count > 0,
+                   $"No taggregate store persists {taggregateClass.FullName}. Declare the class for a store where the store is composed. {DescribeStores()}");
+      State.Assert(matchingStores.Count == 1,
+                   $"More than one taggregate store persists classes that are {taggregateClass.FullName}, so it is not clear which store to query. {DescribeStores()}");
+      return matchingStores[0];
    }
 
-   string DescriptionOfTheStores() =>
+   string DescribeStores() =>
       _stores.Count == 0
          ? "This container composes no taggregate store."
          : $"The stores and the classes they persist: {string.Join("; ", _stores.Select(store => $"{store.Name}: {string.Join(", ", store.TaggregateClasses.Select(it => it.FullName))}"))}.";

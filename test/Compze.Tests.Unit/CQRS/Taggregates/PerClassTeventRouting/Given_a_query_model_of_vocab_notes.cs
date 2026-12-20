@@ -18,7 +18,7 @@ public class Given_a_query_model_of_vocab_notes
    [XF] public void it_does_not_handle_an_archiving_which_its_routing_lets_go_unhandled() => _queryModel.HandlesTevent(new NoteTevent.Archived()).Must().BeFalse();
    [XF] public void it_does_not_handle_a_count_of_forms_which_its_routing_has_no_applier_of() => _queryModel.HandlesTevent(new VocabTevent.Forms.Counted(2)).Must().BeFalse();
 
-   [XF] public void applying_a_count_of_forms_it_was_asked_about_still_throws_TeventUnhandledException()
+   [XF] public void applying_a_count_of_forms_after_calling_HandlesTevent_still_throws_TeventUnhandledException()
    {
       _queryModel.HandlesTevent(new VocabTevent.Forms.Counted(2));
       Invoking(() => _queryModel.ApplyTevent(new VocabTevent.Forms.Counted(2))).Must().Throw<TeventUnhandledException>();
@@ -34,8 +34,8 @@ public class Given_a_query_model_of_vocab_notes
    public class a_query_model_whose_routing_has_no_entry_for_its_component
    {
       [XF] public void throws_when_constructed_naming_the_component() =>
-         Invoking(() => new VocabQueryModelThatForgetsItsComponent()).Must().Throw<StateAssertionFailedException>()
-                                                                  .Which.Message.Must().Contain(typeof(VocabQueryModelThatForgetsItsComponent.FormsComponent).FullName!);
+         Invoking(() => new VocabQueryModelWithUnroutedComponent()).Must().Throw<StateAssertionFailedException>()
+                                                                  .Which.Message.Must().Contain(typeof(VocabQueryModelWithUnroutedComponent.FormsComponent).FullName!);
    }
 
    class VocabQueryModel : SelfGeneratingQueryModel<VocabQueryModel, INoteTevent>
@@ -49,14 +49,14 @@ public class Given_a_query_model_of_vocab_notes
       public string Name { get; private set; } = "";
    }
 
-   class VocabQueryModelThatForgetsItsComponent : SelfGeneratingQueryModel<VocabQueryModelThatForgetsItsComponent, INoteTevent>
+   class VocabQueryModelWithUnroutedComponent : SelfGeneratingQueryModel<VocabQueryModelWithUnroutedComponent, INoteTevent>
    {
-      static readonly TeventRouting<VocabQueryModelThatForgetsItsComponent, INoteTevent> Appliers = DeclareAppliers(_ => {});
+      static readonly TeventRouting<VocabQueryModelWithUnroutedComponent, INoteTevent> Appliers = DeclareAppliers(_ => {});
 
       protected override TeventRouting TeventAppliers => Appliers;
 
-      ///<summary>Constructs its component, as a query model does, and is refused there: the component isn't kept.</summary>
-      public VocabQueryModelThatForgetsItsComponent() => _ = new FormsComponent(this);
+      ///<summary>Constructs its component, as a query model does, and construction fails there. The component is never retained.</summary>
+      public VocabQueryModelWithUnroutedComponent() => _ = new FormsComponent(this);
 
       internal class FormsComponent : Component<FormsComponent, IVocabTevent.Forms>
       {
@@ -64,7 +64,7 @@ public class Given_a_query_model_of_vocab_notes
 
          protected override TeventRouting TeventAppliers => FormsAppliers;
 
-         public FormsComponent(VocabQueryModelThatForgetsItsComponent parent) : base(parent) {}
+         public FormsComponent(VocabQueryModelWithUnroutedComponent parent) : base(parent) {}
       }
    }
 }

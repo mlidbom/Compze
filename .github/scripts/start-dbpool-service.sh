@@ -5,7 +5,7 @@
 # it. It logs to $RUNNER_TEMP/dbpool-service.log, appending, so a log of every start survives.
 #
 # It reaches each server by the master connection string the environment variable DbPool's own commands read names, such as
-# COMPZE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING, or else by that of the Linux jobs' service containers. On Windows, the
+# COMPZE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING, or else on localhost with the development password. On Windows, the
 # SQL Server is the LocalDB that the job's own account owns (.github/actions/sql-server-on-windows), so the service lends the
 # tests Windows logins: a password login costs SQL Server 2025 about 144 ms of processor time, a Windows login about 2.4 ms (the
 # service's README).

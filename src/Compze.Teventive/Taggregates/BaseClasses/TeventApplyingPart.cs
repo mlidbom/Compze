@@ -12,14 +12,14 @@ public abstract class TeventApplyingPart<TPart, TPartTevent> : ITeventRoutedPart
 {
    ///<summary>A part of <paramref name="parent"/>, whose routing, <paramref name="parentAppliers"/>, is asserted to route this part's<br/>
    /// tevents to a part.</summary>
-   internal TeventApplyingPart(object parent, TeventRouting parentAppliers) : this() => parentAppliers.AssertRoutesToAPart<TPartTevent>(parent, this);
+   internal TeventApplyingPart(object parent, TeventRouting parentAppliers) : this() => parentAppliers.AssertPartRoute<TPartTevent>(parent, this);
 
    ///<summary>An entity of a query model, which the collection its parent's routing routes to creates: the collection is what that routing's entry<br/>
    /// is for, and it asserts the entry when it is created.</summary>
    internal TeventApplyingPart()
    {
       // ReSharper disable once VirtualMemberCallInConstructor The routing is a table in a static field, and the assertion that the class declares its own must run at construction.
-      TeventRouting.AssertDeclaresItsTeventAppliers(this, TeventAppliers);
+      TeventRouting.AssertTeventAppliersDeclared(this, TeventAppliers);
    }
 
    ///<summary>The routing of this part's class to its tevent appliers: the table the class declares with <see cref="DeclareAppliers"/>, or a<br/>

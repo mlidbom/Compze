@@ -22,8 +22,8 @@ public class Given_a_cat_taggregate_inheriting_from_an_animal_taggregate
 
       public after_a_cat_and_a_dog_register_their_births()
       {
-         _catsWrappedBirthTevent = TheBirthTeventOf(new CatTaggregate(ContainerTaggregateDependencies.WithTheSystemClock));
-         _dogsWrappedBirthTevent = TheBirthTeventOf(new DogTaggregate(ContainerTaggregateDependencies.WithTheSystemClock));
+         _catsWrappedBirthTevent = PublishBirthTevent(new CatTaggregate(ContainerTaggregateDependencies.SystemClockDependencies));
+         _dogsWrappedBirthTevent = PublishBirthTevent(new DogTaggregate(ContainerTaggregateDependencies.SystemClockDependencies));
       }
 
       [XF] public void the_cats_birth_is_wrapped_in_the_cats_publisher_identifying_wrapper() => (_catsWrappedBirthTevent is ICatTevent<IAnimalTevent.Born>).Must().BeTrue();
@@ -33,7 +33,7 @@ public class Given_a_cat_taggregate_inheriting_from_an_animal_taggregate
       [XF] public void both_wrappers_identify_an_animal_publisher() => (_catsWrappedBirthTevent is IAnimalTevent<IAnimalTevent.Born> && _dogsWrappedBirthTevent is IAnimalTevent<IAnimalTevent.Born>).Must().BeTrue();
 
       ///<summary>The wrapped tevent <paramref name="animal"/>, new and empty, publishes as it registers its birth.</summary>
-      static ITaggregateTevent<ITaggregateTevent> TheBirthTeventOf(AnimalTaggregate animal)
+      static ITaggregateTevent<ITaggregateTevent> PublishBirthTevent(AnimalTaggregate animal)
       {
          var published = new TeventsPublishedBy(animal);
          animal.RegisterBirth();
@@ -42,25 +42,25 @@ public class Given_a_cat_taggregate_inheriting_from_an_animal_taggregate
 
       public class and_both_wrapped_tevents_are_dispatched_to_subscribers : after_a_cat_and_a_dog_register_their_births
       {
-         readonly List<IAnimalTevent.Born> _receivedBySubscriberToCatWrappedBirths = [];
-         readonly List<IAnimalTevent.Born> _receivedBySubscriberToAnimalWrappedBirths = [];
-         readonly List<IAnimalTevent.Born> _receivedBySubscriberToTheInnerBirthTevent = [];
+         readonly List<IAnimalTevent.Born> _catWrapperDeliveries = [];
+         readonly List<IAnimalTevent.Born> _animalWrapperDeliveries = [];
+         readonly List<IAnimalTevent.Born> _innerBirthTeventDeliveries = [];
 
          public and_both_wrapped_tevents_are_dispatched_to_subscribers()
          {
             var dispatcher = IMutableTeventDispatcher<IAnimalTevent>.New();
             dispatcher.Register()
-                      .ForWrapped<ICatTevent<IAnimalTevent.Born>>(wrappedTevent => _receivedBySubscriberToCatWrappedBirths.Add(wrappedTevent.Tevent))
-                      .ForWrapped<IAnimalTevent<IAnimalTevent.Born>>(wrappedTevent => _receivedBySubscriberToAnimalWrappedBirths.Add(wrappedTevent.Tevent))
-                      .For<IAnimalTevent.Born>(tevent => _receivedBySubscriberToTheInnerBirthTevent.Add(tevent));
+                      .ForWrapped<ICatTevent<IAnimalTevent.Born>>(wrappedTevent => _catWrapperDeliveries.Add(wrappedTevent.Tevent))
+                      .ForWrapped<IAnimalTevent<IAnimalTevent.Born>>(wrappedTevent => _animalWrapperDeliveries.Add(wrappedTevent.Tevent))
+                      .For<IAnimalTevent.Born>(tevent => _innerBirthTeventDeliveries.Add(tevent));
 
             dispatcher.Dispatch((IPublisherTevent<IAnimalTevent>)_catsWrappedBirthTevent);
             dispatcher.Dispatch((IPublisherTevent<IAnimalTevent>)_dogsWrappedBirthTevent);
          }
 
-         [XF] public void the_subscriber_to_cat_wrapped_births_receives_only_the_cats_birth() => _receivedBySubscriberToCatWrappedBirths.Single().Must().ReferenceEqual(_catsWrappedBirthTevent.Tevent);
-         [XF] public void the_subscriber_to_animal_wrapped_births_receives_both_births() => _receivedBySubscriberToAnimalWrappedBirths.Must().HaveCount(2);
-         [XF] public void the_subscriber_to_the_inner_birth_tevent_receives_both_births() => _receivedBySubscriberToTheInnerBirthTevent.Must().HaveCount(2);
+         [XF] public void the_subscriber_to_cat_wrapped_births_receives_only_the_cats_birth() => _catWrapperDeliveries.Single().Must().ReferenceEqual(_catsWrappedBirthTevent.Tevent);
+         [XF] public void the_subscriber_to_animal_wrapped_births_receives_both_births() => _animalWrapperDeliveries.Must().HaveCount(2);
+         [XF] public void the_subscriber_to_the_inner_birth_tevent_receives_both_births() => _innerBirthTeventDeliveries.Must().HaveCount(2);
       }
    }
 }

@@ -8,7 +8,7 @@ namespace Compze.Teventive.Specifications.In_a_consumers_build;
 public class A_type_nested_in_a_tevent_interface
 {
    [XF] public async Task that_is_an_interface_that_is_no_tevent_gets_CompzeTeventive0014_at_its_name() =>
-      (await ConsumerBuild.TeventStructureWarningsCompilingWithoutCompzeTeventive("""
+      (await ConsumerBuild.GetTeventStructureWarningsWithoutTeventiveAsync("""
                                                                                 public interface IDisplayTevent : ITevent
                                                                                 {
                                                                                    interface INamed
@@ -22,7 +22,7 @@ public class A_type_nested_in_a_tevent_interface
      .Must().SequenceEqual(["CompzeTeventive0014 at INamed"]);
 
    [XF] public async Task that_is_an_interface_that_is_no_tevent_in_a_taggregates_tevent_interface_gets_CompzeTeventive0014_at_its_name() =>
-      (await ConsumerBuild.TeventStructureWarningsCompiling("""
+      (await ConsumerBuild.GetTeventStructureWarningsAsync("""
                                                             public interface IUserTevent : ITaggregateTevent
                                                             {
                                                                interface INameRules;
@@ -33,7 +33,7 @@ public class A_type_nested_in_a_tevent_interface
      .Must().SequenceEqual(["CompzeTeventive0014 at INameRules"]);
 
    [XF] public async Task that_is_an_enum_or_a_class_gets_none() =>
-      (await ConsumerBuild.TeventStructureWarningsCompilingWithoutCompzeTeventive("""
+      (await ConsumerBuild.GetTeventStructureWarningsWithoutTeventiveAsync("""
                                                                                 public interface IDisplayTevent : ITevent
                                                                                 {
                                                                                    enum Orientation { Landscape, Portrait }

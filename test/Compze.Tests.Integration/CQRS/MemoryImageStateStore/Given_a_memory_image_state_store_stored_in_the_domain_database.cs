@@ -65,7 +65,7 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
    ///<summary>Has the DbPool reserve the domain database, which it empties, before any memory image uses it.</summary>
    protected void ReserveDomainDatabase() => ReservedDatabase.Reserve();
 
-   protected IReservedDatabase ReservedDatabase => _composition.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase);
+   protected IReservedDatabase ReservedDatabase => _composition.RootResolver.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase);
 
    static IDependencyInjectionContainer BuildComposition(TestDatabaseSchemas schemas, Action<MemoryImageStateStoreBuilder> configureStore)
    {

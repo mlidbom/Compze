@@ -10,11 +10,11 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Internals.Testing.Specifications.Utilities;
 
-///<summary>Specifies <see cref="PollAwaitExtensions.PollAwait{TThis}"/>: the wait that asks an object repeatedly whether a
+///<summary>Specifies <see cref="PollAwaitExtensions.PollAwait{TThis}"/>: the wait that polls an object to determine whether a
 /// condition holds, so that a specification never continues on a timer without having observed what it waited for.</summary>
 public class When_poll_awaiting_a_condition
 {
-   readonly StateArrivingAfterSomeEvaluations _state = new(evaluationsBeforeItArrives: 3);
+   readonly DelayedState _state = new(evaluationsBeforeArrival: 3);
 
    public class that_is_cancelled : When_poll_awaiting_a_condition
    {
@@ -33,7 +33,7 @@ public class When_poll_awaiting_a_condition
          await InvokingAsync(() => wait.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).Must().ThrowAsync<OperationCanceledException>();
          _state.Evaluations.Must().Be(1);
 
-         bool IsPresent(StateArrivingAfterSomeEvaluations state)
+         bool IsPresent(DelayedState state)
          {
             var present = state.HasNeverArrived();
             firstEvaluation.TrySetResult();
@@ -61,11 +61,11 @@ public class When_poll_awaiting_a_condition
       [XF] public void the_wait_throws_rather_than_letting_the_specification_continue_unsatisfied() => _thrownException.Must().NotBeNull();
       [XF] public void the_message_quotes_the_conditions_own_source_text() => _thrownException.Message.Must().Contain("it.HasNeverArrived()");
       [XF] public void the_message_names_how_long_it_waited() => _thrownException.Message.Must().Contain(WaitTimeout.Milliseconds(20).ToString());
-      [XF] public void the_message_names_the_polled_object() => _thrownException.Message.Must().Contain(nameof(StateArrivingAfterSomeEvaluations));
+      [XF] public void the_message_names_the_polled_object() => _thrownException.Message.Must().Contain(nameof(DelayedState));
    }
 
    ///<summary>The guarantee that separates polling from sleeping: reaching the deadline is never reported before the condition has
-   /// been asked one last time, so a false answer always means observed-false rather than never-looked.</summary>
+   /// been evaluated one last time, so a false result always follows an observation.</summary>
    public class whose_timeout_has_already_expired : When_poll_awaiting_a_condition
    {
       [XF] public void an_already_true_condition_is_still_observed_and_the_wait_succeeds() =>
@@ -88,18 +88,18 @@ public class When_poll_awaiting_a_condition
 
    ///<summary>State that reports itself absent for a set number of evaluations and present from then on — a condition whose
    /// arrival a specification must wait for, with the waiting made countable.</summary>
-   protected class StateArrivingAfterSomeEvaluations
+   protected class DelayedState
    {
-      readonly int _evaluationsBeforeItArrives;
-      internal StateArrivingAfterSomeEvaluations(int evaluationsBeforeItArrives) => _evaluationsBeforeItArrives = evaluationsBeforeItArrives;
+      readonly int _evaluationsBeforeArrival;
+      internal DelayedState(int evaluationsBeforeArrival) => _evaluationsBeforeArrival = evaluationsBeforeArrival;
 
       ///<summary>How many times a condition has been evaluated against this state.</summary>
       internal int Evaluations { get; private set; }
 
       ///<summary>Whether the state has arrived, without counting as an evaluation — for asserting after the wait.</summary>
-      internal bool Arrived => Evaluations > _evaluationsBeforeItArrives;
+      internal bool Arrived => Evaluations > _evaluationsBeforeArrival;
 
-      internal bool HasArrived() => ++Evaluations > _evaluationsBeforeItArrives;
+      internal bool HasArrived() => ++Evaluations > _evaluationsBeforeArrival;
       internal bool HasAlreadyArrived() => ++Evaluations > 0;
       internal bool HasNeverArrived() => ++Evaluations < 0;
    }

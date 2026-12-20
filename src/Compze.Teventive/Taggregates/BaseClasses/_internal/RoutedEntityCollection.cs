@@ -15,28 +15,28 @@ abstract class RoutedEntityCollection<TEntity, TEntityTevent> : ITeventRoutedPar
    ///<summary>The entities, by id and in the order they were created.</summary>
    internal EntityCollection<TEntity> ManagedEntities { get; } = [];
 
-   IEnumerable IEntityCollectionState.EntitiesWithTheirIdsInCreationOrder => ManagedEntities.InCreationOrderWithTheirIds;
+   IEnumerable IEntityCollectionState.EntriesInCreationOrder => ManagedEntities.EntriesInCreationOrder;
 
    ///<summary>The id of the entity <paramref name="tevent"/> belongs to.</summary>
-   protected abstract EntityId IdOf(TEntityTevent tevent);
+   protected abstract EntityId GetEntityId(TEntityTevent tevent);
 
    ///<summary>Whether <paramref name="tevent"/> creates an entity.</summary>
-   protected abstract bool Creates(TEntityTevent tevent);
+   protected abstract bool IsCreationTevent(TEntityTevent tevent);
 
    ///<summary>A new entity, for a created tevent to reach.</summary>
    protected abstract TEntity CreateEntity();
 
    ///<summary>Whether <paramref name="tevent"/> removes its entity. None does, in a collection whose entities can't be removed.</summary>
-   protected virtual bool Removes(TEntityTevent tevent) => false;
+   protected virtual bool IsRemovalTevent(TEntityTevent tevent) => false;
 
 #pragma warning disable CS0618 // This is just the type of infrastructure code the member is for
    void ITeventRoutedPart<TEntityTevent>.DispatchInternal(IPublisherTevent<ITevent> wrapped)
    {
       var tevent = (TEntityTevent)wrapped.Tevent;
-      var id = IdOf(tevent);
-      if(Creates(tevent)) ManagedEntities.Add(CreateEntity(), id);
+      var id = GetEntityId(tevent);
+      if(IsCreationTevent(tevent)) ManagedEntities.Add(CreateEntity(), id);
       ManagedEntities[id].DispatchInternal(wrapped);
-      if(Removes(tevent)) ManagedEntities.Remove(id);
+      if(IsRemovalTevent(tevent)) ManagedEntities.Remove(id);
    }
 #pragma warning restore CS0618
 }

@@ -90,7 +90,7 @@ class Vocab : Taggregate<Vocab, IVocabTevent, VocabTevent, IVocabTevent<IVocabTe
 
    public static Vocab Create(string question)
    {
-      var vocab = new Vocab(ContainerTaggregateDependencies.WithTheSystemClock);
+      var vocab = new Vocab(ContainerTaggregateDependencies.SystemClockDependencies);
       vocab.PublishCreated(question);
       return vocab;
    }
@@ -100,7 +100,7 @@ class Vocab : Taggregate<Vocab, IVocabTevent, VocabTevent, IVocabTevent<IVocabTe
 
    public static Vocab LoadFromHistory(IEnumerable<ITaggregateTevent<ITaggregateTevent>> history)
    {
-      var vocab = new Vocab(ContainerTaggregateDependencies.WithTheSystemClock);
+      var vocab = new Vocab(ContainerTaggregateDependencies.SystemClockDependencies);
       ((ITaggregate)vocab).LoadFromHistory(history);
       return vocab;
    }

@@ -88,7 +88,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       public when_an_idle_engine_has_not_stopped()
       {
          ComposeContainerWithEngine(_ => {});
-         Container.Resolve<ILocalTessagingEngine>();
+         Container.RootResolver.Resolve<ILocalTessagingEngine>();
       }
 
       [PCT] public void synchronous_disposal_throws_saying_to_stop_the_engine_first() =>

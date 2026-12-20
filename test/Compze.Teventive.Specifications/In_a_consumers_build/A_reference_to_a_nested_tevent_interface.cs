@@ -42,13 +42,13 @@ public class A_reference_to_a_nested_tevent_interface
    static ConsumerProject Project(string code) => ConsumerProject.With(("IAccountTevent.cs", Hierarchy), ("Observer.cs", code));
 
    [XF] public async Task a_generic_tevent_in_a_referenced_project_is_checked() =>
-      (await WarningsForAReferencedHierarchy(referenceBuiltAssembly: false)).Must().SequenceEqual(["CompzeTeventive0017 at @Changed<int>"]);
+      (await GetReferencedHierarchyWarningsAsync(referenceBuiltAssembly: false)).Must().SequenceEqual(["CompzeTeventive0017 at @Changed<int>"]);
 
    [XF] public async Task a_generic_tevent_in_a_referenced_dll_is_checked() =>
-      (await WarningsForAReferencedHierarchy(referenceBuiltAssembly: true)).Must().SequenceEqual(["CompzeTeventive0017 at @Changed<int>"]);
+      (await GetReferencedHierarchyWarningsAsync(referenceBuiltAssembly: true)).Must().SequenceEqual(["CompzeTeventive0017 at @Changed<int>"]);
 
-   static Task<IReadOnlyList<string>> WarningsForAReferencedHierarchy(bool referenceBuiltAssembly) =>
-      ConsumerBuild.TeventStructureWarningsCompiling("""
+   static Task<IReadOnlyList<string>> GetReferencedHierarchyWarningsAsync(bool referenceBuiltAssembly) =>
+      ConsumerBuild.GetTeventStructureWarningsAsync("""
          namespace Accounts;
          public interface IAccountTevent : ITevent { interface Changed<T> : IAccountTevent; }
          """, inAnotherAssembly: """
@@ -88,7 +88,7 @@ public class A_reference_to_a_nested_tevent_interface
       (await corrected.Warnings()).Must().BeEmpty();
    }
 
-   [XF] public async Task a_fix_keeps_the_original_type_when_another_root_has_the_same_sname()
+   [XF] public async Task a_fix_preserves_the_original_type_when_another_root_has_the_same_sname()
    {
       var corrected = await Project("""
          using EventAlias = Accounts.IAccountTevent.Profile.Renamed;
@@ -100,7 +100,7 @@ public class A_reference_to_a_nested_tevent_interface
       (await corrected.Warnings()).Must().BeEmpty();
    }
 
-   [XF] public async Task a_fix_keeps_generic_arguments_and_fixes_references_inside_them()
+   [XF] public async Task a_fix_preserves_generic_arguments_and_fixes_references_inside_them()
    {
       var project = Project("""
          using Accounts;
@@ -163,7 +163,7 @@ public class A_reference_to_a_nested_tevent_interface
       (await corrected.Warnings()).Must().BeEmpty();
    }
 
-   [XF] public async Task a_closed_generic_root_keeps_its_type_argument_when_an_alias_uses_its_sname()
+   [XF] public async Task a_closed_generic_root_retains_its_type_argument_when_an_alias_uses_its_sname()
    {
       var project = Project("""
          using IChanges = Observers.IChanges<string>;

@@ -7,5 +7,5 @@ namespace Compze.Teventive.Taggregates.BaseClasses._private;
 interface IEntityCollectionState
 {
    ///<summary>Each entity, paired with its id, in the order the entities were created.</summary>
-   IEnumerable EntitiesWithTheirIdsInCreationOrder { get; }
+   IEnumerable EntriesInCreationOrder { get; }
 }

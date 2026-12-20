@@ -90,19 +90,19 @@ public class PublicSettersAndFieldsAreDisallowedTests : UniversalTestBase
    {
       public Root(TaggregateDependencies dependencies) : base(dependencies) {}
 
-      ///<summary>Never read: the type validator refuses the class before any instance of it is constructed.</summary>
+      ///<summary>Never read: the type validator rejects the class before any instance of it is constructed.</summary>
       protected override TeventRouting TeventAppliers => null!;
 
       public class AggComponent(Root parent) : Root.Component<AggComponent, IRootTevent.Component, RootTevent.Component>(parent)
       {
-         ///<summary>Never read: the type validator refuses the class before any instance of it is constructed.</summary>
+         ///<summary>Never read: the type validator rejects the class before any instance of it is constructed.</summary>
          protected override TeventRouting TeventAppliers => null!;
 
          public string Public { get; set; } = string.Empty;
 
          public class NestedAggComponent(AggComponent parent) : AggComponent.Component<NestedAggComponent, RootTevent.Component.NestedComponent, IRootTevent.Component.NestedComponent>(parent)
          {
-            ///<summary>Never read: the type validator refuses the class before any instance of it is constructed.</summary>
+            ///<summary>Never read: the type validator rejects the class before any instance of it is constructed.</summary>
             protected override TeventRouting TeventAppliers => null!;
 
             public string Public { get; set; } = string.Empty;
@@ -111,14 +111,14 @@ public class PublicSettersAndFieldsAreDisallowedTests : UniversalTestBase
 
       public class AggEntity(Root taggregate) : Root.Entity<AggEntity, IRootTevent.Entity, RootTevent.Entity, IRootTevent.Entity, RootTevent.Entity.GetterSetter>(taggregate)
       {
-         ///<summary>Never read: the type validator refuses the class before any instance of it is constructed.</summary>
+         ///<summary>Never read: the type validator rejects the class before any instance of it is constructed.</summary>
          protected override TeventRouting TeventAppliers => null!;
 
          public string Public { get; set; } = string.Empty;
 
          public class EntNestedComp(AggEntity parent) : AggEntity.Component<EntNestedComp, RootTevent.Entity.Component, IRootTevent.Entity.Component>(parent)
          {
-            ///<summary>Never read: the type validator refuses the class before any instance of it is constructed.</summary>
+            ///<summary>Never read: the type validator rejects the class before any instance of it is constructed.</summary>
             protected override TeventRouting TeventAppliers => null!;
 
             public string Public2 { get; set; } = string.Empty;
@@ -128,7 +128,7 @@ public class PublicSettersAndFieldsAreDisallowedTests : UniversalTestBase
 
    [XF] public void Trying_to_create_instance_of_taggregate_throws_and_lists_all_broken_types_in_exception()
    {
-      Invoking(() => new Root(ContainerTaggregateDependencies.WithTheSystemClock))
+      Invoking(() => new Root(ContainerTaggregateDependencies.SystemClockDependencies))
         .Must().Throw<Exception>()
         .Which.InnerException!
         .Message.Must()

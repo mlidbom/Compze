@@ -1,7 +1,6 @@
 name: PostgreSQL on Windows
 description: >-
-  Starts the PostgreSQL server that GitHub's Windows image has installed, for a job's DbPool service to own. GitHub's service
-  containers, in which the Linux jobs run their database servers, can't run on a Windows runner.
+  Starts the PostgreSQL server on GitHub's Windows image for the job's DbPool service.
 
 runs:
   using: composite

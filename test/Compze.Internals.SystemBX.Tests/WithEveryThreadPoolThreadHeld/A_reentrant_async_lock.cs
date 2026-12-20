@@ -20,7 +20,7 @@ public class A_reentrant_async_lock
       var inside = IThreadGate.NewClosed(WaitTimeout.Seconds(15));
       var holder = Task.RunOnDedicatedThreadAsync(() => asyncLock.Locked(inside.AwaitPassThrough));
       inside.AwaitQueueLengthEqualTo(1);
-      try { return ABlockedCaller.CompletesAfter(() => asyncLock.Locked(() => 42), () => inside.Open()); }
+      try { return BlockedCaller.CompletesAfter(() => asyncLock.Locked(() => 42), () => inside.Open()); }
       finally { holder.WaitUnwrappingException(); }
    }).Must().Be(42);
 }

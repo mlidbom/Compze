@@ -58,7 +58,7 @@ public sealed class MemoryImageStateStoreBuilder
    /// So a restore must not share mutable state with another's, such as a cache or a table in a static field, unless that state is thread safe.</remarks>
    public MemoryImageStateStoreBuilder Taggregate<TTaggregate, TSnapshot>(Func<TaggregateDependencies, ISnapshotable<TTaggregate, TSnapshot>> createEmpty)
       where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot> =>
-      Declare<TTaggregate, TSnapshot>(TaggregateClassDeclaration.BuiltBy(dependencies => (TTaggregate)createEmpty(dependencies)));
+      Declare<TTaggregate, TSnapshot>(TaggregateClassDeclaration.FromFactory(dependencies => (TTaggregate)createEmpty(dependencies)));
 
    ///<summary>Declares that the store persists the taggregate class that <paramref name="registration"/>, a registration of the container,<br/>
    /// builds new, empty instances of: for a class whose instances need services of the container, as many as its constructor takes,<br/>
@@ -89,7 +89,7 @@ public sealed class MemoryImageStateStoreBuilder
    MemoryImageStateStoreBuilder DeclareRegistered<TTaggregate, TSnapshot>(ComponentRegistration<TTaggregate> registration)
       where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot>
    {
-      var declared = Declare<TTaggregate, TSnapshot>(TaggregateClassDeclaration.ResolvedFromTheRoot<TTaggregate>());
+      var declared = Declare<TTaggregate, TSnapshot>(TaggregateClassDeclaration.FromRootRegistration<TTaggregate>());
       _registrar.Register(registration);
       return declared;
    }
@@ -116,7 +116,7 @@ public sealed class MemoryImageStateStoreBuilder
       where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot>
    {
       State.Assert(!_taggregateClasses.ContainsKey(typeof(TTaggregate)), $"{typeof(TTaggregate).FullName} is declared twice for the memory image state store.");
-      _taggregateClasses.Add(typeof(TTaggregate), instantiator => SnapshotableTaggregateClass.For(() => instantiator.Create<TTaggregate>()));
+      _taggregateClasses.Add(typeof(TTaggregate), instantiator => SnapshotableTaggregateClass.FromFactory(() => instantiator.Create<TTaggregate>()));
       _classDeclarations.Add(declaration);
       _snapshotTypes.Add(typeof(TTaggregate), typeof(TSnapshot));
       _typeMappingRequirements.Add(typeof(TTaggregate), registrar => registrar.RequireMappedTypesFromAssemblyContaining<TTaggregate>());

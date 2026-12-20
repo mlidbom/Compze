@@ -196,29 +196,8 @@ jobs:
 
     name: ${{ matrix.name }}
 
+    # GitHub's Ubuntu image already has PostgreSQL and MySQL. Only SQL Server needs a service container.
     services:
-      postgres:
-        image: ${{ matrix.persistence == 'PgSql' && 'public.ecr.aws/docker/library/postgres:17' || '' }}
-        env:
-          POSTGRES_PASSWORD: "Development!1"
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-      mysql:
-        image: ${{ matrix.persistence == 'MySql' && 'public.ecr.aws/docker/library/mysql:8' || '' }}
-        env:
-          MYSQL_ROOT_PASSWORD: "Development!1"
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd "mysqladmin ping -h localhost"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
       mssql:
         image: ${{ matrix.persistence == 'MsSql' && 'mcr.microsoft.com/mssql/server:2022-latest' || '' }}
         env:
@@ -241,16 +220,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - if: matrix.persistence == 'PgSql' || matrix.persistence == 'MySql'
-        uses: ./.github/actions/raise-the-limit-of-connections
-        with:
-          server: ${{ matrix.persistence }}
-          container-id: ${{ matrix.persistence == 'PgSql' && job.services.postgres.id || job.services.mysql.id }}
-
       - if: matrix.persistence == 'PgSql'
-        uses: ./.github/actions/postgresql-logs-lock-waits
-        with:
-          container-id: ${{ job.services.postgres.id }}
+        uses: ./.github/actions/postgresql-on-linux
+
+      - if: matrix.persistence == 'MySql'
+        uses: ./.github/actions/mysql-on-linux
 
       - name: Build and Test
         uses: ./.github/actions/build-and-test
@@ -261,6 +235,10 @@ jobs:
           build: ${{ matrix.build }}
           dumps-artifact-label: ${{ matrix['dumps-artifact-label'] }}
           pluggable-components: ${{ matrix.combinations }}
+
+      - name: PostgreSQL server log
+        if: always() && matrix.persistence == 'PgSql'
+        run: sudo cat /var/log/postgresql/postgresql-*-main.log
 
   # Windows coverage, on the PostgreSQL and the SQL Server LocalDB that GitHub's Windows image has installed:
   # .github/scripts/lib/CiTestJobs.ps1 says why.

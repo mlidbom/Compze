@@ -26,7 +26,7 @@ sealed class TeventTableMigration
 
    ///<summary>The condition on a row of the store's table that holds a tevent the store reads: one that no persisted tevent migration<br/>
    /// replaced or removed. The migration checks and rewrites those rows only: see <see cref="TeventTableMigration"/>.</summary>
-   internal const string ARowTheStoreReads = $"{TeventTableSchemaStrings.EffectiveVersion} > 0";
+   internal const string EffectiveTeventFilter = $"{TeventTableSchemaStrings.EffectiveVersion} > 0";
 
    readonly ITypeMap _typeMap;
    readonly ITypeIdInterner _interner;
@@ -39,12 +39,12 @@ sealed class TeventTableMigration
       _serializer = new TeventStoreSerializer(typeMap);
    }
 
-   ///<summary>Returns at once a hold of nothing: the store has no lock of its own. See <see cref="TeventTableMigration"/>.</summary>
-   internal static Task<IAsyncDisposable> TakeExclusiveUseAsync() => Task.FromResult<IAsyncDisposable>(new NothingHeld());
+   ///<summary>Completes immediately because the store has no lock of its own. See <see cref="TeventTableMigration"/>.</summary>
+   internal static Task<IAsyncDisposable> TakeExclusiveUseAsync() => Task.FromResult<IAsyncDisposable>(new NoOpStoreLock());
 
    ///<summary>Fails if the type map has no type of one of <paramref name="storedTypes"/>, the types of the tevents the store reads, with a message<br/>
    /// that names each such type.</summary>
-   internal void AssertTheTypesOfTheTeventsAreMapped(IReadOnlyCollection<StoredTeventType> storedTypes)
+   internal void AssertStoredTeventTypesMapped(IReadOnlyCollection<StoredTeventType> storedTypes)
    {
       var unmapped = storedTypes.Where(it => !_interner.TryGetTypeId(it.InternedId, out _)).ToList();
       if(unmapped.Count > 0)
@@ -56,7 +56,7 @@ sealed class TeventTableMigration
 
    ///<summary>The rewriting of the stored tevents, which <paramref name="from"/> are the versions of, for a migration that verifies each with<br/>
    /// <paramref name="verifyRewrittenValue"/>: <c>ISerializedDataMigration.VerifyRewrittenValue</c>.</summary>
-   internal TeventRewriting RewritingFrom(SerializedDataVersions from, VerifyRewrittenValue verifyRewrittenValue) => new(this, from, verifyRewrittenValue);
+   internal TeventRewriter CreateTeventRewriter(SerializedDataVersions from, VerifyRewrittenValue verifyRewrittenValue) => new(this, from, verifyRewrittenValue);
 
    ///<summary>The verification a migration makes of each value it rewrites: it compares <paramref name="rewritten"/> with<br/>
    /// <paramref name="stored"/>, a value of <paramref name="declaredType"/>, member by member, as <paramref name="asRead"/> reads the stored value,<br/>
@@ -76,19 +76,19 @@ sealed class TeventTableMigration
       internal string? LastKnownName { get; }
    }
 
-   ///<summary>Rewrites the stored tevents it is given: see <see cref="RewritingFrom"/>.</summary>
-   internal sealed class TeventRewriting
+   ///<summary>Rewrites the stored tevents it is given: see <see cref="TeventTableMigration.CreateTeventRewriter"/>.</summary>
+   internal sealed class TeventRewriter
    {
       readonly TeventTableMigration _migration;
       readonly TeventStoreSerializer _asStored;
       readonly IStoredJson _asRead;
       readonly VerifyRewrittenValue _verify;
 
-      internal TeventRewriting(TeventTableMigration migration, SerializedDataVersions from, VerifyRewrittenValue verify)
+      internal TeventRewriter(TeventTableMigration migration, SerializedDataVersions from, VerifyRewrittenValue verify)
       {
          _migration = migration;
          _asStored = TeventStoreSerializer.At(from, migration._typeMap);
-         _asRead = IStoredJson.At(from, migration._typeMap, Option.IsAnAbsenceOfAValue);
+         _asRead = IStoredJson.At(from, migration._typeMap, Option.IsNoneType);
          _verify = verify;
       }
 
@@ -96,20 +96,20 @@ sealed class TeventTableMigration
       /// writes it, of <paramref name="stored"/>, as its row stores it: verified to have lost nothing of it.</summary>
       internal string Rewrite(Guid teventId, int internedTypeId, string stored)
       {
-         var wrapperType = WrapperTypeOf(internedTypeId);
+         var wrapperType = GetWrapperType(internedTypeId);
          var rewritten = _migration._serializer.Serialize(_asStored.Deserialize(wrapperType, stored));
          _verify($"the tevent {teventId} in the tevent store", wrapperType, stored, rewritten, _asRead);
          return rewritten;
       }
 
-      Type WrapperTypeOf(int internedTypeId) =>
+      Type GetWrapperType(int internedTypeId) =>
          _migration._interner.TryGetTypeId(internedTypeId, out var typeId)
             ? typeId.Type
             : throw new InvalidOperationException($"The type interned as {internedTypeId} is not mapped: the migration checks that every stored type is, before it rewrites anything.");
    }
 
-   ///<summary>The hold of no lock, whose disposal releases nothing.</summary>
-   sealed class NothingHeld : IAsyncDisposable
+   ///<summary>Represents a completed acquisition when no lock is required.</summary>
+   sealed class NoOpStoreLock : IAsyncDisposable
    {
       public ValueTask DisposeAsync() => ValueTask.CompletedTask;
    }

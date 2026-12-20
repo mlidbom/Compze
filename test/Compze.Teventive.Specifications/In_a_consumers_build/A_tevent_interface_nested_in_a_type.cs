@@ -8,7 +8,7 @@ namespace Compze.Teventive.Specifications.In_a_consumers_build;
 public class A_tevent_interface_nested_in_a_type
 {
    [XF] public async Task that_is_a_tevent_interface_gets_none() =>
-      (await ConsumerBuild.TeventStructureWarningsCompilingWithoutCompzeTeventive("""
+      (await ConsumerBuild.GetTeventStructureWarningsWithoutTeventiveAsync("""
                                                                                 public interface IDisplayTevent : ITevent
                                                                                 {
                                                                                    interface Connected : IDisplayTevent;
@@ -17,7 +17,7 @@ public class A_tevent_interface_nested_in_a_type
      .Must().BeEmpty();
 
    [XF] public async Task that_is_a_class_gets_CompzeTeventive0013_at_its_name() =>
-      (await ConsumerBuild.TeventStructureWarningsCompilingWithoutCompzeTeventive("""
+      (await ConsumerBuild.GetTeventStructureWarningsWithoutTeventiveAsync("""
                                                                                 public static class Displays
                                                                                 {
                                                                                    public interface IDisplayTevent : ITevent;
@@ -26,7 +26,7 @@ public class A_tevent_interface_nested_in_a_type
      .Must().SequenceEqual(["CompzeTeventive0013 at IDisplayTevent"]);
 
    [XF] public async Task that_is_an_interface_that_is_no_tevent_gets_CompzeTeventive0013_at_its_name() =>
-      (await ConsumerBuild.TeventStructureWarningsCompilingWithoutCompzeTeventive("""
+      (await ConsumerBuild.GetTeventStructureWarningsWithoutTeventiveAsync("""
                                                                                 public interface IDisplays
                                                                                 {
                                                                                    public interface IDisplayTevent : ITevent;
@@ -35,7 +35,7 @@ public class A_tevent_interface_nested_in_a_type
      .Must().SequenceEqual(["CompzeTeventive0013 at IDisplayTevent"]);
 
    [XF] public async Task that_is_a_class_nested_in_a_taggregates_tevent_interface_gets_CompzeTeventive0013_at_its_name() =>
-      (await ConsumerBuild.TeventStructureWarningsCompiling("""
+      (await ConsumerBuild.GetTeventStructureWarningsAsync("""
                                                             public interface IUserTevent : ITaggregateTevent
                                                             {
                                                                public static class PropertyUpdated

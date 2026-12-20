@@ -93,9 +93,9 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    TaggregateLookup<TTaggregate> HoldCommittedCopy<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
    {
       var committed = _store.Committed.FindInstance(id);
-      if(committed is not TTaggregate) return TaggregateLookup<TTaggregate>.ForTheInstanceHeld(id, committed);
+      if(committed is not TTaggregate) return TaggregateLookup<TTaggregate>.FromHeldInstance(id, committed);
 
-      var copy = (TTaggregate)_store.GetDeclaredClass(committed.GetType()).CopyOf(committed);
+      var copy = (TTaggregate)_store.GetDeclaredClass(committed.GetType()).CreateCopy(committed);
       Hold(new HeldTaggregate(copy, isNew: false));
       return TaggregateLookup<TTaggregate>.Found(id, copy);
    }
@@ -104,7 +104,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    {
       _store.AssertCanChangeStore();
       _store.AssertNoCommitInDoubt();
-      var taggregate = (TTaggregate)_store.GetDeclaredClass(typeof(TTaggregate)).NewInstance();
+      var taggregate = (TTaggregate)_store.GetDeclaredClass(typeof(TTaggregate)).CreateInstance();
       _createdTaggregates.Add(taggregate);
       ((ITaggregateStoreInternals)taggregate).UnitOfWork = _unitOfWork;
       HeldTaggregate? held = null;
@@ -162,9 +162,9 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
       _store.AssertNoCommitInDoubt();
    }
 
-   public void AssertNoPublishHasFailed()
+   public void AssertNoPublicationFailures()
    {
-      var failed = _heldTaggregates.Values.Select(it => it.Taggregate).Concat(_createdTaggregates).FirstOrDefault(it => ((ITaggregateStoreInternals)it).APublishHasFailed);
+      var failed = _heldTaggregates.Values.Select(it => it.Taggregate).Concat(_createdTaggregates).FirstOrDefault(it => ((ITaggregateStoreInternals)it).HasPublicationFailure);
       State.Assert(failed == null, $"A publish failed on {failed!.GetType().Name} {failed.Id} in this unit of work, so its state can't be trusted. The unit of work rolls back.");
    }
 
@@ -263,6 +263,6 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
 
       ///<summary>What a lookup of the taggregate as a <typeparamref name="TTaggregate"/> finds in this unit of work: none once it is deleted.</summary>
       internal TaggregateLookup<TTaggregate> GetLookupResult<TTaggregate>() where TTaggregate : class, ITaggregate =>
-         TaggregateLookup<TTaggregate>.ForTheInstanceHeld(Taggregate.Id, IsDeleted ? null : Taggregate);
+         TaggregateLookup<TTaggregate>.FromHeldInstance(Taggregate.Id, IsDeleted ? null : Taggregate);
    }
 }

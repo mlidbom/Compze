@@ -91,7 +91,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
       await memoryImage.StopTheEngineAndDisposeAsync();
    }
 
-   protected IReservedDatabase ReservedDatabase => _composition.Resolve<IDbPool>().DatabaseFor(DomainDatabase);
+   protected IReservedDatabase ReservedDatabase => _composition.RootResolver.Resolve<IDbPool>().DatabaseFor(DomainDatabase);
 
    protected static void RunInUnitOfWork(IDependencyInjectionContainer memoryImage, Action<ITaggregateStoreUpdater> work) =>
       memoryImage.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));

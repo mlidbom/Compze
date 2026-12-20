@@ -3,7 +3,7 @@
 **The rule set aside:** "Always use the locking primitives in Compze.Threading. IMonitor, IAwaitableMonitor, IMutex etc.
 NEVER raw lock, Monitor, Mutex etc."
 
-**Where:** `CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent>.Subscriptions` in Compze.Teventive (`_private`),
+**Where:** `RegistrationOrderTeventDispatcher<TTevent>.Subscriptions` in Compze.Teventive (`_private`),
 the implementation of `IMutableTeventDispatcher<TTevent>`. Nowhere else.
 
 **What it does instead:** a dispatch of a tevent whose wrapper type it has already resolved takes no lock at all: the
