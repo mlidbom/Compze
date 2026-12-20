@@ -60,8 +60,9 @@ An entity nested in a taggregate, or in a tomponent, or in a query model, has an
   `Tentity<…>`, `TeventiveRemovableEntity<…>`, `SelfGeneratingQueryModel<…>.Entity<…>` and its removable entity;
 - `IReadOnlyEntityCollection<TEntity, TEntityId>`, which becomes `IReadOnlyEntityCollection<TEntity>`, and
   `IEntityCollectionManager<…>`, `EntityCollection<…>` and `RoutedEntityCollection<…>`;
-- `IGetSetTaggregateEntityTeventEntityId<TEntityId, …>` and `IGetTaggregateEntityTeventEntityId<…, TEntityId>`, which
-  get and set an `EntityId`.
+- the interfaces formerly declared as `IGetSetTaggregateEntityTeventEntityId<TEntityId, …>` and
+  `IGetTaggregateEntityTeventEntityId<…, TEntityId>`, now `Tevents.ITeventEntityIdGetterSetter<TTeventImplementation, TTevent>`
+  and `Tevents.ITeventEntityIdGetter<TTevent>`, which get and set an `EntityId`.
 
 **The getter/setter interfaces stay, with one type parameter fewer.** They don't exist to carry an id type: they say
 where on the entity's tevents its id is, which the consumer declares, as a property of its own name on its tevent
@@ -167,7 +168,7 @@ Each builds with no warnings, passes the whole suite on threadripper, and is com
   `VersionedTentity.cs` are named after what they hold now, `IEntity.cs` and `VersionedEntity.cs`. The Compze.Must
   specifications that used `ValueWrapper<int>` as any value with value equality use `EntityId`.
 - **4:** as designed, and the shared tentities too: `ISharedTentityTevent` is no longer generic and declares
-  `EntityId EntityId`, which a Compze-declared property can do there, as shared tentities don't nest. `GetId` returns an
+  `EntityId EntityId`, which a Compze-declared property can do there, as shared tentities don't nest. `ITeventEntityIdGetter.GetEntityId` returns an
   `EntityId?`: null until the entity publishes the tevent, so a tevent class initializes its id property with `null!`,
   as `TaggregateTevent` does its `TaggregateId`. `IReadOnlyEntityCollection`'s indexer went at first,
   as CA1043 warns of an indexer by anything but an integer or a string; Magnus had it back, with CA1043 suppressed on it:
@@ -178,7 +179,7 @@ Each builds with no warnings, passes the whole suite on threadripper, and is com
 ### Found while building 4: Cloyt numbers its topics by their nested entity id
 
 Cloyt's `TopicList` represents its topics as nested entities whose id is the topic's number, an `int`
-(`IGetSetTaggregateEntityTeventEntityId<int, Topic, …>`, `TheTopicNumbered(int)`), and its rows restore each topic by that
+(`IGetSetTaggregateEntityTeventEntityId<int, Topic, …>` at the time, `TheTopicNumbered(int)`), and its rows restore each topic by that
 number. Under the decision a topic needs an `EntityId` of its own, with its number a property of the topic, and its
 stored rows a `Guid` for each topic, which they don't hold: Cloyt derives or adds one when it takes the release.
 This is the cost of nested entities' ids being `EntityId`s for a consumer that keyed them naturally; `IEntity`'s
