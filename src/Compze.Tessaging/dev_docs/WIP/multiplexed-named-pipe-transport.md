@@ -180,7 +180,7 @@ a delivery-start notification.
 ## Version 6: one request carries a run of a delivery stream's exactly-once tessages
 
 Built 2026-12-14 on the branch delivering-a-pairs-waiting-tessages-in-batches, on Magnus's go on the topic
-`872c58eabf324e46ab959e76e564a287`: [delivering a pair's waiting tessages in batches](delivering-a-pairs-waiting-tessages-in-batches.md).
+`872c58eabf324e46ab959e76e564a287`: [delivering a pair's queued tessages in batches](delivering-a-pairs-queued-tessages-in-batches.md).
 
 - **A request of kind 1, exactly-once tessages,** replaces the kinds 1 and 2, an exactly-once tevent and an exactly-once
   tommand, which carried one tessage each. After its empty extension block come the sender's endpoint id, a

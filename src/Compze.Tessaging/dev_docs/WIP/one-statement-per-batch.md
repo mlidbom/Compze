@@ -26,7 +26,7 @@ The SQL Server run handled 2,000 tevents in 3,306 ms. Admission's loop took 2,02
 The last mark of warmup can finish during it and the last mark of the run can finish after the last handler.
 These are elapsed times in the two loops, including the database work and waits. Only the comparison with the
 changed build can say how much of that time we can save. The old estimate of 2 to 3 ms per row predates the
-[rounds and the fix to SQL Server's numbering plan](taking-a-pairs-sequence-from-its-committed-rows.md).
+[rounds and the fix to SQL Server's numbering plan](assigning-sequence-numbers-to-a-pairs-committed-rows.md).
 
 **Leave marking to the stream.** On SQL Server, 0.011 ms per row separates the whole mark from its loop.
 Even on MySQL, with its expensive commits, the difference was about 0.08 ms. Sharing the numbering commit
@@ -36,7 +36,7 @@ has its own atomic commit and lets the stream wait for exactly what it delivered
 
 ## Why this preserves exactly-once delivery in order
 
-A batch belongs to one pair. The [delivery stream](delivering-a-pairs-waiting-tessages-in-batches.md) takes
+A batch belongs to one pair. The [delivery stream](delivering-a-pairs-queued-tessages-in-batches.md) takes
 consecutive positions from its head, recomputes the head's predecessor from the durable dispatching rows on
 each attempt, and has each following tessage declare the preceding position. The receiver checks the chain
 before using its bounds. A missing or stranded row can end a batch. Only the head can cross a hole.
@@ -161,8 +161,8 @@ operation and attempt. There are five attempts in all, so a persistent failure s
 ## Comparing the builds
 
 Threadripper ran both endpoints and its own database servers. Debug builds, Microsoft DI, named pipes.
-The [rounds study](taking-a-pairs-sequence-from-its-committed-rows.md) supplied the ten facts, and the
-[batching study](delivering-a-pairs-waiting-tessages-in-batches.md) the backlog.
+The [rounds study](assigning-sequence-numbers-to-a-pairs-committed-rows.md) supplied the ten facts, and the
+[batching study](delivering-a-pairs-queued-tessages-in-batches.md) the backlog.
 
 - Main with probes is `a3ea2c6b6` on `one-statement-per-batch-measurements`. The same probes on the change
   at `caa2237a4` are `5e96d517a` on `one-statement-per-batch-measured`. Neither set of probes ships.
