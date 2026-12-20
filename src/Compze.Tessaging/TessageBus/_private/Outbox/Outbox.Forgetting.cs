@@ -17,6 +17,12 @@ partial class Outbox
    /// of the endpoint's own storage, and fatal, as the numbering's is.</remarks>
    internal sealed class Forgetting : IDisposable
    {
+      //performance: On threadripper's durable MySQL, delivery with the forgetting measured up to a fifth slower than without it
+      //   in two of the seven throughput scenarios: one tevent after another, and ten at once in order per key. Not explained:
+      //   a guess is that deleting a tessage row has InnoDB check the dispatching rows' foreign key, and lock where such rows
+      //   would be, which inserts of new rows wait for. dev_docs/measurements/deleting-handled-tessages-at-once-or-keeping-them.md,
+      //   section 6, has the numbers. Magnus, 2026-12-20: "Fine tuning performance on MySql can wait."
+
       ///<summary>The most received tessages one forgetting for a receiver forgets. Forgetting that many has it forget for the receiver<br/>
       /// again, in the next pass.</summary>
       const int MostAtOnce = 500;
