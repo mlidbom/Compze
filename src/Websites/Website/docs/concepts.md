@@ -87,15 +87,15 @@ A tentity written once, and kept in a collection by many different taggregates.
 See [Shared tentities](~/Compze/Teventive/Taggregates/_docs/shared-tentities.md).
 
 ### Taggregate store
-Where taggregates are kept. A *tevent store* keeps every tevent a taggregate has published, and rebuilds the taggregate
-by applying them again. A *memory image state store* keeps the taggregates' state.
+Where taggregates are stored. A *tevent store* stores every tevent a taggregate has published, and rebuilds the taggregate
+by applying them again. A *memory image state store* stores the taggregates' state.
 See [Taggregate stores](~/Compze/Teventive/Taggregates/_docs/taggregate-stores.md), [the tevent store](~/Compze/Teventive/Taggregates/_docs/the-tevent-store.md)
 and [the memory image state store](~/Compze/Teventive/Taggregates/_docs/the-memory-image-state-store.md).
 
 ## Compze's libraries
 
 ### Teventive
-Teventive programming: tevents, taggregates, and the stores that keep them. Start with
+Teventive programming: tevents, taggregates, and the stores that store them. Start with
 [Tevents](~/Compze/Teventive/Taggregates/_docs/definition.md).
 
 ### Tessaging
@@ -108,22 +108,36 @@ What lets tessages cross between the parts of a system that don't share a contai
 through which the other endpoints reach it, and an identity that stays the same across processes and restarts.
 See [Endpoints](~/Compze/Tessaging/_docs/endpoints.md).
 
+### Domain database
+The database of an application's domain: its exactly-once endpoints join it, Compze's stores store their tables in it, and
+the domain stores its own data there too, so that one transaction covers them all. Any number of endpoints can share one.
+See [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#the-environment).
+
 ### Ordering partition
 A set of an endpoint's exactly-once tessages that it handles one at a time, in the order they arrived, at the same time
 as the tessages of its other partitions: such as the tevents of one order. The endpoint's ordering partitioner names
 each tessage's partition. [Ordering partitions](~/Compze/Tessaging/_docs/ordering-partitions.md)
 
 ### Offline ordering partition
-An ordering partition whose tessages the endpoint keeps, untried, until the application brings it back online, while it
+An ordering partition whose tessages the endpoint stores, untried, until the application brings it back online, while it
 handles its other partitions' tessages. [Offline ordering partitions](~/Compze/Tessaging/_docs/offline-ordering-partitions.md)
 
 ### Type id
 The GUID by which Compze stores and sends a type, which the type's assembly maps it to in its type mapper: a type renamed or
 moved keeps it, so what was stored and sent before still reads as that type. [Type ids](~/docs/type-ids.md)
 
+### Serialized data version
+A number an assembly declares, and raises with each change to how its types are serialized that what was stored before
+doesn't match, such as a renamed member. Each change is declared where it was made, with the version it was made in. [Serialized data versions](~/docs/serialized-data/serialized-data-versions.md)
+
+### Migration of a domain database
+What an application's migration program runs at every deploy, with the application stopped and a backup taken: it
+rewrites what Compze's stores have stored in the domain database as the types are now, and records the build's
+serialized data versions there. [Migrating a domain database](~/docs/serialized-data/migrating-a-domain-database.md)
+
 ### Scheduled tevent
 A plain exactly-once tevent an endpoint commits to publish once its UTC clock reaches a specified time. The
-publishing endpoint keeps it in its inbox until then. Publication selects the subscribers.
+publishing endpoint stores it in its inbox until then. Publication selects the subscribers.
 [Scheduled tevents](~/Compze/Tessaging/_docs/scheduled-tevents.md)
 
 ### Nontransactional at-least-once tommand handler
