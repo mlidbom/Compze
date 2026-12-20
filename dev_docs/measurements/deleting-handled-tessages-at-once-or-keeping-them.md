@@ -7,7 +7,7 @@ The question: today the inbox marks a handled tessage's row succeeded and keeps 
 the unit of work that handles the tessage, or keep rows for a retention window and have a cleanup job delete them in
 batches, at a quiet time?
 
-Only the inbox was measured. The outbox would change the same way, and is not measured here.
+Sections 1 to 5 measure the inbox. Section 6 measures the outbox, which was changed after Magnus chose deleting at once.
 
 ## How
 
@@ -134,6 +134,37 @@ On a table emptied first. 3,000 tessages on MySQL, whose Receiver falls minutes 
 | SQL Server | 4 MB: 515 pages; the `TessageId` index 99% fragmented, 66% full | 1 page in each index |
 
 PostgreSQL leaves one dead row for each handled tessage in either model: the update's old row, or the deleted row.
+
+## 6. The outbox, measured after the go
+
+Deleting at once was then built into the outbox: what a receiver has received is deleted, keeping, of each receiver, the
+last received row that the next declared predecessor may be. Three versions of it, each against main, which keeps
+everything, in three runs alternating with main's, as in section 1, from 10:04 to 11:03, threadripper held again. Each
+build in a checkout of its own, with the throughput facts' timed runs lengthened as in section 1. Change of the median
+against main's:
+
+| Scenario | In the acknowledgement's transaction: MySQL | SQL Server | On a thread of its own: MySQL | SQL Server | In passes a second apart: PostgreSQL | MySQL | SQL Server |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| One after another, tevents | −14% | −25% | −16% | −6% | +6% | −27% | −4% |
+| One after another, tommands | −13% | +40% | −15% | +10% | −14% | −4% | +12% |
+| Ten at once, tevents | −4% | −4% | −4% | −2% | +9% | +2% | −3% |
+| Ten at once, `HandlingOrder.None` | −10% | −37% | −12% | −6% | +19% | −8% | +1% |
+| Four pairs at once, in all | −21% | −12% | −23% | −9% | +8% | −2% | −2% |
+| A backlog in one unit of work | −18% | −38% | −2% | −6% | +7% | +2% | −3% |
+| Ten at once, in order per key | −25% | −1% | −19% | +0% | −0% | −23% | +1% |
+
+- **In the acknowledgement's transaction,** the delivery stream waited for four more statements for each batch it delivered.
+- **On a thread of its own,** the stream only marks, but the forgetting committed once for each acknowledgement: on MySQL,
+  each commit waits for the disk.
+- **In passes a second apart,** what the acknowledgements of a second left is forgotten in one transaction for each receiver.
+  SQL Server and PostgreSQL are as fast as main or faster. MySQL is too, but for two scenarios: one tevent after another,
+  whose runs measured 108, 75 and 77 against main's 106, and ten at once in order per key, 186 against 241, in all three runs.
+- Main's own runs varied by 10% or more from one set to the next, such as SQL Server's tommands one after another: 511 in
+  section 1, 375 and 404 here. Its PostgreSQL backlog dropped to 731 a second in one run and timed out in another; the
+  builds that delete never did, in nine runs.
+- Not explained yet: what still costs MySQL a fifth in those two scenarios. The outbox's dispatching rows have a foreign key
+  to its tessage rows, and deleting a tessage row has InnoDB lock the dispatching rows' index where they would be, which
+  inserts of new rows may wait for. That is a guess, not measured.
 
 ## Incidents in the runs
 
