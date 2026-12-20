@@ -67,7 +67,7 @@ What compiler-enforced identity buys:
 - **A declaration class IS one endpoint.** Identity is type-level, so two instances of one declaration are
   two builds of the *same* endpoint — which is exactly how restart scenarios and the
   one-process-per-endpoint rule are specified: register the same declaration on two hosts and the second
-  process is refused by the endpoint's process lock.
+  process is rejected by the endpoint's process lock.
 
 ### Standalone identity types
 
@@ -103,7 +103,7 @@ only what its endpoint actually uses:
 | Override | Meaning |
 |---|---|
 | `RequiredPeers` | peers this endpoint requires by id; everything published before a required peer's first contact is held for it |
-| `UnqueuedPeers` | peers this endpoint deliberately keeps nothing for — the per-peer opt-down from queue-while-down |
+| `UnqueuedPeers` | peers this endpoint disables offline queueing for — the per-peer opt-down from queue-while-down |
 | `HandlerAvailabilityTimeout` | how long a send with no live route waits for one to appear before failing loud |
 
 **Registration overrides** — one virtual method per tessage-handler kind, each receiving *the minimal
@@ -123,7 +123,7 @@ The tier split is the point: **the wiring rule is structural**. A best-effort en
 delivery machinery, so its declaration base simply *has no* exactly-once registration overrides — the mistake
 of registering an exactly-once handler on a best-effort endpoint is mostly not expressible at all. What the
 type system cannot express (a subscription's guarantee arrives via wrapper types no generic constraint can
-see) is asserted at registration, and the build-time roster check remains the last line of defense.
+see) is asserted at registration, and the build-time handler map check remains the last line of defense.
 
 **The general `Declare` override** — receives the endpoint's full `ExactlyOnceEndpointBuilder` /
 `BestEffortEndpointBuilder`. This is the escape hatch for everything the specific overrides do not cover,
@@ -165,7 +165,7 @@ An endpoint whose environment differs from its co-hosted neighbors' registers wi
 
 ```csharp
 //The testing host's environment, plus announcing to one more registry:
-class EnvironmentAlsoAnnouncingTo(IEndpointEnvironment environment, IEndpointAddressAnnouncer additionalTarget) : IEndpointEnvironment
+class AdditionalAnnouncerEnvironment(IEndpointEnvironment environment, IEndpointAddressAnnouncer additionalTarget) : IEndpointEnvironment
 {
    public void Configure(EndpointBuilder endpointBuilder)
    {
@@ -192,7 +192,7 @@ environment to pin a missing-declaration failure (`Given_two_best_effort_endpoin
 5. The general `Declare` override runs, receiving the full builder.
 6. The build closes: foundation asserts (transport, serializer, database) fail loud naming what is missing,
    the tier machinery and shared endpoint core register, the container builds, the type map composes, and
-   the roster's soundness is asserted. The builder exists only inside the build; declaring afterward
+   the handler map's soundness is asserted. The builder exists only inside the build; declaring afterward
    explodes.
 
 A host's `RegisterEndpoint(declaration)` is exactly this, on a fresh container builder from the host's

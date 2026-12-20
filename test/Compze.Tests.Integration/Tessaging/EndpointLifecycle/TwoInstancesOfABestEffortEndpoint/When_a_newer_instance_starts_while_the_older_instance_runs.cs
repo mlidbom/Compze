@@ -12,61 +12,61 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
-using static Compze.Tests.Integration.Tessaging.EndpointLifecycle.TwoInstancesOfABestEffortEndpoint.InstancesOfOneEndpoint;
+using static Compze.Tests.Integration.Tessaging.EndpointLifecycle.TwoInstancesOfABestEffortEndpoint.EndpointInstances;
 
 // ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle.TwoInstancesOfABestEffortEndpoint;
 
-///<summary>The older instance of a best-effort endpoint runs, and a peer has met it, when the newer instance starts: a handover<br/>
+///<summary>The older instance of a best-effort endpoint runs, and a peer has discovered it, when the newer instance starts: a handover<br/>
 /// to a new process that overlaps the old one. Each participates in one registry on an <see cref="EndpointRegistryServer"/><br/>
 /// through a <see cref="NetworkEndpointRegistry"/> of its own, as processes on different machines would. The newer instance<br/>
-/// reads the registry as the server last told it, which can still list the older instance.</summary>
+/// reads the registry as the server last reported, which can still list the older instance.</summary>
 public class When_a_newer_instance_starts_while_the_older_instance_runs : UniversalTestBase
 {
    const string RegistryName = "the registry the instances and the peer share";
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+   static readonly TimeSpan DiscoveryTimeout = TimeSpan.FromSeconds(30);
 
    readonly EndpointRegistryServer _server = EndpointRegistryServer.StartListeningAt(new IPEndPoint(IPAddress.Loopback, port: 0));
    readonly List<NetworkEndpointRegistry> _registries = [];
    readonly List<BestEffortEndpoint> _endpoints = [];
-   readonly NetworkEndpointRegistry _registryOfThePeer;
+   readonly NetworkEndpointRegistry _peerRegistry;
    readonly BestEffortEndpoint _peer;
    readonly BestEffortEndpoint _olderInstance;
    BestEffortEndpoint _newerInstance = null!;
-   EndpointAddress _addressOfTheOlderInstance = null!;
-   EndpointAddress _addressOfTheNewerInstance = null!;
+   EndpointAddress _olderInstanceAddress = null!;
+   EndpointAddress _newerInstanceAddress = null!;
 
    public When_a_newer_instance_starts_while_the_older_instance_runs()
    {
-      _registryOfThePeer = OpenTheRegistry();
-      _peer = BuildParticipatingIn(new PeerDeclaration(), _registryOfThePeer);
-      _olderInstance = BuildParticipatingIn(new OlderInstanceDeclaration(), OpenTheRegistry());
+      _peerRegistry = OpenRegistry();
+      _peer = BuildRegistryParticipant(new PeerDeclaration(), _peerRegistry);
+      _olderInstance = BuildRegistryParticipant(new OlderInstanceDeclaration(), OpenRegistry());
    }
 
    protected override async Task InitializeAsyncInternal()
    {
       await _peer.StartAsync();
       await _olderInstance.StartAsync();
-      _addressOfTheOlderInstance = _olderInstance.Address!;
-      await _peer.AwaitReadinessAsync(ReadinessTypes.From(typeof(WhichInstanceAnswersTuery)), timeout: Patience);
+      _olderInstanceAddress = _olderInstance.Address!;
+      await _peer.AwaitReadinessAsync(ReadinessTypes.From(typeof(RespondingInstanceTuery)), timeout: DiscoveryTimeout);
 
-      _newerInstance = BuildParticipatingIn(new NewerInstanceDeclaration(), OpenTheRegistry());
+      _newerInstance = BuildRegistryParticipant(new NewerInstanceDeclaration(), OpenRegistry());
       await _newerInstance.StartAsync();
-      _addressOfTheNewerInstance = _newerInstance.Address!;
-      await _olderInstance.Stopped.WaitAsync(Patience).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-      await _peer.AwaitReadinessAsync(ReadinessTypes.From(typeof(TueryOnlyTheNewerInstanceAnswers)), timeout: Patience);
+      _newerInstanceAddress = _newerInstance.Address!;
+      await _olderInstance.Stopped.WaitAsync(DiscoveryTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+      await _peer.AwaitReadinessAsync(ReadinessTypes.From(typeof(NewerInstanceOnlyTuery)), timeout: DiscoveryTimeout);
    }
 
-   NetworkEndpointRegistry OpenTheRegistry()
+   NetworkEndpointRegistry OpenRegistry()
    {
       var registry = NetworkEndpointRegistry.Open(RegistryName, _server.Address);
       _registries.Add(registry);
       return registry;
    }
 
-   BestEffortEndpoint BuildParticipatingIn(IBestEffortEndpointDeclaration declaration, NetworkEndpointRegistry registry)
+   BestEffortEndpoint BuildRegistryParticipant(IBestEffortEndpointDeclaration declaration, NetworkEndpointRegistry registry)
    {
       var endpoint = declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithRegistryParticipation(registry));
       _endpoints.Add(endpoint);
@@ -83,14 +83,14 @@ public class When_a_newer_instance_starts_while_the_older_instance_runs : Univer
    [PCT] public void the_older_instance_stops_on_a_fatal_failure() => _olderInstance.Stopped.Status.Must().Be(TaskStatus.Faulted);
 
    [PCT] public void the_failure_says_that_a_newer_instance_at_the_newer_instances_address_supersedes_it() =>
-      MessagesOfWhatStopped(_olderInstance).Must().Satisfy(it => it.Any(message => message.Contains($"a newer instance of it runs at {_addressOfTheNewerInstance.Uri}, and supersedes this one", StringComparison.Ordinal)));
+      GetStopFailureMessages(_olderInstance).Must().Satisfy(it => it.Any(message => message.Contains($"a newer instance of it runs at {_newerInstanceAddress.Uri}, and supersedes this one", StringComparison.Ordinal)));
 
    [PCT] public void the_newer_instance_runs_on() => new { _newerInstance.IsRunning, HasStopped = _newerInstance.Stopped.IsCompleted }.Must().Satisfy(it => it.IsRunning && !it.HasStopped);
 
    [PCT] public void the_registry_lists_the_newer_instance_and_not_the_older() =>
-      _registryOfThePeer.ServerEndpointAddresses.Select(it => it.Uri).ToList().Must().Satisfy(it => it.Contains(_addressOfTheNewerInstance.Uri) && !it.Contains(_addressOfTheOlderInstance.Uri));
+      _peerRegistry.ServerEndpointAddresses.Select(it => it.Uri).ToList().Must().Satisfy(it => it.Contains(_newerInstanceAddress.Uri) && !it.Contains(_olderInstanceAddress.Uri));
 
-   [PCT] public void the_peers_tuery_is_answered_by_the_newer_instance() =>
-      _peer.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new WhichInstanceAnswersTuery()))
-           .AnsweredBy.Must().Be(TheNewerInstance);
+   [PCT] public void the_newer_instance_responds_to_the_peers_tuery() =>
+      _peer.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new RespondingInstanceTuery()))
+           .AnsweredBy.Must().Be(NewerInstance);
 }

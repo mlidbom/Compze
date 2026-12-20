@@ -16,7 +16,7 @@ using static Compze.Must.MustActions;
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
 ///<summary>Stopping an endpoint (<see cref="IEndpoint.StopAsync"/>) is the mirror of starting it, and a step of its own<br/>
-/// before disposal: a stopped endpoint serves nothing, while its container keeps serving, and it keeps its process lock, until<br/>
+/// before disposal: a stopped endpoint serves nothing, while its container keeps serving, and it holds its process lock, until<br/>
 /// the endpoint is disposed — so a caller whose components are bound to one thread stops first, then disposes from that thread.</summary>
 public class Given_a_started_exactly_once_endpoint : UniversalTestBase
 {
@@ -104,7 +104,7 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
       public class and_an_endpoint_with_the_same_identity_then_starts_on_another_host : after_it_stops
       {
          readonly TestingEndpointHost _otherHost;
-         Exception _whatTheOtherHostsStartThrew = null!;
+         Exception _otherHostStartupException = null!;
 
          public and_an_endpoint_with_the_same_identity_then_starts_on_another_host()
          {
@@ -115,7 +115,7 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _whatTheOtherHostsStartThrew = (await InvokingAsync(() => _otherHost.StartAsync()).Must().ThrowAsync<Exception>()).Which;
+            _otherHostStartupException = (await InvokingAsync(() => _otherHost.StartAsync()).Must().ThrowAsync<Exception>()).Which;
          }
 
          protected override async Task DisposeAsyncInternal()
@@ -124,19 +124,19 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
             await base.DisposeAsyncInternal();
          }
 
-         [PCT] public void that_endpoint_is_refused_since_the_stopped_endpoint_keeps_its_process_lock_until_it_is_disposed() =>
-            _whatTheOtherHostsStartThrew.ToString().Must().Contain("is already running in another process");
+         [PCT] public void that_endpoint_is_rejected_since_the_stopped_endpoint_holds_its_process_lock_until_it_is_disposed() =>
+            _otherHostStartupException.ToString().Must().Contain("is already running in another process");
       }
 
       public class and_is_then_disposed_and_an_endpoint_with_the_same_identity_then_starts_on_another_host : after_it_stops
       {
          readonly TestingEndpointHost _otherHost;
-         readonly ExactlyOnceEndpoint _endpointOnTheOtherHost;
+         readonly ExactlyOnceEndpoint _otherHostEndpoint;
 
          public and_is_then_disposed_and_an_endpoint_with_the_same_identity_then_starts_on_another_host()
          {
             _otherHost = MatrixEndpointHost.Create(_rootContainer);
-            _endpointOnTheOtherHost = _otherHost.RegisterEndpoint(new StoppedEndpointDeclaration());
+            _otherHostEndpoint = _otherHost.RegisterEndpoint(new StoppedEndpointDeclaration());
          }
 
          protected override async Task InitializeAsyncInternal()
@@ -152,7 +152,7 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
             await base.DisposeAsyncInternal();
          }
 
-         [PCT] public void that_endpoint_runs_because_the_disposal_released_the_process_lock() => _endpointOnTheOtherHost.IsRunning.Must().BeTrue();
+         [PCT] public void that_endpoint_runs_because_the_disposal_released_the_process_lock() => _otherHostEndpoint.IsRunning.Must().BeTrue();
       }
 
       ///<summary>The scenario stopping exists for: a UI thread blocking on the disposal of an endpoint whose container holds<br/>

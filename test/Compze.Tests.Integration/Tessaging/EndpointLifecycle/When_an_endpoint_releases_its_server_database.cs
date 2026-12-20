@@ -36,7 +36,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       {
          var firstEndpoint = firstHost.RegisterEndpoint(new EndpointDeclaration());
          await firstHost.StartAsync();
-         InternTypeAndReadItBack(firstEndpoint);
+         RoundTripInternedType(firstEndpoint);
          await firstEndpoint.DisposeAsync();
          await _database.DropAsync();
       }
@@ -45,12 +45,12 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       await using var nextHost = MatrixEndpointHost.Create(endpointRoot);
       var nextEndpoint = nextHost.RegisterEndpoint(new EndpointDeclaration());
       await nextHost.StartAsync();
-      InternTypeAndReadItBack(nextEndpoint).Must().Be(typeof(CQRS.UserRegistered));
+      RoundTripInternedType(nextEndpoint).Must().Be(typeof(CQRS.UserRegistered));
    }
 
    protected override void DisposeInternal() => _database?.Dispose();
 
-   static Type InternTypeAndReadItBack(ExactlyOnceEndpoint endpoint)
+   static Type RoundTripInternedType(ExactlyOnceEndpoint endpoint)
    {
       var interner = endpoint.ServiceLocator.Resolve<ITypeIdInterner>();
       var typeId = endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(CQRS.UserRegistered));
@@ -65,7 +65,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
    }
 
    ///<summary>An application's own database, with a login of its own, created for this case on the server of a database the test's DbPool<br/>
-   /// lends, through a session on that database, whose login may create databases and logins. The DbPool tells no connection string, so the<br/>
+   /// lends, through a session on that database, whose login may create databases and logins. The database pool exposes no connection string, so the<br/>
    /// application's is that session's, which its driver shows without the password, with the database and the login of its own.</summary>
    ///<remarks>Other test processes may still have idle connections to a database previously released to the shared <see cref="IDbPool"/>, so<br/>
    /// the reservation only locates the server.</remarks>
@@ -88,7 +88,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
          poolBuilder.Registrar.RegisterMatrixDbPoolIfNeeded(AdministrationReservation);
          _pool = poolBuilder.Build();
          _administrator = _pool.RootResolver.Resolve<IDbPool>().DatabaseFor("database administration").OpenIndependentSession();
-         _connectionString = WithTheDefaultsOfAnApplicationsConnections(_administrator switch
+         _connectionString = GetApplicationConnectionString(_administrator switch
          {
             SqlConnection sqlServer => new SqlConnectionStringBuilder(sqlServer.ConnectionString) { InitialCatalog = _name, UserID = _name, Password = _password, IntegratedSecurity = false },
             NpgsqlConnection postgreSql => new NpgsqlConnectionStringBuilder(postgreSql.ConnectionString) { Database = _name, Username = _name, Password = _password },
@@ -100,7 +100,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
                                            mySql: $"CREATE USER '{_name}'@'%' IDENTIFIED BY '{_password}'"));
 
          //The administrator's session is one of its own, unpooled and enlisting in nothing: the application's connections are pooled.
-         static string WithTheDefaultsOfAnApplicationsConnections(DbConnectionStringBuilder settings)
+         static string GetApplicationConnectionString(DbConnectionStringBuilder settings)
          {
             foreach(var keyword in new[] { "Pooling", "Enlist", "Auto Enlist" })
                if(settings.ContainsKey(keyword)) settings.Remove(keyword);
@@ -111,12 +111,12 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       internal IDependencyInjectionContainer BuildEndpointRoot()
       {
          var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-         builder.Registrar.Register(Singleton.For<IConfiguration>().Instance(TheApplicationsConfiguration()));
+         builder.Registrar.Register(Singleton.For<IConfiguration>().Instance(CreateApplicationConfiguration()));
          return builder.Build();
       }
 
       ///<summary>Configuration as an application has it, holding the endpoint's connection string by the name its domain database is declared by.</summary>
-      IConfiguration TheApplicationsConfiguration() =>
+      IConfiguration CreateApplicationConfiguration() =>
          new ConfigurationBuilder().AddInMemoryCollection([new($"ConnectionStrings:{EndpointDeclaration.Id}", _connectionString)]).Build();
 
       ///<summary>Creates the database, owned by its login.</summary>

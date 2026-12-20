@@ -28,7 +28,7 @@ public partial class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in_
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            WhatTheFirstsDisposalThrew = await TheFirst.DisposeReturningWhatItThrowsAsync();
+            WhatTheFirstsDisposalThrew = await TheFirst.DisposeAndCaptureFailureAsync();
          }
 
          [PCT] public void the_disposal_throws_nothing() => (WhatTheFirstsDisposalThrew?.ToString()).Must().BeNull();
@@ -48,7 +48,7 @@ public partial class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in_
             TheFirst.Clock.Advance(TheKeepaliveInterval);
             await TheFirst.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
             _whatTheFirstsStoppedFaultedWith = TheFirst.Endpoint.Stopped.Exception?.ToString();
-            WhatTheFirstsDisposalThrew = await TheFirst.DisposeReturningWhatItThrowsAsync();
+            WhatTheFirstsDisposalThrew = await TheFirst.DisposeAndCaptureFailureAsync();
          }
 
          [PCT] public void its_Stopped_faults_saying_the_session_holding_its_process_lock_died() =>

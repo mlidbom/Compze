@@ -37,7 +37,7 @@ public class Given_a_host_whose_endpoints_stop_fails_retracting_its_address : Un
    }
 
    ///<summary>What the endpoint's <see cref="IEndpoint.Stopped"/> task faulted with, once the endpoint has stopped.</summary>
-   private protected async Task<Exception> WhatTheEndpointsStoppedTaskFaultedWithAsync() =>
+   private protected async Task<Exception> GetStopFailureAsync() =>
       (await InvokingAsync(() => FailingEndpoint.Stopped).Must().ThrowAsync<ObjectDisposedException>()).Which;
 
    protected override async Task DisposeAsyncInternal()
@@ -51,8 +51,8 @@ public class Given_a_host_whose_endpoints_stop_fails_retracting_its_address : Un
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         DisposalFailure = await Host!.DisposeReturningWhatItThrowsAsync();
-         RetractionFailure = await WhatTheEndpointsStoppedTaskFaultedWithAsync();
+         DisposalFailure = await Host!.DisposeAndCaptureFailureAsync();
+         RetractionFailure = await GetStopFailureAsync();
       }
 
       [PCT] public void the_hosts_disposal_throws_the_retraction_failure_the_endpoints_stop_ended_on() =>
@@ -67,8 +67,8 @@ public class Given_a_host_whose_endpoints_stop_fails_retracting_its_address : Un
       {
          await base.InitializeAsyncInternal();
          _stopFailure = (await InvokingAsync(() => FailingEndpoint.StopAsync()).Must().ThrowAsync<Exception>()).Which;
-         DisposalFailure = await Host!.DisposeReturningWhatItThrowsAsync();
-         RetractionFailure = await WhatTheEndpointsStoppedTaskFaultedWithAsync();
+         DisposalFailure = await Host!.DisposeAndCaptureFailureAsync();
+         RetractionFailure = await GetStopFailureAsync();
       }
 
       [PCT] public void the_endpoints_stop_throws_the_retraction_failure() => _stopFailure.Must().Be(RetractionFailure);

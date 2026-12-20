@@ -68,7 +68,7 @@ public class Given_two_best_effort_endpoints_in_hosts_of_their_own_each_particip
 
    class RequestingEndpointDeclaration : BestEffortEndpointDeclaration<RequestingEndpointDeclaration>, IEndpointIdentity
    {
-      public static string Name => "EndpointAskingThroughARegistryServer";
+      public static string Name => "RegistryRequester";
       public static EndpointId Id { get; } = new(Guid.Parse("6B2E8F14-9C37-4D5A-A1E0-73F4C8D25B96"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
@@ -76,7 +76,7 @@ public class Given_two_best_effort_endpoints_in_hosts_of_their_own_each_particip
 
    class RespondingEndpointDeclaration : BestEffortEndpointDeclaration<RespondingEndpointDeclaration>, IEndpointIdentity
    {
-      public static string Name => "EndpointAnsweringThroughARegistryServer";
+      public static string Name => "RegistryResponder";
       public static EndpointId Id { get; } = new(Guid.Parse("E47A1D63-5F08-4B92-8C3E-0A9D6B17F452"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();

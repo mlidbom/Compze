@@ -22,34 +22,34 @@ using Compze.UnitOfWork;
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle.FatalFailures;
 
 ///<summary>An endpoint stops on a fatal failure (<see cref="IEndpoint.Stopped"/>) while its start (<see cref="IEndpoint.StartAsync"/>)<br/>
-/// waits in initial discovery for the answer of a peer that never answers, with its address announced and its transport listening.<br/>
+/// waits in initial discovery for a response from a nonresponding peer, with its address announced and its transport listening.<br/>
 /// The fatal failure is a tevent arriving from a publisher, of a type the endpoint doesn't map. Nothing the start's caller did ended<br/>
 /// the start.</summary>
 public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_initial_discovery : UniversalTestBase
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+   static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(30);
 
-   readonly TemporaryEndpointRegistry _registryTheSubscriberAnnouncesItselfTo = new();
-   readonly TemporaryEndpointRegistry _registryTheSubscriberDiscoversThrough = new();
-   readonly NonRespondingPeer _peerWithholdingItsAnswer = NonRespondingPeer.StartListeningOnMatrixTransport();
+   readonly TemporaryEndpointRegistry _announcementRegistry = new();
+   readonly TemporaryEndpointRegistry _discoveryRegistry = new();
+   readonly NonRespondingPeer _nonRespondingPeer = NonRespondingPeer.StartListeningOnMatrixTransport();
    readonly BestEffortEndpoint _subscriber;
    readonly BestEffortEndpoint _publisher;
 
-   Exception _whatTheStartThrew = null!;
-   TaskStatus _theSubscribersStoppedTaskWhenTheStartThrew;
+   Exception _startupException = null!;
+   TaskStatus _stopStatusAtStartupFailure;
 
    public When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_initial_discovery()
    {
-      _subscriber = new SubscriberMappingOnlyTheCommonTestTypes().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                                                         MatrixBestEffortEnvironment.WithAnnouncementAndDiscovery(_registryTheSubscriberAnnouncesItselfTo.Registry,
-                                                                                                                                                              _registryTheSubscriberDiscoversThrough.Registry));
-      _publisher = new PublisherMappingTheIntegrationTestTypes().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                                                       MatrixBestEffortEnvironment.WithDiscovery(_registryTheSubscriberAnnouncesItselfTo.Registry));
+      _subscriber = new CommonTypesOnlySubscriber().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
+                                                                         MatrixBestEffortEnvironment.WithAnnouncementAndDiscovery(_announcementRegistry.Registry,
+                                                                                                                                                              _discoveryRegistry.Registry));
+      _publisher = new IntegrationTypesPublisher().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
+                                                                       MatrixBestEffortEnvironment.WithDiscovery(_announcementRegistry.Registry));
    }
 
-   class SubscriberMappingOnlyTheCommonTestTypes : BestEffortEndpointDeclaration<SubscriberMappingOnlyTheCommonTestTypes>, IEndpointIdentity
+   class CommonTypesOnlySubscriber : BestEffortEndpointDeclaration<CommonTypesOnlySubscriber>, IEndpointIdentity
    {
-      public static string Name => "SubscriberMappingOnlyTheCommonTestTypes";
+      public static string Name => "CommonTypesOnlySubscriber";
       public static EndpointId Id { get; } = new(Guid.Parse("3E8B51C7-0F2D-4A96-B5E4-9D17C6A0F832"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireCommonTestTypeMappings();
@@ -58,9 +58,9 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
          .ForTevent((IMyPriceTevent.Quoted _) => {});
    }
 
-   class PublisherMappingTheIntegrationTestTypes : BestEffortEndpointDeclaration<PublisherMappingTheIntegrationTestTypes>, IEndpointIdentity
+   class IntegrationTypesPublisher : BestEffortEndpointDeclaration<IntegrationTypesPublisher>, IEndpointIdentity
    {
-      public static string Name => "PublisherMappingTheIntegrationTestTypes";
+      public static string Name => "IntegrationTypesPublisher";
       public static EndpointId Id { get; } = new(Guid.Parse("B07A2E94-6C13-4F58-8D21-E5F93A48C1D6"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
@@ -68,20 +68,20 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
 
    protected override async Task InitializeAsyncInternal()
    {
-      _registryTheSubscriberDiscoversThrough.Registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _peerWithholdingItsAnswer.Address);
+      _discoveryRegistry.Registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _nonRespondingPeer.Address);
       await _publisher.StartAsync();
       var starting = _subscriber.StartAsync();
-      using(var patience = new CancellationTokenSource(Patience)) await _peerWithholdingItsAnswer.AwaitRequestAsync(patience.Token);
-      await PublishUntilEndedAsync(starting);
-      _whatTheStartThrew = (await InvokingAsync(() => starting).Must().ThrowAsync<Exception>()).Which;
-      _theSubscribersStoppedTaskWhenTheStartThrew = _subscriber.Stopped.Status;
+      using(var requestCancellation = new CancellationTokenSource(StartupTimeout)) await _nonRespondingPeer.AwaitRequestAsync(requestCancellation.Token);
+      await PublishUntilStartupEndsAsync(starting);
+      _startupException = (await InvokingAsync(() => starting).Must().ThrowAsync<Exception>()).Which;
+      _stopStatusAtStartupFailure = _subscriber.Stopped.Status;
    }
 
    ///<summary>Publishes from the publisher a tevent of a type the subscriber doesn't map, until <paramref name="start"/>, the subscriber's,<br/>
-   /// has ended: a best-effort tevent published before the publisher has met the subscriber reaches no one.</summary>
-   async Task PublishUntilEndedAsync(Task start)
+   /// has ended: a best-effort tevent published before the publisher has discovered the subscriber reaches no one.</summary>
+   async Task PublishUntilStartupEndsAsync(Task start)
    {
-      var publishingDeadline = DateTime.UtcNow + Patience;
+      var publishingDeadline = DateTime.UtcNow + StartupTimeout;
       while(!start.IsCompleted && DateTime.UtcNow < publishingDeadline)
       {
          _publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
@@ -94,25 +94,25 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
    {
       await _subscriber.DisposeAsync();
       await _publisher.DisposeAsync();
-      await _peerWithholdingItsAnswer.DisposeAsync();
-      _registryTheSubscriberDiscoversThrough.Dispose();
-      _registryTheSubscriberAnnouncesItselfTo.Dispose();
+      await _nonRespondingPeer.DisposeAsync();
+      _discoveryRegistry.Dispose();
+      _announcementRegistry.Dispose();
    }
 
    [PCT] public void the_start_fails_with_no_OperationCanceledException() =>
-      _whatTheStartThrew.GetType().Must().Satisfy(it => !it.IsAssignableTo(typeof(OperationCanceledException)));
+      _startupException.GetType().Must().Satisfy(it => !it.IsAssignableTo(typeof(OperationCanceledException)));
 
    [PCT] public void the_start_fails_once_the_endpoint_has_stopped_with_its_Stopped_task_faulted() =>
-      _theSubscribersStoppedTaskWhenTheStartThrew.Must().Be(TaskStatus.Faulted);
+      _stopStatusAtStartupFailure.Must().Be(TaskStatus.Faulted);
 
    [PCT] public void the_failure_says_a_fatal_failure_of_the_endpoint_ended_its_start_naming_the_endpoint() =>
-      _whatTheStartThrew.Message.Must().Satisfy(it => it.Contains($"The start of endpoint '{SubscriberMappingOnlyTheCommonTestTypes.Name}'", StringComparison.Ordinal)
+      _startupException.Message.Must().Satisfy(it => it.Contains($"The start of endpoint '{CommonTypesOnlySubscriber.Name}'", StringComparison.Ordinal)
                                                    && it.Contains("was ended by a fatal failure of the endpoint", StringComparison.Ordinal));
 
    [PCT] public void its_inner_exception_is_what_the_endpoints_Stopped_task_faults_with() =>
-      new { InnerExceptionOfTheStartsFailure = _whatTheStartThrew.InnerException?.Message, WhatStoppedFaultsWith = _subscriber.Stopped.Exception?.InnerException?.Message }
+      new { InnerExceptionOfTheStartsFailure = _startupException.InnerException?.Message, WhatStoppedFaultsWith = _subscriber.Stopped.Exception?.InnerException?.Message }
         .Must().Satisfy(it => it.InnerExceptionOfTheStartsFailure != null && it.InnerExceptionOfTheStartsFailure == it.WhatStoppedFaultsWith);
 
    [PCT] public void its_inner_exception_says_the_endpoint_has_no_type_mapping_for_the_tevents_type() =>
-      (_whatTheStartThrew.InnerException?.Message).Must().Satisfy(it => it != null && it.Contains("which it has no type mapping for, so it stops", StringComparison.Ordinal));
+      (_startupException.InnerException?.Message).Must().Satisfy(it => it != null && it.Contains("which it has no type mapping for, so it stops", StringComparison.Ordinal));
 }

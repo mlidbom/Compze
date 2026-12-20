@@ -13,7 +13,7 @@ namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
 ///<summary>A start that fails once the endpoint has claimed its process lock (<see cref="IEndpoint.StartAsync"/>) leaves no<br/>
 /// half-started endpoint: the start stops the endpoint, which retracts its address and stops listening, then throws the failure.<br/>
-/// The endpoint keeps its process lock until it is disposed, as after any stop. Here the endpoint announces its address to one<br/>
+/// The endpoint holds its process lock until it is disposed, as after any stop. Here the endpoint announces its address to one<br/>
 /// registry and discovers its peers through<br/>
 /// another, whose file is damaged: the start fails in its first discovery, once it has announced the address.</summary>
 public class When_the_registry_an_exactly_once_endpoint_discovers_through_is_unreadable_at_its_start : EndpointStartSpecification
@@ -23,13 +23,13 @@ public class When_the_registry_an_exactly_once_endpoint_discovers_through_is_unr
    Task _starting = Task.CompletedTask;
 
    public When_the_registry_an_exactly_once_endpoint_discovers_through_is_unreadable_at_its_start() =>
-      _endpoint = NewEndpoint(new Discoverer(), new CurrentTestsEnvironment(it => it.AnnounceAddressTo(Registry).DiscoverEndpointsThrough(_unreadableRegistry.Registry)));
+      _endpoint = CreateEndpoint(new Discoverer(), new MatrixEndpointEnvironment(it => it.AnnounceAddressTo(Registry).DiscoverEndpointsThrough(_unreadableRegistry.Registry)));
 
    protected override async Task InitializeAsyncInternal()
    {
       _unreadableRegistry.CorruptBackingFile();
       _starting = _endpoint.StartAsync();
-      await StatusOnceEndedAsync(_starting);
+      await GetStartupStatusAsync(_starting);
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -41,14 +41,14 @@ public class When_the_registry_an_exactly_once_endpoint_discovers_through_is_unr
    [PCT] public async Task the_start_throws_the_failure_to_read_that_registry() =>
       await InvokingAsync(() => _starting).Must().ThrowAsync<InterprocessObjectDeserializationException>();
 
-   [PCT] public void the_registry_it_announced_its_address_to_lists_no_address() => AddressesAnnouncedInTheRegistry.Must().BeEmpty();
+   [PCT] public void the_registry_it_announced_its_address_to_lists_no_address() => AnnouncedAddresses.Must().BeEmpty();
 
    [PCT] public void it_has_no_address() => _endpoint.Address.Must().BeNull();
 
    [PCT] public void its_Stopped_task_has_run_to_completion() => _endpoint.Stopped.Status.Must().Be(TaskStatus.RanToCompletion);
 
-   [PCT] public async Task a_successor_built_from_the_same_declaration_is_refused_since_the_endpoint_keeps_its_process_lock_until_it_is_disposed() =>
-      await InvokingAsync(() => NewDiscoverer().StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
+   [PCT] public async Task a_successor_built_from_the_same_declaration_is_rejected_since_the_endpoint_holds_its_process_lock_until_it_is_disposed() =>
+      await InvokingAsync(() => CreateDiscoverer().StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
 
    public class and_it_is_then_disposed_and_a_successor_built_from_the_same_declaration_starts : When_the_registry_an_exactly_once_endpoint_discovers_through_is_unreadable_at_its_start
    {
@@ -58,8 +58,8 @@ public class When_the_registry_an_exactly_once_endpoint_discovers_through_is_unr
       {
          await base.InitializeAsyncInternal();
          await _endpoint.DisposeAsync();
-         _successor = NewDiscoverer();
-         await _successor.StartAsync().WaitAsync(Patience);
+         _successor = CreateDiscoverer();
+         await _successor.StartAsync().WaitAsync(StartupTimeout);
       }
 
       [PCT] public void the_successor_runs_because_the_disposal_released_the_process_lock() => _successor.IsRunning.Must().BeTrue();

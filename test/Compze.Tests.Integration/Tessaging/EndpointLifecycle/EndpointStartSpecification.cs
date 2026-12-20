@@ -16,7 +16,7 @@ namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 /// the one its process lock is held in. The endpoints are disposed after the specification.</summary>
 public abstract class EndpointStartSpecification : UniversalTestBase
 {
-   protected static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+   protected static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(30);
 
    readonly TemporaryEndpointRegistry _registry = new();
    readonly List<ExactlyOnceEndpoint> _endpoints = [];
@@ -27,11 +27,11 @@ public abstract class EndpointStartSpecification : UniversalTestBase
 
    protected InterprocessEndpointRegistry Registry => _registry.Registry;
 
-   protected IReadOnlyList<EndpointAddress> AddressesAnnouncedInTheRegistry => [..Registry.ServerEndpointAddresses];
+   protected IReadOnlyList<EndpointAddress> AnnouncedAddresses => [..Registry.ServerEndpointAddresses];
 
    ///<summary>Another instance of <see cref="Registry"/>, opened as another process would open it: what is announced to it, <see cref="Registry"/><br/>
    /// reads, and disposing it leaves <see cref="Registry"/> open. The caller disposes it, before the specification is disposed.</summary>
-   protected InterprocessEndpointRegistry OpenAnotherInstanceOfTheRegistry() => _registry.OpenAnotherInstance();
+   protected InterprocessEndpointRegistry OpenRegistryInstance() => _registry.OpenAnotherInstance();
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -42,40 +42,40 @@ public abstract class EndpointStartSpecification : UniversalTestBase
 
    ///<summary>A new endpoint from <see cref="Discoverer"/>'s declaration, which announces its address to the registry and<br/>
    /// discovers its peers through it.</summary>
-   protected ExactlyOnceEndpoint NewDiscoverer() => NewEndpoint(new Discoverer(), DiscoverersEnvironment);
+   protected ExactlyOnceEndpoint CreateDiscoverer() => CreateEndpoint(new Discoverer(), DiscovererEnvironment);
 
    ///<summary>A new endpoint from <see cref="Announcer"/>'s declaration, which announces its address to the registry and<br/>
    /// discovers no peers: nothing holds its start.</summary>
-   protected ExactlyOnceEndpoint NewAnnouncer() => NewEndpoint(new Announcer(), AnnouncersEnvironment);
+   protected ExactlyOnceEndpoint CreateAnnouncer() => CreateEndpoint(new Announcer(), AnnouncerEnvironment);
 
-   protected ExactlyOnceEndpoint NewEndpoint(IExactlyOnceEndpointDeclaration declaration, IEndpointEnvironment environment)
+   protected ExactlyOnceEndpoint CreateEndpoint(IExactlyOnceEndpointDeclaration declaration, IEndpointEnvironment environment)
    {
       var endpoint = declaration.Build(RootContainer.CreateCloneContainerBuilder(), environment);
       _endpoints.Add(endpoint);
       return endpoint;
    }
 
-   protected IEndpointEnvironment DiscoverersEnvironment => new CurrentTestsEnvironment(it => it.ParticipateIn(Registry));
-   protected IEndpointEnvironment AnnouncersEnvironment => new CurrentTestsEnvironment(it => it.AnnounceAddressTo(Registry));
+   protected IEndpointEnvironment DiscovererEnvironment => new MatrixEndpointEnvironment(it => it.ParticipateIn(Registry));
+   protected IEndpointEnvironment AnnouncerEnvironment => new MatrixEndpointEnvironment(it => it.AnnounceAddressTo(Registry));
 
-   ///<summary>The status of <paramref name="start"/> once it has ended, however it ended, or <see cref="Patience"/> later: it<br/>
+   ///<summary>The status of <paramref name="start"/> once it has ended, however it ended, or <see cref="StartupTimeout"/> later: it<br/>
    /// shows a start still running as well as one that ended. What a failed start threw stays in <paramref name="start"/>.</summary>
-   protected static async Task<TaskStatus> StatusOnceEndedAsync(Task start)
+   protected static async Task<TaskStatus> GetStartupStatusAsync(Task start)
    {
-      await start.WaitAsync(Patience).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+      await start.WaitAsync(StartupTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
       return start.Status;
    }
 
    ///<summary>The current test's transport protocol, serializer and domain database, plus the endpoint's place in the topology.</summary>
-   protected sealed class CurrentTestsEnvironment : IEndpointEnvironment
+   protected sealed class MatrixEndpointEnvironment : IEndpointEnvironment
    {
-      readonly Action<EndpointBuilder> _declareItsPlaceInTheTopology;
-      internal CurrentTestsEnvironment(Action<EndpointBuilder> declareItsPlaceInTheTopology) => _declareItsPlaceInTheTopology = declareItsPlaceInTheTopology;
+      readonly Action<EndpointBuilder> _configureTopology;
+      internal MatrixEndpointEnvironment(Action<EndpointBuilder> configureTopology) => _configureTopology = configureTopology;
 
       public void Configure(EndpointBuilder endpointBuilder)
       {
          endpointBuilder.ConfigureTransport(registrar => registrar.RegisterMatrixEndpointTransport());
-         _declareItsPlaceInTheTopology(endpointBuilder);
+         _configureTopology(endpointBuilder);
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
