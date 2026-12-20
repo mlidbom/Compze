@@ -42,7 +42,7 @@ partial class Outbox
          var existingDeliveries = await _storage.GetUndeliveredTessagesForEndpointAsync(peer.Id, cancellationToken).caf();
          State.Assert(existingDeliveries.Count == 0,
                       $"First contact with peer {peer.Id}, but {existingDeliveries.Count} tessage(s) are already bound to its identity (types: {FormatDistinctTypeNames(existingDeliveries.Select(it => it.TypeId))}). "
-                          + $"Only known peers can have bound tessages. This peer's first advertisement has not yet been recorded.");
+                          + $"These rows violate the binding invariant. A tessage can be bound to a peer only after its first advertisement is recorded.");
       }
 
       public async Task<bool> PeerAdvertisementReplacedAsync(KnownPeer previous, KnownPeer current, CancellationToken cancellationToken)

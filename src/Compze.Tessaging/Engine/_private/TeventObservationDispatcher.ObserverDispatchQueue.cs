@@ -21,7 +21,7 @@ sealed partial class TeventObservationDispatcher
    ///<remarks>An observation is what one call to the observer gets: one tevent, or one unit of work's tevents as a list<br/>
    /// (<see cref="TeventObserverRegistration"/>). Each tevent in it counts as one observation in flight for the<br/>
    /// <see cref="ITessagesInFlightTracker"/>, from when its unit of work takes its place in the queue.<br/>
-   /// The observations stand in the queue in the order their units of work committed (<see cref="QueueInCommitOrder{TItem}"/>).</remarks>
+   /// The observations stand in the queue in the order their units of work committed (<see cref="CommitOrderedQueue{TItem}"/>).</remarks>
    sealed class ObserverDispatchQueue
    {
       ///<summary>The queue whose observer's call the current execution runs inside, if any: set for each call, and flowing into<br/>
@@ -87,7 +87,7 @@ sealed partial class TeventObservationDispatcher
       {
          if(ObservationsOf(tevents) is not {} observations) return null;
          foreach(var observation in observations) ReportQueued(observation);
-         var place = _state.Update(it => it.HasEnded ? null : it.PendingObservations.TakeAPlace(observations));
+         var place = _state.Update(it => it.HasEnded ? null : it.PendingObservations.EnqueuePending(observations));
          if(place == null)
          {
             foreach(var observation in observations) ReportDispatched(observation);
@@ -101,9 +101,9 @@ sealed partial class TeventObservationDispatcher
       internal sealed class PlaceOfAUnitOfWork
       {
          readonly ObserverDispatchQueue _queue;
-         readonly QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>>.Place _place;
+         readonly CommitOrderedQueue<IReadOnlyList<IPublisherTevent<ITevent>>>.Position _place;
 
-         internal PlaceOfAUnitOfWork(ObserverDispatchQueue queue, QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>>.Place place)
+         internal PlaceOfAUnitOfWork(ObserverDispatchQueue queue, CommitOrderedQueue<IReadOnlyList<IPublisherTevent<ITevent>>>.Position place)
          {
             _queue = queue;
             _place = place;
@@ -116,13 +116,13 @@ sealed partial class TeventObservationDispatcher
          internal void Withdrawn() => _queue.Withdrawn(_place);
       }
 
-      void Committed(QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>>.Place place)
+      void Committed(CommitOrderedQueue<IReadOnlyList<IPublisherTevent<ITevent>>>.Position place)
       {
          //A place the queue dropped as it ended was reported dispatched then.
          if(_state.Update(it => it.PendingObservations.Commit(place) && it.StartsPumping())) StartPumpWithNoFlowingExecutionContext();
       }
 
-      void Withdrawn(QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>>.Place place)
+      void Withdrawn(CommitOrderedQueue<IReadOnlyList<IPublisherTevent<ITevent>>>.Position place)
       {
          var (withdrawn, thePumpMustStart) = _state.Update(it => (it.PendingObservations.Withdraw(place), it.StartsPumping()));
          foreach(var observation in withdrawn) ReportDispatched(observation);
@@ -231,7 +231,7 @@ sealed partial class TeventObservationDispatcher
          {
             var (nextObservation, afterTheLastCall) = _state.Update((IReadOnlyList<IPublisherTevent<ITevent>>? Next, IReadOnlyList<Action> AfterTheLastCall) (it) =>
             {
-               if(it.PendingObservations.TryTake(out var next)) return (next, []);
+               if(it.PendingObservations.TryDequeue(out var next)) return (next, []);
                it.Pumping = false;
                return (null, it.TakeWhatWaitsForTheLastCall());
             });
@@ -283,14 +283,14 @@ sealed partial class TeventObservationDispatcher
 
       class NonThreadSafeState
       {
-         internal readonly QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>> PendingObservations = new();
+         internal readonly CommitOrderedQueue<IReadOnlyList<IPublisherTevent<ITevent>>> PendingObservations = new();
          internal bool Pumping;
 
          ///<summary>Whether the pump must start: it isn't pumping, and the first observation in the queue can be dispatched. Marks<br/>
          /// it pumping if so.</summary>
          internal bool StartsPumping()
          {
-            if(Pumping || !PendingObservations.HasAnItemToTake) return false;
+            if(Pumping || !PendingObservations.CanDequeue) return false;
             Pumping = true;
             return true;
          }

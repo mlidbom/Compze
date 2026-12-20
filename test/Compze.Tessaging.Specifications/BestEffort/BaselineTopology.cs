@@ -18,7 +18,7 @@ namespace Compze.Tessaging.Specifications.BestEffort;
 sealed class BaselineTopology : IAsyncDisposable
 {
    internal static EndpointId PublisherId => Publisher.Id;
-   internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+   internal static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
    internal ControlledEndpointDiscovery PublisherDiscovery { get; } = new();
    internal ControlledEndpointDiscovery SubscriberDiscovery { get; } = new();
    readonly Channel<int> _reads = Channel.CreateUnbounded<int>();
@@ -38,7 +38,7 @@ sealed class BaselineTopology : IAsyncDisposable
    readonly bool _registerOtherCallbacks;
    int _failNextBaselineTuery;
    internal TaskCompletionSource FailedBaselineTuery { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   internal void FailTheNextBaselineTuery() => Interlocked.Exchange(ref _failNextBaselineTuery, 1);
+   internal void FailNextBaselineTuery() => Interlocked.Exchange(ref _failNextBaselineTuery, 1);
 
    internal BaselineTopology(bool queueWhileDown = false, bool registerOtherCallbacks = true, TimeProvider? publisherClock = null)
    {
@@ -76,8 +76,8 @@ sealed class BaselineTopology : IAsyncDisposable
 
    internal Task ConnectPublisherAsync(EndpointAddress? address = null) => PublisherDiscovery.DiscoverAsync(Sending, new ControlledEndpointDiscovery.Peer(Receiving, typeof(AddTuery), address));
    internal async Task<int> ReadPublisherAsync() => (await Receiving.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new TheAnswerTuery())).Value;
-   internal Task<int> NextReadAsync() => Reads.ReadAsync().AsTask().WaitAsync(Patience);
-   internal Task<int> NextTeventAsync() => Tevents.ReadAsync().AsTask().WaitAsync(Patience);
+   internal Task<int> NextReadAsync() => Reads.ReadAsync().AsTask().WaitAsync(WaitTimeout);
+   internal Task<int> NextTeventAsync() => Tevents.ReadAsync().AsTask().WaitAsync(WaitTimeout);
    internal Task PublishAsync(int number)
    {
       State = number;
@@ -87,9 +87,9 @@ sealed class BaselineTopology : IAsyncDisposable
    internal async Task ReadAsync(IScopeResolver scope, CancellationToken stopping)
    {
       (Transaction.Current == null).Must().BeTrue();
-      var answer = await scope.Resolve<IRemotableTypermediaNavigator>().GetAsync(new TheAnswerTuery(), stopping);
-      _reads.Writer.TryWrite(answer.Value);
-      if(DuringRead != null) await DuringRead(answer.Value, stopping);
+      var result = await scope.Resolve<IRemotableTypermediaNavigator>().GetAsync(new TheAnswerTuery(), stopping);
+      _reads.Writer.TryWrite(result.Value);
+      if(DuringRead != null) await DuringRead(result.Value, stopping);
    }
 
    public async ValueTask DisposeAsync()
@@ -143,8 +143,8 @@ sealed class BaselineTopology : IAsyncDisposable
          if(!_topology._registerOtherCallbacks) return;
          endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(Publisher.Id, async (scope, stopping) =>
          {
-            var answer = await scope.Resolve<IRemotableTypermediaNavigator>().GetAsync(new TheAnswerTuery(), stopping);
-            _topology.OtherRegistration.TrySetResult(answer.Value);
+            var result = await scope.Resolve<IRemotableTypermediaNavigator>().GetAsync(new TheAnswerTuery(), stopping);
+            _topology.OtherRegistration.TrySetResult(result.Value);
          });
          endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(new EndpointId(Guid.NewGuid()), (_, _) =>
          {

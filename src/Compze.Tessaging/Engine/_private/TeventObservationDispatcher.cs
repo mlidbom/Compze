@@ -92,7 +92,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
          return observations;
       });
 
-      aNewUnitOfWork?.EnlistInTheUnitOfWork();
+      aNewUnitOfWork?.EnlistInUnitOfWork();
    }
 
    ///<summary>Queues <paramref name="wrappedTevent"/> — a committed fact that arrived alone, with no unit of work known to this<br/>

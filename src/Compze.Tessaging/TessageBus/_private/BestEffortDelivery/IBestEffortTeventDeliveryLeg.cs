@@ -3,7 +3,7 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
-///<summary>The best-effort remote delivery leg for tevents: in-order delivery to the remembered subscribers on other endpoints,<br/>
+///<summary>The best-effort remote delivery leg for tevents: in-order delivery to the known subscribers on other endpoints,<br/>
 /// queued in memory while a subscribing peer is down and drained on its return — no durable store, no dedup, nothing ever<br/>
 /// re-sent (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>). Wiring supplies the delivery legs —<br/>
 /// this one is wired by the transport-speaking Tessaging core every transport-speaking composition shares (distributed Tessaging is<br/>
@@ -13,7 +13,7 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 /// delivered by participation alone.</summary>
 interface IBestEffortTeventDeliveryLeg
 {
-   ///<summary>Publishes the wrapped tevent best-effort to every remembered remote subscriber — the whole wrapper travels the wire,<br/>
+   ///<summary>Publishes the wrapped tevent best-effort to every known remote subscriber — the whole wrapper travels the wire,<br/>
    /// so publisher identity crosses endpoints with zero information loss. Honors the caller's ambient transaction, which the<br/>
    /// publisher asserts: the tevent enters the subscribers' queues on commit — sent-on-commit without durability, so a rolled-back<br/>
    /// transaction never leaks a tevent.</summary>

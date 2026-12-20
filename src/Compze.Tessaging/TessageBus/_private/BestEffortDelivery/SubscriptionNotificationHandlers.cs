@@ -26,7 +26,7 @@ sealed class SubscriptionNotificationHandlers : IDisposable
       _publishers = registrations.ToDictionary(it => it.Key, it => new Publisher([..it.Select(handler => new Handler(scopes, handler, retry, _stopping.Token))]));
    }
 
-   internal bool Expects(EndpointId publisher) => _publishers.ContainsKey(publisher);
+   internal bool HasHandlersFor(EndpointId publisher) => _publishers.ContainsKey(publisher);
    internal bool HasConfirmationFrom(EndpointId publisher, Guid instance) => _publishers[publisher].HasConfirmationFrom(instance);
 
    ///<summary>Whether <paramref name="notice"/> is for this endpoint instance, from a publisher a handler is registered for, and<br/>
@@ -43,9 +43,9 @@ sealed class SubscriptionNotificationHandlers : IDisposable
 
    ///<summary>Requests the handlers of <paramref name="publisher"/>, if any are registered for it: delivery from it started<br/>
    /// again with no start notice, as when an earlier instance of it took the place of a newer one that is gone.</summary>
-   internal void RequestFor(EndpointId publisher)
+   internal void RequestHandlersFor(EndpointId publisher)
    {
-      if(!_stopping.IsCancellationRequested && _publishers.TryGetValue(publisher, out var itsHandlers)) itsHandlers.RequestEveryHandler();
+      if(!_stopping.IsCancellationRequested && _publishers.TryGetValue(publisher, out var publisherHandlers)) publisherHandlers.RequestAllHandlers();
    }
 
    internal async Task StopAsync()
@@ -68,10 +68,10 @@ sealed class SubscriptionNotificationHandlers : IDisposable
       {
          if(_latest?.PublisherInstance == notice.PublisherInstance && _latest.Attachment == notice.Attachment && _latest.Number >= notice.Number) return;
          _latest = notice;
-         RequestEveryHandler();
+         RequestAllHandlers();
       });
 
-      internal void RequestEveryHandler()
+      internal void RequestAllHandlers()
       {
          foreach(var handler in Handlers) handler.Request();
       }
@@ -85,7 +85,7 @@ sealed class SubscriptionNotificationHandlers : IDisposable
       readonly SubscriptionNotificationRetry _retry;
       readonly CancellationToken _stopping;
       ///<summary>Reports the handler's failed invocations to the log once per run of them, rather than at every retry.</summary>
-      readonly IFailuresReportedOncePerRun _failuresOfTheInvocations;
+      readonly IFailuresReportedOncePerRun _invocationFailures;
 
       internal Handler(IScopeFactory scopes, Func<IScopeResolver, CancellationToken, Task> handler, SubscriptionNotificationRetry retry, CancellationToken stopping)
       {
@@ -93,7 +93,7 @@ sealed class SubscriptionNotificationHandlers : IDisposable
          _retry = retry;
          _handler = handler;
          _stopping = stopping;
-         _failuresOfTheInvocations = IFailuresReportedOncePerRun.New(
+         _invocationFailures = IFailuresReportedOncePerRun.New(
             reportAFailure: failure => this.Log().Error(failure, "A best-effort subscription notification handler failed. Its invocation will be retried, and the log reports again only a failure that differs, and the invocation that succeeds."),
             reportTheRecovery: () => this.Log().Info("A best-effort subscription notification handler that failed succeeds again."));
          Stopped = TransactionScopeBX.SuppressAmbientAsync(RunAsync);
@@ -115,12 +115,12 @@ sealed class SubscriptionNotificationHandlers : IDisposable
                {
                   await _scopes.ExecuteInIsolatedScopeAsync(scope => _handler(scope, _stopping)).caf();
                   failures = 0;
-                  _failuresOfTheInvocations.ARoundSucceeded();
+                  _invocationFailures.ARoundSucceeded();
                }
                catch(OperationCanceledException) when(_stopping.IsCancellationRequested) { return; }
                catch(Exception failure) when(!_stopping.IsCancellationRequested)
                {
-                  _failuresOfTheInvocations.Report(failure);
+                  _invocationFailures.Report(failure);
                   Request();
                   await _retry.DelayAsync(failures++, _stopping).caf();
                }
