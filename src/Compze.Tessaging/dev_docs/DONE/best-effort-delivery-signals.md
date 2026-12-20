@@ -215,7 +215,7 @@ reuses the HTTP discovery route and the framed discovery request kind on named p
 and the publisher IDs requested by that subscriber. An empty set still advertises support for sending notices.
 Older endpoints omit the object and ignore it in an answer. Neither side sends notification traffic to a peer
 that has not advertised support. Ordinary delivery and tueries continue on wire version 3. The
-[wire-version rule](../WIP/multiplexed-named-pipe-transport.md#when-to-change-the-wire-version) applies to all three transports.
+[wire-version rule](../the-wire-protocol.md#when-to-change-the-wire-version) applies to all three transports.
 
 `BestEffortAttachments` tracks installed routes and assigns the publication attachment number. Installing an
 interested attachment follows queue attachment and advertisement recording. The sender advances its

@@ -5,7 +5,8 @@ This document takes a developer who is new to the Tessaging code from zero to un
 companions each take one part deeper: [the tevent delivery model](tevent-delivery-model.md) (how tevents
 travel and what each guarantee means), [peers](peers.md) (which peers an endpoint knows
 and how it uses their advertisements), [storage](storage.md)
-(the domain database and what Tessaging stores in it), and
+(the domain database and what Tessaging stores in it), [the wire protocol](the-wire-protocol.md) (what the
+transports send each other), and
 [Compze hosting](../../Compze.Hosting/dev_docs/hosting.md) (what running all of this looks
 like, in production and in tests).
 
