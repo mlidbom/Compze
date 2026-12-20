@@ -26,7 +26,7 @@ interface IPeerRegistry
 
    ///<summary>Every remembered peer, with its last-known advertisement. Served from memory: the registry mirrors its backing<br/>
    /// store, loaded at start and updated on every <see cref="RecordAdvertisementAsync"/>.</summary>
-   IReadOnlyList<RememberedPeer> Peers { get; }
+   IReadOnlyList<KnownPeer> Peers { get; }
 
    ///<summary>The <see cref="EndpointId"/> of every remembered peer whose last-known advertisement subscribes to<br/>
    /// <paramref name="wrappedTevent"/> — remote tevent fan-out's membership: decided by remembered advertisement, never<br/>

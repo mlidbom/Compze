@@ -44,7 +44,7 @@ partial class Outbox
          _teventTypeClosures = teventTypeClosures;
       }
 
-      public async Task PeerMetForTheFirstTimeAsync(RememberedPeer peer, CancellationToken cancellationToken)
+      public async Task PeerMetForTheFirstTimeAsync(KnownPeer peer, CancellationToken cancellationToken)
       {
          //The registry notifies with no ambient transaction (see IPeerLifecycleObserver), so this probe runs in no transaction.
          //The recovery-backlog read suffices as the probe: stranded rows require an advertisement replacement of a met peer, so
@@ -52,10 +52,10 @@ partial class Outbox
          var rowsBoundToTheNeverMetPeer = await _storage.GetUndeliveredTessagesForEndpointAsync(peer.Id, cancellationToken).caf();
          State.Assert(rowsBoundToTheNeverMetPeer.Count == 0,
                       $"First contact with peer {peer.Id}, but {rowsBoundToTheNeverMetPeer.Count} tessage(s) are already bound to its identity (types: {DistinctTypeNames(rowsBoundToTheNeverMetPeer.Select(it => it.TypeId))}). "
-                          + $"Binding requires the peer to be remembered, and remembering happens at recording - nothing can be owed a peer before it is first known, so these rows mean that invariant broke.");
+                          + $"Binding requires the peer to be known, and a peer becomes known at recording - nothing can be owed a peer before it is first known, so these rows mean that invariant broke.");
       }
 
-      public async Task<bool> PeerAdvertisementReplacedAsync(RememberedPeer previous, RememberedPeer current, CancellationToken cancellationToken)
+      public async Task<bool> PeerAdvertisementReplacedAsync(KnownPeer previous, KnownPeer current, CancellationToken cancellationToken)
       {
          //The registry notifies with no ambient transaction (see IPeerLifecycleObserver): the read runs in no transaction, and only
          //a genuine shrink proceeds to the stranding below, in a transaction of its own.
@@ -95,14 +95,14 @@ partial class Outbox
          {
             if(renouncedTevents.Count == 0) return;
             await _storage.StrandUndeliveredTessagesAsync(current.Id, [..renouncedTevents.Select(it => it.TessageId)], cancellationToken).caf();
-            this.Log().Warning($"Peer {current.Id}'s replaced advertisement no longer subscribes to the type(s) of {renouncedTevents.Count} undelivered tevent(s) bound to it. They lost their audience by that audience's own choice and are stranded: kept, visible, and not delivered, awaiting explicit resolution. Types: {DistinctTypeNames(renouncedTevents.Select(it => it.TypeId))}.");
+            this.Log().Warning($"Peer {current.Id}'s replaced advertisement no longer subscribes to the type(s) of {renouncedTevents.Count} undelivered tevent(s) bound to it. They lost their audience by that audience's own choice and are stranded: stored, visible, and not delivered, awaiting explicit resolution. Types: {DistinctTypeNames(renouncedTevents.Select(it => it.TypeId))}.");
          }
 
          async Task StrandTheNoLongerHandledTommandsAsync()
          {
             if(noLongerHandledTommands.Count == 0) return;
             await _storage.StrandUndeliveredTessagesAsync(current.Id, [..noLongerHandledTommands.Select(it => it.TessageId)], cancellationToken).caf();
-            this.Log().Warning($"Peer {current.Id}'s replaced advertisement no longer handles the type(s) of {noLongerHandledTommands.Count} undelivered tommand(s) bound to it - someone commanded an action that now has no handler there, almost certainly a deployment error. They are stranded: kept, visible, and not delivered, awaiting explicit resolution. Types: {DistinctTypeNames(noLongerHandledTommands.Select(it => it.TypeId))}.");
+            this.Log().Warning($"Peer {current.Id}'s replaced advertisement no longer handles the type(s) of {noLongerHandledTommands.Count} undelivered tommand(s) bound to it - someone commanded an action that now has no handler there, almost certainly a deployment error. They are stranded: stored, visible, and not delivered, awaiting explicit resolution. Types: {DistinctTypeNames(noLongerHandledTommands.Select(it => it.TypeId))}.");
          }
       }
 

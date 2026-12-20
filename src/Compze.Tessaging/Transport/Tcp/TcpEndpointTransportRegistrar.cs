@@ -19,7 +19,7 @@ public static class TcpEndpointTransportRegistrar
    /// and that address and port are the endpoint's address, the one it announces. So <paramref name="listenOn"/> must be an<br/>
    /// address of this machine that the endpoints it converses with can connect to: <see cref="IPAddress.Loopback"/> for<br/>
    /// endpoints on this machine only, the machine's address on a network for endpoints on that network. An address that<br/>
-   /// stands for every network interface, such as <see cref="IPAddress.Any"/>, is refused: nothing can connect to it.</remarks>
+   /// stands for every network interface, such as <see cref="IPAddress.Any"/>, is rejected: nothing can connect to it.</remarks>
    ///<remarks>The transport authenticates nobody and encrypts nothing: whatever can connect to the address can converse<br/>
    /// with the endpoint, and whatever sits between two endpoints can read what they say. Listen only on networks where<br/>
    /// that is acceptable.</remarks>

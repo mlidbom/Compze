@@ -20,7 +20,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
 {
    [PCT] public async Task a_new_worker_that_owns_the_database_session_still_waits_for_the_old_process_to_finish_its_outside_try()
    {
-      Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.PgSql, "This hand-over severs PostgreSQL's advisory-lock session.");
+      Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.PgSql, "This handover severs PostgreSQL's advisory-lock session.");
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       await using var poolRoot = builder.Build();

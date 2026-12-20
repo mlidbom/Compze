@@ -4,17 +4,17 @@ namespace Compze.Teventive.MemoryImageStateStore.Testing;
 /// for a specification: to read what the store wrote, and to change the files behind the store's back, as another program changing<br/>
 /// them on the disk would, such as to specify what a reload does.</summary>
 ///<remarks>Resolvable from the container when the store's files are on a file system in memory. Each path is a full path, under the<br/>
-/// folder the store was composed with, as <see cref="ITaggregateJsonFiles.PathOf{TTaggregate}"/> gives a taggregate's, and paths<br/>
+/// folder the store was composed with, as <see cref="ITaggregateJsonFiles.GetPath{TTaggregate}"/> gives a taggregate's, and paths<br/>
 /// are compared ignoring case, as on Windows. A folder exists only as the paths of the files in it. The files written before the<br/>
 /// store's first use are what it loads.</remarks>
 ///<remarks>A store composed on it in another container, with <see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory(TaggregateFilesBuilder,IFileSystemInMemory)"/>,<br/>
-/// starts again on the same files, as the next start of an application does: after <see cref="RestartTheMachine"/>, as after a power<br/>
+/// starts again on the same files, as the next start of an application does: after <see cref="RestartMachine"/>, as after a power<br/>
 /// loss or a system crash.</remarks>
-///<remarks>The files keep the <see cref="TimeProvider"/> of the container that created them, even across a restart.<br/>
+///<remarks>The files retain the <see cref="TimeProvider"/> of the container that created them, even across a restart.<br/>
 /// Advance that clock to age the files. Register the same clock in the next container to keep the application in step.</remarks>
 public interface IFileSystemInMemory
 {
-   //review-naming: GetLastWriteTimeUtc and SetLastWriteTimeUtc, named as File's, and RestartTheMachine, for the machine the files are on.
+   //review-naming: GetLastWriteTimeUtc and SetLastWriteTimeUtc, named as File's.
    ///<summary>The full path of every file, the store's own files in its <c>.state-store</c> folder included, in no particular order.</summary>
    IReadOnlyCollection<string> Paths { get; }
 
@@ -30,7 +30,7 @@ public interface IFileSystemInMemory
    ///<summary>Deletes the file <paramref name="path"/>, and does nothing if there is no such file, as <see cref="File.Delete"/> does.</summary>
    void Delete(string path);
 
-   ///<summary>When the file <paramref name="path"/> was last written, as <see cref="File.GetLastWriteTimeUtc(string)"/> tells of a file on the<br/>
+   ///<summary>When the file <paramref name="path"/> was last written, as <see cref="File.GetLastWriteTimeUtc(string)"/> returns for a file on the<br/>
    /// disk. Throws <see cref="FileNotFoundException"/> if there is no such file.</summary>
    DateTime GetLastWriteTimeUtc(string path);
 
@@ -41,5 +41,5 @@ public interface IFileSystemInMemory
 
    ///<summary>Restarts the machine the files are on, as a power loss or a system crash does: the next store started on them finds that the<br/>
    /// machine has started since every file was written. It changes no file: a specification tears the files it chooses itself.</summary>
-   void RestartTheMachine();
+   void RestartMachine();
 }

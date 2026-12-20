@@ -1,0 +1,246 @@
+# Standard terminology in Compze: the term sheet
+
+The record, for the aigents that make the changes, of what Magnus has decided in the pow
+[odd-non-standard-terminology-inventory](pow:47a21e47bc624c6fbba522197e9b88a8). It began on the topic
+[Finding and correcting strange/odd/non-standard/confusing naming in compze code.](cloyt:topic?id=c30c65eedc7d44f2a61da9a58d8b4b22):
+Compze's snames, doc comments, published pages and rules say everyday words where a standard technical term exists, such
+as "keep" for store, and many snames are phrases. Client fprojs copy them.
+
+Only what is decided is here. A row is added when Magnus has answered its group, with the date and the topic.
+
+## How the work runs
+
+- **Magnus reviews every public rename himself, in groups of about 10,** one topic for each group, listed on
+  [Public renames in Compze: how many, and the groups you would review](cloyt:topic?id=5fe16a46440c420d89d43df5fd185919).
+  Groups 1 and 2 are the recurring terms and shapes, which settle many rows of the later groups.
+- **A group's renames are made on the branch when he gives the go for that group.** Nothing is released until he has
+  answered every group.
+- **The public surface goes first,** in one release, with a list of old and new snames that the client fprojs' aigents
+  replay: snames, their doc comments, the pages published on compze.net and exception messages.
+- **Internals and comments follow,** an area at a time. Their snames are not put to Magnus.
+- **No ban list.** The texts aigents copy from are reworded, and a shared skill shows what Magnus wants as
+  before-and-after pairs: `standard-snames-and-terms`, in the shared catalog at
+  `.claude-shared/skills/standard-snames-and-terms/SKILL.md` since 2026-12-20, on his go on
+  [Naming skill, first version: into the shared catalog now?](cloyt:topic?id=c5d9e7323adc4737b298342756518f1c). The
+  catalog's naming rule points to it. Each group that he answers adds its pairs there: pull the catalog, edit, commit
+  in it, push. Its first design is on
+  [A shared skill for standard naming: before and after, and what to avoid](cloyt:topic?id=a58a7ef619434b4e9eee1f428ad8bc92).
+- **Stored spellings** are on
+  [Stored spellings: what a rename in Compze must not change, and what we do about them](cloyt:topic?id=bdd32bae16bb4faf8e872d453df978be)
+  and its three topics: see "Stored spellings" below.
+- **Which internals follow a public rename at once:** the internal class that implements a renamed public type under the
+  same sname, such as `KnownPeers` for `IKnownPeers`. Every other internal sname, parameter and local waits for the
+  internals pass.
+- **Texts that follow a public rename at once:** the doc comments of the renamed symbols, the published pages and package
+  READMEs that describe them, the live documents in `dev_docs` that mention them, and a changelog entry per package,
+  `src/<PackageId>/changelog-entries/standard-terminology-renames.md`, that lists each old and new sname for consumers.
+  Released changelog sections, documents under `DONE` and memories stay as history.
+- **A `review-naming:` comment on a sname Magnus has now decided is deleted.**
+
+## Terms: one for each concept
+
+Decided 2026-12-20 on [Public renames, group 1: the recurring terms](cloyt:topic?id=c4347ace98614e8da4edec174ef66391).
+
+| Concept | The one term | Words that go |
+|---|---|---|
+| One run of a tessage's handler by the inbox | **attempt**, and the sname says what is attempted: a handling attempt. `FailedHandlingAttempts`, `ITessageHandlingAttemptFailed`, `ITommandHandlingAttempt` | try, tries. Magnus: "There is no such thing as trying a tessage. There is such a thing as trying to handle a tessage". He first chose "try", then "attempt", the same day |
+| One process wants the endpoint, or a lock, from the process that has it | **request**: `OnHandoverRequested` | ask, asked, an ask |
+| How long a send, or a wait for readiness, waits for a handler to become available | **timeout**: `HandlerAvailabilityTimeout` | patience |
+| Write to a database or a file | **store**, and **persist** where the subject is itself a store | keep, keeps, kept |
+| An endpoint has received another endpoint's advertisement at least once | **discovered** | met, meet |
+| The peers an endpoint knows from earlier contact, connected or not | **known peers**: `IKnownPeers`, `KnownPeer` | remembered, peer memory |
+| No tessage is being delivered, handled or observed | **no tessages in flight**: `AwaitNoTessagesInFlightAsync` | at rest |
+| The retry policy stops retrying, and the tessage is marked failed | **give up**, which stays | |
+| A process becomes the one process that runs the endpoint | **claim**, which stays | |
+| Acquire a lock | **take**, which stays, for a lock or a snapshot only | take, for anything else |
+
+In doc comments and documents, with no public sname of their own:
+
+| Today | Standard |
+|---|---|
+| answers, "what a tuery answers" | returns, the tuery's result |
+| is told, tells of | is notified, announces |
+| refuses | rejects |
+| holds up | blocks |
+| holding no thread | without blocking a thread |
+
+### How the prose was reworded
+
+Done in the published pages, the packages' READMEs, the doc comments of every file outside the `_internal` and
+`_private` namespaces, and the exception, log and analyzer messages, with the specifications that assert on a message's
+text. The internals pass follows the same table.
+
+Main is merged into the branch at Compze 0.86.0-alpha, 2026-12-20. What it added for consumers to read follows the
+table too: the pages "Serialized data versions" and "Migrating a domain database", Compze.Serialization.Testing's doc
+comments, README and messages, and the migrations' messages. It added no public type or member. Each later merge of
+main is read the same way: the lines it added to pages, READMEs, public doc comments and messages.
+
+| Today | Standard | Example after |
+|---|---|---|
+| keeps, of data in a database or a file | stores | "The publishing endpoint stores the schedule in its durable inbox" |
+| a store keeps a class, a taggregate or data | persists, never "the store stores" | "the taggregate classes a store persists", "The tevent store persists what happened" |
+| a store kept in files, kept in tables | a store with its storage in files, in tables | "In a store with its storage in tables" |
+| keeps, of a lock or a reference in memory | holds | "A stopped endpoint holds the lock until then" |
+| keeps, of what stays the same through a change | retains, preserves | "A type renamed retains its type id", "preserves the order" |
+| keeps, of a read model or a connection | maintains | "an endpoint that maintains a read model of orders" |
+| keeps X from doing Y | prevents X from doing Y | "prevents the host from rethrowing it" |
+| version control keeps a file | tracks | |
+| kept in a static field | stored in a static field | |
+| a try, tries, of a handler's run | a handling attempt, attempts | "marked failed at its first handling attempt" |
+| tried again | retried | "the tessage is retried" |
+| untried, of a tessage in an offline partition | unhandled, and the endpoint holds it | "holds its tessages, unhandled, until it is back online" |
+| answers, of a method or a tuery | returns, its result | "returns `Option.None`" |
+| answers, of a peer or a server | responds | "the running process didn't respond" |
+| asks, of a process that wants the endpoint | requests | "when another process requests the endpoint" |
+| asks, is asked about, of a function | calls, is called for | "The partitioner is called for an at-least-once tommand" |
+| asks the database | queries | |
+| asks of, as a requirement | requires | "What it requires of a taggregate" |
+| tells, hears of, of a tevent or a notice | notifies, is notified of, reports, receives | |
+| tells apart | distinguishes | |
+| tells, of a value that shows something | indicates, determines | "`MayHaveExecuted` indicates whether" |
+| hands, of an argument | passes, supplies | "passes it to the handler" |
+| meets, has met, of peers | discovers, has discovered | |
+| meeting, of code that finds something | on encountering | |
+| peer memory | known peers | "durably stored known peers" |
+| patience | timeout, handler-availability timeout | |
+| lets go of | releases | |
+| keeps to, of a structure or a naming | follows | |
+
+Left as they are:
+
+- **Plain English with no technical term behind it:** "keeps failing", "keeps trying", "keeps serving", "keep alive",
+  "the compiler keeps the two apart", "tries to take", and the sentences that define the kinds of tessage: "a tommand
+  tells its one handler to do something", "a tuery asks its one handler a question".
+- **"Hands over", the verb for handover between processes.** The noun "hand-over" waits for group 3.
+- **"Keeps its place" in the handling order,** and "declines" for a partitioner: they wait for group 7, which decides
+  the terms of `TessageBus.HandlingOrder`.
+- **"At rest" for stored tevents,** which is the standard sense.
+
+### Row 1 in full
+
+| Today | After |
+|---|---|
+| `Administration.ITessageTryFailed` | `Administration.ITessageHandlingAttemptFailed` |
+| `FailedTessage.FailedTries`, and the same member on `ITessageMarkedFailed`, `ITessageTryFailed` and `IFailedTommandAttempt` | `FailedHandlingAttempts` on each |
+| `AtLeastOnce.ITommandAttempt` | `AtLeastOnce.ITommandHandlingAttempt` |
+| `AtLeastOnce.IFailedTommandAttempt` | `AtLeastOnce.IFailedTommandHandlingAttempt` |
+| `AtLeastOnce.TommandAttemptId` | `AtLeastOnce.TommandHandlingAttemptId` |
+| `TommandExecutionPolicy.CancelTryAfter` | `TommandExecutionPolicy.CancelHandlingAttemptAfter` |
+| `TommandExecutionPolicy.MaximumConcurrentTries` | `TommandExecutionPolicy.MaximumConcurrentHandlingAttempts` |
+
+Posted to Magnus as what his choice gives, for him to object to. Where a type's sname already says "handling attempt",
+its members say only "attempt": `ITommandHandlingAttempt.PreviousAttemptWithoutOutcome` keeps its sname. The database
+already says "attempt": the table `TommandAttempts` and the column `LastAttemptTime`.
+
+## Shapes
+
+Decided 2026-12-20 on [Public renames, group 2: the recurring shapes](cloyt:topic?id=18f84ea106824c468cb9b413b062d051):
+"Go on all these."
+
+| Shape | Decided | The snames he saw, after |
+|---|---|---|
+| An article or a possessive inside a sname: a, an, the, its, their | **Dropped.** Where that leaves a clause, the sname is rebuilt as a noun or a verb | `IEndpoint.HandOverToSuccessorAsync`, `MemoryImageStateStoreBuilder.StoreInDomainDatabase`, `IFileSystemInMemory.RestartMachine`, `TestingEndpointHost.EnvironmentWithoutEndpointRegistry` |
+| A builder's option as a participle or in the third person | **An imperative verb,** as `EndpointBuilder.RegisterComponents` and .NET's `UseSqlServer` | `ExactlyOnceEndpointBuilder.EnableProcessHandover`, `MemoryImageStateStoreBuilder.StoreInJsonFiles`, `MemoryImageStateStoreBuilder.LoadOnThreads`, `TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase` |
+| A callback registered with `When…` | **`On…`** | `ExactlyOnceEndpointBuilder.OnClaimed`, `ExactlyOnceEndpointBuilder.OnHandoverRequested` |
+| A method that returns something, with a noun phrase or a clause for a sname | **A verb:** `Get…`, or `Find…` when it may find nothing | `InterprocessEndpointRegistry.GetAddressAsync`, `ITaggregateJsonFiles.GetPath`, `ITaggregateJsonFiles.FindTaggregate`, `ITaggregateStoreBulkReader.GetAllReferences` |
+
+What the shapes leave alone, decided with them:
+
+- **A resource's tueries stay nouns,** such as `EndpointAdministration.FailedTessagesOf`: each is a link that a navigator
+  follows, not a call that fetches.
+- **Factory methods named `From…`** stay, such as `OrderingPartitionId.FromGuid`.
+- **`ForTevent`, `ForTommand` and `ForTuery`** on the registrars stay.
+- **`TeventStoreTestingExtensions.ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize`**
+  stays: its length is its warning.
+
+Only the fourteen snames in the table are renamed with this group. Every other sname of these shapes comes in its own
+group, with its new sname for Magnus to see, marked as following from this decision. Parameters come in the groups too.
+
+**An internal member that a renamed member forwards to under the same sname follows at once:**
+`ITaggregateStore.GetAllReferences`, `FilesOfAClass.FindTaggregate`, `TaggregateJsonFiles.GetPath`,
+`FileSystemInMemory.NonThreadSafeFiles.RestartMachine`. `EndpointProcessLock.HandsOverBetweenProcesses`, a boolean of
+another meaning, waits for the internals pass.
+
+**A fact named by a renamed member follows at once:** `GetPath_a_class_the_store_does_not_keep_throws_naming_the_class`.
+
+**History stays as written:** the records of the finished taggregate store spike, in
+`dev_docs/taggregate-improvements`, say the snames decided then.
+
+## Internal snames Magnus has decided
+
+Internal snames are not put to him. These he was asked about, and they are renamed in the internals pass, which he
+calls "the big renaming drive".
+
+| Today | After | Decided |
+|---|---|---|
+| `Outbox.Forgetting`, in `Outbox.Forgetting.cs`, with its thread "OutboxForgetting" and its storage method `Outbox.ITessageStorage.ForgetWhatNoPredecessorNeedsAsync` | `Outbox.Cleanup`, "the outbox cleanup", the term of outbox implementations such as NServiceBus's. The thread and the storage method follow | 2026-12-20, on compze-head's topic [the outbox forgetting](cloyt:topic?id=9d6158bdb3e34cbd9aa7e2e8bc779d14): "Agreed to the name. It will come along for the ride when we start the big renaming drive" |
+
+## Stored spellings
+
+- **Decided and done, 2026-12-20:** the 58 constants that spell SQL columns are string literals, each with the comment
+  `//Not nameof so that code refactoring does not break storage`, and so is the folder of the same-machine endpoint
+  registry's files:
+  [Stored spellings 1: column spellings become literals, so that a C# rename cannot rename a column](cloyt:topic?id=bada80d7fdfa4bc0be71b33ddd51c227).
+  Renaming such a constant no longer changes what is stored. Its literal is never changed with it.
+- **Not part of this pow, 2026-12-20:** a specification of Compze's tables and columns and of the JSON it writes for
+  itself,
+  [Stored spellings 2: a specification that fails when a build changes what Compze stores for itself](cloyt:topic?id=da895802deb3419b8cd32d689bc72da8).
+  Magnus asked whether the pow needs it. It doesn't: it is a finding made along the way, tagged `separate-finding`, and
+  is done only if he says go there. A topic for a finding that the pow doesn't need gets that tag when it is opened.
+- **Settled for this pow, 2026-12-20:**
+  [Stored spellings 3: what happens to a JSON key when its property is renamed](cloyt:topic?id=469203e6c1a64c4c96015952be256468).
+  Magnus asked why the state of a tommand handling attempt is JSON at all: it is 11 flat values, and nothing records a
+  reason. The pow [use-sql-where-a-good-fit-not-json](pow:9beae39da41448dd84c32a41210512d0) makes an inventory of such
+  JSON and takes it from there. So this pow renames no property of `AttemptState`, in the `TommandAttempts` table, nor
+  of `TommandRunnerOwnership.Ownership`, in the `TommandRunner` table: `AttemptState.FailedTries` keeps its sname here.
+  A property of another type that is stored or sent as JSON, should a group bring one, goes to Magnus as its own
+  question, with the concrete property first.
+- **Compze's own JSON is outside the planned data migration tooling,** by the answer of the aigent that designs it: the
+  state of a tommand attempt, the tommand runner's ownership, the commit journal of a memory image state store in files,
+  and the same-machine endpoint registry's file.
+- **The orientation rule now says that Cloyt and JAStudio have stored data,** and that a change that breaks it is made
+  knowingly, with a changelog entry that says what it breaks.
+
+## State of the groups
+
+| Group | Topic | State |
+|---|---|---|
+| 1, the recurring terms | [Public renames, group 1: the recurring terms](cloyt:topic?id=c4347ace98614e8da4edec174ef66391) | Decided 2026-12-20. Renamed in the commit "Standard terms in the public API, group 1". Row 2's `OnHandoverRequested` was renamed with group 2 |
+| 2, the recurring shapes | [Public renames, group 2: the recurring shapes](cloyt:topic?id=18f84ea106824c468cb9b413b062d051) | Decided 2026-12-20. Renamed in the commit "Standard shapes in the public API, group 2" |
+| 3, handover between processes | [Public renames, group 3: handover between processes](cloyt:topic?id=52477410c04d4cb9b16b4434179d7123) | Put to Magnus: two parameters and the spelling "handover". Its four snames were decided in group 2 |
+| 4 to 14 | listed on [Public renames in Compze: how many, and the groups you would review](cloyt:topic?id=5fe16a46440c420d89d43df5fd185919) | Not yet put to him: peers, discovery and readiness; retrying an at-least-once tommand; failed tessages and administration; handling order and tevent observation; endpoint registries; the testing host; declaring a memory image state store; its files and tables; taggregates and taggregate stores; tessage type markers; small utilities |
+
+| Group 1's prose | the same topic | Reworded in the published pages, the READMEs, the public types' doc comments and the exception, log and analyzer messages. Not yet: internals, the inbox coordinator's assertions, specifications' own texts, `dev_docs`, the rules |
+
+Two snames of group 1 were derived from his choices and shown to him afterwards:
+`TestingEndpointHost.DisposeWithoutAwaitingTessagesInFlightAsync` and `Exceptions.EndpointNotReadyException`.
+
+## Sibling fprojs
+
+Decided 2026-12-20, by Magnus's "go" on
+[Compze.TypeIdentifiers: ITypeMap should list the assemblies it maps](cloyt:topic?id=0950ea04a2314ff2aa871ac7235bb7b3),
+for the rows put to him on [More of them](cloyt:topic?id=b00957b4fedb4cc38c0f70113199bb2c). ti-head's haigent makes them,
+in one release of Compze.TypeIdentifiers, 0.72.0-alpha. They are not part of this pow's work. Magnus approved the five
+snames on [More of them](cloyt:topic?id=b00957b4fedb4cc38c0f70113199bb2c) too: "Those names are all approved. Go :)".
+
+**Released, 2026-12-20:** Compze.TypeIdentifiers 0.72.0-alpha has all five. Compze takes it since 0.87.0-alpha, where
+`TheBuildsVersions.cs` of Compze.Serialization.Testing reads `ITypeMap.Assemblies`. Compze.Infrastructure's main has
+none of the old snames left in its source.
+
+| Today | After |
+|---|---|
+| `ITypeMap.TypesMappedToAGuidOfTheirOwn` | `ITypeMap.MappedTypes` |
+| `ITypeMap.OpenGenericTypesMappedToAGuidOfTheirOwn` | `ITypeMap.MappedOpenGenericTypes` |
+| `ITypeMap.TypesOfTheAssembliesDeclaredStableNamed` | `ITypeMap.StableNamedAssemblyTypes` |
+| `ITypeMap.KeepsTheNameOf(type)` | `ITypeMap.IsStableNamed(type)` |
+| `ITypeMapCE.AssembliesOfItsTypes()`, in Compze.Internals.Serialization | `ITypeMap.Assemblies`, a member of the map. The extension is deleted |
+
+The other sibling candidates are not yet put to him. The list was read from the packages of the morning of 2026-12-20,
+and is read again before their groups.
+
+## How the public surface was listed
+
+A script read every public type and member from the 28 assemblies that main builds under `src`, and their doc comments
+from the XML documentation files: 391 types, 664 members and 757 parameters, with 958 lines of doc comments. About 100
+of the types and members are candidates for a rename, by one reading of the list. The same script on the sibling
+fprojs' newest packages in the NuGet cache gave 288 types and 734 members, with about 45 candidates.

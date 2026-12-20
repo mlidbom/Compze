@@ -50,8 +50,8 @@ Either way of ending it drops what is queued for it and not yet started:
 - **Disposing doesn't wait** for a call that is already running, so a view disposed on its UI thread can't deadlock
   with an observer that waits for that thread. Waiting for the observers, below, and stopping the engine or the
   endpoint still wait for that call.
-- **`EndAsync` waits,** holding no thread, until no call of the observer's is running. It is for an observer whose
-  call publishes, which must be done before the engine or the endpoint stops: once a stop has begun, it refuses every
+- **`EndAsync` waits,** without blocking a thread, until no call of the observer's is running. It is for an observer whose
+  call publishes, which must be done before the engine or the endpoint stops: once a stop has begun, it rejects every
   publication, an observer's too. Its task completes on the thread that runs the end of that call, so a synchronous
   callback may block on it. Called from inside the observer's own call, it throws, since it would wait for itself.
 
@@ -63,7 +63,7 @@ A batch job or a tool that reports, exports or backs up once the observers have 
 
 [!code-csharp[](observing-tevents.cs#awaiting_the_observers)]
 
-It waits, holding no thread, until every tevent committed so far has been observed by every observer of it, including
+It waits, without blocking a thread, until every tevent committed so far has been observed by every observer of it, including
 what the observers publish meanwhile. Tevents that other code publishes during the wait may or may not be waited for,
 so it is for code that controls what runs.
 
@@ -73,7 +73,7 @@ An [endpoint](endpoints.md) declares composed observers by overriding `ObserveTe
 that arrive from other endpoints as well as those committed in its own process. An arriving tevent was committed by its
 publisher, so it is queued for its observers as it arrives.
 
-An endpoint asks the other endpoints for the tevents it subscribes to when it starts. So a dynamic observer in an
+An endpoint requests the tevents it subscribes to from the other endpoints when it starts. So a dynamic observer in an
 endpoint may observe only types the endpoint subscribed to for it, in its declaration's `Declare` override:
 
 [!code-csharp[](endpoints.cs#subscribing_for_dynamic_observers)]

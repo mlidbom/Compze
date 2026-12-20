@@ -7,7 +7,7 @@ namespace Compze.Tessaging.TessageBus;
 /// rolled-back unit of work never leaks a tommand. Code outside any unit of work sends through<br/>
 /// <see cref="IIndependentTommandSender"/>, the independent counterpart that gives each send its own.</summary>
 ///<remarks>Both forms send every exactly-once tommand, the same way: <see cref="Send"/> on the calling thread, for a caller that is<br/>
-/// synchronous, such as a participation handler of a taggregate's tevents, and <see cref="SendAsync"/> holding no thread while it<br/>
+/// synchronous, such as a participation handler of a taggregate's tevents, and <see cref="SendAsync"/> blocking no thread while it<br/>
 /// awaits. They differ in the inline handler they run: <see cref="Send"/> runs only one registered in its synchronous form.</remarks>
 ///<remarks>An <see cref="IAtLeastOnceTommand"/> with a nontransactional handler is always admitted
 /// durably, including on the sending endpoint itself. Its method can repeat after interruption. Its returned
@@ -21,7 +21,7 @@ public interface IUnitOfWorkTommandSender
    /// been registered in its synchronous form: one registered in its asynchronous form makes this throw an<br/>
    /// <see cref="InvalidOperationException"/> before it runs, since waiting for it needs a free thread-pool thread, and stalls while the<br/>
    /// pool is busy. When no endpoint that handles the tommand is bindable, it waits on the calling thread, at most the endpoint's<br/>
-   /// handler-availability patience, and fails as <see cref="SendAsync"/> does when that runs out.</remarks>
+   /// handler-availability timeout, and fails as <see cref="SendAsync"/> does when that runs out.</remarks>
    ///<param name="tommand">The tommand to send.</param>
    ///<param name="cancellationToken">Gives up the send while it waits for a receiver: it then throws an<br/>
    /// <see cref="OperationCanceledException"/>, and the sender's unit of work rolls back.</param>
@@ -33,7 +33,7 @@ public interface IUnitOfWorkTommandSender
    /// its own once the caller has committed. Any other joins the ambient transaction through the endpoint's outbox — a durable<br/>
    /// row written inside the caller's transaction, as it commits — and its receiver executes its handler in a unit of work of its own.</summary>
    ///<remarks>The outbox or inbox row is written as the caller's unit of work commits, rather than as the tommand is sent, so that a<br/>
-   /// unit of work that sends and then goes on working doesn't hold up the other units of work that send to the same receiver: the<br/>
+   /// unit of work that sends and then goes on working doesn't block the other units of work that send to the same receiver: the<br/>
    /// receiver gets the tommands in the order their units of work committed. A database failure to write it fails the unit of work's<br/>
    /// commit.</remarks>
    ///<param name="tommand">The tommand to send.</param>

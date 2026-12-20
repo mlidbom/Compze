@@ -63,7 +63,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_give_up_thei
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();

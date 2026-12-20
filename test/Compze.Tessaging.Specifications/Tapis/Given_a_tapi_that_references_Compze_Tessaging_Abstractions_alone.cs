@@ -45,7 +45,7 @@ public class Given_a_tapi_that_references_Compze_Tessaging_Abstractions_alone : 
       protected override async Task InitializeAsyncInternal()
       {
          await _host.StartAsync();
-         await _host.AwaitEndpointsHaveMetEachOtherAsync();
+         await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
          _subscribersNavigator = _subscriber.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
       }
 

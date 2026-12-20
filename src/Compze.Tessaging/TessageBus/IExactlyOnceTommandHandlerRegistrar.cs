@@ -20,7 +20,7 @@ public interface IExactlyOnceTommandHandlerRegistrar
    ///<param name="order">Whether the tommands keep their place in the order the endpoint's inbox handles tessages in, where the<br/>
    /// inbox handles them: those sent from another endpoint. See <see cref="HandlingOrder"/>.</param>
    ///<param name="transactionTimeout">How long the inbox's handling transaction may run before it times out and rolls back,<br/>
-   /// which counts as a failed try: null keeps the default of 45 seconds. At most<br/>
+   /// which counts as a failed handling attempt: null means the default of 45 seconds. At most<br/>
    /// <see cref="System.Transactions.TransactionManager.MaximumTimeout"/>, 10 minutes unless the process raises it: a longer one<br/>
    /// explodes here. It applies where the inbox handles the tommands: one the endpoint itself sends runs in its sender's unit of<br/>
    /// work, within that one's timeout.</param>

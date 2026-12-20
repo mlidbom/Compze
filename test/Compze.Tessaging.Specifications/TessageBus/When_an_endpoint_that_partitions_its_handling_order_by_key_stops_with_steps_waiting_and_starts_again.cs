@@ -55,7 +55,7 @@ public class When_an_endpoint_that_partitions_its_handling_order_by_key_stops_wi
       await _endpoint.StopAsync(new CancellationToken(canceled: true));
       var host = _host!;
       _host = null;
-      await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
+      await host.DisposeWithoutAwaitingTessagesInFlightAsync();
 
       _handlersWaitForTheirCancellation = false;
       await StartHostAsync();

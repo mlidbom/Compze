@@ -25,7 +25,7 @@ public class Given_a_memory_image_state_store_keeping_shelves_in_the_domain_data
 
    protected Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database()
       : base(TestDatabaseSchemas.SetUpByThePool, store => store.Taggregate(dependencies => new Shelf(dependencies))
-                                                               .StoredInTheDomainDatabase()) {}
+                                                               .StoreInDomainDatabase()) {}
 
    private protected void StockTheShelf(ShelfContents contents) => InUnitOfWorkOf(TheMemoryImage, taggregates => Shelf.Stock(taggregates, ShelfId, contents));
 

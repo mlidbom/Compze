@@ -28,7 +28,7 @@ public class When_a_memory_image_state_store_kept_in_the_domain_database_keeps_a
       builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                            .Taggregate(dependencies => new StoredTaggedNote(dependencies))
-                                                           .StoredInTheDomainDatabase());
+                                                           .StoreInDomainDatabase());
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
       _theFirstLoadsFailure = Invoking(() => _container.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage()).Must().Throw<Exception>().Which;

@@ -5,7 +5,7 @@ using Compze.UnitOfWork;
 
 namespace Compze.Teventive.TaggregateStores;
 
-///<summary>The session through which one unit of work changes taggregates, whichever store keeps each class: resolved from the unit<br/>
+///<summary>The session through which one unit of work changes taggregates, whichever store persists each class: resolved from the unit<br/>
 /// of work's scope. Every scope of one transaction shares the transaction's instances of the taggregates.<br/>
 /// A taggregate got for update, or added, is the unit of work's own instance, which it may change: no other unit of work sees the<br/>
 /// changes before this one commits, and another unit of work that gets the same taggregate for update waits until this one completes.<br/>
@@ -17,8 +17,8 @@ namespace Compze.Teventive.TaggregateStores;
 /// unless a Compze unit of work owns the transaction. Its scope stays open for tevent dispatch through commit.<br/>
 /// Reads through <see cref="ITaggregateStoreReader"/> need no unit of work.</remarks>
 ///<remarks><b>A publish that fails rolls the unit of work back,</b> even when the code that published catches the exception: an applier,<br/>
-/// a participation handler or an invariant of the taggregate that throws leaves its state untrustworthy, so the unit of work refuses<br/>
-/// to commit, and rolls back.</remarks>
+/// a participation handler or an invariant of the taggregate that throws leaves its state untrustworthy, so the unit of work doesn't<br/>
+/// commit, and rolls back.</remarks>
 ///<remarks>Await taggregate store calls one at a time in each unit of work. An overlapping call throws an
 /// <see cref="InvalidOperationException"/> before accessing the unit of work's taggregates.<br/>
 /// A synchronous store callback, such as a participation handler, uses <see cref="GetForUpdate{TTaggregate}"/> or
@@ -26,14 +26,14 @@ namespace Compze.Teventive.TaggregateStores;
 ///<remarks>A taggregate is deleted by publishing a tevent that implements <see cref="Taggregates.Tevents.ITaggregateDeletedTevent"/>,<br/>
 /// from one of its own methods, as any other change is made. From then on the unit of work no longer finds it, and when the unit of<br/>
 /// work commits it leaves its store.</remarks>
-///<remarks>How a unit of work's instances are kept apart from the others', and how long a get for update waits, is each store's own.<br/>
+///<remarks>How a unit of work's instances are isolated from the others', and how long a get for update waits, is each store's own.<br/>
 /// The memory image state store copies the taggregate through its snapshot, and holds a lock of its own for it. The tevent store<br/>
 /// builds the taggregate from its history, and the database's lock stands for the taggregate's. Each store's registrar method says<br/>
 /// what that costs: <c>MemoryImageStateStoreRegistrar.MemoryImageStateStore</c> and <c>TeventStoreRegistrar.TeventStore</c>.</remarks>
 ///<remarks>One unit of work may change taggregates of several stores, and they commit together. But the stores commit one after the<br/>
 /// other, and Compze can't recover what a crash between two commits leaves. So a unit of work that writes a memory image state store<br/>
-/// kept in files can't also hold a database connection, such as the tevent store's, unless the store's files allow it: see<br/>
-/// <c>MemoryImageStateStoreBuilder.StoredInJsonFiles</c> and <c>TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase</c>, in<br/>
+/// with its storage in files can't also hold a database connection, such as the tevent store's, unless the store's files allow it: see<br/>
+/// <c>MemoryImageStateStoreBuilder.StoreInJsonFiles</c> and <c>TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase</c>, in<br/>
 /// Compze.Teventive.MemoryImageStateStore.</remarks>
 public interface ITaggregateStoreUpdater : ITaggregateStoreReader
 {
@@ -56,7 +56,7 @@ public interface ITaggregateStoreUpdater : ITaggregateStoreReader
    /// either way, so no other unit of work can add a taggregate with it before this one completes.</summary>
    bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate, CancellationToken cancellationToken = default) where TTaggregate : class, ITaggregate;
 
-   ///<summary>As <see cref="GetForUpdate{TTaggregate}"/>, waiting while another unit of work holds the taggregate holding no thread: for<br/>
+   ///<summary>As <see cref="GetForUpdate{TTaggregate}"/>, waiting, without blocking a thread, while another unit of work holds the taggregate: for<br/>
    /// a unit of work that awaits while it holds taggregates, such as an asynchronous handler's. Their waits for one another through<br/>
    /// <see cref="GetForUpdate{TTaggregate}"/> would hold a thread each, and a unit of work that holds the taggregate across an await<br/>
    /// needs a free thread to resume on: with enough of them waiting, the thread pool has none to give it.</summary>
@@ -68,7 +68,7 @@ public interface ITaggregateStoreUpdater : ITaggregateStoreReader
    /// holds a <typeparamref name="TTaggregate"/> with that id. The unit of work holds the id's lock either way.</summary>
    Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id, CancellationToken cancellationToken = default) where TTaggregate : class, ITaggregate;
 
-   ///<summary>A new, empty <typeparamref name="TTaggregate"/>, built as the store that keeps the class is declared to build it, which this<br/>
+   ///<summary>A new, empty <typeparamref name="TTaggregate"/>, built as the store that persists the class is declared to build it, which this<br/>
    /// unit of work holds from the start: <c>var user = updater.Create&lt;User&gt;(); user.Register(email);</c> The tevent that creates it,<br/>
    /// its first, gives it its id, and from then on the unit of work gets it by its id, as a taggregate it got for update. Like every<br/>
    /// tevent the unit of work's taggregates publish, it is dispatched when its publish cascade ends, and the taggregate goes into the<br/>

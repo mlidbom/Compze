@@ -11,14 +11,14 @@ public abstract class ConnectionFailure
    private protected ConnectionFailure() {}
 
    ///<summary>Breaks each connection as soon as the client has opened it, before the client could send anything over it:<br/>
-   /// as a connection to an endpoint breaks when the endpoint's process ends. The client knows that nothing it asked for<br/>
+   /// as a connection to an endpoint breaks when the endpoint's process ends. The client knows that nothing it requested<br/>
    /// was done.</summary>
    public static ConnectionFailure BreakEachConnection { get; } = new BreakingEachConnection();
 
    ///<summary>Fails <paramref name="connection"/>, which a client just opened, and completes when done with it. The endpoint<br/>
    /// then closes the connection, if this hasn't.</summary>
    ///<param name="connection">The connection, as the transport accepted it.</param>
-   ///<param name="endpointStopping">Cancelled as the endpoint is disposed: a way that keeps a connection open lets go of it<br/>
+   ///<param name="endpointStopping">Cancelled as the endpoint is disposed: a way that holds a connection open releases it<br/>
    /// then.</param>
    internal abstract Task FailAsync(Stream connection, CancellationToken endpointStopping);
 }

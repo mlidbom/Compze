@@ -22,7 +22,7 @@ public abstract class Given_an_endpoint_that_takes_ordering_partitions_offline :
          await base.InitializeAsyncInternal();
          TakeOffline("A");
          await SendInOneUnitOfWorkAsync(new KeyedStep(1, "A"), new KeyedStep(2, key: null), new KeyedStep(3, "A"), new KeyedStep(4, "B"));
-         await Host.AwaitEndpointsAtRestAsync();
+         await Host.AwaitNoTessagesInFlightAsync();
          _handledWhileThePartitionWasOffline = HandledNumbers;
          _triesOfItsStepsWhileItWasOffline = TriesOf(1) + TriesOf(3);
          BringOnline("A");
@@ -52,7 +52,7 @@ public abstract class Given_an_endpoint_that_takes_ordering_partitions_offline :
          TakeOffline("A");
          await SendInOneUnitOfWorkAsync(new KeyedStep(4, "A"), new KeyedStep(5, key: null));
          LetTheHeldHandlersGo();
-         await Host.AwaitEndpointsAtRestAsync();
+         await Host.AwaitNoTessagesInFlightAsync();
          _handledWhileThePartitionWasOffline = HandledNumbers;
          BringOnline("A");
          await AwaitHandledCountAsync(5);
@@ -80,7 +80,7 @@ public abstract class Given_an_endpoint_that_takes_ordering_partitions_offline :
          await AwaitAHeldHandlerWaitingAsync();
          TakeOffline("A");
          LetTheHeldHandlersGo();
-         await Host.AwaitEndpointsAtRestAsync();
+         await Host.AwaitNoTessagesInFlightAsync();
          _handledWhileThePartitionWasOffline = HandledNumbers;
          _triesWhileThePartitionWasOffline = TriesOf(1);
          //Longer than the endpoint's retry policy tries a step for: the time a step is kept doesn't count.
@@ -114,7 +114,7 @@ public abstract class Given_an_endpoint_that_takes_ordering_partitions_offline :
          await SendInOneUnitOfWorkAsync(new KeyedStep(1, "A"), new KeyedStep(2, key: null));
          await AwaitFailedTriesAsync(3);
          TakeOffline("A");
-         await Host.AwaitEndpointsAtRestAsync();
+         await Host.AwaitNoTessagesInFlightAsync();
          _handledWhileThePartitionWasOffline = HandledNumbers;
          _triesWhileThePartitionWasOffline = TriesOf(1);
          BringOnline("A");
@@ -142,7 +142,7 @@ public abstract class Given_an_endpoint_that_takes_ordering_partitions_offline :
          //Handled once the first waits to be tried again: the handler runs one try at a time.
          await AwaitHandledCountAsync(1);
          TakeOffline("A");
-         await Host.AwaitEndpointsAtRestAsync();
+         await Host.AwaitNoTessagesInFlightAsync();
          _handledWhileThePartitionWasOffline = HandledNumbers;
          MoveTheClockToWhenAFailedTommandIsTriedAgain();
          _triesWhileThePartitionWasOffline = TriesOf(1);
@@ -168,11 +168,11 @@ public abstract class Given_an_endpoint_that_takes_ordering_partitions_offline :
          await base.InitializeAsyncInternal();
          TakeOffline("A");
          await SendInOneUnitOfWorkAsync(new KeyedStep(1, "A"), new KeyedStep(2, key: null));
-         await Host.AwaitEndpointsAtRestAsync();
+         await Host.AwaitNoTessagesInFlightAsync();
          await StopTheEndpointAsync();
          await StartTheEndpointAgainAsync();
          await SendInOneUnitOfWorkAsync(new KeyedStep(3, key: null));
-         await Host.AwaitEndpointsAtRestAsync();
+         await Host.AwaitNoTessagesInFlightAsync();
          _handledWhileThePartitionWasOffline = HandledNumbers;
          _triesWhileThePartitionWasOffline = TriesOf(1);
          BringOnline("A");

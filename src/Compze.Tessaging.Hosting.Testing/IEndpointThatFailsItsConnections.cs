@@ -9,7 +9,7 @@ namespace Compze.Tessaging.Hosting.Testing;
 /// listens on the transport the test chooses, as an endpoint of that transport does, and fails each connection a client<br/>
 /// opens to it in the way the test chose: a <see cref="ConnectionFailure"/>. A client connects to its <see cref="Address"/><br/>
 /// as to any endpoint's.</summary>
-///<remarks>It serves nothing: no client ever gets an answer from it.<br/>
+///<remarks>It serves nothing: no client ever gets a response from it.<br/>
 /// Disposing it stops it listening, ends what it does to the connections it has, and throws what failed meanwhile, such as<br/>
 /// the test's own <c>asEachClientConnects</c>. A later disposal does nothing.</remarks>
 public interface IEndpointThatFailsItsConnections : IAsyncDisposable

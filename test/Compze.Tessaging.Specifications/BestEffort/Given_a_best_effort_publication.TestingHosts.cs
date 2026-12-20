@@ -35,7 +35,7 @@ public partial class Given_a_best_effort_publication
       var acknowledgement = relay.Interrupt(Exchange.BestEffortTevent, At.Reply);
       await publisher.PublishAsync(new CountedPublication { Number = 1 });
       await acknowledgement.Arrived;
-      var wait = sending.AwaitEndpointsAtRestAsync();
+      var wait = sending.AwaitNoTessagesInFlightAsync();
       try { wait.IsCompleted.Must().BeFalse(); }
       finally { acknowledgement.Forward(); }
       await wait;
@@ -63,10 +63,10 @@ public partial class Given_a_best_effort_publication
       {
          await subscriber.AwaitHandlingStartedAsync();
          await discovery.DiscoverAsync(sender);
-         await sending.AwaitEndpointsAtRestAsync();
+         await sending.AwaitNoTessagesInFlightAsync();
       }
       await subscriber.AssertHostWaitsForHandlingAsync(receiving);
-      await sending.AwaitEndpointsAtRestAsync();
+      await sending.AwaitNoTessagesInFlightAsync();
    }
 
    [PCT] public async Task a_testing_host_waits_for_its_own_subscriber_to_handle_the_tevent()
@@ -76,14 +76,14 @@ public partial class Given_a_best_effort_publication
       var subscriber = new HeldSubscriber();
       host.RegisterEndpoint(subscriber);
       await host.StartAsync();
-      await host.AwaitEndpointsHaveMetEachOtherAsync();
+      await host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       await sender.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new CountedPublication());
       await subscriber.AssertHostWaitsForHandlingAsync(host);
    }
 
    static async Task<BestEffortEndpoint> StartPublisherAsync(TestingEndpointHost host, ControlledEndpointDiscovery discovery, ControlledEndpointDiscovery.Peer subscriber)
    {
-      var sender = host.RegisterEndpoint(new Publisher(), new DiscoverThrough(host.EnvironmentWithoutItsEndpointRegistry, discovery));
+      var sender = host.RegisterEndpoint(new Publisher(), new DiscoverThrough(host.EnvironmentWithoutEndpointRegistry, discovery));
       await host.StartAsync();
       await discovery.DiscoverAsync(sender, subscriber);
       return sender;
@@ -118,7 +118,7 @@ public partial class Given_a_best_effort_publication
       internal async Task AssertHostWaitsForHandlingAsync(TestingEndpointHost host)
       {
          await AwaitHandlingStartedAsync();
-         var wait = host.AwaitEndpointsAtRestAsync();
+         var wait = host.AwaitNoTessagesInFlightAsync();
          try { wait.IsCompleted.Must().BeFalse(); }
          finally { _handler.Open(); }
          await wait;

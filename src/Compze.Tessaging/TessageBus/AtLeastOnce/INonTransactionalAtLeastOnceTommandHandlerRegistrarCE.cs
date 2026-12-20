@@ -4,7 +4,7 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus.AtLeastOnce;
 
-///<summary>Registers synchronous and asynchronous handlers with their dependencies drawn from each try's new scope.</summary>
+///<summary>Registers synchronous and asynchronous handlers with their dependencies drawn from each handling attempt's new scope.</summary>
 public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarCE
 {
    extension(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar)

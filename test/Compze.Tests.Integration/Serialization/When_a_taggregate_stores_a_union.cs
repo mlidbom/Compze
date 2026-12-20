@@ -67,8 +67,8 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
       {
          BookBoth(writer);
          var files = writer.RootResolver.Resolve<ITaggregateJsonFiles>();
-         DestinationIn(files.PathOf<Delivery>(_address)).ToJsonString().Must().Be($$$"""{"$type":"{{{AddressId}}}","$value":{"Street":"High Street"}}""");
-         DestinationIn(files.PathOf<Delivery>(_depot)).ToJsonString().Must().Be($$$"""{"$type":"{{{DepotId}}}","$value":{}}""");
+         DestinationIn(files.GetPath<Delivery>(_address)).ToJsonString().Must().Be($$$"""{"$type":"{{{AddressId}}}","$value":{"Street":"High Street"}}""");
+         DestinationIn(files.GetPath<Delivery>(_depot)).ToJsonString().Must().Be($$$"""{"$type":"{{{DepotId}}}","$value":{}}""");
       });
 
       await Snapshots().UseThenStopTheEngineAndDisposeAsync(CheckBoth);
@@ -151,7 +151,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    {
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
       builder.Registrar.RequireIntegrationTestTypeMappings().LocalTessagingEngine(_ => {}).MemoryImageStateStore(store => store.Taggregate(dependencies => new Delivery(dependencies))
-         .StoredInJsonFiles(_folder.Directory, files => files.FolderOf<Delivery>("deliveries")));
+         .StoreInJsonFiles(_folder.Directory, files => files.FolderOf<Delivery>("deliveries")));
       return builder.Build();
    }
 

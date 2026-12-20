@@ -396,27 +396,27 @@ interface ITessagingSqlLayer
       /// Tessaging table, unlike the per-endpoint table-sets (<see cref="EndpointTableSet"/>).</summary>
       internal const string TableName = "EndpointCatalog";
 
-      public const string EndpointName = nameof(EndpointName);
-      public const string EndpointId = nameof(EndpointId);
-      public const string CreatedUtc = nameof(CreatedUtc);
+      public const string EndpointName = "EndpointName"; //Not nameof so that code refactoring does not break storage
+      public const string EndpointId = "EndpointId"; //Not nameof so that code refactoring does not break storage
+      public const string CreatedUtc = "CreatedUtc"; //Not nameof so that code refactoring does not break storage
    }
 
    public static class InboxTessageDatabaseSchemaStrings
    {
-      public const string GeneratedId = nameof(GeneratedId);
-      public const string TypeId = nameof(TypeId);
-      public const string TessageId = nameof(TessageId);
-      public const string SenderEndpointId = nameof(SenderEndpointId);
-      public const string DeliveryStreamSequenceNumber = nameof(DeliveryStreamSequenceNumber);
-      public const string Body = nameof(Body);
-      public const string Status = nameof(Status);
-      public const string ExceptionCount = nameof(ExceptionCount);
-      public const string ExceptionMessage = nameof(ExceptionMessage);
-      public const string ExceptionType = nameof(ExceptionType);
-      public const string ExceptionStackTrace = nameof(ExceptionStackTrace);
-      public const string FailingTimeMilliseconds = nameof(FailingTimeMilliseconds);
-      public const string MarkedFailedUtc = nameof(MarkedFailedUtc);
-      public const string FailedWrappedTeventTypeId = nameof(FailedWrappedTeventTypeId);
+      public const string GeneratedId = "GeneratedId"; //Not nameof so that code refactoring does not break storage
+      public const string TypeId = "TypeId"; //Not nameof so that code refactoring does not break storage
+      public const string TessageId = "TessageId"; //Not nameof so that code refactoring does not break storage
+      public const string SenderEndpointId = "SenderEndpointId"; //Not nameof so that code refactoring does not break storage
+      public const string DeliveryStreamSequenceNumber = "DeliveryStreamSequenceNumber"; //Not nameof so that code refactoring does not break storage
+      public const string Body = "Body"; //Not nameof so that code refactoring does not break storage
+      public const string Status = "Status"; //Not nameof so that code refactoring does not break storage
+      public const string ExceptionCount = "ExceptionCount"; //Not nameof so that code refactoring does not break storage
+      public const string ExceptionMessage = "ExceptionMessage"; //Not nameof so that code refactoring does not break storage
+      public const string ExceptionType = "ExceptionType"; //Not nameof so that code refactoring does not break storage
+      public const string ExceptionStackTrace = "ExceptionStackTrace"; //Not nameof so that code refactoring does not break storage
+      public const string FailingTimeMilliseconds = "FailingTimeMilliseconds"; //Not nameof so that code refactoring does not break storage
+      public const string MarkedFailedUtc = "MarkedFailedUtc"; //Not nameof so that code refactoring does not break storage
+      public const string FailedWrappedTeventTypeId = "FailedWrappedTeventTypeId"; //Not nameof so that code refactoring does not break storage
    }
 
    ///<summary>The inbox's per-sender admission high-water marks: one row per sender peer, holding the sequence number of the<br/>
@@ -425,28 +425,28 @@ interface ITessagingSqlLayer
    /// predecessor of 0 — see <see cref="IInboxSqlLayer.AdmitAsync"/>.</summary>
    public static class InboxDeliveryStreamAdmissionsSchemaStrings
    {
-      public const string SenderEndpointId = nameof(SenderEndpointId);
-      public const string LastAdmittedSequenceNumber = nameof(LastAdmittedSequenceNumber);
+      public const string SenderEndpointId = "SenderEndpointId"; //Not nameof so that code refactoring does not break storage
+      public const string LastAdmittedSequenceNumber = "LastAdmittedSequenceNumber"; //Not nameof so that code refactoring does not break storage
    }
 
    public static class OutboxTessagesDatabaseSchemaStrings
    {
-      public const string GeneratedId = nameof(GeneratedId);
-      public const string TypeId = nameof(TypeId);
-      public const string TessageId = nameof(TessageId);
-      public const string SerializedTessage = nameof(SerializedTessage);
+      public const string GeneratedId = "GeneratedId"; //Not nameof so that code refactoring does not break storage
+      public const string TypeId = "TypeId"; //Not nameof so that code refactoring does not break storage
+      public const string TessageId = "TessageId"; //Not nameof so that code refactoring does not break storage
+      public const string SerializedTessage = "SerializedTessage"; //Not nameof so that code refactoring does not break storage
    }
 
    public static class OutboxTessageDispatchingTableSchemaStrings
    {
-      public const string TessageId = nameof(TessageId);
-      public const string EndpointId = nameof(EndpointId);
-      public const string DeliveryStreamSequenceNumber = nameof(DeliveryStreamSequenceNumber);
-      public const string IsReceived = nameof(IsReceived);
-      public const string IsStranded = nameof(IsStranded);
-      public const string RetryCount = nameof(RetryCount);
-      public const string LastAttemptTime = nameof(LastAttemptTime);
-      public const string FailureReason = nameof(FailureReason);
+      public const string TessageId = "TessageId"; //Not nameof so that code refactoring does not break storage
+      public const string EndpointId = "EndpointId"; //Not nameof so that code refactoring does not break storage
+      public const string DeliveryStreamSequenceNumber = "DeliveryStreamSequenceNumber"; //Not nameof so that code refactoring does not break storage
+      public const string IsReceived = "IsReceived"; //Not nameof so that code refactoring does not break storage
+      public const string IsStranded = "IsStranded"; //Not nameof so that code refactoring does not break storage
+      public const string RetryCount = "RetryCount"; //Not nameof so that code refactoring does not break storage
+      public const string LastAttemptTime = "LastAttemptTime"; //Not nameof so that code refactoring does not break storage
+      public const string FailureReason = "FailureReason"; //Not nameof so that code refactoring does not break storage
    }
 
    ///<summary>The outbox's per-receiver delivery stream counters: one row per receiver peer, holding the last sequence number<br/>
@@ -454,18 +454,18 @@ interface ITessagingSqlLayer
    /// their <see cref="OutboxTessageDispatchingTableSchemaStrings.DeliveryStreamSequenceNumber"/> (<see cref="IOutboxSqlLayer.NumberAsync"/>).</summary>
    public static class OutboxDeliveryStreamCountersSchemaStrings
    {
-      public const string EndpointId = nameof(EndpointId);
-      public const string LastAssignedSequenceNumber = nameof(LastAssignedSequenceNumber);
+      public const string EndpointId = "EndpointId"; //Not nameof so that code refactoring does not break storage
+      public const string LastAssignedSequenceNumber = "LastAssignedSequenceNumber"; //Not nameof so that code refactoring does not break storage
    }
 
    public static class PeersDatabaseSchemaStrings
    {
-      public const string EndpointId = nameof(EndpointId);
+      public const string EndpointId = "EndpointId"; //Not nameof so that code refactoring does not break storage
    }
 
    public static class PeerHandledTessageTypesDatabaseSchemaStrings
    {
-      public const string EndpointId = nameof(EndpointId);
-      public const string HandledTessageType = nameof(HandledTessageType);
+      public const string EndpointId = "EndpointId"; //Not nameof so that code refactoring does not break storage
+      public const string HandledTessageType = "HandledTessageType"; //Not nameof so that code refactoring does not break storage
    }
 }

@@ -36,7 +36,7 @@ partial class BestEffortTeventQueues : IDisposable
    internal BestEffortTeventQueues(IReadOnlyList<EndpointId> requiredPeers, IReadOnlyList<EndpointId> peersNotQueuedFor, ITypeMap typeMap, ITessagesInFlightTracker tessagesInFlightTracker)
    {
       State.Assert(!requiredPeers.Intersect(peersNotQueuedFor).Any(),
-                   $"A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is met, declining to queue means keeping nothing for it while it is away. Declared as both: {string.Join(", ", requiredPeers.Intersect(peersNotQueuedFor))}.");
+                   $"A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is discovered, declining to queue means queuing nothing for it while it is away. Declared as both: {string.Join(", ", requiredPeers.Intersect(peersNotQueuedFor))}.");
       _typeMap = typeMap;
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _peersNotQueuedFor = [..peersNotQueuedFor];
@@ -68,7 +68,7 @@ partial class BestEffortTeventQueues : IDisposable
       var queue = For(advertisement.Id);
 
       if(queue.IsAwaitingFirstContact)
-         queue.FlushHeldTeventsOnFirstContact(new RememberedPeer(advertisement.Id, advertisement.HandledTessageTypes, _typeMap), _tessagesInFlightTracker);
+         queue.FlushHeldTeventsOnFirstContact(new KnownPeer(advertisement.Id, advertisement.HandledTessageTypes, _typeMap), _tessagesInFlightTracker);
       return queue;
    }
 

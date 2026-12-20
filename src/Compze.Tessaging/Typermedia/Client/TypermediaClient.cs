@@ -47,8 +47,8 @@ public class TypermediaClient : IAsyncDisposable
    /// typermedia types it advertises. Call once per known endpoint — a client may navigate several.</summary>
    ///<param name="endpointAddress">Where the endpoint listens.</param>
    ///<param name="cancellationToken">Ends the wait for the endpoint's advertisement, such as from an endpoint that accepted the<br/>
-   /// connection and never answers. A cancelled connect registers no routes, and the client can connect again.</param>
-   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint answered.</exception>
+   /// connection and never responds. A cancelled connect registers no routes, and the client can connect again.</param>
+   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint responded.</exception>
    public async Task ConnectAsync(EndpointAddress endpointAddress, CancellationToken cancellationToken = default)
    {
       try
@@ -67,7 +67,7 @@ public class TypermediaClient : IAsyncDisposable
    /// connects while every thread of the pool is busy, where waiting on <see cref="ConnectAsync"/> would wait for one to be free.</remarks>
    ///<param name="endpointAddress">Where the endpoint listens.</param>
    ///<param name="cancellationToken">Ends the wait for the endpoint's advertisement, as for <see cref="ConnectAsync"/>.</param>
-   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint answered.</exception>
+   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint responded.</exception>
    public void Connect(EndpointAddress endpointAddress, CancellationToken cancellationToken = default)
    {
       try

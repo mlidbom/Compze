@@ -26,7 +26,7 @@ public class The_memory_image_state_store_kept_in_tables : Given_a_memory_image_
    const string QuestionOfTheVocab = "taberu";
 
    static IReadOnlyList<EntityId> IdsOfTheVocabsIn(IDependencyInjectionContainer memoryImage) =>
-      [..memoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().ReferencesToAll<StoredVocab>().Select(it => it.Id)];
+      [..memoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().GetAllReferences<StoredVocab>().Select(it => it.Id)];
 
    public The_memory_image_state_store_kept_in_tables() {}
 

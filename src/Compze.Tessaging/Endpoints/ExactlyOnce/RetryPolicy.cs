@@ -10,16 +10,16 @@ namespace Compze.Tessaging.Endpoints.ExactlyOnce;
 /// <see cref="RetryForever"/>. Declared on the endpoint, through <see cref="ExactlyOnceEndpointBuilder.RetryPolicy"/> or<br/>
 /// <see cref="ExactlyOnceEndpointDeclaration{TIdentity}.RetryPolicy"/>.</summary>
 ///<remarks>An exactly-once endpoint handles its exactly-once tessages one at a time, in the order they arrived, so every<br/>
-/// tessage behind one that is being tried again waits for it. Marking a tessage failed lets the endpoint go on with them, and<br/>
+/// tessage behind one that is being retried waits for it. Marking a tessage failed lets the endpoint go on with them, and<br/>
 /// gives up the failed tessage's place in the order: it isn't handled again, not after a restart either, until an<br/>
-/// administrator retries it, once the cause of its failure is fixed. <see cref="RetryForever"/> keeps the order whatever it<br/>
+/// administrator retries it, once the cause of its failure is fixed. <see cref="RetryForever"/> preserves the order whatever it<br/>
 /// costs the tessages behind it.<br/>
-/// A tessage whose body the endpoint can't deserialize is marked failed at its first try, whatever time the policy allows: no<br/>
-/// try can mend that. <see cref="RetryForever"/> tries it again all the same, for a deployment that can read it to handle it.</remarks>
+/// A tessage whose body the endpoint can't deserialize is marked failed at its first handling attempt, whatever time the policy allows: no<br/>
+/// attempt can fix that. <see cref="RetryForever"/> retries it all the same, for a deployment that can read it to handle it.</remarks>
 ///<remarks>The time that counts is the time spent retrying: how long the tessage's handling has been failing while the endpoint<br/>
 /// runs and can reach its database. It carries across restarts. Neither the time the endpoint is down counts, nor the time its<br/>
-/// own database is unreachable: then it is the endpoint that is failing, not the tessage. As the policy gives up, the last try<br/>
-/// is made. The delays between the tries are the endpoint's to choose: they begin short and grow.</remarks>
+/// own database is unreachable: then it is the endpoint that is failing, not the tessage. As the policy gives up, the last attempt<br/>
+/// is made. The delays between the attempts are the endpoint's to choose: they begin short and grow.</remarks>
 public sealed class RetryPolicy : IRetryPolicy<IAtLeastOnceTommand>
 {
    readonly TimeSpan? _failingTimeAllowed;
@@ -39,13 +39,13 @@ public sealed class RetryPolicy : IRetryPolicy<IAtLeastOnceTommand>
    public static RetryPolicy RetryForever { get; } = new(failingTimeAllowed: null);
 
    ///<summary>What an endpoint that declares nothing gets: giving up after 5 minutes of retrying, which outlasts a database<br/>
-   /// failover or a short network outage, and holds the tessages behind a tessage that keeps failing for no longer than that.</summary>
+   /// failover or a short network outage, and blocks the tessages behind a tessage that keeps failing for no longer than that.</summary>
    internal static RetryPolicy Default { get; } = GiveUpAfter(TimeSpan.FromMinutes(5));
 
    internal bool GivesUpAfterFailingFor(TimeSpan failingTime) => _failingTimeAllowed is {} allowed && failingTime >= allowed;
 
-   ///<summary>Whether the policy gives up at once on a tessage whose failure no try can mend, such as a body the endpoint can't<br/>
-   /// deserialize: every policy but <see cref="RetryForever"/>, which tries it again, so that a deployment that can read it<br/>
+   ///<summary>Whether the policy gives up at once on a tessage whose failure no attempt can fix, such as a body the endpoint can't<br/>
+   /// deserialize: every policy but <see cref="RetryForever"/>, which retries it, so that a deployment that can read it<br/>
    /// handles it.</summary>
    internal bool GivesUpOnAFailureNoTryCanMend => _failingTimeAllowed != null;
 
@@ -53,11 +53,11 @@ public sealed class RetryPolicy : IRetryPolicy<IAtLeastOnceTommand>
    /// retries run out; null for <see cref="RetryForever"/>.</summary>
    internal TimeSpan? TimeLeftAfterFailingFor(TimeSpan failingTime) => _failingTimeAllowed - failingTime;
 
-   ITommandRetryDecision IRetryPolicy<IAtLeastOnceTommand>.AfterFailure(IAtLeastOnceTommand tommand, IFailedTommandAttempt failedTry)
+   ITommandRetryDecision IRetryPolicy<IAtLeastOnceTommand>.AfterFailure(IAtLeastOnceTommand tommand, IFailedTommandHandlingAttempt failedAttempt)
    {
-      if(GivesUpAfterFailingFor(failedTry.FailingTime)) return ITommandRetryDecision.GiveUp;
-      var delay = HandlingRetrySchedule.DelayAfter(failedTry.FailedTries);
-      return ITommandRetryDecision.RetryAfter(TimeLeftAfterFailingFor(failedTry.FailingTime) is {} left && left < delay ? left : delay);
+      if(GivesUpAfterFailingFor(failedAttempt.FailingTime)) return ITommandRetryDecision.GiveUp;
+      var delay = HandlingRetrySchedule.DelayAfter(failedAttempt.FailedHandlingAttempts);
+      return ITommandRetryDecision.RetryAfter(TimeLeftAfterFailingFor(failedAttempt.FailingTime) is {} left && left < delay ? left : delay);
    }
 
    public override string ToString() => _failingTimeAllowed is {} allowed ? $"giving up after {allowed} of retrying" : "retrying forever";

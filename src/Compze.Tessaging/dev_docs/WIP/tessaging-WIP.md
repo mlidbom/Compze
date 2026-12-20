@@ -27,7 +27,7 @@ the current-state docs are the living truth.
   single-handler kinds and `RequirePeers` only the best-effort queues, so a production application that
   publishes exactly-once tevents right at startup and must not lose them to the discovery race has no
   first-class await for "my known subscriber has been met" — today it would poll `IPeerRegistry.Peers`, and
-  the testing host wraps exactly that as `AwaitEndpointsHaveMetEachOtherAsync`. Whether this deserves a
+  the testing host wraps exactly that as `AwaitEndpointsHaveDiscoveredEachOtherAsync`. Whether this deserves a
   production surface is an open design question.
 - **The public website docs** (`src/Websites/Website/docs/tessaging/`) still speak dead ServiceBus
   vocabulary, and `_docs/introduction.md` + its `TessageHandling.cs` samples predate the declaration idiom —

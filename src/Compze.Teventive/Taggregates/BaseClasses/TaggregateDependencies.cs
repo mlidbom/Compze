@@ -1,6 +1,6 @@
 namespace Compze.Teventive.Taggregates.BaseClasses;
 
-///<summary>What Compze hands every taggregate it builds, such as the clock that stamps the taggregate's tevents. The taggregate base<br/>
+///<summary>What Compze passes to every taggregate it builds, such as the clock that stamps the taggregate's tevents. The taggregate base<br/>
 /// class's constructor takes it, and each taggregate class's constructor takes it and passes it on: <c>public User(TaggregateDependencies dependencies) : base(dependencies) {}</c></summary>
 ///<remarks>Only Compze makes one, from the container that builds the taggregate, so a taggregate's tevents are stamped by that<br/>
 /// container's <see cref="TimeProvider"/>. A store builds each taggregate by the factory or registration it is declared with, handing it<br/>

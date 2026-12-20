@@ -370,14 +370,14 @@ whole story is
 
 Administration surfaces:
 
-- **Peer memory, read-only** (`IPeerMemory`): the remembered peers, for observation and waiting. Retiring a
+- **Peer memory, read-only** (`IKnownPeers`): the remembered peers, for observation and waiting. Retiring a
   departed peer deliberately — resolving what is held for it, removing it from memory — is future design,
   deliberately unimplemented: [the peer-administration roadmap](WIP/peer-administration.md).
 - **Readiness** (`IEndpoint.AwaitReadinessAsync`): awaitable "handlers for these types are available" —
   safe to start taking traffic.
 - **The administration bus** (`ITessagingAdministration`): every endpoint's own administration. Today, in the
   endpoint's own process: its tessages marked failed, listed and retried through a typermedia API of its own
-  (`IAdministrationNavigator`), and administration tevents (`ITessageTryFailed`, `ITessageMarkedFailed`) told to the
+  (`IAdministrationNavigator`), and administration tevents (`ITessageHandlingAttemptFailed`, `ITessageMarkedFailed`) told to the
   observers it declares with `ObserveAdministrationTevents`. Increment 1 of
   [the administration bus's design](WIP/tessaging-administration-bus.md), which grows it into a bus of its own, beside
   the application's, sharing nothing with it.

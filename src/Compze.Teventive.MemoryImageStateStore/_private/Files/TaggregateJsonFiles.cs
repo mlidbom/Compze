@@ -42,9 +42,9 @@ sealed class TaggregateJsonFiles : ITaggregateJsonFiles
    ///<summary>The files of <paramref name="taggregateClass"/>, which the store keeps.</summary>
    internal FilesOfAClass Of(Type taggregateClass) => _classes[taggregateClass];
 
-   public string PathOf<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate => PathOf(typeof(TTaggregate), id);
+   public string GetPath<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate => GetPath(typeof(TTaggregate), id);
 
-   public string PathOf(ITaggregate taggregate) => PathOf(taggregate.GetType(), taggregate.Id);
+   public string GetPath(ITaggregate taggregate) => GetPath(taggregate.GetType(), taggregate.Id);
 
    public string FileTextOf(ITaggregate taggregate)
    {
@@ -60,18 +60,18 @@ sealed class TaggregateJsonFiles : ITaggregateJsonFiles
 
    ///<summary>The full path of the file of the <paramref name="taggregateClass"/> <paramref name="id"/>. Throws, naming<br/>
    /// <paramref name="taggregateClass"/> and the classes the store keeps, if the store keeps no <paramref name="taggregateClass"/>.</summary>
-   string PathOf(Type taggregateClass, EntityId id)
+   string GetPath(Type taggregateClass, EntityId id)
    {
       Argument.Assert(_classes.ContainsKey(taggregateClass),
-                      $"The memory image state store keeps no {taggregateClass.FullName}, so it has no file of one: it keeps {string.Join(", ", _classes.Keys.Select(it => it.FullName))}.");
+                      $"The memory image state store persists no {taggregateClass.FullName}, so it has no file of one: it persists {string.Join(", ", _classes.Keys.Select(it => it.FullName))}.");
       return Of(taggregateClass).FileOf(id);
    }
 
-   public TaggregateOfAFile? TaggregateWhoseFileIs(string path)
+   public TaggregateOfAFile? FindTaggregate(string path)
    {
       Argument.Assert(Path.IsPathFullyQualified(path),
                       $"\"{path}\" is not a full path. Combine a path relative to a folder, such as one version control gives relative to a checkout, with the folder first.");
       var fullPath = Path.GetFullPath(path);
-      return _classes.Values.Select(it => it.TaggregateWhoseFileIs(fullPath)).OfType<TaggregateOfAFile>().SingleOrDefault();
+      return _classes.Values.Select(it => it.FindTaggregate(fullPath)).OfType<TaggregateOfAFile>().SingleOrDefault();
    }
 }

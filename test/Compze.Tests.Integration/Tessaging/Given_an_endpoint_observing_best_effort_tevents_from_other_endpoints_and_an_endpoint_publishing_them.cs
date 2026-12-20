@@ -40,7 +40,7 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();

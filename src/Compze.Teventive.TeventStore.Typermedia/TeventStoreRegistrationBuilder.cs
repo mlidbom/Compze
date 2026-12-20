@@ -31,8 +31,8 @@ public class TeventStoreRegistrationBuilder
       _teventStore = teventStore;
    }
 
-   ///<summary>Declares that the tevent store keeps <typeparamref name="TTaggregate"/>, whose new, empty instances <paramref name="createEmpty"/><br/>
-   /// builds, handed the container's <see cref="TaggregateDependencies"/>, and its typermedia handlers for it — create, get-for-update,<br/>
+   ///<summary>Declares that the tevent store persists <typeparamref name="TTaggregate"/>, whose new, empty instances <paramref name="createEmpty"/><br/>
+   /// builds, passed the container's <see cref="TaggregateDependencies"/>, and its typermedia handlers for it — create, get-for-update,<br/>
    /// the readonly-copy tueries, and the history tuery — into the endpoint's one engine: a store integration is a handler contributor<br/>
    /// like any other, declaring through the same surface as the application's own handlers.</summary>
    public TeventStoreRegistrationBuilder HandleTaggregate<TTaggregate, TTevent>(Func<TaggregateDependencies, TTaggregate> createEmpty)

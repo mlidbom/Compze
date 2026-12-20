@@ -40,7 +40,7 @@ static class EndpointProcessLockRegistrar
 /// released by the infrastructure, so the endpoint's next process claims it with no waiting and no manual cleanup.<br/>
 /// Every catalog act suppresses the ambient transaction: the lock is its own act — enlisting a claim in a business<br/>
 /// transaction would defer it to that transaction's commit.</remarks>
-///<remarks>An endpoint that hands over between processes (<see cref="ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>) claims the<br/>
+///<remarks>An endpoint that hands over between processes (<see cref="ExactlyOnceEndpointBuilder.EnableProcessHandover"/>) claims the<br/>
 /// lock asking its holder to hand it over, and waiting for it: the ask is the lock's asking lock, which the claim holds while it waits.<br/>
 /// Once it holds the lock, it watches for another process asking for it, with <see cref="AskerOnceAskedAsync"/>.</remarks>
 class EndpointProcessLock
@@ -94,7 +94,7 @@ class EndpointProcessLock
 
    ///<summary>Claims the lock: at once, or, for an endpoint that hands over between processes, asking the process holding it to hand it<br/>
    /// over, and waiting for it. Throws <see cref="EndpointAlreadyRunningInAnotherProcessException"/> when another process still holds it.</summary>
-   ///<param name="cancellationToken">Cancels a claim that waits for a hand-over, which then holds nothing.</param>
+   ///<param name="cancellationToken">Cancels a claim that waits for a handover, which then holds nothing.</param>
    public async Task AcquireAsync(CancellationToken cancellationToken) =>
       await TransactionScopeBX.ExecuteAsync(async () =>
       {
@@ -115,7 +115,7 @@ class EndpointProcessLock
             $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is already running in another process: its process lock {await WhereTheLockIsAsync().caf()} is held {await HeldByAsync().caf()}. "
           + "The lock is held by a live process - a dead one's lock is released by the infrastructure - so there is nothing to wait out. "
           + "An endpoint runs in exactly one process at a time; two processes claiming it is a misconfiguration, typically a double deployment. "
-          + $"Processes that take the endpoint over from each other declare {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses)}.");
+          + $"Processes that take the endpoint over from each other declare {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.EnableProcessHandover)}.");
       KeepTheHold(hold);
    }
 
@@ -135,13 +135,13 @@ class EndpointProcessLock
       var whereTheLockIs = await WhereTheLockIsAsync().caf();
       var heldBy = await HeldByAsync().caf();
       throw new EndpointAlreadyRunningInAnotherProcessException(take.TimeItAsked is {} timeItAsked
-         ? $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which didn't answer this process's ask to hand the endpoint over "
-         + $"within the {InSeconds(timeItAsked)} this process asked: its process lock {whereTheLockIs} is still held {heldBy}. A process that runs the endpoint answers only if it "
-         + $"declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses)}, and answers by running the work it declares "
-         + $"with {nameof(ExactlyOnceEndpointBuilder.WhenAskedToHandOver)}, stopping, disposing its container and then releasing the lock, which may take longer: "
+         ? $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which didn't respond to this process's request to hand the endpoint over "
+         + $"within the {InSeconds(timeItAsked)} this process gave it: its process lock {whereTheLockIs} is still held {heldBy}. A process that runs the endpoint responds only if it "
+         + $"declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.EnableProcessHandover)}, and responds by running the work it declares "
+         + $"with {nameof(ExactlyOnceEndpointBuilder.OnHandoverRequested)}, stopping, disposing its container and then releasing the lock, which may take longer: "
          + "as long as that work takes, 30 seconds to drain, and up to two minutes to dispose its container."
-         : $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which this process never asked to hand the endpoint over: another "
-         + $"process asked for it all the {InSeconds(waitingAtMost.Value)} this one waits, and a process asks only once another's ask has ended. Its process lock "
+         : $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which this process never requested to hand the endpoint over: another "
+         + $"process requested it all the {InSeconds(waitingAtMost.Value)} this one waits, and a process makes its request only once another's has ended. Its process lock "
          + $"{whereTheLockIs} is held {heldBy}.");
 
       static string InSeconds(TimeSpan time) => string.Create(CultureInfo.InvariantCulture, $"{time.TotalSeconds:0.#} seconds");
@@ -167,11 +167,11 @@ class EndpointProcessLock
 
    string Purpose => $"running the endpoint {_endpoint.Name}";
 
-   ///<summary>Waits until another process asks for the endpoint, claiming it with <see cref="ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>,<br/>
+   ///<summary>Waits until another process asks for the endpoint, claiming it with <see cref="ExactlyOnceEndpointBuilder.EnableProcessHandover"/>,<br/>
    /// and returns who asks, as it recorded itself. It looks every <see cref="TimeBetweenTheLooksForAnAsk"/>, with one statement that takes<br/>
    /// nothing. <paramref name="stopWatching"/> ends the wait, cutting a look under way short, with an <see cref="OperationCanceledException"/>.</summary>
    ///<remarks>A look that fails, as when the domain database can't be reached for a while, is logged, and the watch looks again: a failed<br/>
-   /// look only delays a hand-over, and an endpoint that can't see an ask still serves. Losing the lock itself is what stops the endpoint, as a<br/>
+   /// look only delays a handover, and an endpoint that can't see an ask still serves. Losing the lock itself is what stops the endpoint, as a<br/>
    /// fatal failure. The log reports a run of failed looks once, and again each failure that differs, and the look that succeeds again<br/>
    /// (<see cref="FailuresOfTheLooksForAnAsk"/>).</remarks>
    internal async Task<string> AskerOnceAskedAsync(CancellationToken stopWatching) =>
@@ -244,8 +244,8 @@ class EndpointProcessLock
    /// first failure of a run, each later one that differs from the failure reported before it, and the look that succeeds again.</summary>
    IFailuresReportedOncePerRun FailuresOfTheLooksForAnAsk() =>
       IFailuresReportedOncePerRun.New(
-         reportAFailure: failure => this.Log().Error(failure, $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) failed to look for another process asking for it. It looks again every {TimeBetweenTheLooksForAnAsk}, and the log reports again only a failure that differs, and the look that succeeds."),
-         reportTheRecovery: () => this.Log().Info($"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) succeeds again in looking for another process asking for it."));
+         reportAFailure: failure => this.Log().Error(failure, $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) failed to poll for another process requesting it. It polls again every {TimeBetweenTheLooksForAnAsk}, and the log reports again only a failure that differs, and the look that succeeds."),
+         reportTheRecovery: () => this.Log().Info($"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) succeeds again in polling for another process requesting it."));
 
    //Ownership belongs to the process until explicit release. If a stopping phase cannot join its writers,
    //collecting a disposed endpoint must not finalize its lock file or database connection under those writers.

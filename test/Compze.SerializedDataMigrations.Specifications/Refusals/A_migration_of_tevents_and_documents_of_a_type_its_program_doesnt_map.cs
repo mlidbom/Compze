@@ -44,7 +44,7 @@ public abstract class A_migration_of_tevents_and_documents_of_a_type_its_program
       private protected override Type TheUnmappedType => typeof(ReceiptBookTevent.ReceiptAdded);
 
       [PCT] public void the_refusal_says_the_tevent_store_stores_tevents_of_types_the_type_map_doesnt_map() =>
-         Refusal!.Message.Must().Contain("The tevent store stores tevents of types that the type map doesn't map");
+         Refusal!.Message.Must().Contain("The tevent store persists tevents of types that the type map doesn't map");
 
       [PCT] public void the_refusal_names_the_type_by_the_name_the_database_last_knew_it_by() => Refusal!.Message.Must().Contain(nameof(ReceiptBookTevent.ReceiptAddedAsOfVersion0));
 

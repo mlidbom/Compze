@@ -157,7 +157,7 @@ static class TaggregateStoresExample
                       .MemoryImageStateStore(store => store
                          .Taggregate(User.Empty)
                          .Index<User, string>(user => [user.Email])
-                         .StoredInJsonFiles(folder, files => files.FolderOf<User>("users")))
+                         .StoreInJsonFiles(folder, files => files.FolderOf<User>("users")))
                       .LocalTessagingEngine(UserHandlers.Declare);
 
       var container = containerBuilder.Build();
@@ -175,7 +175,7 @@ static class TaggregateStoresExample
                       .PgSqlMemoryImageStateStoreSqlLayer()
                       .MemoryImageStateStore(store => store
                          .Taggregate(User.Empty)
-                         .StoredInTheDomainDatabase())
+                         .StoreInDomainDatabase())
                       .LocalTessagingEngine(UserHandlers.Declare);
       #endregion
       var container = containerBuilder.Build();

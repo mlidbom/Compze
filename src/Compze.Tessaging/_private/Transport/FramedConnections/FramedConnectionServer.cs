@@ -139,7 +139,7 @@ sealed class FramedConnectionServer : IAsyncDisposable
    /// client which version this endpoint speaks, so that the client can say the same to its caller.</summary>
    async Task RefuseClientOfAnotherVersionAsync(byte clientsVersion, Stream connection, CancellationToken token)
    {
-      this.Log().Warning($"Refused the connection of a client that speaks version {clientsVersion} of Compze's transport protocol: the endpoint listening at {Address.Uri} speaks version {ExchangeFraming.Version}. {ProtocolVersionDifference.WhichToUpgrade(thisProcessSpeaks: ExchangeFraming.Version, thePeerSpeaks: clientsVersion, thePeersProcess: "the client's process")}");
+      this.Log().Warning($"Rejected the connection of a client that speaks version {clientsVersion} of Compze's transport protocol: the endpoint listening at {Address.Uri} speaks version {ExchangeFraming.Version}. {ProtocolVersionDifference.WhichToUpgrade(thisProcessSpeaks: ExchangeFraming.Version, thePeerSpeaks: clientsVersion, thePeersProcess: "the client's process")}");
       await ExchangeFraming.RefuseClientOfAnotherVersionAsync(connection, token).caf();
    }
 }

@@ -48,11 +48,11 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
    protected bool OnGivingUpRan => _onGivingUpRan;
 
    ///<summary>The kind of each administration tevent the endpoint's observer of every administration tevent observed, in order:<br/>
-   /// <c>ITessageTryFailed</c>, <c>ITessageMarkedFailed</c>, or else the tevent's class.</summary>
+   /// <c>ITessageHandlingAttemptFailed</c>, <c>ITessageMarkedFailed</c>, or else the tevent's class.</summary>
    protected IReadOnlyList<string> KindsOfTheAdministrationTeventsObserved =>
       [.._administrationTevents.Select(it => it switch
       {
-         ITessageTryFailed => nameof(ITessageTryFailed),
+         ITessageHandlingAttemptFailed => nameof(ITessageHandlingAttemptFailed),
          ITessageMarkedFailed => nameof(ITessageMarkedFailed),
          _ => it.GetType().Name
       })];
@@ -71,7 +71,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
 
    protected override async Task DisposeAsyncInternal()
    {
-      try { await Host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync(); }
+      try { await Host.DisposeWithoutAwaitingTessagesInFlightAsync(); }
       finally { await _root.DisposeAsync(); }
    }
 
@@ -95,13 +95,13 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
       }
 
       [PCT] public void the_endpoint_lists_the_step_failed() => _theFailedStep.Id.Must().Be(TheStepItCannotDeserialize.Id);
-      [PCT] public void after_one_failed_try() => _theFailedStep.FailedTries.Must().Be(1);
+      [PCT] public void after_one_failed_try() => _theFailedStep.FailedHandlingAttempts.Must().Be(1);
       [PCT] public void whose_failure_is_the_deserializations() =>
          _theFailedStep.LastFailure.ExceptionType.Must().Be(typeof(IntentionalDeserializationFailureException).GetFullNameCompilable());
       [PCT] public void the_endpoint_marks_it_failed_with_the_failure_of_its_deserialization() =>
          _messageOfTheFailureItWasMarkedFailedWith.Must().Be(IntentionalDeserializationFailureException.OfATommandNoEndpointCanDeserialize().Message);
       [PCT] public void the_endpoints_observer_of_every_administration_tevent_observes_a_failed_try_and_then_a_mark() =>
-         KindsOfTheAdministrationTeventsObserved.Must().SequenceEqual([nameof(ITessageTryFailed), nameof(ITessageMarkedFailed)]);
+         KindsOfTheAdministrationTeventsObserved.Must().SequenceEqual([nameof(ITessageHandlingAttemptFailed), nameof(ITessageMarkedFailed)]);
       [PCT] public void OnGivingUp_does_not_run_as_there_is_no_step_to_hand_it() => OnGivingUpRan.Must().BeFalse();
       [PCT] public void the_endpoint_handles_a_step_sent_after() => _theStepHandledAfter.Must().Be(2);
    }
@@ -122,7 +122,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
       }
 
       [PCT] public void the_endpoint_tries_it_again_rather_than_marking_it_failed() =>
-         _kindsOfTheAdministrationTeventsObserved.Must().SequenceEqual([nameof(ITessageTryFailed), nameof(ITessageTryFailed)]);
+         _kindsOfTheAdministrationTeventsObserved.Must().SequenceEqual([nameof(ITessageHandlingAttemptFailed), nameof(ITessageHandlingAttemptFailed)]);
    }
 
    TommandHandlerResult Handle(OutsideStep step)
@@ -156,7 +156,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
          registrar.ForTommand(_specification.Handle, new TommandExecutionPolicy<OutsideStep>
          {
-            CancelTryAfter = TimeSpan.FromMinutes(2), MaximumConcurrentTries = 1, RetryPolicy = _specification.RetryPolicy,
+            CancelHandlingAttemptAfter = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = _specification.RetryPolicy,
             OnGivingUp = _specification.RecordThatOnGivingUpRan
          });
 

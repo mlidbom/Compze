@@ -128,7 +128,7 @@ sealed class ClientConnection : IAsyncDisposable
       //The stream is read and written with blocking calls, which only disposing it ends.
       using(opening.Token.Register(stream.Dispose))
       {
-         var window = WithinThePatience(opening, "the endpoint to answer the negotiation", _ => ExchangeFraming.NegotiateAsClient(stream, _introduction));
+         var window = WithinThePatience(opening, "the endpoint to respond to the negotiation", _ => ExchangeFraming.NegotiateAsClient(stream, _introduction));
          _state.Update(() => { _window = window; });
       }
       return stream;

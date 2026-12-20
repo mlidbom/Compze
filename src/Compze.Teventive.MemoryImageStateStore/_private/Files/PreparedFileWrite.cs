@@ -11,7 +11,7 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 ///<remarks>A unit of work's write commits in one of two ways. By default the files take part in the transaction as its one durable<br/>
 /// participant, <see cref="FilesAsADurableParticipant"/>, and the write commits as the transaction's decision, before the unit of<br/>
 /// work commits: <see cref="CommitAsTheTransactionsDecision"/>. Where the consumer has allowed the files in transactions that also<br/>
-/// write a database (<see cref="TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase"/>), it commits when the unit of work<br/>
+/// write a database (<see cref="TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase"/>), it commits when the unit of work<br/>
 /// commits: <see cref="Commit"/>. A write of every taggregate anew (<see cref="IMemoryImageStateStore.WriteAllToStorage"/>) commits outside<br/>
 /// any transaction: <see cref="CommitOutsideATransaction"/>. Either way, the write is under way until <see cref="Complete"/>, and the store's<br/>
 /// lock is held until then.</remarks>
@@ -70,7 +70,7 @@ sealed class PreparedFileWrite : IPreparedWrite
    {
       if(_commitsAsTheTransactionsDecision)
       {
-         State.Assert(_hasCommitted, $"The write of a memory image state store kept in files, in {_storesFolder}, committed as its transaction's decision, and yet hadn't when the unit of work committed.");
+         State.Assert(_hasCommitted, $"The write of a memory image state store with its storage in files, in {_storesFolder}, committed as its transaction's decision, and yet hadn't when the unit of work committed.");
          return;
       }
 
@@ -145,7 +145,7 @@ sealed class PreparedFileWrite : IPreparedWrite
       });
 
    void StopTheProcess(Exception exception) =>
-      Environment.FailFast($"A memory image state store kept in files failed to commit a write of its files in {_storesFolder}. The process stops so that the next start can finish the write from its journal, or discard it if no journal was written.", exception);
+      Environment.FailFast($"A memory image state store with its storage in files failed to commit a write of its files in {_storesFolder}. The process stops so that the next start can finish the write from its journal, or discard it if no journal was written.", exception);
 
    ///<summary>Deletes the temporary files: the unit of work rolled back, or the write failed before its journal was written.</summary>
    public void Discard()

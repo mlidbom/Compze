@@ -48,7 +48,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                  .Taggregate(dependencies => new StoredSentence(dependencies))
                                                  .Index<StoredVocab, string>(vocab => [vocab.Question])
-                                                 .StoredInJsonFiles((TheFilesFolder it) => it.Folder, files => files.OnAFileSystemInMemory()
+                                                 .StoreInJsonFiles((TheFilesFolder it) => it.Folder, files => files.OnAFileSystemInMemory()
                                                                                                                          .FolderOf<StoredVocab>("vocab")
                                                                                                                          .FolderOf<StoredSentence>("sentences")));
       builder.Registrar.LocalTessagingEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IStoredVocabTevent it) => ObservationLog.Enqueue(it.GetType().Name))));
@@ -154,10 +154,10 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    public class when_asked_for_every_taggregate_of_a_class : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      [PCT] public void every_vocab_is_the_stored_vocab() => BulkReader.ReferencesToAll<StoredVocab>().Select(it => it.Id).Must().SequenceEqual([VocabId]);
-      [PCT] public void every_sentence_is_the_stored_sentence() => BulkReader.ReferencesToAll<StoredSentence>().Select(it => it.Id).Must().SequenceEqual([SentenceId]);
-      [PCT] public void every_taggregate_is_the_vocab_and_the_sentence() => BulkReader.ReferencesToAll<ITaggregate>().Select(it => it.Id).ToList().Must().Satisfy(it => it.Count == 2 && it.Contains(VocabId) && it.Contains(SentenceId));
-      [PCT] public void the_reference_to_the_stored_vocab_gives_it() => BulkReader.ReferencesToAll<StoredVocab>().Single().Current.Question.Must().Be("taberu");
+      [PCT] public void every_vocab_is_the_stored_vocab() => BulkReader.GetAllReferences<StoredVocab>().Select(it => it.Id).Must().SequenceEqual([VocabId]);
+      [PCT] public void every_sentence_is_the_stored_sentence() => BulkReader.GetAllReferences<StoredSentence>().Select(it => it.Id).Must().SequenceEqual([SentenceId]);
+      [PCT] public void every_taggregate_is_the_vocab_and_the_sentence() => BulkReader.GetAllReferences<ITaggregate>().Select(it => it.Id).ToList().Must().Satisfy(it => it.Count == 2 && it.Contains(VocabId) && it.Contains(SentenceId));
+      [PCT] public void the_reference_to_the_stored_vocab_gives_it() => BulkReader.GetAllReferences<StoredVocab>().Single().Current.Question.Must().Be("taberu");
    }
 
    public class when_a_unit_of_work_that_added_a_new_vocab_and_deleted_the_stored_one_asks_for_every_vocab : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
@@ -170,11 +170,11 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
          {
             StoredVocab.Create(taggregates, _newVocabId, "kuu");
             taggregates.GetForUpdate<StoredVocab>(VocabId).Delete();
-            _everyVocabInsideTheUnitOfWork = [..BulkReader.ReferencesToAll<StoredVocab>().Select(it => it.Id)];
+            _everyVocabInsideTheUnitOfWork = [..BulkReader.GetAllReferences<StoredVocab>().Select(it => it.Id)];
          });
 
       [PCT] public void inside_the_unit_of_work_every_vocab_is_the_new_one() => _everyVocabInsideTheUnitOfWork.Must().SequenceEqual([_newVocabId]);
-      [PCT] public void after_the_commit_every_vocab_is_the_new_one() => BulkReader.ReferencesToAll<StoredVocab>().Select(it => it.Id).Must().SequenceEqual([_newVocabId]);
+      [PCT] public void after_the_commit_every_vocab_is_the_new_one() => BulkReader.GetAllReferences<StoredVocab>().Select(it => it.Id).Must().SequenceEqual([_newVocabId]);
    }
 
    ///<summary>Another program rewrites the sentence's file after the store's first use, so a write of the sentence by the store would<br/>

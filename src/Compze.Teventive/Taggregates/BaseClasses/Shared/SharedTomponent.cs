@@ -14,7 +14,7 @@ namespace Compze.Teventive.Taggregates.BaseClasses.Shared;
 /// whose tevents slot into exactly one taggregate's tevent hierarchy: an owned component's tevent types already identify their publisher completely,<br/>
 /// so they need no wrapping. A shared tomponent's tevent types identify no owner at all - the adopting wrapper is what says<br/>
 /// "this happened in THIS member of THIS taggregate".</remarks>
-///<remarks>A shared tomponent keeps its owner and its slot, which belongs to the owner's class, and its owner keeps nothing for it.</remarks>
+///<remarks>A shared tomponent holds its owner and its slot, which belongs to the owner's class, and its owner holds nothing for it.</remarks>
 public abstract class SharedTomponent<TTomponentTevent> : ISharedTomponentInternals<TTomponentTevent>
    where TTomponentTevent : class, ITevent
 {
@@ -37,14 +37,14 @@ public abstract class SharedTomponent<TTomponentTevent> : ISharedTomponentIntern
    }
 
    ///<summary>The routing of this tomponent's class to its tevent appliers: the table the class declares with <see cref="DeclareAppliers{TTomponent}"/>,<br/>
-   /// or a subclass with <see cref="TeventRouting{TInstance,TTevent}.Extend{TSubclass}"/>, keeps in a static field, and returns from its override:<br/>
+   /// or a subclass with <see cref="TeventRouting{TInstance,TTevent}.Extend{TSubclass}"/>, stores in a static field, and returns from its override:<br/>
    /// <c>protected override TeventRouting TeventAppliers => Appliers;</c><br/>
-   /// Every class overrides it with its own: one that returns none, or inherits its base class's, is refused when it is constructed. None only in<br/>
+   /// Every class overrides it with its own: one that returns none, or inherits its base class's, is rejected when it is constructed. None only in<br/>
    /// Compze's own <see cref="SharedTentityCollection{TTentity,TTentityTevent,TTentityCreatedTevent}"/>, which routes its tentities'<br/>
    /// tevents in code of its own. A shared tomponent has no tevent handlers.</summary>
    protected abstract TeventRouting? TeventAppliers { get; }
 
-   ///<summary>Declares the tevent appliers of <typeparamref name="TTomponent"/>, the shared tomponent class calling it, for it to keep in a static field<br/>
+   ///<summary>Declares the tevent appliers of <typeparamref name="TTomponent"/>, the shared tomponent class calling it, for it to store in a static field<br/>
    /// and return from its override of <see cref="TeventAppliers"/>. Every tevent the tomponent publishes must reach at least one of them.<br/>
    /// A tevent reaches every route it matches, one after another, in the order <paramref name="declare"/> declares them.<br/>
    /// A subclass of <typeparamref name="TTomponent"/> extends that routing with <see cref="TeventRouting{TInstance,TTevent}.Extend{TSubclass}"/>, whose routes come after these.</summary>
@@ -52,7 +52,7 @@ public abstract class SharedTomponent<TTomponentTevent> : ISharedTomponentIntern
       where TTomponent : SharedTomponent<TTomponentTevent> =>
       TeventRouting<TTomponent, TTomponentTevent>.DeclareAppliers(declare);
 
-   ///<summary>Whether the taggregate this tomponent is in is being restored from a snapshot, as its owner tells.</summary>
+   ///<summary>Whether the taggregate this tomponent is in is being restored from a snapshot, as its owner reports.</summary>
    private protected bool ItsTaggregateIsBeingRestored => ((ITeventiveInATaggregate)_owner).ItsTaggregateIsBeingRestored;
 
    ///<summary>Whether this tomponent was constructed with <paramref name="slot"/>: what a slot's route asserts of the tomponent it gets from an owner.</summary>

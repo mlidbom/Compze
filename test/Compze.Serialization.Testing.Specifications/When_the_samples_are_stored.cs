@@ -21,7 +21,7 @@ public class When_the_samples_are_stored : Given_the_serialization_samples_of_a_
 
       [XF] public void it_recommends_the_serialized_data_declarations_for_what_a_domain_database_stores() => _failure.Must().Contain("[RenamedFrom(").Contain("[RemovedMember(");
 
-      [XF] public void it_recommends_JsonPropertyName_for_a_snapshot_stored_in_json_files() => _failure.Must().Contain("stores in JSON files").Contain("[JsonPropertyName(");
+      [XF] public void it_recommends_JsonPropertyName_for_a_snapshot_stored_in_json_files() => _failure.Must().Contain("persists in JSON files").Contain("[JsonPropertyName(");
    }
 
    public class and_a_tommands_sample_holds_its_food_under_a_member_the_tommand_no_longer_has : When_the_samples_are_stored

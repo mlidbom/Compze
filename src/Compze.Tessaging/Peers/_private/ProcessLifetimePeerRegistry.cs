@@ -29,13 +29,13 @@ namespace Compze.Tessaging.Peers._private;
 
    public async Task RecordAdvertisementAsync(EndpointInformation advertisement, CancellationToken cancellationToken)
    {
-      var peer = new RememberedPeer(advertisement.Id, advertisement.HandledTessageTypes, _typeMap);
+      var peer = new KnownPeer(advertisement.Id, advertisement.HandledTessageTypes, _typeMap);
       var previous = _rememberedPeers.Find(peer.Id);
       await _lifecycleObservers.NotifyAdvertisementRecordedAsync(previous, peer, cancellationToken).caf();
       _rememberedPeers.Remember(peer);
    }
 
-   public IReadOnlyList<RememberedPeer> Peers => _rememberedPeers.Peers;
+   public IReadOnlyList<KnownPeer> Peers => _rememberedPeers.Peers;
 
    public IReadOnlyList<EndpointId> SubscriberIdsFor(IPublisherTevent<IRemotableTevent> wrappedTevent) => _rememberedPeers.SubscriberIdsFor(wrappedTevent);
 

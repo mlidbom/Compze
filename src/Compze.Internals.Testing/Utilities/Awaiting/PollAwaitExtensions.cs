@@ -4,7 +4,7 @@ using Compze.Threading;
 
 namespace Compze.Internals.Testing.Utilities.Awaiting;
 
-///<summary>Waits for a condition about any object to become true by asking it repeatedly — the honest wait for state that
+///<summary>Waits for a condition about any object to become true by checking it repeatedly — the honest wait for state that
 /// publishes no signal to block on.</summary>
 ///<remarks>A specification must never continue on a timer without having observed the thing it was waiting for. Sleeping a
 /// guessed duration and then asserting breaks that rule twice over: it wastes the time the guess was too long, and when the guess
@@ -61,7 +61,7 @@ public static class PollAwaitExtensions
       }
 
       ///<summary>The async counterpart of <see cref="PollAwait{TThis}"/>: awaits until <paramref name="condition"/> is true of this object, evaluating it every<br/>
-      /// <paramref name="pollInterval"/> and holding no thread between evaluations. Throws <see cref="PollAwaitTimeoutException"/> if it has not become true<br/>
+      /// <paramref name="pollInterval"/> and blocking no thread between evaluations. Throws <see cref="PollAwaitTimeoutException"/> if it has not become true<br/>
       /// within <paramref name="timeout"/>.</summary>
       ///<remarks>A synchronous poll in an async specification sleeps a thread-pool thread between evaluations, a thread the code under specification may need to run on.</remarks>
       public async Task PollAwaitAsync(Func<TThis, bool> condition,
@@ -75,7 +75,7 @@ public static class PollAwaitExtensions
       }
 
       ///<summary>The async counterpart of <see cref="TryPollAwait{TThis}"/>: awaits until <paramref name="condition"/> is true of this object, evaluating it every<br/>
-      /// <paramref name="pollInterval"/> and holding no thread between evaluations. Returns true as soon as it holds, or false if <paramref name="timeout"/> expires first.</summary>
+      /// <paramref name="pollInterval"/> and blocking no thread between evaluations. Returns true as soon as it holds, or false if <paramref name="timeout"/> expires first.</summary>
       public async Task<bool> TryPollAwaitAsync(Func<TThis, bool> condition, CancellationToken cancellationToken = default, PollingInterval? pollInterval = null, WaitTimeout? timeout = null)
       {
          var interval = pollInterval ?? PollingInterval.Default;

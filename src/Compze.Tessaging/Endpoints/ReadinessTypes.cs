@@ -10,7 +10,7 @@ namespace Compze.Tessaging.Endpoints;
 /// anything: a tevent is multi-subscriber, has no one handler to await, and its delivery is fully served by the peer<br/>
 /// topology's queue-while-down machinery. Anything else in a set fails loud here, at composition — never as a timeout later.</summary>
 ///<remarks>The reflection factories exist because hand-enumerating types has a classic failure mode: the one forgotten type<br/>
-/// that surfaces as a patience-exhausted timeout in production. Reflect over the assembly or namespace the types live in —<br/>
+/// that surfaces as a handler-availability timeout in production. Reflect over the assembly or namespace the types live in —<br/>
 /// the same idiom type-id mapping uses (<c>MapTypesFromAssemblyContaining</c>) — and every type is covered, including the<br/>
 /// ones added after the readiness await was written.</remarks>
 public class ReadinessTypes

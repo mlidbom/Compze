@@ -120,7 +120,7 @@ Tueries are Typermedia's: see [Typermedia](~/Compze/Tessaging/Typermedia/_docs/i
 A tommand type and a tuery type have exactly one handler each: declaring a second handler for one fails when it is
 declared. A tevent type has any number.
 
-The framework also refuses a type that contradicts itself, such as one that is both a tommand and a tevent, or both
+The framework also rejects a type that contradicts itself, such as one that is both a tommand and a tevent, or both
 remotable and strictly local. It checks a type the first time the type is sent or subscribed to. To check a whole
 vocabulary at once, from a test, point `TessageTypeDesignRules` at the assemblies that declare it:
 

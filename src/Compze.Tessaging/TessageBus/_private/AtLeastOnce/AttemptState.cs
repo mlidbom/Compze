@@ -41,12 +41,12 @@ sealed class AttemptState(int number, Guid generation, Phase stage, int failedTr
    internal HandlingFailure LastFailure => new(ExceptionType!, Message!, StackTrace!);
    internal string Serialize() => JsonSerializer.Serialize(this);
    internal static AttemptState? Read(string? json) => json == null ? null : JsonSerializer.Deserialize<AttemptState>(json)!;
-   internal IFailedTommandAttempt FailureOf(TessageId id) => new FailedAttempt(new TommandAttemptId(id, Number), this);
+   internal IFailedTommandHandlingAttempt FailureOf(TessageId id) => new FailedAttempt(new TommandHandlingAttemptId(id, Number), this);
 
-   sealed class FailedAttempt(TommandAttemptId id, AttemptState state) : IFailedTommandAttempt
+   sealed class FailedAttempt(TommandHandlingAttemptId id, AttemptState state) : IFailedTommandHandlingAttempt
    {
-      public TommandAttemptId Id { get; } = id;
-      public int FailedTries { get; } = state.FailedTries;
+      public TommandHandlingAttemptId Id { get; } = id;
+      public int FailedHandlingAttempts { get; } = state.FailedTries;
       public TimeSpan FailingTime { get; } = state.FailingTime;
       public bool TimedOut { get; } = state.TimedOut;
       public HandlingFailure Failure { get; } = state.LastFailure;

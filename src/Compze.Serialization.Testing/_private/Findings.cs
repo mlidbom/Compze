@@ -75,8 +75,8 @@ sealed class Findings
        + "change: raise the assembly's [assembly: SerializedDataVersion(n)], and run the migration of the application's domain database as the build "
        + "is deployed.";
       const string inJsonFiles =
-         " Only a migration of a domain database reads those declarations. A snapshot that a memory image state store stores in JSON files, which "
-       + "no migration rewrites, keeps a renamed member's stored name with [JsonPropertyName(\"…\")] on its property, and names a member removed on "
+         " Only a migration of a domain database reads those declarations. A snapshot that a memory image state store persists in JSON files, which "
+       + "no migration rewrites, retains a renamed member's stored name with [JsonPropertyName(\"…\")] on its property, and names a member removed on "
        + "purpose on its type with [RemovedMembers(\"…\")]: both hold at every version.";
       const string whenToDeleteASample =
          " Delete a sample only when nothing stored as it holds needs to be read any longer: for what a domain database stores, the check says when.";

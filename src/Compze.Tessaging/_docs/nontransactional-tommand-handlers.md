@@ -16,8 +16,8 @@ static void RegisterTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRe
    registrar.ForTommand<DeleteWorktree, IGitWorktrees>(Delete,
       new TommandExecutionPolicy<DeleteWorktree>
       {
-         CancelTryAfter = TimeSpan.FromMinutes(2),
-         MaximumConcurrentTries = 4,
+         CancelHandlingAttemptAfter = TimeSpan.FromMinutes(2),
+         MaximumConcurrentHandlingAttempts = 4,
          RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.FromHours(1)),
          OnGivingUp = (tommand, givingUp) =>
             new TommandHandlerResult(new WorktreeDeletionFailed(tommand.Id, givingUp.Failure.Message))
@@ -43,5 +43,5 @@ runs the tommands its partitioner puts in a partition one at a time, in order: s
 
 An outside action can happen before a crash that leaves no committed result. Make the action safe to repeat or
 reconcile it against an external receipt using the original tommand identity. The enclosing operation can send
-each next step from an exactly-once handler of the previous result. [Tommand attempts](tommand-attempts.md)
+each next step from an exactly-once handler of the previous result. [Tommand handling attempts](tommand-handling-attempts.md)
 and [tommand handler results](tommand-handler-results.md) describe the two sides of that boundary.

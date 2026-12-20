@@ -14,7 +14,7 @@ An object defined by its identity, which stays the same while its attributes cha
 changing their email.
 
 ### Aggregate
-A cluster of domain objects that is changed as one unit, only through its root, which keeps the cluster's rules true.
+A cluster of domain objects that is changed as one unit, only through its root, which enforces the cluster's rules.
 A user, with their profile and their addresses, can be one. See [Fowler's description](https://martinfowler.com/bliki/DDD_Aggregate.html).
 
 ### Event, command and query
@@ -52,7 +52,7 @@ See [Tessage types](~/Compze/Tessaging/_docs/tessage-types.md#tommands-exactly-o
 
 ### Tuery
 A tessage that asks its one handler a question, and changes nothing: a type-routed query. Its type declares the type
-of its answer: a tuery that answers with an account is an `ITuery<AccountResource>`.
+of its result: a tuery that returns an account is an `ITuery<AccountResource>`.
 See [Declaring a typermedia API](~/Compze/Tessaging/Typermedia/_docs/declaring-an-api.md).
 
 ## Teventive domain models
@@ -83,7 +83,7 @@ A tomponent written once, and used in many different taggregates without duplica
 See [Shared tomponents](~/Compze/Teventive/Taggregates/_docs/shared-tomponents.md).
 
 ### Shared tentity
-A tentity written once, and kept in a collection by many different taggregates.
+A tentity written once, and held in a collection by many different taggregates.
 See [Shared tentities](~/Compze/Teventive/Taggregates/_docs/shared-tentities.md).
 
 ### Taggregate store
@@ -95,7 +95,7 @@ and [the memory image state store](~/Compze/Teventive/Taggregates/_docs/the-memo
 ## Compze's libraries
 
 ### Teventive
-Teventive programming: tevents, taggregates, and the stores that store them. Start with
+Teventive programming: tevents, taggregates, and the stores that persist them. Start with
 [Tevents](~/Compze/Teventive/Taggregates/_docs/definition.md).
 
 ### Tessaging
@@ -109,7 +109,7 @@ through which the other endpoints reach it, and an identity that stays the same 
 See [Endpoints](~/Compze/Tessaging/_docs/endpoints.md).
 
 ### Domain database
-The database of an application's domain: its exactly-once endpoints join it, Compze's stores store their tables in it, and
+The database of an application's domain: its exactly-once endpoints join it, Compze's stores have their tables in it, and
 the domain stores its own data there too, so that one transaction covers them all. Any number of endpoints can share one.
 See [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#the-environment).
 
@@ -119,12 +119,12 @@ as the tessages of its other partitions: such as the tevents of one order. The e
 each tessage's partition. [Ordering partitions](~/Compze/Tessaging/_docs/ordering-partitions.md)
 
 ### Offline ordering partition
-An ordering partition whose tessages the endpoint stores, untried, until the application brings it back online, while it
+An ordering partition whose tessages the endpoint holds, unhandled, until the application brings it back online, while it
 handles its other partitions' tessages. [Offline ordering partitions](~/Compze/Tessaging/_docs/offline-ordering-partitions.md)
 
 ### Type id
 The GUID by which Compze stores and sends a type, which the type's assembly maps it to in its type mapper: a type renamed or
-moved keeps it, so what was stored and sent before still reads as that type. [Type ids](~/docs/type-ids.md)
+moved retains it, so what was stored and sent before still reads as that type. [Type ids](~/docs/type-ids.md)
 
 ### Serialized data version
 A number an assembly declares, and raises with each change to how its types are serialized that what was stored before
@@ -145,12 +145,13 @@ A method that acts outside a transaction after the receiving endpoint has durabl
 can repeat its outside action. Its result commits once. [Nontransactional tommand handlers](~/Compze/Tessaging/_docs/nontransactional-tommand-handlers.md)
 
 ### Tommand execution policy
-The limits on concurrent tries and execution time, the decision after a failure, and the result to send when
+The limits on concurrent handling attempts and execution time, the decision after a failure, and the result to send when
 the handler gives up. [Tommand execution policies](~/Compze/Tessaging/_docs/tommand-execution-policies.md)
 
-### Tommand attempt
-One durably identified try of a nontransactional handler. Its identity lets the handler reconcile an earlier
-try with no committed outcome. [Tommand attempts](~/Compze/Tessaging/_docs/tommand-attempts.md)
+### Tommand handling attempt
+One durably identified attempt to handle a tommand with a nontransactional handler. Its identity lets the handler
+reconcile an earlier attempt with no committed outcome.
+[Tommand handling attempts](~/Compze/Tessaging/_docs/tommand-handling-attempts.md)
 
 ### Tommand handler result
 The tevents and tommands the inbox dispatches in the transaction that completes a nontransactionally handled
@@ -162,8 +163,8 @@ the resources they return carry the links and forms that lead on. Start with
 [Typermedia APIs](~/Compze/Tessaging/Typermedia/_docs/introduction.md).
 
 ### Tapi
-The tessaging and typermedia API of one subsystem or domain, as types: the tommands and tueries it answers, the tevents
+The tessaging and typermedia API of one subsystem or domain, as types: the tommands and tueries it handles, the tevents
 it publishes for other parts of the system to subscribe to, and the values they carry, such as the resources its tueries
-answer with. A tapi is declared in an assembly of its own, so the code that talks to the subsystem compiles against the
+return. A tapi is declared in an assembly of its own, so the code that talks to the subsystem compiles against the
 tapi and nothing else of the subsystem. An endpoint can serve more than one tapi.
 See [An application of two processes](~/Compze/Tessaging/_docs/on-one-machine.md#an-application-of-two-processes).

@@ -76,8 +76,8 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    readonly List<EndpointId> _peersNotQueuedFor = [];
    readonly AdministrationSettings _administration = new();
    readonly List<AdministrationTeventObserver> _administrationTeventObservers = [];
-   HandlerAvailabilityPatience _handlerAvailabilityPatience = Compze.Tessaging._private.HandlerAvailability.HandlerAvailabilityPatience.Default;
-   bool _handlerAvailabilityPatienceDeclared;
+   HandlerAvailabilityTimeout _handlerAvailabilityTimeout = Compze.Tessaging._private.HandlerAvailability.HandlerAvailabilityTimeout.Default;
+   bool _handlerAvailabilityTimeoutDeclared;
    Action<IComponentRegistrar>? _registerTransportProtocol;
    ITessagesInFlightTracker? _tessagesInFlightTracker;
    bool _composed;
@@ -139,9 +139,9 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    ILocalTessagingEngineBuilder ILocalTessagingEngineBuilder.RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register) => RegisterTypermediaHandlers(register);
    ILocalTessagingEngineBuilder ILocalTessagingEngineBuilder.ObserveTevents(Action<ITeventObservationRegistrar> observe) => ObserveTevents(observe);
 
-   ///<summary>Declares observers of the administration tevents the endpoint publishes about itself, such as a failed try of a<br/>
-   /// tessage's handling: see <see cref="IAdministrationTeventObservationRegistrar"/>. Unlike <see cref="ObserveTevents"/>, whose<br/>
-   /// observers watch committed facts only, an administration tevent may tell of a unit of work that rolled back.</summary>
+   ///<summary>Declares observers of the administration tevents the endpoint publishes about itself, such as a failed attempt to handle a<br/>
+   /// tessage: see <see cref="IAdministrationTeventObservationRegistrar"/>. Unlike <see cref="ObserveTevents"/>, whose<br/>
+   /// observers watch committed facts only, an administration tevent may report a unit of work that rolled back.</summary>
    public EndpointBuilder ObserveAdministrationTevents(Action<IAdministrationTeventObservationRegistrar> observe)
    {
       //review-naming:administration: ObserveAdministrationTevents, as src/Compze.Tessaging/dev_docs/WIP/tessaging-administration-bus.md names it.
@@ -158,11 +158,11 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// included, for its dynamic observers: those created through <see cref="IDynamicTeventObservers.ObserveTevents"/>, which come<br/>
    /// and go while the endpoint runs. They then observe such tevents wherever they are published, in this endpoint's process or<br/>
    /// another endpoint's. It registers no observer itself.</summary>
-   ///<remarks>An endpoint asks its peers, once, when it starts, for the tevent types it subscribes to: its handlers' and its<br/>
+   ///<remarks>An endpoint requests the tevent types it subscribes to from its peers, once, when it starts: its handlers' and its<br/>
    /// composed observers' types, and these. A dynamic observer, created later, can't add to that without a round trip to every<br/>
-   /// peer, during which tevents would be missed. So in an endpoint, a dynamic observer is refused unless each of its tevent<br/>
+   /// peer, during which tevents would be missed. So in an endpoint, a dynamic observer is rejected unless each of its tevent<br/>
    /// types is compatible with one subscribed here, even when the tevents it wants are only ever published in the endpoint's own<br/>
-   /// process: when it is created, nothing can tell that no peer publishes them. It is refused at once, rather than observing its<br/>
+   /// process: when it is created, nothing can determine that no peer publishes them. It is rejected at once, rather than observing its<br/>
    /// own process's tevents and silently none of the others'. A dynamic observer is then in effect the moment<br/>
    /// <see cref="IDynamicTeventObservers.ObserveTevents"/> returns, with no round trip: one created before a trigger can't miss a<br/>
    /// tevent published right after it. A subscribed tevent that arrives while no dynamic observer observes it is dropped. A plain<br/>
@@ -227,21 +227,21 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    }
 
    ///<summary>Declares peers this endpoint requires — peers it works with whose <see cref="EndpointId"/> the composition knows.<br/>
-   /// The declaration is the durable peer memory a database-less endpoint cannot keep anywhere else: it survives restarts by<br/>
+   /// The declaration is the durable record of known peers that a database-less endpoint cannot store anywhere else: it survives restarts by<br/>
    /// being code. Every tevent published before a required peer's first advertisement is held for it — in order, within the<br/>
-   /// queue bound — and the subset matching its subscriptions delivers when it is first met, so startup ordering stops<br/>
+   /// queue bound — and the subset matching its subscriptions delivers when it is first discovered, so startup ordering stops<br/>
    /// mattering: nothing a required peer should see is lost to the discovery race<br/>
    /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
    public EndpointBuilder RequirePeers(params EndpointId[] requiredPeers)
    {
       AssertStillComposing();
       State.Assert(!requiredPeers.Contains(Configuration.Id), () => "An endpoint cannot require itself: a peer is another endpoint, and the endpoint's own roster serves its tessages in-boundary.");
-      State.Assert(!requiredPeers.Intersect(_peersNotQueuedFor).Any(), () => "A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is met, declining to queue means keeping nothing for it while it is away.");
+      State.Assert(!requiredPeers.Intersect(_peersNotQueuedFor).Any(), () => "A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is discovered, declining to queue means queuing nothing for it while it is away.");
       _requiredPeers.AddRange(requiredPeers);
       return this;
    }
 
-   ///<summary>Declares peers this endpoint deliberately keeps nothing for — the per-peer opt-down from queue-while-down<br/>
+   ///<summary>Declares peers this endpoint deliberately queues nothing for — the per-peer opt-down from queue-while-down<br/>
    /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>). Ephemerality is a property of the relationship, not of the endpoint:<br/>
    /// an application that requires its billing peer may genuinely not care whether the statistics collector is up. A tevent for<br/>
    /// a not-queued-for peer is delivered only while the peer is connected: published while it is down, the tevent is dropped,<br/>
@@ -251,21 +251,21 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    {
       AssertStillComposing();
       State.Assert(!peers.Contains(Configuration.Id), () => "An endpoint cannot decline queueing for itself: a peer is another endpoint, and the endpoint's own roster serves its tessages in-boundary.");
-      State.Assert(!peers.Intersect(_requiredPeers).Any(), () => "A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is met, declining to queue means keeping nothing for it while it is away.");
+      State.Assert(!peers.Intersect(_requiredPeers).Any(), () => "A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is discovered, declining to queue means queuing nothing for it while it is away.");
       _peersNotQueuedFor.AddRange(peers);
       return this;
    }
 
-   ///<summary>Declares the endpoint's handler-availability patience: how long a send whose type has no live, unambiguous<br/>
+   ///<summary>Declares the endpoint's handler-availability timeout: how long a send whose type has no live, unambiguous<br/>
    /// route right now waits for one to appear — a first contact, a known peer's return, an ambiguity resolving — before<br/>
    /// failing loud. Declared at most once; defaults to a flat 30 seconds<br/>
    /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
-   public EndpointBuilder HandlerAvailabilityPatience(TimeSpan patience)
+   public EndpointBuilder HandlerAvailabilityTimeout(TimeSpan timeout)
    {
       AssertStillComposing();
-      State.Assert(!_handlerAvailabilityPatienceDeclared, () => "The endpoint already declared its handler-availability patience — an endpoint has exactly one.");
-      _handlerAvailabilityPatienceDeclared = true;
-      _handlerAvailabilityPatience = new HandlerAvailabilityPatience(patience);
+      State.Assert(!_handlerAvailabilityTimeoutDeclared, () => "The endpoint already declared its handler-availability timeout — an endpoint has exactly one.");
+      _handlerAvailabilityTimeoutDeclared = true;
+      _handlerAvailabilityTimeout = new HandlerAvailabilityTimeout(timeout);
       return this;
    }
 
@@ -276,7 +276,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       _administration.TeventQueueCapacity = capacity;
    }
 
-   ///<summary>Hands the endpoint the tessages-in-flight tracker its testing composition awaits quiescence through — the<br/>
+   ///<summary>Supplies the endpoint with the tessages-in-flight tracker its testing composition awaits quiescence through — the<br/>
    /// testing device behind "a test cannot pass with work silently in flight". Production compositions declare none and get<br/>
    /// the do-nothing tracker.</summary>
    internal EndpointBuilder TrackTessagesInFlightWith(ITessagesInFlightTracker tracker)
@@ -296,7 +296,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    }
 
    ///<summary>The registrations both endpoint tiers share: the engine and its application-facing interfaces, identity, discovery serving, the<br/>
-   /// transport-speaking substrate (router, peer memory and administration, the best-effort delivery leg, request handling),<br/>
+   /// transport-speaking substrate (router, known peers and administration, the best-effort delivery leg, request handling),<br/>
    /// Typermedia's serving and navigating sides — both tiers serve all four tessage kinds, unconditionally — and the endpoint's<br/>
    /// administration.</summary>
    void RegisterTheSharedEndpointCore()
@@ -306,7 +306,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
                          Singleton.For<EndpointInstance>().CreatedBy((EndpointConfiguration configuration) => EndpointInstance.CreatedNow(configuration.Id)),
                          Singleton.For<AdministrationSettings>().Instance(_administration),
                          Singleton.For<InboxClock>().CreatedBy((TimeProvider clock) => new InboxClock(clock)),
-                         Singleton.For<HandlerAvailabilityPatience>().Instance(_handlerAvailabilityPatience));
+                         Singleton.For<HandlerAvailabilityTimeout>().Instance(_handlerAvailabilityTimeout));
 
       EndpointInformationQueryExecutor.RegisterWith(Registrar);
 
@@ -321,11 +321,11 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
                .LocalTypermediaNavigatorSession()
                .IndependentLocalTypermediaNavigator();
 
-      //The transport-speaking substrate: one router, peer memory and its public read view, the waiting sends' availability
+      //The transport-speaking substrate: one router, the known peers and their public read view, the waiting sends' availability
       //machinery, the best-effort tevent delivery leg (the RequirePeers/DoNotQueueTeventsFor declarations are captured by the
       //lists), and the tier's request handling.
       Registrar.PeerRegistry()
-               .PeerMemory()
+               .KnownPeers()
                .TessagingTransport()
                .HandlerAvailability()
                .BestEffortTeventDelivery(_requiredPeers, _peersNotQueuedFor, _subscriptionDeclarations)

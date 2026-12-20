@@ -42,7 +42,7 @@ static class InboxRegistrar
    internal static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(
          Scoped.For<TommandAttemptScope>().CreatedBy(() => new TommandAttemptScope()),
-         Scoped.For<ITommandAttempt>().CreatedBy((TommandAttemptScope scope) => scope.Attempt),
+         Scoped.For<ITommandHandlingAttempt>().CreatedBy((TommandAttemptScope scope) => scope.Attempt),
          Singleton.For<NonTransactionalTommandRunner>()
                   .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sql, IScopeFactory scopes, InboxClock clock, EndpointId id, AdministrationTeventDispatcher administration, TessagingSerializer serializer, TommandRunnerLockDomain lockDomain)
                                 => new NonTransactionalTommandRunner(sql, scopes, clock, id, administration, serializer, lockDomain)),

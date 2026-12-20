@@ -83,7 +83,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
            .Taggregate(dependencies => new StoredSentence(dependencies))
            .Taggregate(StoredDeck.Empty)
            .Index<StoredVocab, string>(it => [it.Question])
-           .StoredInTheDomainDatabase();
+           .StoreInDomainDatabase();
 
    protected static void InUnitOfWorkOf(IDependencyInjectionContainer memoryImage, Action<ITaggregateStoreUpdater> work) =>
       memoryImage.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
@@ -93,7 +93,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
    protected static IMemoryImageStateStore TheStoreOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<IMemoryImageStateStore>();
 
    static IReadOnlySet<EntityId> IdsOfTheSentencesIn(IDependencyInjectionContainer memoryImage) =>
-      memoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().ReferencesToAll<StoredSentence>().Select(it => it.Id).ToHashSet();
+      memoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().GetAllReferences<StoredSentence>().Select(it => it.Id).ToHashSet();
 
    protected static IReadOnlyCollection<EntityId> IdsOfTheVocabsWithTheQuestion(IDependencyInjectionContainer memoryImage, string question) =>
       [..memoryImage.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>().Lookup(question).Select(it => it.Id)];

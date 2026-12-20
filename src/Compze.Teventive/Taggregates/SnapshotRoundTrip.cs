@@ -7,7 +7,7 @@ namespace Compze.Teventive.Taggregates;
 
 ///<summary>The check, for a consumer's specifications, that a taggregate's snapshot loses nothing: that a copy made through it holds<br/>
 /// the state the taggregate holds, in the taggregate itself and in every part of it.</summary>
-///<remarks>A store that keeps taggregates as their state makes each unit of work's private copy of a taggregate through a snapshot, so<br/>
+///<remarks>A store that persists taggregates as their state makes each unit of work's private copy of a taggregate through a snapshot, so<br/>
 /// whatever the snapshot misses is lost at the next change, and saved lost. Three mistakes lose state silently: a field the snapshot<br/>
 /// type has no place for, one that <see cref="ISnapshotable{TSelf,TSnapshot}.TakeSnapshot"/> leaves out, and one that<br/>
 /// <see cref="ISnapshotable{TSelf,TSnapshot}.RestoreFrom"/> leaves out. Comparing a snapshot of the copy with the snapshot it was made<br/>
@@ -24,7 +24,7 @@ public static class SnapshotRoundTrip
    /// unit of work's copy: a line naming its path from the taggregate, and its value in each. None when the snapshot loses nothing,<br/>
    /// so a specification asserts that the list is empty, and a tool that checks many taggregates reports what it finds.</summary>
    ///<param name="taggregate">An instance of the class to check, with state in every field it has, and in every part.</param>
-   ///<param name="createEmpty">Builds a new, empty instance of the class, as the store that keeps it is told to, handed the<br/>
+   ///<param name="createEmpty">Builds a new, empty instance of the class, as the store that persists it is declared to, passed the<br/>
    /// <see cref="TaggregateDependencies"/> <paramref name="taggregate"/> was built with.</param>
    public static IReadOnlyList<string> DifferencesBetweenItAndItsCopy<TTaggregate, TSnapshot>(TTaggregate taggregate,
                                                                              Func<TaggregateDependencies, ISnapshotable<TTaggregate, TSnapshot>> createEmpty)

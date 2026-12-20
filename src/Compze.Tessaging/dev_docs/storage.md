@@ -104,7 +104,7 @@ live holder's lease went stale and a claimant legitimately split the endpoint ac
 - **A claimant finding the lock held is refused immediately and loudly**
   (`EndpointAlreadyRunningInAnotherProcessException`, naming the holding process): the lock being held is
   itself proof of a live holder, so there is nothing to wait out.
-- **Unless the endpoint hands over between processes** (`ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses`): then the
+- **Unless the endpoint hands over between processes** (`ExactlyOnceEndpointBuilder.EnableProcessHandover`): then the
   claimant asks the holder to hand the endpoint over, by holding the lock's **asking lock**, a process lock of its own
   beside it (`IDatabaseProcessLocks.TryTakeAskingItsHolderAsync`), and waits. The holder looks for an ask every 500 ms
   with one statement that takes nothing (`WhoAsksForAsync`: `pg_locks`, `IS_USED_LOCK`, `APPLOCK_TEST`), and when asked,

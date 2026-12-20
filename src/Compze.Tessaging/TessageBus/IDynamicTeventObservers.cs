@@ -16,8 +16,8 @@ namespace Compze.Tessaging.TessageBus;
 ///<remarks>In a plain container, a dynamic observer may observe any tevent type: there are no other endpoints. In an endpoint, the<br/>
 /// endpoint subscribes, where it is composed, to what its dynamic observers may observe, with<br/>
 /// <see cref="Endpoints.EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>: a dynamic observer's types must each be<br/>
-/// compatible with a type subscribed to for them, even for tevents only the endpoint's own process publishes. The endpoint asks<br/>
-/// its peers for those types from its start, so a dynamic observer observes such tevents committed in its own process and those<br/>
+/// compatible with a type subscribed to for them, even for tevents only the endpoint's own process publishes. The endpoint requests<br/>
+/// those types from its peers from its start, so a dynamic observer observes such tevents committed in its own process and those<br/>
 /// that arrive from other endpoints, from the moment <see cref="ObserveTevents"/> returns, with no round trip.</remarks>
 public interface IDynamicTeventObservers
 {

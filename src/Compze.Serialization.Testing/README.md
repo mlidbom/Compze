@@ -1,11 +1,11 @@
 # Compze.Serialization.Testing
 
 Serialization samples for your specifications: the JSON Compze's stores wrote of your types, each stored in a file
-checked in with your code, and read back by every later build. A change that would stop a new build from reading what an
+checked in with your code, and read back by every later build. A change that would prevent a new build from reading what an
 earlier build stored then fails a specification, not the first read in production: a stored member renamed without its
 stored name declared, a type id mapping removed, or a member that no longer gets back what it stored.
 
-## List a value of each shape your stores store
+## List a value of each shape your stores persist
 
 ```csharp
 public class What_earlier_builds_stored_reads_back
@@ -20,18 +20,18 @@ public class What_earlier_builds_stored_reads_back
 }
 ```
 
-- **The assemblies of the stored classes:** the check fails for each class your stores store in them with no value listed.
+- **The assemblies of the stored classes:** the check fails for each class your stores persist in them with no value listed.
 - **The types:** declare, as your endpoint declares them to its type map, the assemblies of what the samples hold with a
   type id: tevents, tessages, documents, values behind an interface, and taggregate classes whose snapshots are known by
   their type ids. Compze's own are declared for you. Also declare each assembly whose serialized data version the
   samples need to record, even when its mapper maps no types. If the samples need neither your type ids nor your
   versions, you can omit the third argument and call
   `ISerializationSamples.In("SerializationSamples", [typeof(VocabNote).Assembly])`.
-- **`Snapshot<TTaggregate, TSnapshot>`:** a taggregate's snapshot, as a memory image state store stores it. Its class's
+- **`Snapshot<TTaggregate, TSnapshot>`:** a taggregate's snapshot, as a memory image state store persists it. Its class's
   samples are known by the class's TypeId, `Snapshot<VocabNote, VocabSnapshot>(aVocab)`, which needs the class mapped
   in an assembly declared to the samples, or by a name of the class's own that outlives renaming it, such as the folder
   `FolderOf` gives it: `Snapshot<VocabNote, VocabSnapshot>("vocab", aVocab)`.
-- **`Tevent<TTaggregate>`:** a tevent, as the tevent store stores it, wrapped as that taggregate class wraps the tevents it
+- **`Tevent<TTaggregate>`:** a tevent, as the tevent store persists it, wrapped as that taggregate class wraps the tevents it
   publishes.
 - **`Tessage`:** an exactly-once tessage, as an endpoint's inbox and outbox store it.
 - **`Document`:** a document, as the document db stores it.
@@ -48,7 +48,7 @@ Give each value something in every member: the check fails for a member that no 
    member its type no longer has, and for each member a sample holds with a value that doesn't come back equal, such as
    one that is now computed. Member order, formatting, members held as null, members only today's build writes, and
    members the type names as removed make no difference.
-3. **Fails for each class your stores store with no value listed,** in the assemblies of the stored classes: the
+3. **Fails for each class your stores persist with no value listed,** in the assemblies of the stored classes: the
    taggregates that are `ISnapshotable<TSelf, TSnapshot>`, the `IExactlyOnceTessage`s and the
    `ITaggregateTeventWithIdentity`s.
 4. **Fails for each member that no sample holds a value in,** naming it: a member that holds null, `Option<T>.None` or
@@ -64,11 +64,11 @@ Give each value something in every member: the check fails for a member that no 
   is raised to for the change. Raise the assembly's `[assembly: SerializedDataVersion(15)]`, and run the migration of the
   application's domain database as the build is deployed. The samples stored before the change are read at their
   versions, and pass. The check stores a sample of the type as it is now: commit it with the change.
-- **In a snapshot that a memory image state store stores in JSON files,** which no migration rewrites, a member renamed
-  keeps its stored name with `[JsonPropertyName("Question")]` on its property, and a member removed on purpose is named on
+- **In a snapshot that a memory image state store persists in JSON files,** which no migration rewrites, a member renamed
+  retains its stored name with `[JsonPropertyName("Question")]` on its property, and a member removed on purpose is named on
   its type with `[RemovedMembers("Question")]`. Both hold at every version. Only a migration of a domain database reads
   `[RenamedFrom]` and `[RemovedMember]`.
-- **A type renamed** keeps its type id; a type retired is read as another with `ReadRetiredTypeAs`.
+- **A type renamed** retains its type id; a type retired is read as another with `ReadRetiredTypeAs`.
 - **A sample is deleted** only when nothing stored as it holds needs to be read any longer. For what a domain database
   stores, the check says when: once every database is migrated past the change, and the assembly's
   `MinimumSupportedVersion` raised, the declarations and the samples stored before them are deleted together.

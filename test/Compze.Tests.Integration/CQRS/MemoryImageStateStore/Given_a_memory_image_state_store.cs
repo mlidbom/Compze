@@ -373,7 +373,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
          _exception = Invoking(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredSentence>(VocabId))).Must().Throw<Exception>().Which;
       }
 
-      [PCT] public void the_exception_names_the_class() => _exception.Message.Must().Contain($"No taggregate store keeps {typeof(StoredSentence).FullName}");
+      [PCT] public void the_exception_names_the_class() => _exception.Message.Must().Contain($"No taggregate store persists {typeof(StoredSentence).FullName}");
       [PCT] public void the_exception_names_the_classes_the_store_keeps() => _exception.Message.Must().Contain($"the memory image state store: {typeof(StoredVocab).FullName}");
    }
 

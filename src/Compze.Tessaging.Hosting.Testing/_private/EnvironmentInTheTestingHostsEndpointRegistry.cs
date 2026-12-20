@@ -8,7 +8,7 @@ namespace Compze.Tessaging.Hosting.Testing._private;
 /// <see cref="Compze.Hosting.EndpointHost.Environment"/>: the host's environment without its endpoint registry<br/>
 /// (<see cref="EnvironmentWithoutTheTestingHostsEndpointRegistry"/>), with each endpoint taking part in that registry, which is<br/>
 /// private to the host, so that the host's endpoints find each other, and only each other.</summary>
-///<remarks>It remembers the endpoints it built, for <see cref="TestingEndpointHost.AwaitEndpointsHaveMetEachOtherAsync"/>,<br/>
+///<remarks>It remembers the endpoints it built, for <see cref="TestingEndpointHost.AwaitEndpointsHaveDiscoveredEachOtherAsync"/>,<br/>
 /// which awaits only the endpoints that take part in the host's endpoint registry: those built in it, or in a decorator of it.</remarks>
 sealed class EnvironmentInTheTestingHostsEndpointRegistry : IEndpointEnvironment
 {

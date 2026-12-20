@@ -4,11 +4,11 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Teventive.MemoryImageStateStore;
 
-///<summary>The tables of a memory image state store kept in the domain database (<see cref="MemoryImageStateStoreBuilder.StoredInTheDomainDatabase"/>),<br/>
+///<summary>The tables of a memory image state store with its storage in the domain database (<see cref="MemoryImageStateStoreBuilder.StoreInDomainDatabase"/>),<br/>
 /// which one holder at a time holds: held here for a batch of the consumer's own, such as a conversion of the rows, that must run while no<br/>
 /// memory image loads them. Resolved from a container that registers the store's SQL layer for its domain database, such as with<br/>
 /// <c>PgSqlMemoryImageStateStoreSqlLayer()</c> of Compze.Teventive.MemoryImageStateStore.PostgreSql, or its siblings for SQL Server and MySQL.</summary>
-///<remarks>Apart from <see cref="IMemoryImageStateStore"/>, as it holds the tables whatever taggregate classes they keep, with no store composed:<br/>
+///<remarks>Apart from <see cref="IMemoryImageStateStore"/>, as it holds the tables whatever taggregate classes they hold, with no store composed:<br/>
 /// a program that converts the tables needs the domain database and the store's SQL layer, not the application's taggregates.</remarks>
 public interface ITaggregateTables
 {
@@ -21,7 +21,7 @@ public interface ITaggregateTables
    /// <see cref="TimeoutException"/> that names it, and runs nothing. <paramref name="cancellationToken"/> cancels the wait, and is given to<br/>
    /// <paramref name="batch"/>.</summary>
    ///<remarks>A memory image's first load meanwhile waits for the batch, as for any holder, if it is declared to<br/>
-   /// (<see cref="MemoryImageStateStoreBuilder.WaitingForAnotherMemoryImageToReleaseTheStorage"/>), and is refused if not, with a<br/>
+   /// (<see cref="MemoryImageStateStoreBuilder.WaitingForAnotherMemoryImageToReleaseTheStorage"/>), and is rejected if not, with a<br/>
    /// <see cref="TimeoutException"/> that names the tables' holder: <paramref name="purpose"/>, this process, its machine, and since when. So<br/>
    /// <paramref name="purpose"/> reads after "held for", such as <c>the conversion of the vocabs to their second version</c>.<br/>
    /// A memory image of the calling container is no exception: one that holds the tables already keeps the batch waiting until its container<br/>

@@ -92,7 +92,7 @@ public class TessageHandlerRoster
    /// delegate.</summary>
    public Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task> GetVoidTommandHandler(Type tommandType) => VoidTommandHandlerOf(tommandType).RunAsync;
 
-   ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose result answers the caller, as an asynchronous<br/>
+   ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose result is returned to the caller, as an asynchronous<br/>
    /// delegate.</summary>
    public Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task<object>> GetTommandHandlerWithResult(Type tommandType) => TommandHandlerWithResultOf(tommandType).RunAsync;
 
@@ -104,7 +104,7 @@ public class TessageHandlerRoster
    internal TessageHandler<ITommand, IUnitOfWorkResolver> VoidTommandHandlerOf(Type tommandType) =>
       _voidTommandHandlers.TryGetValue(tommandType, out var registration) ? registration.Handler : throw new NoHandlerException(tommandType);
 
-   ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose result answers the caller, in the form it was<br/>
+   ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose result is returned to the caller, in the form it was<br/>
    /// registered in.</summary>
    internal TessageHandlerWithResult<ITommand, IUnitOfWorkResolver, object> TommandHandlerWithResultOf(Type tommandType) =>
       _tommandHandlersWithResults.TryGetValue(tommandType, out var registration) ? registration.Handler : throw new NoHandlerException(tommandType);
@@ -114,7 +114,7 @@ public class TessageHandlerRoster
    internal TessageHandler<ITommand, IScopeResolver> NonTransactionalTypermediaVoidTommandHandlerOf(Type tommandType) =>
       _nonTransactionalTypermediaVoidTommandHandlers.TryGetValue(tommandType, out var handler) ? handler : throw new NoHandlerException(tommandType);
 
-   ///<summary>The one handler for the non-transactional typermedia tommand type <paramref name="tommandType"/>, whose result answers the<br/>
+   ///<summary>The one handler for the non-transactional typermedia tommand type <paramref name="tommandType"/>, whose result is returned to the<br/>
    /// caller, in the form it was registered in.</summary>
    internal TessageHandlerWithResult<ITommand, IScopeResolver, object> NonTransactionalTypermediaTommandHandlerWithResultOf(Type tommandType) =>
       _nonTransactionalTypermediaTommandHandlersWithResults.TryGetValue(tommandType, out var registration) ? registration.Handler : throw new NoHandlerException(tommandType);
@@ -126,7 +126,7 @@ public class TessageHandlerRoster
          ? NonTransactionalTypermediaVoidTommandHandlerOf(tommandType).IsSynchronous
          : VoidTommandHandlerOf(tommandType).IsSynchronous;
 
-   ///<summary>Whether the one handler of the typermedia tommand type <paramref name="tommandType"/>, whose result answers the caller, was<br/>
+   ///<summary>Whether the one handler of the typermedia tommand type <paramref name="tommandType"/>, whose result is returned to the caller, was<br/>
    /// registered in its synchronous form, of whichever kind the tommand declares.</summary>
    internal bool TypermediaTommandHandlerWithResultIsSynchronous(Type tommandType) =>
       tommandType.Is<INonTransactionalTypermediaTommand>()
@@ -157,7 +157,7 @@ public class TessageHandlerRoster
    internal bool DefersTheHandlingOf(Type tommandType) => _nonTransactionalTommands.ContainsKey(tommandType) || _voidTommandHandlers.TryGetValue(tommandType, out var registration) && registration.IsDeferred;
 
    ///<summary>How the endpoint's inbox handles the tommands of the type <paramref name="tommandType"/>, as their handler's<br/>
-   /// registration chose. A tommand with no handler is handled as by default: each try of its handling fails with the<br/>
+   /// registration chose. A tommand with no handler is handled as by default: each attempt to handle it fails with the<br/>
    /// <see cref="NoHandlerException"/> until it is marked failed.</summary>
    internal InboxHandlingChoices InboxHandlingOfTheTommand(Type tommandType) =>
       _voidTommandHandlers.TryGetValue(tommandType, out var registration) ? registration.InboxHandling : InboxHandlingChoices.Default;
@@ -168,7 +168,7 @@ public class TessageHandlerRoster
       InboxHandlingChoices.OfATeventRunning([.._teventHandlers.Where(it => it.MatchesTeventsWrappedAs(wrapperTeventType)).Select(it => it.InboxHandling)]);
 
    ///<summary>Whether this roster holds a handler for the single-handler tessage type <paramref name="tessageType"/> — a<br/>
-   /// tommand of either shape, or a tuery. What readiness asks about the endpoint's own half: a type the endpoint itself<br/>
+   /// tommand of either shape, or a tuery. What readiness checks for the endpoint's own half: a type the endpoint itself<br/>
    /// serves is reachable in-boundary — inline for tommands, the strictly-local navigator for typermedia — needing no<br/>
    /// discovery and no route (see <c>IHandlerAvailability</c>).</summary>
    internal bool HandlesTheSingleHandlerType(Type tessageType) => HandlesTommand(tessageType) || _tueryHandlers.ContainsKey(tessageType);

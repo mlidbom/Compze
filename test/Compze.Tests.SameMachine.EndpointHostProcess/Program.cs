@@ -49,7 +49,7 @@ namespace Compze.Tests.SameMachine.EndpointHostProcess;
 /// endpoint speaks the launching specification's transport, passed as the last argument, and Compze's serializer.</summary>
 public static class Program
 {
-   ///<summary>A receiver for nontransactional tommands exercising crash recovery and process hand-over.</summary>
+   ///<summary>A receiver for nontransactional tommands exercising crash recovery and process handover.</summary>
    public const string OutsideWorkComposition = "OutsideWork";
 
    ///<summary>The environment variable holding the reservation of the database the exactly-once compositions keep their endpoint's tables<br/>
@@ -272,7 +272,7 @@ public static class Program
    {
       var line = await Console.In.ReadLineAsync() ?? throw new InvalidOperationException("The specification ended this process's standard input without saying how to stop its endpoint.");
       if(line.StartsWith(HandOverToASuccessorWithin, StringComparison.Ordinal))
-         await endpoint.HandOverToASuccessorAsync(TimeSpan.FromMilliseconds(int.Parse(line[HandOverToASuccessorWithin.Length..], CultureInfo.InvariantCulture)));
+         await endpoint.HandOverToSuccessorAsync(TimeSpan.FromMilliseconds(int.Parse(line[HandOverToASuccessorWithin.Length..], CultureInfo.InvariantCulture)));
       else if(line == StopWithoutASuccessor)
          await endpoint.StopAsync();
       else
@@ -378,14 +378,14 @@ public static class Program
    {
       readonly DirectoryInfo _workDirectory = workDirectory;
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
-         registrar.ForTommand<ExternalStepInTheHostProcess, ITommandAttempt>(GetReceipt, new TommandExecutionPolicy<ExternalStepInTheHostProcess>
+         registrar.ForTommand<ExternalStepInTheHostProcess, ITommandHandlingAttempt>(GetReceipt, new TommandExecutionPolicy<ExternalStepInTheHostProcess>
          {
-            CancelTryAfter = TimeSpan.FromMinutes(2),
-            MaximumConcurrentTries = 1,
+            CancelHandlingAttemptAfter = TimeSpan.FromMinutes(2),
+            MaximumConcurrentHandlingAttempts = 1,
             RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
          });
 
-      TommandHandlerResult GetReceipt(ExternalStepInTheHostProcess step, ITommandAttempt attempt)
+      TommandHandlerResult GetReceipt(ExternalStepInTheHostProcess step, ITommandHandlingAttempt attempt)
       {
          //The external resource is shared by the old worker and its replacement. Overlap fails the actual try.
          using var externalResource = new FileStream(Path.Combine(_workDirectory.FullName, $"{step.Id}.external"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
@@ -410,10 +410,10 @@ public static class Program
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<TommandSentToTheEndpointHostProcess>();
 
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
-         registrar.ForTommand<ExternalStepInTheHostProcess, ITommandAttempt>((_, _) => new TommandHandlerResult(), new TommandExecutionPolicy<ExternalStepInTheHostProcess>
+         registrar.ForTommand<ExternalStepInTheHostProcess, ITommandHandlingAttempt>((_, _) => new TommandHandlerResult(), new TommandExecutionPolicy<ExternalStepInTheHostProcess>
          {
-            CancelTryAfter = TimeSpan.FromMinutes(1),
-            MaximumConcurrentTries = 1,
+            CancelHandlingAttemptAfter = TimeSpan.FromMinutes(1),
+            MaximumConcurrentHandlingAttempts = 1,
             RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
          });
    }

@@ -12,13 +12,13 @@ namespace Compze.Tessaging.Endpoints;
 /// <see cref="BestEffortEndpointDeclaration{TIdentity}"/>). An endpoint-declaration is what an endpoint IS — its identity,
 /// its topology stance, and its handlers — declared once, as a class, so that production and tests host the same endpoint
 /// by construction. What varies per deployment — transport, serializer, discovery, the actual
-/// domain database — is the <see cref="IEndpointEnvironment"/>, handed in when the declaration is built.
+/// domain database — is the <see cref="IEndpointEnvironment"/>, passed in when the declaration is built.
 ///
 /// The declaration is a blueprint, not the running endpoint: instantiable and inspectable with no container and no
 /// lifecycle, and buildable any number of times — one declaration, several endpoint instances across restarts.
 ///
 /// Declaring is overriding: scalar aspects are value overrides (<see cref="RequiredPeers"/>,
-/// <see cref="HandlerAvailabilityPatience"/>), and each tessage-handler kind has its own registration override — a virtual method receiving
+/// <see cref="HandlerAvailabilityTimeout"/>), and each tessage-handler kind has its own registration override — a virtual method receiving
 /// the minimal registrar for exactly that kind — so a declaration overrides only the registrations its endpoint actually serves.
 /// Wiring the registration overrides do not cover — store integrations, arbitrary component registration — goes through the tier's
 /// general <c>Declare</c> override, which receives the full <see cref="EndpointBuilder"/> (the tier's subtype).
@@ -38,14 +38,14 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
    ///<summary>The peers this endpoint requires — see <see cref="EndpointBuilder.RequirePeers"/>. Empty by default.</summary>
    protected virtual IReadOnlyList<EndpointId> RequiredPeers => [];
 
-   ///<summary>The peers this endpoint deliberately keeps nothing for — see<br/>
+   ///<summary>The peers this endpoint deliberately queues nothing for — see<br/>
    /// <see cref="EndpointBuilder.DoNotQueueTeventsFor"/>. Empty by default.</summary>
    protected virtual IReadOnlyList<EndpointId> PeersNotQueuedFor => [];
 
-   ///<summary>The endpoint's handler-availability patience — see<br/>
-   /// <see cref="EndpointBuilder.HandlerAvailabilityPatience"/>. Null — the default — means the endpoint's<br/>
-   /// standard patience.</summary>
-   protected virtual TimeSpan? HandlerAvailabilityPatience => null;
+   ///<summary>The endpoint's handler-availability timeout — see<br/>
+   /// <see cref="EndpointBuilder.HandlerAvailabilityTimeout"/>. Null — the default — means the endpoint's<br/>
+   /// standard timeout.</summary>
+   protected virtual TimeSpan? HandlerAvailabilityTimeout => null;
 
    ///<summary>Registers the endpoint's components with its container — domain components, query models, and the type-mapping<br/>
    /// requirements of the assemblies they live in (<c>registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</c>).</summary>
@@ -73,7 +73,7 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
 
    ///<summary>Override to declare observers of the administration tevents the endpoint publishes about itself — see<br/>
    /// <see cref="IAdministrationTeventObservationRegistrar"/>. Unlike <see cref="ObserveTevents"/>, whose observers watch<br/>
-   /// committed facts only, an administration tevent may tell of a unit of work that rolled back.</summary>
+   /// committed facts only, an administration tevent may report a unit of work that rolled back.</summary>
    protected virtual void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe)
    {
       //review-naming:administration: ObserveAdministrationTevents, as src/Compze.Tessaging/dev_docs/WIP/tessaging-administration-bus.md names it.
@@ -84,7 +84,7 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
    /// <c>Declare</c> override, then the build.</summary>
    private protected void ConfigureSharedAspects(EndpointBuilder builder)
    {
-      if(HandlerAvailabilityPatience is {} patience) builder.HandlerAvailabilityPatience(patience);
+      if(HandlerAvailabilityTimeout is {} patience) builder.HandlerAvailabilityTimeout(patience);
 
       builder.RequirePeers([.. RequiredPeers])
              .DoNotQueueTeventsFor([.. PeersNotQueuedFor])

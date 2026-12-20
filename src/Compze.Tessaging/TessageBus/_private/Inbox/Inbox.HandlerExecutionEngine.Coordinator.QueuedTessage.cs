@@ -99,7 +99,7 @@ partial class Inbox
             internal void WasKept()
             {
                _failingTimeOffThisExecutionsClock += _coordinator._clock.ElapsedSince(_failingClockStartedAt);
-               Step.Began("kept out of the inbox's line, as its ordering partition is offline");
+               Step.Began("held out of the inbox's line, as its ordering partition is offline");
             }
 
             async Task ExecuteCoreAsync()
@@ -116,7 +116,7 @@ partial class Inbox
                }
                catch(OperationCanceledException) when(_stopping.IsCancellationRequested)
                {
-                  this.Log().Info($"Leaving tessage {TessageId} unhandled: the endpoint stopped handling while the tessage was being tried, or waited to be tried again. The recovery scan at the endpoint's next start enqueues it again, ahead of the tessages behind it.");
+                  this.Log().Info($"Leaving tessage {TessageId} unhandled: the endpoint stopped handling while the tessage was being handled, or waited to be retried. The recovery scan at the endpoint's next start enqueues it again, ahead of the tessages behind it.");
                   _coordinator.LeftUnhandledAtStop(this);
                }
             }
@@ -144,7 +144,7 @@ partial class Inbox
                      if(!Place.KeepsAPlace)
                      {
                         EarliestHandlingTimeUtc = retryAt;
-                        Step.Began("waiting in the inbox's line to be tried again");
+                        Step.Began("waiting in the inbox's line to be retried");
                         _coordinator.TryAgainWhenDue(this);
                         return;
                      }
@@ -189,7 +189,7 @@ partial class Inbox
 
                   if(_theNextTryIsTheLast || _retryPolicy.GivesUpAfterFailingFor(_failuresSoFar.FailingTime))
                   {
-                     await MarkFailedAsync(failure, $"{_failuresSoFar.FailedTries} tries of it failed, for {_failuresSoFar.FailingTime}, and the endpoint's retry policy is {_retryPolicy}").caf();
+                     await MarkFailedAsync(failure, $"{_failuresSoFar.FailedTries} handling attempts of it failed, for {_failuresSoFar.FailingTime}, and the endpoint's retry policy is {_retryPolicy}").caf();
                      return;
                   }
 
@@ -200,7 +200,7 @@ partial class Inbox
                      //A clock rewind during a failed try can put even an immediate retry before the original deadline.
                      var retryAt = _coordinator.UtcNow + delay;
                      EarliestHandlingTimeUtc = retryAt > earliest ? retryAt : earliest;
-                     Step.Began("waiting in the inbox's line to be tried again");
+                     Step.Began("waiting in the inbox's line to be retried");
                      _coordinator.TryAgainWhenDue(this);
                      return;
                   }
@@ -227,7 +227,7 @@ partial class Inbox
                   return;
                }
 
-               await MarkFailedAsync(failureNoTryCanMend, "the endpoint can't deserialize it, which no try can mend").caf();
+               await MarkFailedAsync(failureNoTryCanMend, "the endpoint can't deserialize it, which no attempt can fix").caf();
             }
 
             ///<summary>One try: a unit of work that claims the tessage, runs its handlers and deletes its row, all of which<br/>
@@ -280,7 +280,7 @@ partial class Inbox
                var failuresSoFar = _failuresSoFar.AndAFailedTryAfterFailingFor(_failuresSoFar.FailingTime + _failingTimeOffThisExecutionsClock + _coordinator._clock.ElapsedSince(_failingClockStartedAt));
                var details = HandlingFailure.Of(failure);
                _stopping.ThrowIfCancellationRequested();
-               Step.Began("recording a failed try of its handling");
+               Step.Began("recording a failed handling attempt");
                if(!await _tessageStorage.TryRecordFailedTryAsync(TransportTessage, details, failuresSoFar.FailingTime, _stopping).caf()) return false;
 
                _failuresSoFar = failuresSoFar;
@@ -300,7 +300,7 @@ partial class Inbox
                   _theNextTryIsTheLast = true;
                }
 
-               this.Log().Warning(failure, $"Handling tessage {TessageId}, sent by endpoint {Sender}, failed. It is tried again in {delay}: {_failuresSoFar.FailedTries} tries of it have failed, for {_failuresSoFar.FailingTime}, and the endpoint's retry policy is {_retryPolicy}.");
+               this.Log().Warning(failure, $"Handling tessage {TessageId}, sent by endpoint {Sender}, failed. It is retried in {delay}: {_failuresSoFar.FailedTries} handling attempts of it have failed, for {_failuresSoFar.FailingTime}, and the endpoint's retry policy is {_retryPolicy}.");
                return delay;
             }
 
@@ -322,12 +322,12 @@ partial class Inbox
                var waitingForItsTime = _coordinator._clock.DelayAsync(delay, _stopping);
                if(!_coordinator.StartedWaitingToBeTriedAgain(this)) return false;
 
-               Step.Began("waiting to be tried again");
+               Step.Began("waiting to be retried");
                await Task.WhenAny(waitingForItsTime, _itsPartitionWentOffline.Task).caf();
                _stopping.ThrowIfCancellationRequested();
                if(!_coordinator.BecameDueToBeTriedAgain(this)) return false;
 
-               Step.Began("waiting for room among the tries the inbox runs at once, to be tried again");
+               Step.Began("waiting for room among the handling attempts the inbox runs at once, to be retried");
                return await _coordinator.BeginItsNextTryOnceThereIsRoomAsync(this).caf();
             }
 

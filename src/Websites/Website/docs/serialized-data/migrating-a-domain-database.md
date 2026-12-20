@@ -19,7 +19,7 @@ an assembly whose type mapper maps no types.
 3. **The database has a version of the assembly:** the build must declare exactly that version, even when nothing is
    stored.
 
-A container refuses a database that isn't at its build's versions, as it first uses it:
+A container rejects a database that isn't at its build's versions, as it first uses it:
 
 - **Behind the build:**
 
@@ -64,9 +64,9 @@ It declares no endpoint and no store: Tessaging's SQL layer migrates the inboxes
 database, and each store's SQL layer every row of the store's tables.
 
 The program resolves `ISerializedDataMigrator` and runs it before anything else uses the database through its container:
-a container that used the database first would have refused it, for as long as the container lives. `MigrateAsync`
+a container that used the database first would have rejected it, for as long as the container lives. `MigrateAsync`
 returns what it did: the versions it migrated the database from and to, and how many values it rewrote. It begins
-database transactions of its own, and refuses to run inside one of its caller's.
+database transactions of its own, and throws when called inside one of its caller's.
 
 ## Running it
 
@@ -78,15 +78,15 @@ At every deploy of the application, the first included:
 4. **Run the new build's migration program.**
 5. **Start the new build.**
 
-## What a migration refuses
+## What a migration rejects
 
-Before it rewrites anything, a migration refuses, with a message that says what to correct:
+Before it rewrites anything, a migration rejects, with a message that says what to correct:
 
 - **A database ahead of the build,** or at an earlier version of an assembly than the build's `MinimumSupportedVersion`
   of it: see [Deleting the declarations](serialized-data-versions.md#deleting-the-declarations).
 - **A store in use:** an endpoint that still runs, or a memory image that holds its store's tables. A migration takes the
   locks that the stores' users take.
-- **A stored value of a type that its container doesn't map.** One refusal lists every such type of every store, by the
+- **A stored value of a type that its container doesn't map.** One rejection lists every such type of every store, by the
   name the database last knew it by. For an outbox whose tessages of such a type have all been delivered, it says that
   they may be deleted instead.
 
@@ -117,7 +117,7 @@ types.
 ## When a migration fails
 
 A migration that fails, such as one that found a value whose rewrite lost a member's value, leaves the database partly
-migrated, and marked. Every container refuses a marked database, the migration program's included:
+migrated, and marked. Every container rejects a marked database, the migration program's included:
 
 > The domain database is marked as being migrated, by process 4711 (Orders.Migration) on ORDERS-HOST, since 2026-12-20
 > 10:15:00 +01:00: that migration of its serialized data did not complete, and left the database partly migrated.

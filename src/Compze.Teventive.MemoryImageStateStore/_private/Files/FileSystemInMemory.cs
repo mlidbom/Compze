@@ -15,7 +15,7 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 /// A folder exists only as the paths of the files in it. Paths are compared as full paths, ignoring case, as on Windows.<br/>
 /// Each write gives the file a last write time later than any given before, so that two writes within one tick of the container's<br/>
 /// clock still differ, as the store needs to tell a changed file, at a reload and from a cache of its start. A restart of the machine<br/>
-/// (<see cref="RestartTheMachine"/>) is later than every write before it in the same way.</remarks>
+/// (<see cref="RestartMachine"/>) is later than every write before it in the same way.</remarks>
 sealed class FileSystemInMemory(TimeProvider clock) : IFileSystem, IFileSystemInMemory
 {
    static readonly UTF8Encoding Utf8WithoutByteOrderMark = new(encoderShouldEmitUTF8Identifier: false);
@@ -81,10 +81,10 @@ sealed class FileSystemInMemory(TimeProvider clock) : IFileSystem, IFileSystemIn
          it.ByPath[full] = new StoredFile(stored.Content, lastWriteTimeUtc);
       });
 
-   ///<summary>Before any write, until <see cref="RestartTheMachine"/> is called.</summary>
+   ///<summary>Before any write, until <see cref="RestartMachine"/> is called.</summary>
    public DateTime WhenTheMachineStartedUtc => _files.Locked(it => it.WhenTheMachineStartedUtc);
 
-   public void RestartTheMachine() => _files.Locked(it => it.RestartTheMachine());
+   public void RestartMachine() => _files.Locked(it => it.RestartMachine());
 
    public DateTime UtcNow => _files.Locked(it => it.UtcNow);
 
@@ -119,7 +119,7 @@ sealed class FileSystemInMemory(TimeProvider clock) : IFileSystem, IFileSystemIn
          ByPath.Add(file, new StoredFile(content, NextTimeUtc()));
       }
 
-      internal void RestartTheMachine() => WhenTheMachineStartedUtc = NextTimeUtc();
+      internal void RestartMachine() => WhenTheMachineStartedUtc = NextTimeUtc();
 
       internal DateTime UtcNow => _clock.GetUtcNow().UtcDateTime;
 

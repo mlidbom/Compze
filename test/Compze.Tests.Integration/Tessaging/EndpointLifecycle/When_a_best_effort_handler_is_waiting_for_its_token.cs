@@ -21,7 +21,7 @@ public class When_a_best_effort_handler_is_waiting_for_its_token
       var publisher = host.RegisterEndpoint(new Publisher());
       var receiver = host.RegisterEndpoint(new Receiver(handling));
       await host.StartAsync();
-      await host.AwaitEndpointsHaveMetEachOtherAsync();
+      await host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       await publisher.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MyBestEffortTevent());
       var token = await handling.Task.WaitAsync(TimeSpan.FromSeconds(15));
 
@@ -41,7 +41,7 @@ public class When_a_best_effort_handler_is_waiting_for_its_token
       var publisher = host.RegisterEndpoint(new Publisher());
       var receiver = host.RegisterEndpoint(new Receiver(handling, independent.Token));
       await host.StartAsync();
-      await host.AwaitEndpointsHaveMetEachOtherAsync();
+      await host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       await publisher.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MyBestEffortTevent());
       await handling.Task.WaitAsync(TimeSpan.FromSeconds(15));
 

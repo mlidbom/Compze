@@ -1,7 +1,7 @@
 # Type ids
 
 Compze stores and sends the type of a value by the type's **type id**: a GUID that the type's assembly maps the type to, in
-its **type mapper**. A type renamed, or moved to another namespace or assembly, keeps its type id, so what was stored and
+its **type mapper**. A type renamed, or moved to another namespace or assembly, retains its type id, so what was stored and
 sent before still reads as that type.
 
 ## The type mapper

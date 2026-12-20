@@ -21,7 +21,7 @@ namespace Compze.Tests.Integration.Tessaging;
 /// endpoint can reach handlers for these types" (<see cref="IEndpoint.AwaitReadinessAsync"/>), front-loading the startup<br/>
 /// discovery wait that a waiting send would otherwise make the first unlucky caller pay. A handler is reachable when the<br/>
 /// endpoint itself serves the type, or when a send of the type would proceed without waiting; exhausted patience throws<br/>
-/// <see cref="EndpointNotReadyWithinPatienceException"/> naming every type still unavailable<br/>
+/// <see cref="EndpointNotReadyException"/> naming every type still unavailable<br/>
 /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
 public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
 {
@@ -80,18 +80,18 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
 
    [PCT] public async Task readiness_for_types_the_endpoints_own_roster_serves_completes_without_any_other_endpoint() =>
       //Short patience discriminates: if own-roster types were not counted available, this await would exhaust it and throw.
-      await _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.These(typeof(MyExactlyOnceTommand), typeof(MyTuery)), patience: TimeSpan.FromMilliseconds(100));
+      await _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.These(typeof(MyExactlyOnceTommand), typeof(MyTuery)), timeout: TimeSpan.FromMilliseconds(100));
 
    [PCT] public async Task readiness_patience_exhausted_throws_naming_every_type_still_unavailable()
    {
       var message = (await InvokingAsync(() => _awaitingEndpoint.AwaitReadinessAsync(
                         ReadinessTypes.These(typeof(MyExactlyOnceTommandHandledOnlyByTheLateEndpoint), typeof(MyTueryHandledOnlyByTheLateEndpoint)),
-                        patience: TimeSpan.FromMilliseconds(100)))
-                    .Must().ThrowAsync<EndpointNotReadyWithinPatienceException>()).Which.Message;
+                        timeout: TimeSpan.FromMilliseconds(100)))
+                    .Must().ThrowAsync<EndpointNotReadyException>()).Which.Message;
 
       message.Must().Contain(nameof(MyExactlyOnceTommandHandledOnlyByTheLateEndpoint));
       message.Must().Contain(nameof(MyTueryHandledOnlyByTheLateEndpoint));
-      message.Must().Contain("nothing this endpoint has ever met serves it");
+      message.Must().Contain("nothing this endpoint has ever discovered serves it");
    }
 
    ///<summary>Composes and starts the endpoint serving the late-handled types — after the host's phase barrier already ran,<br/>

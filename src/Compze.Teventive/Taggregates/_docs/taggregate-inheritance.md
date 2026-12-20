@@ -3,8 +3,8 @@ A taggregate class can inherit another, as any class can. Here `Cat` and `Dog` i
 
 [!code-csharp[](taggregate-inheritance.cs#noises1)]
 
-## Telling the publisher apart
-A subscriber that cares only about dogs' births can't tell them apart by the birth tevent: there is one `IBorn`, which every animal publishes. So every taggregate publishes each tevent inside a *wrapper tevent* of its class: a generic interface that says which class of taggregate published the tevent, and whose type argument is the tevent itself.
+## Distinguishing the publisher
+A subscriber that cares only about dogs' births can't distinguish them by the birth tevent: there is one `IBorn`, which every animal publishes. So every taggregate publishes each tevent inside a *wrapper tevent* of its class: a generic interface that says which class of taggregate published the tevent, and whose type argument is the tevent itself.
 
 [!code-csharp[](taggregate-inheritance.cs#noises1wrapped)]
 
@@ -12,7 +12,7 @@ A dog's birth is published as an `IDogTevent<IAnimalTevent.IBorn>`, and a cat's 
 
 [!code-csharp[](taggregate-inheritance.cs#enumerable-type-compatibility)]
 
-Since tevents are routed by type compatibility, each subscriber receives exactly what its type asks for. The births of dogs only:
+Since tevents are routed by type compatibility, each subscriber receives exactly what its type matches. The births of dogs only:
 
 [!code-csharp[](taggregate-inheritance.cs#doglistener)]
 
@@ -41,4 +41,4 @@ Each kind of animal publishes its tevents in a wrapper of its own. The tevent cl
 
 [!code-csharp[](taggregate-inheritance.cs#cat-and-dog)]
 
-A kind of animal with tevents of its own declares their appliers in the lambda it hands `Extend`. `Animal`'s appliers apply each tevent first.
+A kind of animal with tevents of its own declares their appliers in the lambda it passes to `Extend`. `Animal`'s appliers apply each tevent first.

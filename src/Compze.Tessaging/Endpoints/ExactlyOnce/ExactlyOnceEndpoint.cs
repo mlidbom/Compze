@@ -18,7 +18,7 @@ namespace Compze.Tessaging.Endpoints.ExactlyOnce;
 ///<summary>
 /// The exactly-once endpoint: the <see cref="Endpoint"/> whose TessageBus rung is exactly-once. Everything the best-effort
 /// endpoint has, plus the durable vertical in the domain database it joins: the inbox (receiver dedup, transactional retry), the outbox
-/// (durable rows, recovery backlog, per-peer exactly-once in-order delivery streams), durable peer memory, and the
+/// (durable rows, recovery backlog, per-peer exactly-once in-order delivery streams), durably stored known peers, and the
 /// tommand senders (<see cref="IUnitOfWorkTommandSender"/> /
 /// <see cref="IIndependentTommandSender"/>). Serves all four tessage kinds
 /// unconditionally.
@@ -39,16 +39,16 @@ public class ExactlyOnceEndpoint : Endpoint
    CancellationTokenSource? _stopWatchingForAnAsk;
    Task _watchingForAnAsk = Task.CompletedTask;
 
-   ///<summary>Cancels the work run when asked to hand over (<see cref="ExactlyOnceEndpointBuilder.WhenAskedToHandOver"/>): once no process<br/>
-   /// asks for the endpoint any more, or once a stop under way is forced. Created with the watch for an ask, and disposed once it has ended.</summary>
+   ///<summary>Cancels the work run when requested to hand over (<see cref="ExactlyOnceEndpointBuilder.OnHandoverRequested"/>): once no process<br/>
+   /// requests the endpoint any more, or once a stop under way is forced. Created with the watch for a request, and disposed once it has ended.</summary>
    CancellationTokenSource? _cancelTheWorkWhenAskedToHandOver;
 
-   ///<summary>What the work run when asked to hand over failed on, once it has run: null until then, and when it failed on nothing. The stop<br/>
-   /// that waits for the watch for an ask, the hand-over's or one already under way, keeps it without forcing itself.</summary>
+   ///<summary>What the work run when requested to hand over failed on, once it has run: null until then, and when it failed on nothing. The stop<br/>
+   /// that waits for the watch for a request, the handover's or one already under way, retains it without forcing itself.</summary>
    Exception? _whatTheWorkWhenAskedToHandOverFailedOn;
 
    ///<summary>True once the endpoint's stop has joined its writers, and so left its process lock to be released once its container is<br/>
-   /// disposed (<see cref="ReleaseTheProcessLockAsync"/>). A stop whose writers didn't join keeps the lock until the process ends.</summary>
+   /// disposed (<see cref="ReleaseTheProcessLockAsync"/>). A stop whose writers didn't join holds the lock until the process ends.</summary>
    bool _theWritersHaveJoined;
 
    internal ExactlyOnceEndpoint(IDependencyInjectionContainer container,
@@ -70,15 +70,15 @@ public class ExactlyOnceEndpoint : Endpoint
 
    ///<summary>Registers the endpoint in the domain database's endpoint catalog and claims its process lock — see<br/>
    /// <see cref="EndpointProcessLock"/>: an endpoint runs in exactly one process at a time, asserted here, before anything<br/>
-   /// else touches the database. An endpoint that hands over between processes then watches for another process asking for it.</summary>
+   /// else touches the database. An endpoint that hands over between processes then watches for another process requesting it.</summary>
    private protected override async Task ClaimTheProcessLockAsync(CancellationToken cancellationToken)
    {
       await _processLock.AcquireAsync(cancellationToken).caf();
       if(_processLock.HandsOverBetweenProcesses) StartWatchingForAnAsk();
    }
 
-   ///<summary>Watches, on the thread pool, for another process asking for the endpoint, and starts the stop that hands the endpoint over to<br/>
-   /// it once one asks: once the work run when asked to hand over has run, if the endpoint's start has completed. With no ambient<br/>
+   ///<summary>Watches, on the thread pool, for another process requesting the endpoint, and starts the stop that hands the endpoint over to<br/>
+   /// it once one does: once the work run when requested to hand over has run, if the endpoint's start has completed. With no ambient<br/>
    /// transaction: neither that work nor the stop may begin inside a unit of work, which the stop would wait for.</summary>
    void StartWatchingForAnAsk()
    {
@@ -101,7 +101,7 @@ public class ExactlyOnceEndpoint : Endpoint
          return;
       }
 
-      this.Log().Info($"Endpoint '{Name}' ({Id}) handing itself over to the process that asks for it: {asker}");
+      this.Log().Info($"Endpoint '{Name}' ({Id}) handing itself over to the process that requests it: {asker}");
       ExpectASuccessorWithin(_processLock.HowLongTheSuccessorWaits);
       if(HandOverAtOnceIfStillStarting()) return;
       try
@@ -114,10 +114,10 @@ public class ExactlyOnceEndpoint : Endpoint
       }
    }
 
-   ///<summary>Runs the work declared with <see cref="ExactlyOnceEndpointBuilder.WhenAskedToHandOver"/>, in the order declared, each whatever<br/>
+   ///<summary>Runs the work declared with <see cref="ExactlyOnceEndpointBuilder.OnHandoverRequested"/>, in the order declared, each whatever<br/>
    /// the work before it threw, with the token of <see cref="_cancelTheWorkWhenAskedToHandOver"/>, and returns what it failed on: null when<br/>
-   /// nothing. While the work runs, the endpoint looks whether a process still asks for it, until the work has ended, or until<br/>
-   /// <paramref name="stopWatching"/> ends the looks, as a stop does.</summary>
+   /// nothing. While the work runs, the endpoint polls whether a process still requests it, until the work has ended, or until<br/>
+   /// <paramref name="stopWatching"/> ends the polling, as a stop does.</summary>
    async Task<Exception?> RunTheWorkWhenAskedToHandOverAsync(CancellationToken stopWatching)
    {
       if(_workWhenAskedToHandOver.Count == 0) return null;
@@ -129,9 +129,9 @@ public class ExactlyOnceEndpoint : Endpoint
                          KeepWhatItThrowsAsync(() => CancelTheWorkOnceNoProcessAsksAsync(cancelTheWork, stopLooking.Token))).caf();
 
       return failures.IsEmpty ? null : new AggregateException(
-         $"Endpoint '{Name}' ({Id}) was asked to hand itself over to another process, and the work its declaration gives it to run when asked, with "
-       + $"{nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.WhenAskedToHandOver)}, failed. The endpoint handed itself over all the same, "
-       + "so work of the application's that still ran through it may have been refused, or found the endpoint's container disposed.", failures);
+         $"Endpoint '{Name}' ({Id}) was requested to hand itself over to another process, and the work its declaration gives it to run when requested to, with "
+       + $"{nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.OnHandoverRequested)}, failed. The endpoint handed itself over all the same, "
+       + "so work of the application's that still ran through it may have been rejected, or found the endpoint's container disposed.", failures);
 
       async Task RunEachWorkThenStopLookingAsync()
       {
@@ -145,7 +145,7 @@ public class ExactlyOnceEndpoint : Endpoint
          {
             await step().caf();
          }
-#pragma warning disable CA1031 // Kept for the stop that follows, which reports it, with Stopped: the hand-over goes on whatever the work threw.
+#pragma warning disable CA1031 // Kept for the stop that follows, which reports it, with Stopped: the handover goes on whatever the work threw.
          catch(Exception failure)
 #pragma warning restore CA1031
          {
@@ -154,8 +154,8 @@ public class ExactlyOnceEndpoint : Endpoint
       }
    }
 
-   ///<summary>Cancels the work run when asked to hand over, with <paramref name="cancelTheWork"/>, once no process asks for the endpoint any<br/>
-   /// more: as when the process that asked gave up waiting, so that the hand-over goes to no process, and the work only keeps the endpoint<br/>
+   ///<summary>Cancels the work run when requested to hand over, with <paramref name="cancelTheWork"/>, once no process requests the endpoint any<br/>
+   /// more: as when the process that requested it gave up waiting, so that the handover goes to no process, and the work only prevents the endpoint<br/>
    /// from stopping. Ends without cancelling it once <paramref name="stopLooking"/> is cancelled, as when the work has ended.</summary>
    async Task CancelTheWorkOnceNoProcessAsksAsync(CancellationTokenSource cancelTheWork, CancellationToken stopLooking)
    {
@@ -168,14 +168,14 @@ public class ExactlyOnceEndpoint : Endpoint
          return;
       }
 
-      this.Log().Warning($"Endpoint '{Name}' ({Id}) cancels the work it runs when asked to hand over: no process asks for it any more, as when the process that asked gave up waiting. "
-                       + "Once the work has ended, the endpoint stops all the same, as it does once asked, and the next process that claims it finds it free.");
+      this.Log().Warning($"Endpoint '{Name}' ({Id}) cancels the work it runs when requested to hand over: no process requests it any more, as when the process that requested it gave up waiting. "
+                       + "Once the work has ended, the endpoint stops all the same, as it does once requested to, and the next process that claims it finds it free.");
       await cancelTheWork.CancelAsync().caf();
    }
 
-   ///<summary>Ends the watch for an ask, if the endpoint watches, and waits for it to end, with the work run when asked to hand over, if that<br/>
+   ///<summary>Ends the watch for a request, if the endpoint watches, and waits for it to end, with the work run when requested to hand over, if that<br/>
    /// runs: <paramref name="stop"/> forcing itself cancels that work. Then gives <paramref name="stop"/> what the work failed on, which doesn't<br/>
-   /// force it. The watch that started a hand-over's stop has ended as it started it, its work too.</summary>
+   /// force it. The watch that started a handover's stop has ended as it started it, its work too.</summary>
    private protected override async Task StopWatchingForAnAskAsync(LocalTessagingEngine.Stopping stop)
    {
       if(_stopWatchingForAnAsk is not {} stopWatching) return;
@@ -185,7 +185,7 @@ public class ExactlyOnceEndpoint : Endpoint
       //refactor: A stop that the work run when asked to hand over begins itself, by awaiting IEndpoint.StopAsync or the endpoint's
       //   disposal, waits here for that work, which waits for the stop: a deadlock until the stop's 30-second grace and 5-second final
       //   join have run out, when the stop's TimeoutException fails the work, and the stop goes on. It is documented on
-      //   ExactlyOnceEndpointBuilder.WhenAskedToHandOver, not refused: refusing it would need an async-local mark of the work, which
+      //   ExactlyOnceEndpointBuilder.OnHandoverRequested, not refused: refusing it would need an async-local mark of the work, which
       //   work that it starts and doesn't await would carry too (compze-owner-rep's review, 2026-12-10).
       await _watchingForAnAsk.caf(ConfigureAwaitOptions.SuppressThrowing);
       await cancellingTheWorkWhenForced.DisposeAsync().caf();
@@ -195,7 +195,7 @@ public class ExactlyOnceEndpoint : Endpoint
       cancelTheWork.Dispose();
    }
 
-   ///<summary>Runs the work declared with <see cref="ExactlyOnceEndpointBuilder.WhenClaimed"/>, in the order declared.</summary>
+   ///<summary>Runs the work declared with <see cref="ExactlyOnceEndpointBuilder.OnClaimed"/>, in the order declared.</summary>
    private protected override async Task RunTheWorkWhenClaimedAsync(CancellationToken cancellationToken)
    {
       foreach(var work in _workWhenClaimed) await work(ServiceLocator, cancellationToken).caf();
@@ -237,7 +237,7 @@ public class ExactlyOnceEndpoint : Endpoint
    static string WaitingForTheApplicationsOwn(IReadOnlyList<string> unitsOfWork) =>
       $"waiting for units of work that the application runs itself to end: {string.Join("; ", unitsOfWork)}. The endpoint's stop cancels and joins "
     + $"the units of work the endpoint runs, but not those the application runs itself, such as through {nameof(IIndependentLocalTypermediaNavigator)} "
-    + $"or {nameof(IIndependentTommandSender)}: of those it waits for each that sent the endpoint a tessage, since it keeps its process lock until "
+    + $"or {nameof(IIndependentTommandSender)}: of those it waits for each that sent the endpoint a tessage, since it holds its process lock until "
     + "that tessage's row is written or rolled back. Stop that work, or wait for it to end, before stopping the endpoint";
 
    ///<summary>The inbox opens, handling nothing yet, and the outbox's durable storage initializes, in the listening phase — before any<br/>

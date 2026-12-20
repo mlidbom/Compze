@@ -22,7 +22,7 @@ interface IWireOfTheEngine
    /// units of work the engine's stop waits for, then the wire's finish.</summary>
    Task RunTheStopsPhasesAsync(LocalTessagingEngine.Stopping stop, Func<Action<IReadOnlyList<string>>, Task> runTheEnginesOwnPhasesAsync);
 
-   ///<summary>Hands the wire's endpoint over to the process that asked for it, once the phases of the stop a hand-over started have ended:<br/>
+   ///<summary>Hands the wire's endpoint over to the process that asked for it, once the phases of the stop a handover started have ended:<br/>
    /// disposes the endpoint's container, then releases its process lock, telling <paramref name="reportStopPhase"/> of each step. Does<br/>
    /// nothing when those phases kept the lock, as when the writers they join didn't join. The stop runs it outside its phases' grace, within<br/>
    /// a budget of its own (<see cref="LocalTessagingEngine.Stopping.HandOverBudget"/>), or the final join once the stop is forced.</summary>

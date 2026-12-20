@@ -32,7 +32,7 @@ public class When_a_tapi_adds_a_member : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();

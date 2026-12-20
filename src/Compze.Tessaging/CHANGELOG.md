@@ -4,6 +4,35 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.88.0-alpha
+
+- **Renamed for standard terms, with no change in behavior.** Replace each sname on the left with the one on the right:
+  - `Administration.ITessageTryFailed` and `Administration.ITessageTryFailed<TTessage>` → `ITessageHandlingAttemptFailed`
+  - `FailedTries`, on `FailedTessage`, `ITessageMarkedFailed`, `ITessageTryFailed` and `IFailedTommandAttempt` →
+    `FailedHandlingAttempts`
+  - `AtLeastOnce.ITommandAttempt` → `ITommandHandlingAttempt`
+  - `AtLeastOnce.IFailedTommandAttempt` → `IFailedTommandHandlingAttempt`
+  - `AtLeastOnce.TommandAttemptId` → `TommandHandlingAttemptId`. Its type id is unchanged.
+  - `TommandExecutionPolicy.CancelTryAfter` → `CancelHandlingAttemptAfter`
+  - `TommandExecutionPolicy.MaximumConcurrentTries` → `MaximumConcurrentHandlingAttempts`
+  - `EndpointBuilder.HandlerAvailabilityPatience` and `EndpointDeclaration.HandlerAvailabilityPatience` →
+    `HandlerAvailabilityTimeout`
+  - `Exceptions.EndpointNotReadyWithinPatienceException` → `EndpointNotReadyException`
+  - `ExactlyOnceEndpointBuilder.KeepTheTommandRunnerLocksIn` → `StoreTommandRunnerLocksIn`
+  - `Peers.IPeerMemory` → `IKnownPeers`, and `Peers.RememberedPeer` → `KnownPeer`
+  - The parameter `patience` of `IEndpoint.AwaitReadinessAsync` → `timeout`, and the parameter `failedTry` of
+    `IRetryPolicy<TTommand>.AfterFailure` → `failedAttempt`
+  - `ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses` → `EnableProcessHandover`
+  - `ExactlyOnceEndpointBuilder.WhenClaimed` → `OnClaimed`
+  - `ExactlyOnceEndpointBuilder.WhenAskedToHandOver` → `OnHandoverRequested`
+  - `IEndpoint.HandOverToASuccessorAsync` → `HandOverToSuccessorAsync`
+  - The parameter `waitingAtMost` of `ExactlyOnceEndpointBuilder.EnableProcessHandover` → `timeout`, and the parameter
+    `successorAnnouncesWithin` of `IEndpoint.HandOverToSuccessorAsync` → `successorAnnouncementTimeout`
+- **Exception, log and diagnostic messages say the standard terms,** as the documentation now does: "stores" and
+  "persists" for "keeps", "handling attempt" for "try", "rejects" for "refuses", "requests" for "asks", "responds" for
+  "answers", "timeout" for "patience", "handover" for "hand-over". A specification that asserts on a message's text
+  needs the new words. No behavior changed.
+
 ## 0.87.1-alpha
 
 - **An exactly-once endpoint now stops both outbox workers when startup fails or is cancelled before sending begins.**

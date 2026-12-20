@@ -6,17 +6,17 @@ static class TeventTableSchemaStrings
 
    public const string ReadOrderType = "decimal(38,19)";
 
-   public const string TaggregateId = nameof(TaggregateId);
-   public const string InsertedVersion = nameof(InsertedVersion);
-   public const string EffectiveVersion = nameof(EffectiveVersion);
-   public const string InsertionOrder = nameof(InsertionOrder);
-   public const string ReadOrder = nameof(ReadOrder);
+   public const string TaggregateId = "TaggregateId"; //Not nameof so that code refactoring does not break storage
+   public const string InsertedVersion = "InsertedVersion"; //Not nameof so that code refactoring does not break storage
+   public const string EffectiveVersion = "EffectiveVersion"; //Not nameof so that code refactoring does not break storage
+   public const string InsertionOrder = "InsertionOrder"; //Not nameof so that code refactoring does not break storage
+   public const string ReadOrder = "ReadOrder"; //Not nameof so that code refactoring does not break storage
 
-   public const string TargetTevent = nameof(TargetTevent);
-   public const string RefactoringType = nameof(RefactoringType);
-   public const string UtcTimeStamp = nameof(UtcTimeStamp);
-   public const string SqlInsertTimeStamp = nameof(SqlInsertTimeStamp);
-   public const string TeventType = nameof(TeventType);
-   public const string TeventId = nameof(TeventId);
-   public const string Tevent = nameof(Tevent);
+   public const string TargetTevent = "TargetTevent"; //Not nameof so that code refactoring does not break storage
+   public const string RefactoringType = "RefactoringType"; //Not nameof so that code refactoring does not break storage
+   public const string UtcTimeStamp = "UtcTimeStamp"; //Not nameof so that code refactoring does not break storage
+   public const string SqlInsertTimeStamp = "SqlInsertTimeStamp"; //Not nameof so that code refactoring does not break storage
+   public const string TeventType = "TeventType"; //Not nameof so that code refactoring does not break storage
+   public const string TeventId = "TeventId"; //Not nameof so that code refactoring does not break storage
+   public const string Tevent = "Tevent"; //Not nameof so that code refactoring does not break storage
 }

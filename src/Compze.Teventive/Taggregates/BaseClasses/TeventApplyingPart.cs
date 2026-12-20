@@ -23,14 +23,14 @@ public abstract class TeventApplyingPart<TPart, TPartTevent> : ITeventRoutedPart
    }
 
    ///<summary>The routing of this part's class to its tevent appliers: the table the class declares with <see cref="DeclareAppliers"/>, or a<br/>
-   /// subclass with <see cref="TeventRouting{TInstance,TTevent}.Extend{TSubclass}"/>, keeps in a static field, and returns from its override:<br/>
+   /// subclass with <see cref="TeventRouting{TInstance,TTevent}.Extend{TSubclass}"/>, stores in a static field, and returns from its override:<br/>
    /// <c>protected override TeventRouting TeventAppliers => Appliers;</c><br/>
-   /// Every class overrides it with its own: one that inherits its base class's is refused when it is constructed. Its parent's routing<br/>
+   /// Every class overrides it with its own: one that inherits its base class's is rejected when it is constructed. Its parent's routing<br/>
    /// reaches it through <see cref="TeventRouting{TInstance,TTevent}.Declaration.Component{TComponentTevent}"/>, or, for an entity, through the<br/>
    /// collection that <see cref="TeventRouting{TInstance,TTevent}.Declaration.Entities{TEntityTevent}"/> routes to.</summary>
    protected abstract TeventRouting TeventAppliers { get; }
 
-   ///<summary>Declares the tevent appliers of <typeparamref name="TPart"/>, for it to keep in a static field and return from its override of<br/>
+   ///<summary>Declares the tevent appliers of <typeparamref name="TPart"/>, for it to store in a static field and return from its override of<br/>
    /// <see cref="TeventAppliers"/>. Every tevent dispatched to the part must reach at least one of them.<br/>
    /// A tevent reaches every route it matches, one after another, in the order <paramref name="declare"/> declares them.<br/>
    /// A subclass of <typeparamref name="TPart"/> extends that routing with <see cref="TeventRouting{TInstance,TTevent}.Extend{TSubclass}"/>, whose routes come after these.</summary>

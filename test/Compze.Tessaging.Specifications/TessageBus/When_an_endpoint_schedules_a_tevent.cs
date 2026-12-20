@@ -58,7 +58,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
    async Task StartSubscriberAsync()
    {
       await _subscriber.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
    Task InPublishingUnitOfWork(Func<IUnitOfWorkTeventPublisher, Task> work) =>
@@ -99,7 +99,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
 
       BuildHost();
       await _host.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       //A remembered subscriber can still be reconnecting and loading its outbox backlog.
       await _remoteHandledTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
       await _host.DisposeAsync();
@@ -141,7 +141,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
 
       BuildHost();
       await _host.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       _clock.SetUtcNow(due);
       await _remoteHandledTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
       await _host.DisposeAsync();
@@ -298,7 +298,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
          .ForTevent<INumberTevent.Published>(tevent => specification._locallyObserved.Enqueue(tevent.Id));
       protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) => observe
-         .ForTevent((ITessageTryFailed _, IScopeResolver _) =>
+         .ForTevent((ITessageHandlingAttemptFailed _, IScopeResolver _) =>
          {
             specification._failedTry.TrySetResult();
             return Task.CompletedTask;

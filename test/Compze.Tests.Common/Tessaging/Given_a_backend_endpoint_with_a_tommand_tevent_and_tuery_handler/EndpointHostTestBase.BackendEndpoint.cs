@@ -23,7 +23,7 @@ public abstract partial class EndpointHostTestBase
       //Short deliberately: every send these specs expect to succeed binds instantly (a live or sole-remembered handler),
       //so the only sends that wait are the ones pinning the patience-exhausted failures - which would otherwise wait out
       //the 30s default. Specs that need a wait to SUCCEED compose their own endpoints with their own patience.
-      protected override TimeSpan? HandlerAvailabilityPatience => TimeSpan.FromMilliseconds(500);
+      protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromMilliseconds(500);
 
       //Marked failed at the first failure: the specifications that make this endpoint's exactly-once handlers throw pin how
       //a tessage marked failed surfaces through the testing host, and none of them expects a later try to succeed. The

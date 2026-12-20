@@ -69,8 +69,8 @@ Greenfield: what Compze's serializer writes changes for tevents and tessages too
 - **Public registrar:** `registrar.NewtonsoftTaggregateSnapshotSerializer()`, as `NewtonsoftTeventStoreSerializer()`
   and `NewtonsoftDocumentDbSerializer()` are. Compze.Hosting.Testing's serializer registrar adds it, so the store's
   specifications run on every pluggable serializer.
-- **The builder loses its options:** `StoredInJsonFiles(folder, files => …)`,
-  `StoredInJsonFiles<TService>(folderWith, files => …)` and `StoredInTheDomainDatabase(rows => …)`. A store composed
+- **The builder loses its options:** `StoreInJsonFiles(folder, files => …)`,
+  `StoreInJsonFiles<TService>(folderWith, files => …)` and `StoreInDomainDatabase(rows => …)`. A store composed
   without the serializer is refused when the container is built, with a message naming the registrar.
 - **What a consumer maps:** the types of polymorphic values in its snapshots, one line each, as for tevents. The snapshot
   type itself needs none: the store knows it from the class.
@@ -96,7 +96,7 @@ build is:
 - **At the first load,** the store reads every file or row with the earlier reader, writes them all anew with Compze's
   serializer as one commit, and records that it did: in a row of a class name no consumer declares, and in a file under
   `.state-store`. The public release ignores both, so it needs no schema change. A start that runs again, such as after
-  Cloyt's hand-over, finds the record and reads with Compze's serializer.
+  Cloyt's handover, finds the record and reads with Compze's serializer.
 - **What the consumer does:** makes its snapshot types readable by its earlier reader and serializable by Compze's, takes
   the migration build, starts once, then takes the public release, deletes the declaration, and deletes the record: the
   row, or the file. JAStudio commits its rewritten corpus.

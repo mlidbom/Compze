@@ -14,7 +14,7 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
       where TComponent : Component<TComponent, TComponentTevent>
    {
       ///<summary>A component of <paramref name="parent"/>, the query model or component whose routing routes this component's tevents to it.<br/>
-      /// The component keeps nothing of it: it publishes nothing, and the parent is only asserted to route to it.</summary>
+      /// The component holds nothing of it: it publishes nothing, and the parent is only asserted to route to it.</summary>
 #pragma warning disable CS0618 // This is just the type of infrastructure code the member is for
       protected Component(IParent parent) : base(parent, parent.TeventAppliersInternal) {}
 #pragma warning restore CS0618

@@ -49,7 +49,7 @@ sealed class TeventTableMigration
       var unmapped = storedTypes.Where(it => !_interner.TryGetTypeId(it.InternedId, out _)).ToList();
       if(unmapped.Count > 0)
          throw new InvalidOperationException(
-            $"The tevent store stores tevents of types that the type map doesn't map, so the migration of the domain database's serialized data rewrote nothing:{Environment.NewLine}"
+            $"The tevent store persists tevents of types that the type map doesn't map, so the migration of the domain database's serialized data rewrote nothing:{Environment.NewLine}"
           + string.Join(Environment.NewLine, unmapped.Select(it => it.LastKnownName ?? $"the type interned as {it.InternedId}"))
           + $"{Environment.NewLine}Map the types in the container that runs the migration, as the application's containers map them.");
    }

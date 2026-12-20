@@ -3,7 +3,7 @@ using Compze.Contracts;
 
 namespace Compze.Abstractions;
 
-///<summary>Base class for an <see cref="IEntity"/>: an object whose identity is its <see cref="Id"/>, which it keeps through every change, and<br/>
+///<summary>Base class for an <see cref="IEntity"/>: an object whose identity is its <see cref="Id"/>, which it retains through every change, and<br/>
 /// through any number of persist and load cycles.</summary>
 [DebuggerDisplay("{GetType().Name} Id={Id}")]
 public class Entity<TEntity> : IEntity where TEntity : Entity<TEntity>

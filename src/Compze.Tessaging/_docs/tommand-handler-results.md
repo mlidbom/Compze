@@ -1,7 +1,7 @@
 # Tommand handler results
 
 A `TommandHandlerResult` holds the tessages a successful nontransactional handler, or its terminal failure
-callback, asks the inbox to dispatch. Supply any number of bare exactly-once tevents and at-least-once
+callback, returns for the inbox to dispatch. Supply any number of bare exactly-once tevents and at-least-once
 tommands, including exactly-once tommands, in the order to issue them. An empty result completes the original
 tommand without sending anything.
 
@@ -13,4 +13,5 @@ in its bound receiver's stream. If an output fails before commit, earlier output
 
 A result exists in the worker's memory until it commits. If the worker dies in that interval, the outside step
 can run again. A committed result survives a lost acknowledgement and restarts. Records the step committed
-separately through `ITommandAttempt.RecordAtOnce` also survive. [Tommand attempts](tommand-attempts.md)
+separately through `ITommandHandlingAttempt.RecordAtOnce` also survive.
+[Tommand handling attempts](tommand-handling-attempts.md)

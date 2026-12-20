@@ -19,7 +19,7 @@ sealed class BestEffortAttachment
    readonly SubscriptionNotificationRetry _retry;
    readonly SubscriptionNotificationHandlers _handlers;
    readonly EndpointInformation _peer;
-   readonly RememberedPeer? _subscriptions;
+   readonly KnownPeer? _subscriptions;
    readonly EndpointAddress _address;
    readonly IEndpointInformationQueryTransport _transport;
    readonly CancellationToken _stopping;
@@ -40,7 +40,7 @@ sealed class BestEffortAttachment
       _stopping = stopping;
       _attachment = attachment;
       if(attachment == 0) return;
-      _subscriptions = new RememberedPeer(peer.Id, peer.HandledTessageTypes, typeMap);
+      _subscriptions = new KnownPeer(peer.Id, peer.HandledTessageTypes, typeMap);
       _notices = Channel.CreateBounded<bool>(1);
    }
 

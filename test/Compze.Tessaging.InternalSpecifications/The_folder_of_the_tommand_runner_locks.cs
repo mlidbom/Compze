@@ -23,7 +23,7 @@ using static Compze.Must.MustActions;
 namespace Compze.Tessaging.InternalSpecifications;
 
 ///<summary>An endpoint with nontransactional handlers holds an OS lock while its tommand runner runs, of the folder its<br/>
-/// <see cref="ExactlyOnceEndpointBuilder.KeepTheTommandRunnerLocksIn"/> declares. The folder is shared by every process of the account on the<br/>
+/// <see cref="ExactlyOnceEndpointBuilder.StoreTommandRunnerLocksIn"/> declares. The folder is shared by every process of the account on the<br/>
 /// machine, so it must not keep a file for every endpoint that ever ran.</summary>
 public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
 {
@@ -108,12 +108,12 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
 
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
-         registrar.ForTommand<MyAtLeastOnceTommandHandledOutsideTheDatabase, ITommandAttempt>((_, _) => Task.FromResult(new TommandHandlerResult()),
+         registrar.ForTommand<MyAtLeastOnceTommandHandledOutsideTheDatabase, ITommandHandlingAttempt>((_, _) => Task.FromResult(new TommandHandlerResult()),
                                                                                               new TommandExecutionPolicy<MyAtLeastOnceTommandHandledOutsideTheDatabase>
                                                                                               {
-                                                                                                 CancelTryAfter = TimeSpan.FromMinutes(1), MaximumConcurrentTries = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
+                                                                                                 CancelHandlingAttemptAfter = TimeSpan.FromMinutes(1), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
                                                                                               });
 
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.KeepTheTommandRunnerLocksIn(_folderOfTheTommandRunnerLocks);
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.StoreTommandRunnerLocksIn(_folderOfTheTommandRunnerLocks);
    }
 }

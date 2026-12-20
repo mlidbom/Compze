@@ -74,7 +74,7 @@ public partial class When_forced_stop_races_an_inbox_failure
       var finished = (await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(Patience)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which;
       finished.Flatten().InnerExceptions.Must().SequenceEqual([fatal, laterFailure, timeout]);
       (await InvokingAsync(() => endpoint.StopAsync()).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(finished);
-      var disposal = (await InvokingAsync(() => host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync()).Must().ThrowAsync<AggregateException>()).Which;
+      var disposal = (await InvokingAsync(() => host.DisposeWithoutAwaitingTessagesInFlightAsync()).Must().ThrowAsync<AggregateException>()).Which;
       disposal.Flatten().InnerExceptions.Contains(laterFailure).Must().BeTrue();
    }
 }

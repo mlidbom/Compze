@@ -40,7 +40,7 @@ public class Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_la
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       //Short deliberately: the specification pins what the failure says once the patience has run out, so waiting out the default would only slow the suite.
-      protected override TimeSpan? HandlerAvailabilityPatience => TimeSpan.FromMilliseconds(100);
+      protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromMilliseconds(100);
    }
 
    protected override async Task InitializeAsyncInternal()

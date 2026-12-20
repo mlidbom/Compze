@@ -23,12 +23,12 @@ public abstract class TeventApplyingRoot<TRoot, TTevent> : VersionedEntity<TRoot
    }
 
    ///<summary>The routing of this root's class to its tevent appliers: the table the class declares with <see cref="DeclareAppliers"/>, or a subclass<br/>
-   /// with <see cref="TeventRouting{TInstance,TTevent}.Extend{TSubclass}"/>, keeps in a static field, and returns from its override:<br/>
+   /// with <see cref="TeventRouting{TInstance,TTevent}.Extend{TSubclass}"/>, stores in a static field, and returns from its override:<br/>
    /// <c>protected override TeventRouting TeventAppliers => Appliers;</c><br/>
-   /// Every class overrides it with its own: one that inherits its base class's is refused when it is constructed.</summary>
+   /// Every class overrides it with its own: one that inherits its base class's is rejected when it is constructed.</summary>
    protected abstract TeventRouting TeventAppliers { get; }
 
-   ///<summary>Declares the tevent appliers of <typeparamref name="TRoot"/>, for it to keep in a static field and return from its override of<br/>
+   ///<summary>Declares the tevent appliers of <typeparamref name="TRoot"/>, for it to store in a static field and return from its override of<br/>
    /// <see cref="TeventAppliers"/>. Every tevent the root applies must reach at least one of them.<br/>
    /// A tevent reaches every route it matches, one after another, in the order <paramref name="declare"/> declares them.<br/>
    /// A subclass of <typeparamref name="TRoot"/> extends that routing with <see cref="TeventRouting{TInstance,TTevent}.Extend{TSubclass}"/>, whose routes come after these.</summary>

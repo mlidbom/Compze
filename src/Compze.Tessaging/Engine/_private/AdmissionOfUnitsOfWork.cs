@@ -61,7 +61,7 @@ sealed class AdmissionOfUnitsOfWork
    }
 
    static string RefusalBy(string whatStops, string whatItRefuses) =>
-      $"{whatStops} has stopped, or is stopping, so it refuses a unit of work {whatItRefuses}, and the unit of work rolls back. A unit of work that "
+      $"{whatStops} has stopped, or is stopping, so it rejects a unit of work {whatItRefuses}, and the unit of work rolls back. A unit of work that "
     + "publishes or sends once the stop has begun would commit after the stop has drained what observes and delivers what it commits, and, in an "
     + "exactly-once endpoint, after the endpoint has given up its database to its next process. Let the work that runs through it end before stopping it.";
 

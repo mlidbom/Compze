@@ -97,7 +97,7 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
       CreateHostWithTheSenderEndpoint();
       _host.RegisterEndpoint(handlerEndpoint);
       await _host.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
    async Task RebuildTheHostWithTheSenderEndpointAloneAsync()

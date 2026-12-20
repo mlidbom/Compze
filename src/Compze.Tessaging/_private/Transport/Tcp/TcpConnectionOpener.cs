@@ -34,7 +34,7 @@ sealed class TcpConnectionOpener : IConnectionOpener
       }
       catch(TimeoutException nothingAnswered)
       {
-         throw new NoServerAtTheAddressException($"Nothing answered at {address} within {VanishedMachineDetection.PatienceForTheConnect.TotalSeconds:0} seconds.", nothingAnswered);
+         throw new NoServerAtTheAddressException($"Nothing responded at {address} within {VanishedMachineDetection.PatienceForTheConnect.TotalSeconds:0} seconds.", nothingAnswered);
       }
    }
 }

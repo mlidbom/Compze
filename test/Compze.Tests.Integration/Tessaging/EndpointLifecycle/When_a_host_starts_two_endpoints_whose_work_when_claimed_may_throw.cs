@@ -11,7 +11,7 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
-///<summary>A host starts two exactly-once endpoints, whose work when claimed (<see cref="ExactlyOnceEndpointBuilder.WhenClaimed"/>) throws an<br/>
+///<summary>A host starts two exactly-once endpoints, whose work when claimed (<see cref="ExactlyOnceEndpointBuilder.OnClaimed"/>) throws an<br/>
 /// <see cref="IOException"/> of each endpoint's own when the specification says so. The host's start throws an <see cref="AggregateException"/><br/>
 /// of the failures, whose message names each endpoint that failed to start, with its failure's type and message.</summary>
 public abstract class When_a_host_starts_two_endpoints_whose_work_when_claimed_may_throw : UniversalTestBase
@@ -64,7 +64,7 @@ public abstract class When_a_host_starts_two_endpoints_whose_work_when_claimed_m
       public static string Name => "FirstMayThrowWhenClaimed";
       public static EndpointId Id { get; } = new(Guid.Parse("3C1E8A57-6B0D-4F92-A4E3-9D27B5F01C68"));
 
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.WhenClaimed((_, _) => _itsWorkThrows ? Task.FromException(new IOException(Failure)) : Task.CompletedTask);
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.OnClaimed((_, _) => _itsWorkThrows ? Task.FromException(new IOException(Failure)) : Task.CompletedTask);
    }
 
    sealed class TheSecond : ExactlyOnceEndpointDeclaration<TheSecond>, IEndpointIdentity
@@ -76,6 +76,6 @@ public abstract class When_a_host_starts_two_endpoints_whose_work_when_claimed_m
       public static string Name => "SecondMayThrowWhenClaimed";
       public static EndpointId Id { get; } = new(Guid.Parse("8E4B2D91-07A6-4C35-B1F8-6A3E90C2D7B4"));
 
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.WhenClaimed((_, _) => _itsWorkThrows ? Task.FromException(new IOException(Failure)) : Task.CompletedTask);
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.OnClaimed((_, _) => _itsWorkThrows ? Task.FromException(new IOException(Failure)) : Task.CompletedTask);
    }
 }

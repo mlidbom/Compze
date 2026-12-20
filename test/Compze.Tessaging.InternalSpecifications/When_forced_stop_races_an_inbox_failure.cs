@@ -188,7 +188,7 @@ public partial class When_forced_stop_races_an_inbox_failure
       rows.Select(row => row.TessageId).Must().SequenceEqual([first.Id, second.Id]);
       rows[0].FailedTries.Must().Be(stopBeforeRecording ? 0 : 1);
       (await sql.GetFailedTessagesAsync(FailedTessagesQuery.Page(FailedTessagesCursor.First, 10), CancellationToken.None)).Must().BeEmpty();
-      await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
+      await host.DisposeWithoutAwaitingTessagesInFlightAsync();
 
       await using var successor = CurrentTestsEndpointHost.Create(root);
       var next = new Receiver();
@@ -255,6 +255,6 @@ public partial class When_forced_stop_races_an_inbox_failure
             });
          });
       protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) =>
-         observe.ForTevent((ITessageTryFailed _, IScopeResolver _) => { Recorded.TrySetResult(); return Task.CompletedTask; });
+         observe.ForTevent((ITessageHandlingAttemptFailed _, IScopeResolver _) => { Recorded.TrySetResult(); return Task.CompletedTask; });
    }
 }

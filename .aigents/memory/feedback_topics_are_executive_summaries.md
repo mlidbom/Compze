@@ -26,5 +26,11 @@ On 2026-11-29 Magnus asked about two of compze-owner-rep's requests: "Theres a h
   with a table of measurements and ended on "Build it ..., once you have answered the two design questions on topics
   ...?": "There appears to be a suggestion hidden in there somewhere but no matter how many times I read the comment I
   just cannot see it". The findings go in a post or document of their own; the request says what he'd get, in words.
+- **A proposal keeps what is apart from what I want, under a label each:** what we are talking about, the current
+  behavior, what is bad about it, what I want to happen instead. 2026-12-20, topic
+  469203e6c1a64c4c96015952be256468, a proposal of "two rules" for JSON keys that mixed today's behavior into each rule:
+  "I have very little idea what here is a description of the current state and what is a description of what you want
+  to change", "one stream of consciousness with no clear distinction". My reading of why it failed: it argued two
+  general rules where the decision was one concrete property, `AttemptState.FailedTries`. Lead with the concrete case.
 
 Related: [[feedback_route_what_needs_magnus_through_compze_owner_rep]]

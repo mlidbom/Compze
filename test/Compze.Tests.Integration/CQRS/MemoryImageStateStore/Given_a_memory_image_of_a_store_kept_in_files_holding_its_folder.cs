@@ -50,7 +50,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                            .WaitingForAnotherMemoryImageToReleaseTheStorage(waitingForAnotherMemoryImageToReleaseTheStorage)
-                                                           .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab")));
+                                                           .StoreInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       return builder.Build();
    }
@@ -78,7 +78,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
       (await InvokingAsync(() => TheFirst.DisposeAsync().AsTask()).Must().ThrowAsync<Exception>()).Which.ToString().Must().Contain("was disposed before it had stopped");
    }
 
-   protected string TheHolderAsItRecordsItself => $"held for the memory image state store kept in {Folder}, by process {Environment.ProcessId} (";
+   protected string TheHolderAsItRecordsItself => $"held for the memory image state store with its storage in {Folder}, by process {Environment.ProcessId} (";
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -95,7 +95,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
          _refusal = Invoking(() => ReaderOf(TheSecond).TryGet<StoredVocab>(VocabId, out _)).Must().Throw<TimeoutException>().Which;
 
       [PCT] public void the_seconds_first_use_fails_saying_another_holds_the_folder() =>
-         _refusal.Message.Must().Contain($"The memory image state store kept in {Folder} is held by another");
+         _refusal.Message.Must().Contain($"The memory image state store with its storage in {Folder} is held by another");
 
       [PCT] public void the_refusal_names_the_process_holding_the_folder_its_machine_and_since_when() =>
          _refusal.Message.Must().Contain(TheHolderAsItRecordsItself).Contain($") on {Environment.MachineName}, since ");
@@ -139,7 +139,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
          }
 
          [PCT] public void the_first_units_of_work_rolls_back_because_its_store_is_disposed() =>
-            _theFirstsCommitFailure.Message.Must().Contain($"The memory image state store kept in {Folder} is disposed");
+            _theFirstsCommitFailure.Message.Must().Contain($"The memory image state store with its storage in {Folder} is disposed");
 
          [PCT] public void a_reload_of_the_second_finds_no_taggregate_changed() => _aReloadOfTheSecond.Changed.Must().BeEmpty();
 

@@ -69,7 +69,7 @@ public class NavigationSpecification_specification : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync().caf();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync().caf();
       _navigator = _navigatingEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
    }
 

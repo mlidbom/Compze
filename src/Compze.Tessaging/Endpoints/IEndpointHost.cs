@@ -10,7 +10,7 @@ namespace Compze.Tessaging.Endpoints;
 /// between the endpoints: whether co-hosted endpoints have discovered each other when <see cref="StartAsync"/> completes is
 /// topology convergence, exactly as it is between processes — an application awaits what it needs through readiness,
 /// waiting sends absorb the churn, and queue-while-down and <c>RequirePeers</c> hold one-way tessages for peers not yet
-/// met.
+/// discovered.
 ///
 /// Production code creates a host via <c>EndpointHost.Production.Create</c> (in Compze.Hosting); tests use
 /// the testing host in Compze.Tessaging.Hosting.Testing.

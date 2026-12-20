@@ -48,7 +48,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route :
          registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
       }
 
-      protected override TimeSpan? HandlerAvailabilityPatience => TimeSpan.FromMinutes(1);
+      protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromMinutes(1);
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -69,11 +69,11 @@ public class Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route :
 
    [PCT] public async Task readiness_uses_the_same_clock_for_its_own_patience()
    {
-      var waiting = _navigatorEndpoint.AwaitReadinessAsync(ReadinessTypes.These(typeof(TueryNothingServes)), patience: TimeSpan.FromMinutes(2));
+      var waiting = _navigatorEndpoint.AwaitReadinessAsync(ReadinessTypes.These(typeof(TueryNothingServes)), timeout: TimeSpan.FromMinutes(2));
       _clock.Advance(TimeSpan.FromMinutes(1));
       waiting.IsCompleted.Must().BeFalse();
       _clock.Advance(TimeSpan.FromMinutes(1));
-      await InvokingAsync(() => waiting.WaitAsync(TimeSpan.FromSeconds(10))).Must().ThrowAsync<EndpointNotReadyWithinPatienceException>();
+      await InvokingAsync(() => waiting.WaitAsync(TimeSpan.FromSeconds(10))).Must().ThrowAsync<EndpointNotReadyException>();
    }
 
    [PCT] public async Task navigating_a_type_nothing_it_ever_met_serves_fails_after_patience_naming_the_probable_deployment_error()
@@ -84,7 +84,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route :
       _clock.Advance(TimeSpan.FromSeconds(1));
       (await InvokingAsync(() => call.WaitAsync(TimeSpan.FromSeconds(10))).Must().ThrowAsync<NoHandlerForTypermediaTypeException>())
          .Which.Message.Must().Contain(typeof(TueryNothingServes).FullName!)
-         .Contain("patience")
-         .Contain("Nothing this endpoint has ever met serves the type");
+         .Contain("handler-availability timeout")
+         .Contain("Nothing this endpoint has ever discovered serves the type");
    }
 }

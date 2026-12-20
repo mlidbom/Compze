@@ -1,6 +1,6 @@
 # Serialized data versions
 
-Compze's stores store the values of your types as JSON, which Compze's serializer writes: a
+Compze's stores persist the values of your types as JSON, which Compze's serializer writes: a
 [taggregate](~/docs/concepts.md#taggregate)'s snapshot or its tevents, the tessages waiting in an endpoint's inbox and
 outbox, a document. That JSON is your application's *serialized data*. The serializer reads it strictly: a stored member
 that the type no longer has fails to read, with a message that names the member, so that no value is lost without a
@@ -52,17 +52,17 @@ also skips the members that its base types declare removed.
 The declarations change nothing while the application runs: it stores and reads every value as its type is now. Only a
 migration reads by them. So an application uses a domain database only once everything stored there is at its build's
 versions. [Migrating a domain database](migrating-a-domain-database.md) says how a database records its versions, and
-when a container refuses it.
+when a container rejects it.
 
 ## Types stored in JSON files
 
 The declarations are for what a domain database stores: only a migration of a domain database reads them. A memory image
-state store that stores its taggregates in JSON files has nothing in a domain database, and no migration rewrites its
-files. So the types of the snapshots it stores keep a renamed member's stored name with System.Text.Json's
+state store with its storage in JSON files has nothing in a domain database, and no migration rewrites its
+files. So the types of the snapshots it persists retain a renamed member's stored name with System.Text.Json's
 `[JsonPropertyName("WhyRefused")]` on its property, and name a member removed on purpose on its type with Compze's
 `[RemovedMembers("Discount")]`. Both hold at every version.
 
-A `[RenamedFrom]` or a `[RemovedMember]` on such a type loses nothing without a word: the store's strict read refuses the
+A `[RenamedFrom]` or a `[RemovedMember]` on such a type loses nothing without a word: the store's strict read rejects the
 first file that holds the member as it was stored, saying which member the type doesn't have.
 
 ## Deleting the declarations
@@ -75,13 +75,13 @@ declarations of the changes made up to that version are no longer needed. Raise 
 [assembly: SerializedDataVersion(2, MinimumSupportedVersion = 2)]
 ```
 
-With every database at version 2, the assembly on this page deletes all of its declarations. A migration refuses a
+With every database at version 2, the assembly on this page deletes all of its declarations. A migration rejects a
 database at an earlier version than the `MinimumSupportedVersion`, saying which version the database is at: an earlier
 build, which still has the declarations, migrates it first.
 
 ## A declaration that is wrong
 
-A container refuses an invalid declaration as it first serializes the type, with a message that says what to correct, so
+A container rejects an invalid declaration as it first serializes the type, with a message that says what to correct, so
 that the mistake fails your application's tests and not a migration:
 
 - **A declaration whose version is below 1,** or above the version its assembly declares.

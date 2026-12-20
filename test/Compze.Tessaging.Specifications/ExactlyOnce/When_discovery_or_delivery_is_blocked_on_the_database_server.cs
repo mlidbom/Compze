@@ -30,14 +30,14 @@ public class When_discovery_or_delivery_is_blocked_on_the_database_server() : Ex
          await Receiver.StartAsync();
          await blocked.AwaitBlockedAsync(Patience);
          await Sender.StopAsync().WaitAsync(Patience);
-         Sender.ServiceLocator.Resolve<IPeerMemory>().Peers.Must().BeEmpty();
+         Sender.ServiceLocator.Resolve<IKnownPeers>().Peers.Must().BeEmpty();
       }
       (await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync()).Must().BeNull();
       var restarted = BuildHost();
       await Sender.StartAsync();
-      Sender.ServiceLocator.Resolve<IPeerMemory>().Peers.Must().BeEmpty();
+      Sender.ServiceLocator.Resolve<IKnownPeers>().Peers.Must().BeEmpty();
       await Receiver.StartAsync();
-      await restarted.AwaitEndpointsHaveMetEachOtherAsync();
+      await restarted.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       await SendAsync(1);
       await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
@@ -93,7 +93,7 @@ public class When_discovery_or_delivery_is_blocked_on_the_database_server() : Ex
                  sql.ContainsOrdinal("ORDER BY d.DeliveryStreamSequenceNumber") && Interlocked.Increment(ref backlogReads) == 2))
       {
          await restarted.StartAsync();
-         await restarted.AwaitEndpointsHaveMetEachOtherAsync();
+         await restarted.AwaitEndpointsHaveDiscoveredEachOtherAsync();
          await blocked.AwaitBlockedAsync(Patience);
          disposal = DisposeHostAsync();
          await InvokingAsync(() => disposal.WaitAsync(TimeSpan.FromMilliseconds(250))).Must().ThrowAsync<TimeoutException>();

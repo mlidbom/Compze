@@ -2,7 +2,7 @@ using Compze.Contracts;
 
 namespace Compze.Tessaging.TessageBus.AtLeastOnce;
 
-///<summary>Either another try after a delay measured from the recorded failure, or a terminal failure.</summary>
+///<summary>Either another attempt after a delay measured from the recorded failure, or a terminal failure.</summary>
 public interface ITommandRetryDecision
 {
    internal TimeSpan? Delay { get; }

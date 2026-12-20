@@ -16,12 +16,12 @@ using Compze.Threading.ResourceAccess;
 namespace Compze.Tessaging.Hosting.Testing;
 
 ///<summary>
-/// The endpoint host tests use: an <see cref="EndpointHost"/> plus the per-tier test wiring that hands each registered
+/// The endpoint host tests use: an <see cref="EndpointHost"/> plus the per-tier test wiring that gives each registered
 /// endpoint its test concerns at construction — the host's one tessages-in-flight tracker, the transport and serializers the test selected,
 /// the declared domain database (exactly-once tier), the folder of the tommand runner locks of tests, and participation in the host's endpoint
 /// registry: a real interprocess registry, the same announce/discover pipeline a production same-machine suite runs, private
 /// to this host and deleted with it. An endpoint that should discover as its production composition has it discover runs in
-/// <see cref="EnvironmentWithoutItsEndpointRegistry"/>, decorated with that discovery, instead.
+/// <see cref="EnvironmentWithoutEndpointRegistry"/>, decorated with that discovery, instead.
 ///
 /// All endpoints are built from clones of one root container, so they share the root's pooled database reservations and serializer registrations. On
 /// dispose the host waits until no tessages are in flight and rethrows any background exceptions no assertion observed, so
@@ -30,13 +30,13 @@ namespace Compze.Tessaging.Hosting.Testing;
 /// endpoint that stops on a fatal failure of its own: the host throws that failure as it is disposed, unless the test awaited the
 /// stop with <see cref="AwaitFatalStopOfAsync"/>.
 ///</summary>
-///<remarks>When disposal reports a stop timeout, the host keeps its endpoint registry and any root container it owns<br/>
+///<remarks>When disposal reports a stop timeout, the host retains its endpoint registry and any root container it owns<br/>
 /// until every endpoint finishes disposal. It then releases both automatically. If you supplied a root container,<br/>
 /// await a second <see cref="EndpointHost.DisposeAsync()"/> before disposing that root yourself.</remarks>
 public class TestingEndpointHost : EndpointHost
 {
-   static readonly WaitTimeout EndpointsAtRestTimeout = WaitTimeout.Seconds(10);
-   static readonly TimeSpan EndpointsMeetingTimeout = TimeSpan.FromSeconds(30);
+   static readonly WaitTimeout NoTessagesInFlightTimeout = WaitTimeout.Seconds(10);
+   static readonly TimeSpan EndpointsDiscoveryTimeout = TimeSpan.FromSeconds(30);
    static readonly TimeSpan HandlingFailureTimeout = TimeSpan.FromSeconds(30);
    static readonly TimeSpan FatalStopTimeout = TimeSpan.FromSeconds(30);
 
@@ -75,16 +75,9 @@ public class TestingEndpointHost : EndpointHost
    /// the endpoint in the decorator through <see cref="EndpointHost.RegisterEndpoint(IExactlyOnceEndpointDeclaration, IEndpointEnvironment)"/>.<br/>
    /// <see cref="EndpointHost.Environment"/> can't be decorated so: an endpoint discovers through exactly one registry, and<br/>
    /// that one already declares the host's.</remarks>
-   public IEndpointEnvironment EnvironmentWithoutItsEndpointRegistry
-   {
-      get
-      {
-         //review-naming: EnvironmentWithoutItsEndpointRegistry, for the host's environment less its private endpoint registry.
-         return _environmentWithoutItsEndpointRegistry;
-      }
-   }
+   public IEndpointEnvironment EnvironmentWithoutEndpointRegistry => _environmentWithoutItsEndpointRegistry;
 
-   ///<summary>Keeps the tommand runner locks of every endpoint this host builds in the folder of the tommand runner locks of tests,<br/>
+   ///<summary>Stores the tommand runner locks of every endpoint this host builds in the folder of the tommand runner locks of tests,<br/>
    /// whatever environment the endpoint is registered in, and however its domain database is bound: never in the folder of the<br/>
    /// account running the tests, which the account's production endpoints use.</summary>
    internal override IEndpointEnvironment EnvironmentToBuildIn(IEndpointEnvironment environmentItIsRegisteredIn) =>
@@ -94,7 +87,7 @@ public class TestingEndpointHost : EndpointHost
    /// <paramref name="rootBuilder"/>. Supply the transport registration for each endpoint and, when hosting an
    /// exactly-once endpoint, declare its database through <paramref name="configureDomainDatabase"/>, unless the environment the
    /// endpoint is registered in binds it.</summary>
-   ///<remarks>Use <see cref="DatabaseByEndpointId"/> to reserve by endpoint id. Each id then keeps its own data across
+   ///<remarks>Use <see cref="DatabaseByEndpointId"/> to reserve by endpoint id. Each id then retains its own data across
    /// host restarts on the same live root. Disposing an owning host also releases the root's reservations.</remarks>
    public static TestingEndpointHost Create(IContainerBuilder rootBuilder, Action<IComponentRegistrar> registerTransport,
                                             Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase = null)
@@ -123,24 +116,24 @@ public class TestingEndpointHost : EndpointHost
          registerSqlLayers(declareDomainDatabase(registrar, endpoint.Configuration.Id.ToString())));
    }
 
-   ///<summary>Awaits every endpoint in this host's endpoint registry remembering every other one there as a peer — mutual first<br/>
+   ///<summary>Awaits every endpoint in this host's endpoint registry knowing every other one there as a peer — mutual first<br/>
    /// contact. <see cref="EndpointHost.StartAsync"/> completes when every endpoint has started; whether the endpoints have<br/>
    /// *discovered each other* is topology convergence, completing at signal latency after the start. A specification whose<br/>
-   /// very next act rides that discovery — an exactly-once tevent whose fan-out membership is the remembered subscribers<br/>
-   /// (first contact is the boundary: a tevent published before a subscriber was ever met is not owed to it), an assertion<br/>
-   /// over peer memory, an ambiguity pin needing every advertising handler visible — awaits this after starting, instead of<br/>
+   /// very next act rides that discovery — an exactly-once tevent whose fan-out membership is the known subscribers<br/>
+   /// (first contact is the boundary: a tevent published before a subscriber was ever discovered is not owed to it), an assertion<br/>
+   /// over the known peers, an ambiguity pin needing every advertising handler visible — awaits this after starting, instead of<br/>
    /// racing the reconciliation. A production composition awaits what it needs through the production surfaces instead:<br/>
    /// readiness for the types it will send to, <c>RequirePeers</c> for best-effort tevents, waiting sends for the rest.</summary>
    ///<remarks>It awaits only the endpoints that take part in the host's private endpoint registry: those built in<br/>
    /// <see cref="EndpointHost.Environment"/>, or in a decorator of it. An endpoint built in<br/>
-   /// <see cref="EnvironmentWithoutItsEndpointRegistry"/> is left out, neither awaited nor waited for: it doesn't meet them<br/>
-   /// through the host's registry, and whom it meets through the discovery its decorator declares, the host can't know. That<br/>
+   /// <see cref="EnvironmentWithoutEndpointRegistry"/> is left out, neither awaited nor waited for: it doesn't discover them<br/>
+   /// through the host's registry, and whom it discovers through the discovery its decorator declares, the host can't know. That<br/>
    /// is the specification's to await.</remarks>
-   public async Task AwaitEndpointsHaveMetEachOtherAsync(CancellationToken cancellationToken = default)
+   public async Task AwaitEndpointsHaveDiscoveredEachOtherAsync(CancellationToken cancellationToken = default)
    {
       cancellationToken.ThrowIfCancellationRequested();
       var endpoints = Endpoints.OfType<Endpoint>().Where(_environmentInItsEndpointRegistry.TakesPartInTheHostsEndpointRegistry).ToList();
-      var deadline = DateTime.UtcNow + EndpointsMeetingTimeout;
+      var deadline = DateTime.UtcNow + EndpointsDiscoveryTimeout;
       foreach(var endpoint in endpoints)
       {
          var peerRegistry = endpoint.ServiceLocator.Resolve<IPeerRegistry>();
@@ -148,7 +141,7 @@ public class TestingEndpointHost : EndpointHost
          {
             while(!peerRegistry.Peers.Any(peer => peer.Id.Equals(other.Id)))
             {
-               if(DateTime.UtcNow > deadline) throw new TimeoutException($"Endpoint '{endpoint.Id}' has not met endpoint '{other.Id}' within {EndpointsMeetingTimeout}.");
+               if(DateTime.UtcNow > deadline) throw new TimeoutException($"Endpoint '{endpoint.Id}' has not discovered endpoint '{other.Id}' within {EndpointsDiscoveryTimeout}.");
                await Task.Delay(TimeSpan.FromMilliseconds(10), cancellationToken).caf();
             }
          }
@@ -159,29 +152,28 @@ public class TestingEndpointHost : EndpointHost
    /// Use it to check that something did not happen, when there is no outcome to await. Where there is one, awaiting<br/>
    /// that specific outcome is the stronger test.</summary>
    ///<remarks>The wait includes delivery, handling and queued tevent observations in this host, and each connection an endpoint is<br/>
-   /// making to a peer it has met: what the endpoint publishes to the peer meanwhile is delivered through that connection.<br/>
+   /// making to a peer it has discovered: what the endpoint publishes to the peer meanwhile is delivered through that connection.<br/>
    /// A best-effort sender waits for the transport acknowledgement or drops the tevent. The subscriber's host counts<br/>
    /// the tevent from arrival until it is handled or dropped, even if the connection ends meanwhile.<br/>
-   /// An inbox stops counting a tessage it keeps while its ordering partition is offline, and counts it again when<br/>
+   /// An inbox stops counting a tessage it holds while its ordering partition is offline, and counts it again when<br/>
    /// the partition comes back online.<br/>
-   /// A tessage waiting to be tried again stays in flight if it keeps its place in the handling order. One set aside<br/>
-   /// until its next try is due counts again only when it rejoins the line.<br/>
-   /// The endpoints stay at rest only while nothing else publishes or brings work back into flight.</remarks>
+   /// A tessage waiting to be retried stays in flight if it keeps its place in the handling order. One set aside<br/>
+   /// until its next attempt is due counts again only when it rejoins the queue.<br/>
+   /// That holds only while nothing else publishes or brings work back into flight.</remarks>
    ///<param name="timeout">How long to wait before throwing an exception describing the work still in flight.<br/>
    /// Defaults to the same 10 seconds as the wait when disposing the host.</param>
-   public Task AwaitEndpointsAtRestAsync(TimeSpan? timeout = null)
+   public Task AwaitNoTessagesInFlightAsync(TimeSpan? timeout = null)
    {
-      //review-naming: TestingEndpointHost.AwaitEndpointsAtRestAsync matches TestingEndpointHost.DisposeWithoutWaitingForEndpointsToBeAtRestAsync.
-      return _tessagesInFlightTracker.AwaitNoTessagesInFlightAsync(timeout is {} duration ? new WaitTimeout(duration) : EndpointsAtRestTimeout);
+      return _tessagesInFlightTracker.AwaitNoTessagesInFlightAsync(timeout is {} duration ? new WaitTimeout(duration) : NoTessagesInFlightTimeout);
    }
 
    ///<summary>Awaits an endpoint of this host marking failed a tessage of type <typeparamref name="TTessage"/>, or of a type<br/>
    /// assignable to it, and returns that failure: the endpoint that marked it, and what its handling failed with. Disposing the<br/>
    /// host then doesn't rethrow it. For a test that means a tessage's handling to fail: awaiting its failure both specifies<br/>
-   /// that it fails, and tells the host that the failure was expected. Throws a <see cref="TimeoutException"/> when no such<br/>
+   /// that it fails, and declares to the host that the failure was expected. Throws a <see cref="TimeoutException"/> when no such<br/>
    /// failure comes within <paramref name="timeout"/>, 30 seconds unless given.</summary>
-   ///<remarks>An endpoint marks a tessage failed once its retry policy gives up on it, so the wait includes the tries the policy<br/>
-   /// makes: give the endpoint a policy that gives up soon, such as <see cref="RetryPolicy.GiveUpAfter"/><br/>
+   ///<remarks>An endpoint marks a tessage failed once its retry policy gives up on it, so the wait includes the handling attempts the policy<br/>
+   /// allows: give the endpoint a policy that gives up soon, such as <see cref="RetryPolicy.GiveUpAfter"/><br/>
    /// <see cref="TimeSpan.Zero"/>. A failure that came before the call is returned at once; each failure is returned once, the<br/>
    /// earliest first, so a test awaits as many as it expects. A failure no test awaited is rethrown as the host is disposed,<br/>
    /// with its other background failures.</remarks>
@@ -196,7 +188,7 @@ public class TestingEndpointHost : EndpointHost
 
    ///<summary>Awaits <paramref name="endpoint"/>, an endpoint of this host, stopping on a fatal failure of its own machinery, and<br/>
    /// returns what its <see cref="IEndpoint.Stopped"/> task faulted with. Disposing the host then doesn't throw it. For a test that<br/>
-   /// means an endpoint to stop on a fatal failure: awaiting the stop both specifies that the endpoint stops, and tells the host<br/>
+   /// means an endpoint to stop on a fatal failure: awaiting the stop both specifies that the endpoint stops, and declares to the host<br/>
    /// that the stop was expected. Throws a <see cref="TimeoutException"/> when the endpoint hasn't stopped within<br/>
    /// <paramref name="timeout"/>, 30 seconds unless given.</summary>
    ///<remarks>A fatal stop no test awaited is thrown as the host is disposed, with its other background failures: an endpoint that<br/>
@@ -229,12 +221,12 @@ public class TestingEndpointHost : EndpointHost
    protected override ValueTask DisposeAsync(bool disposing) => new(DisposeEndpointsAndHostAsync(WaitForEndpointsUnlessAStopTimedOutAsync));
 
    Task WaitForEndpointsUnlessAStopTimedOutAsync() =>
-      Endpoints.OfType<Endpoint>().Any(it => it.WaitingAfterStopTimeout) ? Task.CompletedTask : AwaitEndpointsAtRestAsync();
+      Endpoints.OfType<Endpoint>().Any(it => it.WaitingAfterStopTimeout) ? Task.CompletedTask : AwaitNoTessagesInFlightAsync();
 
 #pragma warning disable CA1031 // We want to catch all exceptions and throw an aggregate if there are multiple
    internal override async Task ReleaseHostResourcesAsync()
    {
-      //After the endpoints have stopped: a stopping endpoint's inbox drains, and a try still running then may mark its tessage failed.
+      //After the endpoints have stopped: a stopping endpoint's inbox drains, and a handling attempt still running then may mark its tessage failed.
       List<Exception> unobservedExceptions = [.._tessagesInFlightTracker.ExceptionsOfTheHandlingFailuresNotAwaited(), ..FailuresOfTheFatalStopsNoTestAwaited()];
 
       if(_ownsRootContainer)
@@ -256,7 +248,7 @@ public class TestingEndpointHost : EndpointHost
          //bug: this delete failed once, in a full local run on Windows (2026-11-26, AccountManagement's
          //   Login_with_the_correct_email_and_password_succeeds): "The process cannot access the file 'EndpointRegistry.mmf' because it is being
          //   used by another process", just after the registry was disposed. Who held it is unknown: perhaps a virus scanner opening a file just
-         //   written, which Retried.WhileAnotherProgramHoldsTheFile tries again for. Try again the same way, and name who uses the
+         //   written, which Retried.WhileAnotherProgramHoldsTheFile retries for. Retry the same way, and name who uses the
          //   file when giving up, as Windows tells it through NtQueryInformationFile's FileProcessIdsUsingFileInformation, so the next failure
          //   says who.
          _endpointRegistryDirectory.Delete(recursive: true);
@@ -273,6 +265,7 @@ public class TestingEndpointHost : EndpointHost
    }
 #pragma warning restore CA1031
 
-   ///<summary>Disposes without first waiting for the endpoints to come to rest — for tests that deliberately leave work in flight, such as queued tessages that must never be delivered.</summary>
-   public Task DisposeWithoutWaitingForEndpointsToBeAtRestAsync() => DisposeEndpointsAndHostAsync();
+   ///<summary>Disposes without first waiting until no tessage is in flight — for tests that deliberately leave work in flight,<br/>
+   /// such as queued tessages that must never be delivered.</summary>
+   public Task DisposeWithoutAwaitingTessagesInFlightAsync() => DisposeEndpointsAndHostAsync();
 }

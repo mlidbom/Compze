@@ -1,6 +1,6 @@
 # Compze.Teventive.MemoryImageStateStore.MySql
 
-The MySQL tables of [Compze](https://github.com/mlidbom/Compze)'s memory image state store: for a store kept in a MySQL domain database's tables, which one memory image at a time uses, holding a process lock of the database while it does.
+The MySQL tables of [Compze](https://github.com/mlidbom/Compze)'s memory image state store: for a store with its storage in a MySQL domain database's tables, which one memory image at a time uses, holding a process lock of the database while it does.
 
 ## What is Compze?
 
@@ -14,7 +14,7 @@ dotnet add package Compze.Teventive.MemoryImageStateStore.MySql
 
 ## What's in this package?
 
-- **`MySqlMemoryImageStateStoreSqlLayer()`** — declared beside the domain database, `registrar.MySqlDomainDatabase(connectionStringName).MySqlMemoryImageStateStoreSqlLayer()`, it contributes the store's tables to the database's schema and registers their SQL, for a store composed with `StoredInTheDomainDatabase(...)`.
+- **`MySqlMemoryImageStateStoreSqlLayer()`** — declared beside the domain database, `registrar.MySqlDomainDatabase(connectionStringName).MySqlMemoryImageStateStoreSqlLayer()`, it contributes the store's tables to the database's schema and registers their SQL, for a store composed with `StoreInDomainDatabase(...)`.
 - **Each row holds the hash of its snapshot,** a column the database computes as it writes the row. A store's start reads only each row's id and hash, and the snapshots of the rows its cache doesn't hold with that hash, when it starts from a cache such as Compze.Teventive.MemoryImageStateStore.MemoryPack's.
 
 ## Related packages

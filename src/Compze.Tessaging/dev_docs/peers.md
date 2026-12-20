@@ -13,7 +13,7 @@ feeds.
 - **A peer** is another endpoint, as seen from this one: the unit of identity (`EndpointId`), lifecycle
   (first contact → advertisement updates), and expectation (`RequirePeers`). An endpoint
   is never its own peer — its own roster serves its tessages in-boundary.
-- **A `RememberedPeer`** is what the memory holds per peer: its identity and its last-known
+- **A `KnownPeer`** is what the memory holds per peer: its identity and its last-known
   **advertisement** — which remotable tessage types it handles and subscribes to, one advertisement
   covering every tessage kind, typermedia types beside TessageBus ones.
 - **`IPeerRegistry`** is the memory itself. Sharply distinct from `IEndpointRegistry`, which is pure live
@@ -154,7 +154,7 @@ This is what absorbs steady-state churn: a handler endpoint restarting mid-day c
 window with no route, and calls in that window wait it out.
 
 - **The patience is the endpoint's handler-availability patience**: a flat 30 seconds unless the
-  composition declares otherwise (`EndpointBuilder.HandlerAvailabilityPatience`).
+  composition declares otherwise (`EndpointBuilder.HandlerAvailabilityTimeout`).
 - **The no-handler exception family is exclusively the patience-exhausted failure**
   (`NoHandlerForTessageTypeException` / `NoHandlerForTypermediaTypeException` /
   `MultipleHandlersForTessageTypeException`, the last internal on purpose) — never thrown immediately — and the failure is classified
@@ -185,7 +185,7 @@ availability a send would not have to wait for, so the two mechanisms compose in
 - **What readiness buys that waiting sends cannot**: who pays the wait (front-loaded to startup instead of
   the first unlucky caller), operations integration (an orchestrator's readiness probe wires to it), and
   fail-fast policy (a misdeployment surfaces once, at boot, instead of as every call timing out forever).
-- Exhausted patience throws `EndpointNotReadyWithinPatienceException`, naming every type still unavailable
+- Exhausted patience throws `EndpointNotReadyException`, naming every type still unavailable
   with the known-but-down vs never-seen wording per type.
 
 ### Structurally excluded, by construction

@@ -32,9 +32,9 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       var lifetime = new TommandTryLifetime(_runner.Clock, _registration.CancelTryAfter, stopping);
       try
       {
-         var id = new TommandAttemptId(tommand.Id, claim.State.Number);
-         var previous = claim.PreviousWithoutOutcome is {} number ? new TommandAttemptId(tommand.Id, number) : null;
-         scope.Resolver.Resolve<TommandAttemptScope>().Begin(new TommandAttempt(id, previous,
+         var id = new TommandHandlingAttemptId(tommand.Id, claim.State.Number);
+         var previous = claim.PreviousWithoutOutcome is {} number ? new TommandHandlingAttemptId(tommand.Id, number) : null;
+         scope.Resolver.Resolve<TommandAttemptScope>().Begin(new TommandHandlingAttempt(id, previous,
             scope.Resolver.Resolve<TommandAttemptRecorder>(), lifetime.Token));
          var invocation = _registration.InvokeAsync(tommand, scope.Resolver, lifetime);
          var end = await lifetime.Ended.caf();
@@ -60,7 +60,7 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
 
    async Task<Outcome> SettleTimeoutAsync(AttemptState begun, Task invocation, TommandTryLifetime lifetime, CancellationToken stopping)
    {
-      var timeout = new TimeoutException($"Try {begun.Number} of tommand {_input.TessageId} exceeded {_registration.CancelTryAfter}. The endpoint is joining the cancelled handler before any new try.");
+      var timeout = new TimeoutException($"Attempt {begun.Number} of tommand {_input.TessageId} exceeded {_registration.CancelTryAfter}. The endpoint is joining the cancelled handler before any new attempt.");
       this.Log().Warning(timeout, timeout.Message);
       AttemptState failure;
       try { failure = await RecordFailureAsync(begun, timeout, lifetime, timedOut: true).caf(); }

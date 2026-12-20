@@ -20,8 +20,8 @@ sealed class TaggregateStoreReader : ITaggregateStoreBulkReader
    public ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
       _routing.StoreKeeping(typeof(TTaggregate)).Reference<TTaggregate>(id);
 
-   public IReadOnlyCollection<ITaggregateReference<TTaggregate>> ReferencesToAll<TTaggregate>() where TTaggregate : class, ITaggregate =>
-      _routing.StoreKeeping(typeof(TTaggregate)).ReferencesToAll<TTaggregate>();
+   public IReadOnlyCollection<ITaggregateReference<TTaggregate>> GetAllReferences<TTaggregate>() where TTaggregate : class, ITaggregate =>
+      _routing.StoreKeeping(typeof(TTaggregate)).GetAllReferences<TTaggregate>();
 
    TaggregateLookup<TTaggregate> Lookup<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
       _routing.StoreKeeping(typeof(TTaggregate)).Lookup<TTaggregate>(id);

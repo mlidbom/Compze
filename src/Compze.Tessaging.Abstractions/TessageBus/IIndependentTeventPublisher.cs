@@ -20,7 +20,7 @@ public interface IIndependentTeventPublisher
 {
    ///<summary>Publishes <paramref name="tevent"/> as its own unit of work, routed per the delivery contract its type declares, on the<br/>
    /// calling thread, as <see cref="IUnitOfWorkTeventPublisher.Publish"/> does within the caller's. The unit of work commits when the<br/>
-   /// call returns: this process's subscribed handlers have run, a best-effort remotable tevent has been handed to the wire, and an<br/>
+   /// call returns: this process's subscribed handlers have run, a best-effort remotable tevent has been passed to the wire, and an<br/>
    /// exactly-once tevent is durably on its way.</summary>
    ///<remarks>It runs only participation handlers registered in their synchronous form, as<br/>
    /// <see cref="IUnitOfWorkTeventPublisher.Publish"/> does.</remarks>

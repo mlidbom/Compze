@@ -31,7 +31,7 @@ public interface ITypermediaTommandHandlerRegistrar
    /// handler registered in a synchronous form.</summary>
    ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler) where TTommand : ITommand;
 
-   ///<summary>Registers the handler for <typeparamref name="TTommand"/>, whose result answers the caller. The handler receives<br/>
+   ///<summary>Registers the handler for <typeparamref name="TTommand"/>, whose result is returned to the caller. The handler receives<br/>
    /// the tommand's unit of work and the token of the call it serves.</summary>
    ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class;
 

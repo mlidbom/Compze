@@ -40,8 +40,8 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_holdin
       builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
       builder.Registrar.Register(Singleton.For<RecordedThreads>().CreatedBy(() => new RecordedThreads()));
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(TrackedTransient.For<ThreadRecordingVocab>().CreatedBy((TaggregateDependencies dependencies, RecordedThreads threads) => new ThreadRecordingVocab(dependencies, threads)))
-                                                                                                   .LoadingOnThreads(4)
-                                                                                                   .StoredInTheDomainDatabase());
+                                                                                                   .LoadOnThreads(4)
+                                                                                                   .StoreInDomainDatabase());
       builder.Registrar.LocalTessagingEngine(_ => {});
       _composition = builder.Build();
       _theMemoryImage = _composition.CloneAndBuild();
@@ -56,7 +56,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_holdin
 
    ///<summary>Each vocab's id with its meaning, as the memory image started last holds them, in the order of the ids.</summary>
    IReadOnlyList<string> MeaningsOfTheVocabs =>
-      [.._theMemoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().ReferencesToAll<ThreadRecordingVocab>().Select(it => $"{it.Id.Value}: {it.Current.Meaning}").Order(StringComparer.Ordinal)];
+      [.._theMemoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().GetAllReferences<ThreadRecordingVocab>().Select(it => $"{it.Id.Value}: {it.Current.Meaning}").Order(StringComparer.Ordinal)];
 
    ///<summary>Each vocab's id with the meaning the unit of work gave it, in the order of the ids.</summary>
    IReadOnlyList<string> MeaningsGiven => [.._vocabIds.Select((id, index) => $"{id.Value}: meaning {index}").Order(StringComparer.Ordinal)];

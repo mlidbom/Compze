@@ -26,7 +26,7 @@ public class Tommand_receiver_binding_tests : EndpointHostTestBase
       //The send succeeds inside the caller's unit of work, bound to the remembered Remote endpoint.
       await BackendEndPoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommandHandledByTheRemoteEndpoint());
 
-      await Host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync(); //The tommand is undelivered: awaiting rest would wait for the handler's return.
+      await Host.DisposeWithoutAwaitingTessagesInFlightAsync(); //The tommand is undelivered: awaiting rest would wait for the handler's return.
       await StartHostAsync();
 
       await MyExactlyOnceTommandHandledByTheRemoteEndpointHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
@@ -41,7 +41,7 @@ public class Tommand_receiver_binding_tests : EndpointHostTestBase
       await BackendEndPoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommandHandledByTheRemoteEndpoint());
 
       //A successor - a NEW endpoint identity advertising the same tommand type - arrives while the Remote endpoint is still down.
-      await Host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
+      await Host.DisposeWithoutAwaitingTessagesInFlightAsync();
       await StartHostWithTheBackendEndpointAndASuccessorToTheRemoteEndpointAsync();
 
       //The bound tommand must not enter another endpoint's stream: the successor never receives it...
@@ -52,7 +52,7 @@ public class Tommand_receiver_binding_tests : EndpointHostTestBase
       await RemoteSuccessorTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
 
       //...and the waiting tommand still reaches its own endpoint when it returns.
-      await Host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
+      await Host.DisposeWithoutAwaitingTessagesInFlightAsync();
       await StartHostAsync();
       await MyExactlyOnceTommandHandledByTheRemoteEndpointHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
@@ -72,8 +72,8 @@ public class Tommand_receiver_binding_tests : EndpointHostTestBase
                    .Must().ThrowAsync<Exception>()).Which.Message;
 
       message.Must().Contain(nameof(MyExactlyOnceTommandHandledByTheRemoteEndpoint));
-      message.Must().Contain("More than one remembered peer");
-      message.Must().Contain("handler-availability patience");
+      message.Must().Contain("More than one known peer");
+      message.Must().Contain("handler-availability timeout");
    }
 
    [PCT] public async Task Sending_a_tommand_whose_type_neither_a_remembered_peer_nor_the_endpoint_itself_handles_fails_after_patience_naming_the_type()
@@ -83,7 +83,7 @@ public class Tommand_receiver_binding_tests : EndpointHostTestBase
                    .Must().ThrowAsync<Exception>()).Which.Message;
 
       message.Must().Contain(nameof(MyUnhandledExactlyOnceTommand));
-      message.Must().Contain("neither this endpoint's own handlers nor any remembered peer's advertisement");
-      message.Must().Contain("handler-availability patience");
+      message.Must().Contain("neither this endpoint's own handlers nor any known peer's advertisement");
+      message.Must().Contain("handler-availability timeout");
    }
 }

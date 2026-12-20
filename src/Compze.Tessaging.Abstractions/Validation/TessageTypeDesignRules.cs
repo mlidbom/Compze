@@ -8,7 +8,7 @@ using Compze.Tessaging.Validation._private;
 
 namespace Compze.Tessaging.Validation;
 
-///<summary>The design rules every tessage type must satisfy: the rules that refuse self-contradictory kind combinations — a type<br/>
+///<summary>The design rules every tessage type must satisfy: the rules that reject self-contradictory kind combinations — a type<br/>
 /// that is both an <see cref="ITommand"/> and an <see cref="ITevent"/>, both <see cref="IRemotableTessage"/> and<br/>
 /// <see cref="IStrictlyLocalTessage"/>, and their kin.</summary>
 ///<remarks>The framework asserts these rules itself, but only the first time a type is sent or subscribed to — which can be deep<br/>

@@ -58,7 +58,7 @@ public class Given_a_separate_process_hosting_an_endpoint_that_a_client_looks_up
    }
 
    ///<summary>A client's look-up of the endpoint in the shared registry, begun now.</summary>
-   private protected LookUpOfTheEndpoint AClientLooksTheEndpointUp() => new(_registry.AddressOfAsync(EndpointHostProcessEndpointIdentity.Id));
+   private protected LookUpOfTheEndpoint AClientLooksTheEndpointUp() => new(_registry.GetAddressAsync(EndpointHostProcessEndpointIdentity.Id));
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -190,7 +190,7 @@ public class Given_a_separate_process_hosting_an_endpoint_that_a_client_looks_up
       }
 
       ///<summary>The look-up begins once three seconds have passed since the process exited: since it retracted its endpoint's address,<br/>
-      /// before it exited, the hand-over has ended.</summary>
+      /// before it exited, the handover has ended.</summary>
       public class when_a_client_looks_the_endpoint_up_once_three_seconds_have_passed_since_the_process_exited : that_hands_over_to_a_successor_within_three_seconds_that_never_starts
       {
          bool _answeredAtOnce;

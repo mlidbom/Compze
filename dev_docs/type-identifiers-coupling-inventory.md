@@ -104,7 +104,7 @@ What the 14 internal members do for them:
 Compze.Sql.Common, .MicrosoftSql, .MySql and .PostgreSql, copied as `Compze.TypeIdentifiers.Sql.*`, which grant their
 internals to the backends only, so the backends' code changed little. Done, as decided above: published as packages, with
 copies of the SystemBX helpers they use and without their log lines. The code policies had the copies lose what nothing in
-them used: the database process locks, the test pool's schema hand-over, `SqlCommandBX`, `DriverFailures` and some members.
+them used: the database process locks, the test pool's schema handover, `SqlCommandBX`, `DriverFailures` and some members.
 Much of the rest is unit-of-work machinery the interner never uses, such as the transaction-specific connections and the
 asynchronous paths, carried until the cleanup in the new fproj.
 

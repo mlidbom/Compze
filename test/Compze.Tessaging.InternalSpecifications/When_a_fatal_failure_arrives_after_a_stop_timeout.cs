@@ -50,7 +50,7 @@ public class When_a_fatal_failure_arrives_after_a_stop_timeout
          await otherRunning.WaitAsync(Patience);
          await other.Stopped.WaitAsync(Patience);
          (await InvokingAsync(() => endpoint.DisposeAsync().AsTask()).Must().ThrowAsync<TimeoutException>()).Which.Must().Be(timeout);
-         var disposal = (await InvokingAsync(() => host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync()).Must().ThrowAsync<AggregateException>()).Which;
+         var disposal = (await InvokingAsync(() => host.DisposeWithoutAwaitingTessagesInFlightAsync()).Must().ThrowAsync<AggregateException>()).Which;
          disposal.Flatten().InnerExceptions.Contains(timeout).Must().BeTrue();
          await using var competingHost = CurrentTestsEndpointHost.Create(root);
          var competingEndpoint = competingHost.RegisterEndpoint(new Owner(new HeldTuery()));
@@ -66,7 +66,7 @@ public class When_a_fatal_failure_arrives_after_a_stop_timeout
       await InvokingAsync(() => running.WaitAsync(Patience)).Must().ThrowAsync<TessageOutcomeUnknownException>();
       await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(Patience)).Must().ThrowAsync<StoppedOnFatalFailureException>();
       //Join the automatic release before starting the successor. IEndpoint.StopAsync and IEndpoint.Stopped already reported the failures.
-      await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
+      await host.DisposeWithoutAwaitingTessagesInFlightAsync();
       await using var successorHost = CurrentTestsEndpointHost.Create(root);
       successorHost.RegisterEndpoint(new Owner(new HeldTuery()));
       await successorHost.StartAsync();

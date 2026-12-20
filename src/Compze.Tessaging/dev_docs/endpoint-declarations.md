@@ -104,7 +104,7 @@ only what its endpoint actually uses:
 |---|---|
 | `RequiredPeers` | peers this endpoint requires by id; everything published before a required peer's first contact is held for it |
 | `PeersNotQueuedFor` | peers this endpoint deliberately keeps nothing for — the per-peer opt-down from queue-while-down |
-| `HandlerAvailabilityPatience` | how long a send with no live route waits for one to appear before failing loud |
+| `HandlerAvailabilityTimeout` | how long a send with no live route waits for one to appear before failing loud |
 
 **Registration overrides** — one virtual method per tessage-handler kind, each receiving *the minimal
 registrar for exactly that kind*: an interface exposing only the registrations that kind allows.

@@ -25,11 +25,11 @@ public class Tevent_delivery_to_peers_that_are_down_tests : EndpointHostTestBase
       //Publishes IMyTaggregateTevent - which Remote subscribes to - exactly-once, while Remote is down.
       await Navigator.PostAsync(MyCreateTaggregateTommand.Create());
 
-      await Host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync(); //The tevent is undelivered: awaiting rest would wait for Remote's return.
+      await Host.DisposeWithoutAwaitingTessagesInFlightAsync(); //The tevent is undelivered: awaiting rest would wait for Remote's return.
       await StartHostAsync();
 
       await MyRemoteTaggregateTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 
-   IPeerMemory BackendPeerMemory => BackendEndPoint.ServiceLocator.Resolve<IPeerMemory>();
+   IKnownPeers BackendPeerMemory => BackendEndPoint.ServiceLocator.Resolve<IKnownPeers>();
 }

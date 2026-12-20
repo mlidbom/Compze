@@ -60,7 +60,7 @@ to packages; then Compze.Internals.Logging. All on branch `extracting-compze-sql
 - **Configuration,** `c9170d6f2`: the declarations by a connection string's name read .NET's `IConfiguration`;
   `IConfigurationParameterProvider` is gone.
 - **The durable-resource registry,** `47f91629f`: dropped. The memory image state store's files catch .NET's refusal and
-  name their folder and `AcceptingNonAtomicCommitsWithADatabase()` themselves.
+  name their folder and `AllowNonAtomicCommitsWithDatabase()` themselves.
 - **Warnings,** `7494debea`, then restored: Compze.Sql wrote through a static `SqlWarnings.WriteTo` seam, which each of the
   12 backends pointed at Compze's log, while Compze.Internals.Logging was to stay in Compze. Once Logging was to move with
   it, it writes through `CompzeLogger` again and the seam is gone, on Magnus's go on topic
@@ -148,7 +148,7 @@ resources in each transaction. Compze.Sql's connection pool records each connect
 records its files there, as a resource that refuses to share its transaction
 (`Compze.Teventive.MemoryImageStateStore._private.Files.FilesAsADurableParticipant`). So a unit of work that writes both is
 refused with a message that names the store's folder, the database connection, and
-`TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase`, the declaration that allows it.
+`TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase`, the declaration that allows it.
 
 A copy in Compze.Sql would split the record in two. The unit of work would still be refused, in either order: both take
 part as durable participants, and .NET refuses a second one rather than make the transaction distributed. But the refusal
@@ -218,7 +218,7 @@ at exact versions. So the ways out are:
   counts its copy of `EveryThreadPoolThreadHeld`.
 - **Much of what Compze.Sql promises is specified only through Compze's integration tests:** among others
   `WithOneConnectionPerDatabase`, `WithEveryThreadPoolThreadHeld`, `ProductionSchemaCreation` and the memory image state
-  store's and endpoint hand-over's tests in Compze.Tests.Integration. They stay in Compze. A release of Compze.Sql would be
+  store's and endpoint handover's tests in Compze.Tests.Integration. They stay in Compze. A release of Compze.Sql would be
   verified by its own suite only, so that suite needs black-box specifications of the public API above first.
 - **Code policies:** `ReadersExecuteOnlyInTheReadingOperationPolicy` and `NpgsqlCommandExecuteReaderPolicy` hold the backends
   and Compze.Sql to one place that executes readers; `TestingPackageDependenciesPolicy` names `Compze.Sql.` packages. Each
@@ -240,11 +240,11 @@ a repository with build, CI with the three database servers, publishing and the 
 - **51 changed Compze.Sql together with other library code:** 30 with Compze's frameworks, Tessaging, the tevent store, the
   memory image state store, DocumentDb or Hosting, 10 in November and 20 in December; the others with DbPool before it
   moved, the interner, or Threading. Among them: cancellation through every database wait, process locks for endpoint
-  hand-over, fencing the memory image's writes, schema lending to test pools, opening connections through a source.
+  handover, fencing the memory image's writes, schema lending to test pools, opening connections through a source.
 
 What the 30 were: 5 were SQLite's, which is gone now; 3 were one-offs, SQLite's removal and the interner's move. The other 22
 each gave Compze.Sql something a feature needed: cancellation, asynchronous calls, a database commit as the transaction's
-decision, process locks for endpoint hand-over and the memory image state store, and the test pools' schemas. In an fproj of
+decision, process locks for endpoint handover and the memory image state store, and the test pools' schemas. In an fproj of
 its own, each of the 22 would have been a release of Compze.Sql before Compze could take it, the cost DbPool's, DI's and the
 type identifiers' moves accepted.
 

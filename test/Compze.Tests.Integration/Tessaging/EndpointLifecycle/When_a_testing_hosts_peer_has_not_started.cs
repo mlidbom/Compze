@@ -17,13 +17,13 @@ public class When_a_testing_hosts_peer_has_not_started : UniversalTestBase
       var absent = host.RegisterEndpoint(new AbsentPeer());
       await listening.StartAsync();
       using var cancellation = new CancellationTokenSource();
-      var meeting = host.AwaitEndpointsHaveMetEachOtherAsync(cancellation.Token);
+      var meeting = host.AwaitEndpointsHaveDiscoveredEachOtherAsync(cancellation.Token);
       meeting.IsCompleted.Must().BeFalse();
       await cancellation.CancelAsync();
       await InvokingAsync(() => meeting.WaitAsync(TimeSpan.FromSeconds(5))).Must().ThrowAsync<OperationCanceledException>();
 
       await absent.StartAsync();
-      await host.AwaitEndpointsHaveMetEachOtherAsync();
+      await host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
    sealed class ListeningEndpoint : BestEffortEndpointDeclaration<ListeningEndpoint>, IEndpointIdentity

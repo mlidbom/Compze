@@ -44,7 +44,7 @@ sealed class ControlledEndpointDiscovery : IDisposable
       {
          patience.ThrowIfCancellationRequested();
          try { await observer.AwaitReadinessAsync(witness, patience, TimeSpan.FromMilliseconds(1)); }
-         catch(EndpointNotReadyWithinPatienceException) { return; }
+         catch(EndpointNotReadyException) { return; }
          await Task.Yield();
       }
    }

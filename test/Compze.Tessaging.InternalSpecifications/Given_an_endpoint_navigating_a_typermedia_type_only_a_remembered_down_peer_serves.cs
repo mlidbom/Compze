@@ -50,7 +50,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_only_a_remembered_do
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
 
       //Short deliberately: this specification pins what exhausted patience says, so waiting out the full default would only slow the suite.
-      protected override TimeSpan? HandlerAvailabilityPatience => TimeSpan.FromMilliseconds(100);
+      protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromMilliseconds(100);
    }
 
    protected override async Task InitializeAsyncInternal()

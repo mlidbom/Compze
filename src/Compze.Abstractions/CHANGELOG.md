@@ -4,6 +4,10 @@ All notable changes to Compze.Abstractions will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.88.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.87.1-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

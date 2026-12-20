@@ -58,7 +58,7 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
    ///<summary>Passed through by each try that fails.</summary>
    IThreadGate FailedTriesGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(FailedTriesGate));
 
-   ///<summary>Passed through as the endpoint tells of each failed try it recorded (<see cref="ITessageTryFailed"/>).</summary>
+   ///<summary>Passed through as the endpoint tells of each failed try it recorded (<see cref="ITessageHandlingAttemptFailed"/>).</summary>
    IThreadGate RecordedFailedTriesGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(RecordedFailedTriesGate));
 
    ///<summary>The numbers of the steps and tommands handled, in the order their handlers ended.</summary>
@@ -119,7 +119,7 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
       await _endpoint.StopAsync();
       var host = TakeTheHost();
       //What the endpoint left unhandled is in flight still.
-      await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
+      await host.DisposeWithoutAwaitingTessagesInFlightAsync();
    }
 
    ///<summary>Starts the stopped endpoint again in a new host, over the same databases.</summary>
@@ -170,7 +170,7 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
       };
    }
 
-   async Task<TommandHandlerResult> RunAsync(KeyedOutsideStep tommand, ITommandAttempt attempt)
+   async Task<TommandHandlerResult> RunAsync(KeyedOutsideStep tommand, ITommandHandlingAttempt attempt)
    {
       _triesOfTommands.Enqueue((tommand.Number, attempt.PreviousAttemptWithoutOutcome?.Number));
       await HandleAsync(tommand, attempt.CancellationToken);
@@ -201,7 +201,7 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
 
    sealed class TryAgainAfterAMinute : IRetryPolicy<KeyedOutsideStep>
    {
-      public ITommandRetryDecision AfterFailure(KeyedOutsideStep tommand, IFailedTommandAttempt failedTry) => ITommandRetryDecision.RetryAfter(TheWaitBeforeATommandIsTriedAgain);
+      public ITommandRetryDecision AfterFailure(KeyedOutsideStep tommand, IFailedTommandHandlingAttempt failedAttempt) => ITommandRetryDecision.RetryAfter(TheWaitBeforeATommandIsTriedAgain);
    }
 
    class TheEndpoint : ExactlyOnceEndpointDeclaration<TheEndpoint>, IEndpointIdentity
@@ -216,21 +216,21 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
          endpoint.PartitionTheHandlingOrderBy(_specification.OrderingPartitionOf)
-                 .WhenClaimed(_specification.TakeOfflineThePartitionsHeldOfflineAsync)
+                 .OnClaimed(_specification.TakeOfflineThePartitionsHeldOfflineAsync)
                  .Registrar.Register(Singleton.For<TimeProvider>().Instance(_specification._clock));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
-         registrar.ForTommand<KeyedOutsideStep, ITommandAttempt>(_specification.RunAsync, new TommandExecutionPolicy<KeyedOutsideStep>
+         registrar.ForTommand<KeyedOutsideStep, ITommandHandlingAttempt>(_specification.RunAsync, new TommandExecutionPolicy<KeyedOutsideStep>
          {
-            CancelTryAfter = TimeSpan.FromMinutes(2), MaximumConcurrentTries = 1, RetryPolicy = new TryAgainAfterAMinute()
+            CancelHandlingAttemptAfter = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = new TryAgainAfterAMinute()
          });
 
       protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle
          .ForTommand((KeyedStep step, IUnitOfWorkResolver _, CancellationToken cancellationToken) => _specification.HandleAsync(step, cancellationToken));
 
       protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar registrar) =>
-         registrar.ForTevent((ITessageTryFailed _, IScopeResolver _) => _specification.RecordedFailedTriesGate.AwaitPassThroughAsync(CancellationToken.None));
+         registrar.ForTevent((ITessageHandlingAttemptFailed _, IScopeResolver _) => _specification.RecordedFailedTriesGate.AwaitPassThroughAsync(CancellationToken.None));
    }
 }

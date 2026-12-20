@@ -18,7 +18,7 @@ static class HandlerAvailabilityRegistrar
 {
    internal static IComponentRegistrar HandlerAvailability(this IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<IHandlerAvailability>().CreatedBy(
-            (ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerRoster roster, HandlerAvailabilityPatience patience)
+            (ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerRoster roster, HandlerAvailabilityTimeout patience)
                => new HandlerAvailability(router, peerRegistry, roster, patience)));
 }
 
@@ -28,9 +28,9 @@ partial class HandlerAvailability : IHandlerAvailability
    readonly ITessagingRouter _router;
    readonly IPeerRegistry _peerRegistry;
    readonly TessageHandlerRoster _roster;
-   readonly HandlerAvailabilityPatience _patience;
+   readonly HandlerAvailabilityTimeout _patience;
 
-   internal HandlerAvailability(ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerRoster roster, HandlerAvailabilityPatience patience)
+   internal HandlerAvailability(ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerRoster roster, HandlerAvailabilityTimeout patience)
    {
       _router = router;
       _peerRegistry = peerRegistry;
@@ -112,8 +112,8 @@ partial class HandlerAvailability : IHandlerAvailability
             cancellationToken).caf())
          return;
 
-      throw new EndpointNotReadyWithinPatienceException(
-         $"The endpoint could still not reach a handler for every awaited type when its patience ran out (waited {effectivePatience.TotalSeconds:0.###}s). Still unavailable: "
+      throw new EndpointNotReadyException(
+         $"The endpoint could still not reach a handler for every awaited type when its handler-availability timeout expired (waited {effectivePatience.TotalSeconds:0.###}s). Still unavailable: "
          + string.Join("; ", stillUnavailable.Select(DescribeUnavailabilityOf)));
    }
 
@@ -135,7 +135,7 @@ partial class HandlerAvailability : IHandlerAvailability
 
       var rememberedHandlerIds = _peerRegistry.HandlerIdsFor(tessageType);
       return rememberedHandlerIds.Count == 0
-                ? $"{tessageType.GetFullNameCompilable()} (nothing this endpoint has ever met serves it)"
-                : $"{tessageType.GetFullNameCompilable()} (remembered peers whose last-known advertisement serves it: {string.Join(", ", rememberedHandlerIds)}, none live)";
+                ? $"{tessageType.GetFullNameCompilable()} (nothing this endpoint has ever discovered serves it)"
+                : $"{tessageType.GetFullNameCompilable()} (known peers whose last-known advertisement serves it: {string.Join(", ", rememberedHandlerIds)}, none live)";
    }
 }

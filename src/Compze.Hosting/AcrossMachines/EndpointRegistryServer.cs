@@ -10,8 +10,8 @@ using Compze.Threading.ResourceAccess;
 
 namespace Compze.Hosting.AcrossMachines;
 
-///<summary>A server that keeps endpoint registries for processes on any number of machines: each process opens a registry<br/>
-/// on it by name (<see cref="NetworkEndpointRegistry"/>), announces there the addresses its endpoints listen at, and is told<br/>
+///<summary>A server that hosts endpoint registries for processes on any number of machines: each process opens a registry<br/>
+/// on it by name (<see cref="NetworkEndpointRegistry"/>), announces there the addresses its endpoints listen at, and is notified of<br/>
 /// what every other process announced in the registry of that name. It is what <c>InterprocessEndpointRegistry</c> is on<br/>
 /// one machine, for endpoints that no shared file can reach.</summary>
 ///<remarks>What a process announces is in the registry for as long as the process's connection to the server lasts. When<br/>
@@ -23,7 +23,7 @@ namespace Compze.Hosting.AcrossMachines;
 /// registry it opened. The name, with the server's address, is the boundary of an application suite.</remarks>
 ///<remarks>The server's process must be up for the processes to find each other. A <see cref="NetworkEndpointRegistry"/><br/>
 /// opened while it is not keeps trying to reach it, and lists nothing until it does. The server can also stop on its own,<br/>
-/// when it fails to accept a connection: <see cref="Stopped"/> tells its owner.</remarks>
+/// when it fails to accept a connection: <see cref="Stopped"/> reports it to its owner.</remarks>
 public sealed class EndpointRegistryServer : IAsyncDisposable
 {
    readonly Socket _listeningSocket;
@@ -33,7 +33,7 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
 
    ///<summary>Starts a server that listens at <paramref name="listenAt"/>: an IP address of this machine that the other<br/>
    /// machines can connect to, and a port. Port 0 has the operating system pick a free one, which <see cref="ListensAt"/><br/>
-   /// then tells.</summary>
+   /// then returns.</summary>
    public static EndpointRegistryServer StartListeningAt(IPEndPoint listenAt) => new(listenAt);
 
    EndpointRegistryServer(IPEndPoint listenAt)

@@ -14,7 +14,7 @@ namespace Compze.Teventive.TeventStore._private;
 /// <see cref="ITeventStore"/>, and builds an instance from that history whenever one is asked for. What one unit of work changes is<br/>
 /// in its <see cref="TeventStoreSession"/>.</summary>
 ///<remarks>A deleted taggregate's history is kept, ending with its <see cref="ITaggregateDeletedTevent"/>, and is no taggregate: it is<br/>
-/// neither got nor in <see cref="ReferencesToAll{TTaggregate}"/>.</remarks>
+/// neither got nor in <see cref="GetAllReferences{TTaggregate}"/>.</remarks>
 sealed class TaggregateTeventStore : ITaggregateStore
 {
    readonly TaggregateUnitsOfWork _unitsOfWork;
@@ -52,7 +52,7 @@ sealed class TaggregateTeventStore : ITaggregateStore
    ///<summary>The histories whose creation tevent is a tevent of the class, but for the deleted ones, read through the ambient<br/>
    /// transaction. The tevent store writes a unit of work's tevents at each publish, so a unit of work sees its own additions and<br/>
    /// deletions.</summary>
-   public IReadOnlyCollection<ITaggregateReference<TTaggregate>> ReferencesToAll<TTaggregate>() where TTaggregate : class, ITaggregate
+   public IReadOnlyCollection<ITaggregateReference<TTaggregate>> GetAllReferences<TTaggregate>() where TTaggregate : class, ITaggregate
    {
       using var call = _unitsOfWork.ForReading()?.Calls.BeginSynchronous();
       var deleted = TeventStore.IdsOfDeletedTaggregates();
@@ -88,7 +88,7 @@ sealed class TaggregateTeventStore : ITaggregateStore
    internal TTaggregate NewInstance<TTaggregate>() where TTaggregate : class, ITaggregate
    {
       State.Assert(TaggregateClasses.Contains(typeof(TTaggregate)),
-                   $"The tevent store keeps no {typeof(TTaggregate).FullName}: it keeps {string.Join(", ", TaggregateClasses.Select(it => it.FullName))}. Create a taggregate as the class declared where the store is composed.");
+                   $"The tevent store persists no {typeof(TTaggregate).FullName}: it persists {string.Join(", ", TaggregateClasses.Select(it => it.FullName))}. Create a taggregate as the class declared where the store is composed.");
       return (TTaggregate)_instantiator.NewInstanceOf(typeof(TTaggregate));
    }
 
@@ -122,8 +122,8 @@ sealed class TaggregateTeventStore : ITaggregateStore
       var candidates = TaggregateClasses.Where(it => it.IsAssignableTo(requestedClass)).ToList();
       State.Assert(candidates.Count == 1,
                    () => candidates.Count == 0
-                            ? $"The tevent store keeps no {requestedClass.FullName}: it keeps {string.Join(", ", TaggregateClasses.Select(it => it.FullName))}. Declare the class where the store is composed."
-                            : $"The tevent store keeps several classes that are {requestedClass.FullName}: {string.Join(", ", candidates.Select(it => it.FullName))}. A history doesn't say which class it is the history of, so get the taggregate as its own class.");
+                            ? $"The tevent store persists no {requestedClass.FullName}: it persists {string.Join(", ", TaggregateClasses.Select(it => it.FullName))}. Declare the class where the store is composed."
+                            : $"The tevent store persists several classes that are {requestedClass.FullName}: {string.Join(", ", candidates.Select(it => it.FullName))}. A history doesn't say which class it is the history of, so get the taggregate as its own class.");
       return candidates[0];
    }
 

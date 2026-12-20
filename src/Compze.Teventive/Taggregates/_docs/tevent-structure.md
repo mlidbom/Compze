@@ -2,7 +2,7 @@
 
 A taggregate's tevents say what happened to it, and subscribers rely on that: a subscriber to a tevent type gets every tevent
 of that type, and nothing else. That holds only while each tevent of a taggregate is one the taggregate published, declared
-where the taggregate's tevents are declared. So a taggregate's tevents keep to a structure:
+where the taggregate's tevents are declared. So a taggregate's tevents follow a structure:
 
 * **Only the taggregate publishes its tevents,** with its own `Publish`.
 * **Only the taggregate, or a taggregate that inherits it, implements its tevent interfaces.**
@@ -65,7 +65,7 @@ The root of a taggregate's tevents, and it alone, directly extends `ITaggregateT
 the root of the one taggregate its taggregate inherits, so that every tevent of the taggregate is in one hierarchy, read from
 that root. `IClosed` is an `ITaggregateTevent` through `IAccountTevent` already: remove `ITaggregateTevent` from what it
 extends. `ICatOwnerTevent`'s tevents reach the subscribers of both a cat's tevents and a user's, though a taggregate inherits
-one other at most: extend the root of the taggregate it inherits, and where it has something to tell the other's subscribers,
+one other at most: extend the root of the taggregate it inherits, and where it has something to announce to the other's subscribers,
 publish a tevent of its own, which they subscribe to.
 
 <a id="CompzeTeventive0001"></a>
@@ -126,7 +126,7 @@ of each, or make it a [shared tomponent](shared-tomponents.md) of each.
 [!code-csharp[](tevent-structure.cs#CompzeTeventive0004)]
 
 A taggregate publishes only instances of its own tevent classes, which derive from the class that implements its root. An
-instance of any other class tells every subscriber of something that never happened to the taggregate.
+instance of any other class notifies every subscriber of something that never happened to the taggregate.
 
 * **If the taggregate is to publish it,** derive it from the class that implements the root, here `UserTevent`.
 * **If it stands in for the taggregate's tevent in a test,** have the taggregate publish the real one.
@@ -176,7 +176,7 @@ publish one, and a subscriber to it never gets one. The warning is at each teven
 it that no class implements; one with tevent interfaces nested in it is implemented by their classes.
 
 Apply the code fix, which adds the class. It declares the interface and derives from the class of the interface it is nested
-in, nested in that class, with a constructor parameter kept in a get-only property for each property of the interface, which
+in, nested in that class, with a constructor parameter stored in a get-only property for each property of the interface, which
 Compze's serializer reads back:
 
 [!code-csharp[](tevent-structure.cs#CompzeTeventive0015-fixed)]
@@ -195,7 +195,7 @@ folder of the project or the solution: `dotnet format analyzers --diagnostics Co
 
 In `RenamedOnce`, the constructor parameter `newName` sets the field that `Name` returns. Compze's serializer writes
 `Name`, but when it reads the tevent back from the store or at another endpoint, it has no value for `newName`.
-The original name is lost. A public get-only auto-property, `public string Name { get; } = newName;`, keeps it.
+The original name is lost. A public get-only auto-property, `public string Name { get; } = newName;`, preserves it.
 
 Compze restores public properties with a setter (including a private setter or an init accessor), get-only auto-properties,
 and properties bound by name to a parameter of the constructor it uses. A getter that reads only those properties and
@@ -217,11 +217,11 @@ The serializer restores `StoredName`, and the explicit getter returns it.
 [!code-csharp[](tevent-structure.cs#CompzeTeventive0007)]
 
 Only the taggregate publishes its tevents, with its own `Publish`: that sets the taggregate's id, its version and the time
-on the tevent, applies the tevent to the taggregate, and has the [taggregate store](taggregate-stores.md) keep it. Published
+on the tevent, applies the tevent to the taggregate, and has the [taggregate store](taggregate-stores.md) persist it. Published
 through `IUnitOfWorkTeventPublisher`, `IIndependentTeventPublisher`, or a tommand handler returning a `TommandHandlerResult`,
-it would change no taggregate, and tell every
-subscriber of something that never happened to one, so they refuse it, wrapped in its wrapper tevent or not, with an
-`ArgumentException`. The refusal also catches what this warning can't see, such as a tevent held as an `ITevent`.
+it would change no taggregate, and notify every
+subscriber of something that never happened to one, so they reject it, wrapped in its wrapper tevent or not, with an
+`ArgumentException`. The rejection also catches what this warning can't see, such as a tevent held as an `ITevent`.
 
 * **Have the taggregate publish it:** get the taggregate for update in a unit of work, and call its method that publishes
   the tevent.

@@ -101,7 +101,7 @@ static class DesktopProcessUpdatingItself
       await updateDownloaded;
       #region handing_over
       //The updated desktop process starts once this one has exited, and announces the desktop's endpoint within 30 seconds.
-      await desktop.HandOverToASuccessorAsync(TimeSpan.FromSeconds(30));
+      await desktop.HandOverToSuccessorAsync(TimeSpan.FromSeconds(30));
       #endregion
    }
 }
@@ -113,7 +113,7 @@ static class ToolThatTalksToTheDesktop
    {
       using var registry = InterprocessEndpointRegistry.OpenOrCreate("DesktopSuite.EndpointRegistry", suiteDirectory);
       //While the desktop hands over to its successor, this waits for the successor. With no desktop running, it answers null at once.
-      if(await registry.AddressOfAsync(DesktopEndpoint.Id, cancellationToken) is not {} address) return null;
+      if(await registry.GetAddressAsync(DesktopEndpoint.Id, cancellationToken) is not {} address) return null;
 
       var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), it =>
       {

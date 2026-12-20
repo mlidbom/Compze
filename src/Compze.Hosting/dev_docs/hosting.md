@@ -167,7 +167,7 @@ convergence. Two composing mechanisms make that nobody's race to lose (see
 
 - **Waiting sends** — implicit, per-call: a send whose type has no live, unambiguous route right now waits,
   bounded by the endpoint's **handler-availability patience** (a flat 30 seconds unless the declaration
-  declares otherwise — `EndpointBuilder.HandlerAvailabilityPatience`), for the world to become right — a
+  declares otherwise — `EndpointBuilder.HandlerAvailabilityTimeout`), for the world to become right — a
   first contact, a known peer's return, an ambiguity resolving — then proceeds normally. Only exhausted
   patience fails loud, and the failure tells known-but-down (naming the remembered peer) from never-seen
   (naming the probable deployment error).
@@ -282,6 +282,6 @@ addresses and discover each other with zero configuration; the whole story lives
 
 `TestingEndpointHost` in `Compze.Tessaging.Hosting.Testing` builds each production endpoint declaration on a clone of the test root. Select the DI container, serializers and transport when composing the host. Exactly-once endpoints also receive an explicit database binding. The test can supply a built root and retain its pooled databases across restarts, or give the host a builder and let it own the root.
 
-Tests host the same declaration as production and assert its observable behavior. The root's explicit pool registration redirects the declaration's named database lookup. `TestingEndpointHost.DatabaseByEndpointId` keys the reservation by endpoint id, so an endpoint restarted on the same live root opens its previous database. The host provides a private interprocess registry. A test that depends on peer discovery can await `TestingEndpointHost.AwaitEndpointsHaveMetEachOtherAsync` after starting the host.
+Tests host the same declaration as production and assert its observable behavior. The root's explicit pool registration redirects the declaration's named database lookup. `TestingEndpointHost.DatabaseByEndpointId` keys the reservation by endpoint id, so an endpoint restarted on the same live root opens its previous database. The host provides a private interprocess registry. A test that depends on peer discovery can await `TestingEndpointHost.AwaitEndpointsHaveDiscoveredEachOtherAsync` after starting the host.
 
-When there is no specific outcome to await, a test can call `TestingEndpointHost.AwaitEndpointsAtRestAsync` to wait until no tessage is in flight, check that something did not happen, and go on using the host. Disposal makes the same wait and surfaces unobserved background exceptions. A test that deliberately leaves work in flight can use `TestingEndpointHost.DisposeWithoutWaitingForEndpointsToBeAtRestAsync`. A pure client uses the production `TypermediaClient` in its own container. [Testing host examples](../../Compze.Tessaging.Hosting.Testing/README.md)
+When there is no specific outcome to await, a test can call `TestingEndpointHost.AwaitNoTessagesInFlightAsync` to wait until no tessage is in flight, check that something did not happen, and go on using the host. Disposal makes the same wait and surfaces unobserved background exceptions. A test that deliberately leaves work in flight can use `TestingEndpointHost.DisposeWithoutAwaitingTessagesInFlightAsync`. A pure client uses the production `TypermediaClient` in its own container. [Testing host examples](../../Compze.Tessaging.Hosting.Testing/README.md)

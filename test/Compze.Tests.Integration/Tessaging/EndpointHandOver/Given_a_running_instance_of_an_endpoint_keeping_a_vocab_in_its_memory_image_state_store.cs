@@ -200,7 +200,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
       }
 
       ///<summary>Another instance that hands over starts while a component of the first's container is slow to dispose, and once the first's<br/>
-      /// hand-over is held disposing that component, the first is stopped with a cancelled token, which forces its stop. Once the stop's<br/>
+      /// handover is held disposing that component, the first is stopped with a cancelled token, which forces its stop. Once the stop's<br/>
       /// 5-second final join has begun, the first's clock is advanced past it.</summary>
       public class when_the_first_is_stopped_with_a_cancelled_token_while_a_component_of_its_container_is_slow_to_dispose_as_it_hands_itself_over : that_hands_over_between_processes
       {
@@ -231,7 +231,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
             {
                TheFirst.ContainerDisposal.Open();
                await starting;
-               //Once the hand-over has ended: a disposal before then throws what the stop's attempt failed on.
+               //Once the handover has ended: a disposal before then throws what the stop's attempt failed on.
                await TheFirst.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
             }
          }
@@ -248,7 +248,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
       }
 
       ///<summary>Another instance that hands over starts while a component of the first's container is slow to dispose, and gives up asking once<br/>
-      /// the first's hand-over is held disposing that component: its start is cancelled. The session holding the first's process lock then<br/>
+      /// the first's handover is held disposing that component: its start is cancelled. The session holding the first's process lock then<br/>
       /// ends, as when the database becomes unreachable from the first's process. The first's clock is advanced to the lock's next ping,<br/>
       /// 30 seconds on, which finds the session ended, and once the stop that loss forces has begun its final join, past those 5 seconds.<br/>
       /// The disposal stays held meanwhile.</summary>
@@ -292,7 +292,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
             await DisposeTheFirstOnceItsHandOverHasEndedAsync();
          }
 
-         ///<summary>Disposes the first once its hand-over has ended: until then, a disposal throws what the stop's attempt failed on, and leaves the<br/>
+         ///<summary>Disposes the first once its handover has ended: until then, a disposal throws what the stop's attempt failed on, and leaves the<br/>
          /// endpoint to a later disposal.</summary>
          async Task DisposeTheFirstOnceItsHandOverHasEndedAsync()
          {
@@ -347,7 +347,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
          }
 
          [PCT] public void the_seconds_start_fails_saying_another_process_asked_for_the_endpoint_during_it_so_it_hands_itself_over_instead_of_starting() =>
-            _whatTheSecondsStartThrew.Message.Must().Contain("was interrupted: another process asked for the endpoint during the start, so the endpoint hands itself over to that process instead of starting");
+            _whatTheSecondsStartThrew.Message.Must().Contain("was interrupted: another process requested the endpoint during the start, so the endpoint hands itself over to that process instead of starting");
 
          [PCT] public void the_seconds_start_fails_with_no_OperationCanceledException() =>
             _whatTheSecondsStartThrew.GetType().Must().Satisfy(it => !it.IsAssignableTo(typeof(OperationCanceledException)));
@@ -457,7 +457,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
          }
 
          [PCT] public void the_seconds_start_fails_saying_the_process_running_the_endpoint_did_not_answer_its_ask() =>
-            _refusal.Message.Must().Contain("is still running in another process, which didn't answer this process's ask to hand the endpoint over");
+            _refusal.Message.Must().Contain("is still running in another process, which didn't respond to this process's request to hand the endpoint over");
 
          [PCT] public void the_refusal_names_the_process_running_the_endpoint() =>
             _refusal.Message.Must().Contain($"held for running the endpoint {nameof(VocabKeeper)}, by process {Environment.ProcessId}");
@@ -466,7 +466,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
             _refusal.Message.Must().Contain($"its process lock in the domain database {TheDomainDatabase.NameOnItsServer()} is still held for running the endpoint");
 
          [PCT] public void the_refusal_says_only_a_process_declaring_the_hand_over_answers() =>
-            _refusal.Message.Must().Contain($"answers only if it declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses)}");
+            _refusal.Message.Must().Contain($"responds only if it declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.EnableProcessHandover)}");
 
          [PCT] public void the_first_runs_on() => TheFirst.Endpoint.IsRunning.Must().BeTrue();
 
@@ -568,7 +568,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
          }
 
          [PCT] public void the_thirds_start_fails_saying_it_never_asked_since_another_process_asked_all_the_two_seconds_it_waited() =>
-            _theThirdsRefusal.Message.Must().Contain("which this process never asked to hand the endpoint over: another process asked for it all the 2 seconds this one waits");
+            _theThirdsRefusal.Message.Must().Contain("which this process never requested to hand the endpoint over: another process requested it all the 2 seconds this one waits");
 
          [PCT] public void the_thirds_refusal_names_the_process_running_the_endpoint() =>
             _theThirdsRefusal.Message.Must().Contain($"held for running the endpoint {nameof(VocabKeeper)}, by process {Environment.ProcessId}");

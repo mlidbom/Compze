@@ -20,19 +20,20 @@ namespace Compze.Hosting.SameMachine;
 ///<remarks>The backing file outlives crashed processes by design, and a crashed process's addresses must never be routed to — so every<br/>
 /// announcement records the <see cref="ProcessIdentity"/> of its announcing process, addresses whose announcing process is no longer running<br/>
 /// are invisible to readers, and each announcement prunes them from the file.</remarks>
-///<remarks>An endpoint that stops for a successor (<see cref="IEndpoint.HandOverToASuccessorAsync"/>) leaves a mark of its hand-over in<br/>
+///<remarks>An endpoint that stops for a successor (<see cref="IEndpoint.HandOverToSuccessorAsync"/>) leaves a mark of its handover in<br/>
 /// place of its address, until the successor announces the endpoint or the time it has for it has passed. A client that looks the endpoint<br/>
-/// up meanwhile, with <see cref="AddressOfAsync"/>, waits for the successor.</remarks>
+/// up meanwhile, with <see cref="GetAddressAsync"/>, waits for the successor.</remarks>
 ///<remarks>Each discovery format has its own registry. During a format-changing upgrade, endpoints using different formats cannot discover<br/>
 /// one another. Once they share the format again, exactly-once delivery resumes from their durable outbox and inbox positions.</remarks>
 public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICancellableEndpointRegistry, IEndpointAddressAnnouncerTellingOfASuccessor, IDisposable
 {
    ///<summary>The version of the discovery format, part of the registry's file name. v2 is the first whose lock is named by its file: a process<br/>
-   /// of an earlier version takes another lock over the same file, so it must not share it. v3 holds the hand-overs to a successor.</summary>
+   /// of an earlier version takes another lock over the same file, so it must not share it. v3 holds the handovers to a successor.</summary>
    ///<remarks>The file's name also holds the <see cref="IInterprocessObject.FileFormatVersion"/> of the Compze.Threading.Interprocess that the<br/>
-   /// process runs on, which versions of other file formats refuse: each file format has a registry of its own.</remarks>
+   /// process runs on, which versions of other file formats reject: each file format has a registry of its own.</remarks>
    const string FormatVersion = "v3";
    const int MaxRegistryBytes = 64 * 1024;
+   const string RegistryFilesFolderName = "InterprocessEndpointRegistry"; //Not nameof so that code refactoring does not break storage
    readonly IInterprocessObject<RegistryState> _sharedState;
    readonly TimeProvider _clock;
    DateTime UtcNow => _clock.GetUtcNow().UtcDateTime;
@@ -49,8 +50,8 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    }
 
    ///<summary>Opens the registry as <see cref="OpenOrCreate(string, DirectoryInfo)"/> does. The <paramref name="clock"/> times<br/>
-   /// membership waits and the hand-over to a successor. Every participant opening this registry must agree on UTC and<br/>
-   /// advance time together, because a hand-over stores the instant at which the successor is due.</summary>
+   /// membership waits and the handover to a successor. Every participant opening this registry must agree on UTC and<br/>
+   /// advance time together, because a handover stores the instant at which the successor is due.</summary>
    ///<remarks>Use a separate directory or registry for each simulation. A stopped clock still lets another participant's<br/>
    /// announcement wake a waiting client.</remarks>
    public static InterprocessEndpointRegistry OpenOrCreate(string registryName, DirectoryInfo directory, TimeProvider clock) =>
@@ -61,7 +62,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
       Argument.NotNull(clock);
       _clock = clock;
       Argument.Assert(IsAFileNameOnEverySystem(registryName), $@"A registry's name is part of its file's name, so it must be a file name, with neither '/' nor '\' in it: '{registryName}'.");
-      _sharedState = IInterprocessObject.NewGlobal(directory.CreateSubdirectory(nameof(InterprocessEndpointRegistry)).File($"{registryName}_{FormatVersion}_f{IInterprocessObject.FileFormatVersion}.mmf"),
+      _sharedState = IInterprocessObject.NewGlobal(directory.CreateSubdirectory(RegistryFilesFolderName).File($"{registryName}_{FormatVersion}_f{IInterprocessObject.FileFormatVersion}.mmf"),
                                                    new RegistryState.Serializer(),
                                                    createDefault: () => new RegistryState(),
                                                    MaxRegistryBytes,
@@ -103,8 +104,8 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    public void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address) => AnnounceEndpointAddress(endpointId, address, ProcessIdentity.OfCurrentProcess);
 
    ///<summary>Announces <paramref name="address"/> as where the endpoint listens, replacing any address the endpoint announced before,<br/>
-   /// and ending a hand-over of the endpoint to this, its successor. Also prunes every announcement whose announcing process has exited,<br/>
-   /// and every hand-over whose time has passed — announcement is the registry's self-cleaning moment.</summary>
+   /// and ending a handover of the endpoint to this, its successor. Also prunes every announcement whose announcing process has exited,<br/>
+   /// and every handover whose time has passed — announcement is the registry's self-cleaning moment.</summary>
    public void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address, ProcessIdentity announcingProcess) =>
       _sharedState.Update(state => state.Announce(endpointId.Value, address, announcingProcess, UtcNow));
 
@@ -123,7 +124,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
 
    ///<summary>Retracts <paramref name="address"/>, which this process announced for the endpoint, as<br/>
    /// <see cref="RetractEndpointAddress(EndpointId,EndpointAddress)"/> does, and marks the endpoint as handed over to a successor that<br/>
-   /// announces it within <paramref name="successorAnnouncesWithin"/>: until then, <see cref="AddressOfAsync"/> waits for the successor.<br/>
+   /// announces it within <paramref name="successorAnnouncesWithin"/>: until then, <see cref="GetAddressAsync"/> waits for the successor.<br/>
    /// The successor's announcement ends the mark. An address announced for the endpoint since stays, and no mark is made: the successor<br/>
    /// is already listed.</summary>
    ///<remarks>The mark outlives the process that made it, which usually exits once it has handed over: it ends when the successor<br/>
@@ -137,18 +138,17 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
 
    ///<summary>The address <paramref name="endpoint"/> is announced at, for a client that connects to one endpoint by its<br/>
    /// <see cref="EndpointId"/>, such as one that navigates it with a <see cref="Compze.Tessaging.Typermedia.Client.TypermediaClient"/>.<br/>
-   /// While the endpoint is handed over to a successor (<see cref="IEndpoint.HandOverToASuccessorAsync"/>), it waits for the successor<br/>
+   /// While the endpoint is handed over to a successor (<see cref="IEndpoint.HandOverToSuccessorAsync"/>), it waits for the successor<br/>
    /// to announce it, and returns the successor's address. Null when the endpoint isn't announced and isn't handed over, at once, or<br/>
-   /// when the successor hasn't announced it by the time the hand-over was to end by.</summary>
-   ///<remarks>An endpoint that stops refuses calls only once it has retracted its address. So a client whose call it refused, such as<br/>
+   /// when the successor hasn't announced it by the time the handover was to end by.</summary>
+   ///<remarks>An endpoint that stops rejects calls only once it has retracted its address. So a client whose call it rejected, such as<br/>
    /// with an <see cref="Compze.Tessaging.Typermedia.EndpointStoppingBeforeExecutionException"/>, looks it up again, and that waits for the<br/>
    /// successor, if the endpoint stopped for one.</remarks>
    ///<param name="endpoint">The endpoint to look up.</param>
    ///<param name="cancellationToken">Ends the wait for a successor.</param>
    ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled while it waited for a successor.</exception>
-   public async Task<EndpointAddress?> AddressOfAsync(EndpointId endpoint, CancellationToken cancellationToken = default)
+   public async Task<EndpointAddress?> GetAddressAsync(EndpointId endpoint, CancellationToken cancellationToken = default)
    {
-      //review-naming: AddressOfAsync, which waits through a hand-over to a successor.
       while(true)
       {
          var (address, handOverEndsAt) = _sharedState.Read(state => (state.LiveAddressOf(endpoint.Value), state.EndOfTheHandOverOf(endpoint.Value)), cancellationToken);
@@ -166,7 +166,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
 
    public void Dispose() => _sharedState.Dispose();
 
-   ///<summary>What the registry's file holds: each endpoint's announced address, and each hand-over of an endpoint to a successor.</summary>
+   ///<summary>What the registry's file holds: each endpoint's announced address, and each handover of an endpoint to a successor.</summary>
    class RegistryState
    {
       readonly List<Announcement> _announcements = [];
@@ -179,12 +179,12 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
       internal EndpointAddress? LiveAddressOf(Guid endpointId) =>
          _announcements.FirstOrDefault(it => it.EndpointId == endpointId && it.AnnouncingProcess.IsCurrentlyRunning)?.Address;
 
-      ///<summary>When the hand-over of the endpoint whose id is <paramref name="endpointId"/> to a successor ends at the latest, if one is<br/>
+      ///<summary>When the handover of the endpoint whose id is <paramref name="endpointId"/> to a successor ends at the latest, if one is<br/>
       /// marked, whether or not that time has passed.</summary>
       internal DateTime? EndOfTheHandOverOf(Guid endpointId) => _handOvers.FirstOrDefault(it => it.EndpointId == endpointId)?.SuccessorAnnouncesBy;
 
-      ///<summary>Announces the endpoint at <paramref name="address"/>, replacing its announcement and ending its hand-over, if any, and<br/>
-      /// prunes the announcements of processes that have exited and the hand-overs that ended by <paramref name="now"/>.</summary>
+      ///<summary>Announces the endpoint at <paramref name="address"/>, replacing its announcement and ending its handover, if any, and<br/>
+      /// prunes the announcements of processes that have exited and the handovers that ended by <paramref name="now"/>.</summary>
       internal void Announce(Guid endpointId, EndpointAddress address, ProcessIdentity announcingProcess, DateTime now)
       {
          _announcements.RemoveAll(it => it.EndpointId == endpointId || !it.AnnouncingProcess.IsCurrentlyRunning);
@@ -198,7 +198,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
          _announcements.RemoveAll(it => it.EndpointId == endpointId && it.Address == address && it.AnnouncingProcess == announcingProcess) > 0;
 
       ///<summary>Retracts as <see cref="Retract"/> does, and, if it retracted the announcement, marks the endpoint as handed over to a successor<br/>
-      /// that announces it by <paramref name="successorAnnouncesBy"/>, pruning the hand-overs that ended by <paramref name="now"/>.</summary>
+      /// that announces it by <paramref name="successorAnnouncesBy"/>, pruning the handovers that ended by <paramref name="now"/>.</summary>
       internal void RetractForASuccessor(Guid endpointId, EndpointAddress address, ProcessIdentity announcingProcess, DateTime successorAnnouncesBy, DateTime now)
       {
          if(!Retract(endpointId, address, announcingProcess)) return;
@@ -213,7 +213,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
          internal ProcessIdentity AnnouncingProcess { get; } = announcingProcess;
       }
 
-      ///<summary>The hand-over of an endpoint to a successor, which announces the endpoint by <see cref="SuccessorAnnouncesBy"/> at the latest.</summary>
+      ///<summary>The handover of an endpoint to a successor, which announces the endpoint by <see cref="SuccessorAnnouncesBy"/> at the latest.</summary>
       class HandOver(Guid endpointId, DateTime successorAnnouncesBy)
       {
          internal Guid EndpointId { get; } = endpointId;
@@ -260,11 +260,11 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
                                                           announcingProcess: new ProcessIdentity(reader.ReadInt32(), new DateTime(reader.ReadInt64(), DateTimeKind.Utc))));
             }
 
-            var handOverCount = ReadCount(reader, "hand-overs");
+            var handOverCount = ReadCount(reader, "handovers");
             for(var index = 0; index < handOverCount; index++)
                state._handOvers.Add(new HandOver(endpointId: new Guid(reader.ReadBytes(16)), successorAnnouncesBy: new DateTime(reader.ReadInt64(), DateTimeKind.Utc)));
 
-            if(buffer.Position != buffer.Length) throw new InvalidDataException("The registry has data after its last hand-over.");
+            if(buffer.Position != buffer.Length) throw new InvalidDataException("The registry has data after its last handover.");
             return state;
          }
 

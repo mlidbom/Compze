@@ -22,7 +22,7 @@ The tevents that matter most are those that begin and end a tentity: `IAdded`, w
 `IRemoved`, which removes it.
 
 The tevent classes mirror the interfaces. The class of the tentity's root tevent also has an *id getter-setter*, a small
-class that tells Compze how to read and set the address id of an address tevent:
+class that defines how Compze reads and sets the address id of an address tevent:
 
 [!code-csharp[](tentities.cs#tevent-classes)]
 
@@ -47,7 +47,7 @@ the id getter-setter: until then its `AddressId` is null, which is why the class
 
 [!code-csharp[](tentities.cs#user)]
 
-The user keeps its addresses in a collection that manages itself: `CreateSelfManagingCollection` makes it, and the
+The user holds its addresses in a collection that manages itself: `CreateSelfManagingCollection` makes it, and the
 user routes the address tevents to it with `Entities`. The collection creates an address when an `IAdded` arrives,
 routes every other address tevent to the address whose id it carries, and removes an address when its `IRemoved`
 arrives. `Entities` is the collection as the user's code reads it: in creation order, or by id.

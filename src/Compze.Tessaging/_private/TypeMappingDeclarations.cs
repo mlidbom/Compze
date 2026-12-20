@@ -16,7 +16,7 @@ class TessagingAssemblyTypeMapper : IAssemblyTypeMapper
 {
    public void Map(IAssemblyTypeMappingRegistrar map)
       => map.Map<EndpointInformationQuery>("e441c4e2-cc09-4331-9dd9-c9790e72987a")
-            .Map<TommandAttemptId>("2d41d1a2-c240-4432-9448-600a3a062cc7")
+            .Map<TommandHandlingAttemptId>("2d41d1a2-c240-4432-9448-600a3a062cc7")
             .Map<ScheduledTeventPublication>("b8670b2f-ecd0-419e-887f-b31d06df2fb2")
             .Map<DeliveryStartedOrResumedNotice>("d25a885a-b70e-48f8-92a5-26a959890986")
             .Map<SubscriberConfirmationRequest>("d50306ec-267e-4af3-bb13-579fab51bfc9")

@@ -2,10 +2,10 @@ using Compze.Internals.SystemBX.ReflectionBX;
 
 namespace Compze.Tessaging.Administration;
 
-///<summary>What a try of a tessage's handling failed with: the exception's type, message and stack trace, as text.</summary>
+///<summary>What an attempt to handle a tessage failed with: the exception's type, message and stack trace, as text.</summary>
 public sealed class HandlingFailure
 {
-   ///<summary>What <paramref name="exception"/> is as text, as the inbox records a failed try.</summary>
+   ///<summary>What <paramref name="exception"/> is as text, as the inbox records a failed handling attempt.</summary>
    internal static HandlingFailure Of(Exception exception) => new(exception.GetType().GetFullNameCompilable(), exception.Message, exception.StackTrace ?? string.Empty);
 
    internal HandlingFailure(string exceptionType, string message, string stackTrace)

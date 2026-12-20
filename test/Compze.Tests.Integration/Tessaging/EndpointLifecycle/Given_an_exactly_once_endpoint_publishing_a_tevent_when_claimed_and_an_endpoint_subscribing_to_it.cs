@@ -21,7 +21,7 @@ using Compze.UnitOfWork;
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
 ///<summary>Two exactly-once endpoints, which a host starts on fresh domain databases, and which meet: a publisher, whose work when claimed<br/>
-/// (<see cref="ExactlyOnceEndpointBuilder.WhenClaimed"/>) publishes, in a unit of work, a <see cref="PublishedWhenClaimed"/> naming the<br/>
+/// (<see cref="ExactlyOnceEndpointBuilder.OnClaimed"/>) publishes, in a unit of work, a <see cref="PublishedWhenClaimed"/> naming the<br/>
 /// start it was published in; and a subscriber, which handles it. Each endpoint keeps its identity, and so its domain database, through every<br/>
 /// host that starts it.</summary>
 public abstract class Given_an_exactly_once_endpoint_publishing_a_tevent_when_claimed_and_an_endpoint_subscribing_to_it : UniversalTestBase
@@ -42,7 +42,7 @@ public abstract class Given_an_exactly_once_endpoint_publishing_a_tevent_when_cl
                      ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
                      .Build();
       await StartTheHostAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       await _host.DisposeAsync();
    }
 
@@ -97,7 +97,7 @@ public abstract class Given_an_exactly_once_endpoint_publishing_a_tevent_when_cl
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
-         endpoint.WhenClaimed((resolver, cancellationToken) =>
+         endpoint.OnClaimed((resolver, cancellationToken) =>
                      resolver.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new PublishedWhenClaimed(_start), cancellationToken)));
    }
 

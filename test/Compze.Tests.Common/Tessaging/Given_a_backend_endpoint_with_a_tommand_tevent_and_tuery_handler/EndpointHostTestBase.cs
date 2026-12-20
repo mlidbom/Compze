@@ -166,7 +166,7 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
       //These specs' very next act rides the endpoints having discovered each other - tevent fan-out membership, peer-memory
       //assertions, instant binds within the deliberately short handler-availability patience - so the mutual first contact is
       //awaited explicitly instead of racing the reconciliation.
-      await Host.AwaitEndpointsHaveMetEachOtherAsync();
+      await Host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       Client = await CurrentTestsTypermediaClient.ConnectToAsync(BackendEndPoint.Address!, registrar => registrar.RequireCommonTestTypeMappings());
    }
 

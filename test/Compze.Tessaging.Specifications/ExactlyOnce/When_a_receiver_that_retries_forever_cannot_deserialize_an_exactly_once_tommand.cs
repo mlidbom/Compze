@@ -31,7 +31,7 @@ public class When_a_receiver_that_retries_forever_cannot_deserialize_an_exactly_
    [PCT] public void the_receiver_observes_at_least_two_failed_tries_and_no_other_administration_tevents()
    {
       _kindsOfTheAdministrationTeventsObserved.Count.Must().BeGreaterThanOrEqualTo(2);
-      foreach(var kind in _kindsOfTheAdministrationTeventsObserved) kind.Must().Be(nameof(ITessageTryFailed));
+      foreach(var kind in _kindsOfTheAdministrationTeventsObserved) kind.Must().Be(nameof(ITessageHandlingAttemptFailed));
    }
    [PCT] public void the_second_tommand_waits_behind_it() => _tommandsHandled.Must().BeEmpty();
 }

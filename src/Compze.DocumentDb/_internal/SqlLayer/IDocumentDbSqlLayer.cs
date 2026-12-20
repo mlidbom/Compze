@@ -40,10 +40,10 @@ interface IDocumentDbSqlLayer
    public static class DocumentTableSchemaStrings
    {
       public const string TableName = "Store";
-      public const string Id = nameof(Id);
-      public const string ValueTypeId = nameof(ValueTypeId);
-      public const string Created = nameof(Created);
-      public const string Updated = nameof(Updated);
-      public const string Value = nameof(Value);
+      public const string Id = "Id"; //Not nameof so that code refactoring does not break storage
+      public const string ValueTypeId = "ValueTypeId"; //Not nameof so that code refactoring does not break storage
+      public const string Created = "Created"; //Not nameof so that code refactoring does not break storage
+      public const string Updated = "Updated"; //Not nameof so that code refactoring does not break storage
+      public const string Value = "Value"; //Not nameof so that code refactoring does not break storage
    }
 }
