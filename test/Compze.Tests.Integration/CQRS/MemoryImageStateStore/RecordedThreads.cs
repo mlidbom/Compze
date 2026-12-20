@@ -9,20 +9,20 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// at once shows it, whatever the timing, and one that doesn't fails after a while.</summary>
 sealed class RecordedThreads
 {
-   static readonly WaitTimeout Patience = WaitTimeout.Seconds(30);
+   static readonly WaitTimeout RecordingTimeout = WaitTimeout.Seconds(30);
 
    readonly IAwaitableThreadShared<HashSet<int>> _threads = IAwaitableThreadShared.New(new HashSet<int>());
-   bool _eachWaitsForOneOnAnotherThread;
+   bool _waitForAnotherThread;
 
-   ///<summary>The threads that the work ran on since <see cref="BeginRecording"/>.</summary>
+   ///<summary>The threads that the work ran on since <see cref="StartRecording"/>.</summary>
    internal IReadOnlyList<int> Threads => _threads.Read(it => it.Order().ToList());
 
    ///<summary>Forgets the threads recorded so far, such as those of a unit of work's copies, and records anew: with each piece of the work from<br/>
-   /// now on waiting until one has run on another thread if <paramref name="eachWaitsForOneOnAnotherThread"/>.</summary>
-   internal void BeginRecording(bool eachWaitsForOneOnAnotherThread)
+   /// now on waiting until one has run on another thread if <paramref name="waitForAnotherThread"/>.</summary>
+   internal void StartRecording(bool waitForAnotherThread)
    {
       _threads.Update(it => it.Clear());
-      _eachWaitsForOneOnAnotherThread = eachWaitsForOneOnAnotherThread;
+      _waitForAnotherThread = waitForAnotherThread;
    }
 
    ///<summary>Records the thread a piece of the work runs on.</summary>
@@ -30,6 +30,6 @@ sealed class RecordedThreads
    {
       var thread = Environment.CurrentManagedThreadId;
       _threads.Update(it => it.Add(thread));
-      if(_eachWaitsForOneOnAnotherThread) _threads.Await(it => it.Any(other => other != thread), timeout: Patience);
+      if(_waitForAnotherThread) _threads.Await(it => it.Any(other => other != thread), timeout: RecordingTimeout);
    }
 }

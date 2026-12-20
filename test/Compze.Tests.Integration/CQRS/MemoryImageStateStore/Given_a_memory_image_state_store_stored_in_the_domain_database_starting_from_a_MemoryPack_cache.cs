@@ -256,7 +256,7 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_star
          RunInUnitOfWork(MemoryImage, taggregates => CachedVocab.Create(taggregates, VocabId, "taberu", "to eat"));
          await RestartAndLoadMemoryImageAsync();
 
-         LostCommitAcknowledgement.Of(() => RunInUnitOfWork(MemoryImage, taggregates => taggregates.GetForUpdate<CachedVocab>(VocabId).ChangeQuestion(CommittedQuestion)));
+         LostCommitAcknowledgement.Simulate(() => RunInUnitOfWork(MemoryImage, taggregates => taggregates.GetForUpdate<CachedVocab>(VocabId).ChangeQuestion(CommittedQuestion)));
 
          GetCachedVocabIdsByQuestion(MemoryImage, CommittedQuestion).Must().SequenceEqual([VocabId]);
       }

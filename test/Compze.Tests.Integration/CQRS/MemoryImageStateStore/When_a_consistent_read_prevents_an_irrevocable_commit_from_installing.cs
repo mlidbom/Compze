@@ -35,7 +35,7 @@ public class When_a_consistent_read_prevents_an_irrevocable_commit_from_installi
       try
       {
          await readStarted.AwaitPassedThroughCountEqualToAsync(1);
-         InUnitOfWorkWithItsUpdater(updater => updater.GetForUpdate<StoredVocab>(VocabId).ChangeQuestion("kuu"));
+         RunInUnitOfWork(updater => updater.GetForUpdate<StoredVocab>(VocabId).ChangeQuestion("kuu"));
       } finally
       {
          holdingTheRead.Open();

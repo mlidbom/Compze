@@ -74,7 +74,7 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_hold
          await base.InitializeAsyncInternal();
          await _memoryImage.StopTheEngineAndDisposeAsync();
          _memoryImage = _composition.CloneAndBuild();
-         GetRestoringThreads(_memoryImage).BeginRecording(eachWaitsForOneOnAnotherThread: true);
+         GetRestoringThreads(_memoryImage).StartRecording(waitForAnotherThread: true);
          _memoryImage.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
       }
 

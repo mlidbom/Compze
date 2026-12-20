@@ -87,7 +87,7 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
 
    ///<summary>Changes the vocab's question in a unit of work whose commit's acknowledgement is lost: see <see cref="LostCommitAcknowledgement"/>.</summary>
    void LoseTheAcknowledgementOfTheChange(Action whileHoldingTheVocab) =>
-      LostCommitAcknowledgement.Of(() => RunInUnitOfWork(MemoryImage, updater =>
+      LostCommitAcknowledgement.Simulate(() => RunInUnitOfWork(MemoryImage, updater =>
       {
          updater.GetForUpdate<StoredVocab>(VocabId).ChangeQuestion(CommittedQuestion);
          whileHoldingTheVocab();

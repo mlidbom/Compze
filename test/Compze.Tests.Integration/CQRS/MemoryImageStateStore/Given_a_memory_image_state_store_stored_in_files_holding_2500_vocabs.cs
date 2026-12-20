@@ -130,7 +130,7 @@ public class Given_a_memory_image_state_store_stored_in_files_holding_2500_vocab
       {
          public when_each_restore_waits_for_one_on_another_thread_and_the_store_reloads_reading_every_file()
          {
-            RestoringThreads.BeginRecording(eachWaitsForOneOnAnotherThread: true);
+            RestoringThreads.StartRecording(waitForAnotherThread: true);
             Reload();
          }
 
@@ -144,7 +144,7 @@ public class Given_a_memory_image_state_store_stored_in_files_holding_2500_vocab
          {
             public and_reloads_again_from_its_load_cache()
             {
-               RestoringThreads.BeginRecording(eachWaitsForOneOnAnotherThread: true);
+               RestoringThreads.StartRecording(waitForAnotherThread: true);
                Reload();
             }
 
@@ -160,7 +160,7 @@ public class Given_a_memory_image_state_store_stored_in_files_holding_2500_vocab
       {
          public when_each_key_function_of_the_index_by_meaning_waits_for_one_on_another_thread_and_the_store_reloads()
          {
-            _keyFunctionThreads.BeginRecording(eachWaitsForOneOnAnotherThread: true);
+            _keyFunctionThreads.StartRecording(waitForAnotherThread: true);
             Reload();
          }
 
@@ -229,8 +229,8 @@ public class Given_a_memory_image_state_store_stored_in_files_holding_2500_vocab
 
          public when_the_store_reloads_reading_every_file()
          {
-            RestoringThreads.BeginRecording(eachWaitsForOneOnAnotherThread: false);
-            _keyFunctionThreads.BeginRecording(eachWaitsForOneOnAnotherThread: false);
+            RestoringThreads.StartRecording(waitForAnotherThread: false);
+            _keyFunctionThreads.StartRecording(waitForAnotherThread: false);
             Reload();
          }
 

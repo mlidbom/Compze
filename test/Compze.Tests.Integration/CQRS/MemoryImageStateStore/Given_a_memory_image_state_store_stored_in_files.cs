@@ -83,7 +83,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
    IReadOnlyList<string> VocabFiles => VocabFolder.Exists ? [..Directory.EnumerateFiles(VocabFolder.FullName, "*", SearchOption.AllDirectories).Select(it => Path.GetRelativePath(VocabFolder.FullName, it))] : [];
 
    ///<summary>Every file in the store's own folder but its lock's and its open marker's.</summary>
-   IReadOnlyList<string> MetadataFilesExcludingLockAndMarker => Directory.Exists(MetadataFolder) ? [..new DirectoryInfo(MetadataFolder).EnumerateFiles().Select(it => it.Name).Where(it => !TheStoresLockAndOpenMarker.Include(it))] : [];
+   IReadOnlyList<string> MetadataFilesExcludingLockAndMarker => Directory.Exists(MetadataFolder) ? [..new DirectoryInfo(MetadataFolder).EnumerateFiles().Select(it => it.Name).Where(it => !StoreLockAndMarkerFiles.IsLockOrMarkerFile(it))] : [];
 
    ///<summary>Whether the specifications run on Unix, where another program can replace the store's own folder while the store holds the lock<br/>
    /// in it: Windows rejects deletion of a file that is open, as the lock is.</summary>
@@ -91,7 +91,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
 
    const string CanReplaceLockedFolder = "Only on Unix can a program replace the store's own folder while the store holds the lock in it.";
 
-   static string GetExpectedVocabJson(EntityId id, string question, string meaning) => SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning));
+   static string GetExpectedVocabJson(EntityId id, string question, string meaning) => SnapshotTexts.GetExpectedSnapshotJson(new StoredVocabSnapshot(id, question, meaning));
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -159,7 +159,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
       {
          public and_another_program_writes_its_file_otherwise_and_the_store_writes_every_taggregate_anew()
          {
-            File.WriteAllText(DefaultVocabPath, SnapshotTexts.AsAnotherProgramWritesIt(new StoredVocabSnapshot(VocabId, "taberu", "")));
+            File.WriteAllText(DefaultVocabPath, SnapshotTexts.SerializeWithAlternateFormatting(new StoredVocabSnapshot(VocabId, "taberu", "")));
             Store.RootResolver.Resolve<IMemoryImageStateStore>().WriteAllToStorage();
          }
 

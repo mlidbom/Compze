@@ -126,3 +126,14 @@ and a separate **call return timeout** checks that the asynchronous call returns
 | `Given_a_memory_image_state_store_stored_in_files.DurableParticipantStandingForADatabase` | `Given_a_memory_image_state_store_stored_in_files.DurableDatabaseParticipant` |
 | `Given_a_memory_image_state_store_stored_in_files.ParticipantThatPutsAFileWhereAFolderIs` | `Given_a_memory_image_state_store_stored_in_files.FolderReplacementParticipant` |
 | `Given_a_memory_image_state_store_stored_in_files.TheStoresFolder` | `Given_a_memory_image_state_store_stored_in_files.StoreFolder` |
+
+The **file stamp** in recovery specifications is the length and last write time. **Expected snapshot JSON**
+is assembled independently of the store. A **batch failure** is the exception propagated to the caller.
+
+| Previous type | Current type |
+|---|---|
+| `Given_a_memory_image_state_store_whose_deck_tommands_are_navigated_asynchronously.AddACardToTheDeckAfterAnAwait` | `Given_a_memory_image_state_store_whose_deck_tommands_are_navigated_asynchronously.AddDeckCardAfterAwaitTommand` |
+| `Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence.TheFilesFolder` | `Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence.FileStorageFolder` |
+| `Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence.ParticipantThatRollsBack` | `Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence.RollbackParticipant` |
+| `when_a_batch_holding_the_tables_throws.FailureOfTheBatch` | `when_a_batch_holding_the_tables_throws.BatchFailureException` |
+| `MemoryImageStateStore.TheStoresLockAndOpenMarker` | `MemoryImageStateStore.StoreLockAndMarkerFiles` |

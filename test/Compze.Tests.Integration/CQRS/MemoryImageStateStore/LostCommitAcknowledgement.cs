@@ -12,16 +12,16 @@ static class LostCommitAcknowledgement
 {
    ///<summary>Runs <paramref name="unitOfWork"/>, which commits on MySQL, losing the acknowledgement of its commit, and asserts that its outcome is<br/>
    /// in doubt.</summary>
-   internal static void Of(Action unitOfWork)
+   internal static void Simulate(Action unitOfWork)
    {
-      using var thisWrite = new Activity("A unit of work whose commit acknowledgement is lost");
-      thisWrite.Start();
+      using var writeActivity = new Activity("A unit of work whose commit acknowledgement is lost");
+      writeActivity.Start();
       using var listener = new ActivityListener();
       listener.ShouldListenTo = source => source.Name == "MySqlConnector";
-      listener.Sample = (ref options) => options.Name == "Commit" && options.Parent.SpanId == thisWrite.SpanId ? ActivitySamplingResult.AllData : ActivitySamplingResult.None;
+      listener.Sample = (ref options) => options.Name == "Commit" && options.Parent.SpanId == writeActivity.SpanId ? ActivitySamplingResult.AllData : ActivitySamplingResult.None;
       listener.ActivityStopped = activity =>
       {
-         if(activity.OperationName == "Commit" && activity.ParentSpanId == thisWrite.SpanId) throw new IOException("The commit acknowledgement was lost.");
+         if(activity.OperationName == "Commit" && activity.ParentSpanId == writeActivity.SpanId) throw new IOException("The commit acknowledgement was lost.");
       };
       ActivitySource.AddActivityListener(listener);
       Invoking(unitOfWork).Must().Throw<TransactionInDoubtException>();

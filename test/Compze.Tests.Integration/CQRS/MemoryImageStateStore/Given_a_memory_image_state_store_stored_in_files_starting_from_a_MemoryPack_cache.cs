@@ -36,7 +36,7 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
    string MetadataFolder => Path.Combine(_folder.FullName, ".state-store");
 
    ///<summary>Every file in the store's own folder but its lock's and its open marker's.</summary>
-   IReadOnlyList<string> MetadataFilesExcludingLockAndMarker => Directory.Exists(MetadataFolder) ? [..new DirectoryInfo(MetadataFolder).EnumerateFiles().Select(it => it.Name).Where(it => !TheStoresLockAndOpenMarker.Include(it))] : [];
+   IReadOnlyList<string> MetadataFilesExcludingLockAndMarker => Directory.Exists(MetadataFolder) ? [..new DirectoryInfo(MetadataFolder).EnumerateFiles().Select(it => it.Name).Where(it => !StoreLockAndMarkerFiles.IsLockOrMarkerFile(it))] : [];
 
    ///<summary>The store last started.</summary>
    IDependencyInjectionContainer Store => _store!;

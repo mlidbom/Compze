@@ -35,16 +35,16 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
    protected Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory_starting_from_a_MemoryPack_cache()
    {
-      _store = StartAStore(files => files.OnAFileSystemInMemory());
+      _store = StartStore(files => files.OnAFileSystemInMemory());
       _files = _store.RootResolver.Resolve<IFileSystemInMemory>();
    }
 
-   IDependencyInjectionContainer StartAStore(Func<TaggregateFilesBuilder, TaggregateFilesBuilder> onAFileSystemInMemory)
+   IDependencyInjectionContainer StartStore(Func<TaggregateFilesBuilder, TaggregateFilesBuilder> configureFileSystem)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new CachedVocab(dependencies))
-                                                 .StoreInJsonFiles(_folder, files => onAFileSystemInMemory(files.StartingFromAMemoryPackCache())
+                                                 .StoreInJsonFiles(_folder, files => configureFileSystem(files.StartingFromAMemoryPackCache())
                                                                                                 .FolderOf<CachedVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       var container = builder.Build();
@@ -60,8 +60,8 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await CloseTheStoreAsync();
-         StartTheNextStore();
+         await CloseStoreAsync();
+         StartNextStore();
          _clock.Advance(TimeSpan.FromDays(1));
          _path = Path.Combine(_folder.FullName, "note");
          _store.RootResolver.Resolve<IFileSystemInMemory>().WriteAllText(_path, "first");
@@ -77,10 +77,10 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       }
    }
 
-   void StartTheNextStore() => _store = StartAStore(files => files.OnAFileSystemInMemory(_files));
+   void StartNextStore() => _store = StartStore(files => files.OnAFileSystemInMemory(_files));
 
    ///<summary>Closes the store started last, as a process does as it ends.</summary>
-   async Task CloseTheStoreAsync()
+   async Task CloseStoreAsync()
    {
       await _store.StopTheEngineAndDisposeAsync();
       _containers.Remove(_store);
@@ -96,13 +96,13 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
    ITaggregateStoreReader Reader => _store.RootResolver.Resolve<ITaggregateStoreReader>();
 
-   string MeaningOfTheVocab => Reader.Get<CachedVocab>(VocabId).Meaning;
+   string VocabMeaning => Reader.Get<CachedVocab>(VocabId).Meaning;
 
    void Reload() => _store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
    ///<summary>Changes the vocab's meaning in its file behind the store, from <paramref name="meaning"/> to <paramref name="changedMeaning"/>,<br/>
    /// text of the same length, and sets the file's last write time back to what it was.</summary>
-   void ChangeTheMeaningInTheVocabsFileKeepingItsLengthAndLastWriteTime(string meaning, string changedMeaning)
+   void ChangeMeaningPreservingFileStamp(string meaning, string changedMeaning)
    {
       var lastWriteTime = Files.GetLastWriteTimeUtc(VocabFile);
       Files.WriteAllText(VocabFile, Files.ReadAllText(VocabFile).Replace($"\"{meaning}\"", $"\"{changedMeaning}\"", StringComparison.Ordinal));
@@ -111,7 +111,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
    ///<summary>Replaces the vocab's file with as many zero bytes as it held, and sets its last write time back to what it was, as a power loss<br/>
    /// can leave a file whose text hadn't reached the disk.</summary>
-   void TearTheVocabsFileKeepingItsLengthAndLastWriteTime()
+   void SimulateTornVocabFilePreservingStamp()
    {
       var lastWriteTime = Files.GetLastWriteTimeUtc(VocabFile);
       Files.WriteAllText(VocabFile, new string('\0', Encoding.UTF8.GetByteCount(Files.ReadAllText(VocabFile))));
@@ -132,7 +132,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       }
 
       [PCT] public void the_files_are_the_vocabs_file_and_the_cache_in_the_stores_own_folder() =>
-         Files.Paths.Where(it => !TheStoresLockAndOpenMarker.Include(it)).Order(StringComparer.Ordinal).Must().SequenceEqual([CacheFile, VocabFile]);
+         Files.Paths.Where(it => !StoreLockAndMarkerFiles.IsLockOrMarkerFile(it)).Order(StringComparer.Ordinal).Must().SequenceEqual([CacheFile, VocabFile]);
 
       [PCT] public void nothing_is_written_to_the_disk() => Directory.Exists(_folder.FullName).Must().BeFalse();
 
@@ -140,7 +140,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       {
          public and_the_store_reloads_with_nothing_changed() => Reload();
 
-         [PCT] public void the_store_has_the_vocab() => MeaningOfTheVocab.Must().Be("to eat");
+         [PCT] public void the_store_has_the_vocab() => VocabMeaning.Must().Be("to eat");
       }
 
       ///<summary>Written behind the store at once, so possibly within the same tick of the system's clock as the store's own write.</summary>
@@ -152,7 +152,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
             Reload();
          }
 
-         [PCT] public void the_store_has_the_meaning_written_behind_it_not_the_cached_one() => MeaningOfTheVocab.Must().Be("to EAT");
+         [PCT] public void the_store_has_the_meaning_written_behind_it_not_the_cached_one() => VocabMeaning.Must().Be("to EAT");
       }
 
       ///<summary>The store stays open, as when its process lost its power or its system crashed, and the machine restarts. The power loss tore<br/>
@@ -161,9 +161,9 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       {
          public and_a_power_loss_while_the_store_is_open_tears_its_file_preserving_its_length_and_last_write_time_and_the_next_store_starts()
          {
-            TearTheVocabsFileKeepingItsLengthAndLastWriteTime();
+            SimulateTornVocabFilePreservingStamp();
             Files.RestartMachine();
-            StartTheNextStore();
+            StartNextStore();
          }
 
          [PCT] public void the_next_stores_first_use_fails_naming_the_vocabs_file() =>
@@ -174,7 +174,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
             public and_its_first_use_fails_and_a_store_is_started_again_with_the_file_still_torn()
             {
                Invoking(() => Reader.TryGet(VocabId, out CachedVocab? _)).Must().Throw<InvalidOperationException>();
-               StartTheNextStore();
+               StartNextStore();
             }
 
             [PCT] public void that_stores_first_use_fails_too_naming_the_vocabs_file() =>
@@ -188,12 +188,12 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       {
          public and_the_machine_restarts_while_the_store_is_open_after_its_file_changed_preserving_its_length_and_last_write_time_and_the_next_store_starts()
          {
-            ChangeTheMeaningInTheVocabsFileKeepingItsLengthAndLastWriteTime("to eat", "to EAT");
+            ChangeMeaningPreservingFileStamp("to eat", "to EAT");
             Files.RestartMachine();
-            StartTheNextStore();
+            StartNextStore();
          }
 
-         [PCT] public void the_next_store_reads_the_file_rather_than_trust_the_load_cache() => MeaningOfTheVocab.Must().Be("to EAT");
+         [PCT] public void the_next_store_reads_the_file_rather_than_trust_the_load_cache() => VocabMeaning.Must().Be("to EAT");
 
          ///<summary>That store stays open in its turn, as when its process crashed, with no restart of the machine.</summary>
          public class and_once_it_has_started_its_process_crashes_and_the_file_changes_back_preserving_its_length_and_last_write_time_and_a_store_is_started_again :
@@ -201,12 +201,12 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
          {
             public and_once_it_has_started_its_process_crashes_and_the_file_changes_back_preserving_its_length_and_last_write_time_and_a_store_is_started_again()
             {
-               _ = MeaningOfTheVocab;
-               ChangeTheMeaningInTheVocabsFileKeepingItsLengthAndLastWriteTime("to EAT", "to eat");
-               StartTheNextStore();
+               _ = VocabMeaning;
+               ChangeMeaningPreservingFileStamp("to EAT", "to eat");
+               StartNextStore();
             }
 
-            [PCT] public void that_store_trusts_the_load_cache_again() => MeaningOfTheVocab.Must().Be("to EAT");
+            [PCT] public void that_store_trusts_the_load_cache_again() => VocabMeaning.Must().Be("to EAT");
          }
       }
 
@@ -216,11 +216,11 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       {
          public and_its_process_crashes_after_its_file_changed_preserving_its_length_and_last_write_time_and_the_next_store_starts()
          {
-            ChangeTheMeaningInTheVocabsFileKeepingItsLengthAndLastWriteTime("to eat", "to EAT");
-            StartTheNextStore();
+            ChangeMeaningPreservingFileStamp("to eat", "to EAT");
+            StartNextStore();
          }
 
-         [PCT] public void the_next_store_trusts_the_load_cache() => MeaningOfTheVocab.Must().Be("to eat");
+         [PCT] public void the_next_store_trusts_the_load_cache() => VocabMeaning.Must().Be("to eat");
       }
 
       ///<summary>The vocab's file may not be on the disk yet as the store closes, as a file written in the minute before may not be.</summary>
@@ -229,10 +229,10 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await CloseTheStoreAsync();
-            TearTheVocabsFileKeepingItsLengthAndLastWriteTime();
+            await CloseStoreAsync();
+            SimulateTornVocabFilePreservingStamp();
             Files.RestartMachine();
-            StartTheNextStore();
+            StartNextStore();
          }
 
          [PCT] public void the_next_stores_first_use_fails_naming_the_vocabs_file() =>
@@ -245,13 +245,13 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
          {
             await base.InitializeAsyncInternal();
             _clock.Advance(TimeSpan.FromMinutes(2));
-            await CloseTheStoreAsync();
-            ChangeTheMeaningInTheVocabsFileKeepingItsLengthAndLastWriteTime("to eat", "to EAT");
+            await CloseStoreAsync();
+            ChangeMeaningPreservingFileStamp("to eat", "to EAT");
             Files.RestartMachine();
-            StartTheNextStore();
+            StartNextStore();
          }
 
-         [PCT] public void the_next_store_trusts_the_load_cache() => MeaningOfTheVocab.Must().Be("to eat");
+         [PCT] public void the_next_store_trusts_the_load_cache() => VocabMeaning.Must().Be("to eat");
       }
    }
 }
