@@ -24,12 +24,12 @@ whole machine during the run, which was otherwise idle at about 1.5 cores busy.
 | Build | 8 nodes: seconds | 32 nodes: seconds | 8 nodes: processor-seconds | 32 nodes: processor-seconds |
 |---|---|---|---|---|
 | No-op, nodes started for it | 20.9, 21.4, 21.7, 22.4 | 29.4, 29.9, 30.4, 32.9 | 346 to 373 | 836 to 944 |
-| No-op, nodes kept from earlier builds | 14.0, 13.2, 13.0, 12.2 | 20.1, 14.3, 11.4, 11.2 | 192 to 250 | 223 to 569 |
+| No-op, nodes reused from earlier builds | 14.0, 13.2, 13.0, 12.2 | 20.1, 14.3, 11.4, 11.2 | 192 to 250 | 223 to 569 |
 | Rebuild (`--no-incremental`) | 47.4, 48.5 | 52.6, 55.1 | 782, 817 | 1,376, 1,464 |
 
 - **Nodes started for the build,** as for the first build in a while, or with node reuse off: 8 nodes are 30% faster,
   for less than half the processor time.
-- **Nodes kept from earlier builds,** node reuse's usual case: once 32 warm nodes exist, in the third and fourth rounds, a
+- **Nodes reused from earlier builds,** node reuse's usual case: once 32 warm nodes exist, in the third and fourth rounds, a
   no-op build with all 32 takes about 1 s less than with 8, for about the same processor time. The first rounds show what
   getting there costs: 24 nodes more to start, and then to warm up.
 - **A rebuild:** 8 nodes are 10% faster, for 45% less processor time.
@@ -99,10 +99,10 @@ meanwhile, about 1.7 cores.
   time on.
 - **With C-Measure-Command,** in rounds that alternate the settings, each run started once the machine had been quiet for
   a few seconds (`Wait-UntilTheMachineIsQuiet`, from C-Compare-Commands). C-Measure-Command turns node reuse off. The
-  runs with nodes kept from earlier builds turned it on again in their command line, and their nodes' work, outside the
+  runs with nodes reused from earlier builds turned it on again in their command line, and their nodes' work, outside the
   run's job object, counts in the machine's processor time.
 - **The processor time is the whole machine's,** C-Measure-Command's command and rest-of-the-machine processor time
-  added. The command's alone misses the work of processes outside its job object: kept nodes, the compiler server, and
+  added. The command's alone misses the work of processes outside its job object: reused nodes, the compiler server, and
   Windows Defender scanning what a build writes, about 7 cores during a rebuild.
 - **Test runs were `dotnet test Compze.AllProjects.slnx --no-build --logger trx -m:<n>`,** which is what C-Run-TestRun
   runs, on the default combinations, SqliteMemory with Microsoft, Newtonsoft and AspNetCore or NamedPipes. The database

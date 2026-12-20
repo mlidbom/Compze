@@ -37,8 +37,8 @@ of 2026-11-24, and the starvation of 2026-11-12.
 - **VSTHRD200, the Async suffix in library code:** none left (7f7bda5a5). Public renames, in their changelogs:
   Compze.Internals.SystemBX's `TaskBX.RunAsync`, `RunOnDedicatedThreadAsync`, `ContinueWithAsync`,
   `WithAggregateExceptionsAsync` and `ToCompletedTaskFunc`; Compze.Tessaging.Hosting.Testing's `ConnectToAsync`,
-  `AlsoConnectToAsync` and `DisposeWithoutAwaitingTessagesInFlightAsync`. Compze.Must's `InvokingAsync` keeps its
-  name, with its suppression.
+  `AlsoConnectToAsync` and `DisposeWithoutAwaitingTessagesInFlightAsync`. Compze.Must's `InvokingAsync` retains its
+  sname, with its suppression.
 - **VSTHRD002 in specifications that could await:** the logging, Must, RunOnce, thread-pool tevent store and memory
   image state store specifications await, in `IAsyncLifetime` or `InitializeAsyncInternal` (185a3a0fb, 79f60e94e).
 

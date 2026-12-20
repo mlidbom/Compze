@@ -39,8 +39,8 @@ publishes (RECLAIMED), an id still listed on nuget.org with no project left in t
 and a recorded id that still has listed versions (AWAITING UNLISTING). Run it after any release wave that
 renamed or removed a packable project.
 
-**`C-Unlist-RetiredNuGetPackages`** — prints the plan and stops. `-Execute` carries it out. It refuses to
-run at all while any recorded id belongs to a project in the solution.
+**`C-Unlist-RetiredNuGetPackages`** — prints the plan and stops. `-Execute` carries it out. It rejects the
+operation if any recorded id belongs to a csproj in the solution.
 
 nuget.org's search index takes a few minutes to catch up, so re-run the status command after that rather
 than immediately.
@@ -53,8 +53,8 @@ nuget.org → your account → API Keys → Create, scope **Unlist**, glob patte
 `NUGET_UNLIST_API_KEY` environment variable, or pass it as `-ApiKey`. nuget.org API keys last at most 30
 days, so expect to create a fresh one each time you retire packages.
 
-Keeping unlisting away from publishing is the point, not an inconvenience: a key that could do both would
-let a broken publish run hide packages.
+Unlisting is deliberately separate from publishing. A key that could do both would let a broken publish run
+hide packages.
 
 This is why retiring is a local, deliberate, human-initiated action rather than a CI step. The unlist key
 never needs to reach GitHub.
@@ -66,7 +66,7 @@ Deprecation and unlisting solve different halves of the problem:
 | | Unlisting | Deprecation |
 |---|---|---|
 | Hides from search | yes | no |
-| Tells existing consumers anything | no | yes — reason and successor package |
+| Informs existing consumers | no | yes — reason and successor package |
 | Surfaces in tooling | no | `dotnet list package --deprecated`, Visual Studio |
 | Scriptable | yes | **no — website only** |
 

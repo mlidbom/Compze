@@ -2,8 +2,8 @@
 
 > **Superseded:** this effort is designed, and its first increment built, in
 > [the administration bus's design](../WIP/tessaging-administration-bus.md): listing and retrying the tessages an inbox
-> marked failed, and hearing of failed tries and marks as administration tevents. What follows is kept for its record of
-> what was agreed on the way there.
+> marked failed, and receiving administration tevents for failed handling attempts and failure marks.
+> What follows records what was agreed on the way there.
 
 ## Status
 
@@ -18,13 +18,13 @@ endpoint: the inbox's recovery scan at start re-enqueues it.
 ## What is agreed
 
 - **A retried tessage is handled out of order.** Marking a tessage failed gives up its place in its pair's order, by
-  design. Retrying it later can't give that place back, and the administration surface says so.
+  design. Retrying it later can't restore that position, and the administration surface says so.
 - **The admin UI reaches the endpoints through Tessaging,** never through their tables: the endpoint owns its inbox, and
   only it can retry a tessage, since it owns the handling claim and the handler. Magnus expects the UI to be a Blazor web
   app that optionally runs in an endpoint, or an Avalonia app. Both sit on the same Tessaging contract, so the contract is
   the design decision, and the UI can be chosen later.
 - **Condition: admin tessages never go through the inbox.** The inbox handles exactly-once tessages one at a time, so an
-  exactly-once "retry this" tommand would queue behind the very tessage holding the line. Reads are remotable tueries and
+  exactly-once "retry this" tommand would queue behind the very tessage blocking the queue. Reads are remotable tueries and
   actions typermedia tommands, which are handled outside the inbox. A retry does nothing to a tessage that isn't marked
   failed, so typermedia's at-most-once delivery is enough.
 - **Condition: authorization.** No Tessaging transport authenticates its callers today. An admin surface lets anyone who
@@ -45,13 +45,13 @@ endpoint: the inbox's recovery scan at start re-enqueues it.
 
 The hub drives its long operations, such as removing a worktree, as deferred tommands its exactly-once endpoint sends
 itself ([durable multi-step work on one endpoint](../DONE/durable-multi-step-work-on-one-endpoint.md)). A step that fails
-until its retry policy gives up is marked failed, and the operation's request then waits for ever: the hub needs to hear
+until its retry policy gives up is marked failed, and the operation's request then waits for ever: the hub needs to be notified
 of it, to end the operation's taggregate. Until it can, its handler catches such a failure and records the operation's
-end, giving up the retries. An expected failure, such as git refusing to remove a worktree with changes in it, is the
+end, giving up the retries. An expected failure, such as Git rejecting a request to remove a worktree with changes in it, is the
 hub's domain's to record, and needs none of this.
 
 Considered and dropped there: a failure handler at the handler's registration, run in the unit of work that marks the
-tessage failed. It served only this case, and one that kept throwing would hold the ordered line for ever.
+tessage failed. It served only this case, and one that kept throwing would block the ordered queue indefinitely.
 
 Prior art of the same shape: NServiceBus's ServiceControl is an endpoint of its own that takes in the failed messages
 and publishes a `MessageFailed` integration event for alerting (https://docs.particular.net/servicecontrol/contracts);
@@ -61,7 +61,7 @@ its sagas notice a stuck step by a timeout they requested (https://docs.particul
 
 - The contract's public types, and the package they ship in.
 - What a failed tessage shows: the inbox row already records the last exception's type, message and stack trace, the
-  number of failed tries, and the time the handling spent failing.
+  number of failed handling attempts, and the failing duration.
 - A hook an application can alert from when a tessage is marked failed, beside the query.
 - A failed tessage in an endpoint that is retired can't be retried there: that belongs with
   [peer administration](../WIP/peer-administration.md).

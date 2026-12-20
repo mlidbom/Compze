@@ -24,10 +24,10 @@ These are the lowest-level building blocks. Each is a promotable concept in its 
 
 ---
 
-### SystemCE
+### SystemBX
 > Quality of life extensions and abstractions over System.* — IO, collections, LINQ, etc.
 
-- `src/Compze.Internals.SystemCE`
+- `src/Compze.Internals.SystemBX`
 - **Dependencies**: Contracts, Functional
 - **Status**: Published as NuGet package (internal).
 - **Done since**: `MachineWideSharedObject` moved out and grew into its own sub-product — `IInterprocessObject`, first in Compze.InterprocessObject and since 2026-11-26 in Compze.Threading.Interprocess.
@@ -43,7 +43,7 @@ Compze.Utilities releases three threading packages.
 - `Compze.Threading.Interprocess` — synchronization across processes, including IProcessLock and IInterprocessObject.
 - `Compze.Threading.Testing` — testing utilities for threading code.
 - **Done since**: the interprocess-object candidate shipped as its own sub-product, `Compze.InterprocessObject` (+ `Compze.InterprocessObject.MemoryPack`), and on 2026-11-26 moved into `Compze.Threading.Interprocess`, beside the `IAwaitableProcessShared<T>` it extends (+ `Compze.Threading.Interprocess.MemoryPack`, retired on 2026-11-28 as unused: the built-in JSON serializer covers it).
-- **Dependencies**: Contracts, Functional, SystemCE
+- **Dependencies**: Contracts, Functional, SystemBX
 
 ---
 
@@ -88,8 +88,8 @@ This is the largest sub-product, and the one that composes everything else.
 - `src/Compze.Tessaging` — messaging infrastructure
 - `src/Compze.Teventive.TeventStore` — the tevent store
 - `src/Compze.Tessaging.Hosting.Testing` — testing host
-- **Dependencies**: Nearly everything — Contracts, Functional, Sql, DI, Logging, SystemCE, ThreadingCE, Serialization, Testing, DbPool
-- **Done since**: Teventive is extracted as a top-level sub-product (`Compze.Teventive`). Typermedia was extracted too, then deliberately re-merged (2026-07-17): `Compze.Tessaging` is the paradigm project carrying both siblings - see src/Compze.Tessaging/dev_docs/WIP/tessaging-migration-plan.md.
+- **Dependencies**: Nearly everything — Contracts, Functional, Sql, DI, Logging, SystemBX, ThreadingBX, Serialization, Testing, DbPool
+- **Done since**: Teventive is extracted as a top-level sub-product (`Compze.Teventive`). Typermedia was extracted too, then deliberately re-merged (2026-07-17): `Compze.Tessaging` is the paradigm project carrying both siblings - see src/Compze.Tessaging/dev_docs/DONE/tessaging-migration-plan.md.
 
 ---
 

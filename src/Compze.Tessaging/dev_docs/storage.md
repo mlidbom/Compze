@@ -1,7 +1,7 @@
-# Storage: the domain database, and what Tessaging keeps in it
+# What Tessaging stores in the domain database
 
 This document takes a developer who is new to the Tessaging code from zero to understanding its storage —
-whose database it is, which tables Tessaging keeps in it, how an endpoint's storage is segregated from its
+whose database it is, which tables Tessaging creates in it, how an endpoint's storage is segregated from its
 neighbors', how one-process-per-endpoint is enforced, and how schemas come to exist. It is a companion to
 [Tessaging](tessaging.md), which explains why storage is shaped this way (the consistency
 law and the domain/endpoint/process triad).
@@ -35,8 +35,8 @@ prefixed with the endpoint's name:
 | `«Name»_OutboxTessages` | Sent tessages that a receiver's dispatching row still refers to. A tessage bound to no receiver, such as a tevent no peer subscribes to, has no row |
 | `«Name»_OutboxTessageDispatching` | Per-receiver delivery bookkeeping: each row's `DeliveryStreamSequenceNumber`, null until the outbox's numbering assigns it, receipt, and `IsStranded`. Outbox cleanup, in passes a second apart, deletes each receiver's received rows that no declared predecessor can need any more: of each receiver, the last received row before its first unreceived one stays |
 | `«Name»_OutboxDeliveryStreamCounters` | Per-receiver delivery stream counters: a round of the outbox's numbering advances one as it gives the pair's committed dispatching rows their sequence numbers. One row, under an id no receiver has, is the lock that runs the rounds one at a time |
-| `«Name»_Peers` | Durable peer memory: each remembered peer's identity |
-| `«Name»_PeerHandledTessageTypes` | Each remembered peer's advertisement, one row per type |
+| `«Name»_Peers` | The stored identity of each known peer |
+| `«Name»_PeerHandledTessageTypes` | Each known peer's advertisement, one row per type |
 
 The prefix is what makes an exactly-once endpoint's name **identifier material**: a letter followed by
 letters, digits, or underscores, at most **28 characters**. The cap is derived, not chosen: 63 (PostgreSQL's
@@ -44,13 +44,13 @@ identifier byte limit, the strictest of the three backends) minus 35 (the longes
 generate beyond the name: `IX_«name»_OutboxTessages_Unique_TessageId`, and PostgreSQL's auto-named
 `«name»_InboxDeliveryStreamAdmissions_pkey`) — the derivation is documented in
 `EndpointTableSet`'s remarks, and whoever adds a longer generated identifier re-derives it. A
-non-conforming name fails loud at composition (`EndpointTableSet.For`), never sanitized silently: a
+non-conforming name fails loud at composition (`EndpointTableSet.AssertValidTablePrefix`), never sanitized silently: a
 silently altered name would silently re-home the endpoint's storage.
 
 Creating an endpoint needs nothing beyond the `CREATE TABLE` rights the framework's startup
-schema-creation already uses, on every backend identically — which is what keeps endpoint creation a
-handful of lines with zero operational ceremony. Decommissioning an endpoint's storage means dropping its
-prefixed table-set and deleting its catalog entry (refused while its process lock is held); the
+schema-creation already uses, on every backend identically — so creating an endpoint requires only a
+handful of lines and no additional operational steps. Decommissioning an endpoint's storage means dropping its
+prefixed table-set and deleting its catalog entry (rejected while its process lock is held); the
 administration operation for that act does not exist yet — it is parked as a todo at the catalog surface,
 awaiting its first consumer.
 
@@ -92,7 +92,7 @@ on principle: no timeout can distinguish a paused-but-alive holder from a dead o
 live holder's lease went stale and a claimant legitimately split the endpoint across two processes.
 
 - **Claimed as the first act of starting to listen** — whether this process may run the endpoint at all is
-  decided before anything else touches the database, and before any endpoint state mutates, so a refused
+  decided before anything else touches the database, and before any endpoint state mutates, so a rejected
   claim leaves the endpoint fully un-started.
 - **The lock is a session-scoped database lock on a dedicated held connection** (MS SQL `sp_getapplock`
   session-owned, PostgreSQL `pg_try_advisory_lock`, MySQL `GET_LOCK`): it lives exactly as long as the
@@ -100,15 +100,15 @@ live holder's lease went stale and a claimant legitimately split the endpoint ac
   endpoint's next process claims it with **no waiting and no manual cleanup** — and no pause, however
   long, can lose a live holder's lock: there is no timeout for load, a debugger, or a machine sleep to
   overrun.
-- **A claimant finding the lock held is refused immediately and loudly**
+- **A claimant finding the lock held is rejected immediately and loudly**
   (`EndpointAlreadyRunningInAnotherProcessException`, naming the holding process): the lock being held is
   itself proof of a live holder, so there is nothing to wait out.
 - **Unless the endpoint hands over between processes** (`ExactlyOnceEndpointBuilder.EnableProcessHandover`): then the
-  claimant asks the holder to hand the endpoint over, by holding the lock's **asking lock**, a process lock of its own
-  beside it (`IDatabaseProcessLocks.TryTakeAskingItsHolderAsync`), and waits. The holder looks for an ask every 500 ms
-  with one statement that takes nothing (`WhoAsksForAsync`: `pg_locks`, `IS_USED_LOCK`, `APPLOCK_TEST`), and when asked,
-  stops, disposes its container, and releases the lock last. The claimant releases its asking lock with a statement
-  before it holds the endpoint, so that it never finds its own ask. The design and its walk through the guarantees:
+  claimant requests handover by holding a separate **handover request lock**, a process lock alongside
+  the endpoint's lock (`IDatabaseProcessLocks.TryTakeAskingItsHolderAsync`), and waits. The holder polls for a request every 500 ms
+  with one statement that takes no lock (`WhoAsksForAsync`: `pg_locks`, `IS_USED_LOCK`, `APPLOCK_TEST`), and on receiving
+  a request, stops, disposes its container, and releases the lock last. The claimant releases its request lock with a statement
+  before it holds the endpoint, so that it never finds its own request. The design and its walk through the guarantees:
   [an exactly-once endpoint hands over between processes](DONE/an-exactly-once-endpoint-hands-over-between-processes.md).
 - **The held session is kept alive by a periodic ping** (`DatabaseProcessLockSession`), defeating infrastructure
   that reaps idle database sessions. The ping failing means the domain database is unreachable from the
@@ -116,12 +116,12 @@ live holder's lease went stale and a claimant legitimately split the endpoint ac
   (`EndpointProcessLockSessionLostException`), which stops the endpoint at once: see
   [fatal failures stop the endpoint](WIP/fatal-failures-stop-the-endpoint.md).
 - **Taking the lock records its holder** in the database's `DatabaseProcessLockHolder` table: what it holds the lock
-  for, which process, on which machine, and since when. Advisory bookkeeping for the refusal message and
+  for, which process, on which machine, and since when. Advisory bookkeeping for the rejection message and
   administration; the lock itself is the enforcement, so a crashed process's lingering record blocks
   nothing.
 - **Released at the stop**, last: after the stop has closed the engine to units of work that would begin publishing or
   sending, joined those that began before, and drained the observers — once nothing in the process publishes or sends
-  to the domain database. A unit of work that would begin publishing or sending after the close is refused, so it rolls
+  to the domain database. A unit of work that would begin publishing or sending after the close is rejected, so it rolls
   back, and an outbox row is never written after the endpoint's next process has loaded its backlog.
 - Every catalog act runs with the ambient transaction suppressed — the lock is its own act, never part of
   a business transaction. No clock synchronization is assumed: nothing about the lock is a timestamp.
@@ -155,5 +155,5 @@ rules; `test/Compze.Tests.Integration/Tessaging/Given_two_exactly_once_endpoints
 proves two endpoints conversing exactly-once inside one domain database, the catalog listing both, and the
 catalog's identity rules;
 `Given_two_hosts_each_starting_an_endpoint_with_the_same_name_and_id.cs` and
-`Given_a_domain_database_storing_a_crashed_process_catalog_entry.cs` pin the lock refusal and the
+`Given_a_domain_database_storing_a_crashed_process_catalog_entry.cs` pin the lock rejection and the
 crash-recovery start — the lock, not the lingering bookkeeping, decides.

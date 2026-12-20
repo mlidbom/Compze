@@ -43,7 +43,7 @@ Magnus's decisions, each on a topic of its own, 2026-12-19:
   topic [Compze.Sql blocker: the configuration interface only it reads](cloyt:topic?id=707703987f924900b78a5d699a96a8bc).
   Done in `c9170d6f2`.
 - **Internals means "for building Compze components", so Compze.Sql splits:** its building blocks are
-  `Compze.Internals.Sql.*` again, and thin `Compze.Sql.MicrosoftSql`, `.MySql` and `.PostgreSql` keep the domain database
+  `Compze.Internals.Sql.*` again, and thin `Compze.Sql.MicrosoftSql`, `.MySql` and `.PostgreSql` retain the domain database
   declarations that applications call. Topic [The meaning of Compze.Internals](cloyt:topic?id=8271c264b5fc4a2c81b6fd0a7743e072):
   "It is not that it is unstable, or that it has only internal types. It means that the libraries are intented for building
   compze components", and "a disclaimer, not a prohibition".
@@ -59,7 +59,7 @@ to packages; then Compze.Internals.Logging. All on branch `extracting-compze-sql
 
 - **Configuration,** `c9170d6f2`: the declarations by a connection string's name read .NET's `IConfiguration`;
   `IConfigurationParameterProvider` is gone.
-- **The durable-resource registry,** `47f91629f`: dropped. The memory image state store's files catch .NET's refusal and
+- **The durable-resource registry,** `47f91629f`: dropped. The memory image state store's files catch .NET's rejection and
   name their folder and `AllowNonAtomicCommitsWithDatabase()` themselves.
 - **Warnings,** `7494debea`, then restored: Compze.Sql wrote through a static `SqlWarnings.WriteTo` seam, which each of the
   12 backends pointed at Compze's log, while Compze.Internals.Logging was to stay in Compze. Once Logging was to move with
@@ -77,7 +77,7 @@ to packages; then Compze.Internals.Logging. All on branch `extracting-compze-sql
 - **READMEs,** `e1e439a65`: for implementing storage for Compze components.
 - **The split,** `054636f22`, `25a6c306e`: `Compze.Internals.Sql.Common`, `.MicrosoftSql`, `.MySql` and `.PostgreSql`, with
   their namespaces; thin `Compze.Sql.*` with the declarations, in `Compze.Sql.<engine>.Wiring` as before, so that
-  applications such as Cloyt keep their code. Compze.Sql.Common is retired, in `RetiredNuGetPackageIds.txt`.
+  applications such as Cloyt can use their existing code. Compze.Sql.Common is retired, in `RetiredNuGetPackageIds.txt`.
 - **Specifications,** `d0c059289`: Compze.Sql.InternalSpecifications runs on Compze.Sql's own testing packages, DbPool, DI
   and xUnit, with test infrastructure of its own, copied where Compze's had what it needed.
 
@@ -92,10 +92,10 @@ What still couples the two, and stays:
 - **Compze's specifications follow Compze.Sql's commands** through the `DiagnosticListener` named `Compze.Sql.Specifications`,
   whose `CommandTextAssigned` event `Compze.Internals.Sql.Common.Commands.DbCommandBX.SetCommandText` writes with the command:
   Compze.Tests.Infrastructure's `ServerDatabaseCommandBlocker`, `InjectedDatabaseCommandFailure` and
-  `ConnectionOfADatabaseCommand`. Across fprojs, renaming the listener or the event, or writing something else, breaks them
+  `Sql.DatabaseCommandConnectionCapture`. Across fprojs, renaming the listener or the event, or writing something else, breaks them
   at their next take of Compze.Sql's packages. `DbCommandBX`'s documentation of the listener says so.
 - **Black-box specifications of the backends' API** exist only as Compze's integration tests: see "Specifications" below.
-  They don't hold the move up: the interner and DI moved with their own specifications only, and Compze's suite runs over
+  They don't block the move: the interner and DI moved with their own specifications only, and Compze's suite runs over
   every release of Compze.Sql that Compze takes.
 
 Terms used here:
@@ -124,10 +124,10 @@ Its public face is seven types. Everything else is shared with the backends thro
 - **Commands:** `UseConnection`, `UseCommand`, `ReadRows`, prepared statements and typed parameters, and which driver
   exceptions are deadlocks and key violations.
 - **The schema:** each backend's tables, contributed to one schema-creation batch, run once under an application lock.
-- **Database process locks:** a lock table with holders and asking takes, for Tessaging and the memory image state store.
+- **Database process locks:** a lock table with holders and handover requests, for Tessaging and the memory image state store.
 - **Test databases:** a DbPool's databases, given to a root container's named domain databases.
-- **The type-id interner's database:** `MsSqlTypeIdInternerOnTheDomainDatabase()` and its counterparts hand the interner
-  of the Compze.TypeIdentifiers fproj its database.
+- **The type-id interner's database:** `MsSqlTypeIdInternerOnTheDomainDatabase()` and its counterparts supply the interner
+  of the Compze.TypeIdentifiers fproj with its database.
 
 ## What Compze.Sql uses of Compze
 
@@ -137,7 +137,7 @@ Compze.DbPool and Compze.TypeIdentifiers.Interning's SQL layers.
 | Sproj used | What | What a move takes |
 |---|---|---|
 | Compze.Internals.Logging | 13 members: `CompzeLogger.For`, `ILogger.Info` and `ILogger.Warning`, in `LongDatabaseWaits.cs` (slow statements and opens), `DatabaseProcessLockSession.cs` (a lock's session ended before its release) and `DbCommandBX.LogCommand` | Drop the log lines, as the interner's copies did, or a seam: see below |
-| Compze.Internals.SystemBX | 11 members: `EnumerableBX.ForEach`, `IThrowOnReentrancyAsyncLock`, `TransactionScopeBX.Execute` and `SuppressAmbientAsync`, `TransactionBX.NoTransactionEscalationScope` and `OnCompleted`, `DateTimeBX.ToUniversalTimeSafely` | Copies, as DI's and the interner's took |
+| Compze.Internals.SystemBX | 11 members: `EnumerableBX.ForEach`, `IThrowOnReentrancyAsyncLock`, `TransactionScopeBX.Execute` and `SuppressAmbientAsync`, `TransactionBX.NoTransactionEscalationScope` and `OnCompleted`, `DateTimeBX.ToUniversalTimeRequiringKind` | Copies, as DI's and the interner's took |
 | | `DurableResourcesOfTransactions.TakesPart` and `DurableResource.ThatCanShareItsTransaction` | **Not a copy:** see below |
 | Compze.Abstractions | `IConfigurationParameterProvider.GetString`, in the three `…DomainDatabase(connectionStringName)` overloads | The interface moves with its only reader, or .NET's configuration takes its place: see below |
 
@@ -145,20 +145,20 @@ Compze.DbPool and Compze.TypeIdentifiers.Interning's SQL layers.
 
 `Compze.Internals.SystemBX.TransactionsBX.DurableResourcesOfTransactions` is one static, process-wide record of the durable
 resources in each transaction. Compze.Sql's connection pool records each connection there; the memory image state store
-records its files there, as a resource that refuses to share its transaction
+records its files there, as a resource that rejects sharing its transaction
 (`Compze.Teventive.MemoryImageStateStore._private.Files.DurableFileParticipant`). So a unit of work that writes both is
-refused with a message that names the store's folder, the database connection, and
+rejected with a message that names the store's folder, the database connection, and
 `TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase`, the declaration that allows it.
 
-A copy in Compze.Sql would split the record in two. The unit of work would still be refused, in either order: both take
-part as durable participants, and .NET refuses a second one rather than make the transaction distributed. But the refusal
+A copy in Compze.Sql would split the record in two. The unit of work would still be rejected, in either order: both take
+part as durable participants, and .NET rejects a second one rather than make the transaction distributed. But the rejection
 would be .NET's own, "Implicit distributed transactions have not been enabled", or Compze.Sql's
 `DurableResourceAlreadyInTheTransactionException`, neither naming the files or the declaration; the specifications in
 `Given_a_tevent_store_and_a_memory_image_state_store_stored_in_files.cs` would fail.
 
 **Decided: the registry is dropped.** Magnus, on its topic, 2026-12-19: "The only thing it adds is a better error? If so I
 say we drop it for now. Not worth an fproj". The files can still name themselves and the opt-out when they take part
-second, by catching .NET's refusal, as Compze.Sql's connections do with `DurableResourceAlreadyInTheTransactionException`.
+second, by catching .NET's rejection, as Compze.Sql's connections do with `DurableResourceAlreadyInTheTransactionException`.
 
 ### The logger can't be copied either
 
@@ -212,7 +212,7 @@ at exact versions. So the ways out are:
 ## Specifications
 
 - **Compze.Sql.InternalSpecifications** tested the internals on Compze.Tests.Infrastructure's matrix (`TestEnv.SqlLayer`,
-  `CurrentTestsDbPoolIfNotCloneContainer`) and Compze.Internals.Testing. Since `d0c059289` it runs on Compze.Sql's testing
+  `MatrixDbPoolRegistrations.RegisterMatrixDbPoolIfNeeded`) and Compze.Internals.Testing. Since `d0c059289` it runs on Compze.Sql's testing
   packages and DbPool directly, as the interner's specifications have since `0bc490135`. While it lives in Compze's
   repository, its `EachSqlLayerTheoryAttribute` reads Compze's combinations file. `EveryThreadPoolThreadHeldNamespacePolicy`
   counts its copy of `EveryThreadPoolThreadHeld`.
@@ -220,7 +220,7 @@ at exact versions. So the ways out are:
   `WithOneConnectionPerDatabase`, `WithEveryThreadPoolThreadHeld`, `ProductionSchemaCreation` and the memory image state
   store's and endpoint handover's tests in Compze.Tests.Integration. They stay in Compze. A release of Compze.Sql would be
   verified by its own suite only, so that suite needs black-box specifications of the public API above first.
-- **Code policies:** `ReadersExecuteOnlyInTheReadingOperationPolicy` and `NpgsqlCommandExecuteReaderPolicy` hold the backends
+- **Code policies:** `CodePolicies.DirectReaderExecutionPolicy` and `NpgsqlCommandExecuteReaderPolicy` hold the backends
   and Compze.Sql to one place that executes readers; `TestingPackageDependenciesPolicy` names `Compze.Sql.` packages. Each
   fproj would police its own side.
 
@@ -260,7 +260,7 @@ whatever they need into Compze.Sql; a published API is what makes both sides set
    API, which can follow in the new fproj.
    - ~~A home for `DurableResourcesOfTransactions` that both Compze.Sql and the memory image state store reach.~~ Dropped.
    - ~~Copies of the 12 other SystemBX members; the log lines dropped or given a seam; the declaration by a connection
-     string's name kept in Compze, or `IConfigurationParameterProvider` moved upstream.~~ Copies; `CompzeLogger`, with Logging moving too; `IConfiguration`.
+     string's name retained in Compze, or `IConfigurationParameterProvider` moved upstream.~~ Copies; `CompzeLogger`, with Logging moving too; `IConfiguration`.
    - ~~The 77 internal members the backends use made a public API, named and documented as one, and the InternalsVisibleTo
      grants to the backends removed.~~
    - Black-box specifications of that API, on DbPool directly, in place of what Compze's integration tests cover today.

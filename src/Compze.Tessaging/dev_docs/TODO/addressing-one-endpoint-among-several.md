@@ -17,24 +17,24 @@ them. Cloyt would be the first long-running, everyday use with several instances
 ## What exists today
 
 - **A request/response type needs exactly one live route.** `HandlerAvailability.AwaitTypermediaHandlerAddressAsync`
-  waits, for up to the endpoint's patience (`HandlerAvailabilityTimeout`, 30 seconds by default), until
+  waits, for up to the endpoint's handler-availability timeout (`HandlerAvailabilityTimeout`, 30 seconds by default), until
   `ITessagingRouter.GetTypermediaRoutes(tessageType)` lists exactly one route. With two or more it throws
-  `MultipleHandlersForTypermediaTypeException` once the patience runs out. Routing is by the exact type
+  `MultipleHandlersForTypermediaTypeException` once the timeout expires. Routing is by the exact type
   (`TessagingRouter._typermediaHandlerRoutes`).
-- **An exactly-once tommand binds to one receiver,** the live handler or the sole remembered one
+- **An exactly-once tommand binds to one receiver,** the live handler or the sole known one
   (`IHandlerAvailability.AwaitBindableReceiverAsync`). With several known handlers it throws `MultipleHandlersForTessageTypeException`.
-- **Discovery tells a sender only who an endpoint is and what it serves:** `EndpointInformation` is
-  `{Name, Id, HandledTessageTypes}`. It carries nothing that tells two instances of one role apart, such as a process
+- **Discovery reports to the sender only who an endpoint is and what it serves:** `EndpointInformation` is
+  `{Name, Id, HandledTessageTypes}`. It carries nothing that distinguishes two instances of one role, such as a process
   or a workspace.
-- **The `EndpointId` is the application's choice** (`EndpointConfiguration`), and peers are remembered by it forever.
-  An application that creates a fresh id at each start leaves a remembered peer behind at each restart.
+- **The `EndpointId` is the application's choice** (`EndpointConfiguration`), and peers remain known by that id indefinitely.
+  An application that creates a fresh id at each start leaves another entry in the known peers at each restart.
 - **`IRemotableTypermediaNavigator`** (`PostAsync`, `Post`, `GetAsync`, `Get`) takes no endpoint to send to.
 - **A connect to a pipe that is gone** waits out the named-pipe client's 10-second connect timeout.
 
 ## What can be done today, without changing Compze
 
 Give each instance its own tessage types, or put the target's identity in the tessage, such as the process id and
-start time, and have every other instance's handler refuse it. Neither is good: the first needs as many types as
+start time, and have every other instance's handler reject it. Neither is good: the first needs as many types as
 instances, and the second still fails on exactly-one-route, since every instance advertises the type.
 
 ## Options that came up (none chosen)
@@ -44,10 +44,10 @@ instances, and the second still fails on exactly-one-route, since every instance
   `navigator.At(endpointId).GetAsync(...)`. The exactly-one-route rule then applies only to a send that names no
   endpoint.
 - **A stable `EndpointId` per instance,** such as one derived from the IDE's configuration directory, so that a
-  restarted instance is the same peer and not a new one that is remembered forever.
+  restarted instance is the same peer and not a new one that remains known indefinitely.
 
 ## Related
 
-- [Peers](../peers.md): how peers are remembered, and `RequirePeers` and `DoNotQueueTeventsFor`.
+- [Peers](../peers.md): how the endpoint tracks known peers, and `RequirePeers` and `DoNotQueueTeventsFor`.
 - [A TCP transport and discovery across machines](tcp-transport-and-discovery-across-machines.md): the registry it
   designs has the same question to answer.

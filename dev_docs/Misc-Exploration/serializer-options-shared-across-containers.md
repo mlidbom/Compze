@@ -59,8 +59,8 @@ Checked by reading the code; neither is a hole if the key is the type map's whol
 - **The type map can't change** once built: `TypeMapBuilder.Build()` copies its declarations into an immutable `TypeMap`,
   and only Compze's own `TypeMap` reaches the serializer (`TypesTheTypeMapLists` asserts the internal listing interface).
 - **The options reach no container state,** but the `$type` converters call the type map as they serialize, so a shared
-  options instance answers through the first container's map: the key has to cover everything the map answers from.
-- **Lifetime:** a process-wide cache keeps every type it serialized loaded for the life of the process.
+  options instance uses the first container's map. The key must cover all inputs to the map's lookups.
+- **Lifetime:** a process-wide cache holds references to every type it serialized, so each remains loaded for the life of the process.
 
 ## Built, 2026-12-09
 
@@ -68,9 +68,9 @@ Cloyt's specifications measured System.Text.Json at 20% of the processor time of
 preparing each new container's options (topic 80da3fb7aa8b443ea4a29b7959739702, entry 14), so the cross-container sharing
 was built after all, on the design the holes above were checked for:
 
-- `TypeMapBuilder.Build()` gives one map for equal content: `TypeMapContent` holds everything a `TypeMap` answers from,
+- `TypeMapBuilder.Build()` gives one map for equal content: `TypeMapContent` holds all inputs to a `TypeMap`'s lookups,
   and its equality takes in every field, found by reflection, so a field added later can't be left out of the key.
-- `CompzesJsonSerializerOptions` keeps the options built for each map instance and sequence of a serializer's rules.
+- `CompzesJsonSerializerOptions` caches the options built for each map instance and sequence of a serializer's rules.
 - Both hold weakly: the maps by weak reference, the options in a `ConditionalWeakTable` keyed by the map.
 
 `ContainerStartAndFirstSerializationsBenchmarks` on this workstation, before (main at 2030a4516) and after, each run at

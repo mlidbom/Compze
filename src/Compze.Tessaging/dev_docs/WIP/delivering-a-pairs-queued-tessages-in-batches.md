@@ -1,4 +1,4 @@
-# Delivering a pair's waiting exactly-once tessages in batches: design study
+# Delivering a pair's queued exactly-once tessages in batches: design study
 
 ## Status
 
@@ -15,17 +15,17 @@ branch `delivering-a-pairs-waiting-tessages-in-batches`, for one Tessaging relea
 
 ## The headline
 
-A pair's delivery stream sends, in one exchange, every tessage waiting for it, up to a cap. The receiver admits them in
+A pair's delivery stream sends, in one exchange, every queued tessage, up to a cap. The receiver admits them in
 one transaction, and the sender marks them received in one.
 
 - **Measured on the prototype:** a pair handles 1.2 to 2.7 times as many tevents a second, mostly 1.5 to 2, and then as
   many as its sender publishes. A backlog, such as what waits for a receiver that comes back, is handled 2 to 7 times as
   fast. A tessage alone takes as long as before. The whole suite passes on it in CI.
-- **No timer and no batch size to fill.** A batch goes out as soon as the previous exchange is answered, and holds what
+- **No timer and no batch size to fill.** A batch goes out as soon as the response to the previous exchange arrives, and holds what
   arrived meanwhile. A tessage that finds the stream free goes alone, at once, as today.
 - **The guarantee holds by the constructions it holds by today.** A batch is a run of consecutive sequence numbers. The
   receiver admits each of its tessages by today's rule, in the sender's turn, in one transaction. By construction, a
-  batch is admitted whole, apart from tessages it already had, or refused whole.
+  batch is admitted whole, apart from tessages it already had, or rejected whole.
 - **No public API.** One request kind carries a batch and replaces the two that carried one tessage each, so the
   transport's protocol version goes from 5 to 6.
 
@@ -34,7 +34,7 @@ one transaction, and the sender marks them received in one.
 For each tessage, one after another (`TessagingConnection.ExactlyOnceDeliveryStream`):
 
 1. the sender reads the tessage's predecessor from its dispatching rows;
-2. it posts the tessage and waits for the answer;
+2. it posts the tessage and waits for the reply;
 3. the receiver admits it in a transaction of its own: it advances the pair's high-water mark and inserts the tessage's
    row;
 4. the sender marks it received, in another transaction.
@@ -48,7 +48,7 @@ don't wait for the drive. Ten units of work publishing at once get no more throu
 
 ### When a batch goes out, and what it holds
 
-- **The stream takes the run at the head of its queue:** the lowest-sequenced waiting tessage, and each queued tessage
+- **The stream takes the run at the head of its queue:** the lowest-sequenced queued tessage, and each queued tessage
   whose sequence number follows the previous one's, up to a cap.
 - **The cap:** 100 tessages, or a megabyte of their bodies, whichever comes first; always at least the head. The
   prototype's numbers, to be settled by measuring.
@@ -63,14 +63,14 @@ don't wait for the drive. Ten units of work publishing at once get no more throu
 - **The head declares the predecessor read from the durable dispatching rows,** as each tessage does today, so a hole
   stranding punched is crossed as today.
 - **Each tessage after it declares the one before it in the batch.** Their sequence numbers are consecutive, so no row
-  lies between them, and that is what the read would answer.
+  lies between them, and that is what the read would return.
 
 ### The exchange
 
 - **One request carries the batch,** with each tessage's kind, id, type, body and position, as a single delivery's
   request carries them today. A batch of one is today's delivery.
 - **One request kind carries one or more exactly-once tessages,** and replaces the two that carried an exactly-once
-  tevent or tommand alone. So the transport's protocol version goes from 5 to 6, and peers of the two versions refuse
+  tevent or tommand alone. So the transport's protocol version goes from 5 to 6, and peers of the two versions reject
   each other, as the protocol has them do. The sender's endpoint id goes once, since a batch is one stream's.
 
 ### The receiver admits the batch as one
@@ -79,21 +79,21 @@ In the sender's turn, as today's single tessage:
 
 1. It asserts it maps every tessage's type: as today, a type it doesn't map is a fatal failure.
 2. In one transaction, it applies today's rule to each tessage in order: advance the high-water mark if it equals the
-   declared predecessor and insert the row; at or below the mark, a duplicate; otherwise refused.
+   declared predecessor and insert the row; at or below the mark, a duplicate; otherwise rejected.
 3. It commits, and takes each new tessage into its observers' queues and the handling order, in order, still in the
    sender's turn.
 
-**By construction, a batch is admitted whole, apart from a run of duplicates at its start, or refused whole.** Let the
+**By construction, a batch is admitted whole, apart from a run of duplicates at its start, or rejected whole.** Let the
 mark be M when the batch arrives, with head h declaring p:
 
 - **M = p:** h is admitted and the mark is h. Each next tessage declares the mark, so each is admitted.
 - **M ≥ h:** h is a duplicate. So is each next tessage up to M, and the one after M declares M, so from there each is
   admitted.
-- **M < h and M ≠ p:** h is refused. Each next tessage is above M and declares a tessage above M, so each is refused.
+- **M < h and M ≠ p:** h is rejected. Each next tessage is above M and declares a tessage above M, so each is rejected.
 
-The receiver asserts this shape: an admitted tessage followed by a refused one or a duplicate is a fatal failure, as any
-failure to register is. A refused batch is answered as today's refusal: refused before execution, awaiting its
-predecessor.
+The receiver asserts this shape: an admitted tessage followed by a rejected one or a duplicate is a fatal failure, as any
+failure to register is. The receiver reports the same rejection for a batch as for a single tessage. It rejects the batch before
+execution, pending its predecessor.
 
 ### The sender
 
@@ -109,14 +109,14 @@ Exactly-once in order for each sender and receiver pair, by construction.
   handling order in the order it admitted them, in the sender's turn. The recovery scan orders by the rows' generated
   ids, which the batch's inserts take in stream order.
 - **Exactly once.** Each tessage is admitted by today's rule: once, and a redelivery at or below the mark is a duplicate.
-  A batch may repeat some of a previous one, after an answer was lost: those are the duplicates at its start.
+  A batch may repeat some of a previous one, after an acknowledgement was lost: those are the duplicates at its start.
 - **A failed exchange.** Nothing of the batch was admitted, or all of it was, in one commit. The sender delivers it again:
   as a duplicate, or as new.
 - **The receiver crashes before it commits.** The transaction rolls back whole. The sender delivers the batch again.
 - **The receiver crashes after it commits, before the tessages take their place.** The recovery scan at its next start
   takes them into the handling order, in admission order, as today.
 - **The sender crashes after the receiver commits, before it marks them received.** Its next start reloads them, and the
-  receiver answers them as duplicates. The mark is one transaction, so it is never partly written; and if it were, the
+  receiver acknowledges them as duplicates. The mark is one transaction, so it is never partly written; and if it were, the
   rest would be duplicates too.
 - **Two streams of a pair at once,** when a connection is replaced while the old stream still sends. The receiver
   serializes them in the sender's turn, and the rule decides each tessage: of two overlapping batches, the second is
@@ -124,16 +124,16 @@ Exactly-once in order for each sender and receiver pair, by construction.
 - **Stranding.** A stranded tessage never enters a queue, so it ends a run as a gap. The head after it declares the
   predecessor the durable rows name, as today.
 - **A commit hook that runs late.** The tessage after it is the head of a run, declares the late one as its predecessor,
-  and is refused until the late one arrives: today's behavior, and today's cost.
+  and is rejected until the late one arrives: today's behavior, and today's cost.
 - **Handling, retries and marking failed** come after admission, and are unchanged.
 - **Replacement topologies.** A batch is one connection's, so one receiver's. A tommand bound to its receiver waits for
   that receiver, as today.
 - **The receiver stops.** A batch admitted for execution is registered whole before the drain ends. One that arrives
-  later is answered as stopping, and delivered again later.
+  later receives a stopping response and is redelivered later.
 - **A stream stuck after a redeploy** (topic `78de52a667cd4943b5f15a40e389341b`): walked through below, under "Through
-  the mark a refusal carries".
-- **One difference from today:** a tessage the receiver can't take, of a type it doesn't map or whose body it can't read
-  for its observers, also holds back the tessages ahead of it in its batch. Today those would be admitted. The failure
+  the mark a rejection carries".
+- **One difference from today:** a tessage the receiver can't accept, of a type it doesn't map or whose body it can't read
+  for its observers, also blocks the tessages ahead of it in its batch. Today those would be admitted. The failure
   is fatal either way, and stops the receiver until it is upgraded, so they wait for that too.
 
 ## What it costs: latency
@@ -182,7 +182,7 @@ really run at once would get is not measured here.
 ### A backlog
 
 One unit of work publishes a backlog of tevents, which wait for the delivery stream all at once, as they wait when a
-receiver comes back after being down. The Receiver's handlers give up their place in the handling order, so that
+receiver comes back after being down. The Receiver's handlers use unordered handling, so that
 handling limits as little as it can. Tevents handled a second from the unit of work's commit until the last was
 handled, one tessage at a time → in batches:
 
@@ -237,34 +237,34 @@ decides what a stream gets through, so large batches gain little there. One stat
 command for its admissions, would make a batch's exchange cost little more than one tessage's. `performance:` comments
 at `Outbox.TessageStorage.MarkAsReceivedAsync` and at the inbox's registration say so.
 
-Lifting that limit means taking the sequence number some other way: a counter for each key, as part 2 of
+Lifting that limit means assigning the sequence number some other way: a counter for each key, as part 2 of
 [handling in order per key](../DONE/handling-in-order-per-key.md) would have it, or a sequence assigned after the commit. Neither
 is designed. Both touch what the guarantee rests on, so each would be a study of its own.
 
-## Through the mark a refusal carries (0.54)
+## Through the mark a rejection carries (0.54)
 
-Since 0.54.0 the inbox's refusal says the sequence number it last admitted from the sender, its mark, and a sender that
+Since 0.54.0 the inbox's rejection says the sequence number it last admitted from the sender, its mark, and a sender that
 finds the mark above the predecessor it declared records the stranded tessage at the mark as received
 (`ExactlyOnceDeliveryStream.HasReceiverAdmittedStrandedTessage`). The batch through it:
 
-- **A refused batch is answered as a refused tessage is.** By construction nothing of it was admitted, so its
+- **The receiver reports the same rejection for a batch as for a single tessage.** By construction nothing of it was admitted, so its
   transaction wrote nothing. The inbox reads its mark in the sender's turn, so no admission from the sender has moved it
-  since, and the refusal names the head and that mark.
-- **A mark at or below the head's declared predecessor** is an ordinary refusal, such as a commit hook that runs late:
+  since, and the rejection names the head and that mark.
+- **A mark at or below the head's declared predecessor** is an ordinary rejection, such as a commit hook that runs late:
   the sender backs off, and its next attempt takes the run at the head afresh.
 - **A mark above it** means the receiver admitted rows the sender stranded before recording them: a batch was admitted,
-  its answer was lost, and the receiver came back without some of its types. The sender records the row at the mark as
+  its acknowledgement was lost, and the receiver came back without some of its types. The sender records the row at the mark as
   received, and its next attempt declares it, so the stream goes on, as with one tessage at a time.
 - **What batches change:** one tessage at a time, the only tessage admitted and not recorded was the one at the mark.
   With batches it can be a whole batch, and only its last is recorded as received. The others stay recorded as stranded
-  and never delivered, though the receiver has them: the sender can't tell them from stranded rows it never delivered.
+  and never delivered, though the receiver has them: the sender can't distinguish them from stranded rows it never delivered.
   The guarantee holds, since stranded rows are never delivered again, but the sender's record of them is wrong. Only the
   receiver knows which it admitted, so a fix needs it to say which of the sender's stranded sequence numbers it holds. A
   `bug:` comment at `ExactlyOnceDeliveryStream.HasReceiverAdmittedStrandedTessage` says so, and a topic of its own asks Magnus.
 
 ## Through the writes before the commit (0.53 to 0.55.1)
 
-A unit of work writes its outbox rows, and takes their sequence numbers, just before it commits, under each receiver's
+A unit of work writes its outbox rows, and assigns their sequence numbers, just before it commits, under each receiver's
 counter lock, which it holds through its commit. An asynchronous unit of work makes those writes asynchronously
 (`AsyncWorkBeforeCommit`), as since 0.55.1 a memory image state store's rows too. The batch through it:
 
@@ -272,10 +272,10 @@ counter lock, which it holds through its commit. An asynchronous unit of work ma
   commit hook, or by the backlog's load at start, which reads committed rows. Whether the writes before the commit ran
   synchronously or not changes neither.
 - **A unit of work that rolls back after its asynchronous writes** rolls back its rows and its counter's advance with
-  them, and queues nothing: no row is left for a batch's head to declare, and the next commit takes the sequence number.
+  them, and queues nothing: no row is left for a batch's head to declare, and the next commit assigns the sequence number.
 - **Units of work commit in sequence order,** whatever ran their writes, since each holds the counter lock through its
   commit. Their commit hooks may still run out of order, which leaves a gap at the head of the queue: the run ends there,
-  and the run after it is refused until the late tessage is queued, as one tessage would be today.
+  and the run after it is rejected until the late tessage is queued, as one tessage would be today.
 - **The receiver's side is untouched by them:** the inbox's registration writes only inbox rows, in a transaction of its
   own, and the handlers' units of work, which may write taggregates asynchronously, come after admission, as before.
 
@@ -289,14 +289,14 @@ On the branch `delivering-a-pairs-waiting-tessages-in-batches`, from main with t
    tessage or many ([the protocol's versions](multiplexed-named-pipe-transport.md)).
 3. **Specifications,** in `Compze.Tessaging.InternalSpecifications`: `When_delivery_is_interrupted` interrupts a batch at
    each boundary, and its replay repeats part of the batch before it; `When_tessages_wait_in_a_delivery_stream`
-   specifies the caps, a gap that ends a run, and a run refused whole until the late tessage is queued. With the cap at 1,
+   specifies the caps, a gap that ends a run, and a run rejected whole until the late tessage is queued. With the cap at 1,
    one tessage at a time as before, each of them fails. A performance fact in `ExactlyOnceThroughputPerformanceTests`
    times a backlog of 500 tevents from its unit of work's commit through to the handling of the last: 721 a second on
    MySQL, 893 on PostgreSQL and 514 on SQL Server, against 106, 381 and 270 one tessage at a time (medians, on Magnus's
    workstation against threadripper's servers, durable as production's, 2026-12-14).
 4. **Documents:** the ordering section of [the tevent delivery model](../tevent-delivery-model.md), and the changelog.
 
-What the prototype needed on main went in with it, found by taking-the-sequence-from-committed-rows: the batch's refusal
+What the prototype needed on main went in with it, found by taking-the-sequence-from-committed-rows: the batch's rejection
 names the receiver's mark (commit d8a5e2679), and the specifications' relay reads a batch (commit 2fdad594a).
 
 ## The public API

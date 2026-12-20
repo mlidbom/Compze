@@ -13,7 +13,7 @@ December 2026: DbPool on topic `5b3e4b0e1b0141da9a334a585cad5dc8`, the utilities
 - **Users:** small focused libraries with clear value are how people discover the Compze family.
 
 **What it costs:** a change that spans both sides becomes two releases: the library first, then Compze adapting. A
-breaking change to an API Compze's or DbPool's released packages use keeps the old API through one release, until they
+breaking change to an API Compze's or DbPool's released packages use retains the old API through one release, until they
 have released against the new one.
 
 ## Where each library lives
@@ -83,7 +83,7 @@ fproj does the rest: build, CI and publishing. Compze's "Type ids" page stays on
 
 A new fproj for building Compze components, created as Compze.Internals and renamed Compze.Infrastructure the same
 evening, because applications call some of its packages: topic
-[Internals renamed to Infrastructure?](cloyt:topic?id=e35395710cc142d7920dce4ad7d15aa8). Its Compze.Internals.* packages keep
+[Internals renamed to Infrastructure?](cloyt:topic?id=e35395710cc142d7920dce4ad7d15aa8). Its Compze.Internals.* packages retain
 the label, which Magnus defined on 2026-12-19, on topic
 [The meaning of Compze.Internals](cloyt:topic?id=8271c264b5fc4a2c81b6fd0a7743e072): "It is not that it is unstable, or that it
 has only internal types. It means that the libraries are intented for building compze components", a disclaimer rather than
@@ -96,7 +96,7 @@ a prohibition. The fproj takes, in this order:
    state store and the document db move out too. `dev_docs/sql-coupling-inventory.md` is the mapping, with what is done.
 2. **Compze.Internals.Logging,** with its Serilog backend: topic
    [Compze.Internals is the new fproj](cloyt:topic?id=031beb28ecbd44209e430d48c849868e).
-3. **Compze.Internals.Serialization,** Compze's serializer, which each component that keeps or sends a consumer's types
+3. **Compze.Internals.Serialization,** Compze's serializer, which each component that stores or sends a consumer's types
    builds its own serializer on: topic [Serialization goes to internals](cloyt:topic?id=bf9f7a24874f42aaa8792a01640df4b9).
    Of the Compze.* components to be built outside Compze's fproj, Magnus: "for most that will not be possible without a
    Compze.Internals.Serialization project". It needed steps of its own first: each component's serializer of its own, the

@@ -11,9 +11,9 @@ decided or built.
 
 **Feasible, and smaller than "async versions of the hierarchy" sounds: no second hierarchy is needed. A taggregate's
 publish has two halves. The *publish cascade* (applying the tevent, the taggregate's own tevent handlers, the tevents they
-publish, and the invariant check) is in-memory domain logic and stays synchronous. Only the *hand-out* that follows it,
+publish, and the invariant check) is in-memory domain logic and stays synchronous. Only the *delivery to observers* that follows it,
 where the store writes the tevents and `TaggregateUnitOfWork.Dispatch` publishes them to the participation handlers, waits
-on anything. Giving each publishing member an asynchronous form whose hand-out awaits gives asynchronous participation
+on anything. Giving each publishing member an asynchronous form that awaits delivery to observers gives asynchronous participation
 handlers in the publisher's transaction. Tessaging needs nothing new for it: the asynchronous publish it would await is
 `IUnitOfWorkTeventPublisher.PublishAsync`, the very path "the one deliberate bridge" blocks on today, so exactly-once in
 order holds by construction. About 9 to 14 agent-days, a guess.**
@@ -34,7 +34,7 @@ The code's own terms, used as the code uses them:
 - **Publish cascade:** what `Taggregate.PublishCore` runs at a publish: the tevent applied (`Apply`), then the
   taggregate's own tevent handlers (`TeventHandlers`, declared with `DeclareHandlers`), which may publish more tevents on
   it, each applied in turn, until none is left; then `AssertInvariants`. All in memory, synchronous.
-- **Hand-out:** what follows the cascade, at the outermost publish only (`_reentrancyLevel == 0`):
+- **Delivery to observers:** what follows the cascade, at the outermost publish only (`_reentrancyLevel == 0`):
   `Taggregate.DeliverPendingTevents` delivers each tevent of the ended cascade, in the order published, to the
   observers of `ITaggregate.TeventStream`. A store's session is such an observer. For each tevent, the tevent store
   writes it to its database (`TeventStoreSession.WriteAndDispatch`), and both stores then call
@@ -45,8 +45,8 @@ The code's own terms, used as the code uses them:
 
 Coined here:
 
-- **Option A, asynchronous publishing:** `PublishAsync` beside each publishing member of the hierarchy, whose hand-out
-  awaits.
+- **Option A, asynchronous publishing:** `PublishAsync` beside each publishing member of the hierarchy, which awaits
+  delivery to observers.
 - **Option B, before-commit handlers:** described [below](#option-b-before-commit-handlers).
 - **Single-flow guard:** an assertion that a unit of work's taggregate operations nest and never overlap: one that starts
   from a flow forked off the unit of work, while another is in flight, fails at once.
@@ -58,15 +58,15 @@ Coined here:
 | Part | Becomes | Why |
 |---|---|---|
 | Appliers (`DeclareAppliers`) | **stays synchronous** | An applier that awaited would expose half-applied state to whatever ran meanwhile. |
-| The taggregate's own tevent handlers (`DeclareHandlers`), the cascade | **stays synchronous** | They're domain logic that publishes more tevents on the same taggregate; the invariants are checked once the cascade ends. A nested publish at `_reentrancyLevel > 0` never hands out, so nothing in the cascade waits. |
-| `AssertInvariantsAreMet` | stays synchronous | Runs once the cascade ends, before the hand-out. |
-| The hand-out | **asynchronous form added** | The only part that does I/O or runs participation handlers. |
-| `Taggregate.Publish`, `TeventiveComponent.Publish`, `Tentity.Publish`, `Tentity.CollectionManager.AddByPublishing`, `SharedTomponent.Publish`, `SharedTentity.Publish`, `SharedTentityCollection.AddByPublishing`, and the internal `ITeventiveInternals.PublishInternal`, `ISharedTomponentInternals.PublishInternal`, `ISharedTomponentSlot.PublishInternal` | **each gets an asynchronous twin** | A part's publish reaches the root's; the root's outermost publish hands out. |
-| Creating a taggregate (`ITaggregateStoreUpdater.Create`) | stays synchronous | Since 2026-12-08 the store creates the empty taggregate and follows its `TeventStream` from the start, so its first publish hands out as any other does: `Add`, `ITaggregate.Commit` and `_unCommittedTevents` are gone (compze-clock-is-timeprovider). |
+| The taggregate's own tevent handlers (`DeclareHandlers`), the cascade | **stays synchronous** | They're domain logic that publishes more tevents on the same taggregate; the invariants are checked once the cascade ends. A nested publish at `_reentrancyLevel > 0` never delivers pending tevents, so nothing in the cascade waits. |
+| `AssertInvariantsAreMet` | stays synchronous | Runs once the cascade ends, before the delivery to observers. |
+| The delivery to observers | **asynchronous form added** | The only part that does I/O or runs participation handlers. |
+| `Taggregate.Publish`, `TeventiveComponent.Publish`, `Tentity.Publish`, `Tentity.CollectionManager.AddByPublishing`, `SharedTomponent.Publish`, `SharedTentity.Publish`, `SharedTentityCollection.AddByPublishing`, and the internal `ITeventiveInternals.PublishInternal`, `ISharedTomponentInternals.PublishInternal`, `ISharedTomponentSlot.PublishInternal` | **each gets an asynchronous twin** | A part's publish reaches the root's; the root's outermost publish delivers pending tevents. |
+| Creating a taggregate (`ITaggregateStoreUpdater.Create`) | stays synchronous | Since 2026-12-08 the store creates the empty taggregate and follows its `TeventStream` from the start, so its first publish delivers pending tevents as any other does: `Add`, `ITaggregate.Commit` and `_unCommittedTevents` are gone (compze-clock-is-timeprovider). |
 | `GetForUpdateAsync`, `TryGetForUpdateAsync` | exist already | Built 2026-11-26. |
 | `TaggregateUnitOfWork.Dispatch` | **`DispatchAsync` added** | Calls a `PublishAsync` added to the internal `ITaggregateTeventPublisher`, the same publication as `IUnitOfWorkTeventPublisher.PublishAsync`, which rejects a taggregate's tevent since 2026-12-10. |
 
-So **the invariants hold at every await**: the only awaits are in the hand-out, which begins after the cascade has
+So **the invariants hold at every await**: the only awaits are in the delivery to observers, which begins after the cascade has
 ended and `AssertInvariants` has passed. A taggregate is never awaited on mid-change.
 
 ### A consumer's taggregate
@@ -85,7 +85,7 @@ class Order : Taggregate<Order, IOrderTevent, OrderTevent, IOrderTevent<IOrderTe
    public EntityId WarehouseId { get; private set; }
    public bool IsShipped { get; private set; }
 
-   //Unchanged: a new order has no store yet, so its publish hands out to nobody. AddAsync dispatches its tevents.
+   //Unchanged: a new order has no store yet, so its publish delivers no tevents. AddAsync dispatches its tevents.
    public static Order Place(EntityId warehouseId)
    {
       var order = new Order();
@@ -103,7 +103,7 @@ class Order : Taggregate<Order, IOrderTevent, OrderTevent, IOrderTevent<IOrderTe
 ```
 
 A component or an entity does the same with its own `PublishAsync`; a collection of entities adds with
-`AddByPublishingAsync`, which returns the new entity once its created tevent is handed out.
+`AddByPublishingAsync`, which returns the new entity once its created tevent is delivered to observers.
 
 ### A unit of work, and a handler that awaits inside its transaction
 
@@ -117,7 +117,7 @@ handlers.ForTommand<ShipOrder>(async (ship, unitOfWork, cancellationToken) =>
 //A participation handler of the order's endpoint: it runs inside ShipAsync, in the same transaction, and awaits.
 handlers.ForTevent<IOrderTevent.IShipped>(async (shipped, unitOfWork, cancellationToken) =>
 {
-   //Waits for another unit of work's lock of the stock holding no thread.
+   //Waits for another unit of work's lock of the stock without blocking a thread.
    var stock = await unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdateAsync<Stock>(shipped.WarehouseId);
    await stock.ReleaseReservationAsync(shipped.TaggregateId, cancellationToken);
    await unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(new NotifyCustomer(shipped.TaggregateId), cancellationToken);
@@ -126,22 +126,23 @@ handlers.ForTevent<IOrderTevent.IShipped>(async (shipped, unitOfWork, cancellati
 
 If the shipping, the stock release or the tommand's outbox rows fail, all of it rolls back together.
 
-The AccountManagement sample shows the need in real code: `EmailToAccountMapper.UpdateMappingWhenEmailChanges` keeps the
-email-to-account mapping in the same transaction as the account's change, so two accounts can't commit the same email.
+The AccountManagement sample shows the need in real code: the handler registered by
+`EmailToAccountMapper.RegisterEmailMappingUpdateHandler` maintains the email-to-account mapping in the
+same transaction as the account's change, so two accounts can't commit the same email.
 It was asynchronous, and becomes synchronous under the synchronous-publishing design. Under option A, or option B, it
 could stay asynchronous.
 
 ### What changes inside, briefly
 
-- **The hand-out seam.** Today each store's session subscribes to the public `ITaggregate.TeventStream`, an
-  `IObservable` whose `OnNext` can't be awaited. The sessions would instead register an internal *hand-out target* with
+- **The delivery mechanism.** Today each store's session subscribes to the public `ITaggregate.TeventStream`, an
+  `IObservable` whose `OnNext` can't be awaited. The sessions would instead register an internal *delivery target* with
   the taggregate (through `ITaggregateStoreInternals`), with a synchronous and an asynchronous form. `TeventStream` stays
   for in-memory observers. This is also the occasion to settle the `todo:` on `ITaggregate.Commit` (Magnus, 2026-11-16),
-  which asks for one way in for a store instead of two.
-- **The hand-out loop** gets an asynchronous form, keeping its semantics: tevents in the order published; a publish made
+  which calls for one way in for a store instead of two.
+- **The delivery loop** gets an asynchronous form, preserving its semantics: tevents in the order published; a publish made
   meanwhile on the same taggregate, by a handler, queues its tevents behind and returns, as now; the limit of 100 tevents
-  published while handing out. A failure, cancellation included, marks the taggregate's publish as failed, so the unit of
-  work refuses to commit, as now.
+  published during delivery. A failure, cancellation included, marks the taggregate's publish as failed, so the unit of
+  work rejects the commit, as now.
 - **Calling a synchronous member on a taggregate whose tevents have asynchronous participation handlers** fails at the
   call, before any handler runs, with the synchronous-publishing design's message, and the unit of work rolls back.
 
@@ -159,8 +160,8 @@ be used in the other. Nothing it gives is worth that.
 
 **What one hierarchy with both paths costs:**
 
-- **Each publishing member exists twice:** about eight public or protected members, three internal ones, the hand-out
-  loop, `Dispatch`, each session's hand-out, and `Add`. Most are a few lines over shared code.
+- **Each publishing member exists twice:** about eight public or protected members, three internal ones, the delivery
+  loop, `Dispatch`, each session's delivery to observers, and `Add`. Most are a few lines over shared code.
 - **Asynchrony spreads to callers:** a domain method that awaits makes its callers await, up to the handler or
   navigation that runs it. That is the price of option A, and the reason option B exists.
 - **The mixing hazard:** a synchronous domain method whose cascade publishes a tevent with an asynchronous participation
@@ -176,9 +177,9 @@ be used in the other. Nothing it gives is worth that.
 |---|---|---|
 | **Loading** | Unchanged: it loads everything at its first use, synchronously, once. | Unchanged. |
 | **Getting for update** | `GetForUpdateAsync` exists: `SemaphoreSlim.WaitAsync`, reads nothing. | `GetForUpdateAsync` exists: the database's lock and the history, read asynchronously, on all four SQL layers. |
-| **The hand-out** | An asynchronous form of its `Dispatch`: records the tevent, then awaits the unit of work's `DispatchAsync`. It writes nothing until prepare. | An asynchronous `WriteAndDispatch`: the insert, then `DispatchAsync`. First with today's synchronous insert, then an asynchronous `InsertSingleTaggregateTevents` in the four SQL layers, with the asynchronous form of reading "the history the tevents follow". |
+| **The delivery to observers** | An asynchronous form of its `Dispatch`: records the tevent, then awaits the unit of work's `DispatchAsync`. It writes nothing until prepare. | An asynchronous `WriteAndDispatch`: the insert, then `DispatchAsync`. First with today's synchronous insert, then an asynchronous `InsertSingleTaggregateTevents` in the four SQL layers, with the asynchronous form of reading "the history the tevents follow". |
 | **Adding** | `AddAsync`. | `AddAsync`. |
-| **Saving at commit** | Unchanged: snapshots are taken and the storage written in the transaction's prepare, synchronously. | Nothing to save: each tevent was written at its hand-out. The database commits. |
+| **Saving at commit** | Unchanged: snapshots are taken and the storage written in the transaction's prepare, synchronously. | Nothing to save: each tevent was written at its delivery to observers. The database commits. |
 | **Snapshots** | Unchanged: taken at prepare, restored at load. | It has none. |
 | **Reads outside a unit of work** | In memory already. | `Get` and `TryGet` read the database synchronously. Asynchronous forms are a separate, optional addition. |
 
@@ -191,7 +192,7 @@ Neither store changes. Taggregates publish synchronously, as the synchronous-pub
 The commit. `System.Transactions` has no asynchronous commit, so `TransactionScope.Dispose` commits the database, and the
 memory image state store writes its storage at prepare, holding a thread for that work. That is a thread held for the
 unit of work's own work, not a wait on other work, so it can't starve the pool the way a lock wait can. On Linux, though,
-a synchronous database call on a connection used asynchronously waits for a pool thread to receive its answer (topic
+a synchronous database call on a connection used asynchronously waits for a pool thread to receive the response (topic
 `f524b819fa394b3895c9023481a26c01`); every asynchronous unit of work's commit has that today, and both options make more
 work asynchronous. Only an asynchronous commit removes it: level 4 of the 2026-11-26 spike, a unit-of-work coordinator of
 Compze's own, 15 to 30 agent-days, a guess. Neither option needs it.
@@ -211,19 +212,19 @@ does. Asynchronous code overlaps by forking, and the idiom is tempting:
 await Task.WhenAll(orders.Select(order => order.ShipAsync(cancellationToken)));
 ```
 
-The first `ShipAsync` runs until its hand-out first awaits, and the second starts. Two hand-outs would then interleave
+The first `ShipAsync` runs until the delivery loop first awaits, and the second starts. Two deliveries would then interleave
 in one unit of work. The connection is safe: each transaction's connection is used under a lock
 (`DbConnectionPool.ConnectionOf(transaction).LockedAsync`), so commands serialize. What isn't safe is the in-memory
 state: `TaggregateUnitOfWork._sessions`, both sessions' dictionaries of held taggregates, the taggregates' own fields, and
-the hand-out queues are plain collections, safe for one flow at a time. And the order of the two orders' tevents would
+the delivery queues are plain collections, safe for one flow at a time. And the order of the two orders' tevents would
 depend on scheduling.
 
-**The single-flow guard prevents it, and option A needs it.** The `TaggregateUnitOfWork` keeps the innermost operation in
-flight: a hand-out, or a get for update waiting for its lock. Each records itself in an `AsyncLocal` as it begins, so
+**The single-flow guard prevents it, and option A needs it.** The `TaggregateUnitOfWork` tracks the innermost operation in
+flight: a delivery to observers, or a get for update waiting for its lock. Each records itself in an `AsyncLocal` as it begins, so
 every handler it runs inherits it, while a sibling forked before it began doesn't. An operation may begin only from a
 flow inside the innermost one in flight, or when none is. A handler that publishes on another taggregate, or on the same
 one, is inside; the second `ShipAsync` above isn't, and fails at once, before its cascade changes anything, saying to
-await each before starting the next. A hand-out still in flight when the transaction prepares, as from a `ShipAsync` that
+await each before starting the next. A delivery to observers still in flight when the transaction prepares, as from a `ShipAsync` that
 nobody awaited, fails the prepare, and the unit of work rolls back.
 
 **A gap today, found by reading, not tested:** an asynchronous handler that calls `GetForUpdateAsync` twice through
@@ -266,8 +267,8 @@ or in a transaction something else began, fails at the publish: nothing would ru
 synchronous unit of work has no such point. A before-commit handler is a kind its author chooses, knowing when it runs,
 so no handler's timing changes; and where there's no such point, it fails at the publish.
 
-**What it gives:** full consistency, the handler's effects committing or rolling back with the publisher's, and no thread
-held while it waits on other work: for locks of other taggregates, other endpoints, the outbox's wait for a receiver.
+**What it gives:** full consistency, the handler's effects committing or rolling back with the publisher's, without blocking a thread
+while waiting on other work: for locks of other taggregates, other endpoints, the outbox's wait for a receiver.
 
 **What it doesn't give:** a handler whose effect the publishing code reads before the unit of work ends, in the same unit
 of work. The email-to-account mapping is such a handler if the same unit of work later looks an email up. And a
@@ -275,8 +276,8 @@ before-commit handler that reads the taggregate sees its state at the end of the
 handlers stay synchronous, or need option A.
 
 **Its size:** the before-commit phase in Compze.DependencyInjection's runner, internal; the registration forms for
-best-effort and exactly-once tevent handlers, and the roster's knowledge of the kind; queueing at both publish forms;
-the refusals; the loop limit, like the hand-out's; specifications on both stores and the SQL layers, ordering included;
+best-effort and exactly-once tevent handlers, and the handler map's knowledge of the kind; queueing at both publish forms;
+the rejections; the loop limit, like the delivery loop's; specifications on both stores and the SQL layers, ordering included;
 documentation. About 5 to 8 agent-days, a guess. It is also the first half of level 3 of the 2026-11-26 spike, an
 asynchronous phase before the commit, should Compze later want writes there too.
 
@@ -286,19 +287,19 @@ asynchronous phase before the commit, should Compze later want writes there too.
 
 A taggregate's exactly-once tevent today goes through `TaggregateUnitOfWork.Dispatch`, which blocks on
 `IUnitOfWorkTeventPublisher.PublishAsync`: "the one deliberate bridge". The synchronous-publishing design replaces that
-with a synchronous path. Option A's asynchronous hand-out awaits the same `PublishAsync` the bridge blocked on.
+with a synchronous path. Option A's asynchronous delivery to observers awaits the same `PublishAsync` the bridge blocked on.
 
-| What the guarantee rests on | The bridge, until synchronous publishing lands | Option A's asynchronous hand-out |
+| What the guarantee rests on | The bridge, until synchronous publishing lands | Option A's asynchronous delivery to observers |
 |---|---|---|
-| **The rows** | one tessage row; one dispatching row per remembered subscriber, with its sequence number; each subscriber's counter row advanced by one | the same rows, written by the same code |
-| **One transaction** | the caller's, flowing across `PublishAsync`'s awaits (`TransactionScopeAsyncFlowOption.Enabled`) through the transaction's connection | the same transaction, flowing across the hand-out's awaits too |
+| **The rows** | one tessage row; one dispatching row per known subscriber, with its sequence number; each subscriber's counter row advanced by one | the same rows, written by the same code |
+| **One transaction** | the caller's, flowing across `PublishAsync`'s awaits (`TransactionScopeAsyncFlowOption.Enabled`) through the transaction's connection | the same transaction, flowing across the delivery loop's awaits too |
 | **Sequence order is commit order, per pair** | the counter row's lock, taken in the transaction and held to its end | the same lock, by the same statement |
 | **No deadlock between publishes** | counter rows locked in `EndpointId` order | the same |
 | **Nothing leaves before commit** | the commit hook enqueues the saved tessage | the same hook |
-| **The order of one unit of work's publishes** | the bridge returned only once the rows were written, so each tevent's rows were written before the next was handed out | the hand-out awaits each tevent's `DispatchAsync` before handing out the next, so the same |
+| **The order of one unit of work's publishes** | the bridge returned only once the rows were written, so each tevent's rows were written before the next was delivered to observers | the delivery loop awaits each tevent's `DispatchAsync` before delivering the next, so the same |
 | **Participation before the outbox** | handlers, then the rows | the same |
-| **One flow at a time** | a synchronous thread can't overlap itself | the single-flow guard: **load-bearing**, since without it two hand-outs could interleave in one transaction |
-| **A publish that fails part way** | throws in the transaction, which rolls back | the same; the taggregate's failed publish also refuses the commit, as now |
+| **One flow at a time** | a synchronous thread can't overlap itself | the single-flow guard: **load-bearing**, since without it two deliveries could interleave in one transaction |
+| **A publish that fails part way** | throws in the transaction, which rolls back | the same; the taggregate's failed publish also prevents the commit, as now |
 
 The receiving side, the inbox, doesn't change. So exactly-once in order holds by construction under option A, provided
 the single-flow guard is a hard assertion, never best effort.
@@ -313,7 +314,7 @@ the single-flow guard is a hard assertion, never best effort.
 | **A handler that fails** | `ExecuteUnitOfWorkAsync` throws before `Complete`, and the transaction rolls back with every row |
 
 What a later before-commit publish adds is held under the counter-row locks the unit of work's earlier publishes took,
-to the transaction's end, as now: a before-commit handler that awaits for long holds up other publishers to the same
+to the transaction's end, as now: a before-commit handler that awaits for long blocks other publishers to the same
 receivers for as long. That's a cost of long transactions, under either option, not a change to the guarantee.
 
 ## 5. Complexity and size, honestly
@@ -322,16 +323,16 @@ receivers for as long. That's a cost of long transactions, under either option, 
 
 Each builds with no warnings and passes, and none breaks a consumer:
 
-1. **The hand-out seam:** the internal hand-out target, both forms; the stores' sessions use it instead of subscribing
+1. **The delivery mechanism:** the internal delivery target, both forms; the stores' sessions use it instead of subscribing
    to `TeventStream`. No behavior changes. 1 to 2 agent-days.
-2. **The walking skeleton:** `Taggregate.PublishAsync` and the asynchronous hand-out; `TaggregateUnitOfWork.DispatchAsync`;
-   both sessions' asynchronous hand-out, the tevent store keeping its synchronous insert for now;
+2. **The walking skeleton:** `Taggregate.PublishAsync` and the asynchronous delivery to observers; `TaggregateUnitOfWork.DispatchAsync`;
+   both sessions' asynchronous delivery to observers, the tevent store retaining its synchronous insert for now;
    the single-flow guard and its check at prepare. Specifications: an asynchronous
    participation handler that awaits `GetForUpdateAsync` inside a taggregate's publish, with the pool held; the forked
-   `WhenAll` refused; an unawaited publish refused at prepare; a failure and a cancellation rolling back; exactly-once
+   `WhenAll` rejected; an unawaited publish rejected at prepare; a failure and a cancellation rolling back; exactly-once
    order across several publishes. 3 to 4 agent-days.
 3. **The tevent store's asynchronous insert,** in the four SQL layers, with the reading of the history the tevents follow.
-   Needed on Linux before the hand-out is free of the pool there. 2 to 3 agent-days.
+   Needed on Linux before the delivery to observers is free of the pool there. 2 to 3 agent-days.
 4. **The parts:** `PublishAsync` on components, entities and removable entities, `AddByPublishingAsync`, the shared
    tomponents, tentities and slots. Mostly mechanical, with specifications for each kind of part. 2 to 3 agent-days.
 5. **Documentation:** the taggregate pages and the stores' pages, "Tessaging in one process", the changelogs, the
@@ -345,8 +346,8 @@ agent-days, and it closes today's gap.
 - **The single-flow guard's rule:** that "inside the innermost operation in flight" is exactly right, for nested
   handlers, nested units of work joining the transaction, and synchronous members called from asynchronous flows. It is
   the one new piece of reasoning both options rest on.
-- **Re-entrancy reads differently in asynchronous code.** A handler that awaits a publish on the taggregate being handed
-  out gets a completed task before that publish's tevents reach anyone: they queue behind, as today. That's the same
+- **Re-entrancy reads differently in asynchronous code.** A handler that awaits a publish on the taggregate whose tevents
+  are being delivered gets a completed task before that publish's tevents reach anyone: they queue behind, as today. That's the same
   semantics, but "I awaited it" invites the wrong expectation. The documentation must say it.
 - **Twice the paths to specify:** each kind of part, both forms, both stores, the SQL layers. Matrix specifications keep it
   manageable, but it is real work and a real maintenance cost.

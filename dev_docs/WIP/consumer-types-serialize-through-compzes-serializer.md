@@ -11,7 +11,7 @@ internal serializer interfaces (`ITessagingSerializer`, `ITypermediaSerializer`,
   `ITypeMap`, a GUID, never its .NET name. The cost is one line in the assembly's `IAssemblyTypeMapper` for each such type.
 - **Domain types serialize as they are:** private setters, get-only auto-properties and non-public default
   constructors, with no attributes on the consumer's types.
-- **One set of rules** for everything Compze keeps or sends of a consumer's.
+- **One set of rules** for everything Compze stores or sends of a consumer's.
 
 ## What breaks the rule today
 
@@ -20,7 +20,7 @@ A survey of every sproj under `src/`, by every call to a serializer:
 | Where | What it serializes | Verdict |
 |---|---|---|
 | Compze.Teventive.MemoryImageStateStore (`SnapshotJson`) | taggregate snapshots, in files and rows, with the consumer's `JsonSerializerOptions` | **breaks the rule:** moves to Compze's serializer |
-| Compze.Teventive.MemoryImageStateStore.MemoryPack | the same snapshots, in a cache under `.state-store` | a cache, rebuilt from the files: **keep** (below) |
+| Compze.Teventive.MemoryImageStateStore.MemoryPack | the same snapshots, in a cache under `.state-store` | a cache, rebuilt from the files: **retain** (below) |
 | The tevent store, Tessaging, Typermedia, the document db | tevents, tessages, results, documents | already Compze's serializer |
 | DbPool, Compze.Threading.Interprocess, the endpoint advertisement, `InterprocessEndpointRegistry`, the store's own commit journal | Compze's own plumbing | outside the rule, as Magnus decided |
 | Compze.Must | anything, for an assertion's message | neither stores nor sends: outside the rule |
@@ -53,7 +53,7 @@ would hit every snapshot:
   fbe8bf8b0cd94b06b792f804cdf2ea06, Magnus's "Yes" to treating a collection as System.Text.Json does "only if the underlying
   collection is one of the built in ones, or a collection expression"): a `List<T>`, `HashSet<T>` or `Dictionary<,>` that is
   what the interface reads back as, or a collection expression's list, `[]` included, is written with no `$type` again. Any
-  other collection keeps its `$type`.
+  other collection retains its `$type`.
 - **A member marked to be left out is written anyway.** Newtonsoft ignores System.Text.Json's `[JsonIgnore]`, so a
   computed property, such as Cloyt's `ProcessInItsFile.RunInIt`, is written. It honours the BCL's
   `[IgnoreDataMember]`. **Fix:** Compze's serializer honours `[JsonIgnore]` too. Both are the BCL's, so a consumer marks
@@ -70,8 +70,8 @@ Greenfield: what Compze's serializer writes changes for tevents and tessages too
   and `NewtonsoftDocumentDbSerializer()` are. Compze.Hosting.Testing's serializer registrar adds it, so the store's
   specifications run on every pluggable serializer.
 - **The builder loses its options:** `StoreInJsonFiles(folder, files => …)`,
-  `StoreInJsonFiles<TService>(folderWith, files => …)` and `StoreInDomainDatabase(rows => …)`. A store composed
-  without the serializer is refused when the container is built, with a message naming the registrar.
+  `StoreInJsonFiles<TService>(getFolder, files => …)` and `StoreInDomainDatabase(rows => …)`. A store composed
+  without the serializer is rejected when the container is built, with a message naming the registrar.
 - **What a consumer maps:** the types of polymorphic values in its snapshots, one line each, as for tevents. The snapshot
   type itself needs none: the store knows it from the class.
 - **Unchanged:** the files' layout, `ITaggregateJsonFiles`, the journal, the lock, reloads comparing serialized text,
@@ -105,9 +105,9 @@ build is:
   and deletes only its own temporary files under `.state-store`. Once both consumers have moved, the branch goes, and
   this part of the design is cut down to a line.
 - **The cost:** the public release doesn't notice storage that was never moved. It reads it as Compze's serializer can,
-  which may lose data silently. As far as I know, only JAStudio and Cloyt hold such storage, and both will be told.
+  which may lose data silently. As far as I know, only JAStudio and Cloyt hold such storage, and both will be notified.
 - **As built** (2026-11-29): the branch `harmonize-serialization-migration`. The record is the file
-  `written-by-compzes-serializer.txt` beside the classes' folders, which version control keeps with the files, or a row of
+  `written-by-compzes-serializer.txt` beside the classes' folders, which version control tracks with the files, or a row of
   the class name `compze:written-by-compzes-serializer`, each written in the commit that rewrites everything. (It lay in
   `.state-store` at first, which version control ignores, so a fresh clone of a moved corpus would have been moved again:
   found on JAStudio's real corpus, 2026-11-30.) The load cache a move writes is of the files before the rewrite, so the
@@ -126,7 +126,7 @@ it was built. The rule says so: a cache rebuilt from what Compze's serializer st
 ### 5. `EntityIdJsonConverter` stays
 
 No Compze component will serialize a consumer's ids with System.Text.Json any more. It stays for consumers' own
-System.Text.Json, such as a web API answering with an `EntityId`, and for the endpoint advertisement's `EndpointId`. The
+System.Text.Json, such as a web API responding with an `EntityId`, and for the endpoint advertisement's `EndpointId`. The
 sealed ids, merged 2026-11-30, made it private: each id type carries its converter as its attribute.
 
 ### 6. The rule, written down
@@ -174,7 +174,7 @@ reading. Loading took 377 ms with Compze's serializer, against 395 ms with Syste
 - **A Compze serializer on System.Text.Json,** for speed or Native AOT. The renames could be had through a
   `JsonTypeInfo` modifier that takes the polymorphism from the type map. Under AOT, though, the consumer would supply a
   source-generated context for every type, and private setters can't be reached without attributes or reflection. So
-  "domain types as they are" under AOT is unverified, and probably partial. Nothing asks for it now.
+  "domain types as they are" under AOT is unverified, and probably partial. Nothing requires it now.
 - **Options for Compze's format,** such as camelCase: a format for every consumer, not one per store.
 - **Rows naming their class by its `TypeId`.** `rows.ClassNamed<User>("user")` is a rename-safe name for a class, which is
   the type map's job too. I first recommended replacing it, but a row's class name is how part 3 finds what the earlier

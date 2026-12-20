@@ -18,7 +18,7 @@ never sends or publishes. Since the fatal path (`fatal-failures-stop-the-endpoin
   `TeventTypeClosures` asserts, once per wrapper type, that the publisher maps the tevent's **type-closure**: every type
   a subscription matching the tevent can be built from. Then every subscription that matches the tevent resolves at the
   publisher, so one it can't resolve matches nothing it publishes. The assertion runs before participation, for both
-  remote legs, and again on an outbox row before deciding the peer renounced it (`Outbox.PeerLifecycleObserver`), since
+  remote legs, and again on an outbox row before deciding the peer no longer accepts it (`Outbox.PeerLifecycleObserver`), since
   the row may come from an earlier run of the endpoint that mapped more.
 - **The type-closure:** a subscription is a type assignable to `IPublisherTevent<IRemotableTevent>` that the published
   wrapper is assignable to: one of its supertypes, or one with type arguments changed through variance. A covariant
@@ -52,8 +52,8 @@ never sends or publishes. Since the fatal path (`fatal-failures-stop-the-endpoin
   send. By the argument above, no subscription or handler that matches is skipped, so the rows are the same as if every
   type id resolved. Nothing in the delivery streams changes.
 - **The receiver's fatal failure:** the receiver throws before its inbox admits the tevent, so nothing is recorded. Its
-  publisher gets a failure, which it retries as churn, keeping the tevent at its place in the pair's stream, with every
-  later tessage of the pair behind it. The receiver stops; the publisher's retries then meet `PeerUnreachableException`
+  publisher gets a failure, which it retries as churn, preserving the tevent's position in the pair's stream, with every
+  later tessage of the pair behind it. The receiver stops; the publisher's retries then fail with `PeerUnreachableException`
   until the receiver runs again. Upgraded, it admits the tevent in order, and the stream goes on. Not upgraded, it stops
   again on the same tevent. A best-effort tevent may be lost, as best-effort delivery allows.
 

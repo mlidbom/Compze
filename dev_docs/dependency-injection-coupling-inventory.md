@@ -35,7 +35,7 @@ Terms used here:
   lines of shipped code and 3,700 of specifications before the unit of work left.
 - **Compze code:** every other sproj in Compze's repository.
 - **The unit of work:** `Compze.UnitOfWork.IUnitOfWorkResolver`, `Compze.UnitOfWork.UnitOfWorkId`, the `ExecuteUnitOfWork`
-  and `ExecuteUnitOfWorkAsync` runners, and their internals. Its design is in `src/Compze.UnitOfWork/dev_docs/unit-of-work.md`.
+  and `ExecuteUnitOfWorkAsync` runners, and their internals. Its design is in [unit-of-work.md](https://github.com/mlidbom/Compze.Infrastructure/blob/main/src/Compze.UnitOfWork/dev_docs/unit-of-work.md).
 
 ## What DI uses of Compze code
 
@@ -67,13 +67,13 @@ Within DI, Compze.DependencyInjection grants its internals to the Autofac and Mi
 Compze.DependencyInjection.Extensions.Hosting to the two hosting adapters. Those stay within DI, released together.
 
 Before the unit of work left, three more crossed: `IScopeFactoryUnitOfWorkRunner.ExecuteUnitOfWorkAsync(action,
-transactionTimeout)` and `UnitOfWorkId.OfTheAmbientTransaction`, used by Tessaging, and `AmbientUnitOfWork.Of`, used by
+transactionTimeout)` and `UnitOfWorkId.OfTheAmbientTransaction`, used by Tessaging, and `IUnitOfWorkResolver.InTheAmbientTransaction`, used by
 Teventive. They are Compze.UnitOfWork's internals now.
 
 ## Why the unit of work couldn't move with DI
 
 `TransactionScopeBX.ExecuteAsync` does, before it commits, the work that Compze code registered with
-`Compze.Internals.SystemBX.TransactionsBX.AsyncWorkBeforeCommit`: the outbox's saves (`Outbox.UnitOfWorkBatch.cs`), the
+`Compze.Internals.TransactionsBX.AsyncWorkBeforeCommit`: the outbox's saves (`Outbox.UnitOfWorkBatch.cs`), the
 inbox's admissions (`Inbox.UnitOfWorkBatch.cs`) and the taggregate store's unit of work (`TaggregateUnitOfWork.cs`).
 That registry is static in Compze.Internals.SystemBX. A copy in another repository would commit units of work without
 doing that work. `TransactionScopeBX` is also Compze's transaction policy, which 29 files across Compze code use directly.

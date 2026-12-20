@@ -11,7 +11,7 @@ A synchronous call that, somewhere below it, waits for work on the thread pool s
 busy, and the busier the process, the longer. It shows as timeouts that come and go with load: the 2026-11-12 CI
 starvation, and the memory image state store's deck flake of 2026-11-24.
 
-The deck flake: forty units of work from `Task.Run`, queued on one deck, kept every pool thread blocked. The store's
+The deck flake: forty units of work from `Task.Run`, queued on one deck, blocked every pool thread. The store's
 PostgreSQL reads were synchronous commands of two statements, and Npgsql 9 sends the second statement, and flushes the
 whole command, from the thread pool (`NpgsqlCommand.Write`, its `ConstrainedConcurrencyScheduler`). PostgreSQL received
 nothing: `pg_stat_activity` showed the backends idle in `ClientRead` while the client threads waited in `recv`, for 1.6
@@ -49,7 +49,7 @@ holds the pool, `Threading.EveryThreadPoolThreadHeld` in Compze.Tests.Infrastruc
 
 Fixed 2026-12-03 on branch `synchronous-publishing` (topics `475f0f43cf5e4d8a8340058093a45a76` and
 `1072e44eed7d471b9258b1dda96f180d`): a synchronous call runs only handlers registered in their synchronous form, and
-refuses an asynchronous one before any runs, in the local navigators, the publishers and the synchronous loopback of
+rejects an asynchronous one before any runs, in the local navigators, the publishers and the synchronous loopback of
 `IRemotableTypermediaNavigator`. `Publish` writes an exactly-once tevent's outbox rows with synchronous commands, so
 `TaggregateUnitOfWork.Dispatch` lost its bridge, and `IUnitOfWorkTommandSender` got a synchronous `Send`. The design, as
 built, is `src/Compze.Tessaging/dev_docs/WIP/synchronous-calls-run-only-synchronous-handlers.md`.
@@ -57,7 +57,7 @@ built, is `src/Compze.Tessaging/dev_docs/WIP/synchronous-calls-run-only-synchron
 Fixed 2026-12-04 on branch `synchronous-typermedia-connect` (topic `2170db22a9a5477bb7c9b4ceeb41ee65`): a process's first
 reservation from a DbPool service. `TypermediaClient.Connect` connects a pure client with no pool thread over named pipes
 and TCP; `NetworkEndpointRegistry`'s client side connects and converses with blocking calls on threads of its own; and the
-DbPool service's client checks that the registry server answers with a blocking connect and connects with `Connect`.
+DbPool service's client checks that the registry server responds with a blocking connect and connects with `Connect`.
 Since DbPool's own protocol (branch `dbpool-own-protocol`, 2026-12-05), the DbPool service's client uses neither: it
 connects, writes and reads with blocking sockets of its own.
 
@@ -67,7 +67,7 @@ Synchronous waits on a task in library code, outside tests, that remain:
   seven. Not yet checked whether they run on threads of their own, where blocking costs no pool thread.
 
 Fixed 2026-12-18. See [container-disposal-of-async-only-components.md](../DONE/container-disposal-of-async-only-components.md)
-for synchronous refusal, asynchronous cleanup and the delivery streams' shutdown.
+for synchronous rejection, asynchronous cleanup and the delivery streams' shutdown.
 
 And a synchronous wait for a taggregate (found 2026-11-26 by the helper async-local-navigators, measured on SQLite in
 memory, on Windows): **a unit of work that awaits while it holds a memory image state store taggregate, with others
@@ -99,10 +99,10 @@ possibly the strange errors, which the commit doesn't describe.
 2. **Done 2026-12-03: pool-held specifications for each synchronous surface and operation,** in the namespace
    `WithEveryThreadPoolThreadHeld` of Compze.Tests.Integration and of Compze.DbPool.Tests, whose `README.md` holds the
    checklist: each surface and operation on each persistence layer and OS, and each stall's cause and topic. A code
-   policy keeps every such specification there. Each runs its call with `Threading.EveryThreadPoolThreadHeld`, whose timeout names
+   policy requires every such specification to be there. Each runs its call with `Threading.EveryThreadPoolThreadHeld`, whose timeout names
    the stack the call waited in.
 3. **The fixes** of what the policy and the specifications find. Found 2026-12-03: the document db's PostgreSQL writes
    (fixed the same day, topic `0d90b1f6553f49d4ba45313bb623533c`), and the race in Linux's sockets above. Confirmed with
    their stacks: the topics `8b02c60da62a484099be31acc26b5128`, `475f0f43cf5e4d8a8340058093a45a76` and
-   `1072e44eed7d471b9258b1dda96f180d`. Compze's PostgreSQL connections now refuse a synchronous command of more than one
+   `1072e44eed7d471b9258b1dda96f180d`. Compze's PostgreSQL connections now reject a synchronous command of more than one
    statement at once, naming it, wherever it is written.

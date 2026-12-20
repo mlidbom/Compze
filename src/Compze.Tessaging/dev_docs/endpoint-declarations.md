@@ -10,7 +10,7 @@ host *are* and how they run; this document explains how an endpoint comes to exi
 
 Creating a running endpoint always involves exactly three pieces:
 
-| Piece | Type | Answers | Who writes it |
+| Piece | Type | Defines or produces | Who writes it |
 |---|---|---|---|
 | The **declaration** | a class inheriting `ExactlyOnceEndpointDeclaration<TIdentity>` or `BestEffortEndpointDeclaration<TIdentity>` | what the endpoint IS: identity, handlers, topology stance | the application, once per endpoint |
 | The **environment** | a class implementing `IEndpointEnvironment` | where it runs: transport, serializer, discovery, the actual domain database | the deployment, once per deployment |

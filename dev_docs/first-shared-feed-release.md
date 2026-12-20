@@ -27,7 +27,7 @@ asset digests matched the artifact. [Draft-creation fix](https://github.com/mlid
 At 22:32:03 UTC all 29 package URLs on the shared feed returned 404 and the feed inventory was empty: the release's
 prune job had removed them once nuget.org listed them. Its Pages branch had one reachable commit. Two seconds later a
 fresh SQL consumer restored the same version from nuget.org. Since 2026-12-05 releases don't prune: a daily workflow of
-mlidbom/nuget-feed removes a version a week after nuget.org lists it. Since 2026-12-12 that workflow keeps the last
+mlidbom/nuget-feed removes a version a week after nuget.org lists it. Since 2026-12-12 that workflow retains the last
 week's versions, each package's newest 3 and what they depend on, whether nuget.org has them or not.
 
 The hosted website step stopped after DocFX printed a color-formatted zero-warning summary. The release's publishing

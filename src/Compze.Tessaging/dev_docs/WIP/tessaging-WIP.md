@@ -19,11 +19,11 @@ the current-state docs are the living truth.
   [the style-substrate evaluation, question 6](../DONE/style-substrate-and-hosting-evaluation.md); to be
   designed properly in its own effort.
 - **The ultimate home of `EndpointHost` and `InterprocessEndpointRegistry`** — the homes decision deferred
-  this to the Host demotion; the demotion kept the project shapes unchanged, so the question is now free-
+  this to the Host demotion; the demotion preserved the sproj structure, so the question is now free-
   standing: `Compze.Hosting` holds a ~60-line convenience and the same-machine registry, and whether either
   deserves a different home is an open naming/homes conversation.
 - **Awaiting a subscriber's first contact on the production surface** — exactly-once tevent fan-out
-  membership is the remembered subscribers, and first contact is the boundary; readiness covers only
+  membership is the known subscribers, and first contact is the boundary; readiness covers only
   single-handler kinds and `RequirePeers` only the best-effort queues, so a production application that
   publishes exactly-once tevents right at startup and must not lose them to the discovery race has no
   first-class await for "my known subscriber has been met" — today it would poll `IPeerRegistry.Peers`, and
@@ -42,7 +42,7 @@ the current-state docs are the living truth.
   consistency law, the engine, endpoints, storage, topology, administration.
 - [tevent-delivery-model.md](../tevent-delivery-model.md) — how tevents travel: the delivery ladder,
   publishing, subscribing, observation, ordering.
-- [peers.md](../peers.md) — the endpoint's memory of its peers and everything computed from it:
+- [peers.md](../peers.md) — the endpoint's known peers and everything computed from it:
   fan-out membership, receiver binding, queue-while-down, advertisement lifecycle, waiting
   sends and readiness.
 - [storage.md](../storage.md) — the domain database: per-endpoint table-sets, the endpoint
@@ -61,13 +61,13 @@ the current-state docs are the living truth.
 
 - [DONE/durable-multi-step-work-on-one-endpoint.md](../DONE/durable-multi-step-work-on-one-endpoint.md) — deferred
   handlers, in a transaction of their own, a registration's transaction timeout, the handling order, handler
-  cancellation and a stop that lets go: for Cloyt's hub, released in Compze.Tessaging 0.15.0-alpha.
+  cancellation and a stop that releases resources: for Cloyt's hub, released in Compze.Tessaging 0.15.0-alpha.
 - [DONE/tessaging-migration-plan.md](../DONE/tessaging-migration-plan.md) — the ten-phase migration, executed
   in full: debris → homes → one router → the engine → endpoint types → observation → synchrony → readiness →
   storage → the Host demotion.
 - [DONE/tessaging-target-design.md](../DONE/tessaging-target-design.md) — the destination, built in full: the
   design record behind the current-state docs.
-- [DONE/durable-peer-topology.md](../DONE/durable-peer-topology.md) — peer memory, queue-while-down, shrink,
+- [DONE/durable-peer-topology.md](../DONE/durable-peer-topology.md) — known peers, queue-while-down, shrink,
   decommission.
 - [DONE/readiness-and-waiting-sends.md](../DONE/readiness-and-waiting-sends.md) — waiting sends and the
   readiness awaitable.

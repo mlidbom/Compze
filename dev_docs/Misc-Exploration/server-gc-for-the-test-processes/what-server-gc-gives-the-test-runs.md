@@ -51,9 +51,9 @@ were.
 
 A single job's test time varies by 15 to 20% between full runs of the same code. The Linux tests moved with their builds,
 so with the runners' speed. The Windows tests took 4 to 6% longer in all three runs, but their builds did too, 2 to 7%:
-a small loss can't be told from slower runners.
+a small loss can't be distinguished from slower runners.
 
-The first run failed one Tessaging specification on Windows; the failure is unexplained, and handed to compze-owner-rep
+The first run failed one Tessaging specification on Windows; the failure is unexplained, and was assigned to compze-owner-rep
 as a hunt of its own.
 
 ## How it was measured
