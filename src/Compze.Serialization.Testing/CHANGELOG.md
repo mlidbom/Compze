@@ -4,6 +4,14 @@ All notable changes to Compze.Serialization.Testing, named Compze.Serialization.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.80.0-alpha
+
+- **`Snapshot<TTaggregate, TSnapshot>(snapshot)`, with no name, lists a snapshot among its class's samples known by the
+  class's TypeId,** so renaming the class, or the words of its domain, changes no sample. The class needs a mapping in
+  an assembly declared to the samples, `types => types.MapTypesFromAssemblyContaining<VocabNote>()`; listing the
+  snapshot of a class with none throws, naming it. The sample's file is named by the class's name.
+  `Snapshot<TTaggregate, TSnapshot>("vocab", snapshot)` keeps knowing them by the name you give.
+
 ## 0.79.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
