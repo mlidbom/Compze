@@ -17,7 +17,7 @@ static class TypermediaTransportRegistrar
    /// (<see cref="IEndpointTransportClient"/>) that the endpoint's protocol declaration (or a client-only composition's<br/>
    /// transport-client registration) supplies.</summary>
    internal static IComponentRegistrar TypermediaTransport(this IComponentRegistrar registrar)
-      => registrar.EndpointInformationQueryTransportIfNotRegistered()
+      => registrar.RegisterEndpointInformationQueryTransportIfMissing()
                   .Register(_private.TypermediaTransport.RegisterWith);
 }
 

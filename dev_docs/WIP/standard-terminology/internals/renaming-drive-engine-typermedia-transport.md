@@ -77,3 +77,14 @@ sequence number. Both retain their wire values. **Endpoint discovery** still ser
 | `PoolFreeTimer.Scheduling` | `DedicatedThreadTimer.ScheduledCallback` | A callback ordered by due time and sequence number. |
 
 The **remote call budget** comes from the caller's deadline or the remaining milliseconds in the request.
+
+## Connection establishment
+
+| Before | After | Meaning |
+|---|---|---|
+| `Transport.ConnectionListenerOutsideAnyEndpoint` | `Transport.StandaloneConnectionListener` | Accepts connections without an endpoint. |
+| `Tcp.TcpConnectByName` | `Tcp.TcpHostConnector` | Resolves a host and overlaps attempts across address families. |
+
+A **connection timeout** covers DNS and connection attempts. TCP **connection refused** retains the socket term.
+**Keepalive** uses an idle time, interval and retry count. Named pipes retain the unversioned and versioned prefixes,
+URI scheme, connection attempt timeout and cancellation retry interval.

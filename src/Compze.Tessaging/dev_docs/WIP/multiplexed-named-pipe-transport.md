@@ -345,7 +345,7 @@ be told from a peer that is not there by the versions before it.
 
 - **Named pipes: the name.** A pipe is named `Compze.v<version>.` and then what makes its name unique. A client
   reads the version from the name and does not connect to a pipe of another version, whether it exists or not
-  (`NamedPipeAddress.VersionSpokenByTheServerOf`). The first version named its pipes `Compze.` and 32 hexadecimal
+  (`NamedPipeAddress.FindServerProtocolVersion`). The first version named its pipes `Compze.` and 32 hexadecimal
   digits, which is read as version 1.
 - **A framed connection, over TCP or a pipe: the preface.** A preface is `CPZE` and one byte, the version. A client
   says its preface first. An endpoint answers with its own, also to a client whose version it does not speak

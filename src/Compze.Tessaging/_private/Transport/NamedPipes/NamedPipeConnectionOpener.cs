@@ -15,17 +15,17 @@ namespace Compze.Tessaging._private.Transport.NamedPipes;
 /// not connect: it throws an <see cref="ProtocolVersionMismatchException"/>, whether the pipe exists or not.</remarks>
 ///<remarks>The pipe is read and written with blocking calls only (see <see cref="IConnectionOpener"/>), which takes a different<br/>
 /// pipe on each kind of system. On Windows, an <see cref="OverlappedPipeStream"/>. Elsewhere .NET's pipes are Unix domain<br/>
-/// sockets, so the pipe is created without <see cref="PipeOptions.Asynchronous"/> and never used asynchronously, which keeps<br/>
+/// sockets, so the pipe is created without <see cref="PipeOptions.Asynchronous"/> and never used asynchronously, which leaves<br/>
 /// its socket blocking; disposing it ends a blocking read or write, as for a TCP socket.</remarks>
 sealed class NamedPipeConnectionOpener : IConnectionOpener
 {
-   const int MillisecondsToWaitForEachConnect = 250;
+   const int ConnectionAttemptTimeoutMilliseconds = 250;
 
    public Stream OpenConnection(EndpointAddress address, CancellationToken cancellationToken)
    {
-      var pipeName = NamedPipeAddress.PipeNameFrom(address);
-      if(NamedPipeAddress.VersionSpokenByTheServerOf(pipeName) is {} serversVersion && serversVersion != ExchangeFraming.Version)
-         throw new ProtocolVersionMismatchException(localProtocolVersion: ExchangeFraming.Version, endpointProtocolVersion: serversVersion);
+      var pipeName = NamedPipeAddress.GetPipeName(address);
+      if(NamedPipeAddress.FindServerProtocolVersion(pipeName) is {} serverProtocolVersion && serverProtocolVersion != ExchangeFraming.Version)
+         throw new ProtocolVersionMismatchException(localProtocolVersion: ExchangeFraming.Version, endpointProtocolVersion: serverProtocolVersion);
 
       var options = OperatingSystem.IsWindows() ? PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly : PipeOptions.CurrentUserOnly;
       var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, options);
@@ -36,13 +36,13 @@ sealed class NamedPipeConnectionOpener : IConnectionOpener
             if(!NamedPipeAddress.Exists(pipeName)) throw new NoServerAtTheAddressException($"No version {ExchangeFraming.Version} pipe at {address}.");
             try
             {
-               pipe.Connect(MillisecondsToWaitForEachConnect);
+               pipe.Connect(ConnectionAttemptTimeoutMilliseconds);
                return OperatingSystem.IsWindows() ? new OverlappedPipeStream(pipe) : pipe;
             }
             catch(TimeoutException) { cancellationToken.ThrowIfCancellationRequested(); }
          }
       }
-      catch //Resource cleanup, not handling: the pipe was never handed to the caller, so nothing else will dispose it.
+      catch //Resource cleanup, not handling: the pipe was never returned to the caller, so nothing else will dispose it.
       {
          pipe.Dispose();
          throw;
