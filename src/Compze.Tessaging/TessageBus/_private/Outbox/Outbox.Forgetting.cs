@@ -73,7 +73,11 @@ partial class Outbox
             {
                WaitHandle.WaitAny([_wake, _stopping.Token.WaitHandle]);
                _stopping.Token.ThrowIfCancellationRequested();
-               foreach(var receiverId in _receivers.Locked(TakeTheReceivers)) ForgetFor(receiverId);
+               foreach(var receiverId in _receivers.Locked(TakeTheReceivers))
+               {
+                  _stopping.Token.ThrowIfCancellationRequested();
+                  ForgetFor(receiverId);
+               }
                OnItsThread(Task.Delay(LeastTimeBetweenPasses, _clock, _stopping.Token));
             }
          }
@@ -87,9 +91,11 @@ partial class Outbox
          }
       }
 
+      ///<summary>Forgets for <paramref name="receiverId"/>, to the end, also when the forgetting is stopped meanwhile: it is short, and a<br/>
+      /// cancelled command fails as the server's error on some engines, such as SQL Server's, which would be taken for a failure.</summary>
       void ForgetFor(EndpointId receiverId)
       {
-         if(OnItsThread(_storage.ForgetWhatNoPredecessorNeedsAsync(receiverId, MostAtOnce, _stopping.Token)) == MostAtOnce) Forget(receiverId);
+         if(OnItsThread(_storage.ForgetWhatNoPredecessorNeedsAsync(receiverId, MostAtOnce, CancellationToken.None)) == MostAtOnce) Forget(receiverId);
       }
 
 #pragma warning disable VSTHRD002 // On the forgetting's own thread (RunOnNamedThreadAsync): the waits hold no thread-pool thread.
@@ -97,7 +103,7 @@ partial class Outbox
       static TResult OnItsThread<TResult>(Task<TResult> task) => task.GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
 
-      ///<summary>Stops the forgetting, once the forgetting for a receiver under way, if any, has ended.</summary>
+      ///<summary>Stops the forgetting, once the forgetting for a receiver under way, if any, has ended: it is never cancelled.</summary>
       internal async Task StopAsync()
       {
          _receivers.Locked(it => it.HaveStopped = true);
