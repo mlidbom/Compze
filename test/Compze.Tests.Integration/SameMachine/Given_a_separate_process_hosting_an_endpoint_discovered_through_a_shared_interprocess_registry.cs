@@ -67,7 +67,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
 
       public void Configure(EndpointBuilder endpointBuilder)
       {
-         endpointBuilder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
+         endpointBuilder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
          endpointBuilder.ParticipateIn(_registry);
       }
 

@@ -11,7 +11,7 @@ sealed class InboxHandlingChoices
 {
    ///<summary>The choices of a registration that chose nothing: the tessages keep their place in the order, and the handling's<br/>
    /// transaction times out after <see cref="TransactionScopeBX.DefaultTimeout"/>.</summary>
-   internal static readonly InboxHandlingChoices Default = new(HandlingOrder.AsAdmitted, TransactionScopeBX.DefaultTimeout);
+   internal static readonly InboxHandlingChoices Default = new(HandlingOrder.Ordered, TransactionScopeBX.DefaultTimeout);
 
    InboxHandlingChoices(HandlingOrder order, TimeSpan transactionTimeout)
    {
@@ -47,6 +47,6 @@ sealed class InboxHandlingChoices
    internal static InboxHandlingChoices OfATeventRunning(IReadOnlyCollection<InboxHandlingChoices> choicesOfItsHandlers) =>
       choicesOfItsHandlers.Count == 0
          ? Default
-         : new InboxHandlingChoices(choicesOfItsHandlers.All(it => it.Order == HandlingOrder.None) ? HandlingOrder.None : HandlingOrder.AsAdmitted,
+         : new InboxHandlingChoices(choicesOfItsHandlers.All(it => it.Order == HandlingOrder.Unordered) ? HandlingOrder.Unordered : HandlingOrder.Ordered,
                                     choicesOfItsHandlers.Max(it => it.TransactionTimeout));
 }

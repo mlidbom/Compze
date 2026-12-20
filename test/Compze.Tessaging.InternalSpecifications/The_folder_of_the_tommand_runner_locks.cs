@@ -111,7 +111,7 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
          registrar.ForTommand<MyAtLeastOnceTommandHandledOutsideTheDatabase, ITommandHandlingAttempt>((_, _) => Task.FromResult(new TommandHandlerResult()),
                                                                                               new TommandExecutionPolicy<MyAtLeastOnceTommandHandledOutsideTheDatabase>
                                                                                               {
-                                                                                                 CancelHandlingAttemptAfter = TimeSpan.FromMinutes(1), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
+                                                                                                 HandlingAttemptTimeout = TimeSpan.FromMinutes(1), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
                                                                                               });
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.StoreTommandRunnerLocksIn(_folderOfTheTommandRunnerLocks);

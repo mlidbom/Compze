@@ -15,7 +15,7 @@ namespace Compze.Tessaging.Endpoints.ExactlyOnce;
 public abstract class ExactlyOnceEndpointDeclaration<TIdentity> : EndpointDeclaration<TIdentity>, IExactlyOnceEndpointDeclaration where TIdentity : IEndpointIdentity
 {
    ///<summary>How the endpoint retries a tessage whose handling fails, and when it gives up and marks the tessage failed — see<br/>
-   /// <see cref="ExactlyOnceEndpointBuilder.RetryPolicy"/>. Null — the default — means giving up after 5 minutes of retrying.</summary>
+   /// <see cref="ExactlyOnceEndpointBuilder.UseRetryPolicy"/>. Null — the default — means giving up after 5 minutes of retrying.</summary>
    protected virtual RetryPolicy? RetryPolicy => null;
 
    ///<summary>Override to register exactly-once tommand handlers — see <see cref="IExactlyOnceTommandHandlerRegistrar"/>.</summary>
@@ -46,7 +46,7 @@ public abstract class ExactlyOnceEndpointDeclaration<TIdentity> : EndpointDeclar
       environment.Configure(builder);
       environment.ConfigureDomainDatabase(builder);
       ConfigureSharedAspects(builder);
-      if(RetryPolicy is {} retryPolicy) builder.RetryPolicy(retryPolicy);
+      if(RetryPolicy is {} retryPolicy) builder.UseRetryPolicy(retryPolicy);
       builder.RegisterTessageBusHandlers(handle =>
       {
          RegisterExactlyOnceTommandHandlers(handle.ExactlyOnceTommands);

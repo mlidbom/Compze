@@ -33,7 +33,7 @@ public class Given_a_domain_database_remembering_an_inbox_tessage_retried_until_
    readonly TestingEndpointHost _host;
    readonly ExactlyOnceEndpoint _restartedEndpoint;
    readonly IThreadGate _tommandHandlerThreadGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "TommandHandlerThreadGate");
-   HandlingFailure _handlingFailure = null!;
+   EndpointHandlingFailure _handlingFailure = null!;
 
    public Given_a_domain_database_remembering_an_inbox_tessage_retried_until_its_retry_policy_gave_up()
    {
@@ -77,7 +77,7 @@ public class Given_a_domain_database_remembering_an_inbox_tessage_retried_until_
         .Must().Be(1);
 
       await _host.StartAsync();
-      _handlingFailure = await _host.AwaitHandlingFailureOfAsync<MyExactlyOnceTommandWhoseHandlerKeepsFailing>();
+      _handlingFailure = await _host.AwaitHandlingFailureAsync<MyExactlyOnceTommandWhoseHandlerKeepsFailing>();
       await _host.DisposeAsync();
    }
 

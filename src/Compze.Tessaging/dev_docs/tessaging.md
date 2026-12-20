@@ -113,7 +113,7 @@ The engine owns four things:
 
 ### The roster
 
-The `TessageHandlerRoster` is an immutable map from tessage type to handler, produced when the engine is
+The `TessageHandlerMap` is an immutable map from tessage type to handler, produced when the engine is
 built and never modified afterward:
 
 - **Tevent handlers** are multi-subscriber: a published tevent reaches every handler whose subscribed type

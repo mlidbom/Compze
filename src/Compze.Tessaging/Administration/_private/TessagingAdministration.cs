@@ -21,5 +21,5 @@ static class TessagingAdministrationRegistrar
 
 class TessagingAdministration(ThisEndpointAdministrationNavigator thisEndpoint) : ITessagingAdministration
 {
-   public IAdministrationNavigator ThisEndpoint { get; } = thisEndpoint;
+   public IAdministrationNavigator Navigator { get; } = thisEndpoint;
 }

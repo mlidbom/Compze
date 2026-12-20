@@ -14,23 +14,23 @@ namespace Compze.Tessaging.Typermedia;
 /// reaches an endpoint of another version: the navigator cannot ask such an endpoint what it serves. When only such an<br/>
 /// endpoint could serve the type, the call ends in a <see cref="NoHandlerForTypermediaTypeException"/>, whose message names<br/>
 /// that endpoint.</remarks>
-public sealed class EndpointSpeaksAnotherProtocolVersionException : Exception
+public sealed class ProtocolVersionMismatchException : Exception
 {
-   internal EndpointSpeaksAnotherProtocolVersionException(int thisProcessSpeaks, int theEndpointSpeaks)
+   internal ProtocolVersionMismatchException(int thisProcessSpeaks, int theEndpointSpeaks)
       : base($"The endpoint speaks version {theEndpointSpeaks} of Compze's transport protocol and this process speaks version {thisProcessSpeaks}, so they cannot converse. {ProtocolVersionDifference.WhichToUpgrade(thisProcessSpeaks, thePeerSpeaks: theEndpointSpeaks, thePeersProcess: TheEndpointsProcess)}")
    {
-      ThisProcessSpeaks = thisProcessSpeaks;
-      TheEndpointSpeaks = theEndpointSpeaks;
+      LocalProtocolVersion = thisProcessSpeaks;
+      EndpointProtocolVersion = theEndpointSpeaks;
    }
 
    const string TheEndpointsProcess = "the endpoint's process";
 
    ///<summary>The version of Compze's transport protocol that this process speaks.</summary>
-   public int ThisProcessSpeaks { get; }
+   public int LocalProtocolVersion { get; }
 
    ///<summary>The version of Compze's transport protocol that the endpoint speaks.</summary>
-   public int TheEndpointSpeaks { get; }
+   public int EndpointProtocolVersion { get; }
 
    ///<summary>Says which of the two processes to upgrade: the one that speaks the older version.</summary>
-   internal string WhichToUpgrade => ProtocolVersionDifference.WhichToUpgrade(ThisProcessSpeaks, thePeerSpeaks: TheEndpointSpeaks, thePeersProcess: TheEndpointsProcess);
+   internal string WhichToUpgrade => ProtocolVersionDifference.WhichToUpgrade(LocalProtocolVersion, thePeerSpeaks: EndpointProtocolVersion, thePeersProcess: TheEndpointsProcess);
 }

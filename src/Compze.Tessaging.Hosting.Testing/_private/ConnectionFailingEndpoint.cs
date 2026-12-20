@@ -5,22 +5,22 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.Hosting.Testing._private;
 
-///<summary>The <see cref="IEndpointThatFailsItsConnections"/>: listens through a <see cref="ConnectionListenerOutsideAnyEndpoint"/>,<br/>
+///<summary>The <see cref="IConnectionFailingEndpoint"/>: listens through a <see cref="ConnectionListenerOutsideAnyEndpoint"/>,<br/>
 /// and fails each connection it accepts on a task of its own, so that the listener goes on accepting meanwhile.</summary>
-sealed class EndpointThatFailsItsConnections : IEndpointThatFailsItsConnections
+sealed class ConnectionFailingEndpoint : IConnectionFailingEndpoint
 {
    readonly ConnectionListenerOutsideAnyEndpoint _listener;
    readonly ConnectionFailure _failure;
-   readonly Action? _asEachClientConnects;
+   readonly Action? _onClientConnected;
    readonly CancellationTokenSource _stopping = new();
    readonly IThreadShared<List<Task>> _connectionsBeingFailed = IThreadShared.New(new List<Task>());
    bool _disposed;
 
-   internal EndpointThatFailsItsConnections(ConnectionListenerOutsideAnyEndpoint listener, ConnectionFailure failure, Action? asEachClientConnects)
+   internal ConnectionFailingEndpoint(ConnectionListenerOutsideAnyEndpoint listener, ConnectionFailure failure, Action? onClientConnected)
    {
       _listener = listener;
       _failure = failure;
-      _asEachClientConnects = asEachClientConnects;
+      _onClientConnected = onClientConnected;
       _listener.StartListening(FailOnATaskOfItsOwn);
    }
 
@@ -32,7 +32,7 @@ sealed class EndpointThatFailsItsConnections : IEndpointThatFailsItsConnections
    {
       try
       {
-         _asEachClientConnects?.Invoke();
+         _onClientConnected?.Invoke();
          await _failure.FailAsync(connection, _stopping.Token).caf();
       }
       finally { await connection.DisposeAsync().caf(); }

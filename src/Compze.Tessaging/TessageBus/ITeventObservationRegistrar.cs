@@ -26,8 +26,8 @@ public interface ITeventObservationRegistrar
    ///<remarks>A tevent with no unit of work known to this process comes as a list of its own: one published through<br/>
    /// <see cref="IIndependentTeventPublisher"/>, which is its own unit of work, and one that arrives from another endpoint, since<br/>
    /// nothing on it marks its sender's unit of work.</remarks>
-   ITeventObservationRegistrar ForTeventsOfEachUnitOfWork<TTevent>(Func<IReadOnlyList<TTevent>, IScopeResolver, Task> observer) where TTevent : ITevent;
+   ITeventObservationRegistrar ForTeventsPerUnitOfWork<TTevent>(Func<IReadOnlyList<TTevent>, IScopeResolver, Task> observer) where TTevent : ITevent;
 
-   ///<summary>The synchronous form of <see cref="ForTeventsOfEachUnitOfWork{TTevent}(Func{IReadOnlyList{TTevent},IScopeResolver,Task})"/>.</summary>
-   ITeventObservationRegistrar ForTeventsOfEachUnitOfWork<TTevent>(Action<IReadOnlyList<TTevent>, IScopeResolver> observer) where TTevent : ITevent;
+   ///<summary>The synchronous form of <see cref="ForTeventsPerUnitOfWork{TTevent}(System.Func{System.Collections.Generic.IReadOnlyList{TTevent},Compze.DependencyInjection.Abstractions.IScopeResolver,System.Threading.Tasks.Task})"/>.</summary>
+   ITeventObservationRegistrar ForTeventsPerUnitOfWork<TTevent>(Action<IReadOnlyList<TTevent>, IScopeResolver> observer) where TTevent : ITevent;
 }

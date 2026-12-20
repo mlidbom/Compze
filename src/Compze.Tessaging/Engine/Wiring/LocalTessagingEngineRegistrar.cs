@@ -20,7 +20,7 @@ namespace Compze.Tessaging.Engine.Wiring;
 public static class LocalTessagingEngineRegistrar
 {
    ///<summary>Composes the container's one LocalTessagingEngine from its declaration block: the<br/>
-   /// <see cref="TessageHandlerRoster"/> built from the declared handlers, the one <see cref="TessageHandlerExecutor"/>, and<br/>
+   /// <see cref="TessageHandlerMap"/> built from the declared handlers, the one <see cref="TessageHandlerExecutor"/>, and<br/>
    /// the interfaces application code injects — <see cref="IUnitOfWorkTeventPublisher"/>/<see cref="IIndependentTeventPublisher"/><br/>
    /// for publishing tevents, <see cref="ILocalTypermediaNavigatorSession"/>/<see cref="IIndependentLocalTypermediaNavigator"/><br/>
    /// for strictly-local navigation — and the <see cref="ILocalTessagingEngine"/> that stops it. Exactly one engine per<br/>
@@ -30,7 +30,7 @@ public static class LocalTessagingEngineRegistrar
    /// whose domain types are persisted or transmitted declares them the same way, next to the components that need them.</remarks>
    public static IComponentRegistrar LocalTessagingEngine(this IComponentRegistrar @this, Action<ILocalTessagingEngineBuilder> build)
    {
-      State.Assert(!@this.IsRegistered<TessageHandlerRoster>(),
+      State.Assert(!@this.IsRegistered<TessageHandlerMap>(),
                    () => "This container already composes its LocalTessagingEngine — exactly one engine per container. Declare everything in the one composition block instead of composing a second engine.");
 
       var engineBuilder = new LocalTessagingEngineBuilder();

@@ -24,7 +24,7 @@ public class ReadinessTypes
    /// tueries, typermedia tommands, exactly-once tommands; every other type in the assembly is simply not a readiness<br/>
    /// concern and is filtered out. An assembly containing none fails loud: awaiting readiness for nothing is a<br/>
    /// composition error, not an instantly-ready endpoint.</summary>
-   public static ReadinessTypes InAssemblyContaining<TTessage>()
+   public static ReadinessTypes FromAssemblyContaining<TTessage>()
    {
       var assembly = typeof(TTessage).Assembly;
       var types = assembly.GetTypes().Where(IsARemotableSingleHandlerTessageType).ToList();
@@ -33,18 +33,18 @@ public class ReadinessTypes
    }
 
    ///<summary>Every remotable single-handler tessage type in <typeparamref name="TTessage"/>'s namespace subtree: starting<br/>
-   /// from <typeparamref name="TTessage"/>'s own namespace, walk up <paramref name="levelsToWalkUpBeforeRecursingDown"/><br/>
+   /// from <typeparamref name="TTessage"/>'s own namespace, walk up <paramref name="ancestorLevels"/><br/>
    /// namespace levels, then include every qualifying type in that namespace and every namespace below it (within<br/>
    /// <typeparamref name="TTessage"/>'s assembly). A subtree containing none fails loud, exactly like<br/>
-   /// <see cref="InAssemblyContaining{TTessage}"/>.</summary>
-   public static ReadinessTypes InNamespaceOf<TTessage>(int levelsToWalkUpBeforeRecursingDown = 0)
+   /// <see cref="FromAssemblyContaining{TTessage}"/>.</summary>
+   public static ReadinessTypes FromNamespaceOf<TTessage>(int ancestorLevels = 0)
    {
       var tessageNamespace = typeof(TTessage).Namespace;
       State.NotNull(tessageNamespace);
       var namespaceLevels = tessageNamespace.Split('.');
-      State.Assert(levelsToWalkUpBeforeRecursingDown < namespaceLevels.Length,
-                   $"Walking up {levelsToWalkUpBeforeRecursingDown} levels from the namespace {tessageNamespace} walks above the namespace root.");
-      var rootNamespace = string.Join('.', namespaceLevels[..^levelsToWalkUpBeforeRecursingDown]);
+      State.Assert(ancestorLevels < namespaceLevels.Length,
+                   $"Walking up {ancestorLevels} levels from the namespace {tessageNamespace} walks above the namespace root.");
+      var rootNamespace = string.Join('.', namespaceLevels[..^ancestorLevels]);
 
       var types = typeof(TTessage).Assembly.GetTypes()
                                   .Where(type => type.Namespace is {} typeNamespace && (typeNamespace == rootNamespace || typeNamespace.StartsWithOrdinal(rootNamespace + ".")))
@@ -57,7 +57,7 @@ public class ReadinessTypes
    ///<summary>An explicitly enumerated set. Every type must be a remotable single-handler tessage type — a tuery, a<br/>
    /// typermedia tommand, or an exactly-once tommand — and anything else fails loud here, at composition. Prefer the<br/>
    /// reflection factories: an explicit list rots by omission.</summary>
-   public static ReadinessTypes These(params Type[] tessageTypes)
+   public static ReadinessTypes From(params Type[] tessageTypes)
    {
       State.Assert(tessageTypes.Length > 0, () => "Awaiting readiness for nothing is a composition error.");
       foreach(var tessageType in tessageTypes)

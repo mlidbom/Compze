@@ -6,7 +6,7 @@ using Compze.Tessaging.Validation._internal;
 
 namespace Compze.Tessaging.Administration._private;
 
-///<summary>Navigates the endpoint's own administration API in its own process (<see cref="ITessagingAdministration.ThisEndpoint"/>):<br/>
+///<summary>Navigates the endpoint's own administration API in its own process (<see cref="ITessagingAdministration.Navigator"/>):<br/>
 /// each tuery and tommand of the API is answered or executed against <see cref="EndpointUnderAdministration"/>, with no<br/>
 /// transport and no serialization. As every navigator of remote APIs does, it refuses navigating within a transaction.</summary>
 class ThisEndpointAdministrationNavigator(EndpointUnderAdministration endpoint) : IAdministrationNavigator

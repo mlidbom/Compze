@@ -6,7 +6,7 @@ first handling attempt. Administration is how you see such tessages, retry
 them once their cause is fixed, and are notified of failures as they happen.
 
 Every endpoint serves its own administration. For now it is reached in the endpoint's own process: every endpoint's
-container has an `ITessagingAdministration`, whose `ThisEndpoint` navigates the endpoint's administration API.
+container has an `ITessagingAdministration`, whose `Navigator` navigates the endpoint's administration API.
 
 ## Listing and retrying failed tessages
 
@@ -21,7 +21,7 @@ resource holds the tueries and tommands that go on from it, such as the next pag
 - **Start at a mark time** with `EndpointAdministration.FailedTessagesMarkedSince(time)`. The time is inclusive.
   The inbox takes a mark's time before its transaction commits. A poller starting from its last observed timestamp can
   skip a mark with an earlier time that commits later. To follow marks as they happen, observe `ITessageMarkedFailed`
-  and recover from `IAdministrationTeventsMayHaveBeenMissed.ReadFailedTessagesFrom`.
+  and recover from `IAdministrationTeventsDropped.EarliestDroppedAt`.
 - **Read the application tessage** with `EndpointAdministration.FailedTessagesOf<TTessage>(markedSince)`. The time is
   optional. The endpoint selects matching tessages, including derived types, before it takes a page. Each entry's
   `Tessage` is deserialized by the endpoint. For a publisher tevent it is the wrapped tevent. If a matching stored body
@@ -33,7 +33,7 @@ resource holds the tueries and tommands that go on from it, such as the next pag
 - **A failed tessage shows what failed and how:** its sender, its type's name, its body as the endpoint's serializer
   wrote it, how many of its handling attempts failed, for how long it failed, when it was marked failed, and what its last attempt
   failed with.
-- **A retried tessage is handled out of order.** Marking it failed gave up its place in its sender's order, and a retry
+- **A retried tessage is handled out of order.** Marking it failed took it out of its sender's order, and a retry
   can't give that place back. The inbox handles it as a tessage just received, and its retry policy starts over.
 - **Retrying is safe to repeat.** Posting a retry for a tessage that isn't marked failed any more, such as one retried
   already, does nothing.
@@ -65,8 +65,8 @@ tevents*. Only Compze publishes them. An endpoint declares their observers by ov
 - **Typed by the tessage:** `ITessageHandlingAttemptFailed<TTessage>` and `ITessageMarkedFailed<TTessage>` come with the tessage
   itself, so that an observer of the marks of one kind of tommand gets only those. For a tevent, the tessage is the tevent
   itself. A tessage whose body can't be deserialized comes only untyped.
-- **`IAdministrationTeventsMayHaveBeenMissed`:** some administration tevents were dropped on their way. An observer that
-  builds state from them reads from `ReadFailedTessagesFrom`, passing it to `FailedTessagesMarkedSince` or
+- **`IAdministrationTeventsDropped`:** some administration tevents were dropped on their way. An observer that
+  builds state from them reads from `EarliestDroppedAt`, passing it to `FailedTessagesMarkedSince` or
   `FailedTessagesOf<TTessage>`. The notice includes the original mark time of a dropped mark republished on restart.
 
 Administration tevents are not application tevents, and are not observed with `ObserveTevents`:
@@ -75,7 +75,7 @@ Administration tevents are not application tevents, and are not observed with `O
   reports it anyway. Application observers see committed facts only.
 - **Publishing one never slows the handling it reports.** It is added to a bounded queue in memory, in constant time.
   Each observer has a bounded queue of its own, and gets its tevents one at a time, in order, off the handling's thread.
-  What doesn't fit in a full queue is dropped, and the observers of `IAdministrationTeventsMayHaveBeenMissed` are notified.
+  What doesn't fit in a full queue is dropped, and the observers of `IAdministrationTeventsDropped` are notified.
 - **No transaction.** Each call gets a fresh scope of the container, with no transaction.
 - **Failures are reported, not retried.** A throwing observer's exception is reported through the endpoint's background
   exceptions, and the observer goes on with its next tevent.

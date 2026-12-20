@@ -14,10 +14,10 @@ namespace Compze.Tessaging.Engine._private;
 /// form, which runs either.</remarks>
 class TessageHandlerExecutor
 {
-   readonly TessageHandlerRoster _roster;
+   readonly TessageHandlerMap _roster;
    readonly IScopeFactory _scopeFactory;
 
-   internal TessageHandlerExecutor(TessageHandlerRoster roster, IScopeFactory scopeFactory)
+   internal TessageHandlerExecutor(TessageHandlerMap roster, IScopeFactory scopeFactory)
    {
       _roster = roster;
       _scopeFactory = scopeFactory;

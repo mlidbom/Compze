@@ -37,8 +37,8 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
   `TaggregateDependencies` as any other service: `TrackedTransient.For<User>().CreatedBy((TaggregateDependencies
   dependencies, Dictionary dictionary) => new User(dependencies, dictionary))`.
 - **`StoreInJsonFiles`** stores a file for each taggregate, in a folder of its class's own, which
-  `files => files.FolderOf<User>("users")` declares: a user's file is
-  `users/<the first two hex digits of its id>/<its id>.json`. Declared with no name, `FolderOf<User>()`, the folder is
+  `files => files.UseFolder<User>("users")` declares: a user's file is
+  `users/<the first two hex digits of its id>/<its id>.json`. Declared with no name, `UseFolder<User>()`, the folder is
   named by the GUID `User` is mapped to in the type map, such as `12c90a36-c746-4abc-9073-05cbef8a9cf1`, so that renaming
   or moving the class changes no path. A name of the folder's own suits files that people read by their paths, as in
   version control. The file holds the snapshot as Compze's serializer writes it:
@@ -75,7 +75,7 @@ store holds its taggregates in memory only.
 ### Holding the tables for a batch
 
 A change to the rows themselves, such as deleting the rows of a class the store no longer persists, must run while no
-memory image holds them. `ITaggregateTables.RunHoldingTheTablesAsync` holds the tables with the lock a memory image's first load
+memory image holds them. `ITaggregateTables.RunWithTablesLockedAsync` holds the tables with the lock a memory image's first load
 takes, and runs the batch on the database session that holds the lock. The container needs only the domain database and
 the store's SQL layer, which registers `ITaggregateTables`: no store, and none of the application's taggregates.
 
@@ -137,7 +137,7 @@ store directly.
   `IAsyncDisposable.DisposeAsync`. This applies to stores with their storage in files or in tables, and to stores in memory alone.
 - **One memory image at a time.** Its first load takes the storage's lock, and holds it until the container is disposed.
   A second memory image's first load throws a `TimeoutException` that names the holder.
-  `WaitingForAnotherMemoryImageToReleaseTheStorage(...)` has it wait for the holder instead. A batch holding the tables
+  `WaitForStorageRelease(...)` has it wait for the holder instead. A batch holding the tables
   blocks memory images the same way.
 - **Handing it over between processes.** A store in the container of an exactly-once endpoint that
   [hands over between processes](~/Compze/Tessaging/_docs/endpoints.md#the-lifecycle) goes with its endpoint: the running
@@ -164,9 +164,9 @@ item with MemoryPack's formatter for `T` and preserves the order, duplicates and
 Each class's cache is in parts of at most 1,000 snapshots, which a start reads on several threads, and the
 store writes it anew whenever a start finds it out of date.
 
-- **Stored in files:** `files => files.StartingFromAMemoryPackCache().FolderOf<User>("users")` stores the cache in the
+- **Stored in files:** `files => files.UseMemoryPackCache().UseFolder<User>("users")` stores the cache in the
   store's own folder. A start reads only the files that are new, or whose length or last write time changed since.
-- **Stored in tables:** `rows => rows.StartingFromAMemoryPackCache(new DirectoryInfo(cacheFolder))`
+- **Stored in tables:** `rows => rows.UseMemoryPackCache(new DirectoryInfo(cacheFolder))`
   stores the cache in a folder of the store's own on the application's machine. A start reads each row's id and the hash
   of its snapshot, takes from the cache each snapshot it holds with that hash, and reads only the other rows. The
   database computes the hash whenever a row is written, so a row that changed by any means, such as a restored backup or

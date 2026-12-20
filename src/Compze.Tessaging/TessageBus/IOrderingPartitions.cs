@@ -5,7 +5,7 @@ namespace Compze.Tessaging.TessageBus;
 ///<summary>Takes the ordering partitions of an exactly-once endpoint offline, and brings them back online. The endpoint's inbox<br/>
 /// holds an offline partition's tessages, unhandled, and handles them in order once the partition is back online, while it<br/>
 /// handles the other partitions' tessages meanwhile. Resolved from the endpoint's container once the endpoint declares an<br/>
-/// ordering partitioner (<see cref="ExactlyOnceEndpointBuilder.PartitionTheHandlingOrderBy"/>).</summary>
+/// ordering partitioner (<see cref="ExactlyOnceEndpointBuilder.PartitionHandlingOrderBy"/>).</summary>
 ///<remarks>For a partition whose tessages can't be handled for a while, for a reason the application knows, and that retrying<br/>
 /// soon won't mend: such as the tessages for a recipient that is away. Nothing but the application brings a partition back.</remarks>
 ///<remarks>The application holds which partitions are offline: Compze stores none of it. In each process of the endpoint, every<br/>
@@ -14,7 +14,6 @@ namespace Compze.Tessaging.TessageBus;
 ///<remarks>A tessage that brings a partition back online must not be in it, or it is never handled.</remarks>
 public interface IOrderingPartitions
 {
-   //review-naming: IOrderingPartitions, TakeOffline and BringOnline, after Magnus's word "offline" on topic 22e016eb8fc74777a2a08731cc9d460d.
 
    ///<summary>From now on, the inbox attempts to handle none of <paramref name="partition"/>'s tessages until it is brought back online. It<br/>
    /// still admits and stores them, and holds them in their order. A handling attempt under way runs to its end: if it fails, the tessage is<br/>

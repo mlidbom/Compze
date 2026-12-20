@@ -27,7 +27,7 @@ public static class MatrixTransportRegistrations
       internal IComponentRegistrar RegisterEndpointTransport(IComponentRegistrar registrar) => @this switch
       {
          Transport.NamedPipes => registrar.NamedPipeEndpointTransport(),
-         Transport.Tcp => registrar.TcpEndpointTransport(listenOn: IPAddress.Loopback),
+         Transport.Tcp => registrar.TcpEndpointTransport(listenAddress: IPAddress.Loopback),
          _ => throw new UnreachableException($"{@this} is not a {nameof(Transport)}.")
       };
 

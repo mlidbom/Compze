@@ -59,7 +59,7 @@ public class When_startup_still_owns_the_process_lock
       public void Configure(EndpointBuilder builder)
       {
          builder.AnnounceAddressTo(_firstRegistry).AnnounceAddressTo(_blockedRegistry);
-         builder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
+         builder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
       }
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder builder) =>
          builder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(builder.Configuration.Id.ToString()));

@@ -75,7 +75,7 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
    class EnvironmentDeclaringTheDomainDatabaseThroughThePublicBackendRegistrarExtensions : IEndpointEnvironment
    {
       public void Configure(EndpointBuilder endpointBuilder) =>
-         endpointBuilder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
+         endpointBuilder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
          endpointBuilder.ConfigurePersistence(registrar => DeclareDomainDatabaseThroughThePublicRegistrarExtensions(registrar, connectionStringName: endpointBuilder.Configuration.Id.ToString()));

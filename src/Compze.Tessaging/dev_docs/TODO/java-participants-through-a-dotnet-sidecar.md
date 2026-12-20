@@ -165,7 +165,7 @@ compze-rep found most of these by reading. Five of them, from the missing deadli
   interprocess object: a `review:` comment in `src/Compze.Threading.Interprocess/ResourceAccess/IInterprocessObject.Implementation.cs`,
   commit a4f9204c0.
 - **The roster delivers a tevent's handlers grouped by subscribed type,** not in registration order: a `review:`
-  comment on `TessageHandlerRoster.GetTeventHandlers`, commit 0c812bcff.
+  comment on `TessageHandlerMap.GetTeventHandlers`, commit 0c812bcff.
 
 ## Open decisions
 

@@ -9,7 +9,7 @@ Magnus's yes on topic `e58f0b6da326407281e06f0da8623a86` ("Another tessaging per
   on the branch `numbering-the-outbox-in-rounds`. SQL Server's slowdown came first, as agreed: see
   [SQL Server's slowdown, found](#sql-servers-slowdown-found).
 - **One more iteration,** on Magnus's yes of 2026-12-16 on that topic, for the losses threadripper showed: SQL Server's with
-  ten at once and `None` was a cached plan, fixed; `AsAdmitted`'s was the way the facts were measured. Measured with each fact
+  ten at once and `Unordered` was a cached plan, fixed; `Ordered`'s was the way the facts were measured. Measured with each fact
   in a process of its own, what remains lost is four pairs on PostgreSQL and SQL Server, 3 to 7%: see
   [the build, measured with each fact in a process of its own](#the-build-measured-with-each-fact-in-a-process-of-its-own).
 
@@ -65,7 +65,7 @@ the order the database committed, by construction. Its price:
   and one rolls back (the `todo:` in `Outbox.UnitOfWorkBatch.OnPrepare`).
 
 Once delivery goes in batches, the first is a pair's limit whenever many units of work publish to one receiver at once,
-such as a receiver that handles in `HandlingOrder.None`, or by key, fanning in.
+such as a receiver that handles in `HandlingOrder.Unordered`, or by key, fanning in.
 
 ## The design
 
@@ -370,14 +370,14 @@ in the same release.
   - *prototype 3*, which does both numberings in one command each (branch `taking-the-sequence-prototype`, `289193126`, and
     `8a53c8086` for SQL Server).
 - **The rounds:** `CounterLockStudyMeasurements`, on each branch: the throughput test's facts, each a round, with its units of
-  work started together and awaited together, `Task.WhenAll(Select(...))`: ten units of work at once, `AsAdmitted` and
-  `HandlingOrder.None`; one at a time; four pairs, each one at a time; and a tevent alone, published once the one before it
+  work started together and awaited together, `Task.WhenAll(Select(...))`: ten units of work at once, `Ordered` and
+  `HandlingOrder.Unordered`; one at a time; four pairs, each one at a time; and a tevent alone, published once the one before it
   was handled, 50 of them, for the latency. Each with `CommitDurability.Full`, as production's, and `Fastest`.
 - **Where and when:** on threadripper, with nothing else running there, against its own database servers through its DbPool
   service, 2026-12-14 in four sets from 13:54 to 15:39, each build twice an engine within a set, alternating. Below, main's
   numbers are from the first set and the others' from the last two. Debug builds, Microsoft DI, named pipes. Threadripper's
   cores are about half as fast as Magnus's workstation's: compare its numbers with each other only.
-- **Each cell:** tevents handled a second over the rounds, and, for ten at once with `None`, in brackets what the Sender
+- **Each cell:** tevents handled a second over the rounds, and, for ten at once with `Unordered`, in brackets what the Sender
   published a second.
 
 ### MySQL, commits that wait for the disk
@@ -386,8 +386,8 @@ in the same release.
 |---|---|---|---|---|
 | A tevent alone, ms | 13.6–13.8 | 13.6–13.7 | 21.2–21.8 | 14.4–15.0 |
 | One at a time | 89–90 | 131–143 | 142–147 | 125–126 |
-| Ten at once, `AsAdmitted` | 89–90 | 155–156 | 202 | 181–196 |
-| Ten at once, `None` | 88–90 (162–169) | 188–190 (189–192) | 600–623 (959–1110) | 532–576 (807–835) |
+| Ten at once, `Ordered` | 89–90 | 155–156 | 202 | 181–196 |
+| Ten at once, `Unordered` | 88–90 (162–169) | 188–190 (189–192) | 600–623 (959–1110) | 532–576 (807–835) |
 | Four pairs, in all | 224–232 | 353–368 | 376–390 | 331–337 |
 
 ### MySQL, the fastest commits
@@ -396,8 +396,8 @@ in the same release.
 |---|---|---|---|---|
 | A tevent alone, ms | 6.8–7.0 | 6.8–8.7 | 10.9 | 8.6–8.7 |
 | One at a time | 185–186 | 389–390 | 450–455 | 193–194 |
-| Ten at once, `AsAdmitted` | 163–167 | 453–479 | 427–471 | 456–463 |
-| Ten at once, `None` | 180–181 (626–628) | 562–571 (566–576) | 585–596 (2277–2311) | 663–689 (1414–1604) |
+| Ten at once, `Ordered` | 163–167 | 453–479 | 427–471 | 456–463 |
+| Ten at once, `Unordered` | 180–181 (626–628) | 562–571 (566–576) | 585–596 (2277–2311) | 663–689 (1414–1604) |
 | Four pairs, in all | 521–534 | 769–812 | 965–1006 | 585–624 |
 
 ### PostgreSQL, commits that wait for the disk
@@ -406,8 +406,8 @@ in the same release.
 |---|---|---|---|---|
 | A tevent alone, ms | 4.2–4.5 | 4.5–4.8 | 9.7–10.4 | 7.8 |
 | One at a time | 374–376 | 463–535 | 520–534 | 243–247 |
-| Ten at once, `AsAdmitted` | 327–353 | 688–732 | 708–752 | 672–766 |
-| Ten at once, `None` | 352–359 (795–803) | 758–774 (760–776) | 960–1012 (3241–3582) | 907–931 (1556–1626) |
+| Ten at once, `Ordered` | 327–353 | 688–732 | 708–752 | 672–766 |
+| Ten at once, `Unordered` | 352–359 (795–803) | 758–774 (760–776) | 960–1012 (3241–3582) | 907–931 (1556–1626) |
 | Four pairs, in all | 874–894 | 1046–1050 | 1245–1325 | 638–654 |
 
 ### PostgreSQL, the fastest commits
@@ -416,11 +416,11 @@ in the same release.
 |---|---|---|---|---|
 | A tevent alone, ms | 3.6–3.8 | 4.4–5.1 | 7.1–8.4 | 6.3–7.3 |
 | One at a time | 420–425 | 656–687 | 751–770 | 225–229 |
-| Ten at once, `AsAdmitted` | 284–313 | 750–825 | 685–744 | 686–731 |
-| Ten at once, `None` | 420–425 (986–996) | 791–857 (795–863) | 760–789 (2841–2935) | 954–961 (1523–1641) |
+| Ten at once, `Ordered` | 284–313 | 750–825 | 685–744 | 686–731 |
+| Ten at once, `Unordered` | 420–425 (986–996) | 791–857 (795–863) | 760–789 (2841–2935) | 954–961 (1523–1641) |
 | Four pairs, in all | 765–856 | 1199–1254 | 1386–1406 | 647–722 |
 
-In the set before, prototype 1 got 932–1044 with ten at once and `None` against batching's 784–820: between the sets, read
+In the set before, prototype 1 got 932–1044 with ten at once and `Unordered` against batching's 784–820: between the sets, read
 differences there of about 20% as noise.
 
 ### SQL Server, commits that wait for the disk
@@ -429,8 +429,8 @@ differences there of about 20% as noise.
 |---|---|---|---|---|
 | A tevent alone, ms | 5.7–6.3 | 6.2–6.8 | 10.1–11.1 | 8.4–9.1 |
 | One at a time | 255–262 | 430–446 | 323–345 | 177–181 |
-| Ten at once, `AsAdmitted` | 257–260 | 531–535 | 388–415 | 432–476 |
-| Ten at once, `None` | 228–273 | 694–707 | 367–466 | 565–584 |
+| Ten at once, `Ordered` | 257–260 | 531–535 | 388–415 | 432–476 |
+| Ten at once, `Unordered` | 228–273 | 694–707 | 367–466 | 565–584 |
 | Four pairs, in all | 721–741 | 1056–1061 | 699 | 381–388 |
 
 ### SQL Server, the fastest commits
@@ -439,15 +439,15 @@ differences there of about 20% as noise.
 |---|---|---|---|---|
 | A tevent alone, ms | 5.2–6.5 | 5.5–5.7 | 8.3–9.3 | 7.9–9.2 |
 | One at a time | 312–316 | 567–589 | 327–424 | 157–159 |
-| Ten at once, `AsAdmitted` | 251–263 | 568–578 | 339–349 | 531–559 |
-| Ten at once, `None` | 315–320 | 714–719 | 331–549 | 569–577 |
+| Ten at once, `Ordered` | 251–263 | 568–578 | 339–349 | 531–559 |
+| Ten at once, `Unordered` | 315–320 | 714–719 | 331–549 | 569–577 |
 | Four pairs, in all | 667–716 | 1151–1183 | 649–758 | 365–492 |
 
 ### What the numbers say
 
 - **Prototype 1, the rounds, loses no throughput on MySQL or PostgreSQL,** and gains where the study expected: ten units of
-  work at once with `None` get 3.2 times batching's tevents through on MySQL with durable commits, 1.3 times on PostgreSQL's,
-  and about as many with the fastest commits. One at a time, four pairs and `AsAdmitted` are as with batching, within the
+  work at once with `Unordered` get 3.2 times batching's tevents through on MySQL with durable commits, 1.3 times on PostgreSQL's,
+  and about as many with the fastest commits. One at a time, four pairs and `Ordered` are as with batching, within the
   rounds' spread, or better: four pairs 5 to 25% better. The Sender publishes 3.5 to 5 times as fast.
 - **Its cost is a tevent alone's latency:** 2 to 8 ms more on threadripper, the round's commit and its statements. With
   durable commits on MySQL, 21.5 ms against 13.6.
@@ -487,7 +487,7 @@ The build's first step, 2026-12-15, on this workstation's servers, with timings 
   | | main | the rounds, before | the rounds, fixed |
   |---|---|---|---|
   | One at a time | 1,220 | 824 | 1,452 |
-  | Ten at once, `None` | 1,477 | 929 | 1,635 |
+  | Ten at once, `Unordered` | 1,477 | 929 | 1,635 |
 
 ### The build, measured on threadripper
 
@@ -497,17 +497,17 @@ tevents handled a second, the rounds against main, the mean of the rounds; and a
 | | MySQL, durable | MySQL, fastest | PostgreSQL, durable | PostgreSQL, fastest | SQL Server, durable | SQL Server, fastest |
 |---|---|---|---|---|---|---|
 | One at a time | 151 / 141 | 463 / 388 | 698 / 489 | 824 / 773 | 560 / 393 | 643 / 587 |
-| Ten at once, `AsAdmitted` | 198 / 161 | 378 / 412 | 681 / 719 | 612 / 775 | 545 / 547 | 469 / 531 |
-| Ten at once, `None` | 515 / 190 | 682 / 600 | 830 / 761 | 1,078 / 943 | 548 / 717 | 437 / 737 |
+| Ten at once, `Ordered` | 198 / 161 | 378 / 412 | 681 / 719 | 612 / 775 | 545 / 547 | 469 / 531 |
+| Ten at once, `Unordered` | 515 / 190 | 682 / 600 | 830 / 761 | 1,078 / 943 | 548 / 717 | 437 / 737 |
 | Four pairs, in all | 402 / 420 | 1,029 / 977 | 1,327 / 1,430 | 1,542 / 1,708 | 1,203 / 1,272 | 1,374 / 1,379 |
 | A tevent alone, ms | 19.6 / 13.3 | 11.0 / 6.6 | 8.4 / 5.3 | 7.4 / 4.0 | 9.7 / 6.1 | 8.6 / 5.2 |
 
-- **Gains:** one at a time on every engine, 7 to 43%; ten at once with `None` on MySQL and PostgreSQL, from 9% to 2.7 times.
-- **Losses:** ten at once with `None` on SQL Server, 24 to 41%; ten at once with `AsAdmitted` and the fastest commits,
+- **Gains:** one at a time on every engine, 7 to 43%; ten at once with `Unordered` on MySQL and PostgreSQL, from 9% to 2.7 times.
+- **Losses:** ten at once with `Unordered` on SQL Server, 24 to 41%; ten at once with `Ordered` and the fastest commits,
   8 to 21%; four pairs on PostgreSQL, 7 to 10%.
 - **What is known of the losses:** the rounds cost a few percent of the time. The senders outrun the stream, which then
   delivers batches of about 80 where main's are small. A receiver that handles one at a time does worse with them: capped
-  at 10, `AsAdmitted` came back to main's level on this workstation. SQL Server with `None` did not. On this workstation
+  at 10, `Ordered` came back to main's level on this workstation. SQL Server with `Unordered` did not. On this workstation
   the same fact varies by up to 40% between runs, so only threadripper's numbers decide.
 
 ### SQL Server's loss with ten at once, found
@@ -524,20 +524,20 @@ each:
 - **The fix,** `36117147a`: the update seeks each row (`FORCESEEK`); the reads go through the index of the unnumbered rows
   and seek each one's tessage (an index hint and a loop join); that index holds its filter's column, so that they need no
   lookups. CI passed on it (run 49685238480).
-- **Measured again,** 2026-12-16 01:38-01:47, as above: ten at once with `None` on SQL Server, 778 against main's 740 with
+- **Measured again,** 2026-12-16 01:38-01:47, as above: ten at once with `Unordered` on SQL Server, 778 against main's 740 with
   the fastest commits, 686 against 710 with durable ones. The loss is gone.
 
-### `AsAdmitted`'s loss, found: the way the facts were measured
+### `Ordered`'s loss, found: the way the facts were measured
 
 - **All ten facts ran in one test process, one after another, in an order of xUnit's that differs between the two builds'
   assemblies.** A fact measured its receiver's tries up to half as slow again when facts had run before it in the same
   process, in ways no warmup removed: neither a tenth of a round first, nor a round of a thousand tevents before the first
-  fact. The rounds' build ran ten at once with `AsAdmitted` first, main's ran it second, and its tries measured 1.8 ms on
+  fact. The rounds' build ran ten at once with `Ordered` first, main's ran it second, and its tries measured 1.8 ms on
   PostgreSQL against main's 1.0 to 1.4.
 - **Each fact in a process of its own,** both builds alike, three rounds alternating (2026-12-16 02:28-02:38): the rounds'
-  tries are as fast as main's or faster on every engine, and `AsAdmitted` gains everywhere, tevents handled a second:
+  tries are as fast as main's or faster on every engine, and `Ordered` gains everywhere, tevents handled a second:
 
-  | Ten at once, `AsAdmitted` | MySQL | PostgreSQL | SQL Server |
+  | Ten at once, `Ordered` | MySQL | PostgreSQL | SQL Server |
   |---|---|---|---|
   | Durable commits | 201 / 161 | 629 / 603 | 471 / 453 |
   | The fastest commits | 416 / 403 | 705 / 687 | 520 / 488 |
@@ -553,7 +553,7 @@ each:
 2026-12-16 02:28-03:06 on threadripper, nothing else running there: the rounds at `70b71b759` (`d4d94c5b7`'s code, with the
 measurements and step timings of branch `rounds-measured`) against main at `047775fd0` (branch `rounds-baseline-diagnosis`,
 the same measurements). Each fact in a test process of its own, which first runs a round of 1,000 tevents ten at once, and
-each fact a tenth of its round, before measuring; the builds alternating, two rounds each, three for `AsAdmitted`. Tevents
+each fact a tenth of its round, before measuring; the builds alternating, two rounds each, three for `Ordered`. Tevents
 handled a second, the rounds against main, the mean of the rounds; and a lone tevent's median latency in ms.
 
 **Commits that wait for the disk:**
@@ -561,8 +561,8 @@ handled a second, the rounds against main, the mean of the rounds; and a lone te
 | | MySQL | PostgreSQL | SQL Server |
 |---|---|---|---|
 | One at a time | 151 / 154 (-2%) | 492 / 446 (+10%) | 470 / 427 (+10%) |
-| Ten at once, `AsAdmitted` | 201 / 161 (+25%) | 629 / 603 (+4%) | 471 / 453 (+4%) |
-| Ten at once, `None` | 496 / 196 (2.5 times) | 878 / 670 (+31%) | 608 / 592 (+3%) |
+| Ten at once, `Ordered` | 201 / 161 (+25%) | 629 / 603 (+4%) | 471 / 453 (+4%) |
+| Ten at once, `Unordered` | 496 / 196 (2.5 times) | 878 / 670 (+31%) | 608 / 592 (+3%) |
 | Four pairs, in all | 408 / 421 (-3%) | 1,054 / 1,138 (-7%) | 1,034 / 1,060 (-3%) |
 | A tevent alone, ms | 20.7 / 14.8 | 9.7 / 5.9 | 11.0 / 7.1 |
 
@@ -571,8 +571,8 @@ handled a second, the rounds against main, the mean of the rounds; and a lone te
 | | MySQL | PostgreSQL | SQL Server |
 |---|---|---|---|
 | One at a time | 393 / 340 (+16%) | 560 / 530 (+6%) | 467 / 458 (+2%) |
-| Ten at once, `AsAdmitted` | 416 / 403 (+3%) | 705 / 687 (+3%) | 520 / 488 (+7%) |
-| Ten at once, `None` | 599 / 499 (+20%) | 880 / 758 (+16%) | 678 / 602 (+13%) |
+| Ten at once, `Ordered` | 416 / 403 (+3%) | 705 / 687 (+3%) | 520 / 488 (+7%) |
+| Ten at once, `Unordered` | 599 / 499 (+20%) | 880 / 758 (+16%) | 678 / 602 (+13%) |
 | Four pairs, in all | 860 / 790 (+9%) | 1,194 / 1,283 (-7%) | 1,114 / 1,160 (-4%) |
 | A tevent alone, ms | 14.3 / 9.1 | 9.3 / 5.4 | 11.1 / 6.7 |
 

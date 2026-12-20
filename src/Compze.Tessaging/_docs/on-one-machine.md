@@ -105,5 +105,5 @@ different endpoints of it.
 
 ## Across machines
 
-Named pipes, `NamedPipeEndpointTransport()`, reach endpoints on the same machine. TCP, `TcpEndpointTransport(listenOn)`,
+Named pipes, `NamedPipeEndpointTransport()`, reach endpoints on the same machine. TCP, `TcpEndpointTransport(listenAddress)`,
 reaches endpoints on other machines too.

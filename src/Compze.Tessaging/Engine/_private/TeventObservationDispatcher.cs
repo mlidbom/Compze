@@ -33,7 +33,7 @@ namespace Compze.Tessaging.Engine._private;
 /// engine hasn't stopped when its container is disposed, the container runs that stop as the first step of asynchronous disposal: the<br/>
 /// <see cref="LocalTessagingEngine"/> that owns this sees to it.</remarks>
 ///<remarks>Two kinds of observer have queues here: composed observers, declared at composition, from the<br/>
-/// <see cref="TessageHandlerRoster"/>, whose list never changes, and dynamic observers, created through <see cref="ObserveTevents"/>,<br/>
+/// <see cref="TessageHandlerMap"/>, whose list never changes, and dynamic observers, created through <see cref="ObserveTevents"/>,<br/>
 /// whose list changes as they are created and disposed. The dynamic list is replaced whole under <see cref="_dynamicObserversMonitor"/>, and read without it, so<br/>
 /// queueing a tevent never waits for an observer being created or disposed. A disposed observer's queue leaves the list once no<br/>
 /// call of the observer is running, so that a drain waits for a call that was running when it was disposed.</remarks>
@@ -60,7 +60,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
    ///<summary>The dispatch of the engine that creates it, whose <paramref name="assertADynamicObserverMissesNothing"/> it asks, as it<br/>
    /// creates a dynamic observer, whether that observer would observe every tevent it subscribes to, wherever those are published:<br/>
    /// the <see cref="LocalTessagingEngine"/> asks its wire, if it has one.</summary>
-   internal TeventObservationDispatcher(TessageHandlerRoster roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, Action<TeventObserverRegistration> assertADynamicObserverMissesNothing)
+   internal TeventObservationDispatcher(TessageHandlerMap roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, Action<TeventObserverRegistration> assertADynamicObserverMissesNothing)
    {
       _scopeFactory = scopeFactory;
       _backgroundExceptionReporter = backgroundExceptionReporter;

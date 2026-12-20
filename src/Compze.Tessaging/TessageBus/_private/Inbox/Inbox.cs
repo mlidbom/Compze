@@ -50,7 +50,7 @@ static class InboxRegistrar
                   .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointConfiguration configuration, InboxClock clock, EndpointProcessLock processLock)
                                 => new InboxTessageStorage(sqlLayer, configuration.Id, clock, processLock)),
          Singleton.For<HandlerExecutionEngine>()
-                  .CreatedBy((ITessagesInFlightTracker globalStateTracker, TessageHandlerExecutor executor, TessageHandlerRoster handlerMap, OrderingPartitioner orderingPartitioner, IScopeFactory scopeFactory, ITessageStorage storage, ITaskRunner taskRunner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointConfiguration configuration, InboxClock clock)
+                  .CreatedBy((ITessagesInFlightTracker globalStateTracker, TessageHandlerExecutor executor, TessageHandlerMap handlerMap, OrderingPartitioner orderingPartitioner, IScopeFactory scopeFactory, ITessageStorage storage, ITaskRunner taskRunner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointConfiguration configuration, InboxClock clock)
                                 => new HandlerExecutionEngine(globalStateTracker, executor, handlerMap, orderingPartitioner, scopeFactory, storage, taskRunner, retryPolicy, administrationTevents, configuration.Id, clock)),
          //One registration prevents the container from disposing the same instance twice.
          Singleton.For<IInbox, IInboxAdministration>()

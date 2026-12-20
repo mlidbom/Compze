@@ -28,7 +28,7 @@ namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
 ///                                       disk  no disk      disk  no disk      disk  no disk
 /// One after another, tevents              84      353       557      654       559      621
 /// Ten at once, tevents                    79      412       588      695       463      622
-/// Ten at once, HandlingOrder.None         73      411       799      622       500      654
+/// Ten at once, HandlingOrder.Unordered         73      411       799      622       500      654
 /// One after another, tommands             84      361       844      726       508      636
 /// Four pairs at once, tevents, in all    265     1299      2059     2033      1864     2134
 /// </code>
@@ -41,7 +41,7 @@ namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
 /// Since 2026-12-14 the endpoints' databases commit as production's whenever the timings are asserted<br/>
 /// (<see cref="PerformanceTestDatabases.CommitDurability"/>): on MySQL from a second server set up so, MySQL97Durable, as<br/>
 /// DbPool's <c>C-Install-DurableMySqlServer</c> installs it. There, medians of 5 runs, each started while the processors were less<br/>
-/// than 30% busy: one after another, tevents 79 and tommands 78; ten at once 77, and 78 with HandlingOrder.None; four pairs at<br/>
+/// than 30% busy: one after another, tevents 79 and tommands 78; ten at once 77, and 78 with HandlingOrder.Unordered; four pairs at<br/>
 /// once 233 in all. The disk column's, within its spread.
 ///</remarks>
 public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
@@ -55,7 +55,7 @@ public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
       await RunScenarioAsync(TessageKind.Tevent, unitsOfWorkAtOnce: 10, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 50, pgSql: 400, msSql: 320));
 
    [PCT] public async Task TenAtOnce_publish_exactly_once_tevents_through_to_a_remote_handler_that_gives_up_its_handling_order_at_50_a_second_on_MySql_400_on_PgSql_and_340_on_MsSql() =>
-      await RunScenarioAsync(TessageKind.Tevent, unitsOfWorkAtOnce: 10, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 50, pgSql: 400, msSql: 340), receiversHandlingOrder: HandlingOrder.None);
+      await RunScenarioAsync(TessageKind.Tevent, unitsOfWorkAtOnce: 10, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 50, pgSql: 400, msSql: 340), receiversHandlingOrder: HandlingOrder.Unordered);
 
    [PCT] public async Task OneAfterAnother_sends_exactly_once_tommands_through_to_the_remote_handler_at_60_a_second_on_MySql_480_on_PgSql_and_350_on_MsSql() =>
       await RunScenarioAsync(TessageKind.Tommand, unitsOfWorkAtOnce: 1, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 60, pgSql: 480, msSql: 350));
@@ -86,7 +86,7 @@ public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
    ///<summary>Times the tessages that the limit, <paramref name="atLeastASecond"/>, allows <see cref="SecondsTheLimitAllows"/><br/>
    /// for, and at least <see cref="FewestTimedTessagesAPair"/> a pair, through to their handling, after a warmup of one tessage in<br/>
    /// each of the units of work at once.</summary>
-   async Task RunScenarioAsync(TessageKind kind, int unitsOfWorkAtOnce, int atLeastASecond, int pairs = 1, HandlingOrder receiversHandlingOrder = HandlingOrder.AsAdmitted)
+   async Task RunScenarioAsync(TessageKind kind, int unitsOfWorkAtOnce, int atLeastASecond, int pairs = 1, HandlingOrder receiversHandlingOrder = HandlingOrder.Ordered)
    {
       var tessagesPerPair = (int)Math.Ceiling(Math.Max(FewestTimedTessagesAPair, atLeastASecond * SecondsTheLimitAllows / pairs) / unitsOfWorkAtOnce) * unitsOfWorkAtOnce;
       var tessages = tessagesPerPair * pairs;
@@ -119,7 +119,7 @@ public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
    /// handling limits as little as it can.</summary>
    async Task RunABacklogAsync(int atLeastASecond)
    {
-      var pair = new SenderAndReceiver(HandlingOrder.None);
+      var pair = new SenderAndReceiver(HandlingOrder.Unordered);
       _sendersAndReceivers.Add(pair);
       await pair.StartAsync();
 

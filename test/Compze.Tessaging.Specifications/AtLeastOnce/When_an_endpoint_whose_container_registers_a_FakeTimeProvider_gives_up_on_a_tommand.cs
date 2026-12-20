@@ -37,7 +37,7 @@ public class When_an_endpoint_whose_container_registers_a_FakeTimeProvider_gives
       await _host.StartAsync();
       await worker.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new OutsideStep(1));
       _givingUpContext = await _givingUp.Task.WaitAsync(TestTimeout);
-      await _host.AwaitHandlingFailureOfAsync<OutsideStep>();
+      await _host.AwaitHandlingFailureAsync<OutsideStep>();
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -72,7 +72,7 @@ public class When_an_endpoint_whose_container_registers_a_FakeTimeProvider_gives
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
          registrar.ForTommand(Fail, new TommandExecutionPolicy<OutsideStep>
          {
-            CancelHandlingAttemptAfter = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero),
+            HandlingAttemptTimeout = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero),
             OnGivingUp = _specification.CaptureContext
          });
    }

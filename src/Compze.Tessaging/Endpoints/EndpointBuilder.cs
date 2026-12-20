@@ -41,14 +41,14 @@ namespace Compze.Tessaging.Endpoints;
 /// container's LocalTessagingEngine is declared through too, so one method that takes it declares an application's handlers
 /// for an endpoint or a plain container),
 /// the identity (<see cref="Configuration"/>, from the declaration's <see cref="IEndpointIdentity"/>), and the wire: the
-/// transport protocol (<see cref="TransportProtocol"/>), and the topology declarations (<see cref="ParticipateIn{TRegistry}"/> /
+/// transport protocol (<see cref="ConfigureTransport"/>), and the topology declarations (<see cref="ParticipateIn{TRegistry}"/> /
 /// <see cref="DiscoverEndpointsThrough"/> / <see cref="AnnounceAddressTo"/>, <see cref="RequirePeers"/>,
 /// <see cref="DoNotQueueTeventsFor"/>). These choices are parameters, not plugins: the implementation packages offer
 /// their choices as extension methods over this builder (e.g. <c>NamedPipeEndpointTransport()</c>), each filling the one
 /// parameter it names. The format of what the endpoint sends and receives is no choice: it is Compze's serializer.
 ///
 /// The builder exists only inside the build: the declaration's <c>Build</c> creates it, everything declares on it, the
-/// build closes the roster, and any attempt to declare afterward explodes. Domain components register through <see cref="Registrar"/>,
+/// build closes the handler map, and any attempt to declare afterward explodes. Domain components register through <see cref="Registrar"/>,
 /// and store integrations (a tevent store's <c>HandleTaggregate</c>, a document db's <c>HandleDocumentType</c>) plug into
 /// this same builder — handler contributors like any other.
 ///
@@ -93,7 +93,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    public IComponentRegistrar Registrar => _containerBuilder.Registrar;
 
    ///<summary>The chainable form of <see cref="Registrar"/>: registers components without breaking out of the declaration<br/>
-   /// chain — the same shape as <see cref="TransportProtocol"/>. This is where an endpoint's<br/>
+   /// chain — the same shape as <see cref="ConfigureTransport"/>. This is where an endpoint's<br/>
    /// components declare the type identity they need, through<br/>
    /// <c>RegisterComponents(registrar =&gt; registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;())</c>.</summary>
    public EndpointBuilder RegisterComponents(Action<IComponentRegistrar> register)
@@ -179,19 +179,19 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    //todo: This just taking an IComponentRegistrar feels iffy. Can we make setting up the protocol easier and safer to do?
    ///<summary>Declares the endpoint's transport protocol — the strategy behind the endpoint's one transport server and its<br/>
    /// transport client. Declared exactly once, through a protocol package's named extension<br/>
-   /// (<c>NamedPipeEndpointTransport()</c> or <c>TcpEndpointTransport(listenOn)</c>).</summary>
-   public EndpointBuilder TransportProtocol(Action<IComponentRegistrar> registerProtocol)
+   /// (<c>NamedPipeEndpointTransport()</c> or <c>TcpEndpointTransport(listenAddress)</c>).</summary>
+   public EndpointBuilder ConfigureTransport(Action<IComponentRegistrar> registerTransport)
    {
       AssertStillComposing();
       State.Assert(_registerTransportProtocol is null, () => "The endpoint already declared its transport protocol — an endpoint speaks exactly one.");
-      _registerTransportProtocol = registerProtocol;
+      _registerTransportProtocol = registerTransport;
       return this;
    }
 
    ///<summary>Declares the registry through which this endpoint discovers the endpoints it converses with — the read side of<br/>
    /// discovery, whose write side is <see cref="AnnounceAddressTo"/>. The endpoint's router keeps reconciling its connections<br/>
    /// against the registry's membership. Declaring none means the endpoint discovers nothing: it serves whatever reaches it,<br/>
-   /// and its own roster serves its sends inline (an in-roster tommand executes in the sender's execution, needing no<br/>
+   /// and its own handler map serves its sends inline (a tommand in the handler map executes in the sender's execution, needing no<br/>
    /// discovery and no wire) — but it connects to no other endpoint.</summary>
    public EndpointBuilder DiscoverEndpointsThrough(IEndpointRegistry registry)
    {
@@ -235,7 +235,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    public EndpointBuilder RequirePeers(params EndpointId[] requiredPeers)
    {
       AssertStillComposing();
-      State.Assert(!requiredPeers.Contains(Configuration.Id), () => "An endpoint cannot require itself: a peer is another endpoint, and the endpoint's own roster serves its tessages in-boundary.");
+      State.Assert(!requiredPeers.Contains(Configuration.Id), () => "An endpoint cannot require itself: a peer is another endpoint, and the endpoint's own handler map serves its tessages in-boundary.");
       State.Assert(!requiredPeers.Intersect(_peersNotQueuedFor).Any(), () => "A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is discovered, declining to queue means queuing nothing for it while it is away.");
       _requiredPeers.AddRange(requiredPeers);
       return this;
@@ -250,7 +250,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    public EndpointBuilder DoNotQueueTeventsFor(params EndpointId[] peers)
    {
       AssertStillComposing();
-      State.Assert(!peers.Contains(Configuration.Id), () => "An endpoint cannot decline queueing for itself: a peer is another endpoint, and the endpoint's own roster serves its tessages in-boundary.");
+      State.Assert(!peers.Contains(Configuration.Id), () => "An endpoint cannot decline queueing for itself: a peer is another endpoint, and the endpoint's own handler map serves its tessages in-boundary.");
       State.Assert(!peers.Intersect(_requiredPeers).Any(), () => "A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is discovered, declining to queue means queuing nothing for it while it is away.");
       _peersNotQueuedFor.AddRange(peers);
       return this;
@@ -260,7 +260,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// route right now waits for one to appear — a first contact, a known peer's return, an ambiguity resolving — before<br/>
    /// failing loud. Declared at most once; defaults to a flat 30 seconds<br/>
    /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
-   public EndpointBuilder HandlerAvailabilityTimeout(TimeSpan timeout)
+   public EndpointBuilder SetHandlerAvailabilityTimeout(TimeSpan timeout)
    {
       AssertStillComposing();
       State.Assert(!_handlerAvailabilityTimeoutDeclared, () => "The endpoint already declared its handler-availability timeout — an endpoint has exactly one.");
@@ -287,12 +287,12 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    }
 
    private protected void AssertStillComposing() =>
-      State.Assert(!_composed, () => "The endpoint is already built — its EndpointBuilder exists only inside the declaration's build, and the build closes the roster.");
+      State.Assert(!_composed, () => "The endpoint is already built — its EndpointBuilder exists only inside the declaration's build, and the build closes the handler map.");
 
    private protected virtual void AssertTheFoundationIsDeclared()
    {
       State.Assert(_registerTransportProtocol is not null,
-                   () => "The endpoint declares no transport protocol. Declare it in the environment — endpointBuilder.NamedPipeEndpointTransport() or endpointBuilder.TcpEndpointTransport(listenOn).");
+                   () => "The endpoint declares no transport protocol. Declare it in the environment — endpointBuilder.NamedPipeEndpointTransport() or endpointBuilder.TcpEndpointTransport(listenAddress).");
    }
 
    ///<summary>The registrations both endpoint tiers share: the engine and its application-facing interfaces, identity, discovery serving, the<br/>
@@ -385,7 +385,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       await container.DisposeAsync().caf();
    }
 
-   ///<summary>The endpoint <paramref name="createEndpoint"/> creates in <paramref name="container"/>, once the endpoint's type map, roster and<br/>
+   ///<summary>The endpoint <paramref name="createEndpoint"/> creates in <paramref name="container"/>, once the endpoint's type map, handler map and<br/>
    /// advertisement have proven sound. A composition that fails leaves no endpoint to dispose the container, so its build does.</summary>
    TBuiltEndpoint EndpointComposedIn<TBuiltEndpoint>(IDependencyInjectionContainer container, Func<IDependencyInjectionContainer, TBuiltEndpoint> createEndpoint) where TBuiltEndpoint : Endpoint
    {
@@ -393,8 +393,8 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       //composition is still on the stack rather than when the endpoint first serializes something.
       container.RootResolver.Resolve<ITypeMap>();
       //The one discovery question every endpoint serves: its answer is the endpoint's identity and its one advertisement -
-      //the roster's projection, covering every tessage kind.
-      var advertised = ValidateRosterAndGetAdvertisedTypeIds(container.RootResolver.Resolve<TessageHandlerRoster>());
+      //the handler map's projection, covering every tessage kind.
+      var advertised = ValidateRosterAndGetAdvertisedTypeIds(container.RootResolver.Resolve<TessageHandlerMap>());
       var discovery = container.RootResolver.Resolve<EndpointInformationQueryExecutor>();
       var handlers = container.RootResolver.Resolve<SubscriptionNotificationHandlers>();
       var advertisement = new EndpointInformation(Configuration.Name, Configuration.Id,
@@ -413,10 +413,10 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// of the inbox it doesn't have.</summary>
    private protected virtual void RegisterTheTierMachinery() {}
 
-   ///<summary>Roster soundness fails at build, not when the first peer queries: computing the advertisement asserts that<br/>
+   ///<summary>The handler map's soundness fails at build, not when the first peer queries: computing the advertisement asserts that<br/>
    /// every advertised type has a type-id mapping and gets a route on the peers' routers. The best-effort tier additionally<br/>
    /// asserts that no registered handler demands more than the endpoint delivers.</summary>
-   private protected virtual ISet<TypeId> ValidateRosterAndGetAdvertisedTypeIds(TessageHandlerRoster roster) => roster.AdvertisedRemoteTessageTypeIds();
+   private protected virtual ISet<TypeId> ValidateRosterAndGetAdvertisedTypeIds(TessageHandlerMap roster) => roster.AdvertisedRemoteTessageTypeIds();
 
    ///<summary>The handler registrations of the endpoint's engine, for the registration surfaces only a tier has.</summary>
    private protected TessageHandlerRegistrations HandlerRegistrations => _engine.HandlerRegistrations;

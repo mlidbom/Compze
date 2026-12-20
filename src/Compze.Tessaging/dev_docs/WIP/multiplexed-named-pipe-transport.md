@@ -335,7 +335,7 @@ Nothing said that the two spoke different versions. The released clients cannot 
 version 3 meets every other version, so that the next break of the wire says what it is.
 
 **What a client does.** When it finds that the endpoint speaks another version it fails the exchange at once, with
-an `EndpointSpeaksAnotherProtocolVersionException`, and its connection is not replaced
+an `ProtocolVersionMismatchException`, and its connection is not replaced
 (`ClientConnection.CanReconnect`). The caller gets a `TessageNotExecutedException` with that as its cause: nothing
 was executed. The message names both versions and says which process to upgrade, the one that speaks the older
 version. The exception is internal: no code can recover from what was deployed.

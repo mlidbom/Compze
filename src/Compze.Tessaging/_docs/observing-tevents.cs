@@ -22,7 +22,7 @@ static class ObservingTeventsExample
       containerBuilder.Registrar.LocalTessagingEngine(engine => engine
          .ObserveTevents(observe => observe
             .ForTevent((IAccountRegistered registered) => Console.WriteLine($"Observed the registration of {registered.Email}"))
-            .ForTeventsOfEachUnitOfWork((IReadOnlyList<IAccountTevent> tevents) => Console.WriteLine($"A unit of work changed accounts {tevents.Count} times"))));
+            .ForTeventsPerUnitOfWork((IReadOnlyList<IAccountTevent> tevents) => Console.WriteLine($"A unit of work changed accounts {tevents.Count} times"))));
       #endregion
 
       await using var container = containerBuilder.Build();

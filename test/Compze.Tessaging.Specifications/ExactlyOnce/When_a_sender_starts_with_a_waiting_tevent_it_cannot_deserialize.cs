@@ -63,7 +63,7 @@ public class When_a_sender_starts_with_a_waiting_tevent_it_cannot_deserialize : 
       await restarted.StartAsync();
       await restartedDiscovery.DiscoverAsync(restarted, new ControlledEndpointDiscovery.Peer(receivingAgain, typeof(AddTuery)));
       _whatTheReceiverMarkedFailed = await receiver.NextMarkedFailedAsync();
-      var administration = receivingAgain.ServiceLocator.Resolve<ITessagingAdministration>().ThisEndpoint;
+      var administration = receivingAgain.ServiceLocator.Resolve<ITessagingAdministration>().Navigator;
       var theFailedTevent = (await administration.GetAsync(EndpointAdministration.FailedTessages)).FailedTessages.Single();
       await administration.PostAsync(theFailedTevent.Retry._assert().NotNull());
       _handledByTheReceiver = await receiver.NextCommitAsync();

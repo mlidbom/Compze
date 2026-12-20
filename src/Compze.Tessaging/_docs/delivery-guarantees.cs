@@ -72,10 +72,10 @@ class OnboardingEndpoint : ExactlyOnceEndpointDeclaration<OnboardingEndpoint>, I
 
    //Never runs within its sender's unit of work: once the registration has committed, the endpoint's inbox runs it in a
    //unit of work of its own, and retries it while it fails. One account's welcome email needn't wait for another's,
-   //so it gives up its place in the handling order: one that keeps failing blocks no other.
+   //so it is unordered: one that keeps failing blocks no other.
    protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle
       .ForTommand((SendWelcomeEmail tommand, IUnitOfWorkResolver unitOfWork) =>
                      unitOfWork.Resolve<IEmailSender>().SendWelcomeEmailAsync(tommand.Email),
-                  HandlingOrder.None);
+                  HandlingOrder.Unordered);
 }
 #endregion

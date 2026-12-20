@@ -48,7 +48,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    ///<summary>Declares how the endpoint retries a tessage whose handling fails, and when it gives up, marks the tessage failed<br/>
    /// and goes on with the tessages behind it: see <see cref="ExactlyOnce.RetryPolicy"/>. Declared at most once; an endpoint<br/>
    /// that declares nothing gives up after 5 minutes of retrying.</summary>
-   public ExactlyOnceEndpointBuilder RetryPolicy(RetryPolicy policy)
+   public ExactlyOnceEndpointBuilder UseRetryPolicy(RetryPolicy policy)
    {
       AssertStillComposing();
       State.Assert(_retryPolicy is null, () => "The endpoint already declared its retry policy — an endpoint has exactly one.");
@@ -56,33 +56,31 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       return this;
    }
 
-   ///<summary>Declares the endpoint's ordering partitioner: <paramref name="orderingPartitionOf"/> returns the ordering partition a<br/>
-   /// tessage belongs to, or null to decline it. The endpoint's inbox handles the tessages of one ordering partition one at a time,<br/>
+   ///<summary>Declares the endpoint's ordering partitioner: <paramref name="partitioner"/> returns the ordering partition a<br/>
+   /// tessage belongs to, or null for a tessage that belongs to none. The endpoint's inbox handles the tessages of one ordering partition one at a time,<br/>
    /// in the order it admitted them, and different ordering partitions at the same time, up to 20 tessages at once. A tessage that<br/>
-   /// keeps failing blocks its own ordering partition. Declared at most once; an endpoint that declares none handles every tessage<br/>
-   /// that keeps its place in the handling order one at a time (<see cref="HandlingOrder.AsAdmitted"/>).</summary>
-   ///<remarks>A tessage it declines keeps its place among all the others: it is handled once every tessage admitted before it<br/>
-   /// that keeps its place is, alone, and those admitted after it wait for it. So declaring a partitioner gives up only the order<br/>
-   /// between tessages of different ordering partitions. It isn't called for a tessage whose handlers all gave up their place<br/>
-   /// (<see cref="HandlingOrder.None"/>).</remarks>
+   /// keeps failing blocks its own ordering partition. Declared at most once; an endpoint that declares none handles every ordered<br/>
+   /// tessage one at a time (<see cref="HandlingOrder.Ordered"/>).</summary>
+   ///<remarks>A tessage it returns null for is ordered among all the others: it is handled once every ordered tessage admitted before it<br/>
+   /// is, alone, and those admitted after it wait for it. So declaring a partitioner gives up only the order<br/>
+   /// between tessages of different ordering partitions. It isn't called for a tessage whose handlers are all unordered<br/>
+   /// (<see cref="HandlingOrder.Unordered"/>).</remarks>
    ///<remarks>It is called for an at-least-once tommand of a non-transactional handler too<br/>
-   /// (<see cref="RegisterNonTransactionalAtLeastOnceTommandHandlers"/>). One it puts in a partition keeps its place<br/>
+   /// (<see cref="RegisterNonTransactionalAtLeastOnceTommandHandlers"/>). One it puts in a partition is ordered<br/>
    /// there until it is handled or marked failed, its waits between attempts included: the tessages of its partition admitted<br/>
    /// after it wait for it. Its handling attempts count against its registration's <see cref="TommandExecutionPolicy{TTommand}.MaximumConcurrentHandlingAttempts"/>,<br/>
-   /// and its waits against nothing. One it declines keeps no place, as without a partitioner.</remarks>
-   ///<remarks><paramref name="orderingPartitionOf"/> gets a tommand, or a tevent without its publisher's wrapper. It must return the<br/>
+   /// and its waits against nothing. One it returns null for is unordered, as without a partitioner.</remarks>
+   ///<remarks><paramref name="partitioner"/> gets a tommand, or a tevent without its publisher's wrapper. It must return the<br/>
    /// same for the same tessage for as long as the process runs, read nothing but the tessage, and not throw: the inbox calls it<br/>
-   /// once for each tessage, as the tessage takes its place in the handling order. Should it throw, it is broken, and the endpoint<br/>
+   /// once for each tessage, as the tessage enters the handling order. Should it throw, it is broken, and the endpoint<br/>
    /// stops, on a fatal failure (<see cref="IEndpoint.Stopped"/>). A tessage whose body the endpoint can't read isn't given to it:<br/>
-   /// it keeps the place of one declined, and is marked failed at its first handling attempt. Handlers of different ordering partitions<br/>
+   /// it is ordered as one the partitioner returned null for, and is marked failed at its first handling attempt. Handlers of different ordering partitions<br/>
    /// run at the same time, so what they share in memory needs locking.</remarks>
-   public ExactlyOnceEndpointBuilder PartitionTheHandlingOrderBy(Func<IAtLeastOnceTessage, OrderingPartitionId?> orderingPartitionOf)
+   public ExactlyOnceEndpointBuilder PartitionHandlingOrderBy(Func<IAtLeastOnceTessage, OrderingPartitionId?> partitioner)
    {
-      //review-naming: PartitionTheHandlingOrderBy, and its parameter orderingPartitionOf: put to Magnus on topic
-      //   7d123507fdf24e51ba7681154c449938 ("Order per key: the public API's snames").
       AssertStillComposing();
       State.Assert(_orderingPartitionOf is null, () => "The endpoint already declared its ordering partitioner: an endpoint has one, which is called for every tessage.");
-      _orderingPartitionOf = orderingPartitionOf;
+      _orderingPartitionOf = partitioner;
       return this;
    }
 

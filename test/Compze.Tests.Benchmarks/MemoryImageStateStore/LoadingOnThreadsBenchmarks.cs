@@ -64,7 +64,7 @@ public class LoadingOnThreadsBenchmarks
 
    [IterationCleanup] public Task DisposeTheFreshStoreAsync() => _freshStore.StopTheEngineAndDisposeAsync();
 
-   [Benchmark] public ChangesFoundInStorage LoadEveryNote() => _freshStore.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
+   [Benchmark] public StorageChanges LoadEveryNote() => _freshStore.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
    static IDependencyInjectionContainer AStore(int loadingOnThreads, bool withIndexesLikeJAStudios)
    {
@@ -74,7 +74,7 @@ public class LoadingOnThreadsBenchmarks
               {
                  store.Taggregate(Note.Empty)
                       .LoadOnThreads(loadingOnThreads)
-                      .StoreInJsonFiles(TheNotesFolder, files => files.FolderOf<Note>("notes"));
+                      .StoreInJsonFiles(TheNotesFolder, files => files.UseFolder<Note>("notes"));
                  if(withIndexesLikeJAStudios) IndexesLikeJAStudios.DeclaredIn(store);
               })
              .LocalTessagingEngine(_ => {});

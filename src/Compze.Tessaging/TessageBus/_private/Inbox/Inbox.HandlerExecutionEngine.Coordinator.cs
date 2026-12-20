@@ -26,10 +26,10 @@ partial class Inbox
    {
       //refactor: Consider moving all tessage type specific responsibilities into the tessage class or other class. Probably create more subtypes so that no type checking is required. See also inbox.
       // ReSharper disable once ArrangeTypeMemberModifiers The engine exposes Coordinator.SelfSendAdmission, so the nested coordinator must be internal.
-      internal partial class Coordinator(ITessagesInFlightTracker globalStateTracker, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, TessageHandlerRoster handlerMap, OrderingPartitioner orderingPartitioner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointId endpointId, InboxClock clock) : IDisposable
+      internal partial class Coordinator(ITessagesInFlightTracker globalStateTracker, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, TessageHandlerMap handlerMap, OrderingPartitioner orderingPartitioner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointId endpointId, InboxClock clock) : IDisposable
       {
          readonly ITaskRunner _taskRunner = taskRunner;
-         readonly TessageHandlerRoster _handlerMap = handlerMap;
+         readonly TessageHandlerMap _handlerMap = handlerMap;
          readonly OrderingPartitioner _orderingPartitioner = orderingPartitioner;
          readonly ITessageStorage _tessageStorage = tessageStorage;
          readonly IScopeFactory _scopeFactory = scopeFactory;
@@ -224,13 +224,13 @@ partial class Inbox
          /// transactional tessage uses endpoint-wide ordering when the partitioner returns null.</summary>
          HandlingOrderScope GetHandlingOrderScope(TransportTessage.InComing tessage, NonTransactionalTommandRegistration? registration, InboxHandlingChoices inboxHandling) =>
             registration != null ? _orderingPartitioner.GetHandlingOrderScope(tessage, defaultScope: HandlingOrderScope.Unordered)
-            : inboxHandling.Order == HandlingOrder.AsAdmitted ? _orderingPartitioner.GetHandlingOrderScope(tessage, defaultScope: HandlingOrderScope.EndpointWide)
+            : inboxHandling.Order == HandlingOrder.Ordered ? _orderingPartitioner.GetHandlingOrderScope(tessage, defaultScope: HandlingOrderScope.EndpointWide)
             : HandlingOrderScope.Unordered;
 
          //Refactor: Switching should not be necessary. See also inbox.
          InboxHandlingChoices GetInboxHandlingChoices(TransportTessage.InComing tessage) =>
             tessage.TessageTypeId.Type == typeof(ScheduledTeventPublication)
-               ? InboxHandlingChoices.Chosen(HandlingOrder.None, transactionTimeout: null)
+               ? InboxHandlingChoices.Chosen(HandlingOrder.Unordered, transactionTimeout: null)
                : tessage.TessageTypeEnum switch
             {
                TransportTessageType.ExactlyOnceTevent  => _handlerMap.InboxHandlingOfTheTevent(tessage.TessageTypeId.Type),

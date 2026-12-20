@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MemoryPack will be
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.90.0-alpha
+
+- **Renamed for standard terms, with no change in behavior.** Replace each sname on the left with the one on the right:
+  - `StartingFromAMemoryPackCache`, on `TaggregateFilesBuilder` and on `TaggregateRowsBuilder` → `UseMemoryPackCache`
+
 ## 0.89.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

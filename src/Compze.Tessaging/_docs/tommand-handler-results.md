@@ -13,5 +13,5 @@ in its bound receiver's stream. If an output fails before commit, earlier output
 
 A result exists in the worker's memory until it commits. If the worker dies in that interval, the outside step
 can run again. A committed result survives a lost acknowledgement and restarts. Records the step committed
-separately through `ITommandHandlingAttempt.RecordAtOnce` also survive.
+separately through `ITommandHandlingAttempt.CommitRecord` also survive.
 [Tommand handling attempts](tommand-handling-attempts.md)

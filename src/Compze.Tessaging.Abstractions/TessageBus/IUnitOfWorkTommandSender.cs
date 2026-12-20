@@ -17,7 +17,7 @@ public interface IUnitOfWorkTommandSender
    ///<summary>Sends <paramref name="tommand"/> within the caller's unit of work, exactly-once, as <see cref="SendAsync"/> does, on the<br/>
    /// calling thread: a durable row written by synchronous commands inside the caller's transaction, through the endpoint's outbox,<br/>
    /// or its own inbox when the handler is deferred.</summary>
-   ///<remarks>A tommand whose handler is in this endpoint's own roster, and not deferred, executes inline, and its handler must have<br/>
+   ///<remarks>A tommand whose handler is in this endpoint's own handler map, and not deferred, executes inline, and its handler must have<br/>
    /// been registered in its synchronous form: one registered in its asynchronous form makes this throw an<br/>
    /// <see cref="InvalidOperationException"/> before it runs, since waiting for it needs a free thread-pool thread, and stalls while the<br/>
    /// pool is busy. When no endpoint that handles the tommand is bindable, it waits on the calling thread, at most the endpoint's<br/>
@@ -28,7 +28,7 @@ public interface IUnitOfWorkTommandSender
    void Send(IAtLeastOnceTommand tommand, CancellationToken cancellationToken = default);
 
    ///<summary>Sends <paramref name="tommand"/> within the caller's unit of work under its declared handling contract. A tommand whose handler is in<br/>
-   /// this endpoint's own roster executes inline in the caller's execution (the consistency law), unless the handler is<br/>
+   /// this endpoint's own handler map executes inline in the caller's execution (the consistency law), unless the handler is<br/>
    /// deferred: then the endpoint's own inbox stores it inside the caller's transaction, as it commits, and handles it in a unit of work of<br/>
    /// its own once the caller has committed. Any other joins the ambient transaction through the endpoint's outbox — a durable<br/>
    /// row written inside the caller's transaction, as it commits — and its receiver executes its handler in a unit of work of its own.</summary>
