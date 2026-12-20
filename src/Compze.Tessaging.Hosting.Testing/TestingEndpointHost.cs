@@ -233,7 +233,7 @@ public class TestingEndpointHost : EndpointHost
 #pragma warning disable CA1031 // We want to catch all exceptions and throw an aggregate if there are multiple
    internal override async Task ReleaseHostResourcesAsync()
    {
-      //After the endpoints have stopped: a stopping endpoint's inbox drains, and a try still running then may mark its tessage failed.
+      //After the endpoints have stopped: a stopping endpoint's inbox drains, and a handling attempt still running then may mark its tessage failed.
       List<Exception> unobservedExceptions = [.._tessagesInFlightTracker.ExceptionsOfTheHandlingFailuresNotAwaited(), ..FailuresOfTheFatalStopsNoTestAwaited()];
 
       if(_ownsRootContainer)
@@ -255,7 +255,7 @@ public class TestingEndpointHost : EndpointHost
          //bug: this delete failed once, in a full local run on Windows (2026-11-26, AccountManagement's
          //   Login_with_the_correct_email_and_password_succeeds): "The process cannot access the file 'EndpointRegistry.mmf' because it is being
          //   used by another process", just after the registry was disposed. Who held it is unknown: perhaps a virus scanner opening a file just
-         //   written, which Retried.WhileAnotherProgramHoldsTheFile tries again for. Try again the same way, and name who uses the
+         //   written, which Retried.WhileAnotherProgramHoldsTheFile retries for. Retry the same way, and name who uses the
          //   file when giving up, as Windows tells it through NtQueryInformationFile's FileProcessIdsUsingFileInformation, so the next failure
          //   says who.
          _endpointRegistryDirectory.Delete(recursive: true);
