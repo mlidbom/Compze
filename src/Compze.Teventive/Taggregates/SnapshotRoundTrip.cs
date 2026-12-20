@@ -26,7 +26,7 @@ public static class SnapshotRoundTrip
    ///<param name="taggregate">An instance of the class to check, with state in every field it has, and in every part.</param>
    ///<param name="createEmpty">Builds a new, empty instance of the class, as the store that persists it is declared to, passed the<br/>
    /// <see cref="TaggregateDependencies"/> <paramref name="taggregate"/> was built with.</param>
-   public static IReadOnlyList<string> DifferencesBetweenItAndItsCopy<TTaggregate, TSnapshot>(TTaggregate taggregate,
+   public static IReadOnlyList<string> FindDifferences<TTaggregate, TSnapshot>(TTaggregate taggregate,
                                                                              Func<TaggregateDependencies, ISnapshotable<TTaggregate, TSnapshot>> createEmpty)
       where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot>
    {

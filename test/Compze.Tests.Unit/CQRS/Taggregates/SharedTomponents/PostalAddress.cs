@@ -33,7 +33,7 @@ class PostalAddress : SharedTomponent<IPostalAddressTevent>
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   public PostalAddress(SharedTomponentSlotInAnOwner<IPostalAddressTevent> slot) : base(slot) {}
+   public PostalAddress(BoundSharedTomponentSlot<IPostalAddressTevent> slot) : base(slot) {}
 
    public string? Street { get; private set; }
 

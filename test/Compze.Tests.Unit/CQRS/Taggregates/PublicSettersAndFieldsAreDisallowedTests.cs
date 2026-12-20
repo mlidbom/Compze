@@ -73,9 +73,9 @@ public class PublicSettersAndFieldsAreDisallowedTests : UniversalTestBase
          public string Public4 { get; set; } = string.Empty;
 
             [UsedImplicitly]
-            public class GetterSetter : IGetSetTaggregateEntityTeventEntityId<RootTevent, IRootTevent>
+            public class GetterSetter : ITeventEntityIdGetterSetter<RootTevent, IRootTevent>
             {
-                public EntityId GetId(IRootTevent tevent) => throw new Exception();
+                public EntityId GetEntityId(IRootTevent tevent) => throw new Exception();
                 public void SetEntityId(RootTevent tevent, EntityId id) => throw new Exception();
             }
 

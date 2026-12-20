@@ -46,7 +46,7 @@ sealed class TaggregateTeventStore : ITaggregateStore
                 : ReadOnlyInstanceFrom<TTaggregate>(id, TeventStore.GetTaggregateHistory(id));
    }
 
-   public ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
+   public ITaggregateReference<TTaggregate> GetReference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
       new TaggregateReference<TTaggregate>(this, id);
 
    ///<summary>The histories whose creation tevent is a tevent of the class, but for the deleted ones, read through the ambient<br/>
@@ -58,7 +58,7 @@ sealed class TaggregateTeventStore : ITaggregateStore
       var deleted = TeventStore.IdsOfDeletedTaggregates();
       return [..TeventStore.StreamTaggregateIdsInCreationOrder(TeventsTellingApartTheHistoriesOf(ClassToBuildAs(typeof(TTaggregate))))
                            .Where(id => !deleted.Contains(id))
-                           .Select(Reference<TTaggregate>)];
+                           .Select(GetReference<TTaggregate>)];
    }
 
    public ITaggregateStoreSession NewSession(TaggregateUnitOfWork unitOfWork) => new TeventStoreSession(this, unitOfWork);

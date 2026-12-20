@@ -59,7 +59,7 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
       //performance: Recomputes the keys of every copy the unit of work holds at each lookup, so a lookup costs in proportion
       //   to the copies held: 54 to 58 µs with 1,000. Keep each copy's keys, recomputed only when it publishes (the-taggregate-store.md).
       return [..committed.Where(it => !session.Holds(it.Id)),
-                ..session.HeldInstancesOf<TTaggregate>().Where(it => _keysOf(it).Contains(key)).Select(it => _store.Reference<TTaggregate>(it.Id))];
+                ..session.HeldInstancesOf<TTaggregate>().Where(it => _keysOf(it).Contains(key)).Select(it => _store.GetReference<TTaggregate>(it.Id))];
    }
 
    public IIndexReplacement BeginReplacement(IReadOnlyList<ITaggregate> loaded) => new Replacement(this, loaded);
@@ -102,7 +102,7 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
          }
 
          foreach(var gainedKey in refiling.NewKeys.Except(refiling.OldKeys))
-            _committedReferencesByKey[gainedKey] = [..(_committedReferencesByKey.GetValueOrDefault(gainedKey) ?? []), _store.Reference<TTaggregate>(refiling.Id)];
+            _committedReferencesByKey[gainedKey] = [..(_committedReferencesByKey.GetValueOrDefault(gainedKey) ?? []), _store.GetReference<TTaggregate>(refiling.Id)];
       }
    });
 

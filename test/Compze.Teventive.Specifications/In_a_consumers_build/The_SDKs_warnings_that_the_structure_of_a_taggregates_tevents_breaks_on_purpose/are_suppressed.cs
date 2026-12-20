@@ -109,10 +109,10 @@ public class are_suppressed
                                                        {
                                                           public EntityId AddressId { get; private set; } = null!;
 
-                                                          public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Address, IUserTevent.Address>
+                                                          public class IdGetterSetter : ITeventEntityIdGetterSetter<Address, IUserTevent.Address>
                                                           {
                                                              public void SetEntityId(Address tevent, EntityId id) => tevent.AddressId = id;
-                                                             public EntityId GetId(IUserTevent.Address tevent) => tevent.AddressId;
+                                                             public EntityId GetEntityId(IUserTevent.Address tevent) => tevent.AddressId;
                                                           }
                                                        }
                                                     }

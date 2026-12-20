@@ -65,7 +65,7 @@ class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectT
    ProjectTaggregate(TaggregateDependencies dependencies, bool restoreLeavesOutTheChecklist) : base(dependencies)
    {
       _restoreLeavesOutTheChecklist = restoreLeavesOutTheChecklist;
-      Checklist = new SharedTentityCollection<ChecklistItem, IChecklistItemTevent, IChecklistItemTevent.Added>(Slots.Checklist.In(this));
+      Checklist = new SharedTentityCollection<ChecklistItem, IChecklistItemTevent, IChecklistItemTevent.Added>(Slots.Checklist.BindTo(this));
    }
 
    ///<summary>A new, empty instance, to restore from a snapshot.</summary>

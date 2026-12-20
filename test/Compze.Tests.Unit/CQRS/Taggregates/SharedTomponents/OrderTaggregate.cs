@@ -68,8 +68,8 @@ class OrderTaggregate : Taggregate<OrderTaggregate, IOrderTevent, OrderTevent, I
 
    internal OrderTaggregate(TaggregateDependencies dependencies) : base(dependencies)
    {
-      ShippingAddress = new PostalAddress(Slots.Shipping.In(this));
-      BillingAddress = new PostalAddress(Slots.Billing.In(this));
+      ShippingAddress = new PostalAddress(Slots.Shipping.BindTo(this));
+      BillingAddress = new PostalAddress(Slots.Billing.BindTo(this));
    }
 
    public static OrderTaggregate Create()

@@ -6,7 +6,7 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tests.Unit.CQRS.Taggregates.SnapshotRoundTrips;
 
-///<summary><see cref="SnapshotRoundTrip.DifferencesBetweenItAndItsCopy{TTaggregate,TSnapshot}"/> on a book with state in itself, in a component and in a<br/>
+///<summary><see cref="SnapshotRoundTrip.FindDifferences{TTaggregate,TSnapshot}"/> on a book with state in itself, in a component and in a<br/>
 /// shared tomponent: it lists none when a copy made through a snapshot holds the book's whole state, and names each difference when it doesn't.<br/>
 /// The book's snapshot type doesn't override Equals, which the check doesn't need.</summary>
 public abstract class Checking_that_a_book_loses_nothing_through_its_snapshot
@@ -20,7 +20,7 @@ public abstract class Checking_that_a_book_loses_nothing_through_its_snapshot
       _book = ABookWithStateEverywhere(_services);
    }
 
-   IReadOnlyList<string> DifferencesBetweenTheBookAndItsCopy => SnapshotRoundTrip.DifferencesBetweenItAndItsCopy(_book, dependencies => new Book(dependencies, _services));
+   IReadOnlyList<string> DifferencesBetweenTheBookAndItsCopy => SnapshotRoundTrip.FindDifferences(_book, dependencies => new Book(dependencies, _services));
 
    public class when_the_book_takes_and_restores_its_snapshot_correctly() : Checking_that_a_book_loses_nothing_through_its_snapshot(SnapshotHandling.Correctly)
    {

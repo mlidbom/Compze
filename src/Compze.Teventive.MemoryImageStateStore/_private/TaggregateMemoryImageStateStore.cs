@@ -83,7 +83,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
 
    ///<summary>One reference for each taggregate, made at the first request, so that index lookups allocate none. A request for it as<br/>
    /// a class the first reference can't be cast to gets a new one, which is equal to it.</summary>
-   public ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
+   public ITaggregateReference<TTaggregate> GetReference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
       _references.GetOrAdd(id, static (theId, store) => new TaggregateReference<TTaggregate>(store, theId), this) as ITaggregateReference<TTaggregate>
    ?? new TaggregateReference<TTaggregate>(this, id);
 
@@ -166,7 +166,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
       var ids = SessionOf(unitOfWork) is {} session
                    ? committedIds.Where(id => !session.Holds(id)).Concat(session.HeldInstancesOf<TTaggregate>().Select(it => it.Id))
                    : committedIds;
-      return [..ids.Select(Reference<TTaggregate>)];
+      return [..ids.Select(GetReference<TTaggregate>)];
    }
 
    ///<summary>This store's session in the unit of work of the ambient transaction, if that unit of work has needed the store yet.<br/>

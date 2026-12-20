@@ -21,7 +21,7 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
       where TEntityTevent : class, TTaggregateTevent
       where TEntityCreatedTevent : TEntityTevent
       where TEntity : Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter>
-      where TTeventEntityIdGetter : IGetTaggregateEntityTeventEntityId<TEntityTevent>
+      where TTeventEntityIdGetter : ITeventEntityIdGetter<TEntityTevent>
    {
       static readonly TTeventEntityIdGetter IdGetter = Constructor.For<TTeventEntityIdGetter>.DefaultConstructor.Instance();
 
@@ -38,7 +38,7 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
       private protected static TeventRouting<TEntity, TEntityTevent> DeclareEntityAppliers(Action<TeventRouting<TEntity, TEntityTevent>.Declaration> declare) =>
          TeventRouting<TEntity, TEntityTevent>.DeclareAppliers(it =>
          {
-            it.For<TEntityCreatedTevent>(static (entity, created) => entity._id = IdGetter.GetId(created)._assert().NotNull());
+            it.For<TEntityCreatedTevent>(static (entity, created) => entity._id = IdGetter.GetEntityId(created)._assert().NotNull());
             declare(it);
          });
 
@@ -62,7 +62,7 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
 
          public IReadOnlyEntityCollection<TEntity> Entities => ManagedEntities;
 
-         protected override EntityId IdOf(TEntityTevent tevent) => IdGetter.GetId(tevent)._assert().NotNull();
+         protected override EntityId IdOf(TEntityTevent tevent) => IdGetter.GetEntityId(tevent)._assert().NotNull();
          protected override bool Creates(TEntityTevent tevent) => tevent is TEntityCreatedTevent;
          protected override TEntity CreateEntity() => Constructor.For<TEntity>.DefaultConstructor.Instance();
       }

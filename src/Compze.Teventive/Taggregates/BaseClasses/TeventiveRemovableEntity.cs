@@ -21,7 +21,7 @@ public abstract class TeventiveRemovableEntity<TParent,
     where TEntityCreatedTevent : TEntityTevent
     where TEntityRemovedTevent : TEntityTevent
     where TEntity : TeventiveRemovableEntity<TParent, TParentTevent, TParentTeventImplementation, TEntity, TEntityTevent, TEntityTeventImplementation, TEntityCreatedTevent, TEntityRemovedTevent, TEntityTeventIdGetterSetter>
-    where TEntityTeventIdGetterSetter : IGetSetTaggregateEntityTeventEntityId<TEntityTeventImplementation, TEntityTevent>
+    where TEntityTeventIdGetterSetter : ITeventEntityIdGetterSetter<TEntityTeventImplementation, TEntityTevent>
 {
     static TeventiveRemovableEntity() => TaggregateTypeValidator<TEntity, TEntityTeventImplementation, TEntityTevent>.AssertStaticStructureIsValid();
 

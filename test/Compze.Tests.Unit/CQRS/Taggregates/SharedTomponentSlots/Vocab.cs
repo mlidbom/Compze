@@ -81,7 +81,7 @@ class Vocab : Taggregate<Vocab, IVocabTevent, VocabTevent, IVocabTevent<IVocabTe
    internal Vocab(TaggregateDependencies dependencies) : base(dependencies)
    {
       Related = new RelatedVocab(this);
-      SeeAlso = new WordSet(Slots.SeeAlso.In(this));
+      SeeAlso = new WordSet(Slots.SeeAlso.BindTo(this));
    }
 
    public string Question { get; private set; } = "";
@@ -127,8 +127,8 @@ class RelatedVocab : TeventiveComponent<Vocab, IVocabTevent, VocabTevent, Relate
 
    public RelatedVocab(Vocab vocab) : base(vocab)
    {
-      Synonyms = new WordSet(Slots.Synonyms.In(this));
-      Antonyms = new WordSet(Slots.Antonyms.In(this));
+      Synonyms = new WordSet(Slots.Synonyms.BindTo(this));
+      Antonyms = new WordSet(Slots.Antonyms.BindTo(this));
    }
 
    public WordSet Synonyms { get; }
@@ -145,7 +145,7 @@ class WordSet : SharedTomponent<IWordSetTevent>
 
    readonly List<string> _words = [];
 
-   public WordSet(SharedTomponentSlotInAnOwner<IWordSetTevent> slot) : base(slot) {}
+   public WordSet(BoundSharedTomponentSlot<IWordSetTevent> slot) : base(slot) {}
 
    public IReadOnlyList<string> Words => _words;
 

@@ -13,7 +13,7 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
       where TEntityCreatedTevent : TEntityTevent
       where TEntityRemovedTevent : TEntityTevent
       where TEntity : Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TEntityRemovedTevent, TTeventEntityIdGetter>
-      where TTeventEntityIdGetter : IGetTaggregateEntityTeventEntityId<TEntityTevent>
+      where TTeventEntityIdGetter : ITeventEntityIdGetter<TEntityTevent>
    {
       ///<summary>Declares the tevent appliers of <typeparamref name="TEntity"/>, as the entity's do, with the routes in the same order, letting its <typeparamref name="TEntityRemovedTevent"/> reach no applier:<br/>
       /// its collection removes it once the tevent has reached any it has.</summary>

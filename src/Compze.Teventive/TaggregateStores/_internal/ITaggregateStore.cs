@@ -19,8 +19,8 @@ interface ITaggregateStore
    /// for the taggregates of this store.</summary>
    TaggregateLookup<TTaggregate> Lookup<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
-   ///<summary>As <see cref="ITaggregateStoreReader.Reference{TTaggregate}"/>, for the taggregates of this store.</summary>
-   ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
+   ///<summary>As <see cref="ITaggregateStoreReader.GetReference{TTaggregate}"/>, for the taggregates of this store.</summary>
+   ITaggregateReference<TTaggregate> GetReference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
    ///<summary>As <see cref="ITaggregateStoreBulkReader.GetAllReferences{TTaggregate}"/>, for the taggregates of this store.</summary>
    IReadOnlyCollection<ITaggregateReference<TTaggregate>> GetAllReferences<TTaggregate>() where TTaggregate : class, ITaggregate;

@@ -60,10 +60,10 @@ abstract class UserTevent : TaggregateTevent, IUserTevent
    {
       public EntityId AddressId { get; private set; } = null!;
 
-      public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Address, IUserTevent.IAddress>
+      public class IdGetterSetter : ITeventEntityIdGetterSetter<Address, IUserTevent.IAddress>
       {
          public void SetEntityId(Address tevent, EntityId id) => tevent.AddressId = id;
-         public EntityId GetId(IUserTevent.IAddress tevent) => tevent.AddressId;
+         public EntityId GetEntityId(IUserTevent.IAddress tevent) => tevent.AddressId;
       }
 
       internal class Added : Address, IUserTevent.IAddress.IAdded

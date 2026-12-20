@@ -37,7 +37,7 @@ class Book : Taggregate<Book, IBookTevent, BookTevent, IBookTevent<IBookTevent>,
    {
       _services = services;
       Chapters = new BookChapters(this);
-      Tags = new TagSet(Slots.Tags.In(this));
+      Tags = new TagSet(Slots.Tags.BindTo(this));
       _heading = new LazyBX<string>(() => $"{Title}, by {Author}");
    }
 

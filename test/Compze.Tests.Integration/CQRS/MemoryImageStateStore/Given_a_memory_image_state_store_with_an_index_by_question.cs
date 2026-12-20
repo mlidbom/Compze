@@ -48,7 +48,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
 
    ITaggregateIndex<StoredVocab, string> ByQuestion => Container.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>();
 
-   ITaggregateReference<StoredVocab> ReferenceTo(EntityId id) => Reader.Reference<StoredVocab>(id);
+   ITaggregateReference<StoredVocab> ReferenceTo(EntityId id) => Reader.GetReference<StoredVocab>(id);
 
    IReadOnlyList<EntityId> IdsFiledUnder(string question) => [..ByQuestion.Lookup(question).Select(it => it.Id)];
 
@@ -195,22 +195,22 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
          _lookup = ByQuestion.Lookup("taberu");
       }
 
-      [PCT] public void CurrentIfPresent_and_StillPresent_observe_the_deletion_inside_its_unit_of_work_and_after_commit()
+      [PCT] public void CurrentOrNone_and_SelectExisting_observe_the_deletion_inside_its_unit_of_work_and_after_commit()
       {
          var reference = _lookup.Single(it => it.Id == VocabId);
-         var stillPresent = _lookup.StillPresent();
+         var stillPresent = _lookup.SelectExisting();
 
          InUnitOfWorkWithItsUpdater(taggregates =>
          {
             taggregates.GetForUpdate<StoredVocab>(VocabId).Delete();
             OnlyTheSurvivingVocabIsPresent();
-            OnAThreadOutsideTheUnitOfWork(() => reference.CurrentIfPresent).Must().Satisfy(it => it is Option<StoredVocab>.Some);
+            OnAThreadOutsideTheUnitOfWork(() => reference.CurrentOrNone).Must().Satisfy(it => it is Option<StoredVocab>.Some);
          });
          OnlyTheSurvivingVocabIsPresent();
 
          void OnlyTheSurvivingVocabIsPresent()
          {
-            reference.CurrentIfPresent.Must().Satisfy(it => it is Option<StoredVocab>.None);
+            reference.CurrentOrNone.Must().Satisfy(it => it is Option<StoredVocab>.None);
             stillPresent.Select(it => it.Id).Must().SequenceEqual([_survivingId]);
          }
       }

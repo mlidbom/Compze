@@ -76,10 +76,10 @@ class VocabTevent : NoteTevent, IVocabTevent
    {
       public EntityId SenseId { get; private set; } = null!;
 
-      internal class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Sense, IVocabTevent.Sense>
+      internal class IdGetterSetter : ITeventEntityIdGetterSetter<Sense, IVocabTevent.Sense>
       {
          public void SetEntityId(Sense tevent, EntityId id) => tevent.SenseId = id;
-         public EntityId GetId(IVocabTevent.Sense tevent) => tevent.SenseId;
+         public EntityId GetEntityId(IVocabTevent.Sense tevent) => tevent.SenseId;
       }
 
       internal class Added : Sense, IVocabTevent.Sense.Added
@@ -100,10 +100,10 @@ class VocabTevent : NoteTevent, IVocabTevent
    {
       public EntityId ExampleId { get; private set; } = null!;
 
-      internal class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Example, IVocabTevent.Example>
+      internal class IdGetterSetter : ITeventEntityIdGetterSetter<Example, IVocabTevent.Example>
       {
          public void SetEntityId(Example tevent, EntityId id) => tevent.ExampleId = id;
-         public EntityId GetId(IVocabTevent.Example tevent) => tevent.ExampleId;
+         public EntityId GetEntityId(IVocabTevent.Example tevent) => tevent.ExampleId;
       }
 
       internal class Added : Example, IVocabTevent.Example.Added
@@ -189,7 +189,7 @@ class VocabNote : Note
       Forms = new FormsComponent(this);
       _senses = VocabSense.CreateSelfManagingCollection(this);
       _examples = VocabExample.CreateSelfManagingCollection(this);
-      Audio = new AudioList(Slots.Audio.In(this));
+      Audio = new AudioList(Slots.Audio.BindTo(this));
    }
 
    public FormsComponent Forms { get; }
@@ -294,7 +294,7 @@ class AudioList : SharedTomponent<IAudioListTevent>
 
    readonly List<string> _files = [];
 
-   public AudioList(SharedTomponentSlotInAnOwner<IAudioListTevent> slot) : base(slot) {}
+   public AudioList(BoundSharedTomponentSlot<IAudioListTevent> slot) : base(slot) {}
 
    public IReadOnlyList<string> Files => _files;
 
