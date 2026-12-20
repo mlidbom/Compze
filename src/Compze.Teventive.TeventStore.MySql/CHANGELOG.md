@@ -4,10 +4,6 @@ All notable changes to Compze.Teventive.TeventStore.MySql will be documented in 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.86.0-alpha
-
-- No changes of its own: every release publishes all of Compze's packages.
-
 ## 0.85.0-alpha
 
 - **A migration of the domain database's serialized data migrates the tevent store,** whose SQL layer a migration program's
