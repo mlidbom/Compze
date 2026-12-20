@@ -33,13 +33,13 @@ static class DeliveryStreamConnection
 /// exactly-once tessages a batch at a time.</summary>
 sealed class Posting : ITransportMessagePoster
 {
-   readonly Func<TransportTessage.OutGoing, EndpointAddress, CancellationToken, Task>? _postABestEffortTevent;
+   readonly Func<TransportTessage.OutGoing, EndpointAddress, CancellationToken, Task>? _postBestEffortTevent;
    readonly Func<IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task>? _postExactlyOnceTessages;
 
-   Posting(Func<TransportTessage.OutGoing, EndpointAddress, CancellationToken, Task>? postABestEffortTevent,
+   Posting(Func<TransportTessage.OutGoing, EndpointAddress, CancellationToken, Task>? postBestEffortTevent,
            Func<IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task>? postExactlyOnceTessages)
    {
-      _postABestEffortTevent = postABestEffortTevent;
+      _postBestEffortTevent = postBestEffortTevent;
       _postExactlyOnceTessages = postExactlyOnceTessages;
    }
 
@@ -48,7 +48,7 @@ sealed class Posting : ITransportMessagePoster
    internal static Posting ForExactlyOnceTessages(Func<IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task> post) => new(null, post);
 
    public Task PostAsync(TransportTessage.OutGoing bestEffortTevent, EndpointAddress endPointAddress, CancellationToken cancellationToken) =>
-      _postABestEffortTevent._assert().NotNull()(bestEffortTevent, endPointAddress, cancellationToken);
+      _postBestEffortTevent._assert().NotNull()(bestEffortTevent, endPointAddress, cancellationToken);
 
    public Task PostAsync(IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)> exactlyOnceTessages, EndpointAddress endPointAddress, CancellationToken cancellationToken) =>
       _postExactlyOnceTessages._assert().NotNull()(exactlyOnceTessages, endPointAddress, cancellationToken);

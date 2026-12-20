@@ -40,14 +40,14 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
 
    [PCT] public async Task retains_no_lock_file_once_an_endpoint_has_stopped()
    {
-      var host = await StartAWorkerAsync();
+      var host = await StartWorkerAsync();
       await host.DisposeAsync();
       GetLockFiles().Must().BeEmpty();
    }
 
    [PCT] public async Task many_endpoints_start_and_stop_at_once()
    {
-      var hosts = await Task.WhenAll(1.Through(ManyEndpoints).Select(_ => StartAWorkerAsync()));
+      var hosts = await Task.WhenAll(1.Through(ManyEndpoints).Select(_ => StartWorkerAsync()));
       await Task.WhenAll(hosts.Select(it => it.DisposeAsync().AsTask())).WaitAsync(TimeSpan.FromSeconds(30));
    }
 
@@ -85,7 +85,7 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
       return host;
    }
 
-   async Task<TestingEndpointHost> StartAWorkerAsync()
+   async Task<TestingEndpointHost> StartWorkerAsync()
    {
       var host = CurrentTestsEndpointHost.Create();
       _hosts.Add(host);

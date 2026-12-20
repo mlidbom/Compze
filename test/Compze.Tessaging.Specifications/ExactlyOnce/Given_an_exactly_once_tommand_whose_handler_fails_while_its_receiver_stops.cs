@@ -7,11 +7,9 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>A handling attempt that is still running as its endpoint stops runs to its end before the endpoint's<br/>
-/// inbox has drained, and when that handling attempt marks the tessage failed, the testing host's disposal reports the failure, as it<br/>
-/// reports one from before the stop. The host is disposed without waiting for all tessages in flight to complete, so that the handling attempt is<br/>
-/// still running as the Receiver stops: a handling attempt for a tessage that the inbox recovered at the endpoint's start, which the in-flight<br/>
-/// wait doesn't wait for, runs on into the stop in the same way.</summary>
+///<summary>Starts shutdown with a handling attempt in progress. The inbox drain waits for it to finish.<br/>
+/// If the handler fails and the retry policy gives up, disposing the testing host reports the failure.<br/>
+/// The specification skips the initial wait for tessages in flight so the handling attempt overlaps shutdown.</summary>
 public class Given_an_exactly_once_tommand_whose_handler_fails_while_its_receiver_stops() : ExactlyOnceSenderAndReceiverSpecification(RetryPolicy.GiveUpAfter(TimeSpan.Zero))
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
