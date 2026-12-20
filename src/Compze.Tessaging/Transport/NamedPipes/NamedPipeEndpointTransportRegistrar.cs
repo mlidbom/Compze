@@ -16,8 +16,8 @@ public static class NamedPipeEndpointTransportRegistrar
    /// the same-machine protocol, with no web stack.</summary>
    public static IComponentRegistrar NamedPipeEndpointTransport(this IComponentRegistrar registrar)
       => registrar.NamedPipeEndpointTransportClient()
-                  .EndpointInformationQueryTransportIfNotRegistered()
-                  .NamedPipeEndpointTransportServerIfNotRegistered();
+                  .RegisterEndpointInformationQueryTransportIfMissing()
+                  .RegisterNamedPipeEndpointTransportServerIfMissing();
 
    extension(IComponentRegistrar @this)
    {

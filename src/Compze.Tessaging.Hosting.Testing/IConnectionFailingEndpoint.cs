@@ -25,7 +25,7 @@ public interface IConnectionFailingEndpoint : IAsyncDisposable
    /// at the same time.</param>
    static IConnectionFailingEndpoint StartListeningOnNamedPipe(ConnectionFailure failure, Action? onClientConnected = null)
    {
-      return new ConnectionFailingEndpoint(ConnectionListenerOutsideAnyEndpoint.OnANamedPipe(), failure, onClientConnected);
+      return new ConnectionFailingEndpoint(StandaloneConnectionListener.CreateNamedPipeListener(), failure, onClientConnected);
    }
 
    ///<summary>Listens on <paramref name="listenAddress"/>, at a port the operating system picks, as an endpoint of the TCP transport<br/>
@@ -39,6 +39,6 @@ public interface IConnectionFailingEndpoint : IAsyncDisposable
    /// at the same time.</param>
    static IConnectionFailingEndpoint StartListeningOnTcp(IPAddress listenAddress, ConnectionFailure failure, Action? onClientConnected = null)
    {
-      return new ConnectionFailingEndpoint(ConnectionListenerOutsideAnyEndpoint.OverTcp(listenAddress), failure, onClientConnected);
+      return new ConnectionFailingEndpoint(StandaloneConnectionListener.CreateTcpListener(listenAddress), failure, onClientConnected);
    }
 }

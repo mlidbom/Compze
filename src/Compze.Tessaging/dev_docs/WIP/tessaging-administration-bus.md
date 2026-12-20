@@ -748,7 +748,7 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
      type, deserialized instance and failures so far, and the exception. The pump makes the tevent: the exception into a
      `HandlingFailure` (`HandlingFailure.Of`, which the inbox's storage records a failed try with too), and the typed form
      closed over the runtime type of the tessage, or, for a tevent, of the tevent its `IPublisherTevent` wraps. Typed
-     only when a try deserialized the tessage (`TransportTessage.InComing.DeserializedTessage`); untyped otherwise.
+     only when a handling attempt deserialized the tessage (`TransportTessage.Incoming.DeserializedApplicationTessage`); untyped otherwise.
    - **Published from `HandlerExecutionTask`** (`Inbox.HandlerExecutionEngine.Coordinator.HandlerExecutionTask.cs`):
      `ITessageHandlingAttemptFailed` once `TryRecordFailedHandlingAttemptAsync` has recorded the failed handling attempt, `ITessageMarkedFailed` after
      `_coordinator.Failed`, inside the mark's turn.

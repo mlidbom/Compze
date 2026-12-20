@@ -9,12 +9,12 @@ namespace Compze.Tessaging.Specifications.FramedConnections;
 
 ///<summary>A peer of the current test's framed-connection transport that a specification plays by hand: it listens at<br/>
 /// an address of its own, and says on the wire only what the specification writes to its <see cref="Connection"/>.</summary>
-abstract class HandPlayedPeer : IAsyncDisposable
+abstract class TestServerPeer : IAsyncDisposable
 {
-   internal static HandPlayedPeer OfTheCurrentTestsTransport() =>
-      FramedConnectionWire.IsSpokenOverANamedPipeInTheCurrentTest ? new OnANamedPipe() : new OnTcp();
+   internal static TestServerPeer CreateForCurrentTransport() =>
+      FramedConnectionWire.UsesNamedPipes ? new NamedPipePeer() : new TcpPeer();
 
-   ///<summary>Where the peer listens: what a client is told to connect to.</summary>
+   ///<summary>The listening address passed to clients.</summary>
    internal abstract EndpointAddress Address { get; }
 
    ///<summary>Waits for the client's next connection, which is the peer's <see cref="Connection"/> from then on.</summary>
@@ -29,7 +29,7 @@ abstract class HandPlayedPeer : IAsyncDisposable
    public abstract ValueTask DisposeAsync();
 
    ///<summary>Waits for the client's next connection and reads what the client says first on it, its preface and its<br/>
-   /// introduction, and answers nothing: the client goes on waiting for the peer's acceptance.</summary>
+   /// introduction, without responding: the client goes on waiting for the peer's acceptance.</summary>
    internal async Task AcceptConnectionAndReadIntroductionAsync(CancellationToken token)
    {
       await AcceptConnectionAsync(token);
@@ -48,19 +48,19 @@ abstract class HandPlayedPeer : IAsyncDisposable
       await Connection.WriteAsync(acceptance, token);
    }
 
-   ///<summary>Reads the client's next request frame, and answers the id of the exchange it begins.</summary>
+   ///<summary>Reads the client's next request frame, and returns the id of the exchange it begins.</summary>
    internal Task<ulong> ReadRequestIdAsync(CancellationToken token) => FramedConnectionWire.ReadRequestIdAsync(Connection, token);
 
    internal Task WriteFrameAsync(byte kind, byte code, ulong exchangeId, Action<BinaryWriter> extensionsAndPayload, CancellationToken token) =>
       FramedConnectionWire.WriteFrameAsync(Connection, kind, code, exchangeId, extensionsAndPayload, token);
 
    ///<summary>One instance of a pipe: it is the listener and, once a client has connected, the connection.</summary>
-   sealed class OnANamedPipe : HandPlayedPeer
+   sealed class NamedPipePeer : TestServerPeer
    {
       readonly string _pipeName = TheTransportProtocol.AUniquePipeName();
       readonly NamedPipeServerStream _pipe;
 
-      internal OnANamedPipe() => _pipe = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+      internal NamedPipePeer() => _pipe = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
 
       internal override EndpointAddress Address => new(new Uri($"compze.pipe://localhost/{_pipeName}"));
       protected override Task AcceptConnectionAsync(CancellationToken token) => _pipe.WaitForConnectionAsync(token);
@@ -70,7 +70,7 @@ abstract class HandPlayedPeer : IAsyncDisposable
    }
 
    ///<summary>A socket listening on the loopback address, and the connection it accepted last.</summary>
-   sealed class OnTcp : HandPlayedPeer
+   sealed class TcpPeer : TestServerPeer
    {
       readonly TcpListener _listener = TcpListenerOnAFreePort.StartOnLoopback();
       NetworkStream? _connection;

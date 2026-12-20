@@ -10,14 +10,14 @@ enum TransportOutcome : byte
    HandlerFailed = 2,
    StoppingBeforeExecution = 3,
    ExpiredBeforeExecution = 4,
-   RefusedBeforeExecution = 5,
+   RejectedBeforeExecution = 5,
    OutcomeUnknown = 6,
-   ///<summary>The receiver's inbox refused an exactly-once tessage whose declared predecessor isn't the last it admitted from the<br/>
-   /// sender's delivery stream, and answers which that is (<see cref="TransportResponse.LastAdmittedSequenceNumber"/>).</summary>
-   RefusedAwaitingItsPredecessor = 7
+   ///<summary>The receiver's inbox rejected an exactly-once tessage whose declared predecessor isn't the last it admitted from the<br/>
+   /// sender's delivery stream, and reports its last admission (<see cref="TransportResponse.LastAdmittedSequenceNumber"/>).</summary>
+   RejectedAwaitingPredecessor = 7
 }
 
-///<summary>The receiver's answer to one attempt. Only the admission decision can answer that stopping prevented execution.</summary>
+///<summary>The response to one attempt. Only admission can determine that stopping prevented execution.</summary>
 sealed class TransportResponse
 {
    internal TransportOutcome Outcome { get; }
@@ -25,13 +25,13 @@ sealed class TransportResponse
    internal string FailureType { get; }
    internal string Detail { get; }
 
-   ///<summary>The sequence number of the last tessage the receiver's inbox admitted from the sender's delivery stream, as it refused<br/>
-   /// a tessage: <see cref="TransportOutcome.RefusedAwaitingItsPredecessor"/>'s alone.</summary>
+   ///<summary>The sequence number of the last tessage the receiver's inbox admitted from the sender's delivery stream, when it rejected<br/>
+   /// a tessage: <see cref="TransportOutcome.RejectedAwaitingPredecessor"/>'s alone.</summary>
    internal long? LastAdmittedSequenceNumber { get; }
 
    TransportResponse(TransportOutcome outcome, string payload = "", string failureType = "", string detail = "", long? lastAdmittedSequenceNumber = null)
    {
-      if((outcome == TransportOutcome.RefusedAwaitingItsPredecessor) != lastAdmittedSequenceNumber.HasValue) throw new InvalidDataException($"Invalid last admitted sequence number for {outcome}.");
+      if((outcome == TransportOutcome.RejectedAwaitingPredecessor) != lastAdmittedSequenceNumber.HasValue) throw new InvalidDataException($"Invalid last admitted sequence number for {outcome}.");
       Outcome = outcome;
       Payload = payload;
       FailureType = failureType;
@@ -53,10 +53,10 @@ sealed class TransportResponse
    internal static TransportResponse Failure(TransportOutcome outcome, string failureType, string detail) =>
       new(outcome, failureType: failureType, detail: detail);
 
-   ///<summary>The receiver's inbox refused the tessage awaiting its predecessor, its last admitted from the sender's delivery stream<br/>
+   ///<summary>The receiver's inbox rejected the tessage awaiting its predecessor, its last admitted from the sender's delivery stream<br/>
    /// being <paramref name="lastAdmittedSequenceNumber"/>.</summary>
-   internal static TransportResponse RefusedAwaitingItsPredecessor(string failureType, string detail, long lastAdmittedSequenceNumber) =>
-      new(TransportOutcome.RefusedAwaitingItsPredecessor, failureType: failureType, detail: detail, lastAdmittedSequenceNumber: lastAdmittedSequenceNumber);
+   internal static TransportResponse RejectedAwaitingPredecessor(string failureType, string detail, long lastAdmittedSequenceNumber) =>
+      new(TransportOutcome.RejectedAwaitingPredecessor, failureType: failureType, detail: detail, lastAdmittedSequenceNumber: lastAdmittedSequenceNumber);
 
    internal TFrame Encode<TFrame>(Func<TransportResponse, TFrame> encode)
    {
@@ -72,7 +72,7 @@ sealed class TransportResponse
       }
    }
 
-   internal string ResultFor(TransportRequest request, string address)
+   internal string GetResult(TransportRequest request, string address)
    {
       if(Outcome == TransportOutcome.Success) return Payload;
 
@@ -89,8 +89,8 @@ sealed class TransportResponse
          TransportOutcome.HandlerFailed           => new TessageHandlerFailedException(details),
          TransportOutcome.StoppingBeforeExecution => new EndpointStoppingBeforeExecutionException(details),
          TransportOutcome.ExpiredBeforeExecution  => new TessageNotExecutedException(details, new TimeoutException("The deadline expired before execution.")),
-         TransportOutcome.RefusedBeforeExecution  => new TessageNotExecutedException(details),
-         TransportOutcome.RefusedAwaitingItsPredecessor => new DeliveryRefusedAwaitingItsPredecessorException(details, LastAdmittedSequenceNumber._assert().NotNull().Value),
+         TransportOutcome.RejectedBeforeExecution  => new TessageNotExecutedException(details),
+         TransportOutcome.RejectedAwaitingPredecessor => new DeliveryRejectedAwaitingPredecessorException(details, LastAdmittedSequenceNumber._assert().NotNull().Value),
          TransportOutcome.OutcomeUnknown          => new TessageOutcomeUnknownException(details, FailureType == DeadlineExpired ? new TimeoutException(Detail) : null),
          _                                        => throw new InvalidDataException($"Unsupported transport outcome {Outcome}.")
       };

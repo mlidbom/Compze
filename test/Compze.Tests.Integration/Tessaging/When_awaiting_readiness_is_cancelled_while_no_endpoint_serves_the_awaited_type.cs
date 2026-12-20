@@ -17,8 +17,8 @@ namespace Compze.Tests.Integration.Tessaging;
 /// readiness probe that gives up does, and the endpoint goes on as it was.</summary>
 public class When_awaiting_readiness_is_cancelled_while_no_endpoint_serves_the_awaited_type : UniversalTestBase
 {
-   static readonly TimeSpan PatienceFarLongerThanTheSpecification = TimeSpan.FromMinutes(5);
-   static readonly TimeSpan Promptly = TimeSpan.FromSeconds(10);
+   static readonly TimeSpan ReadinessTimeout = TimeSpan.FromMinutes(5);
+   static readonly TimeSpan CancellationCheckTimeout = TimeSpan.FromSeconds(10);
 
    readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
    readonly ExactlyOnceEndpoint _awaitingEndpoint;
@@ -30,24 +30,24 @@ public class When_awaiting_readiness_is_cancelled_while_no_endpoint_serves_the_a
    {
       await _host.StartAsync();
       using var cancellation = new CancellationTokenSource();
-      _cancelledWait = _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(MyTueryHandledOnlyByTheLateEndpoint)), cancellation.Token, PatienceFarLongerThanTheSpecification);
+      _cancelledWait = _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(LateEndpointTuery)), cancellation.Token, ReadinessTimeout);
       await cancellation.CancelAsync();
       //The specifications assert on the wait's status, which shows a wait still running as well as one that ended.
-      try { await _cancelledWait.WaitAsync(Promptly); }
+      try { await _cancelledWait.WaitAsync(CancellationCheckTimeout); }
       catch(Exception exception) when(exception is OperationCanceledException or TimeoutException) {}
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   [PCT] public void the_wait_ends_cancelled_long_before_its_patience_runs_out() => _cancelledWait.Status.Must().Be(TaskStatus.Canceled);
+   [PCT] public void the_wait_ends_cancelled_long_before_its_timeout_expires() => _cancelledWait.Status.Must().Be(TaskStatus.Canceled);
 
    [PCT] public void the_endpoint_goes_on_running() => _awaitingEndpoint.IsRunning.Must().BeTrue();
 
    [PCT] public async Task readiness_awaited_again_completes_once_an_endpoint_serving_the_type_starts()
    {
-      var readiness = _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(MyTueryHandledOnlyByTheLateEndpoint)));
+      var readiness = _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(LateEndpointTuery)));
       await _host.RegisterEndpoint(new ServingEndpoint()).StartAsync();
-      await readiness.WaitAsync(Promptly);
+      await readiness.WaitAsync(CancellationCheckTimeout);
    }
 
    class AwaitingEndpoint : ExactlyOnceEndpointDeclaration<AwaitingEndpoint>, IEndpointIdentity
@@ -66,6 +66,6 @@ public class When_awaiting_readiness_is_cancelled_while_no_endpoint_serves_the_a
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((MyTueryHandledOnlyByTheLateEndpoint _) => new MyTueryResult());
+         .ForTuery((LateEndpointTuery _) => new MyTueryResult());
    }
 }

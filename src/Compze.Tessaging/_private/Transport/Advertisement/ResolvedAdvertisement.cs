@@ -38,7 +38,7 @@ class ResolvedAdvertisement
          var tessageType = typeId.Type;
          if(tessageType.Is<ITevent>())
          {
-            //Covariance answers whether the tevents a subscription matches may travel remotely at all. Which delivery leg a
+            //Covariance determines whether the tevents a subscription matches may travel remotely at all. Which delivery leg a
             //matching tevent travels is not routing's concern: the published tevent's own type decides that (see IUnitOfWorkTeventPublisher).
             State.Assert(tessageType.Is<IPublisherTevent<IRemotableTevent>>(),
                          $"Endpoint {advertiser} advertises the tevent subscription {tessageType.FullName}, which no route can serve: an advertised tevent subscription is the wrapper type matching every wrapping of a remotable tevent type ({nameof(IPublisherTevent<>)}<{nameof(IRemotableTevent)}>). Every advertised type must get a route — a subscription must never be silently dropped.");
@@ -71,10 +71,10 @@ class ResolvedAdvertisement
    internal IReadOnlySet<Type> Tueries => _tueries;
 
    ///<summary>Whether any advertised tevent subscription matches tevents published in a wrapper of <paramref name="publishedWrapperType"/>.</summary>
-   internal bool SubscribesToTeventsOf(Type publishedWrapperType) => _teventSubscriptions.Any(subscription => subscription.IsAssignableFrom(publishedWrapperType));
+   internal bool HasMatchingTeventSubscription(Type publishedWrapperType) => _teventSubscriptions.Any(subscription => subscription.IsAssignableFrom(publishedWrapperType));
 
    ///<summary>Whether the advertisement handles the single-handler type <paramref name="tessageType"/>: an exactly-once tommand,<br/>
    /// a typermedia tommand or a tuery, matched exactly.</summary>
-   internal bool HandlesSingleHandlerType(Type tessageType) =>
+   internal bool HasTommandOrTueryHandler(Type tessageType) =>
       _durableTommands.Contains(tessageType) || _typermediaTommands.Contains(tessageType) || _tueries.Contains(tessageType);
 }

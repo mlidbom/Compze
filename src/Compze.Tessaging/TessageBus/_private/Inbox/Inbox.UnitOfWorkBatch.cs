@@ -17,7 +17,7 @@ partial class Inbox
    {
       readonly Inbox _inbox;
       readonly string _transactionId;
-      readonly List<(HandlerExecutionEngine.Coordinator.SelfSendAdmission Admission, TransportTessage.InComing Tessage)> _admissions = [];
+      readonly List<(HandlerExecutionEngine.Coordinator.SelfSendAdmission Admission, TransportTessage.Incoming Tessage)> _admissions = [];
       bool _hasStartedWriting;
 
       internal UnitOfWorkBatch(Inbox inbox, string transactionId) : base(EnlistmentOptions.EnlistDuringPrepareRequired)
@@ -36,7 +36,7 @@ partial class Inbox
       }
 
       ///<summary>Appends <paramref name="tessage"/> and its pending <paramref name="admission"/> in send order.</summary>
-      internal void Add(HandlerExecutionEngine.Coordinator.SelfSendAdmission admission, TransportTessage.InComing tessage) => _inbox._batchesByTransactionId.Locked(_ =>
+      internal void Add(HandlerExecutionEngine.Coordinator.SelfSendAdmission admission, TransportTessage.Incoming tessage) => _inbox._batchesByTransactionId.Locked(_ =>
       {
          State.Assert(!_hasStartedWriting, $"Tommand {tessage.TessageId} was sent to the endpoint itself in a unit of work that was about to commit: the rows of what it sends the endpoint were written, so this one would have none. Send before the unit of work commits.");
          _admissions.Add((admission, tessage));
@@ -63,10 +63,10 @@ partial class Inbox
       }
 
       ///<summary>Closes the batch and returns its pending admissions. Later calls return an empty list.</summary>
-      IReadOnlyList<(HandlerExecutionEngine.Coordinator.SelfSendAdmission Admission, TransportTessage.InComing Tessage)> GetPendingAdmissions() =>
+      IReadOnlyList<(HandlerExecutionEngine.Coordinator.SelfSendAdmission Admission, TransportTessage.Incoming Tessage)> GetPendingAdmissions() =>
          _inbox._batchesByTransactionId.Locked(_ =>
          {
-            if(_hasStartedWriting) return (IReadOnlyList<(HandlerExecutionEngine.Coordinator.SelfSendAdmission, TransportTessage.InComing)>)[];
+            if(_hasStartedWriting) return (IReadOnlyList<(HandlerExecutionEngine.Coordinator.SelfSendAdmission, TransportTessage.Incoming)>)[];
             _hasStartedWriting = true;
             return _admissions.ToList();
          });

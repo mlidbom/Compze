@@ -5,7 +5,7 @@ using Compze.Tessaging.TessageBus.AtLeastOnce;
 
 namespace Compze.Tests.Integration.Tessaging.LongOperations;
 
-///<summary>What became of the <see cref="StartForReload"/> a <see cref="LongOperations.Reload"/> sent outside: each tevent names the<br/>
+///<summary>What became of the <see cref="StartReloadTommand"/> a <see cref="LongOperations.Reload"/> sent outside: each tevent names the<br/>
 /// reload and the start.</summary>
 public interface IReloadStartTevent : IExactlyOnceTevent
 {

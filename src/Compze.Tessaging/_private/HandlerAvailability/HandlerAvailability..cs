@@ -86,8 +86,8 @@ partial class HandlerAvailability : IHandlerAvailability
 
       internal Exception PatienceExhausted() =>
          _liveRoutes.Count == 0
-            ? NoHandlerForTypermediaTypeException.BecausePatienceIsExhausted(_tessageType, _availability._patience.Duration, _availability._peerRegistry.HandlerIdsFor(_tessageType), _endpointsPassedOver)
-            : MultipleHandlersForTypermediaTypeException.BecausePatienceIsExhausted(_tessageType, _availability._patience.Duration, [.._liveRoutes.Select(route => route.HandlerEndpointId)]);
+            ? NoHandlerForTypermediaTypeException.FromHandlerAvailabilityTimeout(_tessageType, _availability._patience.Duration, _availability._peerRegistry.HandlerIdsFor(_tessageType), _endpointsPassedOver)
+            : MultipleHandlersForTypermediaTypeException.FromHandlerAvailabilityTimeout(_tessageType, _availability._patience.Duration, [.._liveRoutes.Select(route => route.HandlerEndpointId)]);
    }
 
    public EndpointId AwaitBindableReceiverOf(Type tommandType, CancellationToken cancellationToken)
@@ -123,7 +123,7 @@ partial class HandlerAvailability : IHandlerAvailability
    /// remembered one: known-but-down is served by the outbox waiting out the peer's absence) or a request/response type has<br/>
    /// exactly one live route.</summary>
    bool AHandlerIsAvailableFor(Type tessageType) =>
-      _roster.HandlesTheSingleHandlerType(tessageType)
+      _roster.HasTommandOrTueryHandler(tessageType)
       || (tessageType.Is<IAtLeastOnceTommand>()
              ? _router.LiveConnectionToHandlerFor(tessageType) != null || _peerRegistry.HandlerIdsFor(tessageType).Count == 1
              : _router.TypermediaRoutesFor(tessageType).Count == 1);

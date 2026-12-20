@@ -17,7 +17,7 @@ using Compze.UnitOfWork;
 namespace Compze.Tests.Integration.Engine;
 
 ///<summary>A dynamic observer created while the commit of a unit of work is under way: the unit of work has prepared to commit, and<br/>
-/// so has taken its places in the queues of the observers there were, and its transaction has yet to complete. The observer observes<br/>
+/// so has positions in the existing observer queues, and its transaction has yet to complete. The observer observes<br/>
 /// it if it commits, in the order the observers there were observe it, and nothing of it if it rolls back. Each such unit of work<br/>
 /// here is held as it prepares, by a participant of the specification's own, which enlists after the publish and so prepares after<br/>
 /// the engine's participant.</summary>
@@ -25,23 +25,23 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    public class with_an_observer_of_numbered_tevents_composed_with_the_engine : Given_a_container_composing_a_LocalTessagingEngine
    {
-      ConcurrentQueue<int> ObservedByTheComposedObserver { get; } = [];
-      ConcurrentQueue<int> ObservedByTheDynamicObserver { get; } = [];
+      ConcurrentQueue<int> ComposedObserverSequenceNumbers { get; } = [];
+      ConcurrentQueue<int> DynamicObserverSequenceNumbers { get; } = [];
 
       protected with_an_observer_of_numbered_tevents_composed_with_the_engine() =>
-         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) => ObservedByTheComposedObserver.Enqueue(tevent.SequenceNumber))));
+         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) => ComposedObserverSequenceNumbers.Enqueue(tevent.SequenceNumber))));
 
-      void CreateTheDynamicObserver() =>
-         DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) => ObservedByTheDynamicObserver.Enqueue(tevent.SequenceNumber)));
+      void CreateDynamicObserver() =>
+         DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) => DynamicObserverSequenceNumbers.Enqueue(tevent.SequenceNumber)));
 
       ///<summary>Runs, on a thread of its own, a unit of work that publishes tevent <paramref name="sequenceNumber"/> and whose commit<br/>
-      /// <paramref name="heldCommit"/> holds, after <paramref name="beforeItCommits"/> has returned.</summary>
-      Task PublishInAUnitOfWorkWhoseCommitIsHeldAsync(int sequenceNumber, ParticipantThatHoldsTheCommitAsItPrepares heldCommit, Action? beforeItCommits = null) =>
+      /// <paramref name="heldCommit"/> holds, after <paramref name="beforeCommit"/> has returned.</summary>
+      Task PublishWithBlockedCommitAsync(int sequenceNumber, ParticipantThatHoldsTheCommitAsItPrepares heldCommit, Action? beforeCommit = null) =>
          Task.RunOnDedicatedThreadAsync(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          {
             unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(sequenceNumber));
             heldCommit.EnlistInTheAmbientTransaction();
-            beforeItCommits?.Invoke();
+            beforeCommit?.Invoke();
          }));
 
       public class when_a_dynamic_observer_is_created_while_the_commit_of_a_unit_of_work_that_published_tevent_1_is_under_way : with_an_observer_of_numbered_tevents_composed_with_the_engine
@@ -49,15 +49,15 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          readonly ParticipantThatHoldsTheCommitAsItPrepares _heldCommit = new();
 
          ///<summary>The unit of work that publishes tevent 1, on a thread of its own.</summary>
-         protected Task TheUnitOfWork { get; private set; } = Task.CompletedTask;
+         protected Task PublishingUnitOfWork { get; private set; } = Task.CompletedTask;
 
-         ///<summary>Creates the dynamic observer while the commit of <see cref="TheUnitOfWork"/> is held, then lets it go with<br/>
+         ///<summary>Creates the dynamic observer while the commit of <see cref="PublishingUnitOfWork"/> is held, then releases it with<br/>
          /// <paramref name="end"/>.</summary>
-         async Task CreateTheDynamicObserverWhileTheCommitIsUnderWayThenAsync(Action<ParticipantThatHoldsTheCommitAsItPrepares> end)
+         async Task RegisterObserverDuringCommitAndReleaseAsync(Action<ParticipantThatHoldsTheCommitAsItPrepares> end)
          {
-            TheUnitOfWork = PublishInAUnitOfWorkWhoseCommitIsHeldAsync(1, _heldCommit);
+            PublishingUnitOfWork = PublishWithBlockedCommitAsync(1, _heldCommit);
             await _heldCommit.HoldsTheCommitAsync();
-            CreateTheDynamicObserver();
+            CreateDynamicObserver();
             end(_heldCommit);
          }
 
@@ -65,27 +65,27 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          {
             protected override async Task InitializeAsyncInternal()
             {
-               await CreateTheDynamicObserverWhileTheCommitIsUnderWayThenAsync(heldCommit => heldCommit.LetItCommit());
-               await TheUnitOfWork;
+               await RegisterObserverDuringCommitAndReleaseAsync(heldCommit => heldCommit.LetItCommit());
+               await PublishingUnitOfWork;
                await Engine.AwaitNoTessagesInFlightAsync();
             }
 
-            [PCT] public void the_composed_observer_observes_tevent_1() => ObservedByTheComposedObserver.Must().SequenceEqual([1]);
-            [PCT] public void the_dynamic_observer_observes_tevent_1_too() => ObservedByTheDynamicObserver.Must().SequenceEqual([1]);
+            [PCT] public void the_composed_observer_observes_tevent_1() => ComposedObserverSequenceNumbers.Must().SequenceEqual([1]);
+            [PCT] public void the_dynamic_observer_observes_tevent_1_too() => DynamicObserverSequenceNumbers.Must().SequenceEqual([1]);
          }
 
          public class and_the_unit_of_work_rolls_back_and_one_after_it_commits_tevent_2 : when_a_dynamic_observer_is_created_while_the_commit_of_a_unit_of_work_that_published_tevent_1_is_under_way
          {
             protected override async Task InitializeAsyncInternal()
             {
-               await CreateTheDynamicObserverWhileTheCommitIsUnderWayThenAsync(heldCommit => heldCommit.RollItBack());
-               await InvokingAsync(async () => await TheUnitOfWork).Must().ThrowAsync<TransactionAbortedException>();
-               PublishInAUnitOfWork(new MyNumberedTevent(2));
+               await RegisterObserverDuringCommitAndReleaseAsync(heldCommit => heldCommit.RollItBack());
+               await InvokingAsync(async () => await PublishingUnitOfWork).Must().ThrowAsync<TransactionAbortedException>();
+               PublishInUnitOfWork(new MyNumberedTevent(2));
                await Engine.AwaitNoTessagesInFlightAsync();
             }
 
-            [PCT] public void the_composed_observer_observes_tevent_2_alone() => ObservedByTheComposedObserver.Must().SequenceEqual([2]);
-            [PCT] public void the_dynamic_observer_observes_tevent_2_alone_too() => ObservedByTheDynamicObserver.Must().SequenceEqual([2]);
+            [PCT] public void the_composed_observer_observes_tevent_2_alone() => ComposedObserverSequenceNumbers.Must().SequenceEqual([2]);
+            [PCT] public void the_dynamic_observer_observes_tevent_2_alone_too() => DynamicObserverSequenceNumbers.Must().SequenceEqual([2]);
          }
       }
 
@@ -93,30 +93,30 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       /// the observers observe tevent 2 first, the order of the commits, not that of the publishes.</summary>
       public class when_a_dynamic_observer_is_created_while_the_commits_of_units_of_work_that_published_tevents_1_and_2_are_under_way_tevent_2s_ahead : with_an_observer_of_numbered_tevents_composed_with_the_engine
       {
-         readonly IThreadGate _beforeTheFirstCommits = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "BeforeTheFirstCommits");
-         readonly ParticipantThatHoldsTheCommitAsItPrepares _theFirstsHeldCommit = new();
-         readonly ParticipantThatHoldsTheCommitAsItPrepares _theSecondsHeldCommit = new();
+         readonly IThreadGate _firstCommitGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "FirstCommitGate");
+         readonly ParticipantThatHoldsTheCommitAsItPrepares _firstBlockedCommit = new();
+         readonly ParticipantThatHoldsTheCommitAsItPrepares _secondBlockedCommit = new();
 
          protected override async Task InitializeAsyncInternal()
          {
-            var first = PublishInAUnitOfWorkWhoseCommitIsHeldAsync(1, _theFirstsHeldCommit, beforeItCommits: () => _beforeTheFirstCommits.AwaitPassThrough());
-            await _beforeTheFirstCommits.AwaitQueueLengthEqualToAsync(1);
-            var second = PublishInAUnitOfWorkWhoseCommitIsHeldAsync(2, _theSecondsHeldCommit);
-            await _theSecondsHeldCommit.HoldsTheCommitAsync();
-            _beforeTheFirstCommits.Open();
-            await _theFirstsHeldCommit.HoldsTheCommitAsync();
+            var first = PublishWithBlockedCommitAsync(1, _firstBlockedCommit, beforeCommit: () => _firstCommitGate.AwaitPassThrough());
+            await _firstCommitGate.AwaitQueueLengthEqualToAsync(1);
+            var second = PublishWithBlockedCommitAsync(2, _secondBlockedCommit);
+            await _secondBlockedCommit.HoldsTheCommitAsync();
+            _firstCommitGate.Open();
+            await _firstBlockedCommit.HoldsTheCommitAsync();
 
-            CreateTheDynamicObserver();
+            CreateDynamicObserver();
 
-            _theSecondsHeldCommit.LetItCommit();
+            _secondBlockedCommit.LetItCommit();
             await second;
-            _theFirstsHeldCommit.LetItCommit();
+            _firstBlockedCommit.LetItCommit();
             await first;
             await Engine.AwaitNoTessagesInFlightAsync();
          }
 
-         [PCT] public void the_composed_observer_observes_tevent_2_then_tevent_1() => ObservedByTheComposedObserver.Must().SequenceEqual([2, 1]);
-         [PCT] public void the_dynamic_observer_observes_them_in_that_order_too() => ObservedByTheDynamicObserver.Must().SequenceEqual([2, 1]);
+         [PCT] public void the_composed_observer_observes_tevent_2_then_tevent_1() => ComposedObserverSequenceNumbers.Must().SequenceEqual([2, 1]);
+         [PCT] public void the_dynamic_observer_observes_them_in_that_order_too() => DynamicObserverSequenceNumbers.Must().SequenceEqual([2, 1]);
       }
    }
 }

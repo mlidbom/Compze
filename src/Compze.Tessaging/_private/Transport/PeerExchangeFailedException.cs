@@ -11,9 +11,9 @@ sealed class PeerExchangeFailedException : Exception
 
    internal PeerExchangeFailedException(Exception callerException) : base(callerException.Message, callerException) => CallerException = callerException;
 
-   internal static PeerExchangeFailedException BeforeSending(string details, Exception? cause = null) =>
+   internal static PeerExchangeFailedException FromSendPreparationFailure(string details, Exception? cause = null) =>
       new(new TessageNotExecutedException(details, cause));
 
-   internal static PeerExchangeFailedException Unanswered(EndpointAddress address, Exception cause) =>
+   internal static PeerExchangeFailedException FromMissingReply(EndpointAddress address, Exception cause) =>
       new(new TessageOutcomeUnknownException($"The exchange with {address.Uri} ended without a definitive reply.", cause));
 }

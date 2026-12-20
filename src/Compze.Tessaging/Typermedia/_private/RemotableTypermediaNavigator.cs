@@ -64,31 +64,31 @@ static class RemotableTypermediaNavigatorRegistrar
    /// it is woken without a thread-pool thread.</summary>
    TResult Navigate<TResult>(ITypermediaTessage tessage, RemoteCallDeadline? deadline, CancellationToken caller, Func<RemoteCallLifetime, TResult> navigate)
    {
-      using var call = RemoteCallLifetime.OfACall(RemoteCallBudget.Starting(deadline, _clock), caller);
+      using var call = RemoteCallLifetime.CreateForCaller(RemoteCallBudget.FromDeadline(deadline, _clock), caller);
       try
       {
          AssertValidToSendRemote(tessage);
          call.Token.ThrowIfCancellationRequested();
          return navigate(call);
       }
-      catch(OperationCanceledException cancellation) when(call.EndedWith(cancellation))
+      catch(OperationCanceledException cancellation) when(call.IsCallCancellation(cancellation))
       {
-         throw call.CallerAbandoned(cancellation);
+         throw call.CreateCallerException(cancellation);
       }
    }
 
    async Task<TResult> NavigateAsync<TResult>(ITypermediaTessage tessage, RemoteCallDeadline? deadline, CancellationToken caller, Func<RemoteCallLifetime, Task<TResult>> navigate)
    {
-      var call = RemoteCallLifetime.OfACall(RemoteCallBudget.Starting(deadline, _clock), caller);
+      var call = RemoteCallLifetime.CreateForCaller(RemoteCallBudget.FromDeadline(deadline, _clock), caller);
       try
       {
          AssertValidToSendRemote(tessage);
          call.Token.ThrowIfCancellationRequested();
          return await navigate(call).caf();
       }
-      catch(OperationCanceledException cancellation) when(call.EndedWith(cancellation))
+      catch(OperationCanceledException cancellation) when(call.IsCallCancellation(cancellation))
       {
-         throw call.CallerAbandoned(cancellation);
+         throw call.CreateCallerException(cancellation);
       }
       finally { await call.DisposeAsync().caf(); }
    }

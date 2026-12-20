@@ -10,9 +10,9 @@ namespace Compze.Tessaging._private.Transport.NamedPipes;
 ///<summary>The named-pipe transport's <see cref="IConnectionListener"/>: listens on a freshly named pipe, created<br/>
 /// <see cref="PipeOptions.CurrentUserOnly"/> so that only processes running as the same user can connect.</summary>
 ///<remarks>A fixed set of listening instances stays ready to accept: a pipe accepts one connection per instance, so each<br/>
-/// instance that accepts a connection hands it off to be served and is at once replaced by a new instance. No instance ever<br/>
+/// instance that accepts a connection passes it to the callback and is at once replaced by a new instance. No instance ever<br/>
 /// waits on a handler, so every one of them stays ready to accept even under a burst of clients.</remarks>
-///<remarks>A few instances are enough (<see cref="ListeningInstanceCount"/>). A client keeps one connection to an endpoint and<br/>
+///<remarks>A few instances are enough (<see cref="ListeningInstanceCount"/>). A client maintains one connection to an endpoint and<br/>
 /// sends all its calls over it (<see cref="FramedConnectionEndpointTransportClient"/>), so an endpoint is connected to about<br/>
 /// once per client, and an instance is taken only for the moment a connection is being made. A client that finds every<br/>
 /// instance taken waits until one is free (<see cref="NamedPipeConnectionOpener"/>), so a burst of clients is accepted a few<br/>
@@ -28,7 +28,7 @@ sealed class NamedPipeConnectionListener : IConnectionListener
    const int ListeningInstanceCount = 4;
 
    readonly ITaskRunner _taskRunner;
-   readonly string _pipeName = NamedPipeAddress.NewUniquePipeName();
+   readonly string _pipeName = NamedPipeAddress.CreateUniquePipeName();
    readonly CancellationTokenSource _cancellationSource = new();
    Task[]? _listenerLoops;
 
@@ -42,7 +42,7 @@ sealed class NamedPipeConnectionListener : IConnectionListener
    public void StartListening(Action<Stream> serveConnection)
    {
       State.Assert(_listenerLoops is null);
-      _listenerLoops = [..Enumerable.Range(0, ListeningInstanceCount).Select(_ => ListenOnANewInstanceAsync(serveConnection))];
+      _listenerLoops = [..Enumerable.Range(0, ListeningInstanceCount).Select(_ => StartListenerLoopAsync(serveConnection))];
    }
 
    ///<summary>Opens a new listening instance, which is waiting for a client when this returns, and runs its loop until the<br/>
@@ -50,7 +50,7 @@ sealed class NamedPipeConnectionListener : IConnectionListener
    ///<remarks>The loop begins on the calling thread rather than on one of the task runner's, so that the instance's wait has<br/>
    /// begun before its address can be published. A client that connects to an instance before its wait begins, and closes<br/>
    /// at once, fails the wait.</remarks>
-   Task ListenOnANewInstanceAsync(Action<Stream> serveConnection)
+   Task StartListenerLoopAsync(Action<Stream> serveConnection)
    {
       var listenerLoop = ListenerLoopAsync(CreateListeningInstance(), serveConnection);
       return _taskRunner.RunAsync($"Accepting connections on the pipe {_pipeName}", () => listenerLoop);
@@ -72,7 +72,7 @@ sealed class NamedPipeConnectionListener : IConnectionListener
 
    async Task ListenerLoopAsync(NamedPipeServerStream instance, Action<Stream> serveConnection)
    {
-      //The instance not yet handed to serveConnection is the loop's to close, also when the loop ends on a failure.
+      //The instance not yet passed to serveConnection is the loop's to close, also when the loop ends on a failure.
       try
       {
          while(!_cancellationSource.IsCancellationRequested)
@@ -93,7 +93,7 @@ sealed class NamedPipeConnectionListener : IConnectionListener
                return;
             }
 
-            //Hand the accepted connection off to be served on its own task and loop back at once to accept the next: this
+            //Pass the accepted connection to the callback to be served on its own task and loop back at once to accept the next: this
             //instance never blocks on a handler, so every listening instance stays ready to accept even under a burst of clients.
             var accepted = instance;
             instance = CreateListeningInstance();

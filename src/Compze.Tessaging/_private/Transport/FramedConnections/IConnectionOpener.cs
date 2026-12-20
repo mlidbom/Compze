@@ -15,7 +15,7 @@ interface IConnectionOpener
    /// transport, with blocking calls. The caller owns the stream it gets, and disposes it.</summary>
    ///<remarks>The stream is used with blocking reads and writes only: one thread reading and another writing, at once.<br/>
    /// Disposing it from a third thread ends a read or write under way, which then throws.</remarks>
-   ///<remarks>Throws a <see cref="NoServerAtTheAddressException"/> when it finds that no server is at the address. Any<br/>
+   ///<remarks>Throws a <see cref="NoServerAtAddressException"/> when it finds that no server is at the address. Any<br/>
    /// other failure says only that this attempt opened no connection, and so does an<br/>
    /// <see cref="OperationCanceledException"/> once <paramref name="cancellationToken"/> is cancelled.</remarks>
    Stream OpenConnection(EndpointAddress address, CancellationToken cancellationToken);

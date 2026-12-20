@@ -76,7 +76,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          .Which.Message.Must().Contain("but there is no transaction");
    }
 
-   ///<summary>Each handler awaits a closed gate, holding no thread while it waits, so every navigation is started from the one thread<br/>
+   ///<summary>Each handler awaits a closed gate, without blocking a thread while it waits, so every navigation is started from the one thread<br/>
    /// of the specification: an <c>ExecuteAsync</c> that held its caller's thread while the handler awaits would never return to start<br/>
    /// the next.</summary>
    public class with_a_strictly_local_tommand_handler_that_awaits_a_closed_gate : Given_a_container_composing_a_LocalTessagingEngine

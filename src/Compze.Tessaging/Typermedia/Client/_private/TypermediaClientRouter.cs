@@ -95,58 +95,58 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
       Interlocked.Exchange(ref _tueryHandlerRoutes, tueryHandlerRoutes.ToDictionary(route => route.Key, route => (IReadOnlyList<TypermediaConnection>)route.Value));
    }
 
-   TypermediaConnection ConnectionToHandlerFor(IRemotableTypermediaTommand tommand) => SingleRoutedConnectionFor(tommand.GetType(), _tommandHandlerRoutes);
+   TypermediaConnection GetHandlerConnection(IRemotableTypermediaTommand tommand) => GetSingleHandlerConnection(tommand.GetType(), _tommandHandlerRoutes);
 
-   TypermediaConnection ConnectionToHandlerFor(IRemotableTuery<object> tuery) => SingleRoutedConnectionFor(tuery.GetType(), _tueryHandlerRoutes);
+   TypermediaConnection GetHandlerConnection(IRemotableTuery<object> tuery) => GetSingleHandlerConnection(tuery.GetType(), _tueryHandlerRoutes);
 
    ///<summary>The one connection a typermedia tessage executes on: no route throws <see cref="NoHandlerForTypermediaTypeException"/>;<br/>
    /// several routes throw <see cref="MultipleHandlersForTypermediaTypeException"/> naming the endpoints — never a silent pick.<br/>
    /// Both throw immediately, deliberately: a client's connections change only by its own explicit connects, so unlike an<br/>
    /// endpoint's waiting sends there is no discovery to wait for.</summary>
-   static TypermediaConnection SingleRoutedConnectionFor(Type tessageType, IReadOnlyDictionary<Type, IReadOnlyList<TypermediaConnection>> handlerRoutes) =>
+   static TypermediaConnection GetSingleHandlerConnection(Type tessageType, IReadOnlyDictionary<Type, IReadOnlyList<TypermediaConnection>> handlerRoutes) =>
       handlerRoutes.TryGetValue(tessageType, out var connections)
          ? connections.Count == 1
               ? connections[0]
-              : throw MultipleHandlersForTypermediaTypeException.AmongTheClientsConnectedEndpoints(tessageType, [..connections.Select(connection => connection.EndpointInformation.Id)])
-         : throw NoHandlerForTypermediaTypeException.BecauseTheClientIsConnectedToNoHandler(tessageType);
+              : throw MultipleHandlersForTypermediaTypeException.FromClientConnections(tessageType, [..connections.Select(connection => connection.EndpointInformation.Id)])
+         : throw NoHandlerForTypermediaTypeException.FromClientConnections(tessageType);
 
    public async Task PostAsync(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
    {
       AssertRunning();
-      var connection = ConnectionToHandlerFor(tommand);
+      var connection = GetHandlerConnection(tommand);
       await _transport.PostAsync(tommand, connection.Address, call).caf();
    }
 
    public async Task<TTommandResult> PostAsync<TTommandResult>(IRemotableTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class
    {
       AssertRunning();
-      var connection = ConnectionToHandlerFor(typermediaTommand);
+      var connection = GetHandlerConnection(typermediaTommand);
       return await _transport.PostAsync(typermediaTommand, connection.Address, call).caf();
    }
 
    public async Task<TTueryResult> GetAsync<TTueryResult>(IRemotableTuery<TTueryResult> tuery, RemoteCallLifetime call) where TTueryResult : class
    {
       AssertRunning();
-      var connection = ConnectionToHandlerFor(tuery);
+      var connection = GetHandlerConnection(tuery);
       return await _transport.GetAsync(tuery, connection.Address, call).caf();
    }
 
    public void Post(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
    {
       AssertRunning();
-      _transport.Post(tommand, ConnectionToHandlerFor(tommand).Address, call);
+      _transport.Post(tommand, GetHandlerConnection(tommand).Address, call);
    }
 
    public TTommandResult Post<TTommandResult>(IRemotableTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class
    {
       AssertRunning();
-      return _transport.Post(typermediaTommand, ConnectionToHandlerFor(typermediaTommand).Address, call);
+      return _transport.Post(typermediaTommand, GetHandlerConnection(typermediaTommand).Address, call);
    }
 
    public TTueryResult Get<TTueryResult>(IRemotableTuery<TTueryResult> tuery, RemoteCallLifetime call) where TTueryResult : class
    {
       AssertRunning();
-      return _transport.Get(tuery, ConnectionToHandlerFor(tuery).Address, call);
+      return _transport.Get(tuery, GetHandlerConnection(tuery).Address, call);
    }
 
    public void Start() => State.Assert(!_running, () => "already running")

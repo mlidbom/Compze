@@ -47,36 +47,36 @@ interface ITessagesInFlightTracker
 
     ///<summary>The sender queued <paramref name="transportTessage"/> for best-effort delivery to <paramref name="remoteEndpointId"/>.<br/>
     /// It stays in flight until <see cref="BestEffortDeliveryEnded"/>.</summary>
-    void QueuedForBestEffortDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId);
+    void QueuedForBestEffortDelivery(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId);
 
     ///<summary>The sender finished posting <paramref name="transportTessage"/> to <paramref name="remoteEndpointId"/> or dropped it.<br/>
     /// A failed post can leave the subscriber still handling the tevent.</summary>
-    void BestEffortDeliveryEnded(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId);
+    void BestEffortDeliveryEnded(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId);
 
     ///<summary>The sender's exactly-once delivery stream to <paramref name="receiverId"/> took <paramref name="transportTessage"/><br/>
     /// into its queue: in flight until the stream is done with it (<see cref="ExactlyOnceDeliveryCompleted"/>). The stream tells what<br/>
     /// it is doing through <paramref name="deliveryStreamsStep"/>, which the at-rest wait's timeout shows.</summary>
-    void QueuedForExactlyOnceDelivery(TransportTessage.OutGoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamsStep);
+    void QueuedForExactlyOnceDelivery(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamsStep);
 
     ///<summary>The sender's exactly-once delivery stream to <paramref name="receiverId"/> is done with<br/>
     /// <paramref name="transportTessage"/>: the receiver acknowledged it, and the sender marked it as received. Should the<br/>
     /// marking fail, the stream reports that failure, and the sender's next process delivers the tessage again.</summary>
-    void ExactlyOnceDeliveryCompleted(TransportTessage.OutGoing transportTessage, EndpointId receiverId);
+    void ExactlyOnceDeliveryCompleted(TransportTessage.Outgoing transportTessage, EndpointId receiverId);
 
     ///<summary>The endpoint <paramref name="handlingEndpointId"/> took <paramref name="tessage"/> for handling until <see cref="DoneWith"/>.<br/>
     /// A best-effort subscriber reports it on arrival, before it waits its turn. An inbox reports it when it joins the line<br/>
     /// on admission, recovery or a retry of a tessage marked failed. For a tessage sent to the same endpoint, the sender<br/>
     /// reports it on commit. The inbox supplies <paramref name="handlingsStep"/> for the wait's timeout message.</summary>
-    void EnqueuedForHandling(TransportTessage.InComing tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingsStep);
+    void EnqueuedForHandling(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingsStep);
 
     ///<summary>The endpoint <paramref name="handlingEndpointId"/> handled <paramref name="tessage"/>, dropped a best-effort tevent<br/>
     /// or marked a tessage failed with <paramref name="exception"/>.</summary>
-    void DoneWith(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception? exception);
+    void DoneWith(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception? exception);
 
     ///<summary>A try of <paramref name="tessage"/>'s handling in <paramref name="handlingEndpointId"/> failed with<br/>
     /// <paramref name="exception"/>, and the tessage is tried again or marked failed: still in flight. The at-rest wait's<br/>
     /// timeout shows each tessage's last failed try, so a test whose handler keeps failing says why it didn't come to rest.</summary>
-    void FailedTry(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception exception);
+    void FailedTry(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception exception);
 
     ///<summary>A tevent was queued on one observer's dispatch queue — observation work now in flight until the matching<br/>
     /// <see cref="TeventObservationDispatched"/>. Reported per matching observer: a tevent three observers observe is three<br/>

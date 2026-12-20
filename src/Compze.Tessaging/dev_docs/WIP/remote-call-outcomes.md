@@ -159,7 +159,7 @@ body retain their meanings. Consumer types still go through Compze's serializer.
 | 2 `HandlerFailed` | Receiver certifies handler failure | 500, exception type and detail |
 | 3 `StoppingBeforeExecution` | Admission was closed | 503, empty |
 | 4 `ExpiredBeforeExecution` | Receiver rejected an expired call before admission | 408, empty |
-| 5 `RefusedBeforeExecution` | Other positive refusal, including an inbox awaiting the declared predecessor | 409, reason and detail |
+| 5 `RejectedBeforeExecution` | Explicit rejection before execution | 409, reason and detail |
 | 6 `OutcomeUnknown` | Receiver cannot certify a terminal result, including an interrupted admitted call | 500, reason and detail |
 
 **Named pipes.** Magnus approved the topic 64 design on 2026-12-02. Its frame assigns an exchange id to
@@ -367,7 +367,7 @@ encoding cause.
 Prepare each pipe request before claiming its id. Prepare a typermedia tommand's result before commit. The
 receiver can then certify rollback if preparing the result fails. Preserve an existing failure's outcome if only
 its diagnostic is unencodable. A failure encoding an unexpected success payload after that boundary is unknown.
-An unmapped type id, an unreadable typermedia body or a missing roster registration is a pre-execution refusal. An invoked handler that reports a missing nested
+An unmapped type id, an unreadable typermedia body or a missing handler map registration is a pre-execution rejection. An invoked handler that reports a missing nested
 handler has executed and fails without a receiver-side retry. A definitely unwritten call can move to one shared
 replacement connection under its original budget. The per-peer capacity gate is a semaphore. The delivery streams
 continue to own the order of their tessages.

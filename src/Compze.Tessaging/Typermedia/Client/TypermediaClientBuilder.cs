@@ -22,7 +22,7 @@ public sealed class TypermediaClientBuilder
    ///<summary>Declares the client's transport protocol — the transport-client strategy only: a pure client runs no server.</summary>
    public TypermediaClientBuilder ConfigureTransport(Action<IComponentRegistrar> configure)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       State.Assert(_registerTransportProtocol is null, () => "The client already declared its transport protocol — a client speaks exactly one.");
       _registerTransportProtocol = configure;
       return this;
@@ -32,13 +32,13 @@ public sealed class TypermediaClientBuilder
    /// (<c>registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</c>).</summary>
    public TypermediaClientBuilder DeclareRequiredTypeMappings(Action<IComponentRegistrar> declare)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       State.Assert(_declareRequiredTypeMappings is null, () => "The client already declared its required type mappings.");
       _declareRequiredTypeMappings = declare;
       return this;
    }
 
-   void AssertStillComposing() =>
+   void AssertCompositionOpen() =>
       State.Assert(!_composed, () => "The client is already composed — the builder exists only inside the build callback.");
 
    internal TypermediaClient Build()

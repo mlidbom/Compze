@@ -20,7 +20,7 @@ static partial class ExchangeFraming
 
       ///<summary>Never zero, and higher for each connection the client instance opens.</summary>
       ///<remarks>Only the client knows which of two of its connections is the newer: it can give one up while opening it<br/>
-      /// and open another, and the first one's introduction can reach the server last. So a server tells a replacement<br/>
+      /// and open another, and the first one's introduction can reach the server last. The server distinguishes a replacement<br/>
       /// from a straggler by this number, never by the order they arrive in.</remarks>
       internal ulong ConnectionNumber { get; }
 

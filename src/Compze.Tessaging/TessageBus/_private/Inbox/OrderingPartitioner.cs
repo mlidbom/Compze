@@ -26,9 +26,9 @@ sealed class OrderingPartitioner
    ///<summary>Returns the partition's handling order scope or <paramref name="defaultScope"/> if the partitioner is absent,<br/>
    /// returns null or the tessage cannot be deserialized. The deserialized instance is discarded while the<br/>
    /// tessage waits in the ready queue. The handler reads a fresh instance.</summary>
-   internal HandlingOrderScope GetHandlingOrderScope(TransportTessage.InComing tessage, HandlingOrderScope defaultScope)
+   internal HandlingOrderScope GetHandlingOrderScope(TransportTessage.Incoming tessage, HandlingOrderScope defaultScope)
    {
-      if(_partitioner == null || !tessage.TryReadApplicationTessageWithoutKeepingIt(out var applicationTessage)) return defaultScope;
+      if(_partitioner == null || !tessage.TryReadApplicationTessageWithoutCaching(out var applicationTessage)) return defaultScope;
 
       return FindPartition((IAtLeastOnceTessage)applicationTessage, tessage) is {} partition
                 ? HandlingOrderScope.ForPartition(partition)
@@ -37,7 +37,7 @@ sealed class OrderingPartitioner
 
    ///<summary>Invokes the partitioner for <paramref name="applicationTessage"/>. An exception stops the endpoint because<br/>
    /// it cannot determine the required handling order.</summary>
-   OrderingPartitionId? FindPartition(IAtLeastOnceTessage applicationTessage, TransportTessage.InComing tessage)
+   OrderingPartitionId? FindPartition(IAtLeastOnceTessage applicationTessage, TransportTessage.Incoming tessage)
    {
       try
       {

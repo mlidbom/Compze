@@ -380,8 +380,8 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 
    static async Task StopTheEngineIfCreatedThenDisposeAsync(IDependencyInjectionContainer container)
    {
-      if(container.RootResolver.Resolve<TheEngineOfTheContainer>().IfCreated is {} engine)
-         await engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.Disposal, CancellationToken.None).caf(ConfigureAwaitOptions.SuppressThrowing);
+      if(container.RootResolver.Resolve<ContainerEngineAccessor>().EngineOrNull is {} engine)
+         await engine.StartOrJoinStopAsync(LocalTessagingEngine.StopTrigger.Disposal, CancellationToken.None).caf(ConfigureAwaitOptions.SuppressThrowing);
       await container.DisposeAsync().caf();
    }
 
@@ -416,7 +416,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    ///<summary>The handler map's soundness fails at build, not when the first peer queries: computing the advertisement asserts that<br/>
    /// every advertised type has a type-id mapping and gets a route on the peers' routers. The best-effort tier additionally<br/>
    /// asserts that no registered handler demands more than the endpoint delivers.</summary>
-   private protected virtual ISet<TypeId> ValidateRosterAndGetAdvertisedTypeIds(TessageHandlerMap roster) => roster.AdvertisedRemoteTessageTypeIds();
+   private protected virtual ISet<TypeId> ValidateRosterAndGetAdvertisedTypeIds(TessageHandlerMap roster) => roster.GetAdvertisedRemoteTessageTypeIds();
 
    ///<summary>The handler registrations of the endpoint's engine, for the registration surfaces only a tier has.</summary>
    private protected TessageHandlerRegistrations HandlerRegistrations => _engine.HandlerRegistrations;
