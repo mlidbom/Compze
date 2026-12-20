@@ -82,20 +82,20 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       var first = _server.Call("chain");
       try
       {
-         HowMuchLaterThanTheCallersDeadline(await first.Entered.Task.WaitAsync(CallTimeout)).Must().Satisfy(IsOnlyTheTimeTheStepWasOnItsWay);
+         GetCallerDeadlineOffset(await first.Entered.Task.WaitAsync(CallTimeout)).Must().Satisfy(IsWithinTransitTimeLimit);
          //A budget that began again at each step would give the steps after this one deadlines three seconds later.
          await Task.Delay(TimeSpan.FromSeconds(3));
       }
       finally { first.Release.TrySetResult(); }
       await result.WaitAsync(CallTimeout);
-      HowMuchLaterThanTheCallersDeadline(await _server.ResultPostDeadline.Task.WaitAsync(CallTimeout)).Must().Satisfy(IsOnlyTheTimeTheStepWasOnItsWay);
-      HowMuchLaterThanTheCallersDeadline(await _server.VoidPostDeadline.Task.WaitAsync(CallTimeout)).Must().Satisfy(IsOnlyTheTimeTheStepWasOnItsWay);
+      GetCallerDeadlineOffset(await _server.ResultPostDeadline.Task.WaitAsync(CallTimeout)).Must().Satisfy(IsWithinTransitTimeLimit);
+      GetCallerDeadlineOffset(await _server.VoidPostDeadline.Task.WaitAsync(CallTimeout)).Must().Satisfy(IsWithinTransitTimeLimit);
 
-      TimeSpan HowMuchLaterThanTheCallersDeadline(RemoteCallDeadline theDeadlineAStepsHandlerSaw) => theDeadlineAStepsHandlerSaw.Instant - deadline.Instant;
+      TimeSpan GetCallerDeadlineOffset(RemoteCallDeadline handlerDeadline) => handlerDeadline.Instant - deadline.Instant;
 
       //A step carries the time that remained when it was sent, and its receiver counts that from when it arrived: never
       //earlier than the caller's deadline, and later by the time the step was on its way.
-      static bool IsOnlyTheTimeTheStepWasOnItsWay(TimeSpan later) => later >= TimeSpan.Zero && later < TimeSpan.FromSeconds(2);
+      static bool IsWithinTransitTimeLimit(TimeSpan offset) => offset >= TimeSpan.Zero && offset < TimeSpan.FromSeconds(2);
    }
 
    [PCT] public async Task an_omitted_deadline_is_five_minutes_from_the_callers_entry()

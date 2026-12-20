@@ -92,7 +92,7 @@ public class Given_one_method_declaring_an_applications_handlers_and_observers :
 
       class ApplicationEndpointDeclaration : BestEffortEndpointDeclaration<ApplicationEndpointDeclaration>, IEndpointIdentity
       {
-         public static string Name => "TheApplication";
+         public static string Name => "Application";
          public static EndpointId Id => new(Guid.Parse("6D1B5E39-0A47-4C8E-9F26-B3E8D7A41C05"));
 
          readonly declared_by_an_endpoint _specification;

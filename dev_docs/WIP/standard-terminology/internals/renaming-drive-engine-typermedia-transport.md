@@ -135,7 +135,7 @@ wait. The **handler deadline offsets** use the send and response times.
 
 A **loopback** request runs on the navigating endpoint. A **tuery result** can be copied across that boundary.
 **External actions** occur outside the database. Their transaction records are tested separately. The mapped
-tessages retain all GUIDs and serialized members. Endpoint identity strings remain unchanged.
+tessages retain all GUIDs and serialized members. Fixture endpoint identifiers are local to the specification run.
 
 | Before | After |
 |---|---|
@@ -225,3 +225,13 @@ handler availability timeout. The external reload start is an at-least-once tomm
 | `TypeMappings.ITeventInterfaceNoTypeMapperMaps` | `TypeMappings.IUnmappedTevent` |
 | `TypeMappings.TeventWithASupertypeNoTypeMapperMaps` | `TypeMappings.TeventWithUnmappedSupertype` |
 | `LongOperations.StartForReload` | `LongOperations.StartReloadTommand` |
+
+## Registration fixtures
+
+The invalid registrations use a transactional handler for a non-transactional tommand or a tommand declaring
+both kinds. Fixture identities follow the test types. Production identities and stored samples are unchanged.
+
+| Before | After |
+|---|---|
+| `Registering_the_handler_of_a_non_transactional_typermedia_tommand.EndpointRegisteringItWithTheHandlersThatRunInAUnitOfWork` | `Registering_the_handler_of_a_non_transactional_typermedia_tommand.TransactionalRegistrationEndpoint` |
+| `Registering_the_handler_of_a_non_transactional_typermedia_tommand.EndpointRegisteringATommandDeclaringBothKinds` | `Registering_the_handler_of_a_non_transactional_typermedia_tommand.DualKindTommandEndpoint` |

@@ -182,7 +182,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
       //   reaches this dispatcher, fails on the scope the provider rejects: it is reported to the background-exception reporter
       //   as an ObjectDisposedException, one for each observation, rather than counted among those dropped here, so the disposal
       //   may throw nothing. Not silent, but not as ILocalTessagingEngine's documentation says. Found by flake hunt 48236846684,
-      //   in the specification of that disposal. Only the disposal of a container whose engine hasn't stopped meets it.
+      //   in the specification of that disposal. It occurs only when a container is disposed before its engine stops.
       if(_hasStopped) return;
       _wasDisposedBeforeStop = true;
       var observationsDropped = GetAllQueues().Sum(it => it.End());

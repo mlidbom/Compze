@@ -56,7 +56,7 @@ public class Given_a_peer_advertising_types_the_endpoint_does_not_map : Universa
 
    class CommonMappingsEndpoint : BestEffortEndpointDeclaration<CommonMappingsEndpoint>, IEndpointIdentity
    {
-      public static string Name => "EndpointMappingOnlyTheCommonTestTypes";
+      public static string Name => "CommonMappingsEndpoint";
       public static EndpointId Id { get; } = new(Guid.Parse("9D2A6C14-E583-4B7F-A06D-3F81B5C9E247"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireCommonTestTypeMappings();
@@ -67,7 +67,7 @@ public class Given_a_peer_advertising_types_the_endpoint_does_not_map : Universa
    {
       readonly Given_a_peer_advertising_types_the_endpoint_does_not_map _specification = specification;
 
-      public static string Name => "PeerSubscribingAlsoToATeventOfTheIntegrationTests";
+      public static string Name => "IntegrationTeventSubscriber";
       public static EndpointId Id { get; } = new(Guid.Parse("4F7E1B93-2C6A-4D58-9E30-B8A5D17F62C1"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();

@@ -51,7 +51,7 @@ public class Given_a_pure_client_connecting_to_an_address_where_nothing_listens 
 
    class StoppedEndpointDeclaration : BestEffortEndpointDeclaration<StoppedEndpointDeclaration>, IEndpointIdentity
    {
-      public static string Name => "EndpointThatStops";
+      public static string Name => "StoppedEndpoint";
       public static EndpointId Id => new(Guid.Parse("b7b1e9a2-6f0c-4d57-9a43-2c8e5d1f7a60"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();

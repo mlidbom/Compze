@@ -49,7 +49,7 @@ public class Given_a_client_connected_to_an_endpoint_advertising_types_the_clien
 
    class ClientUnmappedTueryEndpoint : BestEffortEndpointDeclaration<ClientUnmappedTueryEndpoint>, IEndpointIdentity
    {
-      public static string Name => "EndpointServingATueryTheClientDoesNotMap";
+      public static string Name => "ClientUnmappedTueryEndpoint";
       public static EndpointId Id { get; } = new(Guid.Parse("A83C5F07-4E2B-4D61-9B7A-C1E06D3F8B92"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();

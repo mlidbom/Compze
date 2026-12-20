@@ -77,7 +77,7 @@ public class Given_a_tapi_that_references_Compze_Tessaging_Abstractions_alone : 
          readonly with_an_endpoint_declared_under_its_endpoint_identity_and_another_subscribing_to_its_tevents _specification;
          internal SubscriberDeclaration(with_an_endpoint_declared_under_its_endpoint_identity_and_another_subscribing_to_its_tevents specification) => _specification = specification;
 
-         public static string Name => "SubscriberOfTheGreeter";
+         public static string Name => "GreeterSubscriber";
          public static EndpointId Id { get; } = new(Guid.Parse("c2e85b1f-4a07-49d3-8f6e-b19d3a0c7e52"));
 
          protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<GreeterEndpoint>();

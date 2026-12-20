@@ -45,7 +45,7 @@ public class NavigationSpecification_specification : UniversalTestBase
    /// navigation here, reached the way any navigation reaches its handler.</summary>
    class ServingEndpointDeclaration : BestEffortEndpointDeclaration<ServingEndpointDeclaration>, IEndpointIdentity
    {
-      public static string Name => "NavigationSpecificationAnswering";
+      public static string Name => "NavigationSpecificationServing";
       public static EndpointId Id => new(Guid.Parse("1E7C3B48-06A9-42D5-9F31-8B0C5D6E27A4"));
 
       readonly NavigationSpecification_specification _specification;
