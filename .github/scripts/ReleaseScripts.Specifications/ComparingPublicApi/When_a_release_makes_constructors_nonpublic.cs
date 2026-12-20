@@ -19,7 +19,7 @@ public class When_a_release_makes_constructors_nonpublic : ScenarioSpecification
                               "public class Outer<T> { public abstract class Entry<TValue>; }",
                               "public class Declared { public Declared() {} }");
       repository.Commit("Add the library");
-      repository.ReleaseTheVersion();
+      repository.ReleaseCurrentVersion();
 
       library.WriteSourceFile("Construction.cs",
                               "namespace Compze.Library;",
@@ -41,6 +41,6 @@ public class When_a_release_makes_constructors_nonpublic : ScenarioSpecification
    [XF] public void it_reports_the_loss_of_the_implicit_protected_constructor_of_the_nested_generic_class() =>
       Outcome.PrintedText.Must().Contain("- removed: `protected Entry() (implicit)`");
 
-   [XF] public void it_keeps_the_declared_constructor_distinct_from_an_implicit_one() =>
+   [XF] public void it_distinguishes_the_declared_constructor_from_an_implicit_one() =>
       Outcome.PrintedText.Must().Contain("- removed: `public Declared()`");
 }

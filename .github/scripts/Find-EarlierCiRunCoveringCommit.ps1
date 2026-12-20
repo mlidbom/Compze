@@ -1,4 +1,4 @@
-# Tells the CI workflow (ci.yml) whether to test the commit it was started for: it does unless an earlier CI run covers the
+# Reports to the CI workflow (ci.yml) whether to test the commit it was started for: it does unless an earlier CI run covers the
 # commit, and has passed or is still running. When the run it then relies on is still running, it names that run, which
 # the workflow waits for, taking its conclusion (Wait-ForTheCiRunItReliesOn.ps1).
 #
@@ -13,9 +13,9 @@
 # wait.
 #
 # A partial run, started by hand to test part of the full matrix, covers nothing, passed or still running. A running one
-# is told by its title, a finished one also by its test jobs: lib/CiCoverage.ps1 says how.
+# is identified by its title. For a completed run, lib/CiCoverage.ps1 also checks its test jobs.
 #
-# Only earlier runs are looked at, those with a lower id than this run's. Of all the runs that cover one another, the
+# Only earlier runs are considered, those with a lower id than this run's. Of all the runs that cover one another, the
 # earliest then finds none and tests, so some run always does, and no two runs wait for each other. The one race is an
 # earlier run that the API doesn't list yet, in its first seconds: that costs a run too many, never one too few.
 #
@@ -39,50 +39,50 @@ $PSNativeCommandUseErrorActionPreference = $true
 
 . "$PSScriptRoot/lib/CiCoverage.ps1"
 
-$commitsTheSameToCi = @(GetCommitsTheSameToCiAs $CommitSha)
-$theCommit = $commitsTheSameToCi[0]
+$equivalentCommits = @(Get-CiEquivalentCommits $CommitSha)
+$targetCommit = $equivalentCommits[0]
 
-function HasPassed($Run) { $null -eq (WhyTheRunHasNotPassed $Run @(GetJobsOf $Repository $Run)) }
+function Test-CiRunPassed($Run) { $null -eq (Find-CiVerificationFailure $Run @(Get-CiRunJobs $Repository $Run)) }
 
 # The earliest covering run that has passed, of the nearest commit that has one. Otherwise the earliest still running, of the
 # nearest commit that has one. Otherwise $null.
-function FindEarlierRunThatCoversTheCommit {
-    $firstStillRunning = $null
-    foreach ($commit in $commitsTheSameToCi) {
-        $earlierRuns = @(GetCiRunsOf $Repository $commit | Where-Object { $_.Id -lt $RunId -and -not (WasStartedAsAPartialRun $_) } | Sort-Object Id)
+function Find-EarlierCoveringRun {
+    $earliestPendingRun = $null
+    foreach ($commit in $equivalentCommits) {
+        $earlierRuns = @(Get-CommitCiRuns $Repository $commit | Where-Object { $_.Id -lt $RunId -and -not (Test-PartialCiRun $_) } | Sort-Object Id)
         foreach ($run in $earlierRuns) {
-            if (-not (IsStillRunning $run)) {
-                if (HasPassed $run) { return $run }
-            } elseif ($null -eq $firstStillRunning) {
-                $firstStillRunning = $run
+            if (-not (Test-PendingCiRun $run)) {
+                if (Test-CiRunPassed $run) { return $run }
+            } elseif ($null -eq $earliestPendingRun) {
+                $earliestPendingRun = $run
             }
         }
     }
-    return $firstStillRunning
+    return $earliestPendingRun
 }
 
-function Describe($Run) {
-    $whatItCovers = if ($Run.Commit -eq $theCommit) { "An earlier CI run of commit $theCommit" }
-                    else { "Commit $theCommit is the same to CI as commit $($Run.Commit), and an earlier CI run of that commit" }
-    if (IsStillRunning $Run) {
-        return "$whatItCovers is still running: $($Run.Url). The commit is not tested again: this run waits for that run, and takes its conclusion."
+function Format-CoveringRun($Run) {
+    $coverageDescription = if ($Run.Commit -eq $targetCommit) { "An earlier CI run of commit $targetCommit" }
+                    else { "Commit $targetCommit is the same to CI as commit $($Run.Commit), and an earlier CI run of that commit" }
+    if (Test-PendingCiRun $Run) {
+        return "$coverageDescription is still running: $($Run.Url). The commit is not tested again: this run waits for that run, and takes its conclusion."
     }
-    return "$whatItCovers passed: $($Run.Url). The commit is not tested again."
+    return "$coverageDescription passed: $($Run.Url). The commit is not tested again."
 }
 
-function Tell([string]$What) {
-    Write-Host $What
-    if ($env:GITHUB_STEP_SUMMARY) { $What >> $env:GITHUB_STEP_SUMMARY }
+function Write-CiSummary([string]$Message) {
+    Write-Host $Message
+    if ($env:GITHUB_STEP_SUMMARY) { $Message >> $env:GITHUB_STEP_SUMMARY }
 }
 
-$earlierRun = FindEarlierRunThatCoversTheCommit
+$earlierRun = Find-EarlierCoveringRun
 $found = $null -ne $earlierRun
-$runToWaitFor = if ($found -and (IsStillRunning $earlierRun)) { $earlierRun.Id } else { '' }
+$pendingRunId = if ($found -and (Test-PendingCiRun $earlierRun)) { $earlierRun.Id } else { '' }
 
-if ($found) { Tell (Describe $earlierRun) }
-else { Tell "No earlier CI run that passed or is still running covers commit ${theCommit}: it is tested now." }
+if ($found) { Write-CiSummary (Format-CoveringRun $earlierRun) }
+else { Write-CiSummary "No earlier CI run that passed or is still running covers commit ${targetCommit}: it is tested now." }
 
 if ($env:GITHUB_OUTPUT) {
     "found=$("$found".ToLowerInvariant())" >> $env:GITHUB_OUTPUT
-    "run-to-wait-for=$runToWaitFor" >> $env:GITHUB_OUTPUT
+    "run-to-wait-for=$pendingRunId" >> $env:GITHUB_OUTPUT
 }

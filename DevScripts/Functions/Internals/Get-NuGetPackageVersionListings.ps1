@@ -9,7 +9,7 @@ function Get-NuGetPackageVersionListings {
     "Listed" is nuget.org's term for a version being visible in search and in version resolution.
     Unlisting hides a version without deleting it, so an unlisted version still exists and still
     restores by exact version. This is the only query that distinguishes the two states: the search
-    service omits unlisted versions entirely, so it can never tell you a package is fully unlisted
+    service omits unlisted versions entirely, so it cannot identify a package as fully unlisted
     rather than absent.
 
     Reads the registration API, which carries an explicit listed flag per version. That endpoint serves

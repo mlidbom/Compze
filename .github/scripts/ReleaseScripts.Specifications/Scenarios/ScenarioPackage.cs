@@ -14,7 +14,7 @@ public sealed partial class ScenarioPackage
 {
    readonly ReleaseRepository _repository;
 
-   internal ScenarioPackage(ReleaseRepository repository, string id, string? versionOfItsOwn)
+   internal ScenarioPackage(ReleaseRepository repository, string id, string? independentVersion)
    {
       _repository = repository;
       Id = id;
@@ -23,11 +23,11 @@ public sealed partial class ScenarioPackage
                                """<Project Sdk="Microsoft.NET.Sdk">""",
                                "  <PropertyGroup>",
                                "    <TargetFramework>net11.0</TargetFramework>",
-                               ..versionOfItsOwn is null ? Array.Empty<string>() : [$"    <Version>{versionOfItsOwn}</Version>"],
+                               ..independentVersion is null ? Array.Empty<string>() : [$"    <Version>{independentVersion}</Version>"],
                                "  </PropertyGroup>",
                                "</Project>"
                             ]);
-      _repository.WriteFile(Changelog, $"# {id}", "", $"## {versionOfItsOwn ?? repository.Version}", "", "- The first release.");
+      _repository.WriteFile(Changelog, $"# {id}", "", $"## {independentVersion ?? repository.Version}", "", "- The first release.");
       ChangeCode();
    }
 
@@ -43,10 +43,10 @@ public sealed partial class ScenarioPackage
    public string Changelog => $"{ProjectFolder}/CHANGELOG.md";
 
    /// <summary>Whether the package's project file states a version of its own, as before Compze's one version.</summary>
-   public bool HasAVersionOfItsOwn => VersionElement().IsMatch(_repository.ReadFile(ProjectFile));
+   public bool HasIndependentVersion => VersionElement().IsMatch(_repository.ReadFile(ProjectFile));
 
    /// <summary>The version the package's project file states, or else Compze's one version.</summary>
-   public string Version => HasAVersionOfItsOwn ? VersionElement().Match(_repository.ReadFile(ProjectFile)).Groups[1].Value : _repository.Version;
+   public string Version => HasIndependentVersion ? VersionElement().Match(_repository.ReadFile(ProjectFile)).Groups[1].Value : _repository.Version;
 
    /// <summary>The release tag of the package's <see cref="Version"/> as Compze tags its releases, <c>&lt;PackageId&gt;/v&lt;Version&gt;</c>.</summary>
    public string ReleaseTag => $"{Id}/v{Version}";
@@ -77,7 +77,7 @@ public sealed partial class ScenarioPackage
    public void AddChangelogSection(string version, params string[] entries)
    {
       var lines = ChangelogLines();
-      lines.InsertRange(lines.FindIndex(IsAHeading), [$"## {version}", "", ..entries, ""]);
+      lines.InsertRange(lines.FindIndex(IsHeading), [$"## {version}", "", ..entries, ""]);
       _repository.WriteFile(Changelog, [..lines]);
    }
 
@@ -88,7 +88,7 @@ public sealed partial class ScenarioPackage
    {
       if(heading < 0) throw new InvalidOperationException($"The scenario adds an entry to a section {Changelog} doesn't have.");
       var lines = ChangelogLines();
-      var nextHeading = lines.FindIndex(heading + 1, IsAHeading);
+      var nextHeading = lines.FindIndex(heading + 1, IsHeading);
       var end = nextHeading < 0 ? lines.Count : nextHeading;
       var entries = lines[(heading + 1)..end].SkipWhile(string.IsNullOrWhiteSpace).Reverse().SkipWhile(string.IsNullOrWhiteSpace).Reverse();
       lines.RemoveRange(heading + 1, end - heading - 1);
@@ -96,7 +96,7 @@ public sealed partial class ScenarioPackage
       _repository.WriteFile(Changelog, [..lines]);
    }
 
-   static bool IsAHeading(string line) => line.StartsWith("## ", StringComparison.Ordinal);
+   static bool IsHeading(string line) => line.StartsWith("## ", StringComparison.Ordinal);
 
    void ChangeProject(Action<XDocument> change)
    {

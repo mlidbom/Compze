@@ -47,7 +47,7 @@ public abstract class When_the_pushed_commit_has_skipped_its_tests : ScenarioSpe
       {
          protected override string EarlierRun => "warning";
 
-         [XF] public void it_refuses_verification_because_of_the_warning() =>
+         [XF] public void it_rejects_verification_because_of_the_warning() =>
             Outcome.Must().Satisfy(it => it.ExitCode == 1 && it.PrintedText.Contains("builds of CI reported 1 warning", StringComparison.Ordinal));
       }
 

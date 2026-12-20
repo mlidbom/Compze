@@ -5,8 +5,8 @@ namespace ReleaseScripts.Specifications.Scenarios;
 
 /// <summary>
 /// A run of Compze's CI workflow, <c>ci.yml</c>, of the full matrix, that a scenario adds to its <see cref="GitHubStandIn"/>, which<br/>
-/// answers reads of it as GitHub's API answers them: its commit, its status, its conclusion once it has completed, and its jobs. It<br/>
-/// is still running until the scenario completes it, with <see cref="Complete"/> or <see cref="CompleteAfterItsFirstReadWhileRunning"/>.
+/// returns the same data as GitHub's API, including its commit, its status, its conclusion once it has completed, and its jobs. It<br/>
+/// is still running until the scenario completes it, with <see cref="Complete"/> or <see cref="CompleteAfterFirstRunRequest"/>.
 /// </summary>
 public sealed class ScenarioCiRun
 {
@@ -17,7 +17,7 @@ public sealed class ScenarioCiRun
    const string WaitJob = "Wait for the CI run it relies on";
 
    /// <summary>The names of the test jobs of a full run: the full matrix's, as Compze's CI scripts declare it, read once for every scenario.</summary>
-   static readonly Lazy<IReadOnlyList<string>> TestJobsOfAFullRun = new(ReadTheTestJobsOfAFullRun);
+   static readonly Lazy<IReadOnlyList<string>> FullMatrixJobNames = new(ReadFullMatrixJobNames);
 
    readonly IThreadShared<Progress> _progress = IThreadShared.New(new Progress());
    readonly string _repository;
@@ -45,17 +45,17 @@ public sealed class ScenarioCiRun
    /// Completes the run with <paramref name="conclusion"/> right after the first read of the run alone, <c>actions/runs/&lt;id&gt;</c>,<br/>
    /// that finds it still running: as a run does that ends while another run waits for it, reading it again and again.
    /// </summary>
-   public void CompleteAfterItsFirstReadWhileRunning(CiRunConclusion conclusion) => _progress.Locked(it => it.ConclusionAfterItsFirstReadWhileRunning = conclusion);
+   public void CompleteAfterFirstRunRequest(CiRunConclusion conclusion) => _progress.Locked(it => it.ConclusionAfterFirstRunRequest = conclusion);
 
    /// <summary>The run as GitHub's API lists it among a workflow's runs.</summary>
-   internal object AsListed() => _progress.Locked(AsGitHubStatesIt);
+   internal object AsListed() => _progress.Locked(CreateRunResponse);
 
-   /// <summary>The run as GitHub's API answers a read of it alone, after which it completes when the scenario said it would.</summary>
+   /// <summary>The run as GitHub's API returns it for an individual request, after which it completes when the scenario said it would.</summary>
    internal object ReadAlone() => _progress.Locked(progress =>
    {
-      var answer = AsGitHubStatesIt(progress);
-      if(progress.Conclusion is null && progress.ConclusionAfterItsFirstReadWhileRunning is {} conclusion) progress.Conclusion = conclusion;
-      return answer;
+      var response = CreateRunResponse(progress);
+      if(progress.Conclusion is null && progress.ConclusionAfterFirstRunRequest is {} conclusion) progress.Conclusion = conclusion;
+      return response;
    });
 
    /// <summary>
@@ -66,7 +66,7 @@ public sealed class ScenarioCiRun
    internal object Jobs() => _progress.Locked(progress =>
    {
       object[] jobs = [Job(FirstJob, CiRunConclusion.Success), new { Name = WaitJob, Status = "completed", Conclusion = "skipped" },
-                       ..TestJobsOfAFullRun.Value.Select((name, index) => Job(name, ConclusionOfTestJob(index)))];
+                       ..FullMatrixJobNames.Value.Select((name, index) => Job(name, ConclusionOfTestJob(index)))];
       return new { TotalCount = jobs.Length, Jobs = jobs };
 
       CiRunConclusion? ConclusionOfTestJob(int index) => progress.Conclusion switch
@@ -76,7 +76,7 @@ public sealed class ScenarioCiRun
       };
    });
 
-   object AsGitHubStatesIt(Progress progress) => new
+   object CreateRunResponse(Progress progress) => new
                                                  {
                                                     Id,
                                                     Name = "CI",
@@ -102,8 +102,8 @@ public sealed class ScenarioCiRun
       _ => throw new ArgumentOutOfRangeException(nameof(conclusion), conclusion, null)
    };
 
-   static IReadOnlyList<string> ReadTheTestJobsOfAFullRun() =>
-      ProgramRun.Of("pwsh", ["-NoProfile", "-NonInteractive", "-Command", ". ./lib/CiTestJobs.ps1; GetTheNamesOfTheFullCiMatrix"],
+   static IReadOnlyList<string> ReadFullMatrixJobNames() =>
+      ProgramRun.Run("pwsh", ["-NoProfile", "-NonInteractive", "-Command", ". ./lib/CiTestJobs.ps1; GetTheNamesOfTheFullCiMatrix"],
                     Path.Combine(AppContext.BaseDirectory, "ScenarioRepositoryFiles", ".github", "scripts"), TimeSpan.FromMinutes(1))
                 .Succeeded("Reading the test jobs of a full CI run from lib/CiTestJobs.ps1")
                 .Output;
@@ -112,6 +112,6 @@ public sealed class ScenarioCiRun
    sealed class Progress
    {
       public CiRunConclusion? Conclusion { get; set; }
-      public CiRunConclusion? ConclusionAfterItsFirstReadWhileRunning { get; set; }
+      public CiRunConclusion? ConclusionAfterFirstRunRequest { get; set; }
    }
 }

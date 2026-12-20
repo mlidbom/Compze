@@ -14,8 +14,8 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
    /// <summary>The solution that holds every sproj, as Compze's does, which DevScripts' commands work from.</summary>
    public const string AllProjectsSolution = "Compze.AllProjects.slnx";
 
-   /// <summary>The environment variable that keeps each scenario's folder after it has run when it is <c>true</c>: see <see cref="Dispose"/>.</summary>
-   public const string KeepTheScenariosVariable = "DEVSCRIPTS_SPECIFICATIONS_KEEP_THE_SCENARIOS";
+   /// <summary>The environment variable that preserves each scenario's folder after it has run when it is <c>true</c>: see <see cref="Dispose"/>.</summary>
+   public const string PreserveScenariosVariable = "DEVSCRIPTS_SPECIFICATIONS_KEEP_THE_SCENARIOS";
 
    /// <summary>The folder, in the repository, of what the scenarios add to run DevScripts' commands: not Compze's, and not committed.</summary>
    const string HarnessFolder = "scenario-harness";
@@ -111,13 +111,13 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
                  "</Solution>"]);
 
    /// <summary>Syncs FlexRef, as <c>C-FlexRef-Sync</c> does: the flex references, <c>Directory.Build.props</c> and the NCrunch solutions.</summary>
-   public void SyncFlexRef() => RunDevScriptsCommandThatMustSucceed("C-FlexRef-Sync | Out-Null");
+   public void SyncFlexRef() => RunRequiredDevScriptsCommand("C-FlexRef-Sync | Out-Null");
 
    /// <summary>
    /// Gives <see cref="RepositorySnapshot.ProjectFilesSolutionsAndDirectoryBuildProps"/> CRLF line endings, as a checkout made with<br/>
-   /// <c>core.autocrlf</c> has them. Nothing to commit: <c>.gitattributes</c> keeps text files with LF in git, as Compze's does.
+   /// <c>core.autocrlf</c> has them. Nothing to commit: <c>.gitattributes</c> enforces LF for text files in Git, as Compze's does.
    /// </summary>
-   public void GiveCrlfLineEndingsToTheProjectFilesSolutionsAndDirectoryBuildProps()
+   public void ConvertBuildFilesToCrlf()
    {
       foreach(var file in Snapshot().ProjectFilesSolutionsAndDirectoryBuildProps.Select(path => Path.Combine(Root, path)))
          File.WriteAllText(file, File.ReadAllText(file).ReplaceLineEndings("\r\n"));
@@ -131,14 +131,14 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
       new(RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine,
                          ..standIns is null ? Array.Empty<string>() : ["-StandIns", Path.Combine(HarnessFolder, standIns)]]));
 
-   void RunDevScriptsCommandThatMustSucceed(string commandLine)
+   void RunRequiredDevScriptsCommand(string commandLine)
    {
       var run = RunDevScriptsCommand(commandLine);
       if(run.ExitCode != 0) throw new InvalidOperationException($"{commandLine} failed:{Environment.NewLine}{run.PrintedText}");
    }
 
    /// <summary>Builds <see cref="AllProjectsSolution"/>, as <c>dotnet build</c> does, printing only its warnings and errors.</summary>
-   public ProgramRun BuildTheSolution() => RunProgram("dotnet", ["build", AllProjectsSolution, "-verbosity:quiet", "-nologo"]);
+   public ProgramRun BuildSolution() => RunProgram("dotnet", ["build", AllProjectsSolution, "-verbosity:quiet", "-nologo"]);
 
    /// <summary>
    /// What the repository holds now: each file of its own, line endings and all, and each folder. Left out are git's folder, the copy<br/>
@@ -150,16 +150,16 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
 
    /// <summary>Runs <paramref name="program"/> in the repository, with the scenario's temporary folder as its own.</summary>
    ProgramRun RunProgram(string program, IEnumerable<string> arguments) =>
-      ProgramRun.Of(program, arguments, Root, ProgramTimeout,
+      ProgramRun.Run(program, arguments, Root, ProgramTimeout,
                     new Dictionary<string, string> { ["TEMP"] = _temporaryFolder, ["TMP"] = _temporaryFolder, ["TMPDIR"] = _temporaryFolder });
 
    /// <summary>
-   /// Deletes the scenario's folder, unless the environment variable <see cref="KeepTheScenariosVariable"/> is <c>true</c>: then it stays,<br/>
+   /// Deletes the scenario's folder, unless the environment variable <see cref="PreserveScenariosVariable"/> is <c>true</c>: then it stays,<br/>
    /// <c>devscripts-scenario-&lt;guid&gt;</c> in the temporary folder, for a person to look into what a scenario did.
    /// </summary>
    public void Dispose()
    {
-      if(Environment.GetEnvironmentVariable(KeepTheScenariosVariable) == "true") return;
+      if(Environment.GetEnvironmentVariable(PreserveScenariosVariable) == "true") return;
       // Git writes its objects read-only, which Windows doesn't delete.
       foreach(var file in Directory.EnumerateFiles(_scenarioFolder, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
       Directory.Delete(_scenarioFolder, recursive: true);

@@ -16,7 +16,7 @@ function C-Clean {
     
     .PARAMETER MaxCpuCount
     How many MSBuild nodes dotnet clean uses, as C-Build's -MaxCpuCount: by default 8, or one for each logical processor on
-    a machine with fewer. MSBuild keeps them for later builds unless the environment variable MSBUILDDISABLENODEREUSE is 1.
+    a machine with fewer. MSBuild retains them for later builds unless the environment variable MSBUILDDISABLENODEREUSE is 1.
 
     .PARAMETER WhatIf
     Shows what would be deleted by git clean without actually deleting anything (only applies with -FullGitReset).
@@ -91,7 +91,7 @@ function C-Clean {
     
     Push-Location $script:CompzeSrcRoot
     try {
-        dotnet clean $script:CompzeSolutionPath (Get-ArgumentsThatKeepABuildToItsShareOfTheMachine -MaxCpuCount $MaxCpuCount) | Out-Null
+        dotnet clean $script:CompzeSolutionPath (Get-MSBuildNodeCountAndPriorityArguments -MaxCpuCount $MaxCpuCount) | Out-Null
         
         if ($LASTEXITCODE -ne 0) {
             Write-Warning "dotnet clean reported errors, but continuing..."
@@ -107,7 +107,7 @@ function C-Clean {
             }
         }
 
-        # Clean nupkgs/ — keep only the latest version of each package
+        # Clean nupkgs/ — retain only the latest version of each package
         $nupkgsPath = Join-Path $script:CompzeRoot "nupkgs"
         if (Test-Path $nupkgsPath) {
             Get-ChildItem $nupkgsPath -Filter "*.nupkg" |

@@ -2,20 +2,20 @@
 #:property NuGetAuditMode=direct
 #:property PublishAot=false
 
-// Tells C-Test which of a solution's projects can hold a test that a dotnet test filter matches, so that a run with a
+// Determines for C-Test which of a solution's projects can hold a test that a dotnet test filter matches, so that a run with a
 // filter starts the test hosts of those projects alone, where dotnet test on the whole solution starts one for every test
 // project. Run with dotnet run --file:
 //
-//   TestProjectsAFilterCanMatch.cs match <solution> <filter>
+//   TestProjectSelection.cs match <solution> <filter>
 //     Writes JSON: the built projects of the solution that can hold a test the filter matches, each by its path as the
 //     solution gives it, with why it runs, or, when it can't read the filter, every built project and why; and the names of
 //     the test projects the solution builds that aren't built.
-//   TestProjectsAFilterCanMatch.cs check <folder>
+//   TestProjectSelection.cs check <folder>
 //     Checks what match rests on against the tests that ran, by the TRX files in the folder, such as those C-Test
-//     -KeepResultsIn keeps: that each test's name is among those it reads in the test's assembly. Writes those that aren't,
+//     -KeepResultsIn stores: that each test's name is among those it reads in the test's assembly. Writes those that aren't,
 //     and exits 1 if there are any. Run it after an upgrade of xUnit, or of the VSTest adapter.
 //
-// It errs on the side of running: a project it wrongly leaves out would hide its tests, while one it wrongly keeps only
+// It errs on the side of running: a project it wrongly leaves out would hide its tests, while one it wrongly includes only
 // costs a test host that runs no test. A project that isn't built is left out: C-Test's dotnet test doesn't build, so its
 // tests can't run, and C-Test lists it instead.
 
@@ -28,28 +28,28 @@ using System.Xml.Linq;
 switch(args[0])
 {
    case "match":
-      Console.Out.Write(JsonSerializer.Serialize(TestProjectsAFilterCanMatch.Of(Path.GetFullPath(args[1]), args[2])));
+      Console.Out.Write(JsonSerializer.Serialize(TestProjectSelection.FromFilter(Path.GetFullPath(args[1]), args[2])));
       return 0;
    case "check":
-      var testsWithNamesItDoesNotRead = TestsThatRan.In(args[1]).WithNamesItDoesNotRead();
-      foreach(var test in testsWithNamesItDoesNotRead) Console.Out.WriteLine(test);
-      return testsWithNamesItDoesNotRead.Count == 0 ? 0 : 1;
+      var missingTestNames = ExecutedTests.FromTrxFolder(args[1]).FindMissingTestNames();
+      foreach(var test in missingTestNames) Console.Out.WriteLine(test);
+      return missingTestNames.Count == 0 ? 0 : 1;
    default:
       Console.Error.WriteLine($"Unknown command {args[0]}: give match or check.");
       return 2;
 }
 
 /// <summary>The tests that ran, by the TRX files a test run left: for each, its fully qualified name and its assembly.</summary>
-class TestsThatRan
+class ExecutedTests
 {
    static readonly XNamespace TrxNamespace = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
    readonly IReadOnlyList<(string FullyQualifiedName, string Assembly)> _tests;
 
-   TestsThatRan(IReadOnlyList<(string FullyQualifiedName, string Assembly)> tests) => _tests = tests;
+   ExecutedTests(IReadOnlyList<(string FullyQualifiedName, string Assembly)> tests) => _tests = tests;
 
    /// <summary>The tests of the TRX files in the folder and its subfolders. A TRX file gives each test's class and method,
    /// which VSTest split its fully qualified name into at the last dot, and the path of its assembly.</summary>
-   public static TestsThatRan In(string folder) =>
+   public static ExecutedTests FromTrxFolder(string folder) =>
       new(Directory.EnumerateFiles(folder, "*.trx", SearchOption.AllDirectories)
                    .SelectMany(file => XDocument.Load(file).Descendants(TrxNamespace + "TestMethod"))
                    .Select(method => ($"{method.Attribute("className")!.Value}.{method.Attribute("name")!.Value}", method.Attribute("codeBase")!.Value))
@@ -57,47 +57,47 @@ class TestsThatRan
                    .ToList());
 
    /// <summary>Each test whose name isn't among those match reads in its assembly, or whose assembly isn't there to read.</summary>
-   public IReadOnlyList<string> WithNamesItDoesNotRead() =>
+   public IReadOnlyList<string> FindMissingTestNames() =>
       _tests.GroupBy(test => test.Assembly, StringComparer.OrdinalIgnoreCase)
             .AsParallel()
-            .SelectMany(testsOfAnAssembly => WithNamesItDoesNotRead(testsOfAnAssembly.Key, testsOfAnAssembly.Select(test => test.FullyQualifiedName).ToList()))
+            .SelectMany(assemblyTests => FindMissingTestNames(assemblyTests.Key, assemblyTests.Select(test => test.FullyQualifiedName).ToList()))
             .Order(StringComparer.Ordinal)
             .ToList();
 
-   static IEnumerable<string> WithNamesItDoesNotRead(string assemblyFile, IReadOnlyList<string> fullyQualifiedNames)
+   static IEnumerable<string> FindMissingTestNames(string assemblyFile, IReadOnlyList<string> fullyQualifiedNames)
    {
       if(!File.Exists(assemblyFile)) return [$"{assemblyFile} isn't there to read"];
       using var outputFolder = new OutputFolder(Path.GetDirectoryName(assemblyFile)!);
       var assembly = outputFolder.Assembly(Path.GetFileNameWithoutExtension(assemblyFile))!;
-      var namesItReads = assembly.TestNamesItCanHold().ToHashSet(StringComparer.Ordinal);
-      return fullyQualifiedNames.Where(name => !namesItReads.Contains(name)).Select(name => $"{name}, in {assemblyFile}").ToList();
+      var discoveredNames = assembly.GetPossibleTestNames().ToHashSet(StringComparer.Ordinal);
+      return fullyQualifiedNames.Where(name => !discoveredNames.Contains(name)).Select(name => $"{name}, in {assemblyFile}").ToList();
    }
 }
 
 /// <summary>The built projects of a solution that can hold a test a filter matches, with why each runs, or every built
 /// project, and why, when the filter can't be read; and the test projects the solution builds that aren't built, whose
 /// tests can't run.</summary>
-class TestProjectsAFilterCanMatch
+class TestProjectSelection
 {
-   TestProjectsAFilterCanMatch(string? whyEveryBuiltProjectRuns, IReadOnlyList<ProjectThatRuns> projects, IReadOnlyList<string> namesOfTheTestProjectsNotBuilt)
+   TestProjectSelection(string? fallbackReason, IReadOnlyList<SelectedTestProject> projects, IReadOnlyList<string> unbuiltTestProjectNames)
    {
-      WhyEveryBuiltProjectRuns = whyEveryBuiltProjectRuns;
+      WhyEveryBuiltProjectRuns = fallbackReason;
       Projects = projects;
-      NamesOfTheTestProjectsNotBuilt = namesOfTheTestProjectsNotBuilt;
+      NamesOfTheTestProjectsNotBuilt = unbuiltTestProjectNames;
    }
 
    public string? WhyEveryBuiltProjectRuns { get; }
-   public IReadOnlyList<ProjectThatRuns> Projects { get; }
+   public IReadOnlyList<SelectedTestProject> Projects { get; }
    public IReadOnlyList<string> NamesOfTheTestProjectsNotBuilt { get; }
 
-   public static TestProjectsAFilterCanMatch Of(string solution, string filterText)
+   public static TestProjectSelection FromFilter(string solution, string filterText)
    {
-      var projectsTheSolutionBuilds = SolutionProject.AllIn(solution).Where(project => project.TheSolutionBuildsIt).ToList();
-      var builtProjects = projectsTheSolutionBuilds.Where(project => !project.IsNotBuilt()).ToList();
-      var namesOfTheTestProjectsNotBuilt = projectsTheSolutionBuilds.Where(project => project.IsInATestFolder && project.IsNotBuilt())
-                                                                    .Select(project => project.Name)
-                                                                    .Order(StringComparer.Ordinal)
-                                                                    .ToList();
+      var enabledProjects = SolutionProject.AllIn(solution).Where(project => project.IsBuildEnabled).ToList();
+      var builtProjects = enabledProjects.Where(project => !project.IsNotBuilt()).ToList();
+      var unbuiltTestProjectNames = enabledProjects.Where(project => project.IsInTestFolder && project.IsNotBuilt())
+                                                   .Select(project => project.Name)
+                                                   .Order(StringComparer.Ordinal)
+                                                   .ToList();
 
       TestFilter filter;
       try
@@ -106,32 +106,32 @@ class TestProjectsAFilterCanMatch
       }
       catch(UnreadableFilterException exception)
       {
-         var whyEveryBuiltProjectRuns = $"it can't read the filter: {exception.Message}";
-         return new TestProjectsAFilterCanMatch(whyEveryBuiltProjectRuns,
-                                                builtProjects.Select(project => project.ThatRuns(whyEveryBuiltProjectRuns))
-                                                             .OrderBy(it => it.Name, StringComparer.Ordinal)
-                                                             .ToList(),
-                                                namesOfTheTestProjectsNotBuilt);
+         var fallbackReason = $"it can't read the filter: {exception.Message}";
+         return new TestProjectSelection(fallbackReason,
+                                         builtProjects.Select(project => project.CreateSelectedProject(fallbackReason))
+                                                      .OrderBy(it => it.Name, StringComparer.Ordinal)
+                                                      .ToList(),
+                                         unbuiltTestProjectNames);
       }
 
       var projects = builtProjects.AsParallel()
-                                  .Select(project => (Project: project, WhyItRuns: project.WhyItRuns(filter)))
+                                  .Select(project => (Project: project, WhyItRuns: project.GetSelectionReason(filter)))
                                   .Where(it => it.WhyItRuns is not null)
-                                  .Select(it => it.Project.ThatRuns(it.WhyItRuns!))
+                                  .Select(it => it.Project.CreateSelectedProject(it.WhyItRuns!))
                                   .OrderBy(it => it.Name, StringComparer.Ordinal)
                                   .ToList();
-      return new TestProjectsAFilterCanMatch(whyEveryBuiltProjectRuns: null, projects, namesOfTheTestProjectsNotBuilt);
+      return new TestProjectSelection(fallbackReason: null, projects, unbuiltTestProjectNames);
    }
 }
 
 /// <summary>A project that runs under the filter: its path as the solution gives it, its name, and why it runs.</summary>
-class ProjectThatRuns
+class SelectedTestProject
 {
-   public ProjectThatRuns(string path, string name, string whyItRuns)
+   public SelectedTestProject(string path, string name, string runReason)
    {
       Path = path;
       Name = name;
-      WhyItRuns = whyItRuns;
+      WhyItRuns = runReason;
    }
 
    public string Path { get; }
@@ -144,50 +144,50 @@ class SolutionProject
 {
    readonly string _solutionFolder;
 
-   SolutionProject(string solutionFolder, string pathInSolution, bool theSolutionBuildsIt)
+   SolutionProject(string solutionFolder, string pathInSolution, bool isBuildEnabled)
    {
       _solutionFolder = solutionFolder;
       PathInSolution = pathInSolution;
-      TheSolutionBuildsIt = theSolutionBuildsIt;
+      IsBuildEnabled = isBuildEnabled;
    }
 
    /// <summary>The projects the solution file lists, in the .slnx format: a Project element for each, with its Path.</summary>
    public static IReadOnlyList<SolutionProject> AllIn(string solution) =>
       XDocument.Load(solution)
                .Descendants("Project")
-               .Select(project => new SolutionProject(Path.GetDirectoryName(solution)!, project.Attribute("Path")!.Value, TheSolutionBuilds(project)))
+               .Select(project => new SolutionProject(Path.GetDirectoryName(solution)!, project.Attribute("Path")!.Value, IsBuildEnabledForProject(project)))
                .ToList();
 
    /// <summary>Whether the solution builds the project: not when a Build element of it says Project="false" in every
    /// configuration of the solution, as for a project that only shows files in the IDE.</summary>
-   static bool TheSolutionBuilds(XElement project) =>
+   static bool IsBuildEnabledForProject(XElement project) =>
       !project.Elements("Build").Any(build => build.Attribute("Solution") is null
                                            && string.Equals(build.Attribute("Project")?.Value, "false", StringComparison.OrdinalIgnoreCase));
 
    public string PathInSolution { get; }
    public string Name => Path.GetFileNameWithoutExtension(PathInSolution);
-   public bool TheSolutionBuildsIt { get; }
+   public bool IsBuildEnabled { get; }
 
-   /// <summary>Whether it is in a folder named test, where Compze keeps its test projects: test/&lt;project name&gt;/, and
-   /// samples/AccountManagement/test/&lt;project name&gt;/ for the sample's. Whether a project is a test project only
-   /// MSBuild can tell; this tells which unbuilt projects to name as test projects that didn't run.</summary>
-   public bool IsInATestFolder => PathInSolution.Split('/', '\\').SkipLast(1).Any(folder => folder.Equals("test", StringComparison.OrdinalIgnoreCase));
+   /// <summary>Whether it is in a folder named test, where Compze's test projects reside: test/&lt;project name&gt;/, and
+   /// samples/AccountManagement/test/&lt;project name&gt;/ for the sample's. Only MSBuild can determine which projects contain tests.
+   /// The folder identifies unbuilt test projects to report as not run.</summary>
+   public bool IsInTestFolder => PathInSolution.Split('/', '\\').SkipLast(1).Any(folder => folder.Equals("test", StringComparison.OrdinalIgnoreCase));
 
    string ProjectFile => Path.GetFullPath(Path.Combine(_solutionFolder, PathInSolution));
    string ProjectFolder => Path.GetDirectoryName(ProjectFile)!;
 
-   public ProjectThatRuns ThatRuns(string whyItRuns) => new(PathInSolution, Name, whyItRuns);
+   public SelectedTestProject CreateSelectedProject(string runReason) => new(PathInSolution, Name, runReason);
 
    /// <summary>Whether it has no built assembly where the dotnet test of C-Test runs it, which doesn't build: its tests can't
    /// run. One whose project file sets its assembly name may be built under that name, which only MSBuild can evaluate, so
    /// it isn't counted as not built.</summary>
-   public bool IsNotBuilt() => !SetsItsOwnAssemblyName() && BuiltAssemblies().Count == 0;
+   public bool IsNotBuilt() => !HasExplicitAssemblyName() && BuiltAssemblies().Count == 0;
 
-   /// <summary>Why the project runs: it can hold a test the filter matches, or what it is can't be told without running it.
+   /// <summary>Why the project runs: it can hold a test the filter matches, or this cannot be determined without running it.
    /// Null when it can hold no such test. Only for a project that isn't <see cref="IsNotBuilt"/>.</summary>
-   public string? WhyItRuns(TestFilter filter)
+   public string? GetSelectionReason(TestFilter filter)
    {
-      if(SetsItsOwnAssemblyName()) return "its project file sets its assembly name, which only MSBuild can evaluate";
+      if(HasExplicitAssemblyName()) return "its project file sets its assembly name, which only MSBuild can evaluate";
 
       var bestMatch = Match.No;
       foreach(var builtAssembly in BuiltAssemblies())
@@ -196,7 +196,7 @@ class SolutionProject
          var assembly = outputFolder.Assembly(Path.GetFileNameWithoutExtension(builtAssembly))!;
          try
          {
-            foreach(var testName in assembly.TestNamesItCanHold())
+            foreach(var testName in assembly.GetPossibleTestNames())
             {
                var match = filter.MatchOf(testName);
                if(match == Match.Yes) return $"the filter matches {testName}";
@@ -208,10 +208,10 @@ class SolutionProject
             return exception.Message;
          }
       }
-      return bestMatch == Match.Maybe ? "the filter tests what a test's name doesn't tell, such as its traits" : null;
+      return bestMatch == Match.Maybe ? "the filter tests what a test's name doesn't indicate, such as its traits" : null;
    }
 
-   bool SetsItsOwnAssemblyName() => XDocument.Load(ProjectFile).Descendants().Any(element => element.Name.LocalName == "AssemblyName");
+   bool HasExplicitAssemblyName() => XDocument.Load(ProjectFile).Descendants().Any(element => element.Name.LocalName == "AssemblyName");
 
    /// <summary>The assembly it builds for each target framework, where the dotnet test of C-Test runs it:
    /// bin/Debug/&lt;target framework&gt;/&lt;project name&gt;.dll.</summary>
@@ -222,7 +222,7 @@ class SolutionProject
       //   checkout last built before the projects changed target framework, a project whose only assembly is in the stale
       //   folder counts as built and runs, and dotnet test --no-build, which looks in the current target framework's
       //   folder, fails the run on its missing assembly. Get-BuiltOutputFolder.ps1 passes over such a folder by taking the
-      //   one written last; the current target framework, which MSBuild evaluates, is what would tell for sure.
+      //   one written last; the current target framework, which MSBuild evaluates, would identify the correct folder.
       return Directory.Exists(debugFolder)
                 ? Directory.GetDirectories(debugFolder)
                            .Select(targetFrameworkFolder => Path.Combine(targetFrameworkFolder, $"{Name}.dll"))
@@ -289,7 +289,7 @@ sealed class AssemblyInOutputFolder : IDisposable
    /// <br/>
    /// Every class counts, and every method, of any kind and accessibility: a name that names no test only costs a test host
    /// that runs no test, while a test whose name were left out could be hidden.</remarks>
-   public IEnumerable<string> TestNamesItCanHold()
+   public IEnumerable<string> GetPossibleTestNames()
    {
       foreach(var classHandle in Metadata.TypeDefinitions)
       {
@@ -401,13 +401,13 @@ sealed class AssemblyInOutputFolder : IDisposable
 class BaseClassNotFoundException(string message) : Exception(message);
 
 /// <summary>Whether a test may match a filter: it can't, it may, or it does.</summary>
-/// <remarks>May: the filter tests a property of the test that its name doesn't tell, such as its display name or its traits.</remarks>
+/// <remarks>May: the filter tests a property of the test that its name doesn't indicate, such as its display name or its traits.</remarks>
 enum Match { No, Maybe, Yes }
 
 /// <summary>A dotnet test filter, as VSTest reads it: conditions on a test's properties, such as
 /// FullyQualifiedName~Compze.Tests, joined by &amp; and |, and grouped in parentheses, &amp; binding tighter than |. A
 /// condition with no property and operator is a FullyQualifiedName~. A \ makes the character after it plain.</summary>
-/// <remarks>It tells whether a test can match from its fully qualified name alone. A condition on any other property, such as
+/// <remarks>It determines whether a test can match from its fully qualified name alone. A condition on any other property, such as
 /// DisplayName or a trait, may hold for any test.</remarks>
 abstract class TestFilter
 {

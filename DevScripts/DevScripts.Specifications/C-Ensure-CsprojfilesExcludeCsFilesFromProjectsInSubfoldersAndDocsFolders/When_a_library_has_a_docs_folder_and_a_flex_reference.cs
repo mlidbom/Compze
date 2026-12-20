@@ -9,7 +9,7 @@ namespace DevScripts.Specifications.C_Ensure_CsprojfilesExcludeCsFilesFromProjec
 /// that it must not compile. Its project file has no section that excludes the example yet. The csproj check,<br/>
 /// C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders, runs.
 /// </summary>
-[ChecksTheRepositoryAfterTheCommand]
+[VerifyRepositoryAfterCommand]
 public class When_a_library_has_a_docs_folder_and_a_flex_reference : DevScriptsCommandSpecification
 {
    const string LibraryProjectFile = "src/Compze.Library/Compze.Library.csproj";
@@ -57,24 +57,24 @@ public class When_a_library_has_a_docs_folder_and_a_flex_reference : DevScriptsC
    [XF] public void the_library_compiles_none_of_its_docs_examples_and_shows_them_in_a_section_before_its_flex_reference() =>
       TextOf(LibraryProjectFile).Must().Be(Lines([..ProjectStart, ..DocsSection, ..FlexReferenceToCompzeCore, ProjectEnd, ""]));
 
-   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.PostCommandFlexRefSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
-   [XF] public void the_csproj_check_run_again_finds_nothing_left_to_change() => Outcome.CsprojCheckAfterTheSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+   [XF] public void the_csproj_check_run_again_finds_nothing_left_to_change() => Outcome.PostSyncCsprojCheck.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
    [XF] public void the_solution_builds() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 
-   [XF] public void the_library_s_project_file_keeps_its_LF_line_endings() => Outcome.Repository.LineEndingsOf(LibraryProjectFile).Must().Be(LineEndings.Lf);
+   [XF] public void the_library_s_project_file_retains_its_LF_line_endings() => Outcome.Repository.LineEndingsOf(LibraryProjectFile).Must().Be(LineEndings.Lf);
 
    /// <summary>The library's project file has CRLF line endings, as FlexRef's sync wrote them before FlexRef 0.8.7, and a checkout made with <c>core.autocrlf</c> has them.</summary>
    public class and_its_project_file_has_CRLF_line_endings : When_a_library_has_a_docs_folder_and_a_flex_reference
    {
-      public and_its_project_file_has_CRLF_line_endings() => Given(repository => repository.GiveCrlfLineEndingsToTheProjectFilesSolutionsAndDirectoryBuildProps());
+      public and_its_project_file_has_CRLF_line_endings() => Given(repository => repository.ConvertBuildFilesToCrlf());
 
-      [XF] public void the_library_s_project_file_keeps_its_CRLF_line_endings() => Outcome.Repository.LineEndingsOf(LibraryProjectFile).Must().Be(LineEndings.Crlf);
+      [XF] public void the_library_s_project_file_retains_its_CRLF_line_endings() => Outcome.Repository.LineEndingsOf(LibraryProjectFile).Must().Be(LineEndings.Crlf);
    }
 
    /// <summary>The library's project file has the section, after its flex reference, where the csproj check put a new section before 2026-12-11.</summary>
-   [ChecksTheRepositoryAfterTheCommand]
+   [VerifyRepositoryAfterCommand]
    public class and_its_docs_section_stands_after_its_flex_reference : When_a_library_has_a_docs_folder_and_a_flex_reference
    {
       public and_its_docs_section_stands_after_its_flex_reference() => Given(repository =>
@@ -86,11 +86,11 @@ public class When_a_library_has_a_docs_folder_and_a_flex_reference : DevScriptsC
       [XF] public void the_section_moves_before_the_flex_reference() =>
          TextOf(LibraryProjectFile).Must().Be(Lines([..ProjectStart, ..DocsSection, ..FlexReferenceToCompzeCore, ProjectEnd, ""]));
 
-      [XF] public void C_FlexRef_Sync_then_leaves_the_section_where_it_is() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+      [XF] public void C_FlexRef_Sync_then_leaves_the_section_where_it_is() => Outcome.PostCommandFlexRefSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
    }
 
    /// <summary>The library's project file is indented with three spaces, as Compze's .editorconfig says, where the scenario's are indented with two.</summary>
-   [ChecksTheRepositoryAfterTheCommand]
+   [VerifyRepositoryAfterCommand]
    public class and_its_project_file_is_indented_with_three_spaces : When_a_library_has_a_docs_folder_and_a_flex_reference
    {
       static readonly string[] DocsSectionWithThreeSpaces =
@@ -125,9 +125,9 @@ public class When_a_library_has_a_docs_folder_and_a_flex_reference : DevScriptsC
       [XF] public void the_section_is_indented_with_three_spaces_too() =>
          TextOf(LibraryProjectFile).Must().Be(Lines([..ProjectStartWithThreeSpaces, ..DocsSectionWithThreeSpaces, ..FlexReferenceToCompzeCoreWithThreeSpaces, ProjectEnd, ""]));
 
-      [XF] public void C_FlexRef_Sync_then_finds_nothing_left_to_change() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+      [XF] public void C_FlexRef_Sync_then_finds_nothing_left_to_change() => Outcome.PostCommandFlexRefSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
-      [XF] public void the_csproj_check_run_again_then_finds_nothing_left_to_change() => Outcome.CsprojCheckAfterTheSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+      [XF] public void the_csproj_check_run_again_then_finds_nothing_left_to_change() => Outcome.PostSyncCsprojCheck.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
    }
 
    /// <summary>The csproj check has run, and its section is committed.</summary>

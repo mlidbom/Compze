@@ -8,12 +8,12 @@
 #
 # The full matrix is declared here, not in ci.yml, because the release gate needs it too: ci.yml's first job chooses the
 # run's test jobs from it (Select-CiTestJobs.ps1), and the release gate accepts only a run that ran every one of them,
-# which it tells by their names.
+# which it identifies by their job names.
 #
 # Why the full matrix is what it is:
 #   - It tests every pair of pluggable components together, on each operating system, not every combination of them:
 #     each persistence layer with each DI container and transport, and each DI container with each transport.
-#     AssertEveryPairIsTested checks it. The failures of July to
+#     Assert-CiPairCoverage checks it. The failures of July to
 #     November 2026 followed the persistence layer, the transport and the operating system, never the DI container; the
 #     failed matrix cases of early December fell evenly on the four containers; and the container bugs found in November
 #     failed with that container whatever the persistence layer and transport. Every combination took 96 of them, 72 on
@@ -93,7 +93,7 @@ function NewCiScriptSpecificationsJob([string]$OperatingSystem) {
 }
 
 # The jobs that test combinations of pluggable components: all of them but the script specifications' jobs.
-function TheJobsThatTestCombinations($Jobs) { @($Jobs | Where-Object { $_ -and -not $_.RunsTheScriptSpecifications }) }
+function Select-CiCombinationJobs($Jobs) { @($Jobs | Where-Object { $_ -and -not $_.RunsTheScriptSpecifications }) }
 
 function NewCiCombination([string]$Persistence, [string]$Container, [string]$Transport) {
     [PSCustomObject]@{ Persistence = $Persistence; Container = $Container; Transport = $Transport }
@@ -128,11 +128,11 @@ function GetTheFullCiMatrix {
 
 # Throws, naming them, when the full matrix leaves out a pair of components on an operating system: any two of a
 # persistence layer that runs on that operating system, a DI container and a transport.
-function AssertEveryPairIsTested {
-    $theFullMatrix = @(TheJobsThatTestCombinations (GetTheFullCiMatrix))
+function Assert-CiPairCoverage {
+    $fullMatrix = @(Select-CiCombinationJobs (GetTheFullCiMatrix))
     $dimensions = 'Persistence', 'Container', 'Transport'
-    $missing = foreach ($operatingSystem in @($theFullMatrix | ForEach-Object OperatingSystem | Select-Object -Unique)) {
-        $jobs = @($theFullMatrix | Where-Object OperatingSystem -eq $operatingSystem)
+    $missing = foreach ($operatingSystem in @($fullMatrix | ForEach-Object OperatingSystem | Select-Object -Unique)) {
+        $jobs = @($fullMatrix | Where-Object OperatingSystem -eq $operatingSystem)
         $combinations = @($jobs | ForEach-Object Combinations)
         $values = @{
             Persistence = @($jobs | ForEach-Object Persistence | Select-Object -Unique)
@@ -173,7 +173,7 @@ function GetTheNamesOfTheFullCiMatrix { GetTheFullCiMatrix | ForEach-Object { Na
 # The test projects the job runs, as the build-and-test action's test-projects input spells them: only:<folders>,
 # every-but:<folders>, with-pct-tests or with-pct-tests-but:<folders>, the folders separated by commas. Every job that runs
 # every test project leaves out the script specifications, which jobs of their own run; they have no [PCT] tests.
-function TestProjectsOfCiTestJob($Job) {
+function Get-CiTestProjectSelection($Job) {
     if ($Job.RunsTheScriptSpecifications) { return "only:$($TheScriptSpecifications -join ',')" }
     if ($Job.OnlyTestProject) { return "only:$($Job.OnlyTestProject)" }
     if ($Job.RunsEveryTestProject) { return "every-but:$(@(@($Job.WithoutTestProject) + $TheScriptSpecifications | Where-Object { $_ }) -join ',')" }
@@ -183,11 +183,11 @@ function TestProjectsOfCiTestJob($Job) {
 
 # What the job builds, as the build-and-test action's build input spells it: the solution, or, for the script specifications'
 # jobs, only the test projects they run and what those reference, as building the solution took 3 minutes of a job.
-function BuildOfCiTestJob($Job) { if ($Job.RunsTheScriptSpecifications) { 'test-projects' } else { 'solution' } }
+function Get-CiBuildScope($Job) { if ($Job.RunsTheScriptSpecifications) { 'test-projects' } else { 'solution' } }
 
 # What the job's dumps artifact is named after, unique in a run: its combinations, and its part of their test projects.
 # Artifact names may not contain a colon.
-function DumpsArtifactLabelOfCiTestJob($Job) {
+function Get-CiDumpArtifactLabel($Job) {
     if ($Job.RunsTheScriptSpecifications) { return 'the-script-specifications' }
     $label =@($Job.Combinations | ForEach-Object { (TextOfCiCombination $_) -replace ':', '-' }) -join '_'
     if ($Job.OnlyTestProject) { $label += "-only-$(Split-Path -Leaf $Job.OnlyTestProject)" }
@@ -198,15 +198,15 @@ function DumpsArtifactLabelOfCiTestJob($Job) {
 # The values a choice is made from, such as each persistence layer, as the full matrix spells them, from a list separated
 # by commas or spaces, spelled in any case. An empty list chooses every value. Throws on a value the full matrix doesn't
 # have, so that a misspelled choice fails the run rather than choosing nothing.
-function ParseCiChoice([string]$Choice, [string]$WhatIsChosen, [string[]]$TheFullMatrixValues) {
+function ConvertFrom-CiChoice([string]$Choice, [string]$Dimension, [string[]]$AllowedValues) {
     $chosen = @($Choice -split '[,\s]+' | Where-Object { $_ })
-    if ($chosen.Count -eq 0) { return $TheFullMatrixValues }
+    if ($chosen.Count -eq 0) { return $AllowedValues }
     foreach ($value in $chosen) {
-        if ($value -notin $TheFullMatrixValues) {
-            throw "CI has no $WhatIsChosen '$value'. Those it has: $($TheFullMatrixValues -join ', ')."
+        if ($value -notin $AllowedValues) {
+            throw "CI has no $Dimension '$value'. Those it has: $($AllowedValues -join ', ')."
         }
     }
-    return @($TheFullMatrixValues | Where-Object { $_ -in $chosen })
+    return @($AllowedValues | Where-Object { $_ -in $chosen })
 }
 
 # The test jobs of the full matrix whose persistence layer, transport and operating system are each among those chosen,
@@ -214,26 +214,26 @@ function ParseCiChoice([string]$Choice, [string]$WhatIsChosen, [string[]]$TheFul
 # the test filter. An empty choice chooses every value, so with no choices at all this is the full matrix. Of the jobs that
 # test combinations, one of each operating system chosen runs every test project: the full matrix's own, or, when the
 # choices leave that out, the first job chosen for that operating system.
-function SelectCiTestJobs([string]$PersistenceLayers, [string]$Transports, [string]$OperatingSystems, [string]$TestFilter) {
-    $theFullMatrix = @(GetTheFullCiMatrix)
-    $theJobsThatTestCombinations = @(TheJobsThatTestCombinations $theFullMatrix)
-    function ValuesOf([string]$Property) { @($theJobsThatTestCombinations | ForEach-Object $Property | Select-Object -Unique) }
+function Select-CiMatrixJobs([string]$PersistenceLayers, [string]$Transports, [string]$OperatingSystems, [string]$TestFilter) {
+    $fullMatrix = @(GetTheFullCiMatrix)
+    $combinationJobs = @(Select-CiCombinationJobs $fullMatrix)
+    function Get-MatrixValues([string]$Property) { @($combinationJobs | ForEach-Object $Property | Select-Object -Unique) }
 
-    $persistenceLayersChosen = ParseCiChoice $PersistenceLayers 'persistence layer' (ValuesOf Persistence)
-    $transportsChosen = ParseCiChoice $Transports 'transport' (ValuesOf Transport)
-    $operatingSystemsChosen = ParseCiChoice $OperatingSystems 'operating system' (ValuesOf OperatingSystem)
+    $persistenceLayersChosen = ConvertFrom-CiChoice $PersistenceLayers 'persistence layer' (Get-MatrixValues Persistence)
+    $transportsChosen = ConvertFrom-CiChoice $Transports 'transport' (Get-MatrixValues Transport)
+    $operatingSystemsChosen = ConvertFrom-CiChoice $OperatingSystems 'operating system' (Get-MatrixValues OperatingSystem)
 
-    function IsChosen($Job) {
+    function Test-SelectedJob($Job) {
         $Job.OperatingSystem -in $operatingSystemsChosen -and
         ($Job.RunsTheScriptSpecifications -or ($Job.Persistence -in $persistenceLayersChosen -and $Job.Transport -in $transportsChosen))
     }
 
-    foreach ($job in $theFullMatrix) { $job.TestFilter = $TestFilter.Trim() }
-    $chosenJobs = @($theFullMatrix | Where-Object { IsChosen $_ })
+    foreach ($job in $fullMatrix) { $job.TestFilter = $TestFilter.Trim() }
+    $chosenJobs = @($fullMatrix | Where-Object { Test-SelectedJob $_ })
     foreach ($operatingSystem in @($chosenJobs | ForEach-Object OperatingSystem | Select-Object -Unique)) {
-        $jobsOfTheOperatingSystem = @(TheJobsThatTestCombinations ($chosenJobs | Where-Object OperatingSystem -eq $operatingSystem))
-        if ($jobsOfTheOperatingSystem.Count -gt 0 -and -not ($jobsOfTheOperatingSystem | Where-Object RunsEveryTestProject)) {
-            @($jobsOfTheOperatingSystem | Where-Object { -not $_.OnlyTestProject })[0].RunsEveryTestProject = $true
+        $platformJobs = @(Select-CiCombinationJobs ($chosenJobs | Where-Object OperatingSystem -eq $operatingSystem))
+        if ($platformJobs.Count -gt 0 -and -not ($platformJobs | Where-Object RunsEveryTestProject)) {
+            @($platformJobs | Where-Object { -not $_.OnlyTestProject })[0].RunsEveryTestProject = $true
         }
     }
     $chosenJobs

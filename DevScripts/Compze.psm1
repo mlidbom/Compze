@@ -9,17 +9,17 @@ $script:CompzeSolutionPath = Join-Path $script:CompzeRoot "Compze.AllProjects.sl
 # Where Set-CombinationsFileCopies records the copies it changes, for Restore-CombinationsFileCopies. An obj folder, which git ignores.
 $script:CombinationsFileCopiesRecordPath = Join-Path $script:CompzeRoot "obj\combinations-file-copies-to-restore.json"
 # Where C-Test records the test assemblies that passed, with the hashes of their inputs, to skip each until its inputs change.
-$script:TestAssembliesThatPassedRecordPath = Join-Path $script:CompzeRoot "obj\test-assemblies-that-passed.json"
+$script:PassedTestAssemblyRecordPath = Join-Path $script:CompzeRoot "obj\test-assemblies-that-passed.json"
 
 # How many MSBuild nodes the scripts' builds, packs and cleans use unless given -MaxCpuCount, passed as -maxCpuCount: 8, or
 # one for each logical processor on a machine with fewer. dotnet's own default, one for each logical processor, builds no
 # faster on a machine with more, and takes more of its processor time: dev_docs/msbuild-node-counts-of-builds-and-test-runs.md.
 $script:DefaultMaxCpuCount = [Math]::Min(8, [Environment]::ProcessorCount)
-# How many test assemblies C-Test and C-Run-TestRun run at once unless told otherwise, passed to dotnet test as -maxCpuCount:
+# How many test assemblies C-Test and C-Run-TestRun run at once by default, passed to dotnet test as -maxCpuCount:
 # 8, or one for each logical processor on a machine with fewer. A run takes no longer than with 16 or 32 at once, since the
 # slowest test assembly takes most of it, for less processor time: measured in the same document.
 $script:DefaultMaxParallelTestAssemblies = [Math]::Min(8, [Environment]::ProcessorCount)
-# How many test collections C-Test and C-Run-TestRun have xUnit run at once within each test assembly unless told otherwise
+# How many test collections C-Test and C-Run-TestRun have xUnit run at once within each test assembly by default
 # (xUnit's MaxParallelThreads): 8, or one for each logical processor, xUnit's own default, on a machine with fewer. With 8
 # test assemblies at once, it cut a run's processor time by 18% at the same wall time: measured in the same document. And
 # DbPool's MySQL measurements found that DDL throughput stopped rising at about 8 concurrent statements.

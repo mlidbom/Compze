@@ -136,7 +136,7 @@ namespace CompzeDevScripts
 
         /// <summary>
         /// The most memory the processes in this job have committed: all of them at once, and any one of them. Windows
-        /// keeps both for every job, with or without a limit on its memory.
+        /// tracks both for every job, with or without a limit on its memory.
         /// </summary>
         public Kernel32.JobExtendedLimits PeakMemory()
         {
@@ -221,7 +221,7 @@ namespace CompzeDevScripts
 
     /// <summary>
     /// A process whose processor time is counted from a given moment.<br/>
-    /// It is kept open, so that its processor time can still be read after it has exited, and so that Windows gives no
+    /// Its handle remains open, so that its processor time can still be read after it has exited, and so that Windows gives no
     /// other process its id meanwhile.
     /// </summary>
     sealed class WatchedProcess : IDisposable

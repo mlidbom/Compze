@@ -5,7 +5,7 @@ function C-Get-ServerGcThreads {
     How many server GC threads each running process has: none in a process on workstation GC
 
     .DESCRIPTION
-    Tells, from outside a .NET process, which garbage collector it runs: .NET names each thread of its server GC
+    Determines, from outside a .NET process, which garbage collector it runs: .NET names each thread of its server GC
     ".NET Server GC", and a process on workstation GC has none. Such as to check that the test processes run on the GC
     their runtimeconfig.json, or an environment variable such as DOTNET_gcServer, chooses.
 
@@ -54,7 +54,7 @@ using System.Runtime.InteropServices;
 
 namespace CompzeDevScripts
 {
-    /// <summary>The descriptions Windows keeps of threads, which .NET sets as it names a thread.</summary>
+    /// <summary>The thread descriptions Windows stores, which .NET sets as it names a thread.</summary>
     public static class ThreadDescriptions
     {
         const uint ThreadQueryLimitedInformation = 0x0800;

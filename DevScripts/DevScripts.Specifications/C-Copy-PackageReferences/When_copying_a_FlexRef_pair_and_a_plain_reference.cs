@@ -31,15 +31,15 @@ public class When_copying_a_FlexRef_pair_and_a_plain_reference : DevScriptsComma
 
    [XF] public void the_target_has_one_FlexRef_comment() => TargetProject.Nodes().OfType<XComment>().Select(it => it.Value.Trim()).Must().SequenceEqual(["Core — flex reference"]);
 
-   [XF] public void the_package_half_keeps_its_condition_and_version() =>
+   [XF] public void the_package_half_retains_its_condition_and_version() =>
       TargetProject.Descendants("PackageReference").Where(it => (string?)it.Attribute("Include") == "Core")
                    .Select(it => ((string?)it.Parent!.Attribute("Condition"), (string?)it.Attribute("Version"))).Must().SequenceEqual([(PackageCondition, "*-*")]);
 
-   [XF] public void the_project_half_keeps_its_condition_and_points_to_the_same_csproj_from_the_target() =>
+   [XF] public void the_project_half_retains_its_condition_and_points_to_the_same_csproj_from_the_target() =>
       TargetProject.Descendants("ProjectReference").Select(it => ((string?)it.Parent!.Attribute("Condition"), (string?)it.Attribute("Include")))
                    .Must().SequenceEqual([(ProjectCondition, @"..\..\..\src\Core\Core.csproj")]);
 
-   [XF] public void the_plain_package_reference_keeps_its_metadata_in_an_unconditional_item_group() =>
+   [XF] public void the_plain_package_reference_retains_its_metadata_in_an_unconditional_item_group() =>
       TargetProject.Descendants("PackageReference").Where(it => (string?)it.Attribute("Include") == "Analyzer")
                    .Select(it => ((string?)it.Parent!.Attribute("Condition"), (string?)it.Element("PrivateAssets"))).Must().SequenceEqual([(null, "all")]);
 }

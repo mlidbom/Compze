@@ -11,7 +11,7 @@ function Find-ListedNuGetPackageIds {
     A package whose every version is already unlisted does not come back at all.
 
     The search term matches package ids and metadata, so results are not confined to our own packages.
-    Callers must decide what is theirs — see RetiredNuGetPackageIds.txt on why nuget.org cannot tell
+    Callers must decide what is theirs — see RetiredNuGetPackageIds.txt on why nuget.org cannot distinguish
     a retired Compze package from one published out of its own repository.
 
     .PARAMETER SearchTerm

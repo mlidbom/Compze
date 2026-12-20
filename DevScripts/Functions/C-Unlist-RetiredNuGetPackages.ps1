@@ -11,7 +11,7 @@ function C-Unlist-RetiredNuGetPackages {
 
     Prints the plan and stops. Pass -Execute to carry it out.
 
-    Refuses to run while any recorded id belongs to a project in the solution, because that means the
+    Rejects the request while any recorded id belongs to a project in the solution, because that means the
     record is stale and running it would hide a live package.
 
     .PARAMETER Execute

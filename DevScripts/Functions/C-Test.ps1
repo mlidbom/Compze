@@ -26,7 +26,7 @@ function C-Test {
 
     It records a test assembly as passed when its test run completed with no test failing and its test process alive to the
     end, in every iteration, and not under -Filter. It forgets one whose run failed, under -Filter too. The record is in the
-    checkout's obj folder; Internals/TestAssembliesThatPassed.cs keeps it, and says exactly what it hashes. -All, and -Filter,
+    checkout's obj folder; Internals/PassedTestAssemblyRecord.cs stores it and documents the hash inputs. -All, and -Filter,
     skip nothing for having passed.
 
     Under -Filter, it runs only the test projects that can hold a test the filter matches: see -Filter.
@@ -34,7 +34,7 @@ function C-Test {
     When a test process crashes, such as by Environment.FailFast, the console shows only
     [FATAL ERROR] Xunit.Sdk.TestPipelineException. So after the failed tests, it shows what that test process wrote to
     standard error, which says why, such as FailFast's message and stack: with its middle cut when it is long, saying how
-    many lines were cut. The run's TRX files are then kept, and it says where.
+    many lines were cut. C-Test then retains the run's TRX files and reports their location.
 
     When a test process exits leaving files of Compze's testing code behind, files a test left open, such as those of a
     TestingEndpointHost it never disposed, it shows what that test process wrote about them to standard error: each file.
@@ -51,7 +51,7 @@ function C-Test {
 
     .PARAMETER MaxCpuCount
     How many MSBuild nodes the build before the tests uses, and the clean before it: C-Build's -MaxCpuCount. By default 8,
-    or one for each logical processor on a machine with fewer. MSBuild keeps them for later builds unless the environment
+    or one for each logical processor on a machine with fewer. MSBuild retains them for later builds unless the environment
     variable MSBUILDDISABLENODEREUSE is 1. How many test assemblies run at once is -MaxParallelAssemblies.
 
     .PARAMETER Clean
@@ -84,7 +84,7 @@ function C-Test {
     .PARAMETER ServerGc
     Runs the test processes on server GC instead of workstation GC, with no rebuild: gives them DOTNET_gcServer=1 through
     dotnet test's RunSettings, RunConfiguration.EnvironmentVariables. dotnet test itself, and the MSBuild nodes it starts,
-    which may stay to serve later builds, keep workstation GC. C-Get-ServerGcThreads shows which a running process has.
+    which may stay to serve later builds, retain workstation GC. C-Get-ServerGcThreads shows which a running process has.
 
     On a machine with 32 logical processors, whole-suite runs took about 4% less wall time on server GC, at the same processor
     time and with a third more peak memory, 2.46 GB against 1.85 GB for all the run's processes at once; on CI's runners, no
@@ -94,7 +94,7 @@ function C-Test {
     The GC is among a test assembly's inputs: one that passed on workstation GC runs again on server GC, and the other way round.
 
     .PARAMETER KeepResultsIn
-    Keeps each test run's TRX files, the test results with each failure's message and stack trace, in a folder of its own
+    Stores each test run's TRX files, the test results with each failure's message and stack trace, in a folder of its own
     under this folder. By default they are deleted once counted, unless a test process crashed: then they are left under
     the temporary folder, and it says where. A relative path is relative to the current folder.
 
@@ -129,7 +129,7 @@ function C-Test {
     <class>.<method>, the filter can match. That is how xUnit names a test, with a + between a nested class and the class
     it is nested in, as in FullyQualifiedName~Given_a_thing+when_it_moves. A method counts whether the class declares it or
     inherits it. A condition on anything but FullyQualifiedName, such as a trait, may hold in any test project, and a filter
-    it can't read runs them all. With -Verbose, it says why each runs. Internals/TestProjectsAFilterCanMatch.cs says
+    it can't read runs them all. With -Verbose, it says why each runs. Internals/TestProjectSelection.cs says
     exactly how it reads a filter.
 
     A project that isn't built, as with -NoBuild after building only some projects, can't run its tests: it lists the
@@ -219,7 +219,7 @@ function C-Test {
     $solutionFilter = $null
     $testProcessEnvironmentVariables = if ($ServerGc) { @{ DOTNET_gcServer = '1' } } else { @{} }
 
-    # Default to stress-test-only mode for performance tests (skip timing assertions, keep stress testing)
+    # Default to stress-test-only mode for performance tests (skip timing assertions, continue stress testing)
     if (-not $env:COMPZE_PERFORMANCE_TESTS_STRESS_TEST_ONLY) {
         $env:COMPZE_PERFORMANCE_TESTS_STRESS_TEST_ONLY = "true"
     }
@@ -231,7 +231,7 @@ function C-Test {
 
     Push-Location $script:CompzeSrcRoot
     try {
-        Restore-CombinationsFileCopies -WarnIfAnyAreRestored
+        Restore-CombinationsFileCopies -WarnOnRestore
 
         # Build and validate
         if (-not (Invoke-BuildWithValidation -NoBuild:$NoBuild -Clean:$Clean -FullGitReset:$FullGitReset -MaxCpuCount $MaxCpuCount)) {
@@ -248,7 +248,7 @@ function C-Test {
         # After the combinations are written into the copies, which are among the inputs. Decided once, for every iteration.
         $testAssembliesToSkip = @()
         if (-not $All -and -not $Filter) {
-            $comparisons = Compare-TestAssembliesWithTheirLastPass -TestProcessEnvironmentVariables $testProcessEnvironmentVariables
+            $comparisons = Compare-TestAssemblyInputsSinceLastPass -TestProcessEnvironmentVariables $testProcessEnvironmentVariables
             $testAssembliesToSkip = @($comparisons | Where-Object Unchanged | Sort-Object Name)
             $comparisons | Where-Object { -not $_.Unchanged } | ForEach-Object { Write-Verbose "$($_.Name) runs: $($_.WhyItRuns)" }
             if ($testAssembliesToSkip) {
@@ -257,25 +257,25 @@ function C-Test {
         }
 
         # After the build, since it reads the built assemblies.
-        $aboutTheProjectsNotBuilt = ''
+        $unbuiltProjectsMessage = ''
         if ($Filter) {
-            $projectsTheFilterCanMatch = Get-TestProjectsAFilterCanMatch -Filter $Filter
-            $testProjectsNotBuilt = @($projectsTheFilterCanMatch.NamesOfTheTestProjectsNotBuilt)
+            $testProjectSelection = Get-TestProjectSelection -Filter $Filter
+            $testProjectsNotBuilt = @($testProjectSelection.NamesOfTheTestProjectsNotBuilt)
             if ($testProjectsNotBuilt) {
                 Write-Host "Test projects not built, so not run: $($testProjectsNotBuilt -join ', ')" -ForegroundColor Yellow
-                $aboutTheProjectsNotBuilt = ", and the test projects listed above as not built can't run their tests: build them$(if ($NoBuild) { ', or run C-Test without -NoBuild' })"
+                $unbuiltProjectsMessage = ", and the test projects listed above as not built can't run their tests: build them$(if ($NoBuild) { ', or run C-Test without -NoBuild' })"
             }
-            if (-not $projectsTheFilterCanMatch.Projects) {
-                Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test: no built test project holds a class and method of a name it matches$aboutTheProjectsNotBuilt."
+            if (-not $testProjectSelection.Projects) {
+                Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test: no built test project holds a class and method of a name it matches$unbuiltProjectsMessage."
                 return
             }
-            if ($projectsTheFilterCanMatch.WhyEveryBuiltProjectRuns) {
-                Write-Verbose "Every built project runs: $($projectsTheFilterCanMatch.WhyEveryBuiltProjectRuns)"
+            if ($testProjectSelection.WhyEveryBuiltProjectRuns) {
+                Write-Verbose "Every built project runs: $($testProjectSelection.WhyEveryBuiltProjectRuns)"
             } else {
-                $projectsTheFilterCanMatch.Projects | ForEach-Object { Write-Verbose "$($_.Name) runs: $($_.WhyItRuns)" }
-                Write-Host "Runs the test projects the filter can match: $($projectsTheFilterCanMatch.Projects.Name -join ', ')" -ForegroundColor DarkGray
+                $testProjectSelection.Projects | ForEach-Object { Write-Verbose "$($_.Name) runs: $($_.WhyItRuns)" }
+                Write-Host "Runs the test projects the filter can match: $($testProjectSelection.Projects.Name -join ', ')" -ForegroundColor DarkGray
             }
-            $solutionFilter = New-SolutionFilter -Projects $projectsTheFilterCanMatch.Projects.Path
+            $solutionFilter = New-SolutionFilter -Projects $testProjectSelection.Projects.Path
         }
         $solutionToTest = if ($solutionFilter) { $solutionFilter } else { $script:CompzeSolutionPath }
 
@@ -309,7 +309,7 @@ function C-Test {
                 Show-FailedTestsSummary -FailedTests $result.FailedTests
             }
             Show-OutputOfCrashedTestProcesses -TestAssemblyRuns $result.TestAssemblyRuns
-            Show-FilesTestProcessesLeftBehind -TestAssemblyRuns $result.TestAssemblyRuns
+            Show-ResidualTestProcessFiles -TestAssemblyRuns $result.TestAssemblyRuns
 
             $iterationResults += $result
         }
@@ -319,7 +319,7 @@ function C-Test {
         $failedTestAssemblies = @($runsByTestAssembly | Where-Object { $_.Group | Where-Object { -not $_.Passed } } | ForEach-Object Name)
         $passedTestAssemblies = if ($Filter) { @() } else { @($runsByTestAssembly | Where-Object { @($_.Group | Where-Object Passed).Count -eq $Iterations } | ForEach-Object Name) }
         if ($passedTestAssemblies -or $failedTestAssemblies) {
-            Update-TestAssembliesThatPassedRecord -Passed $passedTestAssemblies -Failed $failedTestAssemblies -TestProcessEnvironmentVariables $testProcessEnvironmentVariables
+            Update-PassedTestAssemblyRecord -Passed $passedTestAssemblies -Failed $failedTestAssemblies -TestProcessEnvironmentVariables $testProcessEnvironmentVariables
         }
 
         # Display summary if multiple iterations
@@ -361,11 +361,11 @@ function C-Test {
         $failedRuns = @($iterationResults | Where-Object { $_.ExitCode -ne 0 })
         $totalFailedTests = ($iterationResults | Measure-Object -Property Failed -Sum).Sum
         # A test process that crashes in the first test it runs reports no test, though the filter matched it.
-        $aTestProcessCrashed = [bool]($iterationResults | ForEach-Object { $_.TestAssemblyRuns } | Where-Object TestProcessCrashed)
-        if ($Filter -and -not $aTestProcessCrashed -and ($iterationResults | Measure-Object -Property Executed -Sum).Sum -eq 0) {
-            Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test$(if ($aboutTheProjectsNotBuilt) { ' in the built test projects' })$aboutTheProjectsNotBuilt."
+        $hasCrashedTestProcess = [bool]($iterationResults | ForEach-Object { $_.TestAssemblyRuns } | Where-Object TestProcessCrashed)
+        if ($Filter -and -not $hasCrashedTestProcess -and ($iterationResults | Measure-Object -Property Executed -Sum).Sum -eq 0) {
+            Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test$(if ($unbuiltProjectsMessage) { ' in the built test projects' })$unbuiltProjectsMessage."
         } elseif ($failedRuns.Count -gt 0) {
-            Write-CommandFailure -Command $PSCmdlet -Message "$($failedRuns.Count) of $Iterations test run(s) failed, with $totalFailedTests failed test(s)$(Get-FailuresWithNoFailedTestDescription -TestRunResults $iterationResults)."
+            Write-CommandFailure -Command $PSCmdlet -Message "$($failedRuns.Count) of $Iterations test run(s) failed, with $totalFailedTests failed test(s)$(Get-TestAssemblyFailureSummary -TestRunResults $iterationResults)."
         } else {
             $global:LASTEXITCODE = 0
         }

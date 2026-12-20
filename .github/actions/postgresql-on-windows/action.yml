@@ -9,7 +9,7 @@ runs:
     # and PGPASSWORD name for its programs, in PGBIN. The tests' and the DbPool service's connection strings have the
     # development password, as on Linux. lc_messages = 'C' spares each new connection's backend a walk of every Windows locale,
     # which took about a third of PostgreSQL's processor time in Compze's specifications (Compze.DbPool.Service's README).
-    # max_connections: each test process keeps its idle connections to the databases it returned last (DbPool's PostgreSQL layer,
+    # max_connections: each test process holds its idle connections to the databases it returned last (DbPool's PostgreSQL layer,
     # since DbPool 0.23.0-alpha), which the default of 100 leaves no room for. It takes effect at a restart.
     - name: Start PostgreSQL
       shell: pwsh

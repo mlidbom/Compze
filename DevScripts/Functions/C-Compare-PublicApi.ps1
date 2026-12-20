@@ -20,7 +20,7 @@ function C-Compare-PublicApi {
 
     A type that moved to another namespace or project, or was renamed, is listed once, as moved or renamed, with the
     changes to its declaration and members, when evidence pairs it with what it was. The report says, for each pairing,
-    what it rests on. The evidence, tried again for as long as it pairs more:
+    what it rests on. The command repeats these checks until it finds no new pairs.
     - The same full name, in another project.
     - Its file. A pair of files is a file git sees renamed (git diff -M, at git's default of 50% similar), a file with the
       same path on both sides, or the files that declare two types already paired. In a pair of files, the types of the
@@ -40,7 +40,7 @@ function C-Compare-PublicApi {
       the static class that declares them, declared as extension(<receiver>) <member>, without their nullable
       annotations and constraints.
     - The constructor C# gives a class that declares none, marked "(implicit)". The same assembly read finds the
-      public and protected parameterless constructors. Those that DocFX lists keep their declared signatures.
+      public and protected parameterless constructors. Those that DocFX lists retain their declared signatures.
 
     The work is done by Internals/Get-PublicApiComparison.ps1.
 
@@ -64,7 +64,7 @@ function C-Compare-PublicApi {
 
     .PARAMETER MaxCpuCount
     How many MSBuild nodes each revision's build uses, as in C-Build. By default 8, or one for each logical
-    processor on a machine with fewer. MSBuild keeps them for later builds unless the environment variable
+    processor on a machine with fewer. MSBuild retains them for later builds unless the environment variable
     MSBUILDDISABLENODEREUSE is 1. DocFX's metadata step compiles the projects again in a process of its own, which this
     doesn't limit.
 
@@ -93,7 +93,7 @@ function C-Compare-PublicApi {
 
     $ErrorActionPreference = 'Stop'
 
-    function TypeChangeLines($changes) {
+    function Format-TypeChanges($changes) {
         if ($changes.Declaration) {
             "- changed: ``$($changes.Declaration.Before.Declaration)``"
             "  to: ``$($changes.Declaration.Now.Declaration)``"
@@ -107,7 +107,7 @@ function C-Compare-PublicApi {
         }
     }
 
-    function Report($comparison) {
+    function Format-PublicApiComparison($comparison) {
         $report = [System.Collections.Generic.List[string]]::new()
         $report.Add("# Public API changes: $($comparison.Description)")
         $report.Add('')
@@ -148,7 +148,7 @@ function C-Compare-PublicApi {
             if ($project.Moves.Count -gt 0) {
                 $report.Add(''); $report.Add('### Moved and renamed types')
                 foreach ($move in $project.Moves) {
-                    $lines = @(TypeChangeLines $move.Changes)
+                    $lines = @(Format-TypeChanges $move.Changes)
                     $fromProject = if ($move.Base.Assembly -ne $project.Project) { "From the project $($move.Base.Assembly). " } else { '' }
                     $nothingElse = if ($lines.Count -eq 0) { ' Nothing else changed.' } else { '' }
                     $report.Add('')
@@ -164,7 +164,7 @@ function C-Compare-PublicApi {
                     $report.Add('')
                     $report.Add("#### ``$($changed.Type.FullName)``")
                     $report.Add('')
-                    $report.AddRange([string[]]@(TypeChangeLines $changed.Changes))
+                    $report.AddRange([string[]]@(Format-TypeChanges $changed.Changes))
                 }
             }
         }
@@ -187,6 +187,6 @@ function C-Compare-PublicApi {
         return
     }
 
-    $report = Report $comparison
+    $report = Format-PublicApiComparison $comparison
     if ($OutFile) { $report | Set-Content -Encoding utf8 $OutFile } else { $report }
 }

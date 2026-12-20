@@ -6,7 +6,7 @@ function C-Rename-Project {
 
     .DESCRIPTION
     Renames a project throughout the solution:
-    - Renames the project directory, so that it keeps matching the project name (src/<ProjectName>/<ProjectName>.csproj)
+    - Renames the project directory to match the new project name (src/<ProjectName>/<ProjectName>.csproj)
     - Renames the project file (.csproj)
     - Renames any associated .ncrunchproject files
     - Updates every path pointing at the project file, in all .csproj files and in all solution files (.slnx and .sln)
@@ -79,14 +79,14 @@ function C-Rename-Project {
 
     $oldProjectDirectory = $projectFile.Directory
 
-    # A project directory is normally named after the single project it holds, and has to keep doing so - that is
+    # A project directory is normally named after the single project it holds. This is
     # what C-Validate-SolutionStructure enforces. The exempted directories (src/SolutionStructure, src/msbuild)
     # hold several projects each, so there the directory name is not this project's to rename.
-    $projectDirectoryIsNamedAfterTheProject = $oldProjectDirectory.Name -eq $Old
-    $newProjectDirectory = if ($projectDirectoryIsNamedAfterTheProject) { Join-Path $oldProjectDirectory.Parent.FullName $New } else { $oldProjectDirectory.FullName }
+    $hasMatchingDirectoryName = $oldProjectDirectory.Name -eq $Old
+    $newProjectDirectory = if ($hasMatchingDirectoryName) { Join-Path $oldProjectDirectory.Parent.FullName $New } else { $oldProjectDirectory.FullName }
 
-    # Step 2: Refuse to overwrite anything that already carries the new name
-    if ($projectDirectoryIsNamedAfterTheProject -and (Test-Path $newProjectDirectory)) {
+    # Step 2: Reject a rename that would overwrite an existing file or folder
+    if ($hasMatchingDirectoryName -and (Test-Path $newProjectDirectory)) {
         Write-Error "Target project directory already exists: $newProjectDirectory"
         return
     }
@@ -101,7 +101,7 @@ function C-Rename-Project {
     C-Clean -MaxCpuCount $MaxCpuCount
 
     # Step 4: Rename the directory, the project file, and any associated .ncrunchproject files
-    if ($projectDirectoryIsNamedAfterTheProject) {
+    if ($hasMatchingDirectoryName) {
         Rename-Item -Path $oldProjectDirectory.FullName -NewName $New -ErrorAction Stop
     }
 
@@ -116,7 +116,7 @@ function C-Rename-Project {
     # Project Path elements of solution files, and the assembly name in InternalsVisibleTo elements, which names the
     # project rather than pointing at it and so is not covered by the path rewrite. Both the directory segment and
     # the file name change, and solution files use forward slashes where .csproj files use backslashes, so the
-    # separators are kept as they are found.
+    # original separators are preserved.
     $oldProjectPath = '(["/\\])' + [regex]::Escape($oldProjectDirectory.Name) + '([/\\])' + [regex]::Escape($Old) + '\.csproj'
     $newProjectPath = '${1}' + (Split-Path -Leaf $newProjectDirectory) + '${2}' + $New + '.csproj'
 
@@ -134,11 +134,11 @@ function C-Rename-Project {
     $oldFlexRefComment = '(<!--\s+)' + [regex]::Escape($Old) + '(\s+\S+\s+flex reference\s+-->)'
     $newFlexRefComment = '${1}' + $New + '${2}'
 
-    $filesThatCanReferenceTheProject = @(Get-AllProjectFiles -SolutionPath $SolutionPath) +
+    $potentialReferenceFiles = @(Get-AllProjectFiles -SolutionPath $SolutionPath) +
                                        @(Get-ChildItem -Path $solutionDir -Filter "*.slnx" -Recurse) +
                                        @(Get-ChildItem -Path $solutionDir -Filter "*.sln" -Recurse)
 
-    foreach ($file in $filesThatCanReferenceTheProject) {
+    foreach ($file in $potentialReferenceFiles) {
         $content = Get-Content $file.FullName -Raw
         $updatedContent = $content -replace $oldProjectPath, $newProjectPath -replace $oldAssemblyName, $newAssemblyName `
                                    -replace $oldFlexRefProperty, $newFlexRefProperty -replace $oldPackageReference, $newPackageReference `

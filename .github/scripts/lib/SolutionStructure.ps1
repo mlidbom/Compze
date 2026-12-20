@@ -16,19 +16,19 @@
 $RepositoryRoot = git -C $PSScriptRoot rev-parse --show-toplevel
 
 # Folders whose projects are the build's own scaffolding rather than Compze's projects, so the flat layout doesn't apply.
-$FoldersExemptFromTheFlatLayout = @(
+$FlatLayoutExemptFolders = @(
     'src/Websites/'          # The website, with DocFX's folders around it.
     'src/SolutionStructure/' # The projects that show the repository's other files in the IDE.
     'src/msbuild/'           # The build's MSBuild files, shown in the IDE.
 )
 
-function GetSolutionStructureViolations {
+function Get-SolutionStructureViolations {
     # Each violation, as a sentence that says what is wrong and where.
-    GetProjectFilesNamedBySolutionsThatDoNotExist
-    GetProjectFilesOutsideTheFlatLayout
+    Get-MissingSolutionProjectFiles
+    Get-ProjectFilesOutsideFlatLayout
 }
 
-function GetProjectFilesNamedBySolutionsThatDoNotExist {
+function Get-MissingSolutionProjectFiles {
     $solutions = @(Get-ChildItem -LiteralPath $RepositoryRoot -Filter '*.slnx' -File)
     if ($solutions.Count -eq 0) { throw "Found no solution file in $RepositoryRoot, so the check would pass having checked nothing." }
 
@@ -42,19 +42,19 @@ function GetProjectFilesNamedBySolutionsThatDoNotExist {
     }
 }
 
-function GetProjectFilesOutsideTheFlatLayout {
+function Get-ProjectFilesOutsideFlatLayout {
     $projectFiles = @(git -C $RepositoryRoot ls-files --cached --others --exclude-standard -- 'src/*.csproj' 'test/*.csproj')
     if ($LASTEXITCODE -ne 0) { throw "git couldn't list the project files of $RepositoryRoot." }
     if ($projectFiles.Count -eq 0) { throw "git listed no project files under src/ and test/ of $RepositoryRoot, so the check would pass having checked nothing." }
 
     foreach ($projectFile in $projectFiles) {
-        if (@($FoldersExemptFromTheFlatLayout | Where-Object { $projectFile.StartsWith($_, [StringComparison]::Ordinal) }).Count -gt 0) { continue }
+        if (@($FlatLayoutExemptFolders | Where-Object { $projectFile.StartsWith($_, [StringComparison]::Ordinal) }).Count -gt 0) { continue }
 
         $segments = $projectFile.Split('/')
         $projectName = [System.IO.Path]::GetFileNameWithoutExtension($projectFile)
-        $whereTheFlatLayoutPutsIt = "$($segments[0])/$projectName/$projectName.csproj"
-        if ($projectFile -cne $whereTheFlatLayoutPutsIt) {
-            "$projectFile should be $whereTheFlatLayoutPutsIt`: each project has a folder of its own, named as the project is, directly under src/ or test/."
+        $expectedProjectPath = "$($segments[0])/$projectName/$projectName.csproj"
+        if ($projectFile -cne $expectedProjectPath) {
+            "$projectFile should be $expectedProjectPath`: each project has a folder of its own, named as the project is, directly under src/ or test/."
         }
     }
 }

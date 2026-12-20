@@ -5,7 +5,7 @@ using Xunit;
 namespace ScriptScenarios;
 
 /// <summary>
-/// The base of the scripts' specifications. Each specification class is a scenario, which <see cref="RunTheScenario"/> runs, and<br/>
+/// The base of the scripts' specifications. Each specification class is a scenario, which <see cref="RunScenario"/> runs, and<br/>
 /// whose <see cref="Outcome"/> the class's facts assert on.
 /// </summary>
 /// <remarks>
@@ -14,10 +14,10 @@ namespace ScriptScenarios;
 /// </remarks>
 /// <remarks>
 /// On the thread xUnit runs a fact on, a thread-pool thread, a scenario would block that thread for all its seconds of waiting, and<br/>
-/// xUnit runs as many facts at once as the machine has processors, as many threads as the pool keeps ready. The servers that stand<br/>
-/// in for GitHub and the package feeds, which run in the test process, then had no thread to answer a script's read with until the<br/>
+/// xUnit runs as many facts at once as the machine has processors, as many threads as the pool has ready. The servers that stand<br/>
+/// in for GitHub and the package feeds, which run in the test process, then had no thread to respond to a script's request until the<br/>
 /// pool added one, which it does when the processors are busy only after a second for each thread it has. On CI's Windows runners<br/>
-/// reads were answered 3 s and more late, and failed (CI runs 48788059135, 48795023926, 48800469110 and 48805197963, 2026-12-11).
+/// responses arrived at least 3 s late and reads failed (CI runs 48788059135, 48795023926, 48800469110 and 48805197963, 2026-12-11).
 /// </remarks>
 public abstract class ScenarioSpecification<TOutcome> : IAsyncLifetime
 {
@@ -25,16 +25,16 @@ public abstract class ScenarioSpecification<TOutcome> : IAsyncLifetime
    /// Each class's run of its scenario, by the class. xUnit runs a class's facts one at a time, so only the first fact of a class<br/>
    /// starts its run.
    /// </summary>
-   static readonly ConcurrentDictionary<Type, Task<TOutcome>> RunOfEachScenario = new();
+   static readonly ConcurrentDictionary<Type, Task<TOutcome>> ScenarioRuns = new();
 
-   /// <summary>What <see cref="RunTheScenario"/> gave, which <see cref="InitializeAsync"/> sets before each fact.</summary>
+   /// <summary>What <see cref="RunScenario"/> gave, which <see cref="InitializeAsync"/> sets before each fact.</summary>
    protected TOutcome Outcome { get; private set; } = default!;
 
    /// <summary>Runs the scenario, and gives what the class's facts assert on. Run once for the class, on a thread of its own.</summary>
-   protected abstract TOutcome RunTheScenario();
+   protected abstract TOutcome RunScenario();
 
    /// <summary>Runs the scenario on a thread of its own, unless an earlier fact of the class did, and sets the <see cref="Outcome"/>.</summary>
-   public async ValueTask InitializeAsync() => Outcome = await RunOfEachScenario.GetOrAdd(GetType(), _ => Task.RunOnDedicatedThreadAsync(RunTheScenario));
+   public async ValueTask InitializeAsync() => Outcome = await ScenarioRuns.GetOrAdd(GetType(), _ => Task.RunOnDedicatedThreadAsync(RunScenario));
 
    public ValueTask DisposeAsync()
    {

@@ -27,7 +27,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    /// <summary>The folder holding this repository, <see cref="ScenarioGitRepository.Root"/>, and the scenario's other files.</summary>
    readonly string _scenarioFolder;
 
-   /// <summary>The temporary folder of the scripts the scenario runs, which holds what they keep there.</summary>
+   /// <summary>The temporary folder of the scripts the scenario runs, which contains what they store there.</summary>
    readonly string _temporaryFolder;
 
    readonly GitHubStandIn _gitHub;
@@ -53,7 +53,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
       SetVersion("1.0.0");
       Commit("The repository");
       var origin = Path.Combine(scenarioFolder, "origin.git");
-      ProgramRun.Of("git", ["init", "--quiet", "--bare", "--initial-branch=main", origin], scenarioFolder, TimeSpan.FromMinutes(1)).Succeeded("git init --bare");
+      ProgramRun.Run("git", ["init", "--quiet", "--bare", "--initial-branch=main", origin], scenarioFolder, TimeSpan.FromMinutes(1)).Succeeded("git init --bare");
       Git("remote", "add", "origin", origin);
       Git("push", "--quiet", "origin", "main");
    }
@@ -70,10 +70,10 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    }
 
    /// <summary>Releases every package at Compze's one version, <see cref="ReleaseRepository.Version"/>, as <see cref="Release"/> does.</summary>
-   public void ReleaseTheVersion() => Release([..Packages.Where(package => !package.HasAVersionOfItsOwn)]);
+   public void ReleaseCurrentVersion() => Release([..Packages.Where(package => !package.HasIndependentVersion)]);
 
    /// <summary>Main gains a commit on <c>origin</c> that the commit checked out lacks, as when another branch merges meanwhile.</summary>
-   public void MainGainsACommitThisCheckoutLacks()
+   public void AdvanceMainBeyondCheckout()
    {
       Git("commit", "--quiet", "--allow-empty", "--message", "Another branch's change");
       Git("push", "--quiet", "origin", "HEAD:main");
@@ -88,21 +88,21 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    /// a push: <c>Find-EarlierCiRunCoveringCommit.ps1</c>, then, when it names a run to wait for, <c>Wait-ForTheCiRunItReliesOn.ps1</c>, which<br/>
    /// reads that run every <paramref name="timeBetweenReads"/>, for at most <paramref name="longestWait"/>.
    /// </summary>
-   public CiRunsFirstJobs RunTheFirstJobsOfACiRun(TimeSpan timeBetweenReads, TimeSpan longestWait)
+   public CiCoverageJobResults RunCiCoverageJobs(TimeSpan timeBetweenReads, TimeSpan longestWait)
    {
       var commit = HeadCommit();
-      var thisRun = AddCiRun();
+      var currentRun = AddCiRun();
       var outputsFile = Path.Combine(_temporaryFolder, $"outputs-of-the-look-{Guid.NewGuid():N}");
-      var look = RunPowerShell(["-File", ".github/scripts/Find-EarlierCiRunCoveringCommit.ps1", "-Repository", CompzeOnGitHub, "-CommitSha", commit, "-RunId", $"{thisRun.Id}"],
+      var coverageSearch = RunPowerShell(["-File", ".github/scripts/Find-EarlierCiRunCoveringCommit.ps1", "-Repository", CompzeOnGitHub, "-CommitSha", commit, "-RunId", $"{currentRun.Id}"],
                                new Dictionary<string, string> { ["GITHUB_OUTPUT"] = outputsFile })
                 .Succeeded("Find-EarlierCiRunCoveringCommit.ps1");
       var outputs = File.ReadAllLines(outputsFile).Select(line => line.Split('=', 2)).ToDictionary(output => output[0], output => output[1], StringComparer.Ordinal);
-      long? runToWaitFor = outputs["run-to-wait-for"] is { Length: > 0 } id ? long.Parse(id, CultureInfo.InvariantCulture) : null;
-      var wait = runToWaitFor is null
+      long? pendingRunId = outputs["run-to-wait-for"] is { Length: > 0 } id ? long.Parse(id, CultureInfo.InvariantCulture) : null;
+      var wait = pendingRunId is null
                     ? null
-                    : RunPowerShell(["-File", ".github/scripts/Wait-ForTheCiRunItReliesOn.ps1", "-Repository", CompzeOnGitHub, "-RunId", $"{runToWaitFor}",
+                    : RunPowerShell(["-File", ".github/scripts/Wait-ForTheCiRunItReliesOn.ps1", "-Repository", CompzeOnGitHub, "-RunId", $"{pendingRunId}",
                                      "-TimeBetweenReads", timeBetweenReads.ToString("c", CultureInfo.InvariantCulture), "-LongestWait", longestWait.ToString("c", CultureInfo.InvariantCulture)]);
-      return new CiRunsFirstJobs(commit, new ScriptRun(look), skipsItsTestJobs: outputs["found"] == "true", runToWaitFor, wait is null ? null : new ScriptRun(wait));
+      return new CiCoverageJobResults(commit, new ScriptRun(coverageSearch), skipsTestJobs: outputs["found"] == "true", pendingRunId, wait is null ? null : new ScriptRun(wait));
    }
 
    /// <summary>
@@ -111,7 +111,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    /// </summary>
    public ReleaseChecksRun RunReleaseChecks()
    {
-      var run = RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-ReleaseChecksAsCreateReleasesDoes.ps1")]);
+      var run = RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-StagedReleaseChecks.ps1")]);
       return new ReleaseChecksRun(new ScriptRun(run), HeadCommit(), Path.Combine(Root, "release", "release.json"));
    }
 
@@ -124,9 +124,9 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
       new(RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine, "-StandIns", Path.Combine(HarnessFolder, "DevScriptsStandIns.ps1")]));
 
    /// <summary>Prepares the release with <c>C-Prepare-Release</c>, as <see cref="RunDevScriptsCommand"/> runs it, and leaves its changes uncommitted.</summary>
-   public void PrepareTheRelease() => RunDevScriptsCommandThatMustSucceed("C-Prepare-Release");
+   public void PrepareRelease() => RunRequiredDevScriptsCommand("C-Prepare-Release");
 
-   void RunDevScriptsCommandThatMustSucceed(string commandLine)
+   void RunRequiredDevScriptsCommand(string commandLine)
    {
       var run = RunDevScriptsCommand(commandLine);
       if(run.ExitCode != 0) throw new InvalidOperationException($"{commandLine} failed:{Environment.NewLine}{run.PrintedText}");
@@ -145,13 +145,13 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    /// its own.
    /// </summary>
    ProgramRun RunPowerShell(IEnumerable<string> arguments, IReadOnlyDictionary<string, string>? environment = null) =>
-      ProgramRun.Of("pwsh", ["-NoProfile", "-NonInteractive", ..arguments], Root, ScriptTimeout,
+      ProgramRun.Run("pwsh", ["-NoProfile", "-NonInteractive", ..arguments], Root, ScriptTimeout,
                     new Dictionary<string, string>
                     {
                        ["TEMP"] = _temporaryFolder,
                        ["TMP"] = _temporaryFolder,
                        ["TMPDIR"] = _temporaryFolder
-                    }.Concat(_gitHub.EnvironmentOfTheScripts)
+                    }.Concat(_gitHub.ScriptEnvironment)
                      .Concat(environment ?? new Dictionary<string, string>())
                      .ToDictionary());
 }

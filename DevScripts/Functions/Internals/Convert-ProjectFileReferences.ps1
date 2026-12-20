@@ -8,7 +8,7 @@ function Convert-ProjectFileReferences {
     .DESCRIPTION
     Used when projects move between repositories, where FlexRef's sync can't help: the projects that arrive in a repository
     that doesn't use FlexRef need plain references, and the projects that stay behind reference the moved ones as packages
-    at a version Compze chose, where FlexRef's sync would keep the flex reference's floating version.
+    at a version Compze chose, where FlexRef's sync would retain the flex reference's floating version.
 
     For each flex reference, the block of two ItemGroups that FlexRef writes, with its marking comment, Decide gets the
     package id and the full path of the ProjectReference's project, and returns:
@@ -16,11 +16,11 @@ function Convert-ProjectFileReferences {
     - a version, or an MSBuild property such as '$(CompzeThreadingVersion)': a PackageReference at that version;
     - $null: the flex reference stays as it is.
 
-    With -ProjectsOfThisRepository, a plain PackageReference to a package whose project the repository holds becomes a
+    With -RepositoryProjects, a plain PackageReference to a package whose project the repository holds becomes a
     ProjectReference to it, as when that project has just arrived.
 
     The converted flex references go into one ItemGroup where the first of them was. The file's line endings and byte order
-    mark are kept. Returns whether the file changed.
+    mark are preserved. Returns whether the file changed.
 
     .PARAMETER ProjectFile
     The .csproj to rewrite.
@@ -28,14 +28,14 @@ function Convert-ProjectFileReferences {
     .PARAMETER Decide
     A script block given the package id and the full path of the flex reference's project file.
 
-    .PARAMETER ProjectsOfThisRepository
+    .PARAMETER RepositoryProjects
     Package id to project file, of the projects the .csproj's repository holds.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$ProjectFile,
         [Parameter(Mandatory)][scriptblock]$Decide,
-        [hashtable]$ProjectsOfThisRepository = @{}
+        [hashtable]$RepositoryProjects = @{}
     )
 
     $ErrorActionPreference = 'Stop'
@@ -56,34 +56,34 @@ function Convert-ProjectFileReferences {
         "[ \t]*<ProjectReference Include=""(?<project>[^""]+)"" />\r?\n" +
         "[ \t]*</ItemGroup>\r?\n")
 
-    $kept = [Text.StringBuilder]::new()
+    $retainedText = [Text.StringBuilder]::new()
     $converted = [Collections.Generic.List[string]]::new()
-    $convertedGoAt = -1
+    $insertionOffset = -1
     $position = 0
     foreach ($match in $flexReference.Matches($original)) {
-        [void]$kept.Append($original, $position, $match.Index - $position)
+        [void]$retainedText.Append($original, $position, $match.Index - $position)
         $position = $match.Index + $match.Length
         $packageId = $match.Groups['package'].Value
         $projectPath = $match.Groups['project'].Value
         $decision = & $Decide $packageId ([IO.Path]::GetFullPath((Join-Path $projectFolder $projectPath)))
         if ($null -eq $decision) {
-            [void]$kept.Append($match.Value)
+            [void]$retainedText.Append($match.Value)
             continue
         }
-        if ($convertedGoAt -lt 0) { $convertedGoAt = $kept.Length }
+        if ($insertionOffset -lt 0) { $insertionOffset = $retainedText.Length }
         $converted.Add($(if ($decision -eq 'Project') { "<ProjectReference Include=""$projectPath"" />" }
                          else { "<PackageReference Include=""$packageId"" Version=""$decision"" />" }))
     }
-    [void]$kept.Append($original, $position, $original.Length - $position)
-    $text = $kept.ToString()
+    [void]$retainedText.Append($original, $position, $original.Length - $position)
+    $text = $retainedText.ToString()
     if ($converted.Count -gt 0) {
         $references = ($converted | Sort-Object | ForEach-Object { "    $_$newline" }) -join ''
-        $text = $text.Insert($convertedGoAt, "  <ItemGroup>$newline$references  </ItemGroup>$newline")
+        $text = $text.Insert($insertionOffset, "  <ItemGroup>$newline$references  </ItemGroup>$newline")
     }
 
-    foreach ($packageId in $ProjectsOfThisRepository.Keys) {
+    foreach ($packageId in $RepositoryProjects.Keys) {
         $packageReference = [regex]::new("<PackageReference Include=""$([regex]::Escape($packageId))"" Version=""[^""]*"" />")
-        $relativePath = [IO.Path]::GetRelativePath($projectFolder, $ProjectsOfThisRepository[$packageId]).Replace('/', '\')
+        $relativePath = [IO.Path]::GetRelativePath($projectFolder, $RepositoryProjects[$packageId]).Replace('/', '\')
         $text = $packageReference.Replace($text, "<ProjectReference Include=""$relativePath"" />")
     }
 

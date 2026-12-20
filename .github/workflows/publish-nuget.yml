@@ -152,7 +152,7 @@ jobs:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: .github/scripts/Publish-ReleaseArtifact.ps1 -Directory release -To NuGetOrg
 
-  # Builds compze.net once the shared feed serves the release, whatever nuget-org did: nuget.org has refused the account
+  # Builds compze.net once the shared feed serves the release, whatever nuget-org did: nuget.org has locked the account
   # since 2026-12-10, and waiting for nuget-org left compze.net unpublished from then on.
   website:
     needs: shared-feed

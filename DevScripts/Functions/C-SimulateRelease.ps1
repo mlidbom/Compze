@@ -10,10 +10,10 @@ function C-SimulateRelease {
     anything (.github/scripts/Invoke-ReleaseChecks.ps1). This shows what the release would publish: every Compze package
     at Compze's one version, each with its changelog section, its release notes.
 
-    It refuses before packing, changing nothing:
-    - while a changelog's section for a released version differs from what its release published, as C-Prepare-Release
-      refuses (Assert-ReleasedChangelogSectionsAreAsReleased);
-    - while the version awaits its release and a package has changelog entries in files of their own, under
+    It rejects the release before packing and leaves files unchanged in these cases.
+    - A released changelog section differs from the published release notes. C-Prepare-Release performs the same
+      check (Assert-UnchangedReleasedChangelogSections).
+    - The version awaits release and a package still has individual changelog entries under
       src/<PackageId>/changelog-entries, which would be in no release's notes: run C-Prepare-Release again, which moves
       them into the version's section.
 
@@ -25,7 +25,7 @@ function C-SimulateRelease {
     Use -NoPack to skip both building and packing, using existing nupkg files.
     Use -Verbose to show each release's tag and the files it publishes too.
     Use -MaxCpuCount for how many MSBuild nodes build and pack, 8 by default, or one for each logical processor on a
-    machine with fewer: C-Pack's -MaxCpuCount. MSBuild keeps its nodes for later builds unless the environment variable
+    machine with fewer: C-Pack's -MaxCpuCount. MSBuild retains its nodes for later builds unless the environment variable
     MSBUILDDISABLENODEREUSE is 1.
 
     .EXAMPLE
@@ -54,9 +54,9 @@ function C-SimulateRelease {
 
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/CompzeVersion.ps1")
     Update-CompzeReleaseTags
-    Assert-ReleasedChangelogSectionsAreAsReleased 'C-SimulateRelease'
-    $version = ReadCompzeVersion ([System.IO.File]::ReadAllText((Join-Path $script:CompzeRoot $script:CompzeVersionFile)))
-    if (-not @(git -C $script:CompzeRoot tag --list "*/v$version")) { Assert-NoChangelogEntryAwaitsPreparation 'C-SimulateRelease' }
+    Assert-UnchangedReleasedChangelogSections 'C-SimulateRelease'
+    $version = Read-CompzeVersion ([System.IO.File]::ReadAllText((Join-Path $script:CompzeRoot $script:CompzeVersionFile)))
+    if (-not @(git -C $script:CompzeRoot tag --list "*/v$version")) { Assert-NoPendingChangelogEntries 'C-SimulateRelease' }
 
     if (-not $NoPack) {
         C-Pack -CI -NoBuild:$NoBuild -MaxCpuCount $MaxCpuCount

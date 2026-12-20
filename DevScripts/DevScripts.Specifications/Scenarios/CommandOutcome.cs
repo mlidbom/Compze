@@ -4,34 +4,34 @@ namespace DevScripts.Specifications.Scenarios;
 
 /// <summary>
 /// What a run of a DevScripts command left in a scenario's repository: the run itself and the repository as it left it. And, for a<br/>
-/// scenario marked with <see cref="ChecksTheRepositoryAfterTheCommandAttribute"/>, what the tools that keep sprojs in order,<br/>
+/// scenario marked with <see cref="VerifyRepositoryAfterCommandAttribute"/>, what the sproj maintenance tools,<br/>
 /// <c>C-FlexRef-Sync</c> and the csproj check, <c>C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders</c>,<br/>
 /// still found to change when run after it, and the build of the solution after them.
 /// </summary>
 public sealed class CommandOutcome
 {
-   readonly ToolRunAfterTheCommand? _flexRefSyncAfterIt;
-   readonly ToolRunAfterTheCommand? _csprojCheckAfterTheSync;
+   readonly PostCommandToolRun? _postCommandFlexRefSync;
+   readonly PostCommandToolRun? _postSyncCsprojCheck;
    readonly ProgramRun? _build;
 
-   internal CommandOutcome(ScenarioRepository repository, string commandLine, bool checksTheRepositoryAfterTheCommand)
+   internal CommandOutcome(ScenarioRepository repository, string commandLine, bool verifyRepositoryAfterCommand)
    {
       Run = repository.RunDevScriptsCommand(commandLine);
       ChangedFiles = repository.ChangedFiles();
       Repository = repository.Snapshot();
-      if(!checksTheRepositoryAfterTheCommand) return;
+      if(!verifyRepositoryAfterCommand) return;
 
       var sync = repository.RunDevScriptsCommand("C-FlexRef-Sync | Out-Null");
-      var afterTheSync = repository.Snapshot();
-      _flexRefSyncAfterIt = new ToolRunAfterTheCommand(sync, afterTheSync.FilesThatDifferFrom(Repository));
+      var snapshotAfterSync = repository.Snapshot();
+      _postCommandFlexRefSync = new PostCommandToolRun(sync, snapshotAfterSync.GetChangedFiles(Repository));
 
       var csprojCheck = repository.RunDevScriptsCommand("C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders");
-      _csprojCheckAfterTheSync = new ToolRunAfterTheCommand(csprojCheck, repository.Snapshot().FilesThatDifferFrom(afterTheSync));
+      _postSyncCsprojCheck = new PostCommandToolRun(csprojCheck, repository.Snapshot().GetChangedFiles(snapshotAfterSync));
 
-      _build = repository.BuildTheSolution();
+      _build = repository.BuildSolution();
    }
 
-   /// <summary>The run of the command: its exit code, 1 when it refused or failed, and what it printed.</summary>
+   /// <summary>The run of the command: its exit code, 1 on rejection or failure, and what it printed.</summary>
    public ScriptRun Run { get; }
 
    /// <summary>The files the run changed, uncommitted, as <c>git status --porcelain</c> lists them.</summary>
@@ -41,17 +41,17 @@ public sealed class CommandOutcome
    public RepositorySnapshot Repository { get; }
 
    /// <summary><c>C-FlexRef-Sync</c>, run after the command: it succeeds changing nothing when the command left FlexRef's records in sync.</summary>
-   public ToolRunAfterTheCommand FlexRefSyncAfterIt => _flexRefSyncAfterIt ?? throw TheScenarioDidNotCheckTheRepository();
+   public PostCommandToolRun PostCommandFlexRefSync => _postCommandFlexRefSync ?? throw CreateMissingRepositoryCheckException();
 
    /// <summary>
    /// The csproj check, <c>C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders</c>, run after that sync: it succeeds<br/>
    /// changing nothing when the command left the sections it maintains right, and where the sync leaves them.
    /// </summary>
-   public ToolRunAfterTheCommand CsprojCheckAfterTheSync => _csprojCheckAfterTheSync ?? throw TheScenarioDidNotCheckTheRepository();
+   public PostCommandToolRun PostSyncCsprojCheck => _postSyncCsprojCheck ?? throw CreateMissingRepositoryCheckException();
 
    /// <summary>The build of <see cref="ScenarioRepository.AllProjectsSolution"/> after the command and those tools: exit code 0 when it built.</summary>
-   public ProgramRun Build => _build ?? throw TheScenarioDidNotCheckTheRepository();
+   public ProgramRun Build => _build ?? throw CreateMissingRepositoryCheckException();
 
-   static InvalidOperationException TheScenarioDidNotCheckTheRepository() =>
-      new($"The scenario didn't check the repository after the command: mark its class with [{nameof(ChecksTheRepositoryAfterTheCommandAttribute).Replace("Attribute", "", StringComparison.Ordinal)}].");
+   static InvalidOperationException CreateMissingRepositoryCheckException() =>
+      new($"The scenario didn't check the repository after the command: mark its class with [{nameof(VerifyRepositoryAfterCommandAttribute).Replace("Attribute", "", StringComparison.Ordinal)}].");
 }

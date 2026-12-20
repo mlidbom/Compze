@@ -21,7 +21,7 @@ function C-Merge-Project {
     5. In the flat layout, where the merged project's directory is not inside the target's, moves its files into the
        target's directory, or into -Folder there: all but its project files, its build output, and its CHANGELOG.md
        and README.md, which say what a package was and did, and are left for you to place. It moves nothing that would
-       overwrite a file, and refuses before changing anything.
+       overwrite a file, and rejects the merge before changing anything.
     6. Deletes the .csproj and .ncrunchproject files, and the obj, bin and TestResults folders
     7. Runs C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders to clean up exclusions, and
        C-FlexRef-Sync, so that the FlexRef pairs and the NCrunch solutions follow
@@ -112,7 +112,7 @@ function C-Merge-Project {
     $projectCsprojPath = $projectFile.FullName
     $targetDir = Split-Path -Parent $targetProjectFile.FullName
 
-    # Step 2: In the flat layout, decide what moves where, and refuse before changing anything if a move would
+    # Step 2: In the flat layout, decide what moves where, and reject the merge before changing anything if a move would
     # overwrite a file. In the nested layout the target already holds the merged project's files.
     $filesMove = -not (Test-IsInsideDirectory -Path $projectDir -Directory $targetDir)
     if ($Folder -and -not $filesMove) {
@@ -121,10 +121,10 @@ function C-Merge-Project {
     }
 
     $destinationDir = if ($Folder) { Join-Path $targetDir $Folder } else { $targetDir }
-    $documentsLeftForTheCaller = @('CHANGELOG.md', 'README.md')
+    $retainedDocuments = @('CHANGELOG.md', 'README.md')
     $itemsToMove = @()
     if ($filesMove) {
-        $notMoved = @("$Project.csproj", 'bin', 'obj', 'TestResults') + $documentsLeftForTheCaller
+        $notMoved = @("$Project.csproj", 'bin', 'obj', 'TestResults') + $retainedDocuments
         $itemsToMove = @(Get-ChildItem -Path $projectDir -Force | Where-Object {
             $notMoved -notcontains $_.Name -and $_.Name -notlike "$Project.*.ncrunchproject"
         })
@@ -169,7 +169,7 @@ function C-Merge-Project {
 
     # Step 5: Give the target the merged project's own references and grants. The target's grant to the merged project goes:
     # the code that used its internals is the target's own now.
-    Copy-ReferencesToTheProjectItIsMergedInto -CsprojPath $projectCsprojPath -TargetCsprojPath $targetProjectFile.FullName -TargetProjectName $targetProjectName
+    Copy-ReferencesToMergeTarget -CsprojPath $projectCsprojPath -TargetCsprojPath $targetProjectFile.FullName -TargetProjectName $targetProjectName
     Remove-InternalsVisibleToGrant -CsprojPath $targetProjectFile.FullName -To $Project
 
     # Step 6: Move its files, then delete what is left of the project but the documents that are the caller's to place
@@ -191,7 +191,7 @@ function C-Merge-Project {
     }
 
     if ($filesMove) {
-        $documentsLeft = @($documentsLeftForTheCaller | Where-Object { Test-Path (Join-Path $projectDir $_) })
+        $documentsLeft = @($retainedDocuments | Where-Object { Test-Path (Join-Path $projectDir $_) })
         if ($documentsLeft.Count -gt 0) {
             Write-Warning "Left $($documentsLeft -join ' and ') in $projectDir`: what $Project was and did is for you to place, such as in $targetProjectName's."
         }
@@ -244,16 +244,16 @@ function Move-InternalsVisibleToGrant {
 
     [xml]$xml = Get-Content $CsprojPath
     $grants = @($xml.SelectNodes("//InternalsVisibleTo[@Include]"))
-    $grantToTheMergedProject = $grants | Where-Object { $_.GetAttribute("Include") -eq $From } | Select-Object -First 1
-    if (-not $grantToTheMergedProject) {
+    $mergedProjectGrant = $grants | Where-Object { $_.GetAttribute("Include") -eq $From } | Select-Object -First 1
+    if (-not $mergedProjectGrant) {
         return
     }
 
     if ($grants | Where-Object { $_.GetAttribute("Include") -eq $To }) {
-        $grantToTheMergedProject.ParentNode.RemoveChild($grantToTheMergedProject) | Out-Null
+        $mergedProjectGrant.ParentNode.RemoveChild($mergedProjectGrant) | Out-Null
     }
     else {
-        $grantToTheMergedProject.SetAttribute("Include", $To)
+        $mergedProjectGrant.SetAttribute("Include", $To)
     }
 
     Save-XmlWithThreeSpacesIndentation -Xml $xml -Path $CsprojPath
@@ -278,7 +278,7 @@ function Remove-InternalsVisibleToGrant {
     Save-XmlWithThreeSpacesIndentation -Xml $xml -Path $CsprojPath
 }
 
-function Copy-ReferencesToTheProjectItIsMergedInto {
+function Copy-ReferencesToMergeTarget {
     # The merged project's code needs what it referenced: its project references, other than to the target, which
     # C-FlexRef-Sync then pairs; its package references outside the FlexRef pairs, such as MemoryPack; and its grants
     # of access to its internals, which its code moves into the target with.
@@ -312,7 +312,7 @@ function Copy-ReferencesToTheProjectItIsMergedInto {
         if ($targetXml.SelectSingleNode("//PackageReference[@Include='$packageId']")) {
             continue
         }
-        Add-ToAnUnconditionalItemGroupHolding -Xml $targetXml -ElementName "PackageReference" -Element $targetXml.ImportNode($packageReference, $true)
+        Add-UnconditionalProjectItem -Xml $targetXml -ElementName "PackageReference" -Element $targetXml.ImportNode($packageReference, $true)
         $targetChanged = $true
     }
 
@@ -321,7 +321,7 @@ function Copy-ReferencesToTheProjectItIsMergedInto {
         if ($grantee -eq $TargetProjectName -or $targetXml.SelectSingleNode("//InternalsVisibleTo[@Include='$grantee']")) {
             continue
         }
-        Add-ToAnUnconditionalItemGroupHolding -Xml $targetXml -ElementName "InternalsVisibleTo" -Element $targetXml.ImportNode($grant, $true)
+        Add-UnconditionalProjectItem -Xml $targetXml -ElementName "InternalsVisibleTo" -Element $targetXml.ImportNode($grant, $true)
         $targetChanged = $true
     }
 
@@ -330,7 +330,7 @@ function Copy-ReferencesToTheProjectItIsMergedInto {
     }
 }
 
-function Add-ToAnUnconditionalItemGroupHolding {
+function Add-UnconditionalProjectItem {
     param([xml]$Xml, [string]$ElementName, [System.Xml.XmlNode]$Element)
 
     $itemGroup = $Xml.SelectSingleNode("//ItemGroup[not(@Condition) and $ElementName]")

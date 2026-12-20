@@ -31,7 +31,7 @@ function Show-Query([string]$title, [string]$query) {
 }
 
 # The waits of the server's own idle tasks, which wait for work rather than for anything a request does.
-$waitsOfIdleTasks = @'
+$idleTaskWaits = @'
 wait_type NOT LIKE N'SLEEP[_]%' AND wait_type NOT LIKE N'%[_]QUEUE' AND wait_type NOT LIKE N'%[_]SLEEP' AND wait_type NOT LIKE N'XE[_]%'
 AND wait_type NOT LIKE N'BROKER[_]%' AND wait_type NOT LIKE N'PARALLEL[_]REDO%' AND wait_type NOT LIKE N'QDS[_]%' AND wait_type NOT LIKE N'HADR[_]%'
 AND wait_type NOT LIKE N'PWAIT[_]%' AND wait_type NOT LIKE N'CLR[_]%' AND wait_type NOT LIKE N'FT[_]%'
@@ -47,14 +47,14 @@ Show-Query 'Its waits, the longest in all first' @"
 SELECT TOP 15 wait_type AS WaitType, waiting_tasks_count AS Waits, CAST(wait_time_ms / 1000.0 AS decimal(10, 1)) AS Seconds,
        CAST(wait_time_ms * 1.0 / waiting_tasks_count AS decimal(10, 1)) AS AverageMs, max_wait_time_ms AS LongestMs
 FROM sys.dm_os_wait_stats
-WHERE waiting_tasks_count > 0 AND $waitsOfIdleTasks
+WHERE waiting_tasks_count > 0 AND $idleTaskWaits
 ORDER BY wait_time_ms DESC
 "@
 
 Show-Query 'Its waits, the longest single wait first' @"
 SELECT TOP 10 wait_type AS WaitType, waiting_tasks_count AS Waits, max_wait_time_ms AS LongestMs
 FROM sys.dm_os_wait_stats
-WHERE waiting_tasks_count > 0 AND $waitsOfIdleTasks
+WHERE waiting_tasks_count > 0 AND $idleTaskWaits
 ORDER BY max_wait_time_ms DESC
 "@
 

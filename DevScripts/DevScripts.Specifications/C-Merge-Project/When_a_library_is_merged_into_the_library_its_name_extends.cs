@@ -10,7 +10,7 @@ namespace DevScripts.Specifications.C_Merge_Project;
 /// Compze.Application references both it and Compze.Library. Compze.Library.slnx holds Compze.Library, it and the specifications.<br/>
 /// FlexRef is synced. C-Merge-Project merges it into its parent by name, Compze.Library.
 /// </summary>
-[ChecksTheRepositoryAfterTheCommand]
+[VerifyRepositoryAfterCommand]
 public class When_a_library_is_merged_into_the_library_its_name_extends : DevScriptsCommandSpecification
 {
    const string LibraryProjectFile = "src/Compze.Library/Compze.Library.csproj";
@@ -25,12 +25,12 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
       var testing = repository.AddLibrary("Compze.Library.Testing");
       var specifications = repository.AddSpecifications("Compze.Library.Specifications");
       var application = repository.AddLibrary("Compze.Application");
-      testing.UsesTheInternalsOf(library);
-      testing.UsesTheInternalsOf(core);
+      testing.UsesInternalsOf(library);
+      testing.UsesInternalsOf(core);
       testing.ReferencesPackage(PackageId, "18.12.1");
       testing.AddClass("Fakes/Fake.cs", "Fake");
       testing.AddNCrunchProject();
-      specifications.UsesTheInternalsOf(testing);
+      specifications.UsesInternalsOf(testing);
       application.References(testing);
       application.References(library);
       repository.AddSolution("Compze.Library.slnx", library, testing, specifications);
@@ -81,29 +81,29 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
 
    [XF] public void Directory_Build_props_has_no_FlexRef_property_for_it() => TextOf("Directory.Build.props").Must().Satisfy(it => !it.Contains("Compze_Library_Testing", StringComparison.Ordinal));
 
-   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.PostCommandFlexRefSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
-   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.CsprojCheckAfterTheSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.PostSyncCsprojCheck.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
    [XF] public void the_solution_builds() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 
-   [XF] public void the_project_files_solutions_and_Directory_Build_props_keep_their_LF_line_endings() =>
-      Outcome.Repository.LineEndingsOfTheProjectFilesSolutionsAndDirectoryBuildProps().Must().Satisfy(it => it.Values.All(endings => endings == LineEndings.Lf));
+   [XF] public void the_project_files_solutions_and_Directory_Build_props_retain_their_LF_line_endings() =>
+      Outcome.Repository.GetBuildFileLineEndings().Must().Satisfy(it => it.Values.All(endings => endings == LineEndings.Lf));
 
    [XF] public void no_project_file_solution_or_Directory_Build_props_begins_with_a_byte_order_mark() =>
-      Outcome.Repository.ProjectFilesSolutionsAndDirectoryBuildPropsThatBeginWithAByteOrderMark().Must().BeEmpty();
+      Outcome.Repository.GetBuildFilesWithByteOrderMark().Must().BeEmpty();
 
    /// <summary>Every project file, solution and <c>Directory.Build.props</c> has CRLF line endings, as a checkout made with <c>core.autocrlf</c> has.</summary>
    public class and_its_files_have_CRLF_line_endings : When_a_library_is_merged_into_the_library_its_name_extends
    {
-      public and_its_files_have_CRLF_line_endings() => Given(repository => repository.GiveCrlfLineEndingsToTheProjectFilesSolutionsAndDirectoryBuildProps());
+      public and_its_files_have_CRLF_line_endings() => Given(repository => repository.ConvertBuildFilesToCrlf());
 
-      [XF] public void the_project_files_solutions_and_Directory_Build_props_keep_their_CRLF_line_endings() =>
-         Outcome.Repository.LineEndingsOfTheProjectFilesSolutionsAndDirectoryBuildProps().Must().Satisfy(it => it.Values.All(endings => endings == LineEndings.Crlf));
+      [XF] public void the_project_files_solutions_and_Directory_Build_props_retain_their_CRLF_line_endings() =>
+         Outcome.Repository.GetBuildFileLineEndings().Must().Satisfy(it => it.Values.All(endings => endings == LineEndings.Crlf));
    }
 
    /// <summary><c>-Folder Testing</c> names a folder of the library's for its files.</summary>
-   [ChecksTheRepositoryAfterTheCommand]
+   [VerifyRepositoryAfterCommand]
    public class and_Folder_names_a_folder_for_its_files : When_a_library_is_merged_into_the_library_its_name_extends
    {
       protected override string CommandLine => "C-Merge-Project -Project Compze.Library.Testing -Folder Testing";
@@ -115,7 +115,7 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
    }
 
    /// <summary><c>-Into Compze.Core -Folder Testing</c> names another library to merge it into, and a folder of that library's for its files.</summary>
-   [ChecksTheRepositoryAfterTheCommand]
+   [VerifyRepositoryAfterCommand]
    public class and_Into_names_another_library : When_a_library_is_merged_into_the_library_its_name_extends
    {
       protected override string CommandLine => "C-Merge-Project -Project Compze.Library.Testing -Into Compze.Core -Folder Testing";
@@ -135,7 +135,7 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
    }
 
    /// <summary>It has a changelog and a readme, which say what its package was and did.</summary>
-   [ChecksTheRepositoryAfterTheCommand]
+   [VerifyRepositoryAfterCommand]
    public class and_it_has_a_changelog_and_a_readme : When_a_library_is_merged_into_the_library_its_name_extends
    {
       public and_it_has_a_changelog_and_a_readme() => Given(repository =>
@@ -164,7 +164,7 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
          repository.Commit("A file of the same name in each");
       });
 
-      [XF] public void it_refuses_naming_the_file() => Outcome.Run.Must().Satisfy(it => it.ExitCode == 1 && it.PrintedText.Contains("would overwrite: Shared.cs", StringComparison.Ordinal));
+      [XF] public void it_rejects_the_command_naming_the_file() => Outcome.Run.Must().Satisfy(it => it.ExitCode == 1 && it.PrintedText.Contains("would overwrite: Shared.cs", StringComparison.Ordinal));
 
       [XF] public void it_changes_no_file() => Outcome.ChangedFiles.Must().BeEmpty();
    }

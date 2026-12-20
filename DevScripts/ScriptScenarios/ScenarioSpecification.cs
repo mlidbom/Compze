@@ -20,7 +20,7 @@ public abstract class ScenarioSpecification<TScenarioRepository, TOutcome> : Sce
    /// <summary>Runs the script or command the scenario is about on the repository, once it is set up.</summary>
    protected abstract TOutcome Run(TScenarioRepository repository);
 
-   protected sealed override TOutcome RunTheScenario()
+   protected sealed override TOutcome RunScenario()
    {
       using var repository = new TScenarioRepository();
       foreach(var setUp in _setUp) setUp(repository);

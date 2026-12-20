@@ -12,7 +12,7 @@
       <RunAnalyzersDuringLiveAnalysis>False</RunAnalyzersDuringLiveAnalysis>
    </PropertyGroup>
    <ItemGroup>
-      <!-- GitHubStandIn serves GitHub's API to the scenarios, and LateAnsweringServer answers HttpReadRun's reads late. -->
+      <!-- GitHubStandIn serves GitHub's API to the scenarios, and HttpReads.DelayedResponseServer delays responses to HttpReadRun. -->
       <FrameworkReference Include="Microsoft.AspNetCore.App" />
    </ItemGroup>
    <ItemGroup>
@@ -35,7 +35,7 @@
       <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <!-- ReadsTryAgainOnServerErrorsPolicy's scan, and the sample it must find reads in. -->
+      <!-- CodePolicies.ReadRetryOnServerErrorPolicy's scan, and the sample it must find reads in. -->
       <None Update="CodePolicies\**\*.ps1" CopyToOutputDirectory="PreserveNewest" />
    </ItemGroup>
    <ItemGroup>

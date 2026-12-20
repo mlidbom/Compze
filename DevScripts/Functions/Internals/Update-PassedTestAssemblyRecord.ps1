@@ -1,13 +1,13 @@
 # NOTE: Scripts that make changes should NOT log everything they do. They should only write output if something goes wrong.
-function Update-TestAssembliesThatPassedRecord {
+function Update-PassedTestAssemblyRecord {
     <#
     .SYNOPSIS
     Records each test assembly that passed with the hashes of its inputs as they are now, and forgets each that failed
 
     .DESCRIPTION
-    C-Test skips a test assembly whose inputs hash the same as when it passed (Compare-TestAssembliesWithTheirLastPass). A
+    C-Test skips a test assembly whose inputs hash the same as when it passed (Compare-TestAssemblyInputsSinceLastPass). A
     failure with the same inputs disproves the pass, so a test assembly that failed is forgotten until it passes again.
-    The record is $script:TestAssembliesThatPassedRecordPath, kept by Internals/TestAssembliesThatPassed.cs.
+    The record is $script:PassedTestAssemblyRecordPath, stored by Internals/PassedTestAssemblyRecord.cs.
 
     .PARAMETER Passed
     The DLLs of the test assemblies that passed
@@ -28,7 +28,7 @@ function Update-TestAssembliesThatPassedRecord {
 
     $environmentVariables = @($TestProcessEnvironmentVariables.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" })
     # Standard error is captured too: it holds the reason a failure gives.
-    $output = dotnet run --file (Join-Path $PSScriptRoot 'TestAssembliesThatPassed.cs') -- update $script:TestAssembliesThatPassedRecordPath --test-process-environment-variables @environmentVariables --passed @Passed --failed @Failed 2>&1
+    $output = dotnet run --file (Join-Path $PSScriptRoot 'PassedTestAssemblyRecord.cs') -- update $script:PassedTestAssemblyRecordPath --test-process-environment-variables @environmentVariables --passed @Passed --failed @Failed 2>&1
     if ($LASTEXITCODE -ne 0) {
         throw "Recording the test assemblies that passed failed:`n$(($output | ForEach-Object { "$_" }) -join "`n")"
     }

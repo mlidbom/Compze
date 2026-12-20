@@ -19,7 +19,7 @@
 #   - Only a full run verifies a commit. A release requires one, and so does main, which receives only verified commits.
 #     A partial run never counts as verification, whatever it tested: neither the release gate nor main's skip of a commit
 #     an earlier run tested accepts it. Its title in the Actions list starts with "Partial CI" and shows its choices.
-#     .github/scripts/lib/CiCoverage.ps1 says how the scripts tell it, and lib/CiTestJobs.ps1 declares the full matrix.
+#     .github/scripts/lib/CiCoverage.ps1 says how the scripts identify partial runs, and lib/CiTestJobs.ps1 declares the full matrix.
 #
 # A CI run covers a commit when it is a full run of that commit, or of a commit that differs from it only in files CI
 # doesn't test, such as documentation: .github/scripts/lib/CiCoverage.ps1 says which files. The first job looks for such a
@@ -36,13 +36,13 @@
 # can't be released without one, and a full manual run (workflow_dispatch) verifies it.
 #
 # No pull_request trigger, deliberately: it would double-verify a same-repo PR's head, and because github.sha on a PR
-# event is the ephemeral merge commit, not the PR head, the first job below cannot tell that the pair is one commit.
+# event is the ephemeral merge commit, not the PR head, the first job below cannot determine that the pair is one commit.
 # Re-add pull_request only if CI must run on fork PRs (a fork's push fires in the fork, not here).
 
 name: CI
 
-# A push's run keeps GitHub's title, its commit's message: a title of only whitespace leaves it. A run started by hand is
-# titled "Full CI", or "Partial CI" with its choices, each in brackets. The scripts that tell a partial run look for that
+# A push's run retains GitHub's title, its commit's message: a title of only whitespace leaves it. A run started by hand is
+# titled "Full CI", or "Partial CI" with its choices, each in brackets. The scripts that identify a partial run check for that
 # "Partial CI" (lib/CiCoverage.ps1).
 run-name: >-
   ${{ github.event_name != 'workflow_dispatch' && ' '

@@ -12,8 +12,8 @@ function C-VM-CreateLabMachine {
       - no automatic Windows updates, which would load it and restart it in the middle of a run
       - a boot that always reaches Windows: the account's password never expires, and a boot after a power-off goes on
         into Windows instead of into automatic repair
-      - the address reserved for it on the network it shares with the host, where nothing hands addresses out
-        (Get-LabMachine), with the host as its gateway and the DNS servers the host asks
+      - the address reserved for it on the network it shares with the host, where no DHCP server assigns addresses
+        (Get-LabMachine), with the host as its gateway and the DNS servers the host queries
       - a firewall that lets in TCP from the network the guest shares with the host: an endpoint listens at a port
         Windows picks as it starts, so no rule can name the port
       - the host's own .NET runtime, and nothing more of .NET: no ASP.NET Core runtime, so whatever runs in the guest

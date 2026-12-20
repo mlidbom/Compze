@@ -11,7 +11,7 @@ function Get-LabMachine {
 
     That network is the same on every host: the Internal switch 'Lab NAT', whose subnet, 10.77.42.0/24, the host shares
     with its virtual machines and translates to its own network, so that they reach the internet through it. The host
-    has the subnet's first address. Nothing hands addresses out there, so a virtual machine keeps its address in its
+    has the subnet's first address. No DHCP server assigns addresses there, so a virtual machine stores its address in its
     own Windows: 10.77.42.10 is reserved for the lab machine, and C-VM-CreateLabMachine sets it. The switch, the
     translation and the host's firewall rule for the subnet are set up once for each host, and stay as they are when
     it restarts (dev_docs/hyperv-nat-network.md).

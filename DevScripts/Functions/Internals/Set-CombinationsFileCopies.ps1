@@ -46,16 +46,16 @@ function Set-CombinationsFileCopies {
         [pscustomobject]@{
             Path                  = $_.FullName
             ContentBase64         = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
-            LastWriteTimeUtcTicks = $_.LastWriteTimeUtc.Ticks.ToString() # As a string: a JSON number may not keep 64 bits exactly.
+            LastWriteTimeUtcTicks = $_.LastWriteTimeUtc.Ticks.ToString() # As a string: a JSON number may not preserve 64 bits exactly.
         }
     })
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $script:CombinationsFileCopiesRecordPath) | Out-Null
     ConvertTo-Json -InputObject $record -Depth 2 | Set-Content -LiteralPath $script:CombinationsFileCopiesRecordPath -Encoding utf8
 
     $content = (@('# Written by C-Test -Combinations, which restores the copy as it was once the run is over.') + $Combinations) -join "`n"
-    $farInThePast = [datetime]::new(2000, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
+    $expiredTimestamp = [datetime]::new(2000, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
     foreach ($copy in $copies) {
         [IO.File]::WriteAllText($copy.FullName, $content)
-        [IO.File]::SetLastWriteTimeUtc($copy.FullName, $farInThePast)
+        [IO.File]::SetLastWriteTimeUtc($copy.FullName, $expiredTimestamp)
     }
 }

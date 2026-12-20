@@ -28,13 +28,13 @@ public abstract partial class ReleaseRepository : ScenarioGitRepository
       WriteFile(CompzeVersionFile, "<Project>", "  <PropertyGroup>", $"    <Version>{version}</Version>", "  </PropertyGroup>", "</Project>");
 
    /// <summary>Adds a package under <c>src</c> at Compze's one <see cref="Version"/>, with a changelog whose one section is that version's.</summary>
-   public ScenarioPackage AddPackage(string id) => Add(new ScenarioPackage(this, id, versionOfItsOwn: null));
+   public ScenarioPackage AddPackage(string id) => Add(new ScenarioPackage(this, id, independentVersion: null));
 
    /// <summary>
    /// Adds a package under <c>src</c> whose project file states <paramref name="version"/>, as every package's did before Compze's one<br/>
    /// version, with a changelog whose one section is that version's.
    /// </summary>
-   public ScenarioPackage AddPackageWithAVersionOfItsOwn(string id, string version = "1.0.0") => Add(new ScenarioPackage(this, id, version));
+   public ScenarioPackage AddIndependentlyVersionedPackage(string id, string version = "1.0.0") => Add(new ScenarioPackage(this, id, version));
 
    ScenarioPackage Add(ScenarioPackage package)
    {

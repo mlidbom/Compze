@@ -7,7 +7,7 @@
 # its release notes
 #
 # Sequence:
-#   1. Refuse when a package isn't at Compze's one version, which CompzeVersion.props sets (lib/CompzeVersion.ps1): every
+#   1. Reject the release if a package isn't at Compze's one version, which CompzeVersion.props sets (lib/CompzeVersion.ps1): every
 #      release publishes all of Compze's packages, at one version
 #   2. Detect which packages are new by checking for existing git tags ({PackageName}/v{Version})
 #   3. Validate that every new package has a CHANGELOG.md entry for its version
@@ -15,7 +15,7 @@
 #      -StageDirectory, copy each new package's nupkg and snupkg there, with release.json, which names the commit built and
 #      the new packages with their release notes.
 #
-# Exits 1 when the release is refused, 0 otherwise.
+# Exits 1 when the release is rejected, 0 otherwise.
 #
 # Usage:
 #   ./Invoke-ReleaseChecks.ps1                            # Check the release and show it
@@ -39,7 +39,7 @@ $scriptDir = $PSScriptRoot
 . "$scriptDir/lib/ReleaseSelection.ps1"
 . "$scriptDir/lib/GitHubReleases.ps1"
 
-function ShowRelease($Package, [string]$NupkgsPath, [string]$Commit) {
+function Show-PackageRelease($Package, [string]$NupkgsPath, [string]$Commit) {
     Write-Host "── $($Package.PackageName) v$($Package.Version) ──"
     if ($Verbose) {
         Write-Host "  Release $($Package.Tag) at $Commit"
@@ -55,17 +55,17 @@ function ShowRelease($Package, [string]$NupkgsPath, [string]$Commit) {
 
 $nupkgsPath = "nupkgs"
 
-# @(...) keeps each result a collection: PowerShell unwraps an empty array to $null on assignment,
-# and under Set-StrictMode the later `.Count` access throws on $null. Forcing array context keeps
+# @(...) preserves the array shape. PowerShell unwraps an empty array to $null on assignment,
+# and under Set-StrictMode the later `.Count` access throws on $null. Forcing array context makes
 # `.Count` valid whether 0, 1, or many packages match.
-$allPackages = @(GetPublishablePackages @(GetPackagesFromNupkgFiles $nupkgsPath))
-$packagesNotAtCompzesVersion = @(GetPackagesNotAtCompzesVersion $allPackages (ReadCompzeVersion (Get-Content -Raw $CompzeVersionFile)))
-if ($packagesNotAtCompzesVersion.Count -gt 0) {
+$allPackages = @(Get-PublishablePackages @(Get-PackedPackages $nupkgsPath))
+$packageVersionMismatches = @(Get-PackageVersionMismatches $allPackages (Read-CompzeVersion (Get-Content -Raw $CompzeVersionFile)))
+if ($packageVersionMismatches.Count -gt 0) {
     Write-Host "`n::error::Packages at another version than Compze's:" -ForegroundColor Red
-    foreach ($message in $packagesNotAtCompzesVersion) { Write-Host "  - $message" -ForegroundColor Red }
+    foreach ($message in $packageVersionMismatches) { Write-Host "  - $message" -ForegroundColor Red }
     exit 1
 }
-$newPackages = @(GetPackagesToRelease $allPackages)
+$newPackages = @(Get-ReleasePackages $allPackages)
 
 if ($newPackages.Count -eq 0) {
     Write-Host "`nNo new packages to release."
@@ -79,7 +79,7 @@ if ($newPackages.Count -eq 0) {
     $builtCommit = (git rev-parse HEAD).Trim()
 
     Write-Host ""
-    foreach ($pkg in $newPackages) { ShowRelease $pkg $nupkgsPath $builtCommit }
+    foreach ($pkg in $newPackages) { Show-PackageRelease $pkg $nupkgsPath $builtCommit }
 
     if ($StageDirectory) {
         New-Item -ItemType Directory -Path $StageDirectory -ErrorAction Stop | Out-Null
