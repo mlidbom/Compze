@@ -12,7 +12,7 @@ document and from what its aigent told me; I haven't read its code. On 2026-12-0
 I1 are still as this report describes them.
 
 - **Fixed there:** T1, T2, T3, T4, T5 and T6 (except the probe's log level), T8, T9, and T13 for the delivery loops.
-  Only `PeerUnreachableException` and failures the peer reports are retried. `ThreadingBX.BackgroundExceptionReporterCore` collects
+  Only `PeerUnreachableException` and failures the peer reports are retried. `BackgroundExceptionReporterRegistrar.BackgroundExceptionReporterCore` collects
   only handler and observer failures, and everything else goes to `FatalFailures`, which stops the endpoint.
 - **One deliberate difference from T5:** the sender retries every failure the peer reports, not only
   `TessageRejectedAwaitingPredecessorException`. Otherwise one receiver's bug would stop every endpoint that sends to
@@ -75,7 +75,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
   1. The sender can't distinguish "the peer answered with a failure" from "the peer couldn't be reached": both arrive as
      `TessageDispatchingFailedException`.
   2. `ITypeMap` has no lookup by string that indicates "no mapping" without throwing, so its callers catch wide.
-  3. `ThreadingBX.BackgroundExceptionReporterCore` holds two different things: application code that failed in one unit of a batch
+  3. `BackgroundExceptionReporterRegistrar.BackgroundExceptionReporterCore` holds two different things: application code that failed in one unit of a batch
      whose other units go on, and Compze's own machinery failing. The first needs a public hook. The second needs the
      fatal path.
 - **Outside Tessaging, the code is mostly sound.** The memory image state store's `Environment.FailFast` on a failed
@@ -103,12 +103,12 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
 - **Where:** `_private/EndpointCatalog/EndpointProcessLock.cs:114` (`EndpointProcessLock.ReportLockLoss`) into
   `_private/SystemBX/ThreadingBX/BackgroundExceptionReporter.cs:20`.
 - **What it swallows:** `EndpointProcessLockSessionLostException`. `DatabaseProcessLockSession` converts any keepalive
-  failure into "lock lost", which is right. `ThreadingBX.BackgroundExceptionReporterCore` then only logs the exception and collects it
+  failure into "lock lost", which is right. `BackgroundExceptionReporterRegistrar.BackgroundExceptionReporterCore` then only logs the exception and collects it
   until the endpoint is disposed.
 - **What it hides:** the database server sees the session die and releases the lock. A second process (a restart
   someone triggered, or a deployment) takes it and starts the endpoint, while this process goes on running it. Both
   then handle the same inbox and deliver the same outbox. Exactly-once and in-order delivery are both broken.
-- **Kind:** improper. The exception's own message says "Shut this process down".
+- **Kind:** improper. The exception's own message said, before the fatal stop, "Shut this process down".
 - **What should happen:** once the fatal path exists, losing the lock is fatal, at once and without draining, since
   draining writes to the domain database the lock no longer guards. The message's "or restore connectivity" should
   go: restoring connectivity doesn't give the lock back.
@@ -147,7 +147,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
 
 - **Where:**
   - `_private/Routing/TessagingRouter.cs:160`: the per-address catch, which logs a Warning and goes on.
-  - `TessagingRouter.cs:121`: the per-pass catch, which reports to `ThreadingBX.BackgroundExceptionReporterCore` and goes on.
+  - `TessagingRouter.cs:121`: the per-pass catch, which reports to `BackgroundExceptionReporterRegistrar.BackgroundExceptionReporterCore` and goes on.
 - **What it swallows:**
   - an advertised type that can't be mapped (the case that started this review);
   - the `State.Assert` at `TessagingRouter.cs:197`, that no other process runs under this endpoint's `EndpointId`,
@@ -169,7 +169,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
 
 - **Where:** `TessageBus/_private/Inbox/Inbox.HandlerExecutionEngine.Coordinator.HandlerExecutionTask.cs:89-103`.
   `ExecuteCoreAsync` runs through `ITaskRunner.Run`, and catches only `OperationCanceledException` when stopping.
-  Anything else escapes to `TaskRunner.cs:53`, which logs it and reports it to `ThreadingBX.BackgroundExceptionReporterCore`.
+  Anything else escapes to `TaskRunner.cs:53`, which logs it and reports it to `BackgroundExceptionReporterRegistrar.BackgroundExceptionReporterCore`.
 - **What it swallows:** any exception the retry loop doesn't expect, such as:
   - a `State.Assert` in the coordinator (`Succeeded`, `OnHandlingAttemptFailed`, `MarkFailedExclusivelyAsync`);
   - a failure in `AdministrationTeventDispatcher.PublishTessageHandlingAttemptFailed`, which runs after the failed handling attempt was recorded,
@@ -232,7 +232,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
 - **What should happen:** deserialize outside the try. A failure there is fatal, or, if Magnus prefers, reported to the
   sender as an error. The catch covers only handler execution.
 
-### T8. `ThreadingBX.BackgroundExceptionReporterCore` only logs, and its exceptions are often never thrown (High, already known in part)
+### T8. `BackgroundExceptionReporterRegistrar.BackgroundExceptionReporterCore` only logs, and its exceptions are often never thrown (High, already known in part)
 
 - **Where:** `_private/SystemBX/ThreadingBX/BackgroundExceptionReporter.cs`, `IBackgroundExceptionReporter.Extensions.cs`,
   and `Endpoints/Endpoint.cs:256`.
@@ -447,7 +447,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
      `TessageRejectedAwaitingPredecessorException` can be recognized.
 2. **`ITypeMap.GetId(string)` throws for "no mapping".** Callers that must handle a missing mapping, the interner (I1)
    and the router's advertised types (T3), catch wide. A `TryGetId(string, …)` lets them check for a mapping instead.
-3. **`ThreadingBX.BackgroundExceptionReporterCore` holds two different things** (T8):
+3. **`BackgroundExceptionReporterRegistrar.BackgroundExceptionReporterCore` holds two different things** (T8):
    - **Application code that failed in one unit of a batch whose other units go on:** a public hook.
    - **Compze's machinery failing:** the fatal path.
 
@@ -506,7 +506,7 @@ So Magnus can see these were checked. Each either surfaces the failure or is fil
   the test base classes throw.
 - **`ConfigureAwaitOptions.SuppressThrowing` on tasks that can only time out or be cancelled:**
   `DatabaseProcessLockSession`, `MonitorCE`'s async waits, `InterprocessSignal` and `ProcessLockWait`.
-- **Moving an exception into a task, or unwrapping one:** `TaskBX.RunAsync`, `TaskBX.SyncShim` and
+- **Moving an exception into a task, or unwrapping one:** `Task.RunOnThreadPoolAsync`, `TaskBX.SyncShim.cs` and
   `TaskBXExceptionHandling.WithAggregateExceptionsAsync`.
 - **Stop catches filtered on the stopping token:** `Inbox.FailureNotificationRepublisher.cs:69`, `HandlerExecutionTask`
   `:98`, and `Coordinator.TryDrainAsync`.
