@@ -13,7 +13,7 @@ public abstract class DevScriptsCommandSpecification : ScenarioSpecification<Sce
    protected abstract string CommandLine { get; }
 
    protected override CommandOutcome Run(ScenarioRepository repository) =>
-      new(repository, CommandLine, checksTheRepositoryAfterTheCommand: GetType().IsDefined(typeof(ChecksTheRepositoryAfterTheCommandAttribute), inherit: false));
+      new(repository, CommandLine, verifyRepositoryAfterCommand: GetType().IsDefined(typeof(VerifyRepositoryAfterCommandAttribute), inherit: false));
 
    /// <summary>The text of the file at <paramref name="path"/> after the command, with its lines ending in <c>\n</c>.</summary>
    protected string TextOf(string path) => Outcome.Repository.TextOf(path);

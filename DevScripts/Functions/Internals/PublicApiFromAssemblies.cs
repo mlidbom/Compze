@@ -19,7 +19,7 @@ foreach(var assemblyPath in args)
    using var peReader = new PEReader(File.OpenRead(assemblyPath));
    var reader = peReader.GetMetadataReader();
    var assembly = reader.GetString(reader.GetAssemblyDefinition().Name);
-   foreach(var member in ParameterlessConstructors.In(reader).Concat(ExtensionBlocks.MembersIn(reader)))
+   foreach(var member in ParameterlessConstructors.GetPublicAndProtectedConstructors(reader).Concat(ExtensionBlocks.MembersIn(reader)))
       Console.Out.WriteLine(string.Join('\t', assembly, member.ClassUid, member.Key, member.Kind, member.Declaration));
 }
 
@@ -37,7 +37,7 @@ sealed class ApiMember
 /// </summary>
 static class ParameterlessConstructors
 {
-   public static IEnumerable<ApiMember> In(MetadataReader reader)
+   public static IEnumerable<ApiMember> GetPublicAndProtectedConstructors(MetadataReader reader)
    {
       foreach(var handle in reader.TypeDefinitions)
       {
@@ -59,7 +59,7 @@ static class ParameterlessConstructors
       }
    }
 
-   /// <summary>DocFX keeps each type's own generic arity and separates nested types with a dot.</summary>
+   /// <summary>DocFX preserves each type's own generic arity and separates nested types with a dot.</summary>
    static string DocfxUid(MetadataReader reader, TypeDefinition type)
    {
       var declaring = type.GetDeclaringType();
@@ -88,7 +88,7 @@ static class ExtensionBlocks
          {
             var grouping = reader.GetTypeDefinition(groupingHandle);
             if(!reader.GetString(grouping.Name).StartsWith("<G>$", StringComparison.Ordinal)) continue;
-            var receivers = ReceiversOfTheMarkers(reader, names, grouping);
+            var receivers = GetReceiversByMarker(reader, names, grouping);
 
             foreach(var methodHandle in grouping.GetMethods())
             {
@@ -136,7 +136,7 @@ static class ExtensionBlocks
    /// Each marker type's receiver, by the marker type's name, from its &lt;Extension&gt;$ method's parameter. The marker type
    /// has the block's type parameters, as declared, where the grouping type has names of the compiler's own, such as $T0.
    ///</summary>
-   static Dictionary<string, Receiver> ReceiversOfTheMarkers(MetadataReader reader, TypeNames names, TypeDefinition grouping)
+   static Dictionary<string, Receiver> GetReceiversByMarker(MetadataReader reader, TypeNames names, TypeDefinition grouping)
    {
       var receivers = new Dictionary<string, Receiver>(StringComparer.Ordinal);
       foreach(var markerHandle in grouping.GetNestedTypes())

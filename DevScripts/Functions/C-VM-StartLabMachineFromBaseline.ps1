@@ -6,11 +6,11 @@ function C-VM-StartLabMachineFromBaseline {
 
     .DESCRIPTION
     Restores the 'baseline' checkpoint C-VM-CreateLabMachine took, of the prepared guest shut down, boots it, and waits
-    until the guest answers over PowerShell Direct and has its address on the network it shares with the host. A lab
+    until the guest responds over PowerShell Direct and has its address on the network it shares with the host. A lab
     machine that runs is turned off first, and whatever was in its guest is discarded: every run starts from the same guest.
 
     .PARAMETER GuestClockAheadByMinutes
-    Sets the guest's clock this many minutes ahead of the host's, or behind it when negative, for trying Compze between
+    Sets the guest's clock this many minutes ahead of the host's, or behind it when negative, for testing Compze between
     machines whose clocks disagree. The guest's clock then stays apart: neither Hyper-V nor the guest's Windows sets it
     back. Without the parameter the guest's clock follows the host's, as a Hyper-V guest's does.
 

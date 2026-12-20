@@ -34,12 +34,12 @@ $projectFolders = @(([xml](Get-Content -Raw -LiteralPath (Join-Path $repositoryR
     Select-Object -Unique)
 
 # A file belongs to the project whose folder holds it most nearly.
-function ProjectFolderOf([string]$File) {
+function Get-ProjectFolder([string]$File) {
     $projectFolders | Where-Object { $File.StartsWith("$_/", [StringComparison]::Ordinal) } |
         Sort-Object Length -Descending | Select-Object -First 1
 }
 
-$withPctTests = @($filesApplyingPct | ForEach-Object { ProjectFolderOf $_ } | Where-Object { $_ } | Sort-Object -Unique)
+$withPctTests = @($filesApplyingPct | ForEach-Object { Get-ProjectFolder $_ } | Where-Object { $_ } | Sort-Object -Unique)
 if ($withPctTests.Count -eq 0) { throw "No project of $Solution applies [PCT]: the regular expression in $PSCommandPath no longer finds the attribute." }
 
 $withPctTests

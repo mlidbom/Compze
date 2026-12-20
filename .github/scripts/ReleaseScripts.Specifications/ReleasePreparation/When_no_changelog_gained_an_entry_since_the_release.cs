@@ -10,13 +10,13 @@ public class When_no_changelog_gained_an_entry_since_the_release : ReleasePrepar
    {
       repository.AddPackage(LibraryId);
       repository.Commit("Add the library");
-      repository.ReleaseTheVersion();
+      repository.ReleaseCurrentVersion();
    });
 
    [XF] public void the_preparation_fails() => Outcome.Run.ExitCode.Must().Be(1);
 
-   [XF] public void it_refuses_saying_that_a_release_says_what_it_changes() =>
-      Printed.Must().Contain("C-Prepare-Release refuses, and changed nothing: no package has changelog entries, files under src/<PackageId>/changelog-entries, and a release's notes say what it changes.");
+   [XF] public void it_rejects_the_release_and_explains_why_changelog_entries_are_required() =>
+      Printed.Must().Contain("C-Prepare-Release rejected the release and changed no files. No package has changelog entries, files under src/<PackageId>/changelog-entries, and a release's notes say what it changes.");
 
    [XF] public void it_changes_no_file() => Outcome.ChangedFiles.Must().BeEmpty();
 }

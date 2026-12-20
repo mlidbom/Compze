@@ -13,7 +13,7 @@ function C-Export-ProjectsWithHistory {
     1. Clones the branch, by default this checkout's, into the temporary folder, and rewrites the clone with git filter-repo
        to the moved files: the folders of the projects, and the other paths given. Their history comes along, with the
        history of each path a moved file had before a rename brought it to where it is, followed back through every rename.
-    2. Keeps the release tags of the moved projects' packages, <package id>/v<version>, those of their former package ids
+    2. Preserves the release tags of the moved projects' packages, <package id>/v<version>, those of their former package ids
        given by -FormerPackageId too, and deletes Compze's others.
     3. Into the destination:
        - A folder that doesn't exist becomes the repository, on the branch main, with no remote.
@@ -62,50 +62,50 @@ function C-Export-ProjectsWithHistory {
     Set-StrictMode -Version Latest
 
     # Not named Git: a function of that name would be what & git calls, itself, without end.
-    function Invoke-GitIn([string]$Repository) {
+    function Invoke-RepositoryGit([string]$Repository) {
         $output = & git -c core.quotepath=false -C $Repository @args
         if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') failed in $Repository with exit code $LASTEXITCODE." }
         return $output
     }
 
-    function ProjectFolderOf([string]$ProjectName) {
+    function Get-ProjectFolder([string]$ProjectName) {
         $projectFile = @(Get-CsprojFiles -Path $script:CompzeRoot -Filter "$ProjectName.csproj")
         if ($projectFile.Count -ne 1) { throw "Found $($projectFile.Count) project files named $ProjectName.csproj: give the name of exactly one project." }
         return [IO.Path]::GetRelativePath($script:CompzeRoot, $projectFile[0].DirectoryName).Replace('\', '/')
     }
 
-    function EarlierPathsOfTheMovingFiles([string]$Repository, [string[]]$MovingPaths) {
+    function Get-PreviousExportPaths([string]$Repository, [string[]]$MovingPaths) {
         # Without a rename limit, git skips rename detection in a commit that changes more than a thousand files.
-        $renamesFromElsewhere = @(Invoke-GitIn $Repository -c diff.renameLimit=0 log '--format=' --name-status -M --diff-filter=R |
+        $renamesFromElsewhere = @(Invoke-RepositoryGit $Repository -c diff.renameLimit=0 log '--format=' --name-status -M --diff-filter=R |
                                       ForEach-Object { $fields = $_.Split("`t"); if ($fields.Count -eq 3) { [PSCustomObject]@{ Old = $fields[1]; New = $fields[2] } } } |
-                                      Where-Object { -not (IsUnder $_.Old $MovingPaths) })
+                                      Where-Object { -not (Test-PathInFolders $_.Old $MovingPaths) })
         $earlier = [Collections.Generic.HashSet[string]]::new()
         do {
-            $found = @($renamesFromElsewhere | Where-Object { ((IsUnder $_.New $MovingPaths) -or $earlier.Contains($_.New)) -and -not $earlier.Contains($_.Old) })
+            $found = @($renamesFromElsewhere | Where-Object { ((Test-PathInFolders $_.New $MovingPaths) -or $earlier.Contains($_.New)) -and -not $earlier.Contains($_.Old) })
             foreach ($rename in $found) { [void]$earlier.Add($rename.Old) }
         } while ($found.Count -gt 0)
         return @($earlier)
     }
 
-    function IsUnder([string]$FilePath, [string[]]$Folders) {
+    function Test-PathInFolders([string]$FilePath, [string[]]$Folders) {
         foreach ($folder in $Folders) { if ($FilePath -eq $folder -or $FilePath.StartsWith("$folder/")) { return $true } }
         return $false
     }
 
     $Destination = [IO.Path]::GetFullPath($Destination)
     $destinationExists = Test-Path $Destination
-    if ($destinationExists -and (Invoke-GitIn $Destination status --porcelain)) { throw "$Destination has uncommitted changes: commit or remove them first." }
-    if (-not $Branch) { $Branch = Invoke-GitIn $script:CompzeRoot rev-parse --abbrev-ref HEAD }
+    if ($destinationExists -and (Invoke-RepositoryGit $Destination status --porcelain)) { throw "$Destination has uncommitted changes: commit or remove them first." }
+    if (-not $Branch) { $Branch = Invoke-RepositoryGit $script:CompzeRoot rev-parse --abbrev-ref HEAD }
 
-    $projectFolders = @($Project | ForEach-Object { ProjectFolderOf $_ })
+    $projectFolders = @($Project | ForEach-Object { Get-ProjectFolder $_ })
     $movingPaths = @($projectFolders) + @($Path | ForEach-Object { $_.Replace('\', '/').TrimEnd('/') })
 
-    # Every version the rewritten references will need, asked for before anything changes.
-    $projectsAfterTheMove = @($Project) + @(if ($destinationExists) { Get-CsprojFiles -Path $Destination | ForEach-Object BaseName })
+    # Check that -PackageVersion supplies every version the rewritten references require before moving files.
+    $postExportProjects = @($Project) + @(if ($destinationExists) { Get-CsprojFiles -Path $Destination | ForEach-Object BaseName })
     $missingVersions = [Collections.Generic.SortedSet[string]]::new()
     $recordMissingVersion = {
         param($PackageId, $ProjectPath)
-        if ($projectsAfterTheMove -notcontains [IO.Path]::GetFileNameWithoutExtension($ProjectPath) -and -not $PackageVersion.ContainsKey($PackageId)) { [void]$missingVersions.Add($PackageId) }
+        if ($postExportProjects -notcontains [IO.Path]::GetFileNameWithoutExtension($ProjectPath) -and -not $PackageVersion.ContainsKey($PackageId)) { [void]$missingVersions.Add($PackageId) }
         return $null
     }.GetNewClosure()
     foreach ($projectFolder in $projectFolders) {
@@ -125,7 +125,7 @@ function C-Export-ProjectsWithHistory {
         if ($LASTEXITCODE -ne 0) { throw "Cloning $Branch of $($script:CompzeRoot) failed." }
 
         $pathsFile = Join-Path $workFolder 'paths.txt'
-        $allPaths = @($movingPaths) + @(EarlierPathsOfTheMovingFiles $clone $movingPaths)
+        $allPaths = @($movingPaths) + @(Get-PreviousExportPaths $clone $movingPaths)
         [IO.File]::WriteAllLines($pathsFile, [string[]]$allPaths)
         Push-Location $clone
         try {
@@ -133,36 +133,36 @@ function C-Export-ProjectsWithHistory {
             if ($LASTEXITCODE -ne 0) { throw "git filter-repo failed with exit code $LASTEXITCODE." }
         } finally { Pop-Location }
 
-        $packageIdsWhoseTagsMove = @($Project) + @($FormerPackageId)
-        $otherTags = @(Invoke-GitIn $clone tag --list | Where-Object { $packageIdsWhoseTagsMove -notcontains $_.Split('/')[0] })
+        $exportedPackageIds = @($Project) + @($FormerPackageId)
+        $otherTags = @(Invoke-RepositoryGit $clone tag --list | Where-Object { $exportedPackageIds -notcontains $_.Split('/')[0] })
         for ($first = 0; $first -lt $otherTags.Count; $first += 200) {
-            Invoke-GitIn $clone tag --delete @($otherTags[$first..([math]::Min($first + 199, $otherTags.Count - 1))]) | Out-Null
+            Invoke-RepositoryGit $clone tag --delete @($otherTags[$first..([math]::Min($first + 199, $otherTags.Count - 1))]) | Out-Null
         }
 
         if (-not $destinationExists) {
-            Invoke-GitIn $clone branch -m main | Out-Null
-            if ((Invoke-GitIn $clone remote) -contains 'origin') { Invoke-GitIn $clone remote remove origin }
+            Invoke-RepositoryGit $clone branch -m main | Out-Null
+            if ((Invoke-RepositoryGit $clone remote) -contains 'origin') { Invoke-RepositoryGit $clone remote remove origin }
             Move-Item -LiteralPath $clone -Destination $Destination
         } else {
-            Invoke-GitIn $Destination fetch --quiet --no-tags $clone "+refs/heads/${Branch}:refs/compze-export/moved" | Out-Null
-            Invoke-GitIn $Destination fetch --quiet $clone 'refs/tags/*:refs/tags/*' | Out-Null
-            Invoke-GitIn $Destination merge --quiet --allow-unrelated-histories --no-ff -m "Bring $($Project -join ', ') from Compze, with their history" refs/compze-export/moved | Out-Null
-            Invoke-GitIn $Destination update-ref -d refs/compze-export/moved | Out-Null
+            Invoke-RepositoryGit $Destination fetch --quiet --no-tags $clone "+refs/heads/${Branch}:refs/compze-export/moved" | Out-Null
+            Invoke-RepositoryGit $Destination fetch --quiet $clone 'refs/tags/*:refs/tags/*' | Out-Null
+            Invoke-RepositoryGit $Destination merge --quiet --allow-unrelated-histories --no-ff -m "Bring $($Project -join ', ') from Compze, with their history" refs/compze-export/moved | Out-Null
+            Invoke-RepositoryGit $Destination update-ref -d refs/compze-export/moved | Out-Null
         }
     } finally {
         if (Test-Path $workFolder) { Remove-Item -LiteralPath $workFolder -Recurse -Force }
     }
 
-    $projectsOfTheDestination = @{}
-    foreach ($projectFile in @(Get-CsprojFiles -Path $Destination)) { $projectsOfTheDestination[$projectFile.BaseName] = $projectFile.FullName }
+    $destinationProjects = @{}
+    foreach ($projectFile in @(Get-CsprojFiles -Path $Destination)) { $destinationProjects[$projectFile.BaseName] = $projectFile.FullName }
     $decide = {
         param($PackageId, $ProjectPath)
         if (Test-Path -LiteralPath $ProjectPath) { return 'Project' }
         return $PackageVersion[$PackageId]
     }.GetNewClosure()
-    $changed = @($projectsOfTheDestination.Values | Where-Object { Convert-ProjectFileReferences -ProjectFile $_ -Decide $decide -ProjectsOfThisRepository $projectsOfTheDestination })
+    $changed = @($destinationProjects.Values | Where-Object { Convert-ProjectFileReferences -ProjectFile $_ -Decide $decide -RepositoryProjects $destinationProjects })
     if ($changed.Count -gt 0) {
-        Invoke-GitIn $Destination add --all | Out-Null
-        Invoke-GitIn $Destination commit --quiet -m "Reference this repository's projects as projects, and the other packages at a version" -m "The flex references Compze's FlexRef wrote, and package references to projects that have just arrived." | Out-Null
+        Invoke-RepositoryGit $Destination add --all | Out-Null
+        Invoke-RepositoryGit $Destination commit --quiet -m "Reference this repository's projects as projects, and the other packages at a version" -m "The flex references Compze's FlexRef wrote, and package references to projects that have just arrived." | Out-Null
     }
 }

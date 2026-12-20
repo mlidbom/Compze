@@ -27,7 +27,7 @@ $PSNativeCommandUseErrorActionPreference = $true
 
 . "$PSScriptRoot/lib/CiCoverage.ps1"
 
-$verification = GetCiVerification $Repository $CommitSha
+$verification = Get-CiVerification $Repository $CommitSha
 $verification.Report | ForEach-Object { Write-Host $_ }
 if ($verification.PassedRun) { exit 0 }
 exit 1

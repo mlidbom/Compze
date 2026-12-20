@@ -8,7 +8,7 @@ function C-VM-RemoveLabMachine {
     Turns the lab machine off if it runs, removes it from Hyper-V and deletes its folder. Whatever is in its guest is
     lost; C-VM-CreateLabMachine makes a new one. The lab's folder and the guest credential in it stay.
 
-    Asks before removing; pass -Confirm:$false to remove without asking.
+    Prompts for confirmation before removal. Pass -Confirm:$false to skip the prompt.
 
     .PARAMETER OnThisMachine
     Remove the lab machine on this machine's Hyper-V, even when the lab's folder names a Hyper-V host to run it on

@@ -21,7 +21,7 @@ function Get-PackableProjectPackageIds {
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/CompzeVersion.ps1")
     [xml]$solution = Get-Content $script:CompzeSolutionPath
     $solutionRoot = Split-Path -Parent $script:CompzeSolutionPath
-    $compzeVersion = ReadCompzeVersion ([System.IO.File]::ReadAllText((Join-Path $script:CompzeRoot $script:CompzeVersionFile)))
+    $compzeVersion = Read-CompzeVersion ([System.IO.File]::ReadAllText((Join-Path $script:CompzeRoot $script:CompzeVersionFile)))
 
     $packages = @()
     foreach ($projectPathAttribute in $solution.SelectNodes('//Project/@Path')) {
@@ -32,7 +32,7 @@ function Get-PackableProjectPackageIds {
         }
 
         if ($projectPathAttribute.Value.Replace('\', '/') -notmatch '^src/([^/]+)/\1\.csproj$') { continue }
-        $version = GetPublishedVersionOfProject ([System.IO.File]::ReadAllText($projectPath)) $compzeVersion
+        $version = Get-PublishedPackageVersion ([System.IO.File]::ReadAllText($projectPath)) $compzeVersion
         if (-not $version) { continue }
 
         $packages += [PSCustomObject]@{

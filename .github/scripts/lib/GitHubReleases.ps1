@@ -40,7 +40,7 @@ function UploadGitHubReleaseAsset($Tag, $Release, $Path) {
     if ($LASTEXITCODE -ne 0) { throw "Failed to upload $Path" }
 }
 
-# Keep the release a draft until every asset is present. A retry resumes the same draft with the same artifact.
+# Leave the release in draft status until every asset is present. A retry resumes the same draft with the same artifact.
 function CreateGitHubRelease($Package, [string]$NupkgsPath, [string]$Commit, [switch]$Verbose) {
     $assets = @(GetReleaseAssets $Package $NupkgsPath)
     if ($Verbose) {

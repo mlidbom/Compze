@@ -30,7 +30,7 @@ function C-Test-Commit {
 
     .PARAMETER MaxCpuCount
     How many MSBuild nodes the build before the tests uses, and the clean before it: C-Build's -MaxCpuCount. By default 8,
-    or one for each logical processor on a machine with fewer. MSBuild keeps them for later builds unless the environment
+    or one for each logical processor on a machine with fewer. MSBuild retains them for later builds unless the environment
     variable MSBUILDDISABLENODEREUSE is 1.
     
     .PARAMETER Clean
@@ -100,7 +100,7 @@ function C-Test-Commit {
     )
     
     # Validate mutually exclusive parameters
-    #bug: -MaxFailures defaults to 1, so this refuses every -FailureText call, the documented example included. Whether
+    #bug: -MaxFailures defaults to 1, so this rejects every -FailureText call, the documented example included. Whether
     #   the default should apply only without -FailureText ($PSBoundParameters.ContainsKey('MaxFailures')) is undecided.
     if ($FailureText -and $MaxFailures -ge 0) {
         Write-CommandFailure -Command $PSCmdlet -Message "Parameters -FailureText and -MaxFailures are mutually exclusive. Use one or the other."
@@ -129,8 +129,8 @@ function C-Test-Commit {
             $result = C-Run-TestRun -SolutionPath $script:CompzeSolutionPath
             
             # A test process that crashed fails the run without reporting a failed test: count that run as one failure.
-            $failuresInThisRun = if ($result.ExitCode -ne 0 -and $result.Failed -eq 0) { 1 } else { $result.Failed }
-            $totalFailures += $failuresInThisRun
+            $runFailures = if ($result.ExitCode -ne 0 -and $result.Failed -eq 0) { 1 } else { $result.Failed }
+            $totalFailures += $runFailures
             
             # Collect failed tests from this iteration
             if ($result.FailedTests -and $result.FailedTests.Count -gt 0) {
@@ -140,7 +140,7 @@ function C-Test-Commit {
             # Display iteration summary
             Show-TestIterationSummary -IterationNumber $i -TotalIterations $Iterations -Failed $result.Failed -Passed $result.Succeeded -Skipped $result.Skipped -Total $result.Executed -CumulativeFailures $totalFailures -ElapsedSeconds $result.ElapsedSeconds
             Show-OutputOfCrashedTestProcesses -TestAssemblyRuns $result.TestAssemblyRuns
-            Show-FilesTestProcessesLeftBehind -TestAssemblyRuns $result.TestAssemblyRuns
+            Show-ResidualTestProcessFiles -TestAssemblyRuns $result.TestAssemblyRuns
 
             # Check for FailureText if specified
             if ($FailureText) {

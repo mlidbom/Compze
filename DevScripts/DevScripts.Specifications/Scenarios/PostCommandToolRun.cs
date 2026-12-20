@@ -3,13 +3,13 @@ using ScriptScenarios;
 namespace DevScripts.Specifications.Scenarios;
 
 /// <summary>
-/// A run, after the command a scenario is about, of a tool that keeps sprojs in order, <c>C-FlexRef-Sync</c> or the csproj check,<br/>
+/// A run, after the command a scenario is about, of a sproj maintenance tool, <c>C-FlexRef-Sync</c> or the csproj check,<br/>
 /// <c>C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders</c>: whether it succeeded, and the files it changed.<br/>
-/// It succeeds changing nothing when the command left the repository as the tool keeps it.
+/// It succeeds changing nothing when the command left the repository in the format the tool enforces.
 /// </summary>
-public sealed class ToolRunAfterTheCommand
+public sealed class PostCommandToolRun
 {
-   internal ToolRunAfterTheCommand(ScriptRun run, IReadOnlyList<string> changedFiles)
+   internal PostCommandToolRun(ScriptRun run, IReadOnlyList<string> changedFiles)
    {
       Run = run;
       ChangedFiles = changedFiles;

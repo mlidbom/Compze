@@ -1,5 +1,5 @@
 # NOTE: Scripts that make changes should NOT log everything they do. They should only write output if something goes wrong.
-function Get-LastReleaseTagBefore {
+function Find-PreviousReleaseTag {
     <#
     .SYNOPSIS
     A package's last release before a commit: the release tag, <PackageId>/v<Version>, of the release that the commit comes after
@@ -16,7 +16,7 @@ function Get-LastReleaseTagBefore {
     .PARAMETER Commit
     The commit, or a name of it, such as a branch.
 
-    .PARAMETER IncludeTagsOfTheCommit
+    .PARAMETER IncludeCommitTags
     Counts a tag of the commit itself: for what the working tree changes since the commit, which comes after the commit's
     release.
 
@@ -29,13 +29,13 @@ function Get-LastReleaseTagBefore {
         [string]$PackageId,
         [Parameter(Mandatory = $true)]
         [string]$Commit,
-        [switch]$IncludeTagsOfTheCommit
+        [switch]$IncludeCommitTags
     )
 
     $tags = @(git -C $script:CompzeRoot tag --list "$PackageId/v*" --merged $Commit --sort=-creatordate)
-    if (-not $IncludeTagsOfTheCommit) {
-        $tagsOfTheCommit = @(git -C $script:CompzeRoot tag --points-at $Commit)
-        $tags = @($tags | Where-Object { $tagsOfTheCommit -notcontains $_ })
+    if (-not $IncludeCommitTags) {
+        $commitTags = @(git -C $script:CompzeRoot tag --points-at $Commit)
+        $tags = @($tags | Where-Object { $commitTags -notcontains $_ })
     }
     $tags | Select-Object -First 1
 }

@@ -11,7 +11,7 @@
 $script:ChangelogEntriesFolder = 'changelog-entries'
 
 # The entry of a package with no changes of its own in a release: every release publishes all of Compze's packages.
-$script:NoChangesOfItsOwnEntry = "- No changes of its own: every release publishes all of Compze's packages."
+$script:UnchangedPackageEntry = "- No changes of its own: every release publishes all of Compze's packages."
 
 function Read-ReleaseChangelog([string]$Path) {
     # The changelog, as ConvertFrom-ReleaseChangelogLines reads it, with its File (Read-ReleaseTextFile) to write it back to.
@@ -22,8 +22,8 @@ function Read-ReleaseChangelog([string]$Path) {
 
 function ConvertFrom-ReleaseChangelogLines([string[]]$Lines, [string]$Source) {
     # The changelog of the lines: its Preamble lines, and its versions' Sections, each with its Version, its Heading and its
-    # Entries, its lines without the blank lines at either end. Refuses a section whose heading names no version: the
-    # entries that await a release are files of their own. $Source names the changelog in a refusal.
+    # Entries, its lines without the blank lines at either end. Rejects a section whose heading names no version: the
+    # entries that await a release are files of their own. $Source names the changelog in a rejection.
     $headingIndexes = @(for ($index = 0; $index -lt $Lines.Count; $index++) { if ($Lines[$index] -match '^## ') { $index } })
     $preambleEnd = if ($headingIndexes.Count -gt 0) { $headingIndexes[0] } else { $Lines.Count }
     $sections = @(for ($position = 0; $position -lt $headingIndexes.Count; $position++) {

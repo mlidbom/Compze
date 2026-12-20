@@ -1,13 +1,13 @@
-function Get-LastCompileOfEachProject {
+function Get-LatestProjectCompilations {
     <#
     .SYNOPSIS
     The last compile of each project a solution builds: when it wrote the project's assembly, and the warnings it reported
 
     .DESCRIPTION
     MSBuild reports a project's warnings only in a build that compiles it, so a build in which a project is up to date says
-    nothing of the warnings its code holds. The compiler keeps them instead: each compile of a project writes the warnings
+    nothing of the warnings its code holds. The compiler stores them. Each compile writes the warnings
     it reported to an error log, X.sarif, beside the assembly it compiled, obj\Debug\net11.0\X.dll (ErrorLog in
-    Directory.Build.targets). Every build writes it, Rider's too, so it tells of the last compile, whoever ran it.
+    Directory.Build.targets). Every build writes it, Rider's too, so it reflects the last compile, whoever ran it.
 
     A project's last compile is the one that wrote its latest Debug assembly: one left behind by an earlier target
     framework is passed over, as Get-BuiltOutputFolder passes over its output folder.
@@ -24,12 +24,12 @@ function Get-LastCompileOfEachProject {
     - Project: the project's name
     - CompiledAtUtc: when its last compile wrote its assembly, or $null when no compiled assembly was found
     - Warnings: the warnings its last compile reported, each a line as MSBuild writes a warning, or $null when unknown
-    - WhyTheWarningsAreUnknown: when Warnings is $null, why
+    - MissingWarningsReason: when Warnings is $null, why
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$SolutionPath)
 
-    function Get-ProjectFilesTheSolutionBuilds {
+    function Get-BuildEnabledProjectFiles {
         $solutionFolder = Split-Path -Parent $SolutionPath
         ([xml](Get-Content -Raw -LiteralPath $SolutionPath)).SelectNodes('//Project') |
             Where-Object { $null -eq $_.SelectSingleNode("Build[@Project='false']") } |
@@ -48,14 +48,14 @@ function Get-LastCompileOfEachProject {
     }
 
     function Read-WarningsFromErrorLog([string]$ErrorLog, [string]$ProjectFile) {
-        # SARIF 1.0, as Directory.Build.targets asks of the compiler. It logs the warnings suppressed in the source too, with their suppressionStates.
+        # SARIF 1.0, as Directory.Build.targets requests from the compiler. It logs the warnings suppressed in the source too, with their suppressionStates.
         $results = (Get-Content -Raw -LiteralPath $ErrorLog | ConvertFrom-Json).runs[0].results
         $results |
             Where-Object { $_.level -eq 'warning' -and -not $_.suppressionStates } |
-            ForEach-Object { Format-AsMSBuildWritesAWarning -Result $_ -ProjectFile $ProjectFile }
+            ForEach-Object { Format-MSBuildWarning -Result $_ -ProjectFile $ProjectFile }
     }
 
-    function Format-AsMSBuildWritesAWarning($Result, [string]$ProjectFile) {
+    function Format-MSBuildWarning($Result, [string]$ProjectFile) {
         $where = 'CSC '
         if ($Result.locations) {
             $resultFile = $Result.locations[0].resultFile
@@ -64,30 +64,30 @@ function Get-LastCompileOfEachProject {
         "$where`: warning $($Result.ruleId): $($Result.message) [$ProjectFile]"
     }
 
-    function New-LastCompile([string]$ProjectFile, $CompiledAtUtc, $Warnings, $WhyTheWarningsAreUnknown) {
+    function New-LastCompile([string]$ProjectFile, $CompiledAtUtc, $Warnings, $MissingWarningsReason) {
         [pscustomobject]@{
             Project                  = [System.IO.Path]::GetFileNameWithoutExtension($ProjectFile)
             CompiledAtUtc            = $CompiledAtUtc
             Warnings                 = $Warnings
-            WhyTheWarningsAreUnknown = $WhyTheWarningsAreUnknown
+            MissingWarningsReason    = $MissingWarningsReason
         }
     }
 
-    foreach ($projectFile in (Get-ProjectFilesTheSolutionBuilds)) {
+    foreach ($projectFile in (Get-BuildEnabledProjectFiles)) {
         $assembly = Get-LatestCompiledAssembly -ProjectFile $projectFile
         if ($null -eq $assembly) {
-            New-LastCompile $projectFile -CompiledAtUtc $null -Warnings $null -WhyTheWarningsAreUnknown 'no compiled assembly of it in a Debug folder under its obj folder'
+            New-LastCompile $projectFile -CompiledAtUtc $null -Warnings $null -MissingWarningsReason 'no compiled assembly of it in a Debug folder under its obj folder'
             continue
         }
 
         $errorLog = Get-Item -LiteralPath ([System.IO.Path]::ChangeExtension($assembly.FullName, '.sarif')) -ErrorAction SilentlyContinue
         if ($null -eq $errorLog) {
-            New-LastCompile $projectFile -CompiledAtUtc $assembly.LastWriteTimeUtc -Warnings $null -WhyTheWarningsAreUnknown 'no error log beside its assembly'
+            New-LastCompile $projectFile -CompiledAtUtc $assembly.LastWriteTimeUtc -Warnings $null -MissingWarningsReason 'no error log beside its assembly'
         } elseif ($errorLog.LastWriteTimeUtc -lt $assembly.LastWriteTimeUtc) {
-            New-LastCompile $projectFile -CompiledAtUtc $assembly.LastWriteTimeUtc -Warnings $null -WhyTheWarningsAreUnknown 'its error log is older than its assembly'
+            New-LastCompile $projectFile -CompiledAtUtc $assembly.LastWriteTimeUtc -Warnings $null -MissingWarningsReason 'its error log is older than its assembly'
         } else {
             $warnings = @(Read-WarningsFromErrorLog -ErrorLog $errorLog.FullName -ProjectFile $projectFile)
-            New-LastCompile $projectFile -CompiledAtUtc $assembly.LastWriteTimeUtc -Warnings $warnings -WhyTheWarningsAreUnknown $null
+            New-LastCompile $projectFile -CompiledAtUtc $assembly.LastWriteTimeUtc -Warnings $warnings -MissingWarningsReason $null
         }
     }
 }

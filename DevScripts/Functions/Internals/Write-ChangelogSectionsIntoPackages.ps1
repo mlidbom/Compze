@@ -7,7 +7,7 @@ function Write-ChangelogSectionsIntoPackages {
 
     .DESCRIPTION
     Release notes are what nuget.org's package page and NuGet clients show as what a version changed. A package whose
-    changelog has no section for its version gets none: the release refuses to publish such a package anyway
+    changelog has no section for its version gets none: the release checks reject such a package
     (.github/scripts/lib/ReleaseDetails.ps1).
 
     The changelog sections are read as the release scripts read them (.github/scripts/lib/Changelogs.ps1), so a
@@ -25,15 +25,15 @@ function Write-ChangelogSectionsIntoPackages {
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/Changelogs.ps1")
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/PackageManifests.ps1")
 
-    # FindProjectChangelogPath finds changelogs relative to the repository root.
+    # Find-ProjectChangelogPath finds changelogs relative to the repository root.
     Push-Location $script:CompzeRoot
     try {
         foreach ($nupkg in @(Get-ChildItem -LiteralPath $NupkgsDirectory -Filter "*.nupkg" | Where-Object Extension -eq '.nupkg')) {
-            $manifest = ReadNupkgManifest $nupkg.FullName
-            $changelogPath = FindProjectChangelogPath $manifest.PackageId
+            $manifest = Read-NupkgManifest $nupkg.FullName
+            $changelogPath = Find-ProjectChangelogPath $manifest.PackageId
             if (-not $changelogPath) { continue }
-            $changelogSection = ExtractChangelogSectionForVersion $changelogPath $manifest.Version
-            if ($changelogSection) { WriteReleaseNotesIntoNupkg $nupkg.FullName $changelogSection }
+            $changelogSection = Get-VersionChangelogSection $changelogPath $manifest.Version
+            if ($changelogSection) { Set-NupkgReleaseNotes $nupkg.FullName $changelogSection }
         }
     } finally {
         Pop-Location

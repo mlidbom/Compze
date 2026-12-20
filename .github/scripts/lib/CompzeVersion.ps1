@@ -12,7 +12,7 @@ $script:CompzeVersionFile = 'CompzeVersion.props'
 # publishes it.
 $script:LocalOnlyPackageVersion = '0.0.0-not-published-to-nuget'
 
-function ReadCompzeVersion([string]$CompzeVersionFileText) {
+function Read-CompzeVersion([string]$CompzeVersionFileText) {
     # The version that the text of CompzeVersion.props sets; $null for no text, as at a commit that has no such file.
     if (-not $CompzeVersionFileText) { return $null }
     $version = [regex]::Match($CompzeVersionFileText, '<Version>([^<]+)</Version>')
@@ -20,7 +20,7 @@ function ReadCompzeVersion([string]$CompzeVersionFileText) {
     return $version.Groups[1].Value.Trim()
 }
 
-function GetPublishedVersionOfProject([string]$ProjectFileText, [string]$CompzeVersion) {
+function Get-PublishedPackageVersion([string]$ProjectFileText, [string]$CompzeVersion) {
     # The version at which releases publish the package of a project src/<PackageId>/<PackageId>.csproj, from the text of
     # its project file and the version CompzeVersion.props sets at the same commit: the version the project file states,
     # if it states one, and Compze's version otherwise. $null for a project no release publishes: one that isn't packable,
@@ -34,14 +34,14 @@ function GetPublishedVersionOfProject([string]$ProjectFileText, [string]$CompzeV
     return $CompzeVersion
 }
 
-function GetCompzePackages([string]$RepositoryRoot) {
+function Get-CompzePackages([string]$RepositoryRoot) {
     # Each package that releases publish, of the repository at $RepositoryRoot: its PackageId, its Version, and its
     # Changelog, src/<PackageId>/CHANGELOG.md, from the repository's root. Ordered by package id.
-    $compzeVersion = ReadCompzeVersion ([System.IO.File]::ReadAllText((Join-Path $RepositoryRoot $script:CompzeVersionFile)))
+    $compzeVersion = Read-CompzeVersion ([System.IO.File]::ReadAllText((Join-Path $RepositoryRoot $script:CompzeVersionFile)))
     foreach ($folder in @(Get-ChildItem -LiteralPath (Join-Path $RepositoryRoot 'src') -Directory | Sort-Object Name)) {
         $projectFile = Join-Path $folder.FullName "$($folder.Name).csproj"
         if (-not (Test-Path -LiteralPath $projectFile)) { continue }
-        $version = GetPublishedVersionOfProject ([System.IO.File]::ReadAllText($projectFile)) $compzeVersion
+        $version = Get-PublishedPackageVersion ([System.IO.File]::ReadAllText($projectFile)) $compzeVersion
         if ($version) { [PSCustomObject]@{ PackageId = $folder.Name; Version = $version; Changelog = "src/$($folder.Name)/CHANGELOG.md" } }
     }
 }

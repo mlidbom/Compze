@@ -1,7 +1,7 @@
-function Get-ArgumentsThatKeepABuildToItsShareOfTheMachine {
+function Get-MSBuildNodeCountAndPriorityArguments {
     <#
     .SYNOPSIS
-    What the scripts' builds, packs and cleans pass to MSBuild to keep to their share of the machine
+    MSBuild node count and priority arguments for builds, packs and cleans
 
     .DESCRIPTION
     -maxCpuCount, how many MSBuild nodes the build uses, and -lowPriority, which runs MSBuild and its nodes below normal
@@ -10,7 +10,7 @@ function Get-ArgumentsThatKeepABuildToItsShareOfTheMachine {
     Not for dotnet test: its test hosts would inherit the low priority, and tests that wait on time would fail on a busy
     machine.
 
-    Node reuse is left to MSBuild: it keeps its nodes after a build, for the next build to reuse, unless the environment
+    Node reuse is left to MSBuild: it retains its nodes after a build, for the next build to reuse, unless the environment
     variable MSBUILDDISABLENODEREUSE is 1.
 
     .PARAMETER MaxCpuCount

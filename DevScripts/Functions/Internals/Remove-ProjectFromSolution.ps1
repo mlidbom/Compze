@@ -8,7 +8,7 @@ function Remove-ProjectFromSolution {
     .DESCRIPTION
     Removes the project's line from the .slnx, and the solution folders it leaves empty, if the solution holds it.
     The project is found by its file name, <ProjectName>.csproj, wherever it lies: src/ or test/ in the flat layout.
-    The file is edited as text, so it keeps its own formatting, such as its indentation.
+    The file is edited as text, so it preserves its formatting, such as its indentation.
 
     .PARAMETER ProjectName
     The name of the project to remove from the solution

@@ -26,7 +26,7 @@ function C-Validate-SolutionStructure {
 
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/SolutionStructure.ps1")
 
-    $violations = @(GetSolutionStructureViolations)
+    $violations = @(Get-SolutionStructureViolations)
     if ($violations.Count -gt 0) {
         $violations | ForEach-Object { Write-Host $_ -ForegroundColor Red }
         Write-CommandFailure -Command $PSCmdlet -Message "The solution structure has $($violations.Count) violation(s), listed above."

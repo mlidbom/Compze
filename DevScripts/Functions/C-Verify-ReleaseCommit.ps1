@@ -42,39 +42,39 @@ Function C-Verify-ReleaseCommit {
     git -C $script:CompzeRoot fetch --quiet --no-tags --no-write-fetch-head $remote $commit
 
     if (!$resume) {
-        $verification = GetCiVerification $repository $commit
+        $verification = Get-CiVerification $repository $commit
         if ($verification.StillRunning) {
             $RunId = $verification.StillRunning.Id
         } elseif (!$verification.PassedRun) {
             Write-Host "No full run covering commit $commit has passed or is in progress. Starting CI on $Branch."
-            $RunId = StartFullCi $repository $Branch $commit
+            $RunId = Start-FullCiRun $repository $Branch $commit
         }
     }
     if ($RunId) {
         Write-Host "Verifying release commit $commit, waiting for https://github.com/$repository/actions/runs/$RunId"
-        WaitForCiRunToComplete $repository $RunId
-        $verification = GetCiVerification $repository $commit
+        Wait-CiRunCompletion $repository $RunId
+        $verification = Get-CiVerification $repository $commit
     }
 
     $verification.Report | ForEach-Object { Write-Host $_ }
     if (!$verification.PassedRun) { throw "Release commit $commit failed its CI verification." }
-    $warningCount = ReportTheWarningsCiBuildsReported $repository $verification.Jobs
+    $warningCount = Write-CiBuildWarnings $repository $verification.Jobs
     if ($warningCount) { throw "Release commit $commit failed verification because CI reported build warnings." }
     Write-Host "Release commit $commit is verified."
 }
 
-function StartFullCi([string]$repository, [string]$Branch, [string]$commit) {
+function Start-FullCiRun([string]$repository, [string]$Branch, [string]$commit) {
     $dispatch = gh workflow run ci.yml --repo $repository --ref $Branch
     $url = $dispatch | Where-Object { $_ -cmatch '^https://github\.com/mlidbom/Compze/actions/runs/[0-9]+$' }
     if (!$url) { throw "GitHub accepted the CI dispatch on $Branch but gh returned no run URL. Output: $dispatch" }
     $RunId = ([uri]$url).Segments[-1]
-    $runCommit = WaitForDispatchedCiRun $repository $RunId
+    $runCommit = Wait-DispatchedCiRunCommit $repository $RunId
     if ($runCommit -ne $commit) { throw "$url started on $runCommit. Expected $commit on $Branch." }
     return [long]$RunId
 }
 
-# The commit the run tests, once GitHub's API has the run: in the run's first seconds, it answers 404.
-function WaitForDispatchedCiRun([string]$Repository, [long]$RunId) {
+# The commit the run tests, once GitHub's API has the run: in the run's first seconds, it responds with HTTP 404.
+function Wait-DispatchedCiRunCommit([string]$Repository, [long]$RunId) {
     $elapsed = [Diagnostics.Stopwatch]::StartNew()
     while ($true) {
         $commit = InvokeGitHubRead 'api', "repos/$Repository/actions/runs/$RunId", '--jq', '.head_sha' -NothingWhenNotFound
@@ -85,10 +85,10 @@ function WaitForDispatchedCiRun([string]$Repository, [long]$RunId) {
 }
 
 #gh run watch ends with an error when one of the many API calls it makes fails, such as on an HTTP 502 from GitHub,
-#while the run goes on. So the watch is repeated until the run itself says it has completed. The read that tells outlasts
+#while the run goes on. So the watch is repeated until the run itself says it has completed. The status check tolerates
 #a server error of about four and a half minutes, its 20 attempts: the wait is as long as a CI run, and ends on the first
 #failure that isn't a server error.
-function WaitForCiRunToComplete([string]$Repository, [long]$RunId) {
+function Wait-CiRunCompletion([string]$Repository, [long]$RunId) {
     $PSNativeCommandUseErrorActionPreference = $false
     while ($true) {
         gh run watch $RunId --repo $Repository --compact --interval 15 *> $null
@@ -100,10 +100,10 @@ function WaitForCiRunToComplete([string]$Repository, [long]$RunId) {
 
 # Writes how many warnings the builds of a CI run's jobs reported, and each of them once, with the path of the job's checkout
 # left out, and returns how many. Read from each job's log, where MSBuild writes each warning, and ends a build with how many it
-# reported, "    0 Warning(s)": a job that builds nothing, such as Choose the test jobs, has none. GetCiVerification
+# reported, "    0 Warning(s)": a job that builds nothing, such as Choose the test jobs, has none. Get-CiVerification
 # leaves skipped jobs out because they have no logs. Throws
 # when no job's log has that count: the warnings would go unseen.
-function ReportTheWarningsCiBuildsReported([string]$Repository, [object[]]$Jobs) {
+function Write-CiBuildWarnings([string]$Repository, [object[]]$Jobs) {
     $warnings = [Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
     $builds = 0
     $warningsCounted = 0
@@ -115,7 +115,7 @@ function ReportTheWarningsCiBuildsReported([string]$Repository, [object[]]$Jobs)
                 $builds++
                 $warningsCounted += [int]$Matches[1]
             } elseif ($text -match ': warning [A-Z]+\d+: ') {
-                $null = $warnings.Add((WithoutTheCheckoutsPath $text.Trim()))
+                $null = $warnings.Add((Remove-CheckoutPath $text.Trim()))
             }
         }
     }
@@ -132,6 +132,6 @@ function ReportTheWarningsCiBuildsReported([string]$Repository, [object[]]$Jobs)
 
 # A line of a runner's log, without the folder of the job's checkout, which differs between Linux and Windows runners, and
 # with forward slashes: so that the same warning reads the same from every job.
-function WithoutTheCheckoutsPath([string]$Line) {
+function Remove-CheckoutPath([string]$Line) {
     return ($Line -replace '(/home/runner/work|[A-Za-z]:\\a)[/\\][^/\\]+[/\\][^/\\]+[/\\]', '') -replace '\\', '/'
 }

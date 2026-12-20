@@ -64,11 +64,11 @@ function C-Set-PluggableComponents {
 
     .EXAMPLE
     C-Set-PluggableComponents -MySql
-    Configures the tests to run with MySQL, keeping the defaults' containers and transports
+    Configures the tests to run with MySQL, retaining the defaults' containers and transports
 
     .EXAMPLE
     C-Set-PluggableComponents -PostgreSql -Microsoft
-    Configures the tests to run only with PgSql and the Microsoft DI container, keeping the defaults' transports
+    Configures the tests to run only with PgSql and the Microsoft DI container, retaining the defaults' transports
 
     .EXAMPLE
     C-Set-PluggableComponents -AllSqlLayers
@@ -120,23 +120,23 @@ function C-Set-PluggableComponents {
 
     # The helpers come first: PowerShell knows a function only once its definition has run.
 
-    # Copies the file with the time of the copy as its last write time. Copy-Item keeps the source's, and a build copies
+    # Copies the file with the time of the copy as its last write time. Copy-Item preserves the source's, and a build copies
     # the configuration into the test projects' output folders only when it is newer than their copies.
-    function CopyAsWrittenNow([string]$source, [string]$destination) {
+    function Copy-FileWithCurrentTimestamp([string]$source, [string]$destination) {
         Copy-Item -Path $source -Destination $destination -Force
         (Get-Item $destination).LastWriteTime = Get-Date
     }
 
-    function ActiveCombinationsIn([string]$path) {
+    function Read-ActiveCombinations([string]$path) {
         @(Get-Content $path | Where-Object { $_ -match '^\s*[^#\s]' } | ForEach-Object { $_.Trim() })
     }
 
     # A file the tests can't read is moved to <file>.stale, so that the file is made again: one written before 2026-12-05,
     # which lists four components a line, the serializer among them, where Compze has one serializer since, or one that names
     # a SQL layer Compze dropped the same day.
-    function PutAsideIfTheTestsCannotReadIt([string]$path) {
+    function Move-ObsoleteTestConfiguration([string]$path) {
         if (-not (Test-Path $path)) { return }
-        $combinations = @(ActiveCombinationsIn $path)
+        $combinations = @(Read-ActiveCombinations $path)
         $why = if ($combinations | Where-Object { ($_ -split ':').Count -eq 4 }) {
             'listed combinations in the format before 2026-12-05, SqlLayer:DIContainer:Serializer:Transport'
         } elseif ($combinations | Where-Object { ($_ -split ':')[0] -in 'Sqlite', 'SqliteMemory' }) {
@@ -147,8 +147,8 @@ function C-Set-PluggableComponents {
         Write-Warning "$path $why. It is now $path.stale, and is made again from the defaults or the example: choose your combinations again with C-Set-PluggableComponents."
     }
 
-    PutAsideIfTheTestsCannotReadIt $testConfigDefaultsPath
-    PutAsideIfTheTestsCannotReadIt $testConfigPath
+    Move-ObsoleteTestConfiguration $testConfigDefaultsPath
+    Move-ObsoleteTestConfiguration $testConfigPath
 
     $selectedSqlLayers = @($sqlLayerNames.Keys | Where-Object { (Get-Variable -Name $_ -ValueOnly).IsPresent } | ForEach-Object { $sqlLayerNames[$_] })
     $selectedContainers = @($containerNames.Keys | Where-Object { (Get-Variable -Name $_ -ValueOnly).IsPresent } | ForEach-Object { $containerNames[$_] })
@@ -165,10 +165,10 @@ function C-Set-PluggableComponents {
                 Write-Error "Cannot create defaults file: example file not found at $testConfigExamplePath"
                 return
             }
-            CopyAsWrittenNow $testConfigExamplePath $testConfigDefaultsPath
+            Copy-FileWithCurrentTimestamp $testConfigExamplePath $testConfigDefaultsPath
         }
 
-        if (-not (Test-Path $testConfigPath)) { CopyAsWrittenNow $testConfigDefaultsPath $testConfigPath }
+        if (-not (Test-Path $testConfigPath)) { Copy-FileWithCurrentTimestamp $testConfigDefaultsPath $testConfigPath }
         return
     }
 
@@ -194,19 +194,19 @@ function C-Set-PluggableComponents {
             return
         }
         Write-Host "No defaults file found. Creating from example file..." -ForegroundColor Yellow
-        CopyAsWrittenNow $testConfigExamplePath $testConfigDefaultsPath
+        Copy-FileWithCurrentTimestamp $testConfigExamplePath $testConfigDefaultsPath
     }
 
     # No switches: the defaults as they are.
     if ($selectedSqlLayers.Count -eq 0 -and $selectedContainers.Count -eq 0) {
         if ($PSCmdlet.ShouldProcess($testConfigPath, "Apply default pluggable component combinations")) {
-            CopyAsWrittenNow $testConfigDefaultsPath $testConfigPath
-            foreach ($combination in (ActiveCombinationsIn $testConfigPath)) { Write-Host "  $combination" -ForegroundColor Cyan }
+            Copy-FileWithCurrentTimestamp $testConfigDefaultsPath $testConfigPath
+            foreach ($combination in (Read-ActiveCombinations $testConfigPath)) { Write-Host "  $combination" -ForegroundColor Cyan }
         }
         return
     }
 
-    $defaultCombinations = ActiveCombinationsIn $testConfigDefaultsPath
+    $defaultCombinations = Read-ActiveCombinations $testConfigDefaultsPath
     if ($defaultCombinations.Count -eq 0) {
         Write-Error "The defaults file, $testConfigDefaultsPath, has no combination that isn't commented out"
         return

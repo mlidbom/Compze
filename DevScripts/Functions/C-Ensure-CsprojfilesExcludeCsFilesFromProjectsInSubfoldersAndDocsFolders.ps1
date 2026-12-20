@@ -9,14 +9,12 @@ function C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolder
     comment saying so followed by an ItemGroup:
     - a project with other projects in its subfolders removes their files from its own (Compile, EmbeddedResource,
       None, Content);
-    - a project with _docs folders compiles none of their .cs files, while keeping them visible in Solution Explorer.
+    - a project with _docs folders compiles none of their .cs files, but still shows them in Solution Explorer.
 
-    A section is rewritten where it stands, added when it is new, and removed when nothing calls for it any more. It
-    stands before the project's flex references, where it agrees with C-FlexRef-Sync, which writes the flex references
-    last: a new section goes before them, or before </Project> in a project with none, and one that stands after them
-    moves before them. Nothing else in a .csproj is touched, a file keeps its line endings and its indentation, and a
-    file whose sections are already right is not written. Its indentation is that of its first indented element, as
-    FlexRef's sync takes it, so that neither rewrites the other's lines.
+    The command adds, updates or removes these sections as needed. They precede the flex references that
+    C-FlexRef-Sync writes last, or the closing </Project> tag when there are no flex references.
+    Both commands use the indentation of the first indented element. Existing line endings and all other
+    content are preserved. Files with the correct sections in place are left untouched.
 
     Which projects and _docs folders there are is what git sees: the files it tracks, and the new ones it doesn't
     ignore. Build output, such as the website's _site, and folders that link to others, such as its Compze junctions,

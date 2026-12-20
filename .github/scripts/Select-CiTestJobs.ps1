@@ -24,13 +24,13 @@ $ErrorActionPreference = "Stop"
 
 . "$PSScriptRoot/lib/CiTestJobs.ps1"
 
-AssertEveryPairIsTested
-$chosenJobs = @(SelectCiTestJobs $PersistenceLayers $Transports $OperatingSystems $TestFilter)
+Assert-CiPairCoverage
+$chosenJobs = @(Select-CiMatrixJobs $PersistenceLayers $Transports $OperatingSystems $TestFilter)
 if ($chosenJobs.Count -eq 0) {
     throw "The choices choose no test job: no job of the full matrix has a persistence layer, transport and operating system that are each chosen. Windows runs no MySql."
 }
 
-function MatrixOf([string]$OperatingSystem) {
+function Get-OperatingSystemMatrix([string]$OperatingSystem) {
     $entries = @($chosenJobs | Where-Object OperatingSystem -eq $OperatingSystem | ForEach-Object {
         [ordered]@{
             name            = NameOfCiTestJob $_
@@ -38,40 +38,40 @@ function MatrixOf([string]$OperatingSystem) {
             transport       = $_.Transport
             combinations    = @($_.Combinations | ForEach-Object { TextOfCiCombination $_ }) -join "`n"
             configuration   = $_.Configuration
-            'test-projects' = TestProjectsOfCiTestJob $_
-            build           = BuildOfCiTestJob $_
-            'dumps-artifact-label' = DumpsArtifactLabelOfCiTestJob $_
+            'test-projects' = Get-CiTestProjectSelection $_
+            build           = Get-CiBuildScope $_
+            'dumps-artifact-label' = Get-CiDumpArtifactLabel $_
             'test-filter'   = $_.TestFilter
         }
     })
     return ConvertTo-Json -InputObject $entries -Compress -Depth 3
 }
 
-function Tell([string]$What) {
-    Write-Host $What
-    if ($env:GITHUB_STEP_SUMMARY) { $What >> $env:GITHUB_STEP_SUMMARY }
+function Write-CiSummary([string]$Message) {
+    Write-Host $Message
+    if ($env:GITHUB_STEP_SUMMARY) { $Message >> $env:GITHUB_STEP_SUMMARY }
 }
 
 $fullMatrixJobCount = @(GetTheFullCiMatrix).Count
 $chosenJobNames = @($chosenJobs | ForEach-Object { NameOfCiTestJob $_ })
-$theFullMatrixNames = @(GetTheNamesOfTheFullCiMatrix)
-$isTheFullMatrix = $null -eq (Compare-Object $theFullMatrixNames $chosenJobNames)
+$fullMatrixJobNames = @(GetTheNamesOfTheFullCiMatrix)
+$isFullMatrix = $null -eq (Compare-Object $fullMatrixJobNames $chosenJobNames)
 
-if ($isTheFullMatrix) { Tell "This run tests the full matrix: all $fullMatrixJobCount test jobs." }
+if ($isFullMatrix) { Write-CiSummary "This run tests the full matrix: all $fullMatrixJobCount test jobs." }
 else {
-    Tell "This run tests part of the full matrix: $($chosenJobs.Count) of its $fullMatrixJobCount test jobs. A partial run never counts as the commit's verification: neither the release gate nor main's skip of a commit that an earlier run tested accepts it."
+    Write-CiSummary "This run tests part of the full matrix: $($chosenJobs.Count) of its $fullMatrixJobCount test jobs. A partial run never counts as the commit's verification: neither the release gate nor main's skip of a commit that an earlier run tested accepts it."
 }
-Tell ""
-Tell "The jobs marked so run every test project but the script specifications, which the script specifications' jobs run. The others run only the test projects with [PCT] tests, the only tests that depend on a job's pluggable components: lib/CiTestJobs.ps1 says why."
-Tell ""
-$chosenJobs | ForEach-Object { Tell "- $(NameOfCiTestJob $_)$(if ($_.RunsEveryTestProject) { ': every test project' + $(if ($_.WithoutTestProject) { " but $($_.WithoutTestProject)" }) })" }
+Write-CiSummary ""
+Write-CiSummary "The jobs marked so run every test project but the script specifications, which the script specifications' jobs run. The others run only the test projects with [PCT] tests, the only tests that depend on a job's pluggable components: lib/CiTestJobs.ps1 says why."
+Write-CiSummary ""
+$chosenJobs | ForEach-Object { Write-CiSummary "- $(NameOfCiTestJob $_)$(if ($_.RunsEveryTestProject) { ': every test project' + $(if ($_.WithoutTestProject) { " but $($_.WithoutTestProject)" }) })" }
 
 if ($env:GITHUB_OUTPUT) {
-    "linux=$(MatrixOf Linux)" >> $env:GITHUB_OUTPUT
-    "windows=$(MatrixOf Windows)" >> $env:GITHUB_OUTPUT
+    "linux=$(Get-OperatingSystemMatrix Linux)" >> $env:GITHUB_OUTPUT
+    "windows=$(Get-OperatingSystemMatrix Windows)" >> $env:GITHUB_OUTPUT
 }
 else {
     Write-Host ""
-    Write-Host "linux=$(MatrixOf Linux)"
-    Write-Host "windows=$(MatrixOf Windows)"
+    Write-Host "linux=$(Get-OperatingSystemMatrix Linux)"
+    Write-Host "windows=$(Get-OperatingSystemMatrix Windows)"
 }

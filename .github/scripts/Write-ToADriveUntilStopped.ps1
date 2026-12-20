@@ -5,7 +5,7 @@ as slow as it sometimes is by itself.
 
 .DESCRIPTION
 A Windows runner's C: is its operating-system disk, whose writes now and then take seconds, while D: stays fast. SQL Server
-LocalDB keeps tempdb, its system databases and its default trace on C: even when the DbPool service puts the test databases
+LocalDB stores tempdb, its system databases and its default trace on C: even when the DbPool service puts the test databases
 on D:, and a test can wait for those stalls with the processors idle (the diagnosing-ci-flakiness skill). A flake that shows
 only on a runner whose C: stalls can be hunted with this running beside the hunted tests: it writes a file over and over,
 each write going through to the disk, and so queues every other write to the drive behind its own.
