@@ -168,7 +168,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
                               failingTime: TimeSpan.FromMilliseconds(row.FailingTimeMilliseconds)))];
    }
 
-   public async Task<int> MarkAsSucceededAsync(TessageId tessageId, CancellationToken cancellationToken)
+   public async Task<int> ForgetHandledAsync(TessageId tessageId, CancellationToken cancellationToken)
    {
       return await _connectionFactory.UseCommandAsync(
          async command =>
@@ -176,8 +176,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
               .SetCommandText(
                   $"""
 
-                   UPDATE {_tables.InboxTessages}
-                       SET {TessageTable.Status} = {(int)InboxTessageStatus.Succeeded}
+                   DELETE FROM {_tables.InboxTessages}
                    WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
                        AND {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled}
 

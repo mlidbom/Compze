@@ -1,4 +1,5 @@
 using Compze.Abstractions;
+using Compze.SerializedData;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
 
@@ -12,9 +13,10 @@ interface IAnimalTevent : ITaggregateTeventWithIdentity
 {
    interface Born : IAnimalTevent, ITaggregateCreatedTevent;
 
+   ///<summary>An animal was given its <see cref="Name"/>, which was stored as <c>Called</c> before version 2 of the assembly's serialized data.</summary>
    interface Named : IAnimalTevent
    {
-      string Name { get; }
+      [RenamedFrom("Called", version: 2)] string Name { get; }
    }
 }
 

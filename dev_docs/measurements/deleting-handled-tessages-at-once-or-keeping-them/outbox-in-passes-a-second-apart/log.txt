@@ -1,0 +1,12 @@
+throughput-durable-keep-1 started 10:45:53 in measure-main-keep
+throughput-durable-keep-1 ended 10:49:23, after 210 s, C-Test exit code 1
+throughput-durable-delete-1 started 10:49:25 in measure-forgetting
+throughput-durable-delete-1 ended 10:52:09, after 164 s, C-Test exit code 0
+throughput-durable-keep-2 started 10:52:10 in measure-main-keep
+throughput-durable-keep-2 ended 10:54:50, after 160 s, C-Test exit code 0
+throughput-durable-delete-2 started 10:54:51 in measure-forgetting
+throughput-durable-delete-2 ended 10:57:42, after 171 s, C-Test exit code 0
+throughput-durable-keep-3 started 10:57:43 in measure-main-keep
+throughput-durable-keep-3 ended 11:00:29, after 165 s, C-Test exit code 0
+throughput-durable-delete-3 started 11:00:30 in measure-forgetting
+throughput-durable-delete-3 ended 11:03:16, after 166 s, C-Test exit code 0

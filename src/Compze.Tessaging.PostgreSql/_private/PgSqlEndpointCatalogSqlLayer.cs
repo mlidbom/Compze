@@ -18,6 +18,8 @@ partial class PgSqlEndpointCatalogSqlLayer(IPgSqlConnectionPool connectionFactor
    readonly PgSqlSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly IDatabaseProcessLocks _processLocks = processLocks;
 
+   public Task<IReadOnlyList<ITessagingSqlLayer.EndpointCatalogEntry>> GetEntriesAsync() => EntriesAsync(filterClause: "", addFilterParameter: _ => {});
+
    public async Task<ITessagingSqlLayer.EndpointCatalogEntry?> GetEntryByNameAsync(string endpointName) =>
       (await EntriesAsync($"WHERE {Catalog.EndpointName} = @filter", command => command.AddMediumTextParameter("filter", endpointName)).caf()).SingleOrDefault();
 

@@ -116,8 +116,10 @@ partial class Outbox
          });
          try
          {
+            //Never cancelled: a stop waits for the round to end. A cancelled command fails as the server's error on some engines,
+            //such as SqlClient's "Operation cancelled by user", which the loop would take for a failure, and fatal.
 #pragma warning disable VSTHRD002 // On the numbering's own thread (RunOnNamedThreadAsync): the wait holds no thread-pool thread.
-            var numbered = _storage.NumberTheCommittedAsync(MostInARound, _stopping.Token).GetAwaiter().GetResult();
+            var numbered = _storage.NumberTheCommittedAsync(MostInARound, CancellationToken.None).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
             _rounds.Locked(it =>
             {

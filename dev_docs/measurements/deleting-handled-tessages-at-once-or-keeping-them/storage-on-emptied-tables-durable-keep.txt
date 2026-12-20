@@ -1,0 +1,114 @@
+Runs the test projects the filter can match: Compze.Tests.Performance.Internals
+Passed!  - Failed:     0, Passed:     3, Skipped:     0, Total:     3, Duration: 5 m - Compze.Tests.Performance.Internals.dll (net11.0)
+
+=== The output of the tests that passed ===
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.InboxRetentionMeasurements.Storage_after_ten_thousand_handled_tessages(MsSql:Microsoft:NamedPipes)
+    Commit durability: Full. The inbox marks each handled tessage succeeded.
+    Storage of the inbox table E1_InboxTessages, emptied, before the tevents:
+      rows_in_table
+      0
+      index_name | page_count | mb | record_count | ghost_record_count | version_ghost_record_count | fragmentation_percent | page_fullness_percent
+      PK_E1_InboxTessages | 0 | 0 | 0 | 0 | 0 | 0.0 | 0.0
+      IX_E1_InboxStreamPosition | 0 | 0 | 0 | 0 | 0 | 0.0 | 0.0
+      IX_E1_InboxTessages_Unique_TessageId | 0 | 0 | 0 | 0 | 0 | 0.0 | 0.0
+      IX_E1_InboxFailedMarks | 0 | 0 | 0 | 0 | 0 | 0.0 | 0.0
+    10 000 tevents, ten units of work at once: 583 a second.
+    Storage of the inbox table E1_InboxTessages, right after:
+      rows_in_table
+      10000
+      index_name | page_count | mb | record_count | ghost_record_count | version_ghost_record_count | fragmentation_percent | page_fullness_percent
+      PK_E1_InboxTessages | 313 | 2 | 10000 | 0 | 0 | 0.3 | 97.1
+      IX_E1_InboxStreamPosition | 65 | 0 | 10000 | 0 | 0 | 1.5 | 98.8
+      IX_E1_InboxTessages_Unique_TessageId | 83 | 0 | 10000 | 0 | 0 | 98.8 | 65.5
+      IX_E1_InboxFailedMarks | 54 | 0 | 10000 | 1 | 934 | 22.2 | 95.0
+    Storage of the inbox table E1_InboxTessages, 75 s after:
+      rows_in_table
+      10000
+      index_name | page_count | mb | record_count | ghost_record_count | version_ghost_record_count | fragmentation_percent | page_fullness_percent
+      PK_E1_InboxTessages | 313 | 2 | 10000 | 0 | 0 | 0.3 | 97.1
+      IX_E1_InboxStreamPosition | 65 | 0 | 10000 | 0 | 0 | 1.5 | 98.8
+      IX_E1_InboxTessages_Unique_TessageId | 83 | 0 | 10000 | 0 | 0 | 98.8 | 65.5
+      IX_E1_InboxFailedMarks | 49 | 0 | 10000 | 1 | 0 | 22.4 | 95.8
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.InboxRetentionMeasurements.Storage_after_ten_thousand_handled_tessages(MySql:Microsoft:NamedPipes)
+    Commit durability: Full. The inbox marks each handled tessage succeeded.
+    Storage of the inbox table e1_inboxtessages, emptied, before the tevents:
+      rows_in_table
+      0
+    
+      Table | Op | Msg_type | Msg_text
+      compze_dbpool_000572.e1_inboxtessages | analyze | status | OK
+      estimated_rows | data_mb | secondary_indexes_mb | free_mb
+      0 | 0 | 0 | 0
+      index_name | pages | leaf_pages
+      IX_E1_InboxFailedMarks | 1 | 1
+      IX_E1_InboxStreamPosition | 1 | 1
+      IX_E1_InboxTessages_Unique_TessageId | 1 | 1
+      PRIMARY | 1 | 1
+      purge_history_list_length
+      78
+    3 000 tevents, ten units of work at once: 130 a second.
+    Storage of the inbox table e1_inboxtessages, right after:
+      rows_in_table
+      3000
+    
+      Table | Op | Msg_type | Msg_text
+      compze_dbpool_000572.e1_inboxtessages | analyze | status | OK
+      estimated_rows | data_mb | secondary_indexes_mb | free_mb
+      3000 | 1 | 0 | 4
+      index_name | pages | leaf_pages
+      IX_E1_InboxFailedMarks | 6 | 5
+      IX_E1_InboxStreamPosition | 13 | 12
+      IX_E1_InboxTessages_Unique_TessageId | 16 | 15
+      PRIMARY | 97 | 40
+      purge_history_list_length
+      357
+    Storage of the inbox table e1_inboxtessages, 75 s after:
+      rows_in_table
+      3000
+    
+      Table | Op | Msg_type | Msg_text
+      compze_dbpool_000572.e1_inboxtessages | analyze | status | OK
+      estimated_rows | data_mb | secondary_indexes_mb | free_mb
+      2924 | 1 | 0 | 4
+      index_name | pages | leaf_pages
+      IX_E1_InboxFailedMarks | 6 | 5
+      IX_E1_InboxStreamPosition | 13 | 12
+      IX_E1_InboxTessages_Unique_TessageId | 16 | 15
+      PRIMARY | 97 | 40
+      purge_history_list_length
+      8
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.InboxRetentionMeasurements.Storage_after_ten_thousand_handled_tessages(PgSql:Microsoft:NamedPipes)
+    Commit durability: Full. The inbox marks each handled tessage succeeded.
+    Storage of the inbox table e1_inboxtessages, emptied, before the tevents:
+      rows_in_table
+      0
+      heap_mb | indexes_mb | total_mb | n_live_tup | n_dead_tup | autovacuum_count | last_autovacuum
+      0.000000000000000000000000 | 0.03125000000000000000 | 0.03906250000000000000 | 0 | 0 | 4 | 12/20/2026 07:46:53
+      index_name | mb
+      e1_inboxtessages_pkey | 0.00781250000000000000
+      ix_e1_inboxfailedmarks | 0.00781250000000000000
+      ix_e1_inboxstreamposition | 0.00781250000000000000
+      ix_e1_inboxtessages_unique_tessageid | 0.00781250000000000000
+    10 000 tevents, ten units of work at once: 324 a second.
+    Storage of the inbox table e1_inboxtessages, right after:
+      rows_in_table
+      10000
+      heap_mb | indexes_mb | total_mb | n_live_tup | n_dead_tup | autovacuum_count | last_autovacuum
+      1.8437500000000000 | 2.0703125000000000 | 3.9453125000000000 | 10020 | 9981 | 4 | 12/20/2026 07:46:53
+      index_name | mb
+      e1_inboxtessages_pkey | 0.24218750000000000000
+      ix_e1_inboxfailedmarks | 1.0937500000000000
+      ix_e1_inboxstreamposition | 0.40625000000000000000
+      ix_e1_inboxtessages_unique_tessageid | 0.32812500000000000000
+    Storage of the inbox table e1_inboxtessages, 75 s after:
+      rows_in_table
+      10000
+      heap_mb | indexes_mb | total_mb | n_live_tup | n_dead_tup | autovacuum_count | last_autovacuum
+      1.8437500000000000 | 2.0703125000000000 | 3.9453125000000000 | 10020 | 10020 | 4 | 12/20/2026 07:46:53
+      index_name | mb
+      e1_inboxtessages_pkey | 0.24218750000000000000
+      ix_e1_inboxfailedmarks | 1.0937500000000000
+      ix_e1_inboxstreamposition | 0.40625000000000000000
+      ix_e1_inboxtessages_unique_tessageid | 0.32812500000000000000
+Failed: 0, Passed: 3, Skipped: 0, Total: 3, Elapsed: 305.1 seconds
+

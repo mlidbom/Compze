@@ -50,19 +50,22 @@ class EndpointTableSet
 
    ///<summary>The table-set <paramref name="endpoint"/> owns in the domain database it joins. Asserts that the endpoint's<br/>
    /// name is identifier material within the length cap — the storage constraint an exactly-once endpoint's name carries.</summary>
-   public static EndpointTableSet For(EndpointConfiguration endpoint)
+   public static EndpointTableSet For(EndpointConfiguration endpoint) => Named(endpoint.Name);
+
+   ///<summary>As <see cref="For"/>, for the endpoint named <paramref name="endpointName"/>.</summary>
+   internal static EndpointTableSet Named(string endpointName)
    {
-      AssertTheNameCanPrefixTables(endpoint.Name);
-      return new EndpointTableSet(endpoint.Name);
+      AssertTheNameCanPrefixTables(endpointName);
+      return new EndpointTableSet(endpointName);
    }
 
-   ///<summary>The table-set <paramref name="endpoint"/> owns in a domain database a test database pool sets up, prefixed with its<br/>
-   /// <paramref name="number"/> among the endpoints that join that database, such as <c>E1</c>, rather than its name: so the<br/>
+   ///<summary>The table-set the endpoint named <paramref name="endpointName"/> owns in a domain database a test database pool sets up, prefixed<br/>
+   /// with its <paramref name="number"/> among the endpoints that join that database, such as <c>E1</c>, rather than its name: so the<br/>
    /// endpoints of many tests have tables of the same names, whatever theirs. Asserts the name as <see cref="For"/> does, so that a<br/>
    /// test accepts no endpoint name that production refuses.</summary>
-   public static EndpointTableSet Numbered(EndpointConfiguration endpoint, int number)
+   internal static EndpointTableSet Numbered(string endpointName, int number)
    {
-      AssertTheNameCanPrefixTables(endpoint.Name);
+      AssertTheNameCanPrefixTables(endpointName);
       return new EndpointTableSet($"E{number}");
    }
 

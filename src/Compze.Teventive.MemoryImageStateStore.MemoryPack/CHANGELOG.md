@@ -4,6 +4,26 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MemoryPack will be
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.85.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.84.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.83.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.82.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.81.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.80.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

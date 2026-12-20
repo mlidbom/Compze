@@ -193,7 +193,7 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       public Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage) => _inner.SaveTessageSentToItselfAsync(tessage);
       public Task<bool> TryClaimForHandlingAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.TryClaimForHandlingAsync(tessage, cancellationToken);
       public Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync(CancellationToken cancellationToken) => _inner.GetUnHandledTessagesAsync(cancellationToken);
-      public Task MarkAsSucceededAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.MarkAsSucceededAsync(tessage, cancellationToken);
+      public Task ForgetHandledAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.ForgetHandledAsync(tessage, cancellationToken);
       public Task<bool> TryRecordFailedTryAsync(TransportTessage.InComing tessage, Administration.HandlingFailure failure, TimeSpan failingTime, CancellationToken cancellationToken) => _inner.TryRecordFailedTryAsync(tessage, failure, failingTime, cancellationToken);
       public Task<DateTime> MarkAsFailedAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.MarkAsFailedAsync(tessage, cancellationToken);
       public Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken) => _inner.GetFailedTessagesAsync(query, cancellationToken);

@@ -18,6 +18,8 @@ partial class MsSqlEndpointCatalogSqlLayer(IMsSqlConnectionPool connectionFactor
    readonly MsSqlSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly IDatabaseProcessLocks _processLocks = processLocks;
 
+   public Task<IReadOnlyList<ITessagingSqlLayer.EndpointCatalogEntry>> GetEntriesAsync() => EntriesAsync(filterClause: "", addFilterParameter: _ => {});
+
    public async Task<ITessagingSqlLayer.EndpointCatalogEntry?> GetEntryByNameAsync(string endpointName) =>
       (await EntriesAsync($"WHERE {Catalog.EndpointName} = @filter", command => command.AddNVarcharMaxParameter("filter", endpointName)).caf()).SingleOrDefault();
 

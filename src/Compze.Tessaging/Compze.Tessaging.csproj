@@ -51,6 +51,9 @@
       <PackageReference Include="Compze.Internals.Serialization" Version="$(CompzeInternalsSerializationVersion)" />
    </ItemGroup>
    <ItemGroup>
+      <PackageReference Include="Compze.SerializedData" Version="$(CompzeSerializedDataVersion)" />
+   </ItemGroup>
+   <ItemGroup>
       <PackageReference Include="Compze.Internals.TransactionsBX" Version="$(CompzeInternalsTransactionsBXVersion)" />
       <PackageReference Include="Compze.Internals.UnitOfWork" Version="$(CompzeInternalsUnitOfWorkVersion)" />
       <PackageReference Include="Compze.UnitOfWork" Version="$(CompzeInternalsUnitOfWorkVersion)" />

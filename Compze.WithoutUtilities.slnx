@@ -23,6 +23,7 @@
     <Project Path="test/Compze.Tests.ScratchPad/Compze.Tests.ScratchPad.csproj" />
     <Project Path="test/Compze.Tests.Unit/Compze.Tests.Unit.csproj" />
     <Project Path="test/Compze.Serialization.Testing.Specifications/Compze.Serialization.Testing.Specifications.csproj" />
+    <Project Path="test/Compze.SerializedDataMigrations.Specifications/Compze.SerializedDataMigrations.Specifications.csproj" />
     <Project Path="test/Compze.StoredFormats.Specifications/Compze.StoredFormats.Specifications.csproj" />
   </Folder>
   <Project Path="src/Compze.Abstractions/Compze.Abstractions.csproj" />

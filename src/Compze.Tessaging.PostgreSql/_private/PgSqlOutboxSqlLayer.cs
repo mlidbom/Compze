@@ -113,6 +113,76 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
             return await command.ExecutePreparedNonQueryAsync().caf();
          }).caf();
 
+   public async Task<IReadOnlyList<TessageId>> GetTheReceivedTessagesNoPredecessorNeedsAsync(EndpointId receiverId, int most, CancellationToken cancellationToken) =>
+      await _connectionFactory.ReadRowsAsync(
+         command =>
+         {
+            command.SetCommandText(
+                       $"""
+
+                        SELECT d.{DispatchingTable.TessageId}
+                        FROM {_tables.OutboxTessageDispatching} d
+                        WHERE d.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                          AND d.{DispatchingTable.IsReceived} = true
+                          AND d.{DispatchingTable.IsStranded} = false
+                          AND d.{DispatchingTable.DeliveryStreamSequenceNumber} < ({TheFloorOfTheStream})
+                        ORDER BY d.{DispatchingTable.DeliveryStreamSequenceNumber}
+                        LIMIT @Most;
+
+                        """)
+                   .AddParameter(DispatchingTable.EndpointId, receiverId.Value)
+                   .AddParameter("Most", most);
+         },
+         reader => new TessageId(reader.GetGuid(0)),
+         cancellationToken).caf();
+
+   ///<summary>The pair's floor, as <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetTheReceivedTessagesNoPredecessorNeedsAsync"/> says:<br/>
+   /// its last received sequence number below its first unreceived one. Null when nothing below the first unreceived one is received.</summary>
+   string TheFloorOfTheStream =>
+      $"""
+       SELECT MAX(received.{DispatchingTable.DeliveryStreamSequenceNumber})
+       FROM {_tables.OutboxTessageDispatching} received
+       WHERE received.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+         AND received.{DispatchingTable.IsReceived} = true
+         AND received.{DispatchingTable.DeliveryStreamSequenceNumber} < COALESCE((SELECT MIN(unreceived.{DispatchingTable.DeliveryStreamSequenceNumber})
+                                                                              FROM {_tables.OutboxTessageDispatching} unreceived
+                                                                              WHERE unreceived.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                                                                                AND unreceived.{DispatchingTable.IsReceived} = false
+                                                                                AND unreceived.{DispatchingTable.DeliveryStreamSequenceNumber} IS NOT NULL),
+                                                                             9223372036854775807)
+       """;
+
+   public async Task ForgetAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)
+   {
+      if(tessageIds.Count == 0) return;
+      await _connectionFactory.UseCommandAsync(
+         async command =>
+         {
+            command.SetCommandText(
+                       $"""
+
+                        SELECT {TessageTable.TessageId} FROM {_tables.OutboxTessages}
+                        WHERE {TessageTable.TessageId} = ANY(@Ids)
+                        ORDER BY {TessageTable.TessageId}
+                        FOR UPDATE;
+
+                        DELETE FROM {_tables.OutboxTessageDispatching}
+                        WHERE {DispatchingTable.TessageId} = ANY(@Ids)
+                          AND {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                          AND {DispatchingTable.IsReceived} = true
+                          AND {DispatchingTable.IsStranded} = false;
+
+                        DELETE FROM {_tables.OutboxTessages} m
+                        WHERE m.{TessageTable.TessageId} = ANY(@Ids)
+                          AND NOT EXISTS (SELECT 1 FROM {_tables.OutboxTessageDispatching} d WHERE d.{DispatchingTable.TessageId} = m.{TessageTable.TessageId});
+
+                        """)
+                   .AddParameter(DispatchingTable.EndpointId, receiverId.Value);
+            command.Parameters.AddWithValue("Ids", tessageIds.Select(it => it.Value).ToArray());
+            return await command.ExecuteNonQueryAsync(cancellationToken).caf();
+         }, cancellationToken).caf();
+   }
+
    public async Task<bool> RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
    {
       await _connectionFactory.UseCommandAsync(

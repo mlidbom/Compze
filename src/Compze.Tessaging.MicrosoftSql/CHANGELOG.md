@@ -4,6 +4,38 @@ All notable changes to Compze.Tessaging.MicrosoftSql will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.85.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.84.0-alpha
+
+- **A migration of the domain database's serialized data migrates the inboxes and outboxes** of every endpoint in the
+  database's catalog, whose SQL layer a migration program's container declares: it takes each endpoint's process lock, and is
+  refused while an endpoint runs; it is refused when a stored tessage's type isn't mapped, saying of a type whose tessages are
+  all delivered that they may be deleted instead; and it rewrites each stored tessage, read at the versions the database is
+  at as the endpoint reads it, as the endpoint writes it now. A tevent the endpoint scheduled to publish is rewritten too.
+- **A container that declares the Tessaging SQL layer checks the database's serialized data versions** as it first uses the
+  database, and refuses a database that isn't at its build's versions, with a message that says what to do.
+- **The Tessaging SQL layer works in a container that hosts no endpoint,** such as a migration program's: such a container
+  creates no endpoint tables, and uses those the endpoints created.
+- **Requires Compze.Internals.Sql 0.78.0-alpha (was 0.77.0-alpha), and Compze.Internals.Sql.SerializedData 0.78.0-alpha, a new dependency:** what a store's migrator implements.
+
+## 0.83.0-alpha
+
+- Deletes what an exactly-once endpoint's inbox has handled and its outbox has delivered: see Compze.Tessaging's changelog.
+
+## 0.82.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.81.0-alpha
+
+- **Requires Compze.TypeIdentifiers 0.71.0-alpha (was 0.70.2-alpha), and Compze.Internals.TypeIdentifiers.Interning
+  0.72.0-alpha (was 0.71.0-alpha),** where it uses the interner; the interner's SQL backends stay at 0.71.0-alpha. The
+  interner requires the core's exact version, so an application that pins Compze.TypeIdentifiers or the interner
+  raises the two together.
+
 ## 0.80.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

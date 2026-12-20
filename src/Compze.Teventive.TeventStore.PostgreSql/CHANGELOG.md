@@ -4,6 +4,39 @@ All notable changes to Compze.Teventive.TeventStore.PostgreSql will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.85.0-alpha
+
+- **A migration of the domain database's serialized data migrates the tevent store,** whose SQL layer a migration program's
+  container declares, where it was refused before: it is refused when the type of a tevent the store reads isn't mapped, and it
+  rewrites each such tevent, read at the versions the database is at, as the store writes it now. A tevent that a persisted
+  tevent migration replaced or removed, which no read of the store returns, stays at the versions it was stored at, so that an
+  application need not map the types it deleted after persisting its tevent migrations. The store has no lock of its own: the
+  migration of the inboxes and outboxes takes the endpoints' process locks.
+- **Depends on Compze.Teventive.TeventStore,** for its serializer.
+
+## 0.84.0-alpha
+
+- **A container that declares the tevent store's SQL layer checks the database's serialized data versions** as it first uses
+  the database, and refuses a database that isn't at its build's versions, with a message that says what to do.
+- **A migration of the domain database's serialized data is refused** by a migration program whose container declares the
+  tevent store's SQL layer: the tevent store's serialized data can't be migrated yet.
+- **Requires Compze.Internals.Sql 0.78.0-alpha (was 0.77.0-alpha), and Compze.Internals.Sql.SerializedData 0.78.0-alpha, a new dependency.**
+
+## 0.83.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.82.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.81.0-alpha
+
+- **Requires Compze.TypeIdentifiers 0.71.0-alpha (was 0.70.2-alpha), and Compze.Internals.TypeIdentifiers.Interning
+  0.72.0-alpha (was 0.71.0-alpha),** where it uses the interner; the interner's SQL backends stay at 0.71.0-alpha. The
+  interner requires the core's exact version, so an application that pins Compze.TypeIdentifiers or the interner
+  raises the two together.
+
 ## 0.80.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

@@ -1,0 +1,39 @@
+throughput-durable-keep-1 started 07:54:26, durable: True, deletes at once: False
+throughput-durable-keep-1 ended 07:57:00, after 154 s, C-Test exit code 0
+throughput-durable-delete-1 started 07:57:00, durable: True, deletes at once: True
+throughput-durable-delete-1 ended 07:59:42, after 162 s, C-Test exit code 0
+throughput-durable-keep-2 started 07:59:42, durable: True, deletes at once: False
+throughput-durable-keep-2 ended 08:02:19, after 157 s, C-Test exit code 0
+throughput-durable-delete-2 started 08:02:19, durable: True, deletes at once: True
+throughput-durable-delete-2 ended 08:04:56, after 158 s, C-Test exit code 0
+throughput-durable-keep-3 started 08:04:56, durable: True, deletes at once: False
+throughput-durable-keep-3 ended 08:07:40, after 163 s, C-Test exit code 0
+throughput-durable-delete-3 started 08:07:40, durable: True, deletes at once: True
+throughput-durable-delete-3 ended 08:10:17, after 157 s, C-Test exit code 0
+retention-and-cleanup-durable started 08:10:17, durable: True, deletes at once: False
+retention-and-cleanup-durable started 08:28:55, durable: True, deletes at once: False
+retention-and-cleanup-durable ended 08:42:26, after 811 s, C-Test exit code 0
+storage-durable-keep started 08:42:26, durable: True, deletes at once: False
+storage-durable-keep ended 08:47:19, after 292 s, C-Test exit code 1
+storage-durable-delete started 08:47:19, durable: True, deletes at once: True
+storage-durable-delete ended 08:51:57, after 279 s, C-Test exit code 1
+server-work-durable-keep-1 started 08:51:57, durable: True, deletes at once: False
+server-work-durable-keep-1 ended 08:53:33, after 96 s, C-Test exit code 0
+server-work-durable-delete-1 started 08:53:33, durable: True, deletes at once: True
+server-work-durable-delete-1 ended 08:55:09, after 96 s, C-Test exit code 0
+throughput-durable-keep-4 started 08:55:09, durable: True, deletes at once: False
+throughput-durable-keep-4 ended 08:56:06, after 57 s, C-Test exit code 0
+throughput-durable-delete-4 started 08:56:06, durable: True, deletes at once: True
+throughput-durable-delete-4 ended 08:57:04, after 58 s, C-Test exit code 0
+throughput-durable-keep-5 started 08:57:04, durable: True, deletes at once: False
+throughput-durable-keep-5 ended 08:58:02, after 58 s, C-Test exit code 0
+throughput-durable-delete-5 started 08:58:02, durable: True, deletes at once: True
+throughput-durable-delete-5 ended 08:59:00, after 58 s, C-Test exit code 0
+throughput-durable-keep-6 started 08:59:00, durable: True, deletes at once: False
+throughput-durable-keep-6 ended 08:59:59, after 59 s, C-Test exit code 0
+throughput-durable-delete-6 started 08:59:59, durable: True, deletes at once: True
+throughput-durable-delete-6 ended 09:00:57, after 58 s, C-Test exit code 0
+storage-on-emptied-tables-durable-keep started 09:01:39, durable: True, deletes at once: False
+storage-on-emptied-tables-durable-keep ended 09:06:45, after 307 s, C-Test exit code 0
+storage-on-emptied-tables-durable-delete started 09:06:45, durable: True, deletes at once: True
+storage-on-emptied-tables-durable-delete ended 09:11:49, after 304 s, C-Test exit code 0

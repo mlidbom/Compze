@@ -1,0 +1,114 @@
+Runs the test projects the filter can match: Compze.Tests.Performance.Internals
+Passed!  - Failed:     0, Passed:     3, Skipped:     0, Total:     3, Duration: 4 m 58 s - Compze.Tests.Performance.Internals.dll (net11.0)
+
+=== The output of the tests that passed ===
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.InboxRetentionMeasurements.Storage_after_ten_thousand_handled_tessages(MsSql:Microsoft:NamedPipes)
+    Commit durability: Full. The inbox deletes each handled tessage at once.
+    Storage of the inbox table E1_InboxTessages, emptied, before the tevents:
+      rows_in_table
+      0
+      index_name | page_count | mb | record_count | ghost_record_count | version_ghost_record_count | fragmentation_percent | page_fullness_percent
+      PK_E1_InboxTessages | 0 | 0 | 0 | 0 | 0 | 0.0 | 0.0
+      IX_E1_InboxStreamPosition | 0 | 0 | 0 | 0 | 0 | 0.0 | 0.0
+      IX_E1_InboxTessages_Unique_TessageId | 0 | 0 | 0 | 0 | 0 | 0.0 | 0.0
+      IX_E1_InboxFailedMarks | 0 | 0 | 0 | 0 | 0 | 0.0 | 0.0
+    10 000 tevents, ten units of work at once: 586 a second.
+    Storage of the inbox table E1_InboxTessages, right after:
+      rows_in_table
+      0
+      index_name | page_count | mb | record_count | ghost_record_count | version_ghost_record_count | fragmentation_percent | page_fullness_percent
+      PK_E1_InboxTessages | 111 | 0 | 0 | 2622 | 868 | 0.9 | 95.5
+      IX_E1_InboxStreamPosition | 24 | 0 | 0 | 2622 | 868 | 4.2 | 93.4
+      IX_E1_InboxTessages_Unique_TessageId | 72 | 0 | 0 | 2621 | 868 | 95.8 | 26.3
+      IX_E1_InboxFailedMarks | 18 | 0 | 0 | 2622 | 868 | 5.6 | 91.0
+    Storage of the inbox table E1_InboxTessages, 75 s after:
+      rows_in_table
+      0
+      index_name | page_count | mb | record_count | ghost_record_count | version_ghost_record_count | fragmentation_percent | page_fullness_percent
+      PK_E1_InboxTessages | 1 | 0 | 0 | 1 | 0 | 0.0 | 3.0
+      IX_E1_InboxStreamPosition | 1 | 0 | 0 | 1 | 0 | 0.0 | 0.6
+      IX_E1_InboxTessages_Unique_TessageId | 1 | 0 | 0 | 1 | 0 | 0.0 | 0.5
+      IX_E1_InboxFailedMarks | 1 | 0 | 0 | 1 | 0 | 0.0 | 0.4
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.InboxRetentionMeasurements.Storage_after_ten_thousand_handled_tessages(MySql:Microsoft:NamedPipes)
+    Commit durability: Full. The inbox deletes each handled tessage at once.
+    Storage of the inbox table e1_inboxtessages, emptied, before the tevents:
+      rows_in_table
+      0
+    
+      Table | Op | Msg_type | Msg_text
+      compze_dbpool_000572.e1_inboxtessages | analyze | status | OK
+      estimated_rows | data_mb | secondary_indexes_mb | free_mb
+      0 | 0 | 0 | 0
+      index_name | pages | leaf_pages
+      IX_E1_InboxFailedMarks | 1 | 1
+      IX_E1_InboxStreamPosition | 1 | 1
+      IX_E1_InboxTessages_Unique_TessageId | 1 | 1
+      PRIMARY | 1 | 1
+      purge_history_list_length
+      73
+    3 000 tevents, ten units of work at once: 132 a second.
+    Storage of the inbox table e1_inboxtessages, right after:
+      rows_in_table
+      0
+    
+      Table | Op | Msg_type | Msg_text
+      compze_dbpool_000572.e1_inboxtessages | analyze | status | OK
+      estimated_rows | data_mb | secondary_indexes_mb | free_mb
+      0 | 0 | 0 | 6
+      index_name | pages | leaf_pages
+      IX_E1_InboxFailedMarks | 1 | 1
+      IX_E1_InboxStreamPosition | 1 | 1
+      IX_E1_InboxTessages_Unique_TessageId | 1 | 1
+      PRIMARY | 1 | 1
+      purge_history_list_length
+      246
+    Storage of the inbox table e1_inboxtessages, 75 s after:
+      rows_in_table
+      0
+    
+      Table | Op | Msg_type | Msg_text
+      compze_dbpool_000572.e1_inboxtessages | analyze | status | OK
+      estimated_rows | data_mb | secondary_indexes_mb | free_mb
+      0 | 0 | 0 | 6
+      index_name | pages | leaf_pages
+      IX_E1_InboxFailedMarks | 1 | 1
+      IX_E1_InboxStreamPosition | 1 | 1
+      IX_E1_InboxTessages_Unique_TessageId | 1 | 1
+      PRIMARY | 1 | 1
+      purge_history_list_length
+      6
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.InboxRetentionMeasurements.Storage_after_ten_thousand_handled_tessages(PgSql:Microsoft:NamedPipes)
+    Commit durability: Full. The inbox deletes each handled tessage at once.
+    Storage of the inbox table e1_inboxtessages, emptied, before the tevents:
+      rows_in_table
+      0
+      heap_mb | indexes_mb | total_mb | n_live_tup | n_dead_tup | autovacuum_count | last_autovacuum
+      0.000000000000000000000000 | 0.03125000000000000000 | 0.03906250000000000000 | 0 | 0 | 4 | 12/20/2026 07:56:40
+      index_name | mb
+      e1_inboxtessages_pkey | 0.00781250000000000000
+      ix_e1_inboxfailedmarks | 0.00781250000000000000
+      ix_e1_inboxstreamposition | 0.00781250000000000000
+      ix_e1_inboxtessages_unique_tessageid | 0.00781250000000000000
+    10 000 tevents, ten units of work at once: 346 a second.
+    Storage of the inbox table e1_inboxtessages, right after:
+      rows_in_table
+      0
+      heap_mb | indexes_mb | total_mb | n_live_tup | n_dead_tup | autovacuum_count | last_autovacuum
+      1.7421875000000000 | 1.3671875000000000 | 3.1406250000000000 | 168 | 9852 | 4 | 12/20/2026 07:56:40
+      index_name | mb
+      e1_inboxtessages_pkey | 0.23437500000000000000
+      ix_e1_inboxfailedmarks | 0.40625000000000000000
+      ix_e1_inboxstreamposition | 0.40625000000000000000
+      ix_e1_inboxtessages_unique_tessageid | 0.32031250000000000000
+    Storage of the inbox table e1_inboxtessages, 75 s after:
+      rows_in_table
+      0
+      heap_mb | indexes_mb | total_mb | n_live_tup | n_dead_tup | autovacuum_count | last_autovacuum
+      1.7421875000000000 | 1.3671875000000000 | 3.1406250000000000 | 0 | 10020 | 4 | 12/20/2026 07:56:40
+      index_name | mb
+      e1_inboxtessages_pkey | 0.23437500000000000000
+      ix_e1_inboxfailedmarks | 0.40625000000000000000
+      ix_e1_inboxstreamposition | 0.40625000000000000000
+      ix_e1_inboxtessages_unique_tessageid | 0.32031250000000000000
+Failed: 0, Passed: 3, Skipped: 0, Total: 3, Elapsed: 302.4 seconds
+

@@ -231,16 +231,16 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    private protected override void RegisterTheTierMachinery()
    {
       //Computed eagerly, so an endpoint name that cannot key storage fails loud at build, not at first resolution.
-      var tablesNamedAfterTheEndpoint = EndpointTableSet.For(Configuration);
+      _ = EndpointTableSet.For(Configuration);
+      //Registered before the domain database is declared: the database's Tessaging SQL layer contributes the endpoint's tables to its schema
+      //only in a container that has them, and not in one that hosts no endpoint, as a migration of the database's serialized data runs in.
+      Registrar.Register(Singleton.For<EndpointTableSet>().CreatedBy((EndpointTableNumbering numbering) => numbering.TableSetFor(Configuration)));
       Registrar.Register(Singleton.For<TommandRunnerLockDomain>().Instance(new TommandRunnerLockDomain(_folderOfTheTommandRunnerLocks ?? _folderOfTheTommandRunnerLocksOfTests)),
                          Singleton.For<TommandAttemptRecorder>().CreatedBy((IIndependentLocalTypermediaNavigator navigator) =>
                             new TommandAttemptRecorder(navigator.Execute, navigator.ExecuteAsync)),
                          Singleton.For<RetryPolicy>().Instance(_retryPolicy ?? ExactlyOnce.RetryPolicy.Default),
                          Singleton.For<OrderingPartitioner>().CreatedBy((FatalFailures fatalFailures) => new OrderingPartitioner(_orderingPartitionOf, Configuration, fatalFailures)));
       _registerDomainDatabase!(Registrar);
-      Registrar.Register(Registrar.IsRegistered<EndpointTableNumbering>()
-                            ? Singleton.For<EndpointTableSet>().CreatedBy((EndpointTableNumbering numbering) => numbering.TableSetFor(Configuration))
-                            : Singleton.For<EndpointTableSet>().Instance(tablesNamedAfterTheEndpoint));
       Registrar.EndpointProcessLock(_handOverWaitingAtMost)
                .Outbox()
                .Inbox()

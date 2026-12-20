@@ -4,6 +4,42 @@ All notable changes to Compze.Serialization.Testing, named Compze.Serialization.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.85.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.84.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.83.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.82.0-alpha
+
+- **A sample records the serialized data versions it was stored at:** those that the build storing it declares with
+  Compze.SerializedData's `SerializedDataVersionAttribute`, of the assemblies of the type map's types, as the file's
+  `SerializedDataVersions`. A file without them was stored at version 0 of every assembly, as every sample stored until
+  now was, and a build whose assemblies declare no version stores its samples as before.
+- **A sample is read at the versions it was stored at,** and compared with what the store writes of it today: a member
+  renamed or removed in a later version, as Compze.SerializedData's declarations say, is read as it was stored, and is no
+  loss. A member renamed since a sample was stored holds a value in it under its current name, so it needs no other
+  sample to guard it.
+- **A sample stored at a version of an assembly below its `MinimumSupportedVersion`, or above the version the build
+  declares, fails the check,** under "Stored at serialized data versions this build doesn't read". Below the minimum, the
+  message says to delete the sample, with the declarations only it needed.
+- **The failure lists the samples it stores under "Stored new",** where it said "Kept new".
+- Requires Compze.Internals.Serialization 0.78.0-alpha (was 0.77.0-alpha), and Compze.SerializedData 0.1.0-alpha, a new
+  dependency.
+
+## 0.81.0-alpha
+
+- **Requires Compze.TypeIdentifiers 0.71.0-alpha (was 0.70.2-alpha), and Compze.Internals.TypeIdentifiers.Interning
+  0.72.0-alpha (was 0.71.0-alpha),** where it uses the interner; the interner's SQL backends stay at 0.71.0-alpha. The
+  interner requires the core's exact version, so an application that pins Compze.TypeIdentifiers or the interner
+  raises the two together.
+
 ## 0.80.0-alpha
 
 - **`Snapshot<TTaggregate, TSnapshot>(snapshot)`, with no name, lists a snapshot among its class's samples known by the

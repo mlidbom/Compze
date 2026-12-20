@@ -11,9 +11,9 @@ public class When_the_cats_snapshots_are_known_by_their_classes_TypeId : Given_t
 
    public When_the_cats_snapshots_are_known_by_their_classes_TypeId() => _failure = TheFailureOfTheCheck(catsStoredAs: null);
 
-   [XF] public void the_check_fails_keeping_a_sample_of_the_snapshot() => _failure.Must().Contain("Kept new").Contain("Snapshots/Cat.");
+   [XF] public void the_check_fails_storing_a_sample_of_the_snapshot() => _failure.Must().Contain("Stored new").Contain("Snapshots/Cat.");
 
-   [XF] public void the_sample_is_kept_in_a_file_named_by_the_class() => TheSamplesKept().Must().Contain("Snapshots/Cat");
+   [XF] public void the_sample_is_stored_in_a_file_named_by_the_class() => TheSamplesStored().Must().Contain("Snapshots/Cat");
 
    [XF] public void the_sample_is_known_by_the_classes_TypeId() => TheSample("Snapshots/Cat")["StoredAs"]!.GetValue<string>().Must().Be(CatsTypeId);
 

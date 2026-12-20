@@ -1,0 +1,90 @@
+Runs the test projects the filter can match: Compze.Tests.Performance.Internals
+Passed!  - Failed:     0, Passed:     3, Skipped:     0, Total:     3, Duration: 1 m 30 s - Compze.Tests.Performance.Internals.dll (net11.0)
+
+=== The output of the tests that passed ===
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.InboxRetentionMeasurements.Server_work_per_handled_tessage(MsSql:Microsoft:NamedPipes)
+    Commit durability: Full. The inbox deletes each handled tessage at once.
+    Server work for 4 000 tevents, ten units of work at once: 511 a second. Each counter's growth, in all, and for each tessage:
+      log_bytes_written: 20090880, 5022.72 a tessage
+      log_writes: 4070, 1.02 a tessage
+      data_bytes_written: 0, 0.00 a tessage
+      inbox_leaf_inserts: 16000, 4.00 a tessage
+      inbox_leaf_updates: 0, 0.00 a tessage
+      inbox_leaf_deletes: 0, 0.00 a tessage
+      inbox_leaf_ghosts: 16000, 4.00 a tessage
+      inbox_leaf_page_splits: 199, 0.05 a tessage
+      inbox_row_lock_waits: 0, 0.00 a tessage
+      inbox_row_lock_wait_ms: 0, 0.00 a tessage
+      inbox_page_latch_waits: 4023, 1.01 a tessage
+      inbox_page_latch_wait_ms: 112, 0.03 a tessage
+    Server work for a backlog of 4 000 tevents in one unit of work, to handlers with HandlingOrder.None: 1590 a second. Each counter's growth, in all, and for each tessage:
+      log_bytes_written: 17588224, 4397.06 a tessage
+      log_writes: 3449, 0.86 a tessage
+      data_bytes_written: 0, 0.00 a tessage
+      inbox_leaf_inserts: 16000, 4.00 a tessage
+      inbox_leaf_updates: 0, 0.00 a tessage
+      inbox_leaf_deletes: 0, 0.00 a tessage
+      inbox_leaf_ghosts: 16000, 4.00 a tessage
+      inbox_leaf_page_splits: 207, 0.05 a tessage
+      inbox_row_lock_waits: 0, 0.00 a tessage
+      inbox_row_lock_wait_ms: 0, 0.00 a tessage
+      inbox_page_latch_waits: 9381, 2.35 a tessage
+      inbox_page_latch_wait_ms: 4207, 1.05 a tessage
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.InboxRetentionMeasurements.Server_work_per_handled_tessage(MySql:Microsoft:NamedPipes)
+    Commit durability: Full. The inbox deletes each handled tessage at once.
+    Server work for 2 000 tevents, ten units of work at once: 132 a second. Each counter's growth, in all, and for each tessage:
+      Com_commit: 4299, 2.15 a tessage
+      Innodb_buffer_pool_write_requests: 122619, 61.31 a tessage
+      Innodb_data_fsyncs: 5106, 2.55 a tessage
+      Innodb_data_written: 67475456, 33737.73 a tessage
+      Innodb_os_log_fsyncs: 4937, 2.47 a tessage
+      Innodb_os_log_written: 8823808, 4411.90 a tessage
+      Innodb_pages_written: 3368, 1.68 a tessage
+      Innodb_row_lock_time: 0, 0.00 a tessage
+      Innodb_row_lock_waits: 0, 0.00 a tessage
+      Innodb_rows_deleted: 2000, 1.00 a tessage
+      Innodb_rows_inserted: 6000, 3.00 a tessage
+      Innodb_rows_updated: 4299, 2.15 a tessage
+      lock_deadlocks: 0, 0.00 a tessage
+      lock_timeouts: 0, 0.00 a tessage
+      lock_row_lock_waits: 0, 0.00 a tessage
+    Server work for a backlog of 2 000 tevents in one unit of work, to handlers with HandlingOrder.None: 907 a second. Each counter's growth, in all, and for each tessage:
+      Com_commit: 2026, 1.01 a tessage
+      Innodb_buffer_pool_write_requests: 92442, 46.22 a tessage
+      Innodb_data_fsyncs: 816, 0.41 a tessage
+      Innodb_data_written: -4273539072, -2136769.54 a tessage
+      Innodb_os_log_fsyncs: 768, 0.38 a tessage
+      Innodb_os_log_written: 6732288, 3366.14 a tessage
+      Innodb_pages_written: 795, 0.40 a tessage
+      Innodb_row_lock_time: 0, 0.00 a tessage
+      Innodb_row_lock_waits: 0, 0.00 a tessage
+      Innodb_rows_deleted: 2000, 1.00 a tessage
+      Innodb_rows_inserted: 6000, 3.00 a tessage
+      Innodb_rows_updated: 4024, 2.01 a tessage
+      lock_deadlocks: 0, 0.00 a tessage
+      lock_timeouts: 0, 0.00 a tessage
+      lock_row_lock_waits: 0, 0.00 a tessage
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.InboxRetentionMeasurements.Server_work_per_handled_tessage(PgSql:Microsoft:NamedPipes)
+    Commit durability: Full. The inbox deletes each handled tessage at once.
+    Server work for 4 000 tevents, ten units of work at once: 628 a second. Each counter's growth, in all, and for each tessage:
+      wal_records: 87022, 21.76 a tessage
+      wal_full_page_images: 22, 0.01 a tessage
+      wal_bytes: 7298325, 1824.58 a tessage
+      commits: 16708, 4.18 a tessage
+      rows_inserted: 12000, 3.00 a tessage
+      rows_updated: 8372, 2.09 a tessage
+      rows_deleted: 4000, 1.00 a tessage
+      deadlocks: 0, 0.00 a tessage
+      buffers_hit: 970139, 242.53 a tessage
+    Server work for a backlog of 4 000 tevents in one unit of work, to handlers with HandlingOrder.None: 1676 a second. Each counter's growth, in all, and for each tessage:
+      wal_records: 93276, 23.32 a tessage
+      wal_full_page_images: 5, 0.00 a tessage
+      wal_bytes: 8095840, 2023.96 a tessage
+      commits: 8307, 2.08 a tessage
+      rows_inserted: 12000, 3.00 a tessage
+      rows_updated: 8065, 2.02 a tessage
+      rows_deleted: 4000, 1.00 a tessage
+      deadlocks: 0, 0.00 a tessage
+      buffers_hit: 353252, 88.31 a tessage
+Failed: 0, Passed: 3, Skipped: 0, Total: 3, Elapsed: 94.9 seconds
+
