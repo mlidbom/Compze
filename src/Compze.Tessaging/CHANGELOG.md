@@ -4,6 +4,12 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.84.0-alpha
+
+- **The Tessaging SQL layers work in a container that hosts no endpoint,** such as the one an application's migration of
+  its serialized data runs in: an exactly-once endpoint now contributes its tables to the domain database's schema only in
+  its own container.
+
 ## 0.83.0-alpha
 
 - **An exactly-once endpoint's inbox and outbox no longer grow with what it has handled and delivered.** The inbox deletes a
