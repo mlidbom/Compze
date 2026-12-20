@@ -76,7 +76,7 @@ partial class Inbox
             return await TransactionScopeBX.ExecuteAsync(async () =>
             {
                var admission = await _storage.SaveIncomingTessagesAsync(tessages).caf();
-               var registration = new BatchRegistration(admission.RefusedAt);
+               var registration = new BatchRegistration(admission.RejectedAt);
                for(var index = tessages.Count - admission.NewTessages; index < tessages.Count; index++)
                {
                   saving = tessages[index];

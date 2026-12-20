@@ -94,14 +94,14 @@ public class When_an_inbox_write_acknowledgement_is_lost
          if(lost == LostAcknowledgement.FailedTry)
          {
             backlog.Select(it => it.TessageId).Must().SequenceEqual([head.Id, tail.Id]);
-            backlog[0].FailedTries.Must().Be(1);
+            backlog[0].FailedHandlingAttempts.Must().Be(1);
             marked.Must().BeEmpty();
          }
          else
          {
             backlog.Select(it => it.TessageId).Must().SequenceEqual([tail.Id]);
             marked.Single().TessageId.Must().Be(head.Id);
-            marked.Single().FailedTries.Must().Be(1);
+            marked.Single().FailedHandlingAttempts.Must().Be(1);
          }
       }
       await administration.StopAsync();
@@ -185,8 +185,8 @@ public class When_an_inbox_write_acknowledgement_is_lost
       public void SaveSelfSentTessage(TransportTessage.InComing tessage) => _inner.SaveSelfSentTessage(tessage);
       public Task SaveSelfSentTessageAsync(TransportTessage.InComing tessage) => _inner.SaveSelfSentTessageAsync(tessage);
       public Task DeleteHandledAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.DeleteHandledAsync(tessage, cancellationToken);
-      public Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnhandledTessagesAsync(CancellationToken cancellationToken) => _inner.GetUnhandledTessagesAsync(cancellationToken);
+      public Task<IReadOnlyList<ITessagingSqlLayer.UnhandledTessage>> GetUnhandledTessagesAsync(CancellationToken cancellationToken) => _inner.GetUnhandledTessagesAsync(cancellationToken);
       public Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken) => _inner.GetFailedTessagesAsync(query, cancellationToken);
-      public Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId id, CancellationToken cancellationToken) => _inner.TryMarkForRetryAsync(id, cancellationToken);
+      public Task<ITessagingSqlLayer.UnhandledTessage?> TryMarkForRetryAsync(TessageId id, CancellationToken cancellationToken) => _inner.TryMarkForRetryAsync(id, cancellationToken);
    }
 }

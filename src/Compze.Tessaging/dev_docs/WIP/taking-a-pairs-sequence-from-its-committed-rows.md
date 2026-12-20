@@ -342,7 +342,7 @@ admission row, which no longer stands in for the order: the recovery scan alread
 order kept is the outbox's: after every tommand whose sender committed before this one's wrote it.
 
 **What it would cost:** the inbox's `UnitOfWorkBatch` and the coordinator's `SelfSendAdmission`, the three
-engines' `SaveTessageSentToItself` and the inbox schema's numbers for the endpoint's own rows, and specifications of the order
+engines' `SaveSelfSentTessage` and the inbox schema's numbers for the endpoint's own rows, and specifications of the order
 of tommands sent to the endpoint itself by units of work side by side. An increment of its own, smaller than the outbox's,
 in the same release.
 

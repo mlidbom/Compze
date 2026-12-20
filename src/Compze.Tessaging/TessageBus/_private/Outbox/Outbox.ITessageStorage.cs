@@ -30,10 +30,10 @@ partial class Outbox
 
       ///<summary>Deletes up to <paramref name="maxCount"/> tessages received by <paramref name="receiverId"/> in a separate<br/>
       /// transaction and returns the count. Retains the last received tessage before the first unreceived one, or the last<br/>
-      /// received tessage if all have arrived. See <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetTheReceivedTessagesNoPredecessorNeedsAsync"/>.</summary>
+      /// received tessage if all have arrived. See <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeletableReceivedTessageIdsAsync"/>.</summary>
       Task<int> DeleteReceivedTessagesExceptRequiredPredecessorsAsync(EndpointId receiverId, int maxCount, CancellationToken cancellationToken);
       ///<summary>Records the stranded tessage at <paramref name="sequenceNumber"/> in the delivery stream to <paramref name="receiverId"/><br/>
-      /// as received, as the receiver said it is — see <see cref="ITessagingSqlLayer.IOutboxSqlLayer.RecordTheStrandedTessageAtAsReceivedAsync"/>.<br/>
+      /// as received, as the receiver said it is — see <see cref="ITessagingSqlLayer.IOutboxSqlLayer.MarkStrandedTessageAsReceivedAsync"/>.<br/>
       /// Throws if no stranded tessage is there: this endpoint's record of the stream and the receiver's then disagree.</summary>
       Task MarkStrandedTessageAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken);
       Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId receiverId, Exception? exception, CancellationToken cancellationToken);

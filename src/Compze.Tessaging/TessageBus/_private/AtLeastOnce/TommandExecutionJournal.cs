@@ -64,7 +64,7 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
          await outputs.DeliverAsync(scope).caf();
          var count = markedFailedUtc is {} utc
             ? await _sql.MarkAsFailedAsync(input.TessageId, input.TessageTypeId, null, utc, CancellationToken.None).caf()
-            : await _sql.ForgetHandledAsync(input.TessageId, CancellationToken.None).caf();
+            : await _sql.DeleteHandledAsync(input.TessageId, CancellationToken.None).caf();
          State.Assert(count == 1);
       });
    }

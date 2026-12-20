@@ -128,7 +128,7 @@ static class InboxRegistrar
          _handlerExecutionEngine.EnqueueRetried(AsTransportTessage(retried), retried.SenderEndpointId, HandlingFailureHistory.FromStoredTessage(retried));
       }, cancellationToken).caf();
 
-   TransportTessage.InComing AsTransportTessage(ITessagingSqlLayer.UnHandledTessage tessage) =>
+   TransportTessage.InComing AsTransportTessage(ITessagingSqlLayer.UnhandledTessage tessage) =>
       new(tessage.SerializedTessage, tessage.TypeId.CanonicalString, tessage.TessageId, _typeMap, _serializer);
 
    public Task ReceiveAsync(IReadOnlyList<TransportTessage.InComing> tessages) => _incomingTessageRegistration.RegisterAsync(tessages);

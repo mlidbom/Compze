@@ -11,11 +11,11 @@ partial class Inbox
       Task<InboxBatch.Admission> SaveIncomingTessagesAsync(IReadOnlyList<TransportTessage.InComing> tessages);
 
       ///<summary>Admits a tessage the endpoint sends itself, in the sender's ambient transaction, on the calling thread — see<br/>
-      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.SaveTessageSentToItself"/>.</summary>
+      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.SaveSelfSentTessage"/>.</summary>
       void SaveSelfSentTessage(TransportTessage.InComing tessage);
 
       ///<summary>The asynchronous form of <see cref="SaveSelfSentTessage"/> — see<br/>
-      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.SaveTessageSentToItselfAsync"/>.</summary>
+      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.SaveSelfSentTessageAsync"/>.</summary>
       Task SaveSelfSentTessageAsync(TransportTessage.InComing tessage);
 
       ///<summary>Claims the tessage for the caller's handling execution, exclusively, riding its ambient handling<br/>
@@ -24,15 +24,15 @@ partial class Inbox
       Task<bool> TryClaimForHandlingAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken);
 
       ///<summary>The inbox's recovery backlog: every admitted tessage whose handling has not finished, in admission order —<br/>
-      /// see <see cref="ITessagingSqlLayer.IInboxSqlLayer.GetUnHandledTessagesAsync"/>.</summary>
-      Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnhandledTessagesAsync(CancellationToken cancellationToken);
+      /// see <see cref="ITessagingSqlLayer.IInboxSqlLayer.GetUnhandledTessagesAsync"/>.</summary>
+      Task<IReadOnlyList<ITessagingSqlLayer.UnhandledTessage>> GetUnhandledTessagesAsync(CancellationToken cancellationToken);
 
       ///<summary>Deletes the tessage's row in the unit of work that handles it, which it has claimed — see<br/>
-      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.ForgetHandledAsync"/>.</summary>
+      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.DeleteHandledAsync"/>.</summary>
       Task DeleteHandledAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken);
 
       ///<summary>Records a failed handling attempt and the failing duration — see<br/>
-      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.RecordFailedTryAsync"/>. False if handling already committed.</summary>
+      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.RecordFailedHandlingAttemptAsync"/>. False if handling already committed.</summary>
       Task<bool> TryRecordFailedHandlingAttemptAsync(TransportTessage.InComing tessage, HandlingFailure failure, TimeSpan failingDuration, CancellationToken cancellationToken);
 
       ///<summary>Marks the tessage failed, recording when, and returns that time as recorded — see<br/>
@@ -44,10 +44,10 @@ partial class Inbox
 
       ///<summary>Makes a tessage marked failed unhandled again, for a retry, returning it only to the call that changed it — see<br/>
       /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.TryMarkForRetryAsync"/>.</summary>
-      Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId, CancellationToken cancellationToken);
+      Task<ITessagingSqlLayer.UnhandledTessage?> TryMarkForRetryAsync(TessageId tessageId, CancellationToken cancellationToken);
 
       ///<summary>Creates the inbox's tables if they don't exist yet, and opens the endpoint's stream to itself — see<br/>
-      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.OpenTheStreamToItselfAsync"/>.</summary>
+      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.OpenSelfSendStreamAsync"/>.</summary>
       Task StartAsync();
    }
 }

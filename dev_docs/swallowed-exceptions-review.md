@@ -286,7 +286,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
 
 - **Where:** `Inbox.HandlerExecutionEngine.Coordinator.HandlerExecutionTask.cs:183` (`TryRecordFailedHandlingAttemptAsync`) and `:259`
   (`TryMarkFailedAsync`).
-- **What it swallows:** every exception from `RecordFailedTryAsync` and `MarkAsFailedAsync`, read as "the endpoint is
+- **What it swallows:** every exception from `RecordFailedHandlingAttemptAsync` and `MarkAsFailedAsync`, read as "the endpoint is
   failing". The tessage is tried again after the endpoint's backoff, forever, with an Error each time. A database
   outage is a fair reading. A bug in that SQL is not: the tessage then loops forever, and so does the in-order line
   behind it.

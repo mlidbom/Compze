@@ -192,12 +192,12 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       public void SaveSelfSentTessage(TransportTessage.InComing tessage) => _inner.SaveSelfSentTessage(tessage);
       public Task SaveSelfSentTessageAsync(TransportTessage.InComing tessage) => _inner.SaveSelfSentTessageAsync(tessage);
       public Task<bool> TryClaimForHandlingAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.TryClaimForHandlingAsync(tessage, cancellationToken);
-      public Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnhandledTessagesAsync(CancellationToken cancellationToken) => _inner.GetUnhandledTessagesAsync(cancellationToken);
+      public Task<IReadOnlyList<ITessagingSqlLayer.UnhandledTessage>> GetUnhandledTessagesAsync(CancellationToken cancellationToken) => _inner.GetUnhandledTessagesAsync(cancellationToken);
       public Task DeleteHandledAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.DeleteHandledAsync(tessage, cancellationToken);
       public Task<bool> TryRecordFailedHandlingAttemptAsync(TransportTessage.InComing tessage, Administration.HandlingFailure failure, TimeSpan failingDuration, CancellationToken cancellationToken) => _inner.TryRecordFailedHandlingAttemptAsync(tessage, failure, failingDuration, cancellationToken);
       public Task<DateTime> MarkAsFailedAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.MarkAsFailedAsync(tessage, cancellationToken);
       public Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken) => _inner.GetFailedTessagesAsync(query, cancellationToken);
-      public Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId, CancellationToken cancellationToken) => _inner.TryMarkForRetryAsync(tessageId, cancellationToken);
+      public Task<ITessagingSqlLayer.UnhandledTessage?> TryMarkForRetryAsync(TessageId tessageId, CancellationToken cancellationToken) => _inner.TryMarkForRetryAsync(tessageId, cancellationToken);
    }
 
    private protected sealed class Receiver : ExactlyOnceEndpointDeclaration<Receiver>, IEndpointIdentity

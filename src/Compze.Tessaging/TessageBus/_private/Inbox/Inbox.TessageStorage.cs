@@ -21,25 +21,25 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
       _sqlLayer.AdmitAsync(new InboxBatch([..tessages.Select(it => (it.TessageId, it.TessageTypeId, it.Body, it.DeliveryStreamPosition._assert().NotNull()))]));
 
    public void SaveSelfSentTessage(TransportTessage.InComing tessage)
-      => _sqlLayer.SaveTessageSentToItself(tessage.TessageId, tessage.TessageTypeId, tessage.Body, _endpointId);
+      => _sqlLayer.SaveSelfSentTessage(tessage.TessageId, tessage.TessageTypeId, tessage.Body, _endpointId);
 
    public async Task SaveSelfSentTessageAsync(TransportTessage.InComing tessage)
-      => await _sqlLayer.SaveTessageSentToItselfAsync(tessage.TessageId, tessage.TessageTypeId, tessage.Body, _endpointId, CancellationToken.None).caf();
+      => await _sqlLayer.SaveSelfSentTessageAsync(tessage.TessageId, tessage.TessageTypeId, tessage.Body, _endpointId, CancellationToken.None).caf();
 
    public async Task<bool> TryClaimForHandlingAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken)
       => await _sqlLayer.TryClaimForHandlingAsync(tessage.TessageId, cancellationToken).caf();
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnhandledTessagesAsync(CancellationToken cancellationToken)
-      => await _sqlLayer.GetUnHandledTessagesAsync(cancellationToken).caf();
+   public async Task<IReadOnlyList<ITessagingSqlLayer.UnhandledTessage>> GetUnhandledTessagesAsync(CancellationToken cancellationToken)
+      => await _sqlLayer.GetUnhandledTessagesAsync(cancellationToken).caf();
 
    public async Task DeleteHandledAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken)
-      => (await _sqlLayer.ForgetHandledAsync(tessage.TessageId, cancellationToken).caf())
+      => (await _sqlLayer.DeleteHandledAsync(tessage.TessageId, cancellationToken).caf())
                ._assert(affectedRows => affectedRows == 1);
 
    //A commit is attempted only after the database acknowledges the update that holds the row lock. After an
    //uncertain acknowledgement, the next start's recovery scan therefore waits for this particular write.
    public async Task<bool> TryRecordFailedHandlingAttemptAsync(TransportTessage.InComing tessage, HandlingFailure failure, TimeSpan failingDuration, CancellationToken cancellationToken) =>
-      (await InCancellableTransactionAsync(() => _sqlLayer.RecordFailedTryAsync(tessage.TessageId, failure.StackTrace, failure.Message, failure.ExceptionType, failingDuration, cancellationToken), cancellationToken).caf()) == 1;
+      (await InCancellableTransactionAsync(() => _sqlLayer.RecordFailedHandlingAttemptAsync(tessage.TessageId, failure.StackTrace, failure.Message, failure.ExceptionType, failingDuration, cancellationToken), cancellationToken).caf()) == 1;
 
    public async Task<DateTime> MarkAsFailedAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken)
    {
@@ -56,7 +56,7 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
       return await _sqlLayer.GetFailedTessagesAsync(query, cancellationToken).caf();
    }
 
-   public async Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId, CancellationToken cancellationToken)
+   public async Task<ITessagingSqlLayer.UnhandledTessage?> TryMarkForRetryAsync(TessageId tessageId, CancellationToken cancellationToken)
       => await InCancellableTransactionAsync(() => _sqlLayer.TryMarkForRetryAsync(tessageId, cancellationToken), cancellationToken).caf();
 
    //Check cancellation before voting to commit. Once the write commits, its caller must finish the corresponding ready queue update.
@@ -71,7 +71,7 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
    public async Task StartAsync()
    {
       await _sqlLayer.InitAsync().caf();
-      await _sqlLayer.OpenTheStreamToItselfAsync(_endpointId).caf();
+      await _sqlLayer.OpenSelfSendStreamAsync(_endpointId).caf();
       _catalogInitializedUnderInboxLock = true;
    }
 }

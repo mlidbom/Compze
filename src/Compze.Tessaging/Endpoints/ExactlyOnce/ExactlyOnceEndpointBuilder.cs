@@ -225,10 +225,10 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    private protected override void RegisterTheTierMachinery()
    {
       //Computed eagerly, so an endpoint name that cannot key storage fails loud at build, not at first resolution.
-      _ = EndpointTableSet.For(Configuration);
+      _ = EndpointTableSet.FromEndpoint(Configuration);
       //Registered before the domain database is declared: the database's Tessaging SQL layer contributes the endpoint's tables to its schema
       //only in a container that has them, and not in one that hosts no endpoint, as a migration of the database's serialized data runs in.
-      Registrar.Register(Singleton.For<EndpointTableSet>().CreatedBy((EndpointTableNumbering numbering) => numbering.TableSetFor(Configuration)));
+      Registrar.Register(Singleton.For<EndpointTableSet>().CreatedBy((EndpointTableNumbering numbering) => numbering.GetTableSet(Configuration)));
       Registrar.Register(Singleton.For<TommandRunnerLockDomain>().Instance(new TommandRunnerLockDomain(_folderOfTheTommandRunnerLocks ?? _folderOfTheTommandRunnerLocksOfTests)),
                          Singleton.For<TommandAttemptRecorder>().CreatedBy((IIndependentLocalTypermediaNavigator navigator) =>
                             new TommandAttemptRecorder(navigator.Execute, navigator.ExecuteAsync)),

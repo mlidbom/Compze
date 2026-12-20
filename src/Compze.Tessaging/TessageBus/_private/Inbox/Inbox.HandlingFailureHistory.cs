@@ -11,8 +11,8 @@ partial class Inbox
       ///<summary>No recorded handling failures.</summary>
       internal static HandlingFailureHistory None { get; } = new(failedHandlingAttempts: 0, failingDuration: TimeSpan.Zero);
 
-      ///<summary>Those an unhandled tessage's row records: see <see cref="ITessagingSqlLayer.UnHandledTessage"/>.</summary>
-      internal static HandlingFailureHistory FromStoredTessage(ITessagingSqlLayer.UnHandledTessage tessage) => new(tessage.FailedTries, tessage.FailingTime);
+      ///<summary>Those an unhandled tessage's row records: see <see cref="ITessagingSqlLayer.UnhandledTessage"/>.</summary>
+      internal static HandlingFailureHistory FromStoredTessage(ITessagingSqlLayer.UnhandledTessage tessage) => new(tessage.FailedHandlingAttempts, tessage.FailingDuration);
 
       HandlingFailureHistory(int failedHandlingAttempts, TimeSpan failingDuration)
       {

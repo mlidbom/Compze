@@ -85,3 +85,20 @@ follow the [term sheet](../term-sheet.md).
 - **Admission** stores a first delivery. **Registration** includes admission and enqueueing for observation and handling.
 - An **offline partition** holds unhandled tessages outside the ready queue. Its interrupted execution resumes first.
 - The transport reports exception types as diagnostics. Rejection outcomes and sequence numbers are unchanged.
+
+## SQL layers
+
+| Before | After | Meaning |
+|---|---|---|
+| `ITessagingSqlLayer.UnHandledTessage` | `ITessagingSqlLayer.UnhandledTessage` | Admitted tessage returned for recovery or retry. |
+| `ITessagingSqlLayer.ProcessLockAskingTake` | `ITessagingSqlLayer.ProcessLockHandoverResult` | Process lock handle or duration of an unsuccessful handover request. |
+| `EndpointTessagesMigration.EndpointInTheDatabase` | `EndpointTessagesMigration.CatalogEndpoint` | Catalog entry with its table set. |
+| `EndpointTessagesMigration.StoredTessagesOfATable` | `EndpointTessagesMigration.TableTessageTypes` | Types stored in an inbox or outbox table. |
+| `EndpointTessagesMigration.TessageRewriting` | `EndpointTessagesMigration.TessageRewriter` | Rewrites and verifies stored payloads during migration. |
+
+- A **self-send stream** orders the tessages an endpoint sends itself.
+- The **stream floor** is the last received position before the first unreceived one. Outbox cleanup deletes
+  eligible received rows below the floor. The **upper bound** limits numbering to rows visible to the current round.
+- **Failed handling attempts** and **failing duration** describe the recovery state. The SQL column remains
+  `FailingTimeMilliseconds`. SQL Server admission batches still use `TessageId`, `TypeId`, `SequenceNumber` and `Body`.
+- A **handover request** has a requester, a process lock holder, a timeout and a request duration.

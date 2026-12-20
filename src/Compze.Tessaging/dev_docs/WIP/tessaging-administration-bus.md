@@ -752,7 +752,7 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
    - **Published from `HandlerExecutionTask`** (`Inbox.HandlerExecutionEngine.Coordinator.HandlerExecutionTask.cs`):
      `ITessageHandlingAttemptFailed` once `TryRecordFailedHandlingAttemptAsync` has recorded the failed handling attempt, `ITessageMarkedFailed` after
      `_coordinator.Failed`, inside the mark's turn.
-   - **The count of failed tries crosses processes and retries,** as `FailedTessage.FailedHandlingAttempts` does: `UnHandledTessage`
+   - **The failed handling attempt count spans processes and retries,** as `FailedTessage.FailedHandlingAttempts` does: `ITessagingSqlLayer.UnhandledTessage`
      gained `SenderEndpointId` and `FailedHandlingAttempts`, read by the recovery scan and by `TryMarkForRetryAsync`, and
      `Inbox.HandlingFailureHistory`, a value object of the count and the failing time, replaced the failing time
      `HandlerExecutionTask` was handed. Its sender comes from the delivery stream position for a tessage received, from the

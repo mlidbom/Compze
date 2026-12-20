@@ -161,7 +161,7 @@ which throws `OperationCanceledException` and rolls T back.
    stopped. Register T's hooks: on commit, the admitted tommand may be handled; otherwise, its place in the line is
    withdrawn. As now.
 3. Serialize the tommand as its row will hold it, as now.
-4. The SQL layer's new synchronous `IInboxSqlLayer.SaveTessageSentToItself`, in T: advance the endpoint's stream to itself
+4. The SQL layer's new synchronous `IInboxSqlLayer.SaveSelfSentTessage`, in T: advance the endpoint's stream to itself
    by one, whose row lock is held to T's end; read the sequence number it now has; insert the inbox row at that number.
    Three commands of one statement each, as now on every provider.
 5. Take a place in the line, waiting for T's commit: in memory, as now.

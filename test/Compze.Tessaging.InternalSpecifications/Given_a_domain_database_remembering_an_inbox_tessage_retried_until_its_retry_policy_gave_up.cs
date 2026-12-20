@@ -73,7 +73,7 @@ public class Given_a_domain_database_remembering_an_inbox_tessage_retried_until_
       var position = new DeliveryStreamPosition(PreviousSendersPeerEndpointId, sequenceNumber: 1, predecessorSequenceNumber: 0);
       var batch = new InboxBatch([(tommand.Id, tommandTypeId, serializedTommand, position)]);
       (await inbox.AdmitAsync(batch)).NewTessages.Must().Be(1);
-      (await inbox.RecordFailedTryAsync(tommand.Id, exceptionStackTrace: "", exceptionMessage: "The previous process's last failed try", exceptionType: "", failingTime: TheEndpointsMaxTimeToRetry, CancellationToken.None))
+      (await inbox.RecordFailedHandlingAttemptAsync(tommand.Id, exceptionStackTrace: "", exceptionMessage: "The previous process's last failed try", exceptionType: "", failingDuration: TheEndpointsMaxTimeToRetry, CancellationToken.None))
         .Must().Be(1);
 
       await _host.StartAsync();
