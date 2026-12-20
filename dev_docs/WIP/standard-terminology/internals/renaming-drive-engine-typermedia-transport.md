@@ -66,3 +66,14 @@ protocol version. A **deadlock retry** starts a new unit of work. The transport 
 **Rejected before execution** is outcome 5. **Rejected awaiting predecessor** is outcome 7 with the last admitted
 sequence number. Both retain their wire values. **Endpoint discovery** still serializes the same
 `Advertisement.EndpointInformation` and `Advertisement.SubscriptionNotificationSupport` properties.
+
+## Remote call lifetime
+
+| Before | After | Meaning |
+|---|---|---|
+| `RemoteCallLifetime.EndedBy` | `RemoteCallLifetime.CancellationReason` | The first signal determines why the call ended. |
+| `RemoteCallLifetime.HowItsTokenIsCancelled` | `RemoteCallLifetime.TokenCancellationMode` | Inline for the caller, thread pool for asynchronous execution and a dedicated thread for synchronous execution. |
+| `Transport.PoolFreeTimer` | `Transport.DedicatedThreadTimer` | Process-wide timer independent of the thread pool. |
+| `PoolFreeTimer.Scheduling` | `DedicatedThreadTimer.ScheduledCallback` | A callback ordered by due time and sequence number. |
+
+The **remote call budget** comes from the caller's deadline or the remaining milliseconds in the request.

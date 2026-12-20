@@ -20,7 +20,7 @@ sealed class OngoingNavigation : IOngoingNavigation
    {
       _navigator = navigator;
       _cancellationToken = cancellationToken;
-      _budget = RemoteCallBudget.Starting(deadline, navigator.Clock);
+      _budget = RemoteCallBudget.FromDeadline(deadline, navigator.Clock);
    }
 
    public TResult Get<TResult>(IRemotableTuery<TResult> tuery) where TResult : class => _navigator.Get(tuery, _cancellationToken, _budget.Deadline);

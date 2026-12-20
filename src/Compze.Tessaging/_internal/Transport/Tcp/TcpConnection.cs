@@ -25,7 +25,7 @@ static class TcpConnection
    /// <see cref="VanishedMachineDetection.PatienceForTheConnect"/>. The TCP transport's client connects so, and so does<br/>
    /// Compze.Hosting's registry across machines.</summary>
    ///<remarks>For a host name, <see cref="TcpConnectByName"/> overlaps blocking connects so one unanswered address cannot<br/>
-   /// keep another from answering. The one <see cref="PoolFreeTimer"/> includes name resolution and all the attempts.</remarks>
+   /// keep another from answering. The one <see cref="DedicatedThreadTimer"/> includes name resolution and all the attempts.</remarks>
    ///<exception cref="TimeoutException">Nothing answered the connect within the patience: the machine is paused, turned off or<br/>
    /// cut off from the network, or a firewall drops the connect.</exception>
    ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
@@ -33,7 +33,7 @@ static class TcpConnection
    internal static Socket Connect(EndPoint serverListensAt, TimeSpan patience, CancellationToken cancellationToken)
    {
       using var patienceOrCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-      using var timer = PoolFreeTimer.Schedule(patience, patienceOrCancellation.Cancel);
+      using var timer = DedicatedThreadTimer.Schedule(patience, patienceOrCancellation.Cancel);
       try
       {
          patienceOrCancellation.Token.ThrowIfCancellationRequested();

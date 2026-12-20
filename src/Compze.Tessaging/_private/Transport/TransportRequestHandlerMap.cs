@@ -93,7 +93,7 @@ sealed class TransportRequestHandlerMap : IDisposable
       {
          if(request.Budget is not {} budget) return TransportResponse.Success(handler(request, null, ForcedStop));
          if(abandoned.IsCancellationRequested) return TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "Cancelled", "Call abandoned before execution.");
-         using var lifetime = RemoteCallLifetime.OfASynchronousExecution(budget, abandoned, _stopCalls.Token);
+         using var lifetime = RemoteCallLifetime.CreateForSynchronousExecution(budget, abandoned, _stopCalls.Token);
          try { return TransportResponse.Success(handler(request, lifetime, ForcedStop)); }
          catch(OperationCanceledException) when(lifetime.DeadlineExpired)
          {
@@ -140,7 +140,7 @@ sealed class TransportRequestHandlerMap : IDisposable
       {
          if(request.Budget is not {} budget) return TransportResponse.Success(await handler(request, null, ForcedStop).caf());
          if(abandoned.IsCancellationRequested) return TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "Cancelled", "Call abandoned before execution.");
-         var lifetime = RemoteCallLifetime.OfAnExecution(budget, abandoned, _stopCalls.Token);
+         var lifetime = RemoteCallLifetime.CreateForExecution(budget, abandoned, _stopCalls.Token);
          try { return TransportResponse.Success(await handler(request, lifetime, ForcedStop).caf()); }
          catch(OperationCanceledException) when(lifetime.DeadlineExpired)
          {

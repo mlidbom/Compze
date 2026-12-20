@@ -198,7 +198,7 @@ static partial class ExchangeFraming
       if(!Enum.IsDefined(kind)) throw new InvalidDataException($"Unknown transport request kind {kind}.");
       var hasDeadline = TransportRequest.IsTypermedia(kind);
       if(frame.ReadUInt16() != (hasDeadline ? sizeof(long) : 0)) throw new InvalidDataException("Invalid request extensions.");
-      RemoteCallBudget? budget = hasDeadline ? RemoteCallBudget.ArrivingWith(frame.ReadInt64(), clock) : null;
+      RemoteCallBudget? budget = hasDeadline ? RemoteCallBudget.FromRemainingMilliseconds(frame.ReadInt64(), clock) : null;
       if(kind == TransportRequestKind.ExactlyOnceTessages)
       {
          var tessages = ReadTheExactlyOnceTessages(frame);

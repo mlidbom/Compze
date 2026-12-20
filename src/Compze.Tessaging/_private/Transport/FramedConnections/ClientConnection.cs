@@ -123,7 +123,7 @@ sealed class ClientConnection : IAsyncDisposable
    Stream OpenAndNegotiate()
    {
       using var opening = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
-      using var patience = PoolFreeTimer.Schedule(PatienceForOpeningAndNegotiating, opening.Cancel);
+      using var patience = DedicatedThreadTimer.Schedule(PatienceForOpeningAndNegotiating, opening.Cancel);
       var stream = WithinThePatience(opening, "the connect to complete", OpenStream);
       //The stream is read and written with blocking calls, which only disposing it ends.
       using(opening.Token.Register(stream.Dispose))

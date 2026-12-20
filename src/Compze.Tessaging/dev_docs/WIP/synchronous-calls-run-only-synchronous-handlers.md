@@ -221,11 +221,11 @@ served. Before this change it waited for the asynchronous loopback. As built:
   gets a synchronous loopback dispatch with the same admission, so stopping the endpoint still drains it, the same
   deadline check, and the same classification of failures into a `TransportResponse`, shared with the asynchronous
   dispatch; Typermedia's request handlers get synchronous forms of their three kinds; the reply is decoded as now.
-- **The handler's token:** today the executing side's lifetime (`RemoteCallLifetime.OfAnExecution`) cancels on the
-  thread pool, so that code a handler registers on its token never runs on the `PoolFreeTimer`'s thread, and its
+- **The handler's token:** today the executing side's lifetime (`RemoteCallLifetime.CreateForExecution`) cancels on the
+  thread pool, so that code a handler registers on its token never runs on the `Transport.DedicatedThreadTimer`'s thread, and its
   `DisposeAsync` waits for that cancellation. A synchronous loopback needs a lifetime that keeps the first property
   without the pool: one that, when the call ends early, cancels on a thread of its own, started then, and whose `Dispose`
-  joins that thread. A call that ends normally starts no thread. Built as `RemoteCallLifetime.OfASynchronousExecution`;
+  joins that thread. A call that ends normally starts no thread. Built as `RemoteCallLifetime.CreateForSynchronousExecution`;
   its `Dispose` refuses a lifetime that cancels on the pool, and `DisposeAsync` one that cancels on a thread of its own.
 - **Cancelling it:** the handler runs on the caller's thread, so a caller that cancels a synchronous loopback call waits
   for the handler to return, or to give up on its token. The asynchronous loopback stops waiting at once, and leaves the
