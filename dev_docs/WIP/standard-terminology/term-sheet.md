@@ -22,7 +22,12 @@ Only what is decided is here. A row is added when Magnus has answered its group,
 - **The public surface goes first:** snames, their doc comments, the pages published on compze.net and exception
   messages.
 - **Internals and comments follow,** an area at a time, from a main that has the released public snames. Their snames
-  are not put to Magnus. He calls this pass "the big renaming drive".
+  are not put to Magnus. He calls this pass "the big renaming drive", and gave the go for it on 2026-12-20: "go :)".
+  Each area has a haigent, a child pow of this one, whose brief says what it changes and what it never changes. Each
+  keeps a list of the terms it chose in `dev_docs/WIP/standard-terminology/internals/`. They merge to main in small
+  merges through compze-head's review, with no version raised. Three areas run at once: the inbox and outbox, the
+  memory image state store, and Compze.Teventive with the stores. Endpoints and hosting, and the engine, typermedia,
+  transport and administration, start when the inbox and outbox are on main.
 - **No ban list.** The texts aigents copy from are reworded, and a shared skill shows what Magnus wants as
   before-and-after pairs: `standard-snames-and-terms`, in the shared catalog at
   `.claude-shared/skills/standard-snames-and-terms/SKILL.md` since 2026-12-20, on his go on
@@ -213,8 +218,18 @@ calls "the big renaming drive".
 | 1, the recurring terms | [Public renames, group 1: the recurring terms](cloyt:topic?id=c4347ace98614e8da4edec174ef66391) | Decided 2026-12-20. Renamed in the commit "Standard terms in the public API, group 1". Row 2's `OnHandoverRequested` was renamed with group 2 |
 | 2, the recurring shapes | [Public renames, group 2: the recurring shapes](cloyt:topic?id=18f84ea106824c468cb9b413b062d051) | Decided 2026-12-20. Renamed in the commit "Standard shapes in the public API, group 2" |
 | 3, handover between processes | [Public renames, group 3: handover between processes](cloyt:topic?id=52477410c04d4cb9b16b4434179d7123) | Decided 2026-12-20: "go". The parameters `timeout` and `successorAnnouncementTimeout`, and the noun spelled "handover". Renamed in the commit "Handover between processes, group 3" |
-| 4, peers, discovery and readiness | [Public renames, group 4: peers, discovery and readiness](cloyt:topic?id=5b7cd4ea60234bc3bef8d840edf033f0) | Put to Magnus, 8 rows |
-| 5 to 14 | listed on [Public renames in Compze: how many, and the groups you would review](cloyt:topic?id=5fe16a46440c420d89d43df5fd185919) | Not yet put to him: retrying an at-least-once tommand; failed tessages and administration; handling order and tevent observation; endpoint registries; the testing host; declaring a memory image state store; its files and tables; taggregates and taggregate stores; tessage type markers; small utilities |
+| 4, peers, discovery and readiness | [Public renames, group 4: peers, discovery and readiness](cloyt:topic?id=5b7cd4ea60234bc3bef8d840edf033f0) | Decided 2026-12-20: "Go". `EndpointBuilder.ConfigureTransport(registerTransport)`, `EndpointBuilder.SetHandlerAvailabilityTimeout`, `ExactlyOnceEndpointBuilder.UseRetryPolicy`, `EndpointDeclaration.UnqueuedPeers`, `ReadinessTypes.From`, `FromAssemblyContaining` and `FromNamespaceOf(ancestorLevels)`, `TessageHandlerMap`, and "the handler map" for "the roster" |
+| 5, retrying an at-least-once tommand | [Public renames, group 5: retrying an at-least-once tommand](cloyt:topic?id=8a1313b3fd2b48b78382eac6224f7c5e) | Decided 2026-12-20: "go". `ITommandHandlingAttempt.CommitRecord` and `CommitRecordAsync`, `FailingDuration`, `TommandExecutionPolicy.HandlingAttemptTimeout`, `IRetryPolicy<TTommand>.Decide`, the parameter `maxRetryDuration` |
+| 6, failed tessages and administration | [Public renames, group 6: failed tessages and administration](cloyt:topic?id=5a2683d484934530b4c5c60d6555d263) | Decided 2026-12-20: "go". `FailingDuration` on the three administration types, `IAdministrationTeventsDropped` with `EarliestDroppedAt`, `ITessagingAdministration.Navigator` |
+| 7, the handling order and tevent observation | [Public renames, group 7: the handling order and tevent observation](cloyt:topic?id=af6a7f9e70064ef3be1c8e73efe3ac86) | Decided 2026-12-20: "go". `HandlingOrder.Ordered` and `Unordered`, `PartitionHandlingOrderBy(partitioner)`, `ForTeventsPerUnitOfWork`, `ProtocolVersionMismatchException` with `EndpointProtocolVersion` and `LocalProtocolVersion`, `OrderingPartitionId.FromName`. In prose a tessage is "ordered" or "unordered", and a partitioner "returns null for" a tessage. "Admit" stays, and so do `IOrderingPartitions.TakeOffline` and `BringOnline` |
+| 8, endpoint registries | [Public renames, group 8: endpoint registries](cloyt:topic?id=f6b711acd89947849cfa8db1d2a2a737) | Decided 2026-12-20: "Go". `EndpointRegistryServer.Address`, `StartListeningAt(address)`, `NetworkEndpointRegistry.Open(registryName, serverAddress)`, `TcpEndpointTransport(listenAddress)` |
+| 9, the testing host | [Public renames, group 9: the testing host](cloyt:topic?id=3c4c05a1319b477081e5f4ac1f3d01f5) | Decided 2026-12-20: "go". `TestingEndpointHost.AwaitFatalStopAsync`, `AwaitHandlingFailureAsync` and `UseDatabasePerEndpointId`, `EndpointHandlingFailure`, `IConnectionFailingEndpoint` with `StartListeningOnNamedPipe` and `StartListeningOnTcp`, the parameter `onClientConnected`, `ConnectionFailure.ImmediateDisconnect` |
+| 10, declaring a memory image state store | [Public renames, group 10: declaring a memory image state store](cloyt:topic?id=147c8e62baaf40dfbc8b554765fcf7c4) | Put to Magnus, 8 rows. Its row 8 asks whether a declaration named by a bare noun, such as `MemoryImageStateStoreBuilder.Taggregate`, stays |
+| 11 to 14 | listed on [Public renames in Compze: how many, and the groups you would review](cloyt:topic?id=5fe16a46440c420d89d43df5fd185919) | Not yet put to him: a memory image state store's files and tables; taggregates and taggregate stores; tessage type markers; small utilities |
+
+Groups 4 to 9 are renamed in the commit "Standard terms and shapes in the public API, groups 4 to 9", and go out as
+Compze 0.90.0-alpha, after the release of [use-sql-where-a-good-fit-not-json](pow:9beae39da41448dd84c32a41210512d0),
+which is 0.89.0-alpha.
 
 | Group 1's prose | the same topic | Reworded in the published pages, the READMEs, the public types' doc comments and the exception, log and analyzer messages. Not yet: internals, the inbox coordinator's assertions, specifications' own texts, `dev_docs`, the rules |
 
