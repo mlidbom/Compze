@@ -71,18 +71,18 @@ but how a connection is listened for and opened it shares with the TCP transport
   `FramedConnectionEndpointTransportServer` listening through a `NamedPipeConnectionListener`) — listening on
   one freshly named pipe, dispatching each request to the handler registered for
   its request kind. Each communication style the endpoint speaks *contributes* its request handlers to that
-  server, and the server itself answers endpoint-discovery queries — every
+  server, and the server itself responds to endpoint-discovery queries — every
   endpoint serves discovery no matter what it speaks. One server means one address per endpoint, which is
   what lets the registry map an endpoint to a single address. (The ASP.NET Core transport has the same shape:
   one Kestrel server per endpoint, serving the very same contributed request handlers.)
 - **Framing** (`ExchangeFraming`): the version 3 wire. After a handshake, each frame is a request, a response or
   a cancellation, and carries the id of its exchange. Since 2026-12-02; see
   [multiplexed-named-pipe-transport](../../../Compze.Tessaging/dev_docs/WIP/multiplexed-named-pipe-transport.md).
-- **Concurrency**: the server keeps a fixed set of four listening instances ready to accept. Each accepts a
-  connection, hands it off to be served on its own task, and at once accepts the next. The client keeps one
+- **Concurrency**: the server maintains a fixed set of four listening instances ready to accept. Each accepts a
+  connection, starts a task to serve it, and at once accepts the next. The client maintains one
   connection to each peer (`ClientConnection`), which carries many exchanges at once: at most 64 are
   outstanding from one client to one peer, and a call beyond that waits, under its own deadline and
-  cancellation, without holding a thread. So a peer is connected to about once per client, and a few
+  cancellation, without blocking a thread. So a peer is connected to about once per client, and a few
   instances are enough: a client that finds them all taken waits until one is free.
 - **Security**: pipes are created `CurrentUserOnly` — only processes running as the same user can connect.
 - **Failures**: a response carries one of a fixed set of outcomes, which the client turns into the result or
@@ -107,7 +107,7 @@ Discovery is two contracts in `Compze.Tessaging` (`Compze.Tessaging.Endpoints.Di
 - **`IEndpointRegistry`** — the read side: senders read the announced addresses.
 
 `InterprocessEndpointRegistry` (`Compze.Hosting.SameMachine`) implements both faces over one shared store: an
-`IInterprocessObject<T>` — a file each process keeps mapped, whose updates commit atomically, plus cross-process synchronization — so announcements are
+`IInterprocessObject<T>` — a file for which each process holds a mapping, whose updates commit atomically, plus cross-process synchronization — so announcements are
 immediately visible to every process that opens the registry, with no server and no configuration, and
 survive process restarts. The registry's name and directory (`OpenOrCreate(registryName,
 directory)`) ARE the application-suite boundary: processes that should discover each other's endpoints open
@@ -140,7 +140,7 @@ self-cleaning moment. A crashed process's addresses are never routed to and neve
 
 The sending phase does not connect the endpoint's router to a fixed address list and assume it thereafter.
 It sets the one `TessagingRouter` *reconciling*: converge on the registry's membership now, then
-keep converging. Between passes the router waits on the registry's change signal
+continue reconciling. Between passes the router waits on the registry's change signal
 (`IEndpointRegistry.AwaitPossibleMembershipChange`): the interprocess registry raises its backing
 interprocess object's cross-process signal on every announcement and retraction, so a topology change wakes
 every waiting router on the machine and propagates at signal latency — tens of milliseconds at most — rather
@@ -148,7 +148,7 @@ than at a polling interval. The wait also times out once a second, because two t
 still need a periodic pass: a crashed process's addresses disappearing (a crash signals nothing — the
 liveness filter just stops listing them), and retrying connections that failed. Each pass compares the
 connected addresses with the registry's current addresses — minus the endpoint's own announced address:
-routes lead only to *other* endpoints, since the roster serves in-roster tommands inline and the endpoint's
+routes lead only to *other* endpoints, since the handler map serves locally registered tommands inline and the endpoint's
 own tevent subscriptions by in-boundary participation:
 
 - **An endpoint appears** → connect. The new connection learns the remote endpoint's identity and its one
@@ -163,7 +163,7 @@ own tevent subscriptions by in-boundary participation:
   into the new connection in send order (see the ordering guarantee in
   [the tevent delivery model](../../../Compze.Tessaging/dev_docs/tevent-delivery-model.md#ordering)) — the backlog
   follows the endpoint; on the Typermedia side the routes simply point at the new address.
-- **A listed address does not answer** → topology churn, not a bug: the process may still be starting, or may
+- **A listed address does not respond** → topology churn, not a bug: the process may still be starting, or may
   have crashed a moment before the liveness filter would prune it. The failure is logged and the address
   retried on the next pass.
 
@@ -175,10 +175,10 @@ A dynamic topology implies contracts callers must know (the full story is
   the composition declares with `RequirePeers`: everything published before its first advertisement is held
   for it and delivered on first contact — which is what makes a multi-process suite's startup a non-event.
 - **Tommand sends and typermedia navigations wait out discovery.** A send whose type has no live,
-  unambiguous route right now waits — bounded by the endpoint's handler-availability patience (a flat 30
+  unambiguous route right now waits — bounded by the endpoint's handler-availability timeout (a flat 30
   seconds unless declared otherwise) — for the route to appear: a first contact, or a known peer's return.
-  Only exhausted patience fails loud, telling known-but-down (naming the remembered peer) from never-seen
-  (naming the probable deployment error). The startup discovery race is absorbed by the machinery, not by
+  Only a timeout raises an error. It identifies the known peer if it is down, or indicates a probable
+  deployment error if the peer has never been discovered. The startup discovery race is absorbed by the machinery, not by
   caller retry loops; an application that wants the wait paid at startup instead of by its first caller
   awaits `IEndpoint.AwaitReadinessAsync` before opening traffic.
 
@@ -271,6 +271,6 @@ As of 2026-07-15, everything this document describes is built and verified:
   reconciling router, and navigates other endpoints'
   typermedia through its own `IRemotableTypermediaNavigator` — proven across real OS processes with no database
   in either process: the specification's endpoint discovers the endpoint host process through the shared
-  registry and its tuery is answered there. An endpoint that declares no registry only serves; navigating
+  registry and the endpoint host process returns the tuery result. An endpoint that declares no registry only serves; navigating
   from it fails loud naming the missing declaration (an external client — the pure client — connects to an
   explicitly known address instead).
