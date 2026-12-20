@@ -75,7 +75,7 @@ An endpoint serves an API by handling its tueries and tommands, each kind in an 
   itself, an `IScopeResolver` or an `IUnitOfWorkResolver`, and resolves them from it.
 - **Exactly one handler for each type.** Declaring a second one fails when it is declared. Across endpoints, when two
   connected endpoints serve the same type, navigating to it waits for that to resolve, and fails, naming both, when it
-  doesn't within the navigating endpoint's patience.
+  doesn't within the navigating endpoint's handler-availability timeout.
 
 Best-effort and exactly-once endpoints serve typermedia alike. A tuery or tommand crosses between endpoints like any
 tessage, so the API's tueries and tommands are mapped to type identities, and both the serving endpoint and the endpoints

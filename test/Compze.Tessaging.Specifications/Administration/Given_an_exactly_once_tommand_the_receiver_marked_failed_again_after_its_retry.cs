@@ -38,15 +38,15 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed_again_afte
       _hostDisposalException = await DisposeHostAsync();
    }
 
-   ITessageTryFailed TheSecondFailedTry => AdministrationTeventsTheReceiverObserved.OfType<ITessageTryFailed>().Last();
+   ITessageHandlingAttemptFailed TheSecondFailedTry => AdministrationTeventsTheReceiverObserved.OfType<ITessageHandlingAttemptFailed>().Last();
    ITessageMarkedFailed TheSecondMark => AdministrationTeventsTheReceiverObserved.OfType<ITessageMarkedFailed>().Last();
 
    [PCT] public void the_receivers_observer_of_every_administration_tevent_observes_a_failed_try_and_a_mark_for_each_try() =>
-      KindsOfTheAdministrationTeventsTheReceiverObserved.Must().SequenceEqual([nameof(ITessageTryFailed), nameof(ITessageMarkedFailed), nameof(ITessageTryFailed), nameof(ITessageMarkedFailed)]);
-   [PCT] public void the_second_failed_try_is_the_second_failed_try_of_the_tommand() => TheSecondFailedTry.FailedTries.Must().Be(2);
-   [PCT] public void the_second_mark_tells_two_failed_tries() => TheSecondMark.FailedTries.Must().Be(2);
+      KindsOfTheAdministrationTeventsTheReceiverObserved.Must().SequenceEqual([nameof(ITessageHandlingAttemptFailed), nameof(ITessageMarkedFailed), nameof(ITessageHandlingAttemptFailed), nameof(ITessageMarkedFailed)]);
+   [PCT] public void the_second_failed_try_is_the_second_failed_try_of_the_tommand() => TheSecondFailedTry.FailedHandlingAttempts.Must().Be(2);
+   [PCT] public void the_second_mark_tells_two_failed_tries() => TheSecondMark.FailedHandlingAttempts.Must().Be(2);
    [PCT] public void the_second_mark_tells_the_failure_of_the_retrys_try() => TheSecondMark.LastFailure.Message.Must().Be("Intentional failure of try 2 of tommand 1");
-   [PCT] public void the_receiver_lists_the_tommand_with_two_failed_tries() => _receiversFailedTessages.FailedTessages.Single().FailedTries.Must().Be(2);
+   [PCT] public void the_receiver_lists_the_tommand_with_two_failed_tries() => _receiversFailedTessages.FailedTessages.Single().FailedHandlingAttempts.Must().Be(2);
    [PCT] public void the_receiver_marks_the_tommand_failed_with_the_failure_of_each_try() =>
       _messagesOfTheFailuresTheReceiverMarkedTheTommandFailedWith.Must().SequenceEqual(["Intentional failure of try 1 of tommand 1", "Intentional failure of try 2 of tommand 1"]);
    [PCT] public void disposing_the_host_reports_no_failure() => _hostDisposalException.Must().BeNull();

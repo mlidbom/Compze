@@ -76,7 +76,7 @@ public class When_a_tuery_handler_outlives_forced_stop
       try
       {
          await declaration.Entered.Task.WaitAsync(patience);
-         var disposal = host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
+         var disposal = host.DisposeWithoutAwaitingTessagesInFlightAsync();
          var stop = endpoint.StopAsync(new CancellationToken(canceled: true));
          var timeout = (await InvokingAsync(() => stop.WaitAsync(patience)).Must().ThrowAsync<TimeoutException>()).Which;
          var failure = (await InvokingAsync(() => disposal.WaitAsync(patience)).Must().ThrowAsync<AggregateException>()).Which;
@@ -117,7 +117,7 @@ public class When_a_tuery_handler_outlives_forced_stop
 
       await InvokingAsync(() => call.WaitAsync(patience)).Must().ThrowAsync<TessageOutcomeUnknownException>();
       (await InvokingAsync(() => joining.WaitAsync(patience)).Must().ThrowAsync<InvalidOperationException>()).Which.Must().Be(failure);
-      var reported = (await InvokingAsync(host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync).Must().ThrowAsync<AggregateException>()).Which;
+      var reported = (await InvokingAsync(host.DisposeWithoutAwaitingTessagesInFlightAsync).Must().ThrowAsync<AggregateException>()).Which;
       reported.Flatten().InnerExceptions.Must().SequenceEqual([failure]);
    }
 

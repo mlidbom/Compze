@@ -68,7 +68,7 @@ partial class BestEffortTeventQueues : IDisposable
       var queue = For(advertisement.Id);
 
       if(queue.IsAwaitingFirstContact)
-         queue.FlushHeldTeventsOnFirstContact(new RememberedPeer(advertisement.Id, advertisement.HandledTessageTypes, _typeMap), _tessagesInFlightTracker);
+         queue.FlushHeldTeventsOnFirstContact(new KnownPeer(advertisement.Id, advertisement.HandledTessageTypes, _typeMap), _tessagesInFlightTracker);
       return queue;
    }
 

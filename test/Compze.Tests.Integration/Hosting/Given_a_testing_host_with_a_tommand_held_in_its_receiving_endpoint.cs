@@ -29,7 +29,7 @@ public abstract class Given_a_testing_host_with_a_tommand_held_in_its_receiving_
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         var wait = Host.AwaitEndpointsAtRestAsync();
+         var wait = Host.AwaitNoTessagesInFlightAsync();
          _waitEndedWhileTheTommandWasHeld = wait.IsCompleted;
          Handler.Open();
          await wait;
@@ -46,11 +46,11 @@ public abstract class Given_a_testing_host_with_a_tommand_held_in_its_receiving_
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _timeout = (await InvokingAsync(() => Host.AwaitEndpointsAtRestAsync(TimeSpan.FromMilliseconds(100))).Must().ThrowAsync<Exception>()).Which;
+         _timeout = (await InvokingAsync(() => Host.AwaitNoTessagesInFlightAsync(TimeSpan.FromMilliseconds(100))).Must().ThrowAsync<Exception>()).Which;
          Handler.Open();
-         await Host.AwaitEndpointsAtRestAsync();
+         await Host.AwaitNoTessagesInFlightAsync();
          await SendATommandAsync();
-         await Host.AwaitEndpointsAtRestAsync();
+         await Host.AwaitNoTessagesInFlightAsync();
       }
 
       [PCT] public void the_exception_identifies_the_endpoint_still_handling_the_tommand() => _timeout.Message.Must().Contain(RemoteEndpointDeclaration.Id.ToString());

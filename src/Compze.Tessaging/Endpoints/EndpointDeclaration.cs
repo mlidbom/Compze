@@ -18,7 +18,7 @@ namespace Compze.Tessaging.Endpoints;
 /// lifecycle, and buildable any number of times — one declaration, several endpoint instances across restarts.
 ///
 /// Declaring is overriding: scalar aspects are value overrides (<see cref="RequiredPeers"/>,
-/// <see cref="HandlerAvailabilityPatience"/>), and each tessage-handler kind has its own registration override — a virtual method receiving
+/// <see cref="HandlerAvailabilityTimeout"/>), and each tessage-handler kind has its own registration override — a virtual method receiving
 /// the minimal registrar for exactly that kind — so a declaration overrides only the registrations its endpoint actually serves.
 /// Wiring the registration overrides do not cover — store integrations, arbitrary component registration — goes through the tier's
 /// general <c>Declare</c> override, which receives the full <see cref="EndpointBuilder"/> (the tier's subtype).
@@ -42,10 +42,10 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
    /// <see cref="EndpointBuilder.DoNotQueueTeventsFor"/>. Empty by default.</summary>
    protected virtual IReadOnlyList<EndpointId> PeersNotQueuedFor => [];
 
-   ///<summary>The endpoint's handler-availability patience — see<br/>
-   /// <see cref="EndpointBuilder.HandlerAvailabilityPatience"/>. Null — the default — means the endpoint's<br/>
-   /// standard patience.</summary>
-   protected virtual TimeSpan? HandlerAvailabilityPatience => null;
+   ///<summary>The endpoint's handler-availability timeout — see<br/>
+   /// <see cref="EndpointBuilder.HandlerAvailabilityTimeout"/>. Null — the default — means the endpoint's<br/>
+   /// standard timeout.</summary>
+   protected virtual TimeSpan? HandlerAvailabilityTimeout => null;
 
    ///<summary>Registers the endpoint's components with its container — domain components, query models, and the type-mapping<br/>
    /// requirements of the assemblies they live in (<c>registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</c>).</summary>
@@ -84,7 +84,7 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
    /// <c>Declare</c> override, then the build.</summary>
    private protected void ConfigureSharedAspects(EndpointBuilder builder)
    {
-      if(HandlerAvailabilityPatience is {} patience) builder.HandlerAvailabilityPatience(patience);
+      if(HandlerAvailabilityTimeout is {} patience) builder.HandlerAvailabilityTimeout(patience);
 
       builder.RequirePeers([.. RequiredPeers])
              .DoNotQueueTeventsFor([.. PeersNotQueuedFor])

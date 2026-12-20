@@ -8,7 +8,7 @@ decided. Magnus: no significant work on Tessaging for the UI begins now; this re
 ## The gaps
 
 - **No deadline per call.** `IRemotableTypermediaNavigator`'s `PostAsync`, `Post`, `GetAsync` and `Get` take no
-  `CancellationToken` and no timeout. `HandlerAvailabilityPatience` is one value per endpoint and bounds only the wait
+  `CancellationToken` and no timeout. `HandlerAvailabilityTimeout` is one value per endpoint and bounds only the wait
   for a route. The named-pipe client has fixed timeouts (`NamedPipeClientConnectionPool`: 10 seconds to get a free
   connection, 10 seconds to connect) and none for the response.
 - **No cancellation,** in the process or across the wire. A caller can't give up on a call, and nothing tells the

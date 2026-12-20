@@ -44,7 +44,7 @@ partial class Outbox
          _teventTypeClosures = teventTypeClosures;
       }
 
-      public async Task PeerMetForTheFirstTimeAsync(RememberedPeer peer, CancellationToken cancellationToken)
+      public async Task PeerMetForTheFirstTimeAsync(KnownPeer peer, CancellationToken cancellationToken)
       {
          //The registry notifies with no ambient transaction (see IPeerLifecycleObserver), so this probe runs in no transaction.
          //The recovery-backlog read suffices as the probe: stranded rows require an advertisement replacement of a met peer, so
@@ -55,7 +55,7 @@ partial class Outbox
                           + $"Binding requires the peer to be remembered, and remembering happens at recording - nothing can be owed a peer before it is first known, so these rows mean that invariant broke.");
       }
 
-      public async Task<bool> PeerAdvertisementReplacedAsync(RememberedPeer previous, RememberedPeer current, CancellationToken cancellationToken)
+      public async Task<bool> PeerAdvertisementReplacedAsync(KnownPeer previous, KnownPeer current, CancellationToken cancellationToken)
       {
          //The registry notifies with no ambient transaction (see IPeerLifecycleObserver): the read runs in no transaction, and only
          //a genuine shrink proceeds to the stranding below, in a transaction of its own.

@@ -49,7 +49,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();

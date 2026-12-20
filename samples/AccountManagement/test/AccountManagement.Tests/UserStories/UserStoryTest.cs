@@ -28,7 +28,7 @@ public abstract class UserStoryTest : UniversalTestBase
       //The statistics endpoint's query models update from the domain endpoint's tevents, and exactly-once fan-out membership
       //is the remembered subscribers - first contact is the boundary - so the user stories' immediate acts await the two
       //endpoints having met instead of racing the discovery.
-      await Host.AwaitEndpointsHaveMetEachOtherAsync().caf();
+      await Host.AwaitEndpointsHaveDiscoveredEachOtherAsync().caf();
       _client = await CurrentTestsTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings()).caf();
    }
 

@@ -40,10 +40,10 @@ its inbox, through network failures and restarts on either side. The receiving e
 handles it in a transaction that also records that it was handled, so its handler's transactional effects commit once.
 
 - **A subscriber that is down gets it when it returns.** An exactly-once tevent goes to every endpoint whose
-  subscription the publisher *remembers*, not only to those connected when it is published. An endpoint remembers every
-  other endpoint it has met, with what that endpoint handles and subscribes to.
+  subscription the publisher *knows*, not only to those connected when it is published. An endpoint knows every
+  other endpoint it has discovered, connected or not, with what that endpoint handles and subscribes to: its *known peers*.
 - **A tommand is bound to one receiver when it is sent:** the endpoint that handles its type and is connected, or else
-  the one remembered endpoint that handles it. When that endpoint is down, the tommand waits for it.
+  the one known endpoint that handles it. When that endpoint is down, the tommand waits for it.
 - **In order.** What one endpoint sends another, tevents and tommands alike, the other receives in order, across restarts
   on either side. What one transaction sends comes in the order it sent it. When a transaction begins to commit after
   another has committed, what it sends comes after what the other sent. Two transactions that commit at the same time, so
@@ -102,7 +102,7 @@ and not run again.
 Best-effort is still the best effort the publisher can make: it doesn't drop tevents merely because a subscriber is
 away.
 
-- **Held while a subscriber is down.** The publisher keeps, in memory, a queue for each endpoint it remembers as a
+- **Held while a subscriber is down.** The publisher has, in memory, a queue for each endpoint it knows as a
   subscriber. Tevents published while that endpoint is down wait in the queue, and are delivered, in order, when it
   returns.
 - **In order, also across the publisher's restarts.** A subscriber receives a publisher's tevents in the order they
@@ -110,7 +110,7 @@ away.
   new instance of the publisher. The subscriber finishes with the old instance before it handles anything of the new
   one: it handles the one tevent the old instance may still be delivering, or sees the old instance's connection
   close, or waits for it at most ten seconds on the subscriber's registered `TimeProvider`.
-- **What can be lost:** what was published before a subscriber was first met, the one tevent being delivered when a
+- **What can be lost:** what was published before a subscriber was first discovered, the one tevent being delivered when a
   delivery fails, what is queued when the publisher's process ends, and what an old instance of the publisher still
   delivers once the subscriber has gone on to a new one. A failed delivery pauses the queue until the subscriber
   answers again: the tevents behind the lost one are delivered, in order, never skipped.
@@ -119,7 +119,7 @@ away.
 
 Two declarations adjust this for chosen endpoints:
 
-- **`RequiredPeers`:** endpoints this one requires. Everything published before a required endpoint is first met is
+- **`RequiredPeers`:** endpoints this one requires. Everything published before a required endpoint is first discovered is
   held for it, so tevents aren't lost to the moments it takes the endpoints to find each other at startup.
 - **`PeersNotQueuedFor`** lists subscribers for which the publisher keeps nothing while they are away. A subscriber
   detached when the publisher reserves queue space misses that publication, even if it reconnects before commit.
@@ -198,7 +198,7 @@ endpoint stops is handled when it next starts.
 
 ## What isn't there yet
 
-- **Forgetting an endpoint.** An endpoint remembers every endpoint it has met, and nothing yet makes it forget one. What
+- **Forgetting an endpoint.** An endpoint knows every endpoint it has discovered, and nothing yet makes it forget one. What
   is owed an endpoint that never returns waits for it: exactly-once tessages in the outbox, and best-effort tevents in
   memory until the queue's bound fails the publishes.
 - **Administering failed tessages.** A tessage marked failed stays recorded as failed in the inbox, with its last

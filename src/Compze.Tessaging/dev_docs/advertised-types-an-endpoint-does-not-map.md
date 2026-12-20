@@ -9,7 +9,7 @@ never sends or publishes. Since the fatal path (`fatal-failures-stop-the-endpoin
 ## The design
 
 - **What isn't mapped gets no route.** `ResolvedAdvertisement` is the one place an advertisement is resolved, for
-  `RememberedPeer`, `TessagingRouter` and `TypermediaClientRouter`. A type id the local `ITypeMap` can't resolve
+  `KnownPeer`, `TessagingRouter` and `TypermediaClientRouter`. A type id the local `ITypeMap` can't resolve
   (`ITypeMap.TryGetId(string)`) is left out.
 - **That's safe for the single-handler kinds by construction.** Exactly-once tommands, typermedia tommands and tueries
   match only their own type. Whatever an endpoint sends, it maps, as it needs the type's id to serialize it, and a mapping

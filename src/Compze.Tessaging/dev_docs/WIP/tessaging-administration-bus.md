@@ -261,7 +261,7 @@ public sealed class FailedTessage
    public string TessageTypeName { get; }
    ///As the endpoint's serializer wrote it.
    public string Body { get; }
-   public int FailedTries { get; }
+   public int FailedHandlingAttempts { get; }
    public TimeSpan FailingTime { get; }
    ///New: recorded by the mark, for display only.
    public DateTime MarkedFailedUtc { get; }
@@ -356,20 +356,20 @@ public interface IAdministrationTevent
 }
 
 ///A try to handle a tessage in the endpoint's inbox failed. It is tried again, or marked failed.
-public interface ITessageTryFailed : IAdministrationTevent
+public interface ITessageHandlingAttemptFailed : IAdministrationTevent
 {
    TessageId TessageId { get; }
    EndpointId Sender { get; }
    string TessageTypeName { get; }
    ///How many tries of the tessage have failed, this one included.
-   int FailedTries { get; }
+   int FailedHandlingAttempts { get; }
    TimeSpan FailingTime { get; }
    HandlingFailure Failure { get; }
 }
 
 ///The same, typed by the tessage that failed, for observers that know its type, as IPublisherTevent<TTevent> is typed by
 ///the tevent it wraps.
-public interface ITessageTryFailed<out TTessage> : ITessageTryFailed where TTessage : ITessage
+public interface ITessageHandlingAttemptFailed<out TTessage> : ITessageHandlingAttemptFailed where TTessage : ITessage
 {
    TTessage Tessage { get; }
 }
@@ -380,7 +380,7 @@ public interface ITessageMarkedFailed : IAdministrationTevent
    TessageId TessageId { get; }
    EndpointId Sender { get; }
    string TessageTypeName { get; }
-   int FailedTries { get; }
+   int FailedHandlingAttempts { get; }
    TimeSpan FailingTime { get; }
    DateTime MarkedFailedUtc { get; }
    HandlingFailure LastFailure { get; }
@@ -417,7 +417,7 @@ public interface IAdministrationTeventObservationRegistrar
 ```
 
 - **Not `ObserveTevents`,** whose promise is committed facts only (Magnus, 2026-11-28). An administration tevent may tell of
-  a unit of work that rolled back, as `ITessageTryFailed` does, or of one still running, as a later "handling is slow"
+  a unit of work that rolled back, as `ITessageHandlingAttemptFailed` does, or of one still running, as a later "handling is slow"
   tevent would. The surface says so where it is declared.
 - **What it keeps of observation:** off-thread, a queue for each observer, no transaction, never retried, and an
   observer's failure reported to the background-exception reporter (`IBackgroundExceptionReporter`). Nothing waits for an
@@ -478,7 +478,7 @@ public interface IAdministrationTeventObservationRegistrar
 - **A failed try is told at most once,** and not again at a start. It is history: the inbox row keeps only the count and the
   last exception, and the next try's failure, if there is one, is told in its turn. The inbox publishes it right after it
   records the failed try. Today the only trace is a warning in Compze's log, written as the inbox waits to try again. An
-  observer of `ITessageTryFailed` hears of every failed try, which is what an application's log needs, and what the hub
+  observer of `ITessageHandlingAttemptFailed` hears of every failed try, which is what an application's log needs, and what the hub
   lacked.
 
 ## 4. Administering the suite
@@ -587,7 +587,7 @@ its peers. The endpoint's process lock already makes "one process per endpoint" 
 
 - **It changes no row and delays nothing.** It never enters an outbox or an inbox, and travels on the administration
   transport, so no pair's stream, sequence number or admission is touched.
-- **After the record:** `ITessageTryFailed` is published once the failed try is recorded, and `ITessageMarkedFailed` once
+- **After the record:** `ITessageHandlingAttemptFailed` is published once the failed try is recorded, and `ITessageMarkedFailed` once
   the mark has committed and the line has released the tessage, so a retry it prompts never meets the mark-failure window.
 - **Lost at a crash, told again at the next start** in the endpoint's own process, for a tessage marked failed. Dropped on
   the bus, it is said with `IAdministrationTeventsMayHaveBeenMissed`.
@@ -619,8 +619,8 @@ class HubOperations : ExactlyOnceEndpointDeclaration<HubOperations>, IEndpointId
       //Told when the step is marked failed, and again at each later start while it stays failed: safe to repeat.
       .ForTevent(async (ITessageMarkedFailed<IWorktreeRemovalStep> failed, IScopeResolver scope) =>
           await scope.Resolve<IIndependentTommandSender>().SendAsync(new EndTheRemovalAsFailed(failed.Tessage.RemovalId, failed.LastFailure)))
-      .ForTevent((ITessageTryFailed tryFailed, IScopeResolver scope) =>
-          scope.Resolve<ILogOfTheHub>().Warning($"Try {tryFailed.FailedTries} of {tryFailed.TessageTypeName} failed: {tryFailed.Failure}"));
+      .ForTevent((ITessageHandlingAttemptFailed tryFailed, IScopeResolver scope) =>
+          scope.Resolve<ILogOfTheHub>().Warning($"Try {tryFailed.FailedHandlingAttempts} of {tryFailed.TessageTypeName} failed: {tryFailed.Failure}"));
 }
 ```
 
@@ -676,7 +676,7 @@ alone. Specified through the public API only.
 
 1. **This endpoint's failed tessages, in its own process:** `ITessagingAdministration.ThisEndpoint`, navigating
    `EndpointAdministration.FailedTessages`, `FailedTessagesPage` and `FailedTessage` with its `Retry` tommand, navigated with
-   `IAdministrationNavigator`; `ITessageTryFailed` and `ITessageMarkedFailed`, typed and untyped, published through a
+   `IAdministrationNavigator`; `ITessageHandlingAttemptFailed` and `ITessageMarkedFailed`, typed and untyped, published through a
    bounded queue and the administration dispatcher, and observed in the endpoint's own process through
    `ObserveAdministrationTevents`, with the retelling at each start; the mark's time on the inbox row. No transport. For
    the hub. Built.
@@ -733,7 +733,7 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
      `NoInboxAdministration`, which lists nothing. A retry takes its turn among the changes of failed marks, as the walk
      through a retry below says, and tells the tessages-in-flight tracker that the tessage is in flight again.
 3. **Administration tevents, in the endpoint's own process.** Built, as follows. Public, in
-   `Compze.Tessaging.Administration`: `IAdministrationTevent`, `ITessageTryFailed` and `ITessageMarkedFailed`, each with
+   `Compze.Tessaging.Administration`: `IAdministrationTevent`, `ITessageHandlingAttemptFailed` and `ITessageMarkedFailed`, each with
    its typed form, and `IAdministrationTeventsMayHaveBeenMissed`, in one file (`_AdministrationTevents..Interfaces.cs`);
    `IAdministrationTeventObservationRegistrar`; and `ObserveAdministrationTevents` on `EndpointDeclaration`, wired in
    `ConfigureSharedAspects` beside `ObserveTevents`, and on `EndpointBuilder`. Internal, in
@@ -750,10 +750,10 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
      closed over the runtime type of the tessage, or, for a tevent, of the tevent its `IPublisherTevent` wraps. Typed
      only when a try deserialized the tessage (`TransportTessage.InComing.DeserializedTessage`); untyped otherwise.
    - **Published from `HandlerExecutionTask`** (`Inbox.HandlerExecutionEngine.Coordinator.QueuedTessage.cs`):
-     `ITessageTryFailed` once `TryRecordFailedTryAsync` has recorded the try, `ITessageMarkedFailed` after
+     `ITessageHandlingAttemptFailed` once `TryRecordFailedTryAsync` has recorded the try, `ITessageMarkedFailed` after
      `_coordinator.Failed`, inside the mark's turn.
-   - **The count of failed tries crosses processes and retries,** as `FailedTessage.FailedTries` does: `UnHandledTessage`
-     gained `SenderEndpointId` and `FailedTries`, read by the recovery scan and by `TryMarkForRetryAsync`, and
+   - **The count of failed tries crosses processes and retries,** as `FailedTessage.FailedHandlingAttempts` does: `UnHandledTessage`
+     gained `SenderEndpointId` and `FailedHandlingAttempts`, read by the recovery scan and by `TryMarkForRetryAsync`, and
      `Inbox.HandlingFailuresSoFar`, a value object of the count and the failing time, replaced the failing time
      `HandlerExecutionTask` was handed. Its sender comes from the delivery stream position for a tessage received, from the
      row for one recovered or retried, and is the endpoint itself for what it sends itself.

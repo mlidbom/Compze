@@ -41,7 +41,7 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
    protected override async Task DisposeAsyncInternal()

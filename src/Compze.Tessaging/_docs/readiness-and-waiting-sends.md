@@ -5,7 +5,7 @@ such a moment, to a handler not yet found or briefly gone, doesn't fail at once.
 kind:
 
 - **A tevent** is held for the endpoints that will receive it: see [Delivery guarantees](delivery-guarantees.md).
-- **An exactly-once tommand whose handler the endpoint remembers** is stored in the outbox, bound to that handler's
+- **An exactly-once tommand whose handler the endpoint knows** is stored in the outbox, bound to that handler's
   endpoint, and delivered when it is back. The send doesn't wait.
 - **A tommand or tuery whose handler can't be reached** waits for it, and goes ahead the moment it can. This is a
   *waiting send*.
@@ -14,18 +14,18 @@ kind:
 
 A send waits when no handler of its tessage's type is reachable: a tuery or a typermedia tommand when no endpoint that
 handles it is connected, and an exactly-once tommand when it can't be bound to one endpoint: none that handles it has
-been met, or several have and none of them is connected. It waits for the endpoint's *handler-availability patience*,
+been discovered, or several have and none of them is connected. It waits for the endpoint's *handler-availability timeout*,
 30 seconds unless its declaration says otherwise:
 
-[!code-csharp[](readiness-and-waiting-sends.cs#declaring_patience)]
+[!code-csharp[](readiness-and-waiting-sends.cs#declaring_timeout)]
 
-Waiting sends and readiness measure their patience on the endpoint's registered `TimeProvider`. A specification
+Waiting sends and readiness measure their timeout on the endpoint's registered `TimeProvider`. A specification
 can advance that clock while a send is waiting. A handler becoming available still releases the send immediately,
 even while the clock stands still.
 
-When the patience runs out, the send fails with `NoHandlerForTessageTypeException` for an exactly-once tommand, and
+When the timeout expires, the send fails with `NoHandlerForTessageTypeException` for an exactly-once tommand, and
 `NoHandlerForTypermediaTypeException` for a tuery or typermedia tommand. The message tells the two causes apart: an
-endpoint that handles the type is remembered and is down, or no endpoint ever met handles it, which is most likely an
+endpoint that handles the type is known and is down, or no endpoint ever discovered handles it, which is most likely an
 endpoint not deployed or not configured to find this one.
 
 A send that could never succeed fails at once instead, such as one of a type that isn't remotable.
@@ -38,7 +38,7 @@ rather pay before it takes any traffic awaits its endpoint's readiness:
 [!code-csharp[](readiness-and-waiting-sends.cs#awaiting_readiness)]
 
 `AwaitReadinessAsync` completes when the endpoint can reach a handler for each of the types: its own handlers count, an
-exactly-once tommand counts when its handler's endpoint is connected or remembered, and a tuery or typermedia tommand
+exactly-once tommand counts when its handler's endpoint is connected or known, and a tuery or typermedia tommand
 when exactly one endpoint that handles it is connected. These are the conditions under which a send doesn't wait.
 
 `ReadinessTypes` gathers the types by reflection, so that a type added later isn't forgotten:
@@ -50,8 +50,8 @@ when exactly one endpoint that handles it is connected. These are the conditions
 
 They take only tueries, typermedia tommands and exactly-once tommands, the kinds that have one handler to wait for,
 and fail at once on an empty set or a type of another kind. Readiness waits as long as the endpoint's
-handler-availability patience, or as long as its `patience` argument says, then fails with
-`EndpointNotReadyWithinPatienceException`, naming every type still unreachable, and why. Its `cancellationToken` ends
+handler-availability timeout, or as long as its `timeout` argument says, then fails with
+`EndpointNotReadyException`, naming every type still unreachable, and why. Its `cancellationToken` ends
 the wait sooner, such as when an orchestrator's readiness probe gives up: the endpoint goes on running, and readiness can
 be awaited again.
 

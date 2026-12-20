@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Threading.Tasks;
 using Compze.Threading;
 using Compze.Threading.Interprocess;
@@ -8,7 +9,7 @@ namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 ///<summary>The persistent machine-local folder in which every process that may run an endpoint's tommand runner takes its OS lock:<br/>
 /// an <see cref="IProcessLockFamily"/> in its <c>locks</c> subfolder, with a runner lock for each endpoint and store, beside the domain's<br/>
 /// id in <c>domain.id</c>, which the database's runner row records. By default <c>Compze/TommandRunners</c> in the account's local<br/>
-/// application data folder: an endpoint names another with <see cref="Endpoints.ExactlyOnce.ExactlyOnceEndpointBuilder.KeepTheTommandRunnerLocksIn"/>.</summary>
+/// application data folder: an endpoint names another with <see cref="ExactlyOnceEndpointBuilder.StoreTommandRunnerLocksIn"/>.</summary>
 ///<remarks>The family deletes a runner lock's files as the lock is released, and those a process left as it died, so the folder keeps no<br/>
 /// file for every store an endpoint ever ran with. Takes of different runner locks never wait for each other.</remarks>
 ///<remarks>Earlier versions of Tessaging kept their own lock domain in the same folder, with other files, which only they touch:<br/>

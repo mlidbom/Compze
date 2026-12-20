@@ -76,8 +76,8 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    readonly List<EndpointId> _peersNotQueuedFor = [];
    readonly AdministrationSettings _administration = new();
    readonly List<AdministrationTeventObserver> _administrationTeventObservers = [];
-   HandlerAvailabilityPatience _handlerAvailabilityPatience = Compze.Tessaging._private.HandlerAvailability.HandlerAvailabilityPatience.Default;
-   bool _handlerAvailabilityPatienceDeclared;
+   HandlerAvailabilityTimeout _handlerAvailabilityTimeout = Compze.Tessaging._private.HandlerAvailability.HandlerAvailabilityTimeout.Default;
+   bool _handlerAvailabilityTimeoutDeclared;
    Action<IComponentRegistrar>? _registerTransportProtocol;
    ITessagesInFlightTracker? _tessagesInFlightTracker;
    bool _composed;
@@ -256,16 +256,16 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       return this;
    }
 
-   ///<summary>Declares the endpoint's handler-availability patience: how long a send whose type has no live, unambiguous<br/>
+   ///<summary>Declares the endpoint's handler-availability timeout: how long a send whose type has no live, unambiguous<br/>
    /// route right now waits for one to appear — a first contact, a known peer's return, an ambiguity resolving — before<br/>
    /// failing loud. Declared at most once; defaults to a flat 30 seconds<br/>
    /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
-   public EndpointBuilder HandlerAvailabilityPatience(TimeSpan patience)
+   public EndpointBuilder HandlerAvailabilityTimeout(TimeSpan timeout)
    {
       AssertStillComposing();
-      State.Assert(!_handlerAvailabilityPatienceDeclared, () => "The endpoint already declared its handler-availability patience — an endpoint has exactly one.");
-      _handlerAvailabilityPatienceDeclared = true;
-      _handlerAvailabilityPatience = new HandlerAvailabilityPatience(patience);
+      State.Assert(!_handlerAvailabilityTimeoutDeclared, () => "The endpoint already declared its handler-availability timeout — an endpoint has exactly one.");
+      _handlerAvailabilityTimeoutDeclared = true;
+      _handlerAvailabilityTimeout = new HandlerAvailabilityTimeout(timeout);
       return this;
    }
 
@@ -306,7 +306,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
                          Singleton.For<EndpointInstance>().CreatedBy((EndpointConfiguration configuration) => EndpointInstance.CreatedNow(configuration.Id)),
                          Singleton.For<AdministrationSettings>().Instance(_administration),
                          Singleton.For<InboxClock>().CreatedBy((TimeProvider clock) => new InboxClock(clock)),
-                         Singleton.For<HandlerAvailabilityPatience>().Instance(_handlerAvailabilityPatience));
+                         Singleton.For<HandlerAvailabilityTimeout>().Instance(_handlerAvailabilityTimeout));
 
       EndpointInformationQueryExecutor.RegisterWith(Registrar);
 
@@ -325,7 +325,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       //machinery, the best-effort tevent delivery leg (the RequirePeers/DoNotQueueTeventsFor declarations are captured by the
       //lists), and the tier's request handling.
       Registrar.PeerRegistry()
-               .PeerMemory()
+               .KnownPeers()
                .TessagingTransport()
                .HandlerAvailability()
                .BestEffortTeventDelivery(_requiredPeers, _peersNotQueuedFor, _subscriptionDeclarations)

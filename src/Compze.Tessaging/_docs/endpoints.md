@@ -15,7 +15,7 @@ do, so moving an endpoint to a process of its own changes nothing about how it c
 | Tevents it publishes | Local ones (`ITevent`) and best-effort ones (`IRemotableTevent`). | Every kind, exactly-once ones (`IExactlyOnceTevent`) included. |
 | Tevents it receives | Best-effort ones. | Best-effort ones and exactly-once ones. |
 | Tommands it sends and handles | None of the TessageBus's. | Exactly-once tommands. |
-| What it remembers about other endpoints | For as long as its process runs. | In its database, across restarts. |
+| What it knows about other endpoints | For as long as its process runs. | In its database, across restarts. |
 
 Both serve tueries and typermedia tommands. An exactly-once endpoint keeps an inbox and an outbox in its domain
 database: they are what make its deliveries exactly-once. A best-effort endpoint asked to publish an exactly-once tevent
@@ -63,7 +63,7 @@ that can register only that kind, so a handler of the wrong kind can't be regist
 | `ObserveTevents` | [observers](observing-tevents.md) | both |
 | `RegisterTueryHandlers`, `RegisterTypermediaTommandHandlers` | Typermedia's handlers | both |
 | `RegisterComponents` | the endpoint's other components, and the type identities it needs | both |
-| `RequiredPeers`, `PeersNotQueuedFor`, `HandlerAvailabilityPatience` | how it treats other endpoints: see [Delivery guarantees](delivery-guarantees.md) and [Readiness and waiting sends](readiness-and-waiting-sends.md) | both |
+| `RequiredPeers`, `PeersNotQueuedFor`, `HandlerAvailabilityTimeout` | how it treats other endpoints: see [Delivery guarantees](delivery-guarantees.md) and [Readiness and waiting sends](readiness-and-waiting-sends.md) | both |
 | `Declare` | anything else, on the endpoint's whole builder, such as a tevent store | both |
 
 The builder `Declare` gets is an `ILocalTessagingEngineBuilder` too, the interface a container without endpoints
@@ -243,7 +243,7 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   and its storage is ready, and before it handles anything or listens: work that must run while that process alone runs
   the endpoint, and before any handler, such as a memory image state store's first load. What the work publishes or
   sends in a unit of work is delivered as from any other, the tommands the endpoint sends itself behind what its
-  previous process left unhandled. It reaches the peers the endpoint has met before: it meets them anew only once it has
+  previous process left unhandled. It reaches the peers the endpoint already knows: it discovers peers anew only once it has
   started. Work that throws fails the start, which stops the endpoint.
 - **Work when asked to hand over.** An endpoint that hands over stops itself when asked, so the application can't stop
   its own work first, as it does before `StopAsync`. `WhenAskedToHandOver(work)` runs `work` when another process asks,
@@ -256,9 +256,9 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   declared. An ask during the endpoint's start interrupts the start without running it, and only an endpoint that
   declares `HandsOverBetweenProcesses` may declare it.
 - **A best-effort endpoint started again while it runs.** A best-effort endpoint has no such lock, so a new instance of
-  it can start while the old one still runs, as in a handover to a new process. When the two meet through the registry
+  it can start while the old one still runs, as in a handover to a new process. When the two discover each other through the registry
   they share, the instance that started last runs on, and the registry lists it alone. The other one stops: its
   `Stopped` task faults with a failure that names the newer instance and the address it listens at, or its start fails
-  with it, when the two meet while it starts. Which instance started last is told by the clocks of their machines: on
+  with it, when the two discover each other while it starts. Which instance started last is decided by the clocks of their machines: on
   two machines whose clocks differ by more than the time between the two starts, the instance that actually started
   last can be the one that stops.

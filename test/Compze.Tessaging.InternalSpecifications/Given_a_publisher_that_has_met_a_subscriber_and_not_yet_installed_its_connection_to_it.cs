@@ -54,7 +54,7 @@ public class Given_a_publisher_that_has_met_a_subscriber_and_not_yet_installed_i
    {
       await _publisher.StartAsync();
       await _subscriber.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -74,7 +74,7 @@ public class Given_a_publisher_that_has_met_a_subscriber_and_not_yet_installed_i
       {
          await base.InitializeAsyncInternal();
          await _publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(it => it.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(_tevent));
-         var atRest = _host.AwaitEndpointsAtRestAsync(Patience);
+         var atRest = _host.AwaitNoTessagesInFlightAsync(Patience);
          try { _theEndpointsCameToRestWhileTheInstallWasHeld = await atRest.CompletesWithinAsync(TimeGivenToComeToRestWhileTheInstallIsHeld); }
          finally { _theInstall.Open(); }
          await atRest;
@@ -93,7 +93,7 @@ public class Given_a_publisher_that_has_met_a_subscriber_and_not_yet_installed_i
       readonly Given_a_publisher_that_has_met_a_subscriber_and_not_yet_installed_its_connection_to_it _specification;
       internal HoldOfThePublishersRouterUntilTheInstall(Given_a_publisher_that_has_met_a_subscriber_and_not_yet_installed_its_connection_to_it specification) => _specification = specification;
 
-      public async Task PeerMetForTheFirstTimeAsync(RememberedPeer peer, CancellationToken cancellationToken)
+      public async Task PeerMetForTheFirstTimeAsync(KnownPeer peer, CancellationToken cancellationToken)
       {
          if(peer.Id != Subscriber.Id) return;
          var router = _specification._publisher.ServiceLocator.Resolve<ITessagingRouter>();
@@ -105,7 +105,7 @@ public class Given_a_publisher_that_has_met_a_subscriber_and_not_yet_installed_i
          await _specification._theInstall.AwaitQueueLengthEqualToAsync(1, cancellationToken);
       }
 
-      public Task<bool> PeerAdvertisementReplacedAsync(RememberedPeer previous, RememberedPeer current, CancellationToken cancellationToken) => Task.FromResult(false);
+      public Task<bool> PeerAdvertisementReplacedAsync(KnownPeer previous, KnownPeer current, CancellationToken cancellationToken) => Task.FromResult(false);
    }
 
    class Publisher : ExactlyOnceEndpointDeclaration<Publisher>, IEndpointIdentity

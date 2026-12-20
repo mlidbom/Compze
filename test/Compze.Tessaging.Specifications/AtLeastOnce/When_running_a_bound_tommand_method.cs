@@ -70,7 +70,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
       stopped.ToString().Must().Contain("Cannot construct the outside method's dependency.");
       var host = _host!;
       _host = null;
-      await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync(); //Throws nothing: the specification awaited the worker's fatal stop.
+      await host.DisposeWithoutAwaitingTessagesInFlightAsync(); //Throws nothing: the specification awaited the worker's fatal stop.
       _domainCalls.ToArray().Must().BeEmpty();
       _failed.Task.IsCompleted.Must().BeFalse();
       _committed.Task.IsCompleted.Must().BeFalse();
@@ -174,7 +174,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
          registrar.ForTommand<OutsideStep, BoundDependency>(_specification.DomainMethod, new TommandExecutionPolicy<OutsideStep>
          {
-            CancelTryAfter = Limit, MaximumConcurrentTries = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero),
+            CancelHandlingAttemptAfter = Limit, MaximumConcurrentHandlingAttempts = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero),
             OnGivingUp = (step, _) => new TommandHandlerResult(new NumberedExactlyOnceTevent(-step.Number))
          });
 
@@ -182,6 +182,6 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
          registrar.ForTevent<INumberTevent.Published>(_specification.ReceiveResult);
 
       protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar registrar) =>
-         registrar.ForTevent((ITessageTryFailed _, IScopeResolver _) => { _specification._failed.TrySetResult(); return Task.CompletedTask; });
+         registrar.ForTevent((ITessageHandlingAttemptFailed _, IScopeResolver _) => { _specification._failed.TrySetResult(); return Task.CompletedTask; });
    }
 }

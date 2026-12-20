@@ -3,7 +3,7 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus.AtLeastOnce;
 
-///<summary>Registers a domain method that performs its work outside a transaction, and the policy that governs its tries.</summary>
+///<summary>Registers a domain method that performs its work outside a transaction, and the policy that governs its handling attempts.</summary>
 public interface INonTransactionalAtLeastOnceTommandHandlerRegistrar
 {
    internal INonTransactionalAtLeastOnceTommandHandlerRegistrar Register<TTommand>(Func<TTommand, IScopeResolver, Func<TommandHandlerResult>> bind, TommandExecutionPolicy<TTommand> policy)

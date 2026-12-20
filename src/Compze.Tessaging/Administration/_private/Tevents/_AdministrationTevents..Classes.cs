@@ -5,34 +5,34 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Administration._private.Tevents;
 
-class TessageTryFailed : ITessageTryFailed
+class TessageHandlingAttemptFailed : ITessageHandlingAttemptFailed
 {
    ///<summary>The tevent that a try of <paramref name="tessage"/> failed with <paramref name="failure"/>: typed by the tessage when a<br/>
    /// try deserialized it (see <see cref="FailingTessage.Tessage"/>).</summary>
-   internal static ITessageTryFailed Of(EndpointId endpoint, FailingTessage tessage, Exception failure)
+   internal static ITessageHandlingAttemptFailed Of(EndpointId endpoint, FailingTessage tessage, Exception failure)
    {
-      var untyped = new TessageTryFailed(endpoint, tessage, HandlingFailure.Of(failure));
-      return tessage.Tessage is {} deserialized ? TypedByTheTessage.Create<ITessageTryFailed>(typeof(TessageTryFailed<>), untyped, deserialized) : untyped;
+      var untyped = new TessageHandlingAttemptFailed(endpoint, tessage, HandlingFailure.Of(failure));
+      return tessage.Tessage is {} deserialized ? TypedByTheTessage.Create<ITessageHandlingAttemptFailed>(typeof(TessageHandlingAttemptFailed<>), untyped, deserialized) : untyped;
    }
 
-   TessageTryFailed(EndpointId endpoint, FailingTessage tessage, HandlingFailure failure)
+   TessageHandlingAttemptFailed(EndpointId endpoint, FailingTessage tessage, HandlingFailure failure)
    {
       Endpoint = endpoint;
       TessageId = tessage.Id;
       Sender = tessage.Sender;
       TessageTypeName = tessage.TypeName;
-      FailedTries = tessage.FailedTries;
+      FailedHandlingAttempts = tessage.FailedTries;
       FailingTime = tessage.FailingTime;
       Failure = failure;
    }
 
-   protected TessageTryFailed(TessageTryFailed untyped)
+   protected TessageHandlingAttemptFailed(TessageHandlingAttemptFailed untyped)
    {
       Endpoint = untyped.Endpoint;
       TessageId = untyped.TessageId;
       Sender = untyped.Sender;
       TessageTypeName = untyped.TessageTypeName;
-      FailedTries = untyped.FailedTries;
+      FailedHandlingAttempts = untyped.FailedHandlingAttempts;
       FailingTime = untyped.FailingTime;
       Failure = untyped.Failure;
    }
@@ -41,14 +41,14 @@ class TessageTryFailed : ITessageTryFailed
    public TessageId TessageId { get; }
    public EndpointId Sender { get; }
    public string TessageTypeName { get; }
-   public int FailedTries { get; }
+   public int FailedHandlingAttempts { get; }
    public TimeSpan FailingTime { get; }
    public HandlingFailure Failure { get; }
 }
 
-sealed class TessageTryFailed<TTessage> : TessageTryFailed, ITessageTryFailed<TTessage> where TTessage : ITessage
+sealed class TessageHandlingAttemptFailed<TTessage> : TessageHandlingAttemptFailed, ITessageHandlingAttemptFailed<TTessage> where TTessage : ITessage
 {
-   internal TessageTryFailed(TessageTryFailed untyped, TTessage tessage) : base(untyped) => Tessage = tessage;
+   internal TessageHandlingAttemptFailed(TessageHandlingAttemptFailed untyped, TTessage tessage) : base(untyped) => Tessage = tessage;
 
    public TTessage Tessage { get; }
 }
@@ -73,7 +73,7 @@ class TessageMarkedFailed : ITessageMarkedFailed
       TessageId = tessage.Id;
       Sender = tessage.Sender;
       TessageTypeName = tessage.TypeName;
-      FailedTries = tessage.FailedTries;
+      FailedHandlingAttempts = tessage.FailedTries;
       FailingTime = tessage.FailingTime;
       MarkedFailedAt = markedFailedUtc;
       LastFailure = lastFailure;
@@ -85,7 +85,7 @@ class TessageMarkedFailed : ITessageMarkedFailed
       TessageId = untyped.TessageId;
       Sender = untyped.Sender;
       TessageTypeName = untyped.TessageTypeName;
-      FailedTries = untyped.FailedTries;
+      FailedHandlingAttempts = untyped.FailedHandlingAttempts;
       FailingTime = untyped.FailingTime;
       MarkedFailedAt = untyped.MarkedFailedAt;
       LastFailure = untyped.LastFailure;
@@ -95,7 +95,7 @@ class TessageMarkedFailed : ITessageMarkedFailed
    public TessageId TessageId { get; }
    public EndpointId Sender { get; }
    public string TessageTypeName { get; }
-   public int FailedTries { get; }
+   public int FailedHandlingAttempts { get; }
    public TimeSpan FailingTime { get; }
    public DateTimeOffset MarkedFailedAt { get; }
    public HandlingFailure LastFailure { get; }

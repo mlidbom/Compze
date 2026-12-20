@@ -60,7 +60,7 @@ public class An_exactly_once_handler_holding_its_claim : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       await _sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(_tommand);
       await _theDogTheSenderWasToldOf.Task.WaitAsync(Patience);
    }

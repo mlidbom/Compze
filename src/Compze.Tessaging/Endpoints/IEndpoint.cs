@@ -148,23 +148,23 @@ public interface IEndpoint : IAsyncDisposable
    /// <paramref name="readinessTypes"/> — the framework-native replacement for the startup readiness probes applications<br/>
    /// used to hand-roll. Awaited on a started endpoint, at a moment of the application's own choosing — typically at<br/>
    /// startup, before opening traffic, front-loading the discovery wait that a waiting send would otherwise make the first<br/>
-   /// unlucky caller pay; an orchestrator's readiness probe wires to it, and "not ready within patience → abort startup"<br/>
+   /// unlucky caller pay; an orchestrator's readiness probe wires to it, and "not ready within the timeout → abort startup"<br/>
    /// surfaces a misdeployment once, at boot, instead of as every call timing out forever.</summary>
    ///<remarks>A handler is reachable when the endpoint itself serves the type — in-boundary, needing no discovery — or, per<br/>
-   /// the type's kind, when an exactly-once tommand has a bindable receiver (a live handler, or the sole remembered one:<br/>
+   /// the type's kind, when an exactly-once tommand has a bindable receiver (a live handler, or the sole known one:<br/>
    /// known-but-down is served by the outbox waiting out the peer's absence) or a request/response type has exactly one live<br/>
    /// route: precisely the availability a send would not have to wait for. What readiness cannot cover — churn during<br/>
    /// operation, hours after it completed — is exactly what waiting sends absorb; the two compose. Waits at most<br/>
-   /// <paramref name="patience"/> — null means the endpoint's declared handler-availability patience — then throws<br/>
-   /// <see cref="EndpointNotReadyWithinPatienceException"/> naming every type still unavailable and what the endpoint's<br/>
-   /// peer memory remembers about it.</remarks>
+   /// <paramref name="timeout"/> — null means the endpoint's declared handler-availability timeout — then throws<br/>
+   /// <see cref="EndpointNotReadyException"/> naming every type still unavailable, and whether a known peer serves<br/>
+   /// it.</remarks>
    ///<param name="readinessTypes">The types whose handlers must be reachable.</param>
    ///<param name="cancellationToken">Ends the wait, such as when an orchestrator's readiness probe gives up. The endpoint<br/>
    /// goes on running, and readiness can be awaited again.</param>
-   ///<param name="patience">How long to wait at most: null waits the endpoint's declared handler-availability patience.</param>
+   ///<param name="timeout">How long to wait at most: null waits the endpoint's declared handler-availability timeout.</param>
    ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
    ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before every handler was reachable.</exception>
-#pragma warning disable CA1068 // Magnus, topic 70 (2026-12-02): callers pass the optional patience more rarely than the cancellation token.
-   Task AwaitReadinessAsync(ReadinessTypes readinessTypes, CancellationToken cancellationToken = default, TimeSpan? patience = null);
+#pragma warning disable CA1068 // Magnus, topic 70 (2026-12-02): callers pass the optional timeout more rarely than the cancellation token.
+   Task AwaitReadinessAsync(ReadinessTypes readinessTypes, CancellationToken cancellationToken = default, TimeSpan? timeout = null);
 #pragma warning restore CA1068
 }

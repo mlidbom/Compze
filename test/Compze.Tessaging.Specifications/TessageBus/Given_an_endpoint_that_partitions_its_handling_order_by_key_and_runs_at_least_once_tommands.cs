@@ -21,7 +21,7 @@ public abstract class Given_an_endpoint_that_partitions_its_handling_order_by_ke
          await base.InitializeAsyncInternal();
          await SendInOneUnitOfWorkAsync(new KeyedOutsideStep(1, "A"));
          await AwaitARecordedFailedTryAsync();
-         _timeout = (await InvokingAsync(() => Host.AwaitEndpointsAtRestAsync(TimeSpan.FromMilliseconds(100))).Must().ThrowAsync<Exception>()).Which;
+         _timeout = (await InvokingAsync(() => Host.AwaitNoTessagesInFlightAsync(TimeSpan.FromMilliseconds(100))).Must().ThrowAsync<Exception>()).Which;
          MoveTheClockToWhenAFailedTommandIsTriedAgain();
          await AwaitHandledCountAsync(1);
       }
@@ -38,7 +38,7 @@ public abstract class Given_an_endpoint_that_partitions_its_handling_order_by_ke
          FailTheFirstTriesOf(1, howMany: 1);
          await base.InitializeAsyncInternal();
          await SendInOneUnitOfWorkAsync(new KeyedOutsideStep(1, key: null));
-         await Host.AwaitEndpointsAtRestAsync();
+         await Host.AwaitNoTessagesInFlightAsync();
          _triesAtRest = TriesOf(1);
          MoveTheClockToWhenAFailedTommandIsTriedAgain();
          await AwaitHandledCountAsync(1);

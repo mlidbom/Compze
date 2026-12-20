@@ -29,10 +29,10 @@ The partitioner is asked about an at-least-once tommand of a
 [nontransactional handler](nontransactional-tommand-handlers.md) too:
 
 - **One it puts in a partition keeps its place there** until it is handled or marked failed. The tessages of its
-  partition that arrive after it wait for it, those of transactional handlers too. While it waits to be tried again,
+  partition that arrive after it wait for it, those of transactional handlers too. While it waits for its next attempt,
   it keeps its place, and the outside work of the tommands behind it waits.
-- **Its tries count against its registration's `MaximumConcurrentTries`,** not the 20, and its waits between tries
-  count against nothing.
+- **Its handling attempts count against its registration's `MaximumConcurrentHandlingAttempts`,** not the 20, and its
+  waits between attempts count against nothing.
 - **One it declines keeps no place,** as in an endpoint without a partitioner: it runs whatever arrived before it.
 
 So the outside work for one thing, such as handing an agent its messages, runs one tommand at a time, in the order the

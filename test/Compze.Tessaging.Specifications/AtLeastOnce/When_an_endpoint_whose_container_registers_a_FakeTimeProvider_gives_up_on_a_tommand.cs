@@ -72,7 +72,7 @@ public class When_an_endpoint_whose_container_registers_a_FakeTimeProvider_gives
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
          registrar.ForTommand(Fail, new TommandExecutionPolicy<OutsideStep>
          {
-            CancelTryAfter = TimeSpan.FromMinutes(2), MaximumConcurrentTries = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero),
+            CancelHandlingAttemptAfter = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero),
             OnGivingUp = _specification.KeepTheContext
          });
    }

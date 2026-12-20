@@ -42,7 +42,7 @@ public abstract class Given_an_exactly_once_endpoint_publishing_a_tevent_when_cl
                      ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
                      .Build();
       await StartTheHostAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       await _host.DisposeAsync();
    }
 

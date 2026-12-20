@@ -376,7 +376,7 @@ included.
   both versions and which process to upgrade: the handler may be one of theirs. The call still waits its patience,
   since the handler may as well be on an endpoint that has not come up yet.
 - Not done for a tommand that finds no receiver (`NoHandlerForTessageTypeException`), nor for an endpoint awaiting
-  readiness (`EndpointNotReadyWithinPatienceException`): their failures say nothing of versions.
+  readiness (`EndpointNotReadyException`): their failures say nothing of versions.
 
 **Specified** on one machine, with an endpoint of version 4 simulated on each transport:
 `When_a_pure_client_connects_to_an_endpoint_that_speaks_a_later_version_of_the_transport_protocol` and

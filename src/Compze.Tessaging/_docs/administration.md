@@ -56,26 +56,26 @@ tevents*. Only Compze publishes them. An endpoint declares their observers by ov
 
 [!code-csharp[](administration.cs#observing_administration_tevents)]
 
-- **`ITessageTryFailed`:** a try of a tessage's handling failed, and the inbox recorded it. The tessage is tried again,
-  or marked failed. Told once, and not again after a restart.
-- **`ITessageMarkedFailed`:** the inbox marked a tessage failed. Told once the mark has committed and the inbox has let go
-  of the tessage, so a retry it prompts is taken. Told again after each start of the endpoint, for each tessage still
-  marked failed, so that a mark is heard even when the process ended before its observers were told: an observer must be
-  safe to hear of a mark more than once.
-- **Typed by the tessage:** `ITessageTryFailed<TTessage>` and `ITessageMarkedFailed<TTessage>` come with the tessage
+- **`ITessageHandlingAttemptFailed`:** an attempt to handle a tessage failed, and the inbox recorded it. Its handling is
+  attempted again, or the tessage is marked failed. Published once, and not again after a restart.
+- **`ITessageMarkedFailed`:** the inbox marked a tessage failed. Published once the mark has committed and the inbox has
+  released the tessage, so a retry it prompts takes effect. Published again after each start of the endpoint, for each
+  tessage still marked failed, so that a mark reaches its observers even when the process ended before it was published:
+  an observer must handle the same mark more than once safely.
+- **Typed by the tessage:** `ITessageHandlingAttemptFailed<TTessage>` and `ITessageMarkedFailed<TTessage>` come with the tessage
   itself, so that an observer of the marks of one kind of tommand gets only those. For a tevent, the tessage is the tevent
   itself. A tessage whose body can't be deserialized comes only untyped.
 - **`IAdministrationTeventsMayHaveBeenMissed`:** some administration tevents were dropped on their way. An observer that
-  keeps anything from them reads from `ReadFailedTessagesFrom`, passing it to `FailedTessagesMarkedSince` or
+  builds state from them reads from `ReadFailedTessagesFrom`, passing it to `FailedTessagesMarkedSince` or
   `FailedTessagesOf<TTessage>`. The notice includes the original mark time of a dropped mark republished on restart.
 
 Administration tevents are not application tevents, and are not observed with `ObserveTevents`:
 
-- **They may tell of what rolled back.** A failed try's unit of work rolled back, and `ITessageTryFailed` tells of it
-  anyway. Application observers see committed facts only.
-- **Publishing one never slows the handling it tells of.** It is handed to a bounded queue in memory, in constant time.
+- **They may report what rolled back.** A failed attempt's unit of work rolled back, and `ITessageHandlingAttemptFailed`
+  reports it anyway. Application observers see committed facts only.
+- **Publishing one never slows the handling it reports.** It is handed to a bounded queue in memory, in constant time.
   Each observer has a bounded queue of its own, and gets its tevents one at a time, in order, off the handling's thread.
-  What doesn't fit in a full queue is dropped, and the observers of `IAdministrationTeventsMayHaveBeenMissed` are told.
+  What doesn't fit in a full queue is dropped, and the observers of `IAdministrationTeventsMayHaveBeenMissed` are notified.
 - **No transaction.** Each call gets a fresh scope of the container, with no transaction.
 - **Failures are reported, not retried.** A throwing observer's exception is reported through the endpoint's background
   exceptions, and the observer goes on with its next tevent.

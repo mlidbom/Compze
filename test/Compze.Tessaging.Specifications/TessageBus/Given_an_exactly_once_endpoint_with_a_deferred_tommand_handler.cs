@@ -89,7 +89,7 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
    protected async Task StartTheHostAsync()
    {
       await _host!.StartAsync();
-      if(AnotherEndpointRuns) await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      if(AnotherEndpointRuns) await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
    protected override async Task InitializeAsyncInternal() => await StartHostAsync();
@@ -138,7 +138,7 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
    {
       var host = _host!;
       _host = null;
-      await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
+      await host.DisposeWithoutAwaitingTessagesInFlightAsync();
    }
 
    protected override async Task DisposeAsyncInternal()

@@ -53,11 +53,11 @@ public sealed class RetryPolicy : IRetryPolicy<IAtLeastOnceTommand>
    /// retries run out; null for <see cref="RetryForever"/>.</summary>
    internal TimeSpan? TimeLeftAfterFailingFor(TimeSpan failingTime) => _failingTimeAllowed - failingTime;
 
-   ITommandRetryDecision IRetryPolicy<IAtLeastOnceTommand>.AfterFailure(IAtLeastOnceTommand tommand, IFailedTommandAttempt failedTry)
+   ITommandRetryDecision IRetryPolicy<IAtLeastOnceTommand>.AfterFailure(IAtLeastOnceTommand tommand, IFailedTommandHandlingAttempt failedAttempt)
    {
-      if(GivesUpAfterFailingFor(failedTry.FailingTime)) return ITommandRetryDecision.GiveUp;
-      var delay = HandlingRetrySchedule.DelayAfter(failedTry.FailedTries);
-      return ITommandRetryDecision.RetryAfter(TimeLeftAfterFailingFor(failedTry.FailingTime) is {} left && left < delay ? left : delay);
+      if(GivesUpAfterFailingFor(failedAttempt.FailingTime)) return ITommandRetryDecision.GiveUp;
+      var delay = HandlingRetrySchedule.DelayAfter(failedAttempt.FailedHandlingAttempts);
+      return ITommandRetryDecision.RetryAfter(TimeLeftAfterFailingFor(failedAttempt.FailingTime) is {} left && left < delay ? left : delay);
    }
 
    public override string ToString() => _failingTimeAllowed is {} allowed ? $"giving up after {allowed} of retrying" : "retrying forever";

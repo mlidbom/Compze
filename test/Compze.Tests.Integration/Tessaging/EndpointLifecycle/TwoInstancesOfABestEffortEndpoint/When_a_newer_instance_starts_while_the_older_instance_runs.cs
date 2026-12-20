@@ -50,13 +50,13 @@ public class When_a_newer_instance_starts_while_the_older_instance_runs : Univer
       await _peer.StartAsync();
       await _olderInstance.StartAsync();
       _addressOfTheOlderInstance = _olderInstance.Address!;
-      await _peer.AwaitReadinessAsync(ReadinessTypes.These(typeof(WhichInstanceAnswersTuery)), patience: Patience);
+      await _peer.AwaitReadinessAsync(ReadinessTypes.These(typeof(WhichInstanceAnswersTuery)), timeout: Patience);
 
       _newerInstance = BuildParticipatingIn(new NewerInstanceDeclaration(), OpenTheRegistry());
       await _newerInstance.StartAsync();
       _addressOfTheNewerInstance = _newerInstance.Address!;
       await _olderInstance.Stopped.WaitAsync(Patience).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-      await _peer.AwaitReadinessAsync(ReadinessTypes.These(typeof(TueryOnlyTheNewerInstanceAnswers)), patience: Patience);
+      await _peer.AwaitReadinessAsync(ReadinessTypes.These(typeof(TueryOnlyTheNewerInstanceAnswers)), timeout: Patience);
    }
 
    NetworkEndpointRegistry OpenTheRegistry()

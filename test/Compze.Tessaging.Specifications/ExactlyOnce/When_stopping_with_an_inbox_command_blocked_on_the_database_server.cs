@@ -63,7 +63,7 @@ public class When_stopping_with_an_inbox_command_blocked_on_the_database_server(
       MarksOfExactlyOnceTommandsTheReceiverObserved.Count.Must().Be(2);
       MarksOfExactlyOnceTommandsTheReceiverObserved[^1].TessageId.Must().Be(mark.Id);
       MarksOfExactlyOnceTommandsTheReceiverObserved[^1].MarkedFailedAt.Must().Be(mark.MarkedFailedAt);
-      MarksOfExactlyOnceTommandsTheReceiverObserved[^1].FailedTries.Must().Be(mark.FailedTries);
+      MarksOfExactlyOnceTommandsTheReceiverObserved[^1].FailedHandlingAttempts.Must().Be(mark.FailedHandlingAttempts);
    }
 
    [PCT] public async Task stopping_a_blocked_retry_leaves_the_original_mark_for_the_successor_to_retry_once()
@@ -80,7 +80,7 @@ public class When_stopping_with_an_inbox_command_blocked_on_the_database_server(
       await StartHostAsync();
       var remaining = (await FailedTessagesOfAsync(ReceiversAdministration)).FailedTessages.Single();
       remaining.MarkedFailedAt.Must().Be(mark.MarkedFailedAt);
-      remaining.FailedTries.Must().Be(1);
+      remaining.FailedHandlingAttempts.Must().Be(1);
       await ReceiversAdministration.ThisEndpoint.PostAsync(remaining.Retry._assert().NotNull());
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
       HandledTommandNumbers.Must().SequenceEqual([2, 1]);

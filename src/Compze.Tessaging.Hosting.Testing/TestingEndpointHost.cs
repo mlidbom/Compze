@@ -35,8 +35,8 @@ namespace Compze.Tessaging.Hosting.Testing;
 /// await a second <see cref="EndpointHost.DisposeAsync()"/> before disposing that root yourself.</remarks>
 public class TestingEndpointHost : EndpointHost
 {
-   static readonly WaitTimeout EndpointsAtRestTimeout = WaitTimeout.Seconds(10);
-   static readonly TimeSpan EndpointsMeetingTimeout = TimeSpan.FromSeconds(30);
+   static readonly WaitTimeout NoTessagesInFlightTimeout = WaitTimeout.Seconds(10);
+   static readonly TimeSpan EndpointsDiscoveryTimeout = TimeSpan.FromSeconds(30);
    static readonly TimeSpan HandlingFailureTimeout = TimeSpan.FromSeconds(30);
    static readonly TimeSpan FatalStopTimeout = TimeSpan.FromSeconds(30);
 
@@ -123,24 +123,24 @@ public class TestingEndpointHost : EndpointHost
          registerSqlLayers(declareDomainDatabase(registrar, endpoint.Configuration.Id.ToString())));
    }
 
-   ///<summary>Awaits every endpoint in this host's endpoint registry remembering every other one there as a peer — mutual first<br/>
+   ///<summary>Awaits every endpoint in this host's endpoint registry knowing every other one there as a peer — mutual first<br/>
    /// contact. <see cref="EndpointHost.StartAsync"/> completes when every endpoint has started; whether the endpoints have<br/>
    /// *discovered each other* is topology convergence, completing at signal latency after the start. A specification whose<br/>
-   /// very next act rides that discovery — an exactly-once tevent whose fan-out membership is the remembered subscribers<br/>
-   /// (first contact is the boundary: a tevent published before a subscriber was ever met is not owed to it), an assertion<br/>
-   /// over peer memory, an ambiguity pin needing every advertising handler visible — awaits this after starting, instead of<br/>
+   /// very next act rides that discovery — an exactly-once tevent whose fan-out membership is the known subscribers<br/>
+   /// (first contact is the boundary: a tevent published before a subscriber was ever discovered is not owed to it), an assertion<br/>
+   /// over the known peers, an ambiguity pin needing every advertising handler visible — awaits this after starting, instead of<br/>
    /// racing the reconciliation. A production composition awaits what it needs through the production surfaces instead:<br/>
    /// readiness for the types it will send to, <c>RequirePeers</c> for best-effort tevents, waiting sends for the rest.</summary>
    ///<remarks>It awaits only the endpoints that take part in the host's private endpoint registry: those built in<br/>
    /// <see cref="EndpointHost.Environment"/>, or in a decorator of it. An endpoint built in<br/>
-   /// <see cref="EnvironmentWithoutItsEndpointRegistry"/> is left out, neither awaited nor waited for: it doesn't meet them<br/>
-   /// through the host's registry, and whom it meets through the discovery its decorator declares, the host can't know. That<br/>
+   /// <see cref="EnvironmentWithoutItsEndpointRegistry"/> is left out, neither awaited nor waited for: it doesn't discover them<br/>
+   /// through the host's registry, and whom it discovers through the discovery its decorator declares, the host can't know. That<br/>
    /// is the specification's to await.</remarks>
-   public async Task AwaitEndpointsHaveMetEachOtherAsync(CancellationToken cancellationToken = default)
+   public async Task AwaitEndpointsHaveDiscoveredEachOtherAsync(CancellationToken cancellationToken = default)
    {
       cancellationToken.ThrowIfCancellationRequested();
       var endpoints = Endpoints.OfType<Endpoint>().Where(_environmentInItsEndpointRegistry.TakesPartInTheHostsEndpointRegistry).ToList();
-      var deadline = DateTime.UtcNow + EndpointsMeetingTimeout;
+      var deadline = DateTime.UtcNow + EndpointsDiscoveryTimeout;
       foreach(var endpoint in endpoints)
       {
          var peerRegistry = endpoint.ServiceLocator.Resolve<IPeerRegistry>();
@@ -148,7 +148,7 @@ public class TestingEndpointHost : EndpointHost
          {
             while(!peerRegistry.Peers.Any(peer => peer.Id.Equals(other.Id)))
             {
-               if(DateTime.UtcNow > deadline) throw new TimeoutException($"Endpoint '{endpoint.Id}' has not met endpoint '{other.Id}' within {EndpointsMeetingTimeout}.");
+               if(DateTime.UtcNow > deadline) throw new TimeoutException($"Endpoint '{endpoint.Id}' has not discovered endpoint '{other.Id}' within {EndpointsDiscoveryTimeout}.");
                await Task.Delay(TimeSpan.FromMilliseconds(10), cancellationToken).caf();
             }
          }
@@ -159,20 +159,19 @@ public class TestingEndpointHost : EndpointHost
    /// Use it to check that something did not happen, when there is no outcome to await. Where there is one, awaiting<br/>
    /// that specific outcome is the stronger test.</summary>
    ///<remarks>The wait includes delivery, handling and queued tevent observations in this host, and each connection an endpoint is<br/>
-   /// making to a peer it has met: what the endpoint publishes to the peer meanwhile is delivered through that connection.<br/>
+   /// making to a peer it has discovered: what the endpoint publishes to the peer meanwhile is delivered through that connection.<br/>
    /// A best-effort sender waits for the transport acknowledgement or drops the tevent. The subscriber's host counts<br/>
    /// the tevent from arrival until it is handled or dropped, even if the connection ends meanwhile.<br/>
    /// An inbox stops counting a tessage it keeps while its ordering partition is offline, and counts it again when<br/>
    /// the partition comes back online.<br/>
    /// A tessage waiting to be tried again stays in flight if it keeps its place in the handling order. One set aside<br/>
    /// until its next try is due counts again only when it rejoins the line.<br/>
-   /// The endpoints stay at rest only while nothing else publishes or brings work back into flight.</remarks>
+   /// That holds only while nothing else publishes or brings work back into flight.</remarks>
    ///<param name="timeout">How long to wait before throwing an exception describing the work still in flight.<br/>
    /// Defaults to the same 10 seconds as the wait when disposing the host.</param>
-   public Task AwaitEndpointsAtRestAsync(TimeSpan? timeout = null)
+   public Task AwaitNoTessagesInFlightAsync(TimeSpan? timeout = null)
    {
-      //review-naming: TestingEndpointHost.AwaitEndpointsAtRestAsync matches TestingEndpointHost.DisposeWithoutWaitingForEndpointsToBeAtRestAsync.
-      return _tessagesInFlightTracker.AwaitNoTessagesInFlightAsync(timeout is {} duration ? new WaitTimeout(duration) : EndpointsAtRestTimeout);
+      return _tessagesInFlightTracker.AwaitNoTessagesInFlightAsync(timeout is {} duration ? new WaitTimeout(duration) : NoTessagesInFlightTimeout);
    }
 
    ///<summary>Awaits an endpoint of this host marking failed a tessage of type <typeparamref name="TTessage"/>, or of a type<br/>
@@ -229,7 +228,7 @@ public class TestingEndpointHost : EndpointHost
    protected override ValueTask DisposeAsync(bool disposing) => new(DisposeEndpointsAndHostAsync(WaitForEndpointsUnlessAStopTimedOutAsync));
 
    Task WaitForEndpointsUnlessAStopTimedOutAsync() =>
-      Endpoints.OfType<Endpoint>().Any(it => it.WaitingAfterStopTimeout) ? Task.CompletedTask : AwaitEndpointsAtRestAsync();
+      Endpoints.OfType<Endpoint>().Any(it => it.WaitingAfterStopTimeout) ? Task.CompletedTask : AwaitNoTessagesInFlightAsync();
 
 #pragma warning disable CA1031 // We want to catch all exceptions and throw an aggregate if there are multiple
    internal override async Task ReleaseHostResourcesAsync()
@@ -273,6 +272,7 @@ public class TestingEndpointHost : EndpointHost
    }
 #pragma warning restore CA1031
 
-   ///<summary>Disposes without first waiting for the endpoints to come to rest — for tests that deliberately leave work in flight, such as queued tessages that must never be delivered.</summary>
-   public Task DisposeWithoutWaitingForEndpointsToBeAtRestAsync() => DisposeEndpointsAndHostAsync();
+   ///<summary>Disposes without first waiting until no tessage is in flight — for tests that deliberately leave work in flight,<br/>
+   /// such as queued tessages that must never be delivered.</summary>
+   public Task DisposeWithoutAwaitingTessagesInFlightAsync() => DisposeEndpointsAndHostAsync();
 }

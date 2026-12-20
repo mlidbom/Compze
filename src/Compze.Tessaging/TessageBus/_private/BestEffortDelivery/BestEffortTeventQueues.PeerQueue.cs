@@ -80,7 +80,7 @@ partial class BestEffortTeventQueues
       /// held only because the subscriptions were unknown, is discarded. (A tevent whose transaction had yet to commit when first<br/>
       /// contact came may travel unfiltered; the receiving endpoint dispatches it to its zero matching handlers — wasted wire<br/>
       /// traffic in a tiny window, never wrong behavior.)</summary>
-      internal void FlushHeldTeventsOnFirstContact(RememberedPeer peer, ITessagesInFlightTracker tessagesInFlightTracker)
+      internal void FlushHeldTeventsOnFirstContact(KnownPeer peer, ITessagesInFlightTracker tessagesInFlightTracker)
       {
          IReadOnlyList<TransportTessage.OutGoing> discarded = [];
          var delivered = 0;

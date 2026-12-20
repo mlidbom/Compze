@@ -42,7 +42,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_a
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       //Short deliberately: this specification pins what exhausted patience says, so waiting out the full default would only slow the suite.
-      protected override TimeSpan? HandlerAvailabilityPatience => TimeSpan.FromMilliseconds(100);
+      protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromMilliseconds(100);
    }
 
    ///<summary>What the two advertising endpoints share — everything but identity: the declaration of one handler for the<br/>
@@ -72,7 +72,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_a
       await _host.StartAsync().caf();
       //The ambiguity pin needs BOTH advertising handlers visible to the navigator endpoint before it navigates - with only one
       //discovered, the navigation would succeed instead of failing loud naming both.
-      await _host.AwaitEndpointsHaveMetEachOtherAsync().caf();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync().caf();
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync().caf();

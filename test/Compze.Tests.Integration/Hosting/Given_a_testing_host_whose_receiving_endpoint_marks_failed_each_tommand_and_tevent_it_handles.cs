@@ -39,7 +39,7 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
    protected override async Task DisposeAsyncInternal()

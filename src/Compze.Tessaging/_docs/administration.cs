@@ -21,7 +21,7 @@ static class AdministrationExample
       {
          foreach(var failed in page.FailedTessages)
          {
-            Console.WriteLine($"{failed.TessageTypeName} from endpoint {failed.Sender} failed {failed.FailedTries} times: {failed.LastFailure.Message}");
+            Console.WriteLine($"{failed.TessageTypeName} from endpoint {failed.Sender} failed {failed.FailedHandlingAttempts} times: {failed.LastFailure.Message}");
             await administration.ThisEndpoint.PostAsync(failed.Retry);
          }
 
@@ -39,9 +39,9 @@ class OrdersEndpoint : ExactlyOnceEndpointDeclaration<OrdersEndpoint>, IEndpoint
    public static EndpointId Id { get; } = new(Guid.Parse("5B8E2D41-7C3A-4F69-9E1D-0A6B4C2F8D73"));
 
    protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) => observe
-      .ForTevent((ITessageTryFailed tryFailed, IScopeResolver _) =>
+      .ForTevent((ITessageHandlingAttemptFailed tryFailed, IScopeResolver _) =>
        {
-          Console.WriteLine($"Try {tryFailed.FailedTries} of tessage {tryFailed.TessageId} failed: {tryFailed.Failure.Message}");
+          Console.WriteLine($"Try {tryFailed.FailedHandlingAttempts} of tessage {tryFailed.TessageId} failed: {tryFailed.Failure.Message}");
           return Task.CompletedTask;
        })
       .ForTevent((ITessageMarkedFailed<IExactlyOnceTommand> marked, IScopeResolver _) =>

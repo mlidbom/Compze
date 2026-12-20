@@ -299,7 +299,7 @@ public abstract partial class Endpoint : IEndpoint
    }
 
 #pragma warning disable CA1068 // Magnus, topic 70 (2026-12-02): callers pass the optional patience more rarely than the cancellation token.
-   public async Task AwaitReadinessAsync(ReadinessTypes readinessTypes, CancellationToken cancellationToken = default, TimeSpan? patience = null)
+   public async Task AwaitReadinessAsync(ReadinessTypes readinessTypes, CancellationToken cancellationToken = default, TimeSpan? timeout = null)
 #pragma warning restore CA1068
    {
       ThrowIfDisposed();
@@ -307,7 +307,7 @@ public abstract partial class Endpoint : IEndpoint
       //started cannot see that world - its router discovers nothing before the sending phase - so awaiting readiness on it
       //would time out with a message blaming the deployment for what is a startup-ordering mistake here.
       State.Assert(IsRunning, () => "Readiness is awaited on a started endpoint: start the endpoint (or the host that owns it) first.");
-      await _handlerAvailability.AwaitHandlersForAsync(readinessTypes, patience, cancellationToken).caf();
+      await _handlerAvailability.AwaitHandlersForAsync(readinessTypes, timeout, cancellationToken).caf();
    }
 
    ///<summary>The exactly-once tier registers the endpoint in the domain database's endpoint catalog and claims its process<br/>

@@ -82,7 +82,7 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
@@ -245,7 +245,7 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
       }
 
       //The other endpoint holds what it sent the stopped endpoint, so the endpoints don't come to rest.
-      protected override async Task DisposeAsyncInternal() => await Host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
+      protected override async Task DisposeAsyncInternal() => await Host.DisposeWithoutAwaitingTessagesInFlightAsync();
 
       [PCT] public void the_endpoint_stops_on_a_fatal_failure_caused_by_what_the_partitioner_threw() =>
          _fatalStop.InnerExceptions[0].InnerException.Must().BeExactType<IntentionalFailureOfThePartitionerException>();
@@ -268,7 +268,7 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
       }
 
       //A stopped endpoint doesn't come to rest.
-      protected override async Task DisposeAsyncInternal() => await Host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
+      protected override async Task DisposeAsyncInternal() => await Host.DisposeWithoutAwaitingTessagesInFlightAsync();
 
       [PCT] public void the_unit_of_work_that_sends_it_fails() => _sending.IsFaulted.Must().BeTrue();
 

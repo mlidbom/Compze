@@ -24,22 +24,22 @@ A host created without `configureDomainDatabase` binds no database, and leaves t
 
 Add the SQL layer of each persistence feature the declaration uses. A best-effort endpoint only needs its transport.
 
-The builder overload builds and owns the root. Give the host an already built container to keep the root and its databases across host restarts. Dispose it after the last host. Normal host disposal waits for tessages in flight and surfaces background failures. Use `DisposeWithoutWaitingForEndpointsToBeAtRestAsync()` for a test deliberately leaving work in flight. To wait for discovery among the host's endpoints, call `AwaitEndpointsHaveMetEachOtherAsync()` after starting.
+The builder overload builds and owns the root. Give the host an already built container to keep the root and its databases across host restarts. Dispose it after the last host. Normal host disposal waits for tessages in flight and surfaces background failures. Use `DisposeWithoutAwaitingTessagesInFlightAsync()` for a test deliberately leaving work in flight. To wait for discovery among the host's endpoints, call `AwaitEndpointsHaveDiscoveredEachOtherAsync()` after starting.
 
 ## Check that something did not happen
 
-When there is a specific outcome to await, awaiting it is the stronger test. To check that an offline ordering partition's handler was never tried, there is no such outcome. After sending the tommand, wait for the endpoints to come to rest, check the handler's try count, then bring the partition back online in the same host.
+When there is a specific outcome to await, awaiting it is the stronger test. To check that an offline ordering partition's handler was never tried, there is no such outcome. After sending the tommand, wait until no tessage is in flight, check the handler's attempt count, then bring the partition back online in the same host.
 
 ```csharp
-await host.AwaitEndpointsAtRestAsync();
+await host.AwaitNoTessagesInFlightAsync();
 ```
 
-`TestingEndpointHost.AwaitEndpointsAtRestAsync` waits until no tessage is in flight in any endpoint of the host, including delivery, handling and queued tevent observations. It leaves the host running. If the timeout passes first (10 seconds by default), it throws an exception describing the outstanding work.
+`TestingEndpointHost.AwaitNoTessagesInFlightAsync` waits until no tessage is in flight in any endpoint of the host, including delivery, handling and queued tevent observations. It leaves the host running. If the timeout passes first (10 seconds by default), it throws an exception describing the outstanding work.
 
 - For a best-effort tevent, the publisher's host waits for the transport acknowledgement or a drop. The subscriber acknowledges after handling. Its host counts the tevent from arrival through handling or dismissal, even if the connection ends meanwhile. A host running both endpoints waits for both.
 - An inbox stops counting a tessage it keeps while its ordering partition is offline. Bringing the partition back online puts it in flight again.
-- A tessage that keeps its place in the handling order stays in flight while it waits for another try. One set aside until its next try is due counts again when it rejoins the line.
-- The endpoints stay at rest only while nothing else publishes or brings work back into flight.
+- A tessage that keeps its place in the handling order stays in flight while it waits for another attempt. One set aside until its next attempt is due counts again when it rejoins the queue.
+- That holds only while nothing else publishes or brings work back into flight.
 
 ## Await the failure a test expects
 
@@ -92,7 +92,7 @@ var frontend = host.RegisterEndpoint(new FrontendEndpointDeclaration(),
                                      new DiscoveringTheBackOffice(host.EnvironmentWithoutItsEndpointRegistry, backOfficeRegistry));
 ```
 
-Such an endpoint finds none of the host's other endpoints, and none of them finds it. `AwaitEndpointsHaveMetEachOtherAsync()` leaves it out: it awaits only the endpoints in the host's registry.
+Such an endpoint finds none of the host's other endpoints, and none of them finds it. `AwaitEndpointsHaveDiscoveredEachOtherAsync()` leaves it out: it awaits only the endpoints in the host's registry.
 
 A pure Typermedia client uses `TypermediaClient.Build` in its own container, the selected client transport (`NamedPipeEndpointTransportClient()` or `TcpEndpointTransportClient()`), and its own serializer and type mappings. Call `ConnectAsync(endpoint.Address!)` before navigating.
 
@@ -120,7 +120,7 @@ The ways a connection can fail are Compze's to add, each a `ConnectionFailure` o
 
 A host keeps its files, such as its endpoint registry, in a directory of the test process's own, `Compze/Tests/<process id>` under the temp folder. The test process deletes it, with everything in it, as it exits, so a test run leaves nothing behind in the temp folder; a process that is killed, or crashes, leaves its directory.
 
-The tommand runner locks of its endpoints are the exception: every test process on the machine shares them, in `Compze/Tests/TommandRunners` under the temp folder, so that the next test process takes over an endpoint whose test process was killed while it ran, as when a debugger is stopped. A lock's files are deleted as it is released, and those a killed test process left, at another process's first take. The host keeps every endpoint's locks there, whatever environment the endpoint is registered in and however its database is bound, unless the endpoint declares a folder of its own with `ExactlyOnceEndpointBuilder.KeepTheTommandRunnerLocksIn`: never in `Compze/TommandRunners` in the local application data folder of the account running the tests, where the account's production endpoints keep theirs.
+The tommand runner locks of its endpoints are the exception: every test process on the machine shares them, in `Compze/Tests/TommandRunners` under the temp folder, so that the next test process takes over an endpoint whose test process was killed while it ran, as when a debugger is stopped. A lock's files are deleted as it is released, and those a killed test process left, at another process's first take. The host keeps every endpoint's locks there, whatever environment the endpoint is registered in and however its database is bound, unless the endpoint declares a folder of its own with `ExactlyOnceEndpointBuilder.StoreTommandRunnerLocksIn`: never in `Compze/TommandRunners` in the local application data folder of the account running the tests, where the account's production endpoints keep theirs.
 
 - **A file still open as the process exits can't be deleted on Windows,** such as one of a host that was never disposed. The process deletes the rest, and names what it left on standard error, which VSTest keeps in the run's TRX file.
 - **A process the test process starts inherits the directory** through the environment variable `COMPZE_TEST_PROCESS_DIRECTORY`. Its own testing hosts keep their files there, beside those of the hosts it coordinates with, and it leaves deleting the directory to the test process.

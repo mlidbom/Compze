@@ -7,21 +7,21 @@ using Compze.Tessaging.Peers._internal;
 namespace Compze.Tessaging.Peers._private;
 
 ///<summary>The in-memory peer memory behind every <see cref="IPeerRegistry"/> flavor: a monitor-guarded map of<br/>
-/// <see cref="RememberedPeer"/>s that reads never leave. <see cref="DurablePeerRegistry"/> loads it from its storage at start<br/>
+/// <see cref="KnownPeer"/>s that reads never leave. <see cref="DurablePeerRegistry"/> loads it from its storage at start<br/>
 /// and updates it alongside every persisted advertisement; <see cref="ProcessLifetimePeerRegistry"/> has nothing else.</summary>
 class RememberedPeers
 {
    readonly IMonitor _monitor = IMonitor.New();
-   IReadOnlyDictionary<EndpointId, RememberedPeer> _peers = new Dictionary<EndpointId, RememberedPeer>();
+   IReadOnlyDictionary<EndpointId, KnownPeer> _peers = new Dictionary<EndpointId, KnownPeer>();
 
-   internal void Remember(RememberedPeer peer) => _monitor.Locked(() => _peers = _peers.SetInCopy(peer.Id, peer));
+   internal void Remember(KnownPeer peer) => _monitor.Locked(() => _peers = _peers.SetInCopy(peer.Id, peer));
 
    ///<summary>The remembered peer with this identity — null when no peer with it has been remembered.</summary>
-   internal RememberedPeer? Find(EndpointId peerId) => _monitor.Locked(() => _peers.GetValueOrDefault(peerId));
+   internal KnownPeer? Find(EndpointId peerId) => _monitor.Locked(() => _peers.GetValueOrDefault(peerId));
 
-   internal void ReplaceAllWith(IEnumerable<RememberedPeer> peers) => _monitor.Locked(() => _peers = peers.ToDictionary(peer => peer.Id));
+   internal void ReplaceAllWith(IEnumerable<KnownPeer> peers) => _monitor.Locked(() => _peers = peers.ToDictionary(peer => peer.Id));
 
-   internal IReadOnlyList<RememberedPeer> Peers => _monitor.Locked(() => (IReadOnlyList<RememberedPeer>)[.._peers.Values]);
+   internal IReadOnlyList<KnownPeer> Peers => _monitor.Locked(() => (IReadOnlyList<KnownPeer>)[.._peers.Values]);
 
    internal IReadOnlyList<EndpointId> SubscriberIdsFor(IPublisherTevent<IRemotableTevent> wrappedTevent) =>
       _monitor.Locked(() => (IReadOnlyList<EndpointId>)[.._peers.Values.Where(peer => peer.SubscribesTo(wrappedTevent)).Select(peer => peer.Id)]);

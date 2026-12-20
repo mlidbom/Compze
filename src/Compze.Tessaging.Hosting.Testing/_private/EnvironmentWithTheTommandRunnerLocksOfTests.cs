@@ -8,7 +8,7 @@ namespace Compze.Tessaging.Hosting.Testing._private;
 /// folder of the account running the tests, where the account's production endpoints keep theirs.</summary>
 ///<remarks>Only the exactly-once tier runs tommands outside a transaction, and so takes tommand runner locks, and<br/>
 /// <see cref="IEndpointEnvironment.ConfigureDomainDatabase"/> is the call an environment gets for that tier alone. The folder is set<br/>
-/// as the folder of tests, which an endpoint's own declaration, <see cref="ExactlyOnceEndpointBuilder.KeepTheTommandRunnerLocksIn"/>,<br/>
+/// as the folder of tests, which an endpoint's own declaration, <see cref="ExactlyOnceEndpointBuilder.StoreTommandRunnerLocksIn"/>,<br/>
 /// overrides, wherever it declares it.</remarks>
 sealed class EnvironmentWithTheTommandRunnerLocksOfTests : IEndpointEnvironment
 {

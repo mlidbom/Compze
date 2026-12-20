@@ -15,14 +15,14 @@ using Compze.Tessaging.Documentation.DeclaringEndpoints;
 
 namespace Compze.Tessaging.Documentation.ReadinessAndWaitingSends;
 
-#region declaring_patience
+#region declaring_timeout
 class SignupEndpoint : ExactlyOnceEndpointDeclaration<SignupEndpoint>, IEndpointIdentity
 {
    public static string Name => "Signup";
    public static EndpointId Id { get; } = new(Guid.Parse("E81B3C57-0F4A-4D92-B6C8-5A27D9E1F043"));
 
    //A send with no reachable handler waits up to this long for one, instead of the default 30 seconds.
-   protected override TimeSpan? HandlerAvailabilityPatience => TimeSpan.FromSeconds(10);
+   protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromSeconds(10);
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
       .RequireMappedTypesFromAssemblyContaining<RegisterAccount>();

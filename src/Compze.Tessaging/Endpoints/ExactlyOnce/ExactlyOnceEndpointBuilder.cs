@@ -36,7 +36,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    readonly List<Func<IRootResolver, CancellationToken, Task>> _workWhenAskedToHandOver = [];
 
    ///<summary>Has a testing host keep the endpoint's tommand runner locks in <paramref name="folder"/>, unless the endpoint declares a folder of<br/>
-   /// its own with <see cref="KeepTheTommandRunnerLocksIn"/>: the host's environment configures the endpoint before the endpoint declares itself.</summary>
+   /// its own with <see cref="StoreTommandRunnerLocksIn"/>: the host's environment configures the endpoint before the endpoint declares itself.</summary>
    internal void KeepTheTommandRunnerLocksOfTestsIn(DirectoryInfo folder)
    {
       AssertStillComposing();
@@ -68,7 +68,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    ///<remarks>It is asked about an at-least-once tommand of a non-transactional handler too<br/>
    /// (<see cref="RegisterNonTransactionalAtLeastOnceTommandHandlers"/>). One it puts in a partition keeps its place<br/>
    /// there until it is handled or marked failed, its waits between tries included: the tessages of its partition admitted<br/>
-   /// after it wait for it. Its tries count against its registration's <see cref="TommandExecutionPolicy{TTommand}.MaximumConcurrentTries"/>,<br/>
+   /// after it wait for it. Its handling attempts count against its registration's <see cref="TommandExecutionPolicy{TTommand}.MaximumConcurrentHandlingAttempts"/>,<br/>
    /// and its waits against nothing. One it declines keeps no place, as without a partitioner.</remarks>
    ///<remarks><paramref name="orderingPartitionOf"/> gets a tommand, or a tevent without its publisher's wrapper. It must answer the<br/>
    /// same for the same tessage for as long as the process runs, read nothing but the tessage, and not throw: the inbox calls it<br/>
@@ -86,20 +86,19 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       return this;
    }
 
-   ///<summary>Declares the folder in which the endpoint keeps its tommand runner lock domain: the operating-system locks that let one process<br/>
+   ///<summary>Declares the folder in which the endpoint stores its tommand runner lock domain: the operating-system locks that let one process<br/>
    /// on the machine at a time run the endpoint's nontransactional at-least-once tommands against a store, and the domain's id, which the<br/>
-   /// endpoint's database records while a process runs them. Declared at most once; an endpoint that declares nothing keeps them in<br/>
+   /// endpoint's database records while a process runs them. Declared at most once; an endpoint that declares nothing stores them in<br/>
    /// <c>Compze/TommandRunners</c> in the local application data folder of the account running it.</summary>
    ///<remarks>Every process that may run the same endpoint against the same store on the machine must name the same folder, or none: a process<br/>
    /// naming another is in another lock domain, and the endpoint's database refuses it the tommands while the first one's generation is open.</remarks>
    ///<remarks>The folder must persist across restarts: losing it loses the domain's id, and a generation left open by a process that died can then<br/>
    /// only be closed by administrative recovery. Nothing may clean it of files in use. Name it where the account's local application data isn't<br/>
-   /// on a persistent volume, or where a program hands its components the folders they keep files in.</remarks>
-   public ExactlyOnceEndpointBuilder KeepTheTommandRunnerLocksIn(DirectoryInfo folder)
+   /// on a persistent volume, or where a program gives its components the folders they store files in.</remarks>
+   public ExactlyOnceEndpointBuilder StoreTommandRunnerLocksIn(DirectoryInfo folder)
    {
-      //review-naming: KeepTheTommandRunnerLocksIn, Magnus's yes on topic 8c79ced0b998437584ea4df09efddb63.
       AssertStillComposing();
-      State.Assert(_folderOfTheTommandRunnerLocks is null, () => "The endpoint already declared the folder of its tommand runner locks: an endpoint keeps them in one.");
+      State.Assert(_folderOfTheTommandRunnerLocks is null, () => "The endpoint already declared the folder of its tommand runner locks: an endpoint stores them in one.");
       _folderOfTheTommandRunnerLocks = folder;
       return this;
    }

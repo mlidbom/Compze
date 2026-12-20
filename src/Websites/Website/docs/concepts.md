@@ -134,9 +134,10 @@ can repeat its outside action. Its result commits once. [Nontransactional tomman
 The limits on concurrent tries and execution time, the decision after a failure, and the result to send when
 the handler gives up. [Tommand execution policies](~/Compze/Tessaging/_docs/tommand-execution-policies.md)
 
-### Tommand attempt
-One durably identified try of a nontransactional handler. Its identity lets the handler reconcile an earlier
-try with no committed outcome. [Tommand attempts](~/Compze/Tessaging/_docs/tommand-attempts.md)
+### Tommand handling attempt
+One durably identified attempt to handle a tommand with a nontransactional handler. Its identity lets the handler
+reconcile an earlier attempt with no committed outcome.
+[Tommand handling attempts](~/Compze/Tessaging/_docs/tommand-handling-attempts.md)
 
 ### Tommand handler result
 The tevents and tommands the inbox dispatches in the transaction that completes a nontransactionally handled

@@ -73,7 +73,7 @@ public class Given_an_endpoint_navigating_the_typermedia_it_serves_itself : Univ
       await _host.StartAsync().caf();
       //The specification of a type both endpoints serve needs the other endpoint's advertisement seen by the navigating one:
       //otherwise it would pass however the navigator chose.
-      await _host.AwaitEndpointsHaveMetEachOtherAsync().caf();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync().caf();
       _navigator = _navigatingEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
    }
 

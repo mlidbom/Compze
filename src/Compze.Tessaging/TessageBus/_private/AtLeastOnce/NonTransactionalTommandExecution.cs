@@ -32,9 +32,9 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       var lifetime = new TommandTryLifetime(_runner.Clock, _registration.CancelTryAfter, stopping);
       try
       {
-         var id = new TommandAttemptId(tommand.Id, claim.State.Number);
-         var previous = claim.PreviousWithoutOutcome is {} number ? new TommandAttemptId(tommand.Id, number) : null;
-         scope.Resolver.Resolve<TommandAttemptScope>().Begin(new TommandAttempt(id, previous,
+         var id = new TommandHandlingAttemptId(tommand.Id, claim.State.Number);
+         var previous = claim.PreviousWithoutOutcome is {} number ? new TommandHandlingAttemptId(tommand.Id, number) : null;
+         scope.Resolver.Resolve<TommandAttemptScope>().Begin(new TommandHandlingAttempt(id, previous,
             scope.Resolver.Resolve<TommandAttemptRecorder>(), lifetime.Token));
          var invocation = _registration.InvokeAsync(tommand, scope.Resolver, lifetime);
          var end = await lifetime.Ended.caf();

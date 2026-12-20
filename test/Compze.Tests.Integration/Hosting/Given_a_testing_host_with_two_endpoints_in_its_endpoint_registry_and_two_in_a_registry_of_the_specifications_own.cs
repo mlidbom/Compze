@@ -60,7 +60,7 @@ public class Given_a_testing_host_with_two_endpoints_in_its_endpoint_registry_an
       TheAnswerTo(_askingEndpointInTheHostsEndpointRegistry).AnsweredBy.Must().Be(AnsweringEndpointInTheHostsEndpointRegistry.Name);
 
    [PCT] public async Task awaiting_the_endpoints_meeting_each_other_completes_leaving_out_the_two_endpoints_in_the_registry_of_the_specification() =>
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
 
    static AnswerResource TheAnswerTo(BestEffortEndpoint askingEndpoint) =>
       askingEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new GetTheAnswerTuery()));

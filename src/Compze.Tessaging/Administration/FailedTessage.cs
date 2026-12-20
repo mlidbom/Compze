@@ -18,7 +18,7 @@ public class FailedTessage
       Sender = failed.SenderEndpointId;
       TessageTypeName = failed.TypeId.Type.GetFullNameCompilable();
       Body = failed.SerializedTessage;
-      FailedTries = failed.FailedTries;
+      FailedHandlingAttempts = failed.FailedTries;
       FailingTime = failed.FailingTime;
       MarkedFailedAt = failed.MarkedFailedUtc;
       LastFailure = new HandlingFailure(failed.ExceptionType, failed.ExceptionMessage, failed.ExceptionStackTrace);
@@ -38,8 +38,8 @@ public class FailedTessage
    ///<summary>The tessage, as the endpoint's serializer wrote it.</summary>
    public string Body { get; }
 
-   ///<summary>How many tries of the tessage's handling failed, those of the endpoint's earlier processes included.</summary>
-   public int FailedTries { get; }
+   ///<summary>How many attempts to handle the tessage failed, those of the endpoint's earlier processes included.</summary>
+   public int FailedHandlingAttempts { get; }
 
    ///<summary>How long the tessage's handling had been failing when the endpoint's retry policy gave up on it.</summary>
    public TimeSpan FailingTime { get; }
@@ -47,7 +47,7 @@ public class FailedTessage
    ///<summary>When the inbox marked the tessage failed.</summary>
    public DateTimeOffset MarkedFailedAt { get; }
 
-   ///<summary>What the last failed try of the tessage's handling failed with.</summary>
+   ///<summary>What the last failed attempt to handle the tessage failed with.</summary>
    public HandlingFailure LastFailure { get; }
 
    ///<summary>The tommand that retries the tessage, if it is still marked failed: the inbox makes it unhandled again, and handles<br/>

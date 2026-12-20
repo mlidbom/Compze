@@ -39,7 +39,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    readonly ConcurrentQueue<HandlerTry> _cancelledTries = new();
    readonly ConcurrentDictionary<int, TessageId> _sentTommandIds = new();
    readonly ConcurrentQueue<IAdministrationTevent> _administrationTevents = new();
-   readonly ConcurrentQueue<ITessageTryFailed<NumberedExactlyOnceTommand>> _failedTriesOfNumberedTommands = new();
+   readonly ConcurrentQueue<ITessageHandlingAttemptFailed<NumberedExactlyOnceTommand>> _failedTriesOfNumberedTommands = new();
    readonly ConcurrentQueue<ITessageMarkedFailed<IExactlyOnceTommand>> _marksOfExactlyOnceTommands = new();
    TestingEndpointHost? _host;
 
@@ -87,17 +87,17 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    protected IReadOnlyList<IAdministrationTevent> AdministrationTeventsTheReceiverObserved => [.. _administrationTevents];
 
    ///<summary>The kind of each administration tevent the Receiver's observer of every administration tevent observed, in the<br/>
-   /// order it observed them: <c>ITessageTryFailed</c>, <c>ITessageMarkedFailed</c>, or else the tevent's class.</summary>
+   /// order it observed them: <c>ITessageHandlingAttemptFailed</c>, <c>ITessageMarkedFailed</c>, or else the tevent's class.</summary>
    protected IReadOnlyList<string> KindsOfTheAdministrationTeventsTheReceiverObserved =>
       [.._administrationTevents.Select(it => it switch
       {
-         ITessageTryFailed => nameof(ITessageTryFailed),
+         ITessageHandlingAttemptFailed => nameof(ITessageHandlingAttemptFailed),
          ITessageMarkedFailed => nameof(ITessageMarkedFailed),
          _ => it.GetType().Name
       })];
 
    ///<summary>What the Receiver's observer of the failed tries of <see cref="NumberedExactlyOnceTommand"/> observed.</summary>
-   protected IReadOnlyList<ITessageTryFailed<NumberedExactlyOnceTommand>> FailedTriesOfNumberedTommandsTheReceiverObserved => [.. _failedTriesOfNumberedTommands];
+   protected IReadOnlyList<ITessageHandlingAttemptFailed<NumberedExactlyOnceTommand>> FailedTriesOfNumberedTommandsTheReceiverObserved => [.. _failedTriesOfNumberedTommands];
 
    ///<summary>What the Receiver's observer of the marks of every <see cref="IExactlyOnceTommand"/> observed.</summary>
    protected IReadOnlyList<ITessageMarkedFailed<IExactlyOnceTommand>> MarksOfExactlyOnceTommandsTheReceiverObserved => [.. _marksOfExactlyOnceTommands];
@@ -128,7 +128,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    {
       var host = BuildHost();
       await host.StartAsync();
-      await host.AwaitEndpointsHaveMetEachOtherAsync();
+      await host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
    protected TestingEndpointHost BuildHost()
@@ -244,7 +244,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    ///<summary>Disposes the host without waiting for its endpoints to come to rest, for a specification that stops the Receiver<br/>
    /// while a tommand is still being tried, or waits to be tried again, and answers what its disposal threw.</summary>
    protected async Task<AggregateException?> DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync() =>
-      await WhatDisposingTheHostThrewAsync(host => host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync());
+      await WhatDisposingTheHostThrewAsync(host => host.DisposeWithoutAwaitingTessagesInFlightAsync());
 
    async Task<AggregateException?> WhatDisposingTheHostThrewAsync(Func<TestingEndpointHost, Task> dispose)
    {
@@ -396,7 +396,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
 
       protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) => observe
          .ForTevent((IAdministrationTevent tevent, IScopeResolver _) => _specification.ObserveAdministrationTeventAsync(tevent))
-         .ForTevent((ITessageTryFailed<NumberedExactlyOnceTommand> tevent, IScopeResolver _) =>
+         .ForTevent((ITessageHandlingAttemptFailed<NumberedExactlyOnceTommand> tevent, IScopeResolver _) =>
           {
              _specification._failedTriesOfNumberedTommands.Enqueue(tevent);
              return Task.CompletedTask;

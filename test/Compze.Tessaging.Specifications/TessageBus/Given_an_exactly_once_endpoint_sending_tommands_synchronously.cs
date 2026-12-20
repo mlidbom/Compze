@@ -110,7 +110,7 @@ public abstract class Given_an_exactly_once_endpoint_sending_tommands_synchronou
       public static string Name => "SynchronousSender";
       public static EndpointId Id { get; } = new(Guid.Parse("4E7A1C3B-92D5-4F08-B6E1-0A3C5D7F9B24"));
 
-      protected override TimeSpan? HandlerAvailabilityPatience => TimeSpan.FromMilliseconds(100);
+      protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromMilliseconds(100);
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 

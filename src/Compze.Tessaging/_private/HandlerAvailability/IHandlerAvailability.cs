@@ -8,7 +8,7 @@ using Compze.Tessaging.Typermedia.Client;
 namespace Compze.Tessaging._private.HandlerAvailability;
 
 ///<summary>The endpoint's waiting sends: a send whose type has no live, unambiguous route right now does not explode — it<br/>
-/// waits, bounded by the endpoint's <see cref="HandlerAvailabilityPatience"/>, for the world to become right (a first contact,<br/>
+/// waits, bounded by the endpoint's <see cref="HandlerAvailabilityTimeout"/>, for the world to become right (a first contact,<br/>
 /// a known peer's return, an ambiguity resolving), then proceeds normally; only exhausted patience fails loud, and the failure<br/>
 /// says what was waited for, for how long, and what the peer memory remembers<br/>
 /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
@@ -55,7 +55,7 @@ interface IHandlerAvailability
    /// <paramref name="readinessTypes"/> is available — the endpoint's own roster serves it, an exactly-once tommand type has<br/>
    /// a bindable receiver, or a request/response type has exactly one live route: precisely the availability a send would<br/>
    /// not have to wait for. Waits at most <paramref name="patience"/> — null means the endpoint's declared<br/>
-   /// handler-availability patience — then throws <see cref="EndpointNotReadyWithinPatienceException"/> naming every type<br/>
+   /// handler-availability patience — then throws <see cref="EndpointNotReadyException"/> naming every type<br/>
    /// still unavailable and what the peer memory remembers about it. <paramref name="cancellationToken"/> ends the wait.</summary>
    Task AwaitHandlersForAsync(ReadinessTypes readinessTypes, TimeSpan? patience, CancellationToken cancellationToken);
 }

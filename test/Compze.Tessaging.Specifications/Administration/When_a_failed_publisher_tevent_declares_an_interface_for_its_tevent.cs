@@ -66,7 +66,7 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
       var receiver = _host.RegisterEndpoint(new Receiver(observed));
       var tevent = new TeventWhoseHandlersAllGiveUpTheirPlace(42);
       await _host.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       await publisher.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new PublisherTevent<IExactlyOnceTevent>(tevent));
       (await observed.Task.WaitAsync(TimeSpan.FromSeconds(30))).Must().Be(42);
       (await _host.AwaitHandlingFailureOfAsync<TeventWhoseHandlersAllGiveUpTheirPlace>()).Exception.Must().BeExactType<IntentionalHandlerFailureException>();

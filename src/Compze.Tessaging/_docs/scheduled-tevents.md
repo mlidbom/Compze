@@ -28,8 +28,8 @@ clock.Advance(TimeSpan.FromHours(1));
 ```
 
 When due, a new unit of work publishes the tevent with the ordinary publisher wrapper. Local participation, the
-outbox writes for the subscribers the publisher remembers then, and completion of the schedule commit together.
-A subscriber that joined after scheduling can receive the tevent. A remembered subscriber that is offline receives
+outbox writes for the subscribers the publisher knows then, and completion of the schedule commit together.
+A subscriber that joined after scheduling can receive the tevent. A known subscriber that is offline receives
 it on returning. The publication transaction determines its place in each delivery stream. Ordinary tessages
 sent while the deadline was pending can arrive first. [Delivery guarantees](delivery-guarantees.md)
 

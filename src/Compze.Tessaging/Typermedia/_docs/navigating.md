@@ -76,7 +76,7 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   could duplicate work. Deadline expiry gives the corresponding execution outcome with a `TimeoutException`
   cause. A handler can still finish after its caller gives up waiting.
 - **It waits for a server.** A navigation to a type that no connected endpoint serves waits for one, within the
-  navigating endpoint's handler-availability patience, and a navigation to a type that two connected endpoints serve
+  navigating endpoint's handler-availability timeout, and a navigation to a type that two connected endpoints serve
   waits for that to resolve: see [Readiness and waiting sends](~/Compze/Tessaging/_docs/readiness-and-waiting-sends.md).
 - **Never within a transaction.** Navigating from code within a transaction fails at once: a remote tuery or tommand
   can't take part in the caller's transaction, so it never seems to.

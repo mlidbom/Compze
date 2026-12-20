@@ -31,12 +31,12 @@ namespace Compze.Tessaging.Peers._private;
    public async Task StartAsync(CancellationToken cancellationToken)
    {
       await _sqlLayer.InitAsync().caf();
-      _rememberedPeers.ReplaceAllWith((await _sqlLayer.GetPeersAsync(cancellationToken).caf()).Select(peer => new RememberedPeer(peer.Id, peer.HandledTessageTypes, _typeMap)));
+      _rememberedPeers.ReplaceAllWith((await _sqlLayer.GetPeersAsync(cancellationToken).caf()).Select(peer => new KnownPeer(peer.Id, peer.HandledTessageTypes, _typeMap)));
    }
 
    public async Task RecordAdvertisementAsync(EndpointInformation advertisement, CancellationToken cancellationToken)
    {
-      var peer = new RememberedPeer(advertisement.Id, advertisement.HandledTessageTypes, _typeMap);
+      var peer = new KnownPeer(advertisement.Id, advertisement.HandledTessageTypes, _typeMap);
       var previous = _rememberedPeers.Find(peer.Id);
       //Recording is fact-keeping - the fetch happened - so nothing here runs in the caller's transaction: with no ambient, the
       //recording cannot roll back with unrelated work. The steps are ordered consequences-first:
@@ -58,7 +58,7 @@ namespace Compze.Tessaging.Peers._private;
       _rememberedPeers.Remember(peer);
    }
 
-   public IReadOnlyList<RememberedPeer> Peers => _rememberedPeers.Peers;
+   public IReadOnlyList<KnownPeer> Peers => _rememberedPeers.Peers;
 
    public IReadOnlyList<EndpointId> SubscriberIdsFor(IPublisherTevent<IRemotableTevent> wrappedTevent) => _rememberedPeers.SubscriberIdsFor(wrappedTevent);
 

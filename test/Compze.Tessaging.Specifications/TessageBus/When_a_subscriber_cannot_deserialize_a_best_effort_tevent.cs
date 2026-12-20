@@ -19,7 +19,7 @@ public class When_a_subscriber_cannot_deserialize_a_best_effort_tevent
       var publisher = host.RegisterEndpoint(new Publisher());
       var subscriber = host.RegisterEndpoint(new Subscriber());
       await host.StartAsync();
-      await host.AwaitEndpointsHaveMetEachOtherAsync();
+      await host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
 
       publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(work =>
          work.Resolve<IUnitOfWorkTeventPublisher>().Publish(new TeventWhoseSetterFails()));

@@ -44,7 +44,7 @@ class KeyedSenderAndReceiver : IAsyncDisposable
    internal async Task StartAsync()
    {
       await _host.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
    ///<summary>Has the Sender publish <paramref name="tevents"/> tevents, spread evenly over <paramref name="keys"/> keys, each in a<br/>

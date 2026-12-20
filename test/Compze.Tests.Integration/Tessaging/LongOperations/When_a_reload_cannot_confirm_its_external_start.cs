@@ -33,9 +33,9 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
    readonly TaskCompletionSource _stopped = Signal();
    readonly TaskCompletionSource _resumedStepEntered = Signal();
    readonly TaskCompletionSource _confirmReceipt = Signal();
-   readonly TaskCompletionSource<TommandAttemptId> _confirmedReceipt = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource<TommandHandlingAttemptId> _confirmedReceipt = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly ConcurrentDictionary<TessageId, TaskCompletionSource> _deadlines = new();
-   readonly Dictionary<EntityId, TommandAttemptId> _receiptsForStartsAcceptedByTheHost = [];
+   readonly Dictionary<EntityId, TommandHandlingAttemptId> _receiptsForStartsAcceptedByTheHost = [];
    TestingEndpointHost _host = null!;
    IScopeFactory _scopes = null!;
 
@@ -98,7 +98,7 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
       return (reload.Current, reload.Version);
    });
 
-   async Task<TommandHandlerResult> StartOutsideAsync(StartForReload step, ITommandAttempt attempt)
+   async Task<TommandHandlerResult> StartOutsideAsync(StartForReload step, ITommandHandlingAttempt attempt)
    {
       if(_receiptsForStartsAcceptedByTheHost.TryAdd(step.Reload, attempt.Id))
          throw new IOException("The host accepted the start but its confirmation was lost.");
@@ -148,9 +148,9 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
          endpoint.Registrar.TeventStore(store => store.Taggregate(dependencies => new Reload(dependencies)));
       }
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
-         registrar.ForTommand<StartForReload, ITommandAttempt>(_scenario.StartOutsideAsync, new TommandExecutionPolicy<StartForReload>
+         registrar.ForTommand<StartForReload, ITommandHandlingAttempt>(_scenario.StartOutsideAsync, new TommandExecutionPolicy<StartForReload>
          {
-            MaximumConcurrentTries = 1, CancelTryAfter = TimeSpan.FromMinutes(5), RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero),
+            MaximumConcurrentHandlingAttempts = 1, CancelHandlingAttemptAfter = TimeSpan.FromMinutes(5), RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero),
             OnGivingUp = (step, _) => new TommandHandlerResult(new ReloadStartTevent.Unconfirmed(step.Reload, step.Id))
          });
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) =>
