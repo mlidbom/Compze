@@ -24,7 +24,7 @@ public class Given_a_memory_image_stored_by_the_build_of_version_0 : Application
       StoreBook(firstStart, version: 0);
       await EndAsync(firstStart);
       var secondStart = CreateMemoryImage(0, LoadCache);
-      secondStart.Resolve<IMemoryImageStateStore>().LoadFromStorage();
+      secondStart.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
       await EndAsync(secondStart);
    }
 

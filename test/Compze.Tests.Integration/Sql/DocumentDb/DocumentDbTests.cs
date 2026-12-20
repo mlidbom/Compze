@@ -563,7 +563,7 @@ public class DocumentDbTests : DocumentDbTestsBase
             updater.Save(new Dog { Id = EntityId.New() });
         });
 
-        using var scope = Container.BeginScope();
+        using var scope = Container.ScopeFactory.BeginScope();
         scope.Resolver.DocumentDbBulkReader().GetAll<Dog>().ToList().Must().HaveCount(2);
         scope.Resolver.DocumentDbBulkReader().GetAll<User>().ToList().Must().HaveCount(2);
     }
@@ -573,7 +573,7 @@ public class DocumentDbTests : DocumentDbTestsBase
     {
         //The session's affinity is its transaction, never a thread: an async unit of work legitimately migrates across threads,
         //while one session serving two transactions is the misuse that must fail loud.
-        Container.ExecuteInIsolatedScope(scope =>
+        Container.ScopeFactory.ExecuteInIsolatedScope(scope =>
         {
             var session = scope.DocumentDbSession();
             TransactionScopeBX.Execute(() => session.TryGet(Guid.NewGuid(), out User? _));
@@ -615,7 +615,7 @@ public class DocumentDbTests : DocumentDbTestsBase
             updater.Save(person1);
         });
 
-        using var scope = Container.BeginScope();
+        using var scope = Container.ScopeFactory.BeginScope();
         var people = scope.Resolver.DocumentDbBulkReader().GetAll<Person>().Select(it => it.Id).ToHashSet();
 
         // Only person1 comes back: user1 is stored as User, not Person. The exact count rules out the User being included.
@@ -663,7 +663,7 @@ public class DocumentDbTests : DocumentDbTestsBase
             updater.Save(dog);
         });
 
-        Container.ExecuteInIsolatedScope(scope =>
+        Container.ScopeFactory.ExecuteInIsolatedScope(scope =>
         {
             var ids = scope.DocumentDbBulkReader()
                                   .GetAllIds<User>()
@@ -712,7 +712,7 @@ public class DocumentDbTests : DocumentDbTestsBase
     public void DeletingAllObjectsOfATypeLeavesNoSuchObjectsInTheDbButLeavesOtherObjectsInPlaceAndReturnsTheNumberOfDeletedObjects()
     {
         {
-            using var scope1 = Container.BeginScope();
+            using var scope1 = Container.ScopeFactory.BeginScope();
             var store = scope1.Resolver.DocumentDb();
 
             var dictionary = new Dictionary<Type, Dictionary<string, string>>();
@@ -731,7 +731,7 @@ public class DocumentDbTests : DocumentDbTestsBase
         }
 
         {
-            using var scope2 = Container.BeginScope();
+            using var scope2 = Container.ScopeFactory.BeginScope();
             var store = scope2.Resolver.DocumentDb();
             store.GetAll<User>().Must().HaveCount(4);
             store.GetAll<Person>().Must().HaveCount(4); //Users are stored as User, not Person, so only the 4 Persons match
@@ -759,7 +759,7 @@ public class DocumentDbTests : DocumentDbTestsBase
 
         await InsertUsersInOtherDocumentDb(userId);
 
-        using var scope3 = Container.BeginScope();
+        using var scope3 = Container.ScopeFactory.BeginScope();
         scope3.Resolver.DocumentDbSession().Get<User>(userId);
     }
 
@@ -770,7 +770,7 @@ public class DocumentDbTests : DocumentDbTestsBase
 
         await InsertUsersInOtherDocumentDb(userId);
 
-        using var scope4 = Container.BeginScope();
+        using var scope4 = Container.ScopeFactory.BeginScope();
         scope4.Resolver.DocumentDbSession().GetAll<User>().Count().Must().Be(1);
     }
 

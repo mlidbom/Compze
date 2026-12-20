@@ -29,7 +29,7 @@ public class While_a_transaction_that_has_read_a_document_is_open : DocumentDbTe
 
    ///<summary>Reads the document in a scope of its own, so that the database answers, not a session's cache of an earlier read: inside a<br/>
    /// transaction, the read joins it. Returns null when the document is not found.</summary>
-   User? ReadTheDocument() => Container.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().TryGet(_document.Id, out User? found) ? found : null);
+   User? ReadTheDocument() => Container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().TryGet(_document.Id, out User? found) ? found : null);
 
    ///<summary>Starts deleting the document in a unit of work of its own, on a thread of its own, outside the transaction the specification<br/>
    /// has open. Runs <paramref name="beforeCommitting"/> once the deletion is made, before the unit of work commits.</summary>

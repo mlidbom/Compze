@@ -22,14 +22,14 @@ class StoredTaggedNote : Taggregate<StoredTaggedNote, IStoredTaggedNoteTevent, S
      .For<IStoredTaggedNoteTevent.ICreated>(static (note, tevent) =>
       {
          note.Tags = tevent.Tags;
-         note.TagsDeclaredAsAReadOnlyList = tevent.Tags;
+         note.ReadOnlyListTags = tevent.Tags;
       }));
 
    protected override TeventRouting TeventAppliers => Appliers;
 
    public ImmutableValueEqualityList<string> Tags { get; private set; } = [];
 
-   public IReadOnlyList<string> TagsDeclaredAsAReadOnlyList { get; private set; } = [];
+   public IReadOnlyList<string> ReadOnlyListTags { get; private set; } = [];
 
    public static StoredTaggedNote Create(ITaggregateStoreUpdater taggregates, EntityId id, ImmutableValueEqualityList<string> tags)
    {
@@ -38,13 +38,13 @@ class StoredTaggedNote : Taggregate<StoredTaggedNote, IStoredTaggedNoteTevent, S
       return note;
    }
 
-   public StoredTaggedNoteSnapshot TakeSnapshot() => new(Id, Tags, TagsDeclaredAsAReadOnlyList);
+   public StoredTaggedNoteSnapshot TakeSnapshot() => new(Id, Tags, ReadOnlyListTags);
 
    public void RestoreFrom(StoredTaggedNoteSnapshot snapshot)
    {
       RestoreIdentity(snapshot.Id);
       Tags = snapshot.Tags;
-      TagsDeclaredAsAReadOnlyList = snapshot.TagsDeclaredAsAReadOnlyList;
+      ReadOnlyListTags = snapshot.TagsDeclaredAsAReadOnlyList;
    }
 }
 

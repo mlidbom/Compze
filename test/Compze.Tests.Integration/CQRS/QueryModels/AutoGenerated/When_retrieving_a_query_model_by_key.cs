@@ -38,30 +38,30 @@ public class When_retrieving_a_query_model_by_key : UniversalTestBase
 
    [PCT] public void TryGet_returns_false_when_no_taggregate_history_backs_the_key()
    {
-      using var scope = _container.BeginScope();
-      scope.Resolve<IQueryModelReader>().TryGet<MyAccountQueryModel>(EntityId.New(), out _).Must().BeFalse();
+      using var scope = _container.ScopeFactory.BeginScope();
+      scope.Resolver.Resolve<IQueryModelReader>().TryGet<MyAccountQueryModel>(EntityId.New(), out _).Must().BeFalse();
    }
 
    [PCT] public void TryGet_returns_true_and_the_generated_model_once_the_account_taggregate_is_registered()
    {
-      using var scope = _container.BeginScope();
+      using var scope = _container.ScopeFactory.BeginScope();
       var registered = _container.ExecuteUnitOfWork(unitOfWork => MyAccount.Register(unitOfWork.TaggregateStoreUpdater(), EntityId.New(), "email", "password"));
 
-      scope.Resolve<IQueryModelReader>().TryGet<MyAccountQueryModel>(registered.Id, out var model).Must().BeTrue();
+      scope.Resolver.Resolve<IQueryModelReader>().TryGet<MyAccountQueryModel>(registered.Id, out var model).Must().BeTrue();
       model!.Email.Must().Be("email");
    }
 
    [PCT] public void TryGetVersion_returns_false_when_no_taggregate_history_backs_the_key()
    {
-      using var scope = _container.BeginScope();
-      scope.Resolve<IVersioningQueryModelReader>().TryGetVersion<MyAccountQueryModel>(EntityId.New(), 1, out _).Must().BeFalse();
+      using var scope = _container.ScopeFactory.BeginScope();
+      scope.Resolver.Resolve<IVersioningQueryModelReader>().TryGetVersion<MyAccountQueryModel>(EntityId.New(), 1, out _).Must().BeFalse();
    }
 
    [PCT] public void TryGetVersion_returns_the_model_as_of_the_requested_taggregate_version()
    {
       MyAccount registered;
       {
-         using var registerScope = _container.BeginScope();
+         using var registerScope = _container.ScopeFactory.BeginScope();
          registered = _container.ExecuteUnitOfWork(unitOfWork => MyAccount.Register(unitOfWork.TaggregateStoreUpdater(), EntityId.New(), "originalEmail", "password"));
       }
 
@@ -69,8 +69,8 @@ public class When_retrieving_a_query_model_by_key : UniversalTestBase
          _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<MyAccount>(registered.Id).ChangeEmail("newEmail"));
       }
 
-      using var readScope = _container.BeginScope();
-      var reader = readScope.Resolve<IVersioningQueryModelReader>();
+      using var readScope = _container.ScopeFactory.BeginScope();
+      var reader = readScope.Resolver.Resolve<IVersioningQueryModelReader>();
 
       reader.TryGetVersion<MyAccountQueryModel>(registered.Id, registered.Version + 1, out var latest).Must().BeTrue();
       latest!.Email.Must().Be("newEmail");

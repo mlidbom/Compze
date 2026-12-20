@@ -14,7 +14,7 @@ sealed class CachedSnapshot
 
    internal string Key { get; }
 
-   ///<summary>What the storage defines as the stamp, as bytes, which the load cache keeps as they are.</summary>
+   ///<summary>What the storage defines as the stamp, as bytes, which the load cache stores unchanged.</summary>
    internal byte[] Stamp { get; }
 
    internal object Snapshot { get; }

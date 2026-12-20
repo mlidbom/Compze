@@ -26,7 +26,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
 
    ///<summary>The taggregates this unit of work created, each held by its id from the tevent that creates it on.</summary>
    readonly List<ITaggregate> _createdTaggregates = [];
-   readonly HashSet<Type> _classesHeld = [];
+   readonly HashSet<Type> _heldClasses = [];
    readonly HashSet<EntityId> _idsLockedForUpdate = [];
    readonly List<IDisposable> _teventStreamSubscriptions = [];
    readonly CancellationToken _transactionEnded;
@@ -35,7 +35,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
 
    ///<summary>The session of <paramref name="unitOfWork"/> in <paramref name="store"/>. Its transaction's completion ends every wait<br/>
    /// and releases every lock the session took.</summary>
-   internal MemoryImageStateStoreSession(TaggregateMemoryImageStateStore store, TaggregateUnitOfWork unitOfWork, UnitsOfWorkAndReloadsGate gate)
+   internal MemoryImageStateStoreSession(TaggregateMemoryImageStateStore store, TaggregateUnitOfWork unitOfWork, UnitOfWorkAndReloadGate gate)
    {
       _store = store;
       _unitOfWork = unitOfWork;
@@ -46,56 +46,56 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    }
 
    ///<summary>Whether this unit of work holds a copy of any <typeparamref name="TTaggregate"/>, deleted or not. Allocates nothing.</summary>
-   internal bool HoldsAny<TTaggregate>()
+   internal bool HasHeldInstances<TTaggregate>()
    {
-      foreach(var heldClass in _classesHeld)
+      foreach(var heldClass in _heldClasses)
          if(heldClass.IsAssignableTo(typeof(TTaggregate))) return true;
       return false;
    }
 
-   internal bool Holds(EntityId id) => _heldTaggregates.ContainsKey(id);
+   internal bool HasHeldTaggregate(EntityId id) => _heldTaggregates.ContainsKey(id);
 
    ///<summary>Whether this unit of work holds the taggregate <paramref name="id"/>, and if so its copy, or null when the copy is deleted.</summary>
    internal bool TryGetHeld(EntityId id, out ITaggregate? held)
    {
-      var holds = _heldTaggregates.TryGetValue(id, out var heldTaggregate);
-      held = holds && !heldTaggregate!.IsDeleted ? heldTaggregate.Taggregate : null;
-      return holds;
+      var isHeld = _heldTaggregates.TryGetValue(id, out var heldTaggregate);
+      held = isHeld && !heldTaggregate!.IsDeleted ? heldTaggregate.Taggregate : null;
+      return isHeld;
    }
 
    ///<summary>The copies and new taggregates of <typeparamref name="TTaggregate"/> this unit of work holds, deleted ones not included.</summary>
-   internal IEnumerable<TTaggregate> HeldInstancesOf<TTaggregate>() where TTaggregate : class, ITaggregate =>
+   internal IEnumerable<TTaggregate> GetHeldInstances<TTaggregate>() where TTaggregate : class, ITaggregate =>
       _heldTaggregates.Values.Where(it => !it.IsDeleted).Select(it => it.Taggregate).OfType<TTaggregate>();
 
    public TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate
    {
       _store.AssertCanChangeStore();
       _store.AssertNoCommitInDoubt();
-      if(_heldTaggregates.TryGetValue(id, out var held)) return held.LookedUpAs<TTaggregate>();
+      if(_heldTaggregates.TryGetValue(id, out var held)) return held.GetLookupResult<TTaggregate>();
 
       HoldUpdateLock(id, cancellationToken); //Held also when the store holds no such taggregate, so no other unit of work adds one before this one completes.
-      return HoldACopyOfTheCommitted<TTaggregate>(id);
+      return HoldCommittedCopy<TTaggregate>(id);
    }
 
    public async Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate
    {
       _store.AssertCanChangeStore();
       _store.AssertNoCommitInDoubt();
-      if(_heldTaggregates.TryGetValue(id, out var held)) return held.LookedUpAs<TTaggregate>();
+      if(_heldTaggregates.TryGetValue(id, out var held)) return held.GetLookupResult<TTaggregate>();
 
       await HoldUpdateLockAsync(id, cancellationToken).caf(); //Held also when the store holds no such taggregate, as in LookupForUpdate.
-      return _unitOfWork.Calls.InSynchronousCallback(() => HoldACopyOfTheCommitted<TTaggregate>(id));
+      return _unitOfWork.Calls.InSynchronousCallback(() => HoldCommittedCopy<TTaggregate>(id));
    }
 
    ///<summary>A copy of the committed taggregate <paramref name="id"/>, which this unit of work now holds, if the store holds it as a<br/>
    /// <typeparamref name="TTaggregate"/>. One the store holds as another class is not copied. This unit of work holds its update lock<br/>
    /// already.</summary>
-   TaggregateLookup<TTaggregate> HoldACopyOfTheCommitted<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
+   TaggregateLookup<TTaggregate> HoldCommittedCopy<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
    {
-      var committed = _store.Committed.InstanceOf(id);
+      var committed = _store.Committed.FindInstance(id);
       if(committed is not TTaggregate) return TaggregateLookup<TTaggregate>.FromHeldInstance(id, committed);
 
-      var copy = (TTaggregate)_store.DeclaredClassOf(committed.GetType()).CreateCopy(committed);
+      var copy = (TTaggregate)_store.GetDeclaredClass(committed.GetType()).CreateCopy(committed);
       Hold(new HeldTaggregate(copy, isNew: false));
       return TaggregateLookup<TTaggregate>.Found(id, copy);
    }
@@ -104,42 +104,42 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    {
       _store.AssertCanChangeStore();
       _store.AssertNoCommitInDoubt();
-      var taggregate = (TTaggregate)_store.DeclaredClassOf(typeof(TTaggregate)).CreateInstance();
+      var taggregate = (TTaggregate)_store.GetDeclaredClass(typeof(TTaggregate)).CreateInstance();
       _createdTaggregates.Add(taggregate);
       ((ITaggregateStoreInternals)taggregate).UnitOfWork = _unitOfWork;
       HeldTaggregate? held = null;
       //Held by its id, which its first tevent gave it, before that tevent is dispatched, so that a handler that gets it meanwhile gets
       //this instance.
-      _teventStreamSubscriptions.Add(taggregate.TeventStream.Subscribe(tevent => Dispatch(tevent, publishedBy: held ??= HoldTheCreated(taggregate))));
+      _teventStreamSubscriptions.Add(taggregate.TeventStream.Subscribe(tevent => Dispatch(tevent, publisher: held ??= HoldNewTaggregate(taggregate))));
       return taggregate;
    }
 
    ///<summary>Holds <paramref name="taggregate"/>, created in this unit of work, by the id its first tevent gave it, with its lock.</summary>
-   HeldTaggregate HoldTheCreated(ITaggregate taggregate)
+   HeldTaggregate HoldNewTaggregate(ITaggregate taggregate)
    {
       State.Assert(!_heldTaggregates.ContainsKey(taggregate.Id), $"Taggregate {taggregate.Id} is already in this unit of work.");
       HoldUpdateLock(taggregate.Id, CancellationToken.None);
-      State.Assert(_store.Committed.InstanceOf(taggregate.Id) == null, $"The memory image state store already holds a taggregate {taggregate.Id}.");
+      State.Assert(_store.Committed.FindInstance(taggregate.Id) == null, $"The memory image state store already holds a taggregate {taggregate.Id}.");
       var held = new HeldTaggregate(taggregate, isNew: true);
-      Hold(held, followingItsTeventStream: false);
+      Hold(held, subscribeToTeventStream: false);
       return held;
    }
 
-   void Hold(HeldTaggregate held, bool followingItsTeventStream = true)
+   void Hold(HeldTaggregate held, bool subscribeToTeventStream = true)
    {
       _heldTaggregates.Add(held.Taggregate.Id, held);
       ((ITaggregateStoreInternals)held.Taggregate).UnitOfWork = _unitOfWork;
-      _classesHeld.Add(held.Taggregate.GetType());
-      if(followingItsTeventStream) FollowTheTeventStreamOf(held);
+      _heldClasses.Add(held.Taggregate.GetType());
+      if(subscribeToTeventStream) SubscribeToTeventStream(held);
    }
 
-   ///<summary>Dispatches each tevent <paramref name="held"/> publishes from now on, as its taggregate hands it out.</summary>
-   void FollowTheTeventStreamOf(HeldTaggregate held) =>
-      _teventStreamSubscriptions.Add(held.Taggregate.TeventStream.Subscribe(tevent => Dispatch(tevent, publishedBy: held)));
+   ///<summary>Subscribes to the tevent stream of <paramref name="held"/> and dispatches each published tevent.</summary>
+   void SubscribeToTeventStream(HeldTaggregate held) =>
+      _teventStreamSubscriptions.Add(held.Taggregate.TeventStream.Subscribe(tevent => Dispatch(tevent, publisher: held)));
 
-   void Dispatch(ITaggregateTevent<ITaggregateTevent> tevent, HeldTaggregate publishedBy)
+   void Dispatch(ITaggregateTevent<ITaggregateTevent> tevent, HeldTaggregate publisher)
    {
-      publishedBy.RecordThatItPublished(tevent);
+      publisher.RecordPublishedTevent(tevent);
       _unitOfWork.Dispatch(tevent);
    }
 
@@ -153,7 +153,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
       _store.AssertNoCommitInDoubt();
    }
 
-   ///<summary>As <see cref="HoldUpdateLock"/>, holding no thread while another unit of work holds the lock.</summary>
+   ///<summary>As <see cref="HoldUpdateLock"/>, without blocking a thread while another unit of work holds the lock.</summary>
    async Task HoldUpdateLockAsync(EntityId id, CancellationToken cancellationToken)
    {
       if(_idsLockedForUpdate.Contains(id)) return;
@@ -172,51 +172,51 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    public void Prepare()
    {
       if(HasPrepared) return;
-      var changed = TheChangedTaggregates();
-      _preparedWrite = _store.Storage.Prepare(SnapshotsToSave(changed), IdsToDelete(changed));
-      PrepareTheIndexChanges(changed);
+      var changed = GetChangedTaggregates();
+      _preparedWrite = _store.Storage.Prepare(GetSnapshotsToSave(changed), GetIdsToDelete(changed));
+      PrepareIndexChanges(changed);
    }
 
    ///<summary>Prepares the storage's write and the indexes' changes, if the storage writes in the unit of work's transaction: see<br/>
-   /// <see cref="ITaggregateStorageWritingInTheTransaction"/>. Otherwise <see cref="Prepare"/> does, as the transaction prepares.</summary>
+   /// <see cref="ITransactionalTaggregateStorage"/>. Otherwise <see cref="Prepare"/> does, as the transaction prepares.</summary>
    public async Task PrepareAsync()
    {
-      if(_store.Storage is not ITaggregateStorageWritingInTheTransaction storage) return;
-      var changed = TheChangedTaggregates();
-      _preparedWrite = await storage.PrepareAsync(SnapshotsToSave(changed), IdsToDelete(changed)).caf();
-      PrepareTheIndexChanges(changed);
+      if(_store.Storage is not ITransactionalTaggregateStorage storage) return;
+      var changed = GetChangedTaggregates();
+      _preparedWrite = await storage.PrepareAsync(GetSnapshotsToSave(changed), GetIdsToDelete(changed)).caf();
+      PrepareIndexChanges(changed);
    }
 
    bool HasPrepared => _preparedWrite != null;
 
    ///<summary>The taggregates whose changes the unit of work commits, once the store has asserted that no commit of it is in doubt.</summary>
-   IReadOnlyList<HeldTaggregate> TheChangedTaggregates()
+   IReadOnlyList<HeldTaggregate> GetChangedTaggregates()
    {
       _store.AssertNoCommitInDoubt();
       return [.._heldTaggregates.Values.Where(it => it.IsChanged)];
    }
 
-   IReadOnlyList<TaggregateSnapshot> SnapshotsToSave(IReadOnlyList<HeldTaggregate> changed) => [..changed.Where(it => !it.IsDeleted).Select(SnapshotOf)];
+   IReadOnlyList<TaggregateSnapshot> GetSnapshotsToSave(IReadOnlyList<HeldTaggregate> changed) => [..changed.Where(it => !it.IsDeleted).Select(TakeSnapshot)];
 
-   static IReadOnlyList<EntityId> IdsToDelete(IReadOnlyList<HeldTaggregate> changed) => [..changed.Where(it => it is { IsDeleted: true, IsNew: false }).Select(it => it.Taggregate.Id)];
+   static IReadOnlyList<EntityId> GetIdsToDelete(IReadOnlyList<HeldTaggregate> changed) => [..changed.Where(it => it is { IsDeleted: true, IsNew: false }).Select(it => it.Taggregate.Id)];
 
-   TaggregateSnapshot SnapshotOf(HeldTaggregate held) =>
-      new(held.Taggregate.GetType(), held.Taggregate.Id, _store.DeclaredClassOf(held.Taggregate.GetType()).TakeSnapshot(held.Taggregate));
+   TaggregateSnapshot TakeSnapshot(HeldTaggregate held) =>
+      new(held.Taggregate.GetType(), held.Taggregate.Id, _store.GetDeclaredClass(held.Taggregate.GetType()).TakeSnapshot(held.Taggregate));
 
-   void PrepareTheIndexChanges(IReadOnlyList<HeldTaggregate> changed)
+   void PrepareIndexChanges(IReadOnlyList<HeldTaggregate> changed)
    {
       var changedStates = changed.Select(it => (it.Taggregate.Id, NewState: it.IsDeleted ? null : it.Taggregate)).ToList();
       _preparedIndexChanges = [.._store.Indexes.Select(index => index.Prepare(changedStates))];
    }
 
    ///<remarks>Called once the transaction has committed: every database in it has committed, as the transaction's decision, before<br/>
-   /// any participant is told the outcome. So the copies become the committed instances only once the storage holds them.</remarks>
+   /// any participant is notified of the outcome. So the copies become the committed instances only once the storage holds them.</remarks>
    public void Commit()
    {
       var write = _preparedWrite._assert().NotNull();
       write.Commit();
-      var changed = _heldTaggregates.Values.Where(it => it is { IsChanged: true, WasAddedAndDeleted: false }).ToList();
-      _store.Committed.InstallACommit([..changed.Select(it => (it.Taggregate.Id, NewState: it.IsDeleted ? null : it.Taggregate))], _preparedIndexChanges);
+      var changed = _heldTaggregates.Values.Where(it => it is { IsChanged: true, IsNewAndDeleted: false }).ToList();
+      _store.Committed.InstallCommit([..changed.Select(it => (it.Taggregate.Id, NewState: it.IsDeleted ? null : it.Taggregate))], _preparedIndexChanges);
    }
 
    public void Rollback() => _preparedWrite?.Discard(); //The copies and the new taggregates are simply never committed.
@@ -245,24 +245,24 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
       ///<summary>Whether the taggregate has published an <see cref="ITaggregateDeletedTevent"/>, so that the commit takes it out of the store.</summary>
       internal bool IsDeleted { get; private set; }
 
-      bool _hasPublishedAny;
+      bool _hasPublishedTevents;
 
       ///<summary>Records that the taggregate has published <paramref name="tevent"/>.</summary>
-      internal void RecordThatItPublished(ITaggregateTevent<ITaggregateTevent> tevent)
+      internal void RecordPublishedTevent(ITaggregateTevent<ITaggregateTevent> tevent)
       {
-         _hasPublishedAny = true;
+         _hasPublishedTevents = true;
          if(tevent.Tevent is ITaggregateDeletedTevent) IsDeleted = true;
       }
 
       ///<summary>Whether committing this unit of work changes the store's taggregate. A copy that published nothing changes nothing,<br/>
       /// and the committed instance stays.</summary>
-      internal bool IsChanged => IsNew || _hasPublishedAny;
+      internal bool IsChanged => IsNew || _hasPublishedTevents;
 
       ///<summary>Whether this unit of work both added the taggregate and deleted it, so that it was never stored, and its commit stores nothing of it.</summary>
-      internal bool WasAddedAndDeleted => IsNew && IsDeleted;
+      internal bool IsNewAndDeleted => IsNew && IsDeleted;
 
       ///<summary>What a lookup of the taggregate as a <typeparamref name="TTaggregate"/> finds in this unit of work: none once it is deleted.</summary>
-      internal TaggregateLookup<TTaggregate> LookedUpAs<TTaggregate>() where TTaggregate : class, ITaggregate =>
+      internal TaggregateLookup<TTaggregate> GetLookupResult<TTaggregate>() where TTaggregate : class, ITaggregate =>
          TaggregateLookup<TTaggregate>.FromHeldInstance(Taggregate.Id, IsDeleted ? null : Taggregate);
    }
 }

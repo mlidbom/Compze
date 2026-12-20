@@ -2,7 +2,7 @@ using Compze.Threading;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 
-///<summary>The file operations of a memory image state store with its storage in files run on the disk (<see cref="FilesOnDisk"/>), or on a file system in memory<br/>
+///<summary>The file operations of a memory image state store with its storage in files run on the disk (<see cref="FilesOnDisk"/>), or on an in-memory file system<br/>
 /// for specifications (<see cref="InMemoryFileSystem"/>). Every path is a full path.</summary>
 ///<remarks>Each operation does what the <see cref="File"/> or <see cref="Directory"/> method of the same name does on the disk, so the<br/>
 /// store works the same on either.</remarks>

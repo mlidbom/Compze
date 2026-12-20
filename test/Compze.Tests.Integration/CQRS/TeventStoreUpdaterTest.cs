@@ -100,7 +100,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
          return registered;
       });
 
-      _container.ExecuteInIsolatedScope(scope =>
+      _container.ScopeFactory.ExecuteInIsolatedScope(scope =>
       {
          var reader = scope.TeventStoreReader();
          var loadedUser = reader.GetReadOnlyCopyOfVersion<User>(user.Id, 1);

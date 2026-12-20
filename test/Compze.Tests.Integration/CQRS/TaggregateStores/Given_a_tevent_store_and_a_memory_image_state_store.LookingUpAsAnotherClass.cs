@@ -34,7 +34,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
 
    ///<summary>The history of the taggregate <paramref name="id"/>, as <typeparamref name="TTevent"/>s, as the tevent store's typermedia API gets it.</summary>
    IReadOnlyList<ITaggregateTevent<TTevent>> GetHistoryViaTypermedia<TTevent>(EntityId id) where TTevent : class, ITaggregateTeventWithIdentity =>
-      _container.ExecuteInIsolatedScope(scope => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(new TeventStoreApi().Tueries.GetHistory<TTevent>(id)).ToList());
+      _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(new TeventStoreApi().Tueries.GetHistory<TTevent>(id)).ToList());
 
    ///<summary>What each lookup by id found of the user as a <see cref="TestTaggregate"/>, and of the vocab as a <see cref="StoredSentence"/>,<br/>
    /// inside one unit of work: through the reader, the updater and a reference.</summary>

@@ -23,7 +23,7 @@ public class TeventStoreTeventSerializerPerformanceTests : UniversalTestBase
       builder.Registrar.TypeIdentifierMapper(registrar => registrar.RequirePerformanceTestTypeMappings());
       TeventStoreSerializer.RegisterWith(builder.Registrar);
       _container = builder.Build();
-      _teventSerializer = _container.Resolve<TeventStoreSerializer>();
+      _teventSerializer = _container.RootResolver.Resolve<TeventStoreSerializer>();
    }
 
    protected override void DisposeInternal() => _container.Dispose();

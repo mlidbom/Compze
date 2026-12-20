@@ -45,14 +45,14 @@ public class The_interner : UniversalTestBase
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
 
    ///<summary>The type id of a type that nothing has stored in the database: the type of a user's registration, which only a tevent store stores.</summary>
-   TypeId TheTypeNewToTheDatabase => _container.Resolve<ITypeMap>().GetId(typeof(UserRegistered));
+   TypeId TheTypeNewToTheDatabase => _container.RootResolver.Resolve<ITypeMap>().GetId(typeof(UserRegistered));
 
-   ITypeIdInterner TheInterner => _container.Resolve<ITypeIdInterner>();
+   ITypeIdInterner TheInterner => _container.RootResolver.Resolve<ITypeIdInterner>();
 
    ///<summary>The type the database knows <paramref name="internedId"/> as, read by an interner that has read nothing before, as at the<br/>
    /// application's next start.</summary>
    TypeId TheTypeTheDatabaseKnowsAs(int internedId) =>
-      TypeIdInterner.For(_container.Resolve<ITypeIdInternerPersistence>(), _container.Resolve<ITypeMap>()).GetTypeId(internedId);
+      TypeIdInterner.For(_container.RootResolver.Resolve<ITypeIdInternerPersistence>(), _container.RootResolver.Resolve<ITypeMap>()).GetTypeId(internedId);
 
    ///<summary>Saves a new dog: the unit of work's transaction reads and writes the document db's table on the database's only connection,<br/>
    /// which it then holds until it completes.</summary>
