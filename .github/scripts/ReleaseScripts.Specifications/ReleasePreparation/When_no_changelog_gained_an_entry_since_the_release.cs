@@ -10,7 +10,7 @@ public class When_no_changelog_gained_an_entry_since_the_release : ReleasePrepar
    {
       repository.AddPackage(LibraryId);
       repository.Commit("Add the library");
-      repository.ReleaseTheVersion();
+      repository.ReleaseCurrentVersion();
    });
 
    [XF] public void the_preparation_fails() => Outcome.Run.ExitCode.Must().Be(1);

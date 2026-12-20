@@ -13,7 +13,7 @@ public abstract class When_a_read_gets_no_answer_within_its_timeout : ScenarioSp
    /// <summary>How many reads, from the first, the server answers late.</summary>
    private protected abstract int ReadsAnsweredLate { get; }
 
-   protected override HttpReadRun RunTheScenario() => HttpReadRun.OfAServerThatAnswersLate(ReadsAnsweredLate);
+   protected override HttpReadRun RunScenario() => HttpReadRun.OfAServerThatAnswersLate(ReadsAnsweredLate);
 
    public class and_the_second_read_is_answered_in_time : When_a_read_gets_no_answer_within_its_timeout
    {

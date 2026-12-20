@@ -9,7 +9,7 @@ namespace DevScripts.Specifications.C_Delete_Project;
 /// Compze.Library.Testing's. Each is in a solution folder of its own in Compze.AllProjects.slnx, and Compze.Library.slnx holds<br/>
 /// Compze.Library and Compze.Library.Testing. FlexRef is synced. C-Delete-Project deletes Compze.Library.Testing.
 /// </summary>
-[ChecksTheRepositoryAfterTheCommand]
+[VerifyRepositoryAfterCommand]
 public class When_a_library_that_another_references_is_deleted : DevScriptsCommandSpecification
 {
    const string ApplicationProjectFile = "src/Compze.Application/Compze.Application.csproj";
@@ -53,7 +53,7 @@ public class When_a_library_that_another_references_is_deleted : DevScriptsComma
    [XF] public void the_sproj_that_referenced_it_references_it_no_more_neither_as_a_project_nor_as_a_package() =>
       TextOf(ApplicationProjectFile).Must().Satisfy(it => !it.Contains("Compze.Library.Testing", StringComparison.Ordinal) && !it.Contains("Compze_Library_Testing", StringComparison.Ordinal));
 
-   [XF] public void the_sproj_that_referenced_it_keeps_its_other_flex_reference() =>
+   [XF] public void the_sproj_that_referenced_it_retains_its_other_flex_reference() =>
       TextOf(ApplicationProjectFile).Must().Satisfy(it => it.Contains("<!-- Compze.Library — flex reference -->", StringComparison.Ordinal)
                                                          && it.Contains(@"<ProjectReference Include=""..\Compze.Library\Compze.Library.csproj"" />", StringComparison.Ordinal));
 
@@ -63,29 +63,29 @@ public class When_a_library_that_another_references_is_deleted : DevScriptsComma
       Outcome.Repository.Files.Where(file => file.EndsWith(".v3.ncrunchsolution", StringComparison.Ordinal)).ToDictionary(file => file, TextOf)
              .Must().Satisfy(it => it.Values.All(ncrunchSolution => !ncrunchSolution.Contains("Compze_Library_Testing", StringComparison.Ordinal)));
 
-   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.PostCommandFlexRefSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
-   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.CsprojCheckAfterTheSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.PostSyncCsprojCheck.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
    [XF] public void the_solution_builds() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 
-   [XF] public void the_project_files_solutions_and_Directory_Build_props_keep_their_LF_line_endings() =>
-      Outcome.Repository.LineEndingsOfTheProjectFilesSolutionsAndDirectoryBuildProps().Must().Satisfy(it => it.Values.All(endings => endings == LineEndings.Lf));
+   [XF] public void the_project_files_solutions_and_Directory_Build_props_retain_their_LF_line_endings() =>
+      Outcome.Repository.GetBuildFileLineEndings().Must().Satisfy(it => it.Values.All(endings => endings == LineEndings.Lf));
 
    [XF] public void no_project_file_solution_or_Directory_Build_props_begins_with_a_byte_order_mark() =>
-      Outcome.Repository.ProjectFilesSolutionsAndDirectoryBuildPropsThatBeginWithAByteOrderMark().Must().BeEmpty();
+      Outcome.Repository.GetBuildFilesWithByteOrderMark().Must().BeEmpty();
 
    /// <summary>Every project file, solution and <c>Directory.Build.props</c> has CRLF line endings, as a checkout made with <c>core.autocrlf</c> has.</summary>
    public class and_its_files_have_CRLF_line_endings : When_a_library_that_another_references_is_deleted
    {
-      public and_its_files_have_CRLF_line_endings() => Given(repository => repository.GiveCrlfLineEndingsToTheProjectFilesSolutionsAndDirectoryBuildProps());
+      public and_its_files_have_CRLF_line_endings() => Given(repository => repository.ConvertBuildFilesToCrlf());
 
-      [XF] public void the_project_files_solutions_and_Directory_Build_props_keep_their_CRLF_line_endings() =>
-         Outcome.Repository.LineEndingsOfTheProjectFilesSolutionsAndDirectoryBuildProps().Must().Satisfy(it => it.Values.All(endings => endings == LineEndings.Crlf));
+      [XF] public void the_project_files_solutions_and_Directory_Build_props_retain_their_CRLF_line_endings() =>
+         Outcome.Repository.GetBuildFileLineEndings().Must().Satisfy(it => it.Values.All(endings => endings == LineEndings.Crlf));
    }
 
    /// <summary>Compze.Core is in the repository too, and <c>-ReplaceReferencesWith Compze.Core</c> names it.</summary>
-   [ChecksTheRepositoryAfterTheCommand]
+   [VerifyRepositoryAfterCommand]
    public class and_ReplaceReferencesWith_names_another_library : When_a_library_that_another_references_is_deleted
    {
       public and_ReplaceReferencesWith_names_another_library() => Given(repository =>

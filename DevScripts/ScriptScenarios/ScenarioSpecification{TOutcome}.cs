@@ -5,7 +5,7 @@ using Xunit;
 namespace ScriptScenarios;
 
 /// <summary>
-/// The base of the scripts' specifications. Each specification class is a scenario, which <see cref="RunTheScenario"/> runs, and<br/>
+/// The base of the scripts' specifications. Each specification class is a scenario, which <see cref="RunScenario"/> runs, and<br/>
 /// whose <see cref="Outcome"/> the class's facts assert on.
 /// </summary>
 /// <remarks>
@@ -25,16 +25,16 @@ public abstract class ScenarioSpecification<TOutcome> : IAsyncLifetime
    /// Each class's run of its scenario, by the class. xUnit runs a class's facts one at a time, so only the first fact of a class<br/>
    /// starts its run.
    /// </summary>
-   static readonly ConcurrentDictionary<Type, Task<TOutcome>> RunOfEachScenario = new();
+   static readonly ConcurrentDictionary<Type, Task<TOutcome>> ScenarioRuns = new();
 
-   /// <summary>What <see cref="RunTheScenario"/> gave, which <see cref="InitializeAsync"/> sets before each fact.</summary>
+   /// <summary>What <see cref="RunScenario"/> gave, which <see cref="InitializeAsync"/> sets before each fact.</summary>
    protected TOutcome Outcome { get; private set; } = default!;
 
    /// <summary>Runs the scenario, and gives what the class's facts assert on. Run once for the class, on a thread of its own.</summary>
-   protected abstract TOutcome RunTheScenario();
+   protected abstract TOutcome RunScenario();
 
    /// <summary>Runs the scenario on a thread of its own, unless an earlier fact of the class did, and sets the <see cref="Outcome"/>.</summary>
-   public async ValueTask InitializeAsync() => Outcome = await RunOfEachScenario.GetOrAdd(GetType(), _ => Task.RunOnDedicatedThreadAsync(RunTheScenario));
+   public async ValueTask InitializeAsync() => Outcome = await ScenarioRuns.GetOrAdd(GetType(), _ => Task.RunOnDedicatedThreadAsync(RunScenario));
 
    public ValueTask DisposeAsync()
    {

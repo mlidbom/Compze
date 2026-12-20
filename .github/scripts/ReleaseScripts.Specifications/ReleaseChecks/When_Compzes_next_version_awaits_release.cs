@@ -18,7 +18,7 @@ public abstract class When_Compzes_next_version_awaits_release : ReleaseChecksSp
       Library = repository.AddPackage(LibraryId);
       Application = repository.AddPackage(ApplicationId);
       repository.Commit("Add the library and the application");
-      repository.ReleaseTheVersion();
+      repository.ReleaseCurrentVersion();
       Library.ChangeCode();
       repository.SetVersion("1.1.0");
    });
@@ -69,7 +69,7 @@ public abstract class When_Compzes_next_version_awaits_release : ReleaseChecksSp
       {
          Library.AddChangelogSection("1.1.0", "- Changes the library.");
          Application.AddChangelogSection("1.1.0", "- No changes of its own.");
-         repository.AddPackageWithAVersionOfItsOwn("Compze.Stray", "3.0.0");
+         repository.AddIndependentlyVersionedPackage("Compze.Stray", "3.0.0");
          repository.Commit("Prepare the release, and add a package at a version of its own");
       });
 

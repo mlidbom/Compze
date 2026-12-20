@@ -21,7 +21,7 @@ public sealed class ProgramRun
    /// ReleaseScripts.Specifications, that child still held it, "being used by another process" (flake hunts 48811922342 and<br/>
    /// 48822355254, 2026-12-11). And a scenario reaches GitHub through its stand-in alone, where telemetry would go to GitHub itself.
    /// </remarks>
-   static readonly IReadOnlyDictionary<string, string> EnvironmentOfEveryRun = new Dictionary<string, string>
+   static readonly IReadOnlyDictionary<string, string> CommonEnvironment = new Dictionary<string, string>
    {
       ["MSBUILDDISABLENODEREUSE"] = "1",
       ["UseSharedCompilation"] = "false",
@@ -39,7 +39,7 @@ public sealed class ProgramRun
    /// … step_summary_… because it is being used by another process". A scenario that reads what a script writes to one gives it a file<br/>
    /// of its own.
    /// </summary>
-   static readonly IReadOnlyList<string> FilesOfTheGitHubActionsJob = ["GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_PATH", "GITHUB_STATE"];
+   static readonly IReadOnlyList<string> GitHubActionsFileVariables = ["GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_PATH", "GITHUB_STATE"];
 
    ProgramRun(int exitCode, IReadOnlyList<string> output, IReadOnlyList<string> errors)
    {
@@ -57,7 +57,7 @@ public sealed class ProgramRun
    public IReadOnlyList<string> Errors { get; }
 
    /// <summary>Runs <paramref name="program"/> with <paramref name="arguments"/> in <paramref name="workingDirectory"/>, and waits for its end.</summary>
-   public static ProgramRun Of(string program, IEnumerable<string> arguments, string workingDirectory, TimeSpan timeout, IReadOnlyDictionary<string, string>? environment = null)
+   public static ProgramRun Run(string program, IEnumerable<string> arguments, string workingDirectory, TimeSpan timeout, IReadOnlyDictionary<string, string>? environment = null)
    {
       var startInfo = new ProcessStartInfo(program)
                       {
@@ -70,8 +70,8 @@ public sealed class ProgramRun
                          StandardErrorEncoding = Encoding.UTF8
                       };
       foreach(var argument in arguments) startInfo.ArgumentList.Add(argument);
-      foreach(var name in FilesOfTheGitHubActionsJob) startInfo.Environment.Remove(name);
-      foreach(var (name, value) in EnvironmentOfEveryRun.Concat(environment ?? new Dictionary<string, string>())) startInfo.Environment[name] = value;
+      foreach(var name in GitHubActionsFileVariables) startInfo.Environment.Remove(name);
+      foreach(var (name, value) in CommonEnvironment.Concat(environment ?? new Dictionary<string, string>())) startInfo.Environment[name] = value;
 
       var output = new List<string>();
       var errors = new List<string>();
@@ -93,8 +93,8 @@ public sealed class ProgramRun
    }
 
    /// <summary>This run, when it exited with 0; throws, saying what the program wrote, when it didn't.</summary>
-   public ProgramRun Succeeded(string whatItDid) =>
+   public ProgramRun Succeeded(string operation) =>
       ExitCode == 0
          ? this
-         : throw new InvalidOperationException($"{whatItDid} failed with exit code {ExitCode}:{Environment.NewLine}{string.Join(Environment.NewLine, Output.Concat(Errors))}");
+         : throw new InvalidOperationException($"{operation} failed with exit code {ExitCode}:{Environment.NewLine}{string.Join(Environment.NewLine, Output.Concat(Errors))}");
 }

@@ -21,7 +21,7 @@ public class When_the_checkout_has_no_shared_catalog : DevScriptsCommandSpecific
       Outcome.Run.Must().Satisfy(it => it.ExitCode == 0 && it.PrintedText.Contains("C-Build compiled 1 of 1", StringComparison.Ordinal));
 
    /// <summary>The explicit verification requires the targets of the links too.</summary>
-   public class and_the_developer_asks_to_verify_the_links : When_the_checkout_has_no_shared_catalog
+   public class and_the_developer_requests_link_verification : When_the_checkout_has_no_shared_catalog
    {
       protected override string CommandLine => "C-Verify-ClaudeConfigSymlinks";
 
@@ -34,7 +34,7 @@ public class When_the_checkout_has_no_shared_catalog : DevScriptsCommandSpecific
       public and_a_symlink_is_a_plain_file() =>
          Given(it => it.CommitSymlinkCheckedOutAsPlainText(".claude/rules/shared", "../../.claude-shared/rules"));
 
-      [XF] public void it_refuses_to_build_and_identifies_the_link() =>
+      [XF] public void it_rejects_the_build_and_identifies_the_link() =>
          Outcome.Run.Must().Satisfy(it => it.ExitCode == 1 && it.PrintedText.Contains(".claude/rules/shared as a symlink", StringComparison.Ordinal));
    }
 }

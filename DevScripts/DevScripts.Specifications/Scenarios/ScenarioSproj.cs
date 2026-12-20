@@ -14,8 +14,8 @@ namespace DevScripts.Specifications.Scenarios;
 public sealed class ScenarioSproj
 {
    readonly ScenarioRepository _repository;
-   readonly List<ScenarioSproj> _sprojsWhoseCodeItUses = [];
-   readonly List<ScenarioSproj> _sprojsWhoseInternalsItUses = [];
+   readonly List<ScenarioSproj> _publicApiDependencies = [];
+   readonly List<ScenarioSproj> _internalApiDependencies = [];
 
    internal ScenarioSproj(ScenarioRepository repository, string name, string parentFolder, string solutionFolder)
    {
@@ -49,7 +49,7 @@ public sealed class ScenarioSproj
    public void References(ScenarioSproj sproj)
    {
       ReferencesWithoutUsing(sproj);
-      _sprojsWhoseCodeItUses.Add(sproj);
+      _publicApiDependencies.Add(sproj);
       WriteCode();
    }
 
@@ -57,11 +57,11 @@ public sealed class ScenarioSproj
    public void ReferencesWithoutUsing(ScenarioSproj sproj) => AddItem(new XElement("ProjectReference", new XAttribute("Include", PathTo(sproj))));
 
    /// <summary>References <paramref name="sproj"/>, which grants this sproj access to its internals, and calls its internal code.</summary>
-   public void UsesTheInternalsOf(ScenarioSproj sproj)
+   public void UsesInternalsOf(ScenarioSproj sproj)
    {
       References(sproj);
       sproj.AddItem(new XElement("InternalsVisibleTo", new XAttribute("Include", Name)));
-      _sprojsWhoseInternalsItUses.Add(sproj);
+      _internalApiDependencies.Add(sproj);
       WriteCode();
    }
 
@@ -87,8 +87,8 @@ public sealed class ScenarioSproj
 
    void WriteCode()
    {
-      var calls = _sprojsWhoseCodeItUses.Select(sproj => $"global::{sproj.Name}.Code.Describe()")
-                                        .Concat(_sprojsWhoseInternalsItUses.Select(sproj => $"global::{sproj.Name}.Code.DescribeInternally()"));
+      var calls = _publicApiDependencies.Select(sproj => $"global::{sproj.Name}.Code.Describe()")
+                                        .Concat(_internalApiDependencies.Select(sproj => $"global::{sproj.Name}.Code.DescribeInternally()"));
       _repository.WriteFile(CodeFile,
                             $"namespace {Name};",
                             "",

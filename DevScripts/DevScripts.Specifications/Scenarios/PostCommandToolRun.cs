@@ -7,9 +7,9 @@ namespace DevScripts.Specifications.Scenarios;
 /// <c>C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders</c>: whether it succeeded, and the files it changed.<br/>
 /// It succeeds changing nothing when the command left the repository in the format the tool enforces.
 /// </summary>
-public sealed class ToolRunAfterTheCommand
+public sealed class PostCommandToolRun
 {
-   internal ToolRunAfterTheCommand(ScriptRun run, IReadOnlyList<string> changedFiles)
+   internal PostCommandToolRun(ScriptRun run, IReadOnlyList<string> changedFiles)
    {
       Run = run;
       ChangedFiles = changedFiles;

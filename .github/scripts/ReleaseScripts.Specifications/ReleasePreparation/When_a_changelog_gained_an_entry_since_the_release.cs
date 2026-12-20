@@ -18,7 +18,7 @@ public class When_a_changelog_gained_an_entry_since_the_release : ReleasePrepara
       Library = repository.AddPackage(LibraryId);
       repository.AddPackage(ApplicationId);
       repository.Commit("Add the library and the application");
-      repository.ReleaseTheVersion();
+      repository.ReleaseCurrentVersion();
       Library.ChangeCode();
       Library.AddChangelogEntry("- Adds a greeting.");
       repository.Commit("Add a greeting to the library");
@@ -85,7 +85,7 @@ public class When_a_changelog_gained_an_entry_since_the_release : ReleasePrepara
    {
       public and_it_runs_again_once_the_preparation_is_committed() => Given(repository =>
       {
-         repository.PrepareTheRelease();
+         repository.PrepareRelease();
          repository.Commit("Prepare the release");
       });
 
@@ -97,7 +97,7 @@ public class When_a_changelog_gained_an_entry_since_the_release : ReleasePrepara
    {
       public and_an_entry_is_added_after_the_preparation() => Given(repository =>
       {
-         repository.PrepareTheRelease();
+         repository.PrepareRelease();
          repository.Commit("Prepare the release");
          Library.AddChangelogEntry("- Adds a farewell.");
          repository.Commit("Add a farewell to the library");
@@ -112,7 +112,7 @@ public class When_a_changelog_gained_an_entry_since_the_release : ReleasePrepara
    /// <summary>Main has a commit that this checkout hasn't merged, as when another branch merges meanwhile.</summary>
    public class and_main_has_a_commit_this_checkout_lacks : When_a_changelog_gained_an_entry_since_the_release
    {
-      public and_main_has_a_commit_this_checkout_lacks() => Given(repository => repository.MainGainsACommitThisCheckoutLacks());
+      public and_main_has_a_commit_this_checkout_lacks() => Given(repository => repository.AdvanceMainBeyondCheckout());
 
       [XF] public void the_preparation_fails() => Outcome.Run.ExitCode.Must().Be(1);
 

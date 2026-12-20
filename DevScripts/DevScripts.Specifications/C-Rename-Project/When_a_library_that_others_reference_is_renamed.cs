@@ -9,7 +9,7 @@ namespace DevScripts.Specifications.C_Rename_Project;
 /// Compze.Library.Specifications uses its internals. Compze.Library.slnx holds it and its specifications, and Compze.Application.slnx<br/>
 /// holds Compze.Application alone. FlexRef is synced. C-Rename-Project renames Compze.Library to Compze.Renamed.
 /// </summary>
-[ChecksTheRepositoryAfterTheCommand]
+[VerifyRepositoryAfterCommand]
 public class When_a_library_that_others_reference_is_renamed : DevScriptsCommandSpecification
 {
    const string OldProjectFile = "src/Compze.Library/Compze.Library.csproj";
@@ -21,10 +21,10 @@ public class When_a_library_that_others_reference_is_renamed : DevScriptsCommand
       var library = repository.AddLibrary("Compze.Library");
       var application = repository.AddLibrary("Compze.Application");
       var specifications = repository.AddSpecifications("Compze.Library.Specifications");
-      library.UsesTheInternalsOf(core);
+      library.UsesInternalsOf(core);
       library.AddNCrunchProject();
       application.References(library);
-      specifications.UsesTheInternalsOf(library);
+      specifications.UsesInternalsOf(library);
       repository.AddSolution("Compze.Library.slnx", library, specifications);
       repository.AddSolution("Compze.Application.slnx", application);
       repository.SyncFlexRef();
@@ -41,7 +41,7 @@ public class When_a_library_that_others_reference_is_renamed : DevScriptsCommand
 
    [XF] public void its_code_files_are_in_the_renamed_folder() => Outcome.Repository.Files.Must().Contain("src/Compze.Renamed/Compze.Library.cs");
 
-   [XF] public void its_code_keeps_its_namespace() => TextOf("src/Compze.Renamed/Compze.Library.cs").Must().Contain("namespace Compze.Library;");
+   [XF] public void its_code_retains_its_namespace() => TextOf("src/Compze.Renamed/Compze.Library.cs").Must().Contain("namespace Compze.Library;");
 
    [XF] public void its_NCrunch_project_file_carries_the_new_name() => Outcome.Repository.Files.Must().Contain("src/Compze.Renamed/Compze.Renamed.v3.ncrunchproject");
 
@@ -84,28 +84,28 @@ public class When_a_library_that_others_reference_is_renamed : DevScriptsCommand
       TextOf("Compze.Application.v3.ncrunchsolution").Must().Satisfy(it => it.Contains("<Value>UsePackageReference_Compze_Renamed = true</Value>", StringComparison.Ordinal)
                                                                          && !it.Contains("UsePackageReference_Compze_Library", StringComparison.Ordinal));
 
-   [XF] public void a_sproj_whose_name_begins_with_its_name_keeps_its_name() =>
+   [XF] public void a_sproj_whose_name_begins_with_its_name_retains_its_name() =>
       Outcome.Repository.Files.Must().Contain("test/Compze.Library.Specifications/Compze.Library.Specifications.csproj");
 
-   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.PostCommandFlexRefSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
-   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.CsprojCheckAfterTheSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.PostSyncCsprojCheck.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
    [XF] public void the_solution_builds() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 
-   [XF] public void the_project_files_solutions_and_Directory_Build_props_keep_their_LF_line_endings() =>
-      Outcome.Repository.LineEndingsOfTheProjectFilesSolutionsAndDirectoryBuildProps().Must().Satisfy(it => it.Values.All(endings => endings == LineEndings.Lf));
+   [XF] public void the_project_files_solutions_and_Directory_Build_props_retain_their_LF_line_endings() =>
+      Outcome.Repository.GetBuildFileLineEndings().Must().Satisfy(it => it.Values.All(endings => endings == LineEndings.Lf));
 
    [XF] public void no_project_file_solution_or_Directory_Build_props_begins_with_a_byte_order_mark() =>
-      Outcome.Repository.ProjectFilesSolutionsAndDirectoryBuildPropsThatBeginWithAByteOrderMark().Must().BeEmpty();
+      Outcome.Repository.GetBuildFilesWithByteOrderMark().Must().BeEmpty();
 
    /// <summary>Every project file, solution and <c>Directory.Build.props</c> has CRLF line endings, as a checkout made with <c>core.autocrlf</c> has.</summary>
    public class and_its_files_have_CRLF_line_endings : When_a_library_that_others_reference_is_renamed
    {
-      public and_its_files_have_CRLF_line_endings() => Given(repository => repository.GiveCrlfLineEndingsToTheProjectFilesSolutionsAndDirectoryBuildProps());
+      public and_its_files_have_CRLF_line_endings() => Given(repository => repository.ConvertBuildFilesToCrlf());
 
-      [XF] public void the_project_files_solutions_and_Directory_Build_props_keep_their_CRLF_line_endings() =>
-         Outcome.Repository.LineEndingsOfTheProjectFilesSolutionsAndDirectoryBuildProps().Must().Satisfy(it => it.Values.All(endings => endings == LineEndings.Crlf));
+      [XF] public void the_project_files_solutions_and_Directory_Build_props_retain_their_CRLF_line_endings() =>
+         Outcome.Repository.GetBuildFileLineEndings().Must().Satisfy(it => it.Values.All(endings => endings == LineEndings.Crlf));
    }
 
    /// <summary>A library named Compze.Renamed, the new name, is in the repository already.</summary>
@@ -118,7 +118,7 @@ public class When_a_library_that_others_reference_is_renamed : DevScriptsCommand
          repository.Commit("Add Compze.Renamed");
       });
 
-      [XF] public void it_refuses_naming_the_folder_that_has_the_name() =>
+      [XF] public void it_rejects_the_command_naming_the_folder_that_has_the_name() =>
          Outcome.Run.Must().Satisfy(it => it.ExitCode == 1 && it.PrintedText.Contains("Target project directory already exists", StringComparison.Ordinal)
                                                          && it.PrintedText.Contains("Compze.Renamed", StringComparison.Ordinal));
 

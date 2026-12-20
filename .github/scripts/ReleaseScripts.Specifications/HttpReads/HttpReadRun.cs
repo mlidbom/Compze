@@ -50,7 +50,7 @@ public sealed class HttpReadRun
    internal static HttpReadRun OfAServerThatAnswersLate(int readsAnsweredLate)
    {
       using var server = LateAnsweringServer.ThatAnswersLate(readsAnsweredLate);
-      var run = ProgramRun.Of("pwsh",
+      var run = ProgramRun.Run("pwsh",
                               ["-NoProfile", "-NonInteractive", "-File", Path.Combine(FolderOfTheseSpecifications, "Invoke-HttpReadWithoutPausing.ps1"),
                                "-HttpReads", HttpReadsScript,
                                "-Uri", server.Address.ToString(),

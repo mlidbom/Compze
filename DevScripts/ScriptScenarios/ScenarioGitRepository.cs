@@ -51,14 +51,14 @@ public abstract class ScenarioGitRepository
    /// <summary>The text of the file at <paramref name="path"/>, a path from the repository's root, with its lines ending in <c>\n</c>.</summary>
    public string ReadFile(string path) => File.ReadAllText(Path.Combine(Root, path)).ReplaceLineEndings("\n");
 
-   protected ProgramRun Git(params string[] arguments) => ProgramRun.Of("git", arguments, Root, GitTimeout).Succeeded($"git {string.Join(' ', arguments)}");
+   protected ProgramRun Git(params string[] arguments) => ProgramRun.Run("git", arguments, Root, GitTimeout).Succeeded($"git {string.Join(' ', arguments)}");
 
-   /// <summary>Copies every file under <paramref name="folder"/> into the repository, under <paramref name="pathInTheRepository"/>, a path from its root.</summary>
-   protected void CopyIn(string folder, string pathInTheRepository)
+   /// <summary>Copies every file under <paramref name="folder"/> into the repository, under <paramref name="repositoryRelativePath"/>, a path from its root.</summary>
+   protected void CopyIn(string folder, string repositoryRelativePath)
    {
       foreach(var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
       {
-         var copy = Path.Combine(Root, pathInTheRepository, Path.GetRelativePath(folder, file));
+         var copy = Path.Combine(Root, repositoryRelativePath, Path.GetRelativePath(folder, file));
          Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
          File.Copy(file, copy);
       }

@@ -7,4 +7,4 @@ namespace DevScripts.Specifications.Scenarios;
 /// when its own facts read them.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
-public sealed class ChecksTheRepositoryAfterTheCommandAttribute : Attribute;
+public sealed class VerifyRepositoryAfterCommandAttribute : Attribute;

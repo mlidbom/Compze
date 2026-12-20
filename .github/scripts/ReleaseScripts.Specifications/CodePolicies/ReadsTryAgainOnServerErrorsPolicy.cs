@@ -43,7 +43,7 @@ public static class ReadsTryAgainOnServerErrorsPolicy
          ]);
 
    static IReadOnlyList<string> ReadsThatDoNotTryAgainUnder(string root) =>
-      ProgramRun.Of("pwsh", ["-NoProfile", "-NonInteractive", "-File", Path.Combine(PolicyFolder, "Find-ReadsThatDoNotTryAgain.ps1"), "-Root", root], root, TimeSpan.FromMinutes(2))
+      ProgramRun.Run("pwsh", ["-NoProfile", "-NonInteractive", "-File", Path.Combine(PolicyFolder, "Find-ReadsThatDoNotTryAgain.ps1"), "-Root", root], root, TimeSpan.FromMinutes(2))
                 .Succeeded("Find-ReadsThatDoNotTryAgain.ps1")
                 .Output;
 }

@@ -17,7 +17,7 @@ public abstract class When_C_SimulateRelease_runs : ScenarioSpecification<Scenar
    {
       Library = repository.AddPackage("Compze.Library");
       repository.Commit("Add the library");
-      repository.ReleaseTheVersion();
+      repository.ReleaseCurrentVersion();
    });
 
    protected override ScriptRun Run(ScenarioRepository repository) => repository.RunDevScriptsCommand("C-SimulateRelease");
@@ -29,7 +29,7 @@ public abstract class When_C_SimulateRelease_runs : ScenarioSpecification<Scenar
          Library.ChangeCode();
          Library.AddChangelogEntry("- Adds a greeting.");
          repository.Commit("Add a greeting to the library");
-         repository.PrepareTheRelease();
+         repository.PrepareRelease();
          repository.Commit("Prepare the release");
       });
 

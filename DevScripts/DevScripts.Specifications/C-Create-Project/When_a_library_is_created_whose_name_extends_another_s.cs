@@ -9,7 +9,7 @@ namespace DevScripts.Specifications.C_Create_Project;
 /// its own, Compze.Library.slnx and Compze.Other.slnx. FlexRef is synced. C-Create-Project creates Compze.Library.Testing, whose<br/>
 /// neighbour, the sproj whose name shares the most leading parts with its name, is Compze.Library.
 /// </summary>
-[ChecksTheRepositoryAfterTheCommand]
+[VerifyRepositoryAfterCommand]
 public class When_a_library_is_created_whose_name_extends_another_s : DevScriptsCommandSpecification
 {
    public When_a_library_is_created_whose_name_extends_another_s() => Given(repository =>
@@ -52,25 +52,25 @@ public class When_a_library_is_created_whose_name_extends_another_s : DevScripts
 
    [XF] public void Directory_Build_props_has_FlexRef_s_property_for_it() => TextOf("Directory.Build.props").Must().Contain("<UsePackageReference_Compze_Library_Testing ");
 
-   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.PostCommandFlexRefSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
-   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.CsprojCheckAfterTheSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.PostSyncCsprojCheck.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
    [XF] public void the_solution_builds() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 
    [XF] public void the_project_files_solutions_and_Directory_Build_props_have_LF_line_endings() =>
-      Outcome.Repository.LineEndingsOfTheProjectFilesSolutionsAndDirectoryBuildProps().Must().Satisfy(it => it.Values.All(endings => endings == LineEndings.Lf));
+      Outcome.Repository.GetBuildFileLineEndings().Must().Satisfy(it => it.Values.All(endings => endings == LineEndings.Lf));
 
    [XF] public void no_project_file_solution_or_Directory_Build_props_begins_with_a_byte_order_mark() =>
-      Outcome.Repository.ProjectFilesSolutionsAndDirectoryBuildPropsThatBeginWithAByteOrderMark().Must().BeEmpty();
+      Outcome.Repository.GetBuildFilesWithByteOrderMark().Must().BeEmpty();
 
    /// <summary>Every project file, solution and <c>Directory.Build.props</c> has CRLF line endings, as a checkout made with <c>core.autocrlf</c> has.</summary>
    public class and_its_files_have_CRLF_line_endings : When_a_library_is_created_whose_name_extends_another_s
    {
-      public and_its_files_have_CRLF_line_endings() => Given(repository => repository.GiveCrlfLineEndingsToTheProjectFilesSolutionsAndDirectoryBuildProps());
+      public and_its_files_have_CRLF_line_endings() => Given(repository => repository.ConvertBuildFilesToCrlf());
 
-      [XF] public void the_files_it_had_keep_their_CRLF_line_endings() =>
-         Outcome.Repository.LineEndingsOfTheProjectFilesSolutionsAndDirectoryBuildProps()
+      [XF] public void the_files_it_had_retain_their_CRLF_line_endings() =>
+         Outcome.Repository.GetBuildFileLineEndings()
                 .Must().Satisfy(it => it.Where(file => file.Key != "src/Compze.Library.Testing/Compze.Library.Testing.csproj").All(file => file.Value == LineEndings.Crlf));
    }
 
@@ -99,7 +99,7 @@ public class When_a_library_is_created_whose_name_extends_another_s : DevScripts
 
       [XF] public void Compze_Tests_CodePolicies_does_not_reference_a_library() => TextOf(CodePoliciesProjectFile).Must().NotContain("Compze.Library.Testing");
 
-      [ChecksTheRepositoryAfterTheCommand]
+      [VerifyRepositoryAfterCommand]
       public class and_the_project_it_creates_is_a_specifications_sproj : and_the_repository_has_the_code_policies_sproj
       {
          protected override string CommandLine => "C-Create-Project -ProjectName Compze.Library.Specifications";
@@ -109,7 +109,7 @@ public class When_a_library_is_created_whose_name_extends_another_s : DevScripts
 
          [XF] public void the_solution_builds_with_the_reference() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 
-         [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change_after_it() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+         [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change_after_it() => Outcome.PostCommandFlexRefSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
       }
    }
 
@@ -133,10 +133,10 @@ public class When_a_library_is_created_whose_name_extends_another_s : DevScripts
                                                                         "</Solution>",
                                                                         ""));
 
-      [XF] public void Compze_AllProjects_slnx_keeps_its_LF_line_endings() => Outcome.Repository.LineEndingsOf(ScenarioRepository.AllProjectsSolution).Must().Be(LineEndings.Lf);
+      [XF] public void Compze_AllProjects_slnx_retains_its_LF_line_endings() => Outcome.Repository.LineEndingsOf(ScenarioRepository.AllProjectsSolution).Must().Be(LineEndings.Lf);
 
       [XF] public void Compze_AllProjects_slnx_begins_with_no_byte_order_mark() =>
-         Outcome.Repository.ProjectFilesSolutionsAndDirectoryBuildPropsThatBeginWithAByteOrderMark().Must().Satisfy(it => !it.Contains(ScenarioRepository.AllProjectsSolution));
+         Outcome.Repository.GetBuildFilesWithByteOrderMark().Must().Satisfy(it => !it.Contains(ScenarioRepository.AllProjectsSolution));
    }
 
    /// <summary>Its name is Compze.Library's, which is in the repository already.</summary>
@@ -144,7 +144,7 @@ public class When_a_library_is_created_whose_name_extends_another_s : DevScripts
    {
       protected override string CommandLine => "C-Create-Project -ProjectName Compze.Library";
 
-      [XF] public void it_refuses_naming_the_folder_that_has_it() =>
+      [XF] public void it_rejects_the_command_naming_the_folder_that_has_it() =>
          Outcome.Run.Must().Satisfy(it => it.ExitCode == 1 && it.PrintedText.Contains("Project directory already exists with a .csproj file", StringComparison.Ordinal));
 
       [XF] public void it_changes_no_file() => Outcome.ChangedFiles.Must().BeEmpty();
