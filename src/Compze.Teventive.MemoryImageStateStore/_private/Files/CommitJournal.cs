@@ -4,7 +4,7 @@ using Compze.SystemBX;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 
-///<summary>The journal of one commit of a memory image state store kept in files: each temporary file with the file it becomes, and each file to<br/>
+///<summary>A file commit journal lists each temporary file and its destination, and each file to<br/>
 /// delete. It is written, whole, before any of them is renamed or deleted, so the journal is the commit: once it exists, the write<br/>
 /// has happened, and a start after a crash finishes it.</summary>
 ///<remarks>The paths are relative to the store's folder, so a journal still works if the folder has moved since the crash.<br/>
@@ -15,69 +15,69 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 sealed class CommitJournal
 {
    const string JournalExtension = ".journal";
-   const string JournalBeingWrittenExtension = ".journal-being-written";
+   const string TemporaryJournalExtension = ".journal-being-written";
    internal const string TemporaryFileExtension = ".being-written";
 
    readonly IFileSystem _files;
-   readonly string _storesFolder;
+   readonly string _storeFolder;
    readonly Content _content;
 
-   CommitJournal(IFileSystem files, string storesFolder, Content content)
+   CommitJournal(IFileSystem files, string storeFolder, Content content)
    {
       _files = files;
-      _storesFolder = storesFolder;
+      _storeFolder = storeFolder;
       _content = content;
    }
 
    ///<summary>A journal of renaming each of <paramref name="renames"/>, a temporary file and the file it becomes, and of deleting<br/>
-   /// each of <paramref name="deletions"/>, all full paths under <paramref name="storesFolder"/>, in <paramref name="files"/>.</summary>
-   internal CommitJournal(IFileSystem files, string storesFolder, IEnumerable<(string TemporaryFile, string File)> renames, IEnumerable<string> deletions)
+   /// each of <paramref name="deletions"/>, all full paths under <paramref name="storeFolder"/>, in <paramref name="files"/>.</summary>
+   internal CommitJournal(IFileSystem files, string storeFolder, IEnumerable<(string TemporaryFile, string File)> renames, IEnumerable<string> deletions)
       : this(files,
-             storesFolder,
+             storeFolder,
              new Content
              {
-                Renames = [..renames.Select(it => new Rename { From = Relative(storesFolder, it.TemporaryFile), To = Relative(storesFolder, it.File) })],
-                Deletions = [..deletions.Select(it => Relative(storesFolder, it))]
+                Renames = [..renames.Select(it => new Rename { From = GetRelativePath(storeFolder, it.TemporaryFile), To = GetRelativePath(storeFolder, it.File) })],
+                Deletions = [..deletions.Select(it => GetRelativePath(storeFolder, it))]
              }) {}
 
-   ///<summary>Writes the journal into <paramref name="ownFolder"/>, carries it out, then deletes it.</summary>
-   internal void WriteAndCarryOut(string ownFolder) => CarryOutAndDelete(Write(ownFolder));
+   ///<summary>Writes the journal into <paramref name="metadataFolder"/>, applies it, then deletes it.</summary>
+   internal void WriteAndApply(string metadataFolder) => ApplyAndDelete(Write(metadataFolder));
 
-   ///<summary>Writes the journal into <paramref name="ownFolder"/>, and gives its file: once it returns, the commit has happened, and<br/>
-   /// <see cref="CarryOutAndDelete"/>, or the next start after a crash, makes it.</summary>
-   internal string Write(string ownFolder)
+   ///<summary>Writes the journal into <paramref name="metadataFolder"/>, and returns its path. This commits the write.<br/>
+   /// <see cref="ApplyAndDelete"/>, or the next start after a crash, applies the changes.</summary>
+   internal string Write(string metadataFolder)
    {
-      var journalBeingWritten = Path.Combine(ownFolder, $"{Guid.NewGuid():N}{JournalBeingWrittenExtension}");
-      var journal = Path.ChangeExtension(journalBeingWritten, JournalExtension);
-      _files.WriteAllText(journalBeingWritten, JsonSerializer.Serialize(_content));
-      _files.Move(journalBeingWritten, journal, overwrite: false);
+      var temporaryJournal = Path.Combine(metadataFolder, $"{Guid.NewGuid():N}{TemporaryJournalExtension}");
+      var journal = Path.ChangeExtension(temporaryJournal, JournalExtension);
+      _files.WriteAllText(temporaryJournal, JsonSerializer.Serialize(_content));
+      _files.Move(temporaryJournal, journal, overwrite: false);
       return journal;
    }
 
-   ///<summary>Carries out the journal <see cref="Write"/> wrote as <paramref name="journal"/>, then deletes it.</summary>
-   internal void CarryOutAndDelete(string journal)
+   ///<summary>Applies the journal <see cref="Write"/> wrote as <paramref name="journal"/>, then deletes it.</summary>
+   internal void ApplyAndDelete(string journal)
    {
-      CarryOut();
+      Apply();
       _files.Delete(journal);
    }
 
-   ///<summary>Finishes each commit whose journal a crash left in <paramref name="ownFolder"/>, then deletes the temporary files of<br/>
+   ///<summary>Finishes each commit whose journal a crash left in <paramref name="metadataFolder"/>, then deletes the temporary files of<br/>
    /// commits that never wrote one, in <paramref name="files"/>.</summary>
-   internal static void FinishInterruptedCommits(IFileSystem files, string storesFolder, string ownFolder)
+   internal static void FinishInterruptedCommits(IFileSystem files, string storeFolder, string metadataFolder)
    {
-      if(!files.FolderExists(ownFolder)) return;
-      foreach(var journal in files.FilesIn(ownFolder, includingSubfolders: false).Select(it => it.FullPath).Where(it => it.EndsWithOrdinalIgnoreCase(JournalExtension)))
+      if(!files.FolderExists(metadataFolder)) return;
+      foreach(var journal in files.GetFiles(metadataFolder, includeSubfolders: false).Select(it => it.FullPath).Where(it => it.EndsWithOrdinalIgnoreCase(JournalExtension)))
       {
-         new CommitJournal(files, storesFolder, ContentOf(journal)).CarryOut();
+         new CommitJournal(files, storeFolder, ReadContent(journal)).Apply();
          files.Delete(journal);
       }
 
-      foreach(var leftOver in files.FilesIn(ownFolder, includingSubfolders: false).Select(it => it.FullPath).Where(IsLeftOverByACommitThatNeverHappened)) files.Delete(leftOver);
+      foreach(var temporaryFile in files.GetFiles(metadataFolder, includeSubfolders: false).Select(it => it.FullPath).Where(IsUncommittedTemporaryFile)) files.Delete(temporaryFile);
 
-      static bool IsLeftOverByACommitThatNeverHappened(string file) =>
-         file.EndsWithOrdinalIgnoreCase(TemporaryFileExtension) || file.EndsWithOrdinalIgnoreCase(JournalBeingWrittenExtension);
+      static bool IsUncommittedTemporaryFile(string file) =>
+         file.EndsWithOrdinalIgnoreCase(TemporaryFileExtension) || file.EndsWithOrdinalIgnoreCase(TemporaryJournalExtension);
 
-      Content ContentOf(string journal)
+      Content ReadContent(string journal)
       {
          try
          {
@@ -85,14 +85,14 @@ sealed class CommitJournal
          }
          catch(JsonException exception)
          {
-            throw TornJournal(journal, exception);
+            throw CreateTornJournalException(journal, exception);
          }
       }
    }
 
    ///<summary>The failure of a start that finds <paramref name="journal"/> isn't JSON, as <paramref name="exception"/> says: a crash of the<br/>
    /// process leaves a journal whole or none, under its temporary name, so a power loss or a system crash most likely tore it.</summary>
-   static InvalidOperationException TornJournal(string journal, JsonException exception) =>
+   static InvalidOperationException CreateTornJournalException(string journal, JsonException exception) =>
       new($"The memory image state store can't read {journal}, the journal of a commit a crash interrupted: {exception.Message} "
         + "A power loss or a system crash most likely tore it: the store doesn't flush its journals and files to the disk. That commit may be partly done, some of its files in place and others not. "
         + "If the store's files are in version control, restore them from there, and delete the journal. Otherwise delete the journal, accepting that the files may hold part of that commit. "
@@ -100,25 +100,25 @@ sealed class CommitJournal
           exception);
 
    ///<summary>Renames each temporary file that still exists, and deletes each file to delete that still exists: a crash may have come<br/>
-   /// after some of them, so carrying out a journal again does only what is left.</summary>
-   void CarryOut()
+   /// after some of them, so applying a journal again does only what is left.</summary>
+   void Apply()
    {
       foreach(var rename in _content.Renames)
       {
-         var from = Full(rename.From);
+         var from = GetFullPath(rename.From);
          if(!_files.FileExists(from)) continue;
-         var to = Full(rename.To);
+         var to = GetFullPath(rename.To);
          _files.CreateFolder(Path.GetDirectoryName(to)!);
-         Retried.WhileAnotherProgramHoldsTheFile(() => _files.Move(from, to, overwrite: true));
+         FileOperationRetry.RetryOnFileContention(() => _files.Move(from, to, overwrite: true));
       }
 
-      foreach(var deletion in _content.Deletions.Select(Full).Where(_files.FileExists))
-         Retried.WhileAnotherProgramHoldsTheFile(() => _files.Delete(deletion));
+      foreach(var deletion in _content.Deletions.Select(GetFullPath).Where(_files.FileExists))
+         FileOperationRetry.RetryOnFileContention(() => _files.Delete(deletion));
    }
 
-   string Full(string relative) => Path.GetFullPath(Path.Combine(_storesFolder, relative));
+   string GetFullPath(string relative) => Path.GetFullPath(Path.Combine(_storeFolder, relative));
 
-   static string Relative(string storesFolder, string file) => Path.GetRelativePath(storesFolder, file);
+   static string GetRelativePath(string storeFolder, string file) => Path.GetRelativePath(storeFolder, file);
 
    ///<summary>What a journal file holds.</summary>
    sealed class Content

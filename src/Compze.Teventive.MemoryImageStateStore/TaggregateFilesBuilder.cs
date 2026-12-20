@@ -16,7 +16,7 @@ namespace Compze.Teventive.MemoryImageStateStore;
 /// cache a package of its own plugs in, such as Compze.Teventive.MemoryImageStateStore.MemoryPack's <c>StartingFromAMemoryPackCache()</c>.</remarks>
 public sealed class TaggregateFilesBuilder
 {
-   readonly Dictionary<Type, FilesOfAClass.Declaration> _declarations = new();
+   readonly Dictionary<Type, TaggregateClassFiles.Declaration> _declarations = new();
 
    internal TaggregateFilesBuilder() {}
 
@@ -31,7 +31,7 @@ public sealed class TaggregateFilesBuilder
    public TaggregateFilesBuilder FolderOf<TTaggregate>(string? folder = null) where TTaggregate : class, ITaggregate
    {
       State.Assert(!_declarations.ContainsKey(typeof(TTaggregate)), $"The files of {typeof(TTaggregate).FullName} are declared twice.");
-      _declarations.Add(typeof(TTaggregate), new FilesOfAClass.Declaration(typeof(TTaggregate), folder));
+      _declarations.Add(typeof(TTaggregate), new TaggregateClassFiles.Declaration(typeof(TTaggregate), folder));
       return this;
    }
 
@@ -80,7 +80,7 @@ public sealed class TaggregateFilesBuilder
    ///<summary>Whether <see cref="AllowNonAtomicCommitsWithDatabase"/> is declared.</summary>
    internal bool IsAcceptingNonAtomicCommitsWithADatabase { get; private set; }
 
-   internal IReadOnlyCollection<FilesOfAClass.Declaration> Declarations => _declarations.Values;
+   internal IReadOnlyCollection<TaggregateClassFiles.Declaration> Declarations => _declarations.Values;
 
    ///<summary>The cache the store starts from, if a package of its own plugged one in, such as Compze.Teventive.MemoryImageStateStore.MemoryPack.</summary>
    internal ILoadCacheFormat? LoadCache { get; private set; }

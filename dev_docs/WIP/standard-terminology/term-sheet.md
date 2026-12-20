@@ -157,7 +157,7 @@ Only the fourteen snames in the table are renamed with this group. Every other s
 group, with its new sname for Magnus to see, marked as following from this decision. Parameters come in the groups too.
 
 **An internal member that a renamed member forwards to under the same sname follows at once:**
-`ITaggregateStore.GetAllReferences`, `FilesOfAClass.FindTaggregate`, `TaggregateJsonFiles.GetPath`,
+`ITaggregateStore.GetAllReferences`, `TaggregateClassFiles.FindTaggregate`, `TaggregateJsonFiles.GetPath`,
 `FileSystemInMemory.NonThreadSafeFiles.RestartMachine`. `EndpointProcessLock.HandsOverBetweenProcesses`, a boolean of
 another meaning, waits for the internals pass.
 
