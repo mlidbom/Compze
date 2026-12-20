@@ -4,7 +4,7 @@ using Compze.Teventive.MemoryImageStateStore._internal;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 
-///<summary>A file's length and last write time, as listing its folder gives them without opening it: what tells whether the file has<br/>
+///<summary>A file's length and last write time, as listing its folder gives them without opening it: they indicate whether the file has<br/>
 /// changed since they were taken. Equal to another of the same length and last write time.</summary>
 sealed class FileStamp : IEquatable<FileStamp>
 {
@@ -17,14 +17,14 @@ sealed class FileStamp : IEquatable<FileStamp>
       _lastWriteTimeUtc = lastWriteTimeUtc;
    }
 
-   internal static FileStamp Of(ListedFile file) => new(file.Length, file.LastWriteTimeUtc);
+   internal static FileStamp FromFile(ListedFile file) => new(file.Length, file.LastWriteTimeUtc);
 
    ///<summary>Whether the file was last written before <paramref name="timeUtc"/>.</summary>
    internal bool IsWrittenBefore(DateTime timeUtc) => _lastWriteTimeUtc < timeUtc;
 
-   ///<summary>The stamp a load cache keeps of the file (<see cref="CachedSnapshot.Stamp"/>): its length, then the ticks of its last write<br/>
+   ///<summary>The stamp a load cache stores for the file (<see cref="CachedSnapshot.Stamp"/>): its length, then the ticks of its last write<br/>
    /// time, in eight bytes each.</summary>
-   internal byte[] AsALoadCacheStamp()
+   internal byte[] ToLoadCacheStamp()
    {
       var stamp = new byte[2 * sizeof(long)];
       BinaryPrimitives.WriteInt64LittleEndian(stamp, _length);

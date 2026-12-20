@@ -1,16 +1,16 @@
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 
-///<summary>File operations tried again while another program holds the file: on Windows a virus scanner, an indexer or an editor can open a<br/>
+///<summary>Retries file operations while another program holds the file: on Windows a virus scanner, an indexer or an editor can open a<br/>
 /// file just written, for a moment.</summary>
-static class Retried
+static class FileOperationRetry
 {
    const int Attempts = 20;
    static readonly TimeSpan PauseBetweenAttempts = TimeSpan.FromMilliseconds(100);
    const int SharingViolation = unchecked((int)0x80070020);
    const int LockViolation = unchecked((int)0x80070021);
 
-   ///<summary>Runs <paramref name="fileOperation"/>, trying again for about two seconds while another program holds the file.</summary>
-   internal static void WhileAnotherProgramHoldsTheFile(Action fileOperation)
+   ///<summary>Runs <paramref name="fileOperation"/>, retrying for about two seconds while another program holds the file.</summary>
+   internal static void RetryOnFileContention(Action fileOperation)
    {
       for(var attempt = 1;; attempt++)
       {
