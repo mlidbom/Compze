@@ -18,12 +18,16 @@ sealed class TeventStoreSerializer
    readonly ICompzeSerializer _serializer;
 
    internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar)
+      => RequireTheTypeMappingsItNeeds(registrar)
+        .Register(Singleton.For<TeventStoreSerializer>()
+                           .CreatedBy((ITypeMap typeMap) => new TeventStoreSerializer(typeMap)));
+
+   ///<summary>Requires of the container's type map the mappings of the assemblies whose types every stored tevent's serialization may hold.</summary>
+   internal static IComponentRegistrar RequireTheTypeMappingsItNeeds(IComponentRegistrar registrar)
       => registrar
         .RequireMappedTypesFromAssemblyContaining<EntityId>()
         .RequireMappedTypesFromAssemblyContaining<IExactlyOnceTevent>()
-        .RequireMappedTypesFromAssemblyContaining<ITaggregateTevent>()
-        .Register(Singleton.For<TeventStoreSerializer>()
-                           .CreatedBy((ITypeMap typeMap) => new TeventStoreSerializer(typeMap)));
+        .RequireMappedTypesFromAssemblyContaining<ITaggregateTevent>();
 
    internal TeventStoreSerializer(ITypeMap typeMap) : this(ICompzeSerializer.For(typeMap, IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql)) {}
 

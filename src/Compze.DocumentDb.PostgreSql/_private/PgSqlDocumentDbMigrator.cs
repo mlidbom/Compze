@@ -1,21 +1,67 @@
+using Compze.DocumentDb._internal.SqlLayer;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.PostgreSql.Commands;
 using Compze.Internals.Sql.SerializedData;
+using Compze.Threading.Tasks;
+using Npgsql;
+using Document = Compze.DocumentDb._internal.SqlLayer.IDocumentDbSqlLayer.DocumentTableSchemaStrings;
+using InternedTypes = Compze.Internals.TypeIdentifiers.Interning.TypeIdsTableSchema.Types;
 
 namespace Compze.DocumentDb.PostgreSql._private;
 
-///<summary>The <see cref="ISerializedDataStoreMigrator"/> of the document db in a PostgreSQL domain database, which refuses every migration: the document db's<br/>
-/// serialized data can't be migrated yet. Registered all the same, so that a container that declares the document db checks, as it first uses the<br/>
-/// database, that its serialized data is at the versions the container's build declares.</summary>
+///<summary>The <see cref="ISerializedDataStoreMigrator"/> of the document db in a PostgreSQL domain database: see <see cref="DocumentTableMigration"/>.</summary>
 sealed class PgSqlDocumentDbMigrator : ISerializedDataStoreMigrator
 {
-   public string StoreName => "the document db";
+   readonly DocumentTableMigration _documents;
 
-   public Task<IAsyncDisposable> TakeExclusiveUseAsync(CancellationToken cancellationToken) => Task.FromException<IAsyncDisposable>(Refusal());
+   internal PgSqlDocumentDbMigrator(DocumentTableMigration documents) => _documents = documents;
 
-   public Task VerifyStoredTypesAreMappedAsync(ISerializedDataMigration migration, CancellationToken cancellationToken) => Task.FromException(Refusal());
+   public string StoreName => DocumentTableMigration.StoreName;
 
-   public Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken) => Task.FromException(Refusal());
+   public Task<IAsyncDisposable> TakeExclusiveUseAsync(CancellationToken cancellationToken) => DocumentTableMigration.TakeExclusiveUseAsync();
 
-   static InvalidOperationException Refusal() =>
-      new("The document db's serialized data can't be migrated yet, so the migration of the domain database's serialized data rewrote nothing. "
-        + "Run the migration with a container that doesn't declare the document db, if the document db stores nothing in the database.");
+   public Task VerifyStoredTypesAreMappedAsync(ISerializedDataMigration migration, CancellationToken cancellationToken) =>
+      migration.ExecuteBatchAsync(async session => _documents.AssertTheTypesOfTheDocumentsAreMapped(
+                                     await session.ReadRowsAsync(command => command.SetCommandText($"""
+                                                                                                   SELECT d.{Document.ValueTypeId}, MAX(n.{InternedTypes.CurrentName})
+                                                                                                   FROM {Document.TableName} d LEFT JOIN {InternedTypes.TableName} n ON n.{InternedTypes.Id} = d.{Document.ValueTypeId}
+                                                                                                   GROUP BY d.{Document.ValueTypeId}
+                                                                                                   """),
+                                                                 reader => new DocumentTableMigration.StoredDocumentType(reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetString(1)),
+                                                                 cancellationToken).caf()),
+                                  cancellationToken);
+
+   public async Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
+   {
+      var rewriting = _documents.RewritingFrom(migration.From, migration.VerifyRewrittenValue);
+      (string Id, int TypeId)? after = null;
+      var aBatchWasFull = true;
+      while(aBatchWasFull)
+         await migration.ExecuteBatchAsync(async session =>
+         {
+            var rows = await session.ReadRowsAsync(command => TheReadOfTheRowsAfter((NpgsqlCommand)command, after),
+                                                   reader => (Id: reader.GetString(0), TypeId: reader.GetInt32(1), Value: reader.GetString(2)),
+                                                   cancellationToken).caf();
+            foreach(var row in rows)
+               await session.UseCommandAsync(command => ((NpgsqlCommand)command).SetCommandText($"UPDATE {Document.TableName} SET {Document.Value} = @value WHERE {Document.Id} = @id AND {Document.ValueTypeId} = @typeId")
+                                                                               .AddMediumTextParameter("value", rewriting.Rewrite(row.Id, row.TypeId, row.Value))
+                                                                               .AddVarcharParameter("id", 500, row.Id)
+                                                                               .AddParameter("typeId", row.TypeId)
+                                                                               .ExecuteNonQueryAsync(cancellationToken)).caf();
+            aBatchWasFull = rows.Count == DocumentTableMigration.RowsPerBatch;
+            if(rows.Count > 0) after = (rows[^1].Id, rows[^1].TypeId);
+         }, cancellationToken).caf();
+   }
+
+   ///<summary>Sets <paramref name="command"/> up to read the next batch of rows: those after the key <paramref name="after"/>, or from the first<br/>
+   /// when it is null.</summary>
+   static void TheReadOfTheRowsAfter(NpgsqlCommand command, (string Id, int TypeId)? after)
+   {
+      command.SetCommandText($"""
+                              SELECT {Document.Id}, {Document.ValueTypeId}, {Document.Value} FROM {Document.TableName}
+                              {(after is null ? "" : $"WHERE {Document.Id} > @afterId OR ({Document.Id} = @afterId AND {Document.ValueTypeId} > @afterTypeId)")}
+                              ORDER BY {Document.Id}, {Document.ValueTypeId} LIMIT {DocumentTableMigration.RowsPerBatch}
+                              """);
+      if(after is {} key) command.AddVarcharParameter("afterId", 500, key.Id).AddParameter("afterTypeId", key.TypeId);
+   }
 }

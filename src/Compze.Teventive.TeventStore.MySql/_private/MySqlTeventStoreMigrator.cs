@@ -1,21 +1,60 @@
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.MySql.Commands;
 using Compze.Internals.Sql.SerializedData;
+using Compze.Teventive.TeventStore._internal.SqlLayer;
+using Compze.Threading.Tasks;
+using MySqlConnector;
+using Tevent = Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.TeventTableSchemaStrings;
+using InternedTypes = Compze.Internals.TypeIdentifiers.Interning.TypeIdsTableSchema.Types;
 
 namespace Compze.Teventive.TeventStore.MySql._private;
 
-///<summary>The <see cref="ISerializedDataStoreMigrator"/> of the tevent store in a MySQL domain database, which refuses every migration: the tevent store's<br/>
-/// serialized data can't be migrated yet. Registered all the same, so that a container that declares the tevent store checks, as it first uses the<br/>
-/// database, that its serialized data is at the versions the container's build declares.</summary>
+///<summary>The <see cref="ISerializedDataStoreMigrator"/> of the tevent store in a MySQL domain database: see <see cref="TeventTableMigration"/>.</summary>
 sealed class MySqlTeventStoreMigrator : ISerializedDataStoreMigrator
 {
-   public string StoreName => "the tevent store";
+   readonly TeventTableMigration _tevents;
 
-   public Task<IAsyncDisposable> TakeExclusiveUseAsync(CancellationToken cancellationToken) => Task.FromException<IAsyncDisposable>(Refusal());
+   internal MySqlTeventStoreMigrator(TeventTableMigration tevents) => _tevents = tevents;
 
-   public Task VerifyStoredTypesAreMappedAsync(ISerializedDataMigration migration, CancellationToken cancellationToken) => Task.FromException(Refusal());
+   public string StoreName => TeventTableMigration.StoreName;
 
-   public Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken) => Task.FromException(Refusal());
+   public Task<IAsyncDisposable> TakeExclusiveUseAsync(CancellationToken cancellationToken) => TeventTableMigration.TakeExclusiveUseAsync();
 
-   static InvalidOperationException Refusal() =>
-      new("The tevent store's serialized data can't be migrated yet, so the migration of the domain database's serialized data rewrote nothing. "
-        + "Run the migration with a container that doesn't declare the tevent store, if the tevent store stores nothing in the database.");
+   public Task VerifyStoredTypesAreMappedAsync(ISerializedDataMigration migration, CancellationToken cancellationToken) =>
+      migration.ExecuteBatchAsync(async session => _tevents.AssertTheTypesOfTheTeventsAreMapped(
+                                     await session.ReadRowsAsync(command => command.SetCommandText($"""
+                                                                                                   SELECT t.{Tevent.TeventType}, MAX(n.{InternedTypes.CurrentName})
+                                                                                                   FROM {Tevent.TableName} t LEFT JOIN {InternedTypes.TableName} n ON n.{InternedTypes.Id} = t.{Tevent.TeventType}
+                                                                                                   WHERE {TeventTableMigration.ARowTheStoreReads}
+                                                                                                   GROUP BY t.{Tevent.TeventType}
+                                                                                                   """),
+                                                                 reader => new TeventTableMigration.StoredTeventType(reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetString(1)),
+                                                                 cancellationToken).caf()),
+                                  cancellationToken);
+
+   public async Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
+   {
+      var rewriting = _tevents.RewritingFrom(migration.From, migration.VerifyRewrittenValue);
+      long after = 0;
+      var aBatchWasFull = true;
+      while(aBatchWasFull)
+         await migration.ExecuteBatchAsync(async session =>
+         {
+            var rows = await session.ReadRowsAsync(command => ((MySqlCommand)command).SetCommandText($"""
+                                                                                                      SELECT {Tevent.InsertionOrder}, {Tevent.TeventId}, {Tevent.TeventType}, {Tevent.Tevent} FROM {Tevent.TableName}
+                                                                                                      WHERE {Tevent.InsertionOrder} > @after AND {TeventTableMigration.ARowTheStoreReads}
+                                                                                                      ORDER BY {Tevent.InsertionOrder} LIMIT {TeventTableMigration.RowsPerBatch}
+                                                                                                      """)
+                                                                                      .AddParameter("after", after),
+                                                   reader => (Key: reader.GetInt64(0), TeventId: reader.GetGuid(1), TypeId: reader.GetInt32(2), Tevent: reader.GetString(3)),
+                                                   cancellationToken).caf();
+            foreach(var row in rows)
+               await session.UseCommandAsync(command => ((MySqlCommand)command).SetCommandText($"UPDATE {Tevent.TableName} SET {Tevent.Tevent} = @tevent WHERE {Tevent.InsertionOrder} = @key")
+                                                                               .AddMediumTextParameter("tevent", rewriting.Rewrite(row.TeventId, row.TypeId, row.Tevent))
+                                                                               .AddParameter("key", row.Key)
+                                                                               .ExecuteNonQueryAsync(cancellationToken)).caf();
+            aBatchWasFull = rows.Count == TeventTableMigration.RowsPerBatch;
+            if(rows.Count > 0) after = rows[^1].Key;
+         }, cancellationToken).caf();
+   }
 }
