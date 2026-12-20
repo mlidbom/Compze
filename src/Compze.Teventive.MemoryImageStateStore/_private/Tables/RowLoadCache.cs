@@ -6,21 +6,21 @@ using Compze.Teventive.MemoryImageStateStore._private.Storage;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Tables;
 
-///<summary>The load cache (<see cref="ILoadCacheFormat"/>) of a memory image state store kept in tables: a file for each class, in a folder the<br/>
+///<summary>The load cache (<see cref="ILoadCacheFormat"/>) of a memory image state store with its storage in tables: a file for each class, in a folder the<br/>
 /// consumer declares, holding the snapshots of the class's rows at an earlier load, each by its taggregate's id and stamped with its<br/>
 /// <see cref="SnapshotHash"/>. A load takes a row's snapshot from it only where the row has the hash the cache holds.</summary>
 ///<remarks>Since the database computes the hash whenever a row is written, whatever writes it, the cache can't hold a row stale: not after a<br/>
 /// restored backup, nor a change by hand, nor a commit whose outcome was in doubt. A cache of another database's rows can cost a full read of<br/>
 /// the rows, never a wrong snapshot.</remarks>
-sealed class LoadCacheOfTheRows
+sealed class RowLoadCache
 {
    const string Extension = ".load-cache";
-   const string BeingWrittenExtension = ".being-written";
+   const string TemporaryFileExtension = ".being-written";
 
    readonly DirectoryInfo _folder;
 
    ///<summary>The cache in <paramref name="format"/>, in <paramref name="folder"/>.</summary>
-   internal LoadCacheOfTheRows(ILoadCacheFormat format, DirectoryInfo folder)
+   internal RowLoadCache(ILoadCacheFormat format, DirectoryInfo folder)
    {
       Format = format;
       _folder = folder;
@@ -29,17 +29,17 @@ sealed class LoadCacheOfTheRows
    internal ILoadCacheFormat Format { get; }
 
    ///<summary>The key a row's snapshot has in the cache: its taggregate's id.</summary>
-   internal static string KeyOf(EntityId id) => id.Value.ToString("N");
+   internal static string GetKey(EntityId id) => id.Value.ToString("N");
 
    ///<summary>What the cache holds of the rows of the class whose TypeId is <paramref name="typeId"/>, as the rows hold it, whose snapshots are of<br/>
    /// <paramref name="snapshotType"/>, its parts read on <paramref name="threads"/>: nothing before its first write. Whatever fails is rethrown<br/>
    /// naming the file, and saying to delete it.</summary>
-   internal CachedSnapshotsOfAClass Of(string typeId, Type snapshotType, LoadingThreads threads)
+   internal CachedClassSnapshots LoadClassSnapshots(string typeId, Type snapshotType, LoadingThreads threads)
    {
-      var file = FileOf(typeId);
+      var file = GetFilePath(typeId);
       try
       {
-         return CachedSnapshotsOfAClass.In(File.Exists(file) ? File.ReadAllBytes(file) : null, Format, snapshotType, threads);
+         return CachedClassSnapshots.FromContent(File.Exists(file) ? File.ReadAllBytes(file) : null, Format, snapshotType, threads);
       }
       catch(Exception exception)
       {
@@ -52,8 +52,8 @@ sealed class LoadCacheOfTheRows
    /// other, never a torn file.</summary>
    internal void Write(string typeId, byte[] content)
    {
-      var file = FileOf(typeId);
-      var temporaryFile = file + BeingWrittenExtension;
+      var file = GetFilePath(typeId);
+      var temporaryFile = file + TemporaryFileExtension;
       Directory.CreateDirectory(_folder.FullName);
       using(var stream = new FileStream(temporaryFile, FileMode.Create, FileAccess.Write, FileShare.None))
       {
@@ -65,8 +65,8 @@ sealed class LoadCacheOfTheRows
    }
 
    ///<summary>The file of the class whose TypeId is <paramref name="typeId"/>: named by it, escaped for the file system, and each upper-case letter<br/>
-   /// after a <c>^</c>, so that TypeIds that differ only in case, which a file system that ignores case, as Windows' does, can't tell apart, name<br/>
+   /// after a <c>^</c>, so that TypeIds that differ only in case, which a file system that ignores case, as Windows' does, can't distinguish, name<br/>
    /// files of their own.</summary>
-   string FileOf(string typeId) =>
+   string GetFilePath(string typeId) =>
       Path.Combine(_folder.FullName, string.Concat(Uri.EscapeDataString(typeId).Select(it => char.IsUpper(it) ? $"^{it}" : it.ToString())) + Extension);
 }

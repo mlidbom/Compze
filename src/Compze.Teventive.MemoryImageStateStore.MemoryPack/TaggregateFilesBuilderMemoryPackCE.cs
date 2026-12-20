@@ -19,6 +19,6 @@ public static class TaggregateFilesBuilderMemoryPackCE
       /// the cache anew. So does a power loss or a system crash while a store was open on the files, or within a minute of its writing a file,<br/>
       /// for every class, since it can tear a file and leave its length and last write time as they were: see<br/>
       /// <see cref="MemoryImageStateStoreBuilder.StoreInJsonFiles"/>.</remarks>
-      public TaggregateFilesBuilder UseMemoryPackCache() => @this.StartFrom(new MemoryPackLoadCacheFormat());
+      public TaggregateFilesBuilder UseMemoryPackCache() => @this.UseLoadCache(new MemoryPackLoadCacheFormat());
    }
 }

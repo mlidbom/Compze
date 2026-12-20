@@ -11,7 +11,7 @@ namespace Compze.Teventive.MemoryImageStateStore;
 /// the folder each taggregate class's files are in, and the options that apply to all of them.</summary>
 ///<remarks>Write the options for all the files first, before the folders, so that none reads as an option of the class declared<br/>
 /// before it: <c>files => files.AllowNonAtomicCommitsWithDatabase().UseFolder&lt;VocabNote&gt;("vocab").UseFolder&lt;KanjiNote&gt;("kanji")</c>.<br/>
-/// They are <see cref="AllowNonAtomicCommitsWithDatabase"/>, the file system in memory for specifications in the<br/>
+/// They are <see cref="AllowNonAtomicCommitsWithDatabase"/>, the in-memory file system for specifications in the<br/>
 /// Compze.Teventive.MemoryImageStateStore.Testing namespace (<see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder)"/>), and a<br/>
 /// cache a package of its own plugs in, such as Compze.Teventive.MemoryImageStateStore.MemoryPack's <c>UseMemoryPackCache()</c>.</remarks>
 public sealed class TaggregateFilesBuilder
@@ -35,31 +35,31 @@ public sealed class TaggregateFilesBuilder
       return this;
    }
 
-   ///<summary>Puts the files on a file system in memory: what <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder)"/> declares.</summary>
-   internal TaggregateFilesBuilder PutOnAFileSystemInMemory()
+   ///<summary>Puts the files on an in-memory file system: what <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder)"/> declares.</summary>
+   internal TaggregateFilesBuilder UseInMemoryFileSystem()
    {
-      State.Assert(!IsOnAFileSystemInMemory, () => "That the files are on a file system in memory is declared twice.");
-      IsOnAFileSystemInMemory = true;
+      State.Assert(!UsesInMemoryFileSystem, () => "The memory image state store's in-memory file system is declared twice.");
+      UsesInMemoryFileSystem = true;
       return this;
    }
 
-   ///<summary>Puts the files on <paramref name="anotherContainers"/>, the file system in memory of a store composed in another container: what<br/>
+   ///<summary>Puts the files on <paramref name="sharedFileSystem"/>, the in-memory file system of a store composed in another container: what<br/>
    /// <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder,IInMemoryFileSystem)"/> declares.</summary>
-   internal TaggregateFilesBuilder PutOnAFileSystemInMemory(IInMemoryFileSystem anotherContainers)
+   internal TaggregateFilesBuilder UseInMemoryFileSystem(IInMemoryFileSystem sharedFileSystem)
    {
-      Argument.Assert(anotherContainers is InMemoryFileSystem,
-                      $"A {anotherContainers.GetType().FullName} is no file system in memory of a memory image state store: pass the {nameof(IInMemoryFileSystem)} that another container, whose store's files are on a file system in memory, resolves.");
-      PutOnAFileSystemInMemory();
-      FileSystemInMemoryOfAnotherContainer = (InMemoryFileSystem)anotherContainers;
+      Argument.Assert(sharedFileSystem is InMemoryFileSystem,
+                      $"The memory image state store can't use {sharedFileSystem.GetType().FullName} as its in-memory file system. Pass the {nameof(IInMemoryFileSystem)} resolved from another store's container.");
+      UseInMemoryFileSystem();
+      SharedFileSystem = (InMemoryFileSystem)sharedFileSystem;
       return this;
    }
 
    ///<summary>Whether <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder)"/>, or its overload, is declared.</summary>
-   internal bool IsOnAFileSystemInMemory { get; private set; }
+   internal bool UsesInMemoryFileSystem { get; private set; }
 
-   ///<summary>The file system in memory of another container that the files are put on, if<br/>
+   ///<summary>The in-memory file system of another container that the files are put on, if<br/>
    /// <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder,IInMemoryFileSystem)"/> is declared.</summary>
-   internal InMemoryFileSystem? FileSystemInMemoryOfAnotherContainer { get; private set; }
+   internal InMemoryFileSystem? SharedFileSystem { get; private set; }
 
    ///<summary>Accepts that a unit of work that writes the files and a database doesn't commit the two atomically: a crash between<br/>
    /// their commits loses the files' change, or, in an endpoint with exactly-once delivery, delivers a tevent about a change that was<br/>
@@ -72,13 +72,13 @@ public sealed class TaggregateFilesBuilder
    /// files don't commit, though the database may have: the files then lose the change, as in a crash between the two commits.</remarks>
    public TaggregateFilesBuilder AllowNonAtomicCommitsWithDatabase()
    {
-      State.Assert(!IsAcceptingNonAtomicCommitsWithADatabase, () => "That the files accept commits that aren't atomic with a database's is declared twice.");
-      IsAcceptingNonAtomicCommitsWithADatabase = true;
+      State.Assert(!AllowsNonAtomicCommitsWithDatabase, () => "That the files accept commits that aren't atomic with a database's is declared twice.");
+      AllowsNonAtomicCommitsWithDatabase = true;
       return this;
    }
 
    ///<summary>Whether <see cref="AllowNonAtomicCommitsWithDatabase"/> is declared.</summary>
-   internal bool IsAcceptingNonAtomicCommitsWithADatabase { get; private set; }
+   internal bool AllowsNonAtomicCommitsWithDatabase { get; private set; }
 
    internal IReadOnlyCollection<TaggregateClassFiles.Declaration> Declarations => _declarations.Values;
 
@@ -86,7 +86,7 @@ public sealed class TaggregateFilesBuilder
    internal ILoadCacheFormat? LoadCache { get; private set; }
 
    ///<summary>Has the store start from <paramref name="cache"/>, reading only the files that changed since it was written.</summary>
-   internal TaggregateFilesBuilder StartFrom(ILoadCacheFormat cache)
+   internal TaggregateFilesBuilder UseLoadCache(ILoadCacheFormat cache)
    {
       State.Assert(LoadCache == null, () => "A cache for the store's start is declared twice.");
       LoadCache = cache;

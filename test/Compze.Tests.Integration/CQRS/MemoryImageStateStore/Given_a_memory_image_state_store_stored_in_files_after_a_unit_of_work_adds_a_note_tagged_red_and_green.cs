@@ -18,11 +18,11 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store keeping tagged notes in JSON files, in a fresh folder of its own, after a unit of work adds a note whose<br/>
+///<summary>A memory image state store persisting tagged notes in JSON files, in a fresh folder of its own, after a unit of work adds a note whose<br/>
 /// snapshot holds its tags, red and green, as an <see cref="ImmutableValueEqualityList{T}"/> declared as the type itself, as a consumer declares<br/>
 /// one, and, to show that the serializer loses nothing even so, as one declared as an <see cref="IReadOnlyList{T}"/>, which hides its equality.<br/>
 /// Each store started is a container of its own on the same folder, as each start of an application is.</summary>
-public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green : UniversalTestBase
+public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green : UniversalTestBase
 {
    static readonly ImmutableValueEqualityList<string> RedAndGreen = ["red", "green"];
 
@@ -39,9 +39,9 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
 
    StoredTaggedNote Note => Reader.Get<StoredTaggedNote>(NoteId);
 
-   public Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green()
+   public Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green()
    {
-      _store = StartAStore();
+      _store = StartStore();
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => StoredTaggedNote.Create(unitOfWork.Resolve<ITaggregateStoreUpdater>(), NoteId, RedAndGreen));
    }
 
@@ -51,10 +51,10 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
    {
       _containers.Remove(_store);
       await _store.StopTheEngineAndDisposeAsync();
-      _store = StartAStore();
+      _store = StartStore();
    }
 
-   IDependencyInjectionContainer StartAStore()
+   IDependencyInjectionContainer StartStore()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredTaggedNote(dependencies))
@@ -89,7 +89,7 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
                                              }
                                              """);
 
-   public class and_another_store_is_started_on_the_folder : Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green
+   public class and_another_store_is_started_on_the_folder : Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green
    {
       protected override async Task InitializeAsyncInternal()
       {
@@ -99,8 +99,8 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
 
       [PCT] public void the_tags_declared_as_the_type_itself_equal_an_immutable_value_equality_list_of_red_and_green() => Note.Tags.Must().Be(RedAndGreen);
 
-      [PCT] public void the_serializer_lost_nothing_of_the_tags_declared_as_an_IReadOnlyList_which_are_still_an_immutable_value_equality_list() => Note.TagsDeclaredAsAReadOnlyList.Must().BeExactType<ImmutableValueEqualityList<string>>();
+      [PCT] public void the_serializer_lost_nothing_of_the_tags_declared_as_an_IReadOnlyList_which_are_still_an_immutable_value_equality_list() => Note.ReadOnlyListTags.Must().BeExactType<ImmutableValueEqualityList<string>>();
 
-      [PCT] public void the_tags_declared_as_an_IReadOnlyList_still_equal_an_immutable_value_equality_list_of_red_and_green() => Note.TagsDeclaredAsAReadOnlyList.Must().Be(RedAndGreen);
+      [PCT] public void the_tags_declared_as_an_IReadOnlyList_still_equal_an_immutable_value_equality_list_of_red_and_green() => Note.ReadOnlyListTags.Must().Be(RedAndGreen);
    }
 }

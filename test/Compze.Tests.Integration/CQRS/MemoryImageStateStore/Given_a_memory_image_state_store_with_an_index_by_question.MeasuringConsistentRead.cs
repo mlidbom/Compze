@@ -19,7 +19,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
          var report = Environment.GetEnvironmentVariable("TAGGREGATE_STORE_MEASUREMENT_FILE");
          if(report == null) return;
 
-         InUnitOfWorkWithItsUpdater(updater =>
+         RunInUnitOfWork(updater =>
          {
             for(var index = 1; index < 16; index++) StoredVocab.Create(updater, EntityId.New(), "taberu");
          });
@@ -68,7 +68,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
             {
                var meaning = iteration.ToString(CultureInfo.InvariantCulture);
                var start = Stopwatch.GetTimestamp();
-               InUnitOfWorkWithItsUpdater(updater => updater.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning(meaning));
+               RunInUnitOfWork(updater => updater.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning(meaning));
                durations.Add(Stopwatch.GetElapsedTime(start));
             }
             return durations;

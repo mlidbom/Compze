@@ -174,6 +174,6 @@ public class An_exactly_once_handler_holding_its_claim : UniversalTestBase
       public void Configure(EndpointBuilder builder) => _hostsEnvironment.Configure(builder);
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder builder) =>
-         builder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(DomainDatabase).CurrentTestsMemoryImageStateStoresSqlLayer());
+         builder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(DomainDatabase).RegisterTestMemoryImageSqlLayer());
    }
 }
