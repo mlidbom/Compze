@@ -10,6 +10,7 @@ using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._private.Transport;
+using Compze.Tessaging.TessageBus._internal.AtLeastOnce;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
@@ -48,13 +49,13 @@ sealed class NonTransactionalTommandRunner
       stopping.ThrowIfCancellationRequested();
       var claim = await Journal.ClaimAsync(input.TessageId, Clock.UtcNow, stopping).caf();
       if(claim == null) return new Outcome();
-      if(claim.State.Stage == Phase.Retry) return new Outcome(claim.State.DueUtc);
+      if(claim.State.Phase == Phase.Retry) return new Outcome(claim.State.RetryDueUtc);
 
       if(!TryReadTommand(input, out var tommand, out var deserializationException))
          return await new NonTransactionalTommandDeserializationFailure(this, input, sender, registration, deserializationException).SettleAsync(claim.State, stopping).caf();
 
       var execution = new NonTransactionalTommandExecution(this, input, sender, registration, tommand);
-      return claim.State.Stage == Phase.AwaitingPolicy
+      return claim.State.Phase == Phase.AwaitingPolicy
          ? await execution.DecideAfterFailureAsync(claim.State, originalException: null, stopping).caf()
          : await execution.RunClaimedHandlingAttemptAsync(claim, stopping).caf();
    }

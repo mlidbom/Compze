@@ -24,14 +24,13 @@ below.
 
 ## Each endpoint owns a prefixed table-set
 
-`EndpointTableSet` (`Compze.Tessaging._internal.SqlLayer`) names the nine tables an endpoint owns, each
+`EndpointTableSet` (`Compze.Tessaging._internal.SqlLayer`) names the eight tables an endpoint owns, each
 prefixed with the endpoint's name:
 
 | Table | Holds |
 |---|---|
-| `«Name»_InboxTessages` | Admitted tessages still owed handling, and those marked failed: identity, delivery stream position, body, handling status. The unit of work that handles a tessage deletes its row |
-| `«Name»_TommandRunner` | The right to run the endpoint's tommands that act outside the database: the generation of the runner that holds it, which fences its database transitions |
-| `«Name»_TommandAttempts` | The recovery state of each admitted tommand that acts outside the database: its tries, its recorded failures and the deadline of a delayed retry |
+| `«Name»_InboxTessages` | Admitted tessages still owed handling, and those marked failed: identity, delivery stream position, body, handling status, and how the handling failed. A tommand that acts outside the database also has its current attempt there: its number, its phase, the runner generation that began it and when a delayed retry is due. The unit of work that handles a tessage deletes its row |
+| `«Name»_TommandRunnerOwnership` | The right to run the endpoint's tommands that act outside the database, in one row: the store's id, and the generation of the runner that holds it, which fences its database transitions |
 | `«Name»_InboxDeliveryStreamAdmissions` | Per-sender admission high-water marks: the inbox admits a tessage exactly when the pair's mark equals its declared predecessor |
 | `«Name»_OutboxTessages` | Sent tessages that a receiver's dispatching row still refers to. A tessage bound to no receiver, such as a tevent no peer subscribes to, has no row |
 | `«Name»_OutboxTessageDispatching` | Per-receiver delivery bookkeeping: each row's `DeliveryStreamSequenceNumber`, null until the outbox's numbering assigns it, receipt, and `IsStranded`. Outbox cleanup, in passes a second apart, deletes each receiver's received rows that no declared predecessor can need any more: of each receiver, the last received row before its first unreceived one stays |

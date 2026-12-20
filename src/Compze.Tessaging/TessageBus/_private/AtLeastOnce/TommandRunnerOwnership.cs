@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Compze.Threading.ResourceAccess;
 using Compze.Contracts;
 using Compze.Threading.Tasks;
@@ -6,6 +5,7 @@ using Compze.Threading.Interprocess;
 using Compze.Internals.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._internal.SqlLayer;
+using Compze.Tessaging.TessageBus._internal.AtLeastOnce;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
@@ -29,7 +29,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       var initial = await TransactionScopeBX.ExecuteAsync(async () =>
       {
          if(await ReadLockedAsync(forUpdate: true, cancellationToken).caf() is {} existing) return existing;
-         var fresh = new Ownership(Guid.NewGuid(), null, null, null, null);
+         var fresh = TommandRunnerOwnershipState.New();
          await WriteAsync(fresh, creating: true, cancellationToken).caf();
          return fresh;
       }).caf();
@@ -56,7 +56,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
                $"Endpoint {_endpointId} has an unclosed tommand runner generation {owner.Generation} on {owner.Location}. " +
                (owner.IsOpenIn(legacyDomainId, machine)
                    ? "An earlier version of Tessaging, before 0.40.0-alpha, runs it on this machine: stop that process, then start this one. "
-                   : $"Its lock domain is {owner.Domain}, while this process sees {domain} in {directory.FullName}. " +
+                   : $"Its lock domain is {owner.LockDomainId}, while this process sees {domain} in {directory.FullName}. " +
                      "Restart under the previous account with its original machine-local directory or restore that persistent volume. " +
                      "Complete a clean endpoint stop there before moving it. If that host was lost, verify externally that its work has ended before administrative recovery."));
             await WriteAsync(owner.Opened(domain, machine, _generation), false, cancellationToken).caf();
@@ -94,26 +94,9 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       _runnerLock = null;
    }
 
-   async Task<Ownership?> ReadLockedAsync(bool forUpdate, CancellationToken cancellationToken) =>
-      await _storage.LockAndReadRunnerAsync(forUpdate, cancellationToken).caf() is {} json ? JsonSerializer.Deserialize<Ownership>(json)._assert().NotNull() : null;
+   Task<TommandRunnerOwnershipState?> ReadLockedAsync(bool forUpdate, CancellationToken cancellationToken) =>
+      _storage.LockAndReadRunnerOwnershipAsync(forUpdate, cancellationToken);
 
-   Task WriteAsync(Ownership owner, bool creating, CancellationToken cancellationToken) =>
-      _storage.WriteRunnerAsync(JsonSerializer.Serialize(owner), creating, cancellationToken);
-
-   sealed class Ownership(Guid storeId, Guid? domain, Guid? generation, string? location, string? machine)
-   {
-      public Guid StoreId { get; } = storeId;
-      public Guid? Domain { get; } = domain;
-      public Guid? Generation { get; } = generation;
-      public string? Location { get; } = location;
-      public string? Machine { get; } = machine;
-
-      internal bool IsFrom(Guid domainId, string? machineId) => Domain == domainId && Machine == machineId;
-
-      ///<summary>True if a generation is open, from <paramref name="domainId"/> on <paramref name="machineId"/>: false for no domain.</summary>
-      internal bool IsOpenIn(Guid? domainId, string? machineId) => Generation != null && domainId is {} domain && IsFrom(domain, machineId);
-
-      internal Ownership Opened(Guid domainId, string? machineId, Guid generationId) => new(StoreId, domainId, generationId, $"{Environment.MachineName} ({Environment.UserName})", machineId);
-      internal Ownership Closed() => new(StoreId, Domain, null, Location, Machine);
-   }
+   Task WriteAsync(TommandRunnerOwnershipState owner, bool creating, CancellationToken cancellationToken) =>
+      _storage.WriteRunnerOwnershipAsync(owner, creating, cancellationToken);
 }
