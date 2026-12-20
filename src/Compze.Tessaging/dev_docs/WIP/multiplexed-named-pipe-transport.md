@@ -5,11 +5,11 @@
 
 **Give each request an exchange id.** A client writes its next request as soon as the preceding frame has been
 written. The server reads it even while earlier handlers are running. Whichever handler finishes first can send
-its answer first. The client delivers the answer to the caller registered for that id.
+its response first. The client delivers the response to the caller registered for that id.
 
 Magnus approved topic 64 for implementation on 2026-12-02. The wire below is the contract for
-the first version 2 implementation in increment 2. Its terminal outcomes, deadline and stopping refusal come from
-the approved [remote call design](remote-call-outcomes.md). HTTP keeps its request-scoped transport.
+the first version 2 implementation in increment 2. Its terminal outcomes, deadline and rejection during shutdown come from
+the approved [remote call design](remote-call-outcomes.md). HTTP retains its request-scoped transport.
 
 The wire is at version 3 since 2026-12-02: [the last section](#version-3-a-client-numbers-its-connections-and-a-deadline-travels-as-the-time-remaining)
 says what changed, and holds where it differs from the sections before it. The transport-neutral classes are in
@@ -32,7 +32,7 @@ time. A handler's execution time consumes one outstanding-request slot, never ex
 Use the fresh `Compze.v2.<guid>` address and the `CPZE` major-version handshake. The client preface is four ASCII
 bytes `CPZE`, byte 2, then a 16-byte client instance id (GUID in RFC 4122 byte order). The server accepts with
 `CPZE`, byte 2 and a positive uint16 little-endian maximum number of outstanding requests. Complete the handshake
-before sending application frames. A bad preface closes without dispatch. Legacy peers meet the mixed-version
+before sending application frames. A bad preface closes without dispatch. Legacy peers encounter the mixed-version
 behavior in the remote call design. No lockstep flavor of version 2 ships first.
 
 | Field in wire order | Encoding | Meaning |
@@ -46,17 +46,17 @@ behavior in the remote call design. No lockstep flavor of version 2 ships first.
 
 An id belongs to one attempt. Reconnecting starts another sequence on a different pipe. Retire a connection
 before id exhaustion and drain it without wrapping the counter. The tessage's `TessageId`, sender's `EndpointId`
-and delivery stream position keep their existing meanings. The client instance id identifies the lifetime of the
+and delivery stream position retain their existing meanings. The client instance id identifies the lifetime of the
 transport client across reconnects, including a pure client with no `EndpointId`. It grants no authority.
 
 ## Client
 
-Keep one lazily opened, duplex connection per peer address. All callers share the opening task. A caller can
+Maintain one lazily opened duplex connection per peer address. All callers share the opening task. A caller can
 cancel its own wait for the connection without cancelling another caller's open. Give each connection one reader
 and one writer. Neither runs consumer continuations inline.
 
-1. **Wait for capacity.** Wait asynchronously on the peer's counting semaphore. Keep each caller's own cancellation and
-   deadline active while it waits. Replace the ten-second busy-pool exception with an asynchronous wait. Prepare
+1. **Wait for capacity.** Wait asynchronously on the peer's counting semaphore. Each caller's own cancellation and
+   deadline remain active while it waits. Replace the ten-second busy-pool exception with an asynchronous wait. Prepare
    the serialized frame only once capacity has been acquired. A queued call whose budget expires has never been
    sent. The transport also accepts an ordinary stopping token for delivery and discovery.
 2. **Claim the write.** Under one short synchronized update the writer claims a still-live request, assigns its
@@ -66,17 +66,17 @@ and one writer. Neither runs consumer continuations inline.
    Cancelling one caller must never leave half its frame in front of someone else's.
 3. **Match the reply.** The reader validates a complete response and settles exactly the entry for that id.
    Completion and local abandonment contend for one terminal transition visible to the caller. Success or a
-   typed refusal already accepted by the reader wins over late cancellation. An abandoned caller gets its
-   `RemoteCallCanceledException` or typed deadline outcome immediately. Keep its id and capacity until the
+   typed rejection already accepted by the reader wins over late cancellation. An abandoned caller gets its
+   `RemoteCallCanceledException` or typed deadline outcome immediately. Reserve its id and capacity until the
    terminal response arrives or the pipe dies. Drop the late result, then release the slot once.
 4. **Send cancellation.** Queue at most one `Cancel(id)` for a written or writer-claimed typermedia request.
-   Finish its request frame first. Give cancellation precedence over waiting request frames, with no second slot
+   Finish its request frame first. Give cancellation precedence over queued request frames, with no second slot
    or credit to acquire. Cancellation needs no reply of its own. The original request still gets exactly one
    terminal response while the connection lives. Outgoing delivery and discovery can abandon their local waits
    without sending a typermedia cancellation into the receiver's work.
 
 A writer or reader failure retires that connection exactly once. Complete writer-claimed requests still pending
-as unknown. Work proven unsent can fail as not executed. A settled caller keeps its original outcome. Move definitely unwritten waiters to one shared replacement under the original call budget. A failure to open
+as unknown. Work proven unsent can fail as not executed. A settled caller retains its original outcome. Move definitely unwritten waiters to one shared replacement under the original call budget. A failure to open
 that replacement is reported before execution. No active post is replayed. A late read or close from
 the retired connection can touch only its own pending table.
 
@@ -93,8 +93,8 @@ window makes the next request wait at its sender. The reader always remains able
 A duplicate request id, unsupported frame, over-window request, or response to an unknown id breaks that
 connection. A late cancellation of an already finished id is harmless.
 
-At the server, keep each client instance's running-request count across reconnects. A replacement pipe acquires the peer's reader slot after the previous reader stops admitting requests. The slot is
-released before waiting for its handlers. This also keeps a late handshake from displacing a live reader. Drop queued, unstarted requests
+At the server, preserve each client instance's running-request count across reconnects. A replacement pipe acquires the peer's reader slot after the previous reader stops admitting requests. The slot is
+released before waiting for its handlers. This also prevents a late handshake from displacing a live reader. Drop queued, unstarted requests
 on the retired pipe and signal its running typermedia calls. Occupied execution slots return only when their
 work actually exits. A new pipe may queue up to its negotiated window while old work winds down. Only free
 execution slots may start that work. The reader never waits for a slot. Discard the per-client state once its
@@ -102,16 +102,16 @@ connection is gone and the last execution exits. This prevents a caller that tim
 from accumulating handlers which ignore cancellation.
 
 A `Cancel(id)` addresses only that connection's registered request. Signal the request's linked token outside
-the reader and its lock. If the receiver still owns an unstarted request, withdraw it and answer
+the reader and its lock. If the receiver still owns an unstarted request, withdraw it and respond with
 `RefusedBeforeExecution`. An admitted handler that already started can finish, cooperate with cancellation or
 ignore it. Its reply reports only what the receiver can prove. A cancel frame arriving after success cannot
 change that success. A disconnect cancels outstanding typermedia calls on that pipe. Durable inbox receipt and
 admitted best-effort work continue under their own ownership.
 
-Endpoint stop closes the shared admission gate before retracting the address. It refuses newly decoded requests
-and waiting, unstarted requests it withdraws with `StoppingBeforeExecution`. It drains admitted executions
-through handing their replies to the writer while the reader still accepts cancels. The retiring connection owns outstanding writes for up to two seconds, with immediate cancellation on forced stop.
-Endpoint stop does not join that write tail. A partially transmitted refusal gives the caller an unknown
+Endpoint stop closes the shared admission gate before retracting the address. It rejects newly decoded requests
+and queued, unstarted requests it withdraws with `StoppingBeforeExecution`. It drains admitted executions
+until it has passed their replies to the writer while the reader still accepts cancels. The retiring connection owns outstanding writes for up to two seconds, with immediate cancellation on forced stop.
+Endpoint stop does not join that write tail. A partially transmitted rejection gives the caller an unknown
 outcome. Endpoint resource release still waits for live writers to domain state under the approved stop policy.
 
 ## Why delivery order still holds
@@ -119,9 +119,9 @@ outcome. Endpoint resource release still waits for live writers to domain state 
 | Traffic | What owns its order |
 |---|---|
 | Exactly-once tevents and tommands | One `ExactlyOnceDeliveryStream` per sender–receiver pair still posts only its lowest outstanding sequence. It waits for the matching durable-admission acknowledgement and for `MarkAsReceivedAsync` before advancing. Other exchange ids may finish around it. None can acknowledge its head. |
-| Refused or unanswered exactly-once head | Keep it in the outbox. On reconnect, retry the same receiver, id and sequence, recomputing the declared predecessor. The inbox accepts against its high-water mark or acknowledges the duplicate. Sender cancellation never counts a failed inbox try, marks an inbox row failed or releases the line. |
+| Exactly-once head rejected or awaiting a reply | Retain it in the outbox. On reconnect, retry the same receiver, id and sequence, recomputing the declared predecessor. The inbox accepts against its high-water mark or acknowledges the duplicate. Sender cancellation never counts a failed inbox handling attempt, marks an inbox row failed or unblocks the queue. |
 | Best-effort tevents | One `BestEffortDeliveryStream` still sends one dequeued tevent at a time and awaits its own reply. Preserve the existing drop, pause, probe and opted-out queue policies. Across a broken pipe to the same receiver instance, let the next best-effort dispatch from that client instance wait for previously admitted best-effort work to finish. A discovery probe can establish reachability while that work is still running. |
-| Typermedia and discovery | Independent calls can run and finish concurrently. A caller needing an order awaits the first call before making the second. An explicitly refused post can be sent to a successor. An unknown post cannot be safely replayed on the strength of its exchange id. |
+| Typermedia and discovery | Independent calls can run and finish concurrently. A caller needing an order awaits the first call before making the second. An explicitly rejected post can be sent to a successor. An unknown post cannot be safely replayed on the strength of its exchange id. |
 
 The ordering authority for durable delivery remains the outbox and inbox. In particular, increasing the pipe
 window cannot start the next durable delivery while the sender awaits its current acknowledgement.
@@ -166,7 +166,7 @@ bounded connect for a present path. A failure during connect or handshake proves
 
 ## When to change the wire version
 
-An addition that older peers can ignore keeps the wire version. A peer advertises an optional capability
+An addition that older peers can ignore preserves the wire version. A peer advertises an optional capability
 through discovery. Its absence means the capability is unavailable, and a caller sends the new requests
 only after the receiving peer has advertised support. Existing requests and results must work in both directions.
 A change to the meaning or framing of an existing exchange that an older peer cannot interpret increments the
@@ -190,15 +190,15 @@ Built 2026-12-14 on the branch delivering-a-pairs-waiting-tessages-in-batches, o
   the inbox admits them as one. The response is as for the kinds it replaces. Kind 2 is no longer used.
 - **A pipe's name** is `Compze.v6.<guid>`. Prefaces, introductions and every other frame are as in version 5.
 
-## Version 5: a refusal for a mismatched predecessor says what the receiver last admitted
+## Version 5: a rejection for a mismatched predecessor reports what the receiver last admitted
 
 Built 2026-12-14 on the branch a-refusal-tells-the-sender-what-the-receiver-admitted, decided by compze-owner-rep on
 the topic `78de52a667cd4943b5f15a40e389341b`, where a receiver redeployed without a tessage's type could stop its
 sender's exactly-once stream for good.
 
-- **A response of outcome 7, refused awaiting its predecessor,** answers an exactly-once tessage whose declared
+- **Outcome 7, rejection pending a predecessor,** applies to an exactly-once tessage whose declared
   predecessor isn't the last the receiver's inbox admitted from the sender. After its failure type and detail, as an
-  outcome 5 response has them, comes the sequence number of that last admitted tessage, an int64. The inbox refused
+  outcome 5 response has them, comes the sequence number of that last admitted tessage, an int64. The inbox rejected
   such a tessage with outcome 5 before.
 - **A pipe's name** is `Compze.v5.<guid>`. Prefaces, introductions and every other frame are as in version 4.
 
@@ -228,15 +228,14 @@ TCP and HTTP.
 - **A typermedia request's extension** is eight little-endian bytes of signed **milliseconds remaining** until the
   call's deadline, where version 2 had the deadline's Unix milliseconds.
 - **A pipe's name** is `Compze.v3.<guid>`, made from the same constant as the version byte (`ExchangeFraming.Version`).
-- **HTTP** has its routes under `/compze/v3/`, answers with `Compze-Protocol: 3`, and carries the milliseconds
+- **HTTP** has its routes under `/compze/v3/`, responds with `Compze-Protocol: 3`, and carries the milliseconds
   remaining in `Compze-Deadline-Remaining-Ms`, which replaces `Compze-Deadline-Unix-Ms`.
 
-**Mixed versions.** 0.19.0-alpha shipped version 2, and a changed version 2 would have met those peers as garbage.
+**Mixed versions.** 0.19.0-alpha shipped version 2, and a changed version 2 would have been unreadable to those peers.
 A client connects only to pipes of its own version, so a version 2 and a version 3 peer never connect over a pipe.
-HTTP answers a request on a route of version 2 with the 426 problem document that the unversioned routes get. No TCP
+HTTP responds to a request on a route of version 2 with the 426 problem document that the unversioned routes get. No TCP
 transport was released with version 2. As first released, in 0.21.0-alpha, a server closed a connection at the first
-byte of a preface that was not its own, without a word. What peers of different versions tell each other since then
-is in "Peers of different versions tell each other so", below.
+byte of a preface that was not its own, without a word. See "How peers report protocol version mismatches" below for the subsequent behavior.
 
 ### The connection number
 
@@ -249,7 +248,7 @@ keepalive ended it. A connection's reader awaits the instance's reader slot (`Se
 the handshake's acceptance, and the client waits for that acceptance under its 10-second budget for opening and
 negotiating, so the run was a second from failing. ([The lab runs](../TODO/tcp-transport-and-discovery-across-machines.md))
 
-**What the reader slot protects, all of which stays.** The server can't tell a replacement from a straggler by the
+**What the reader slot protects, all of which stays.** The server can't distinguish a replacement from a straggler by the
 order they arrive in: a client can give a connection up while opening it and open another, and the first one's
 introduction can reach the server last. Only the client knows which is newer. So "the newest arrival ends the older
 connection" is unsafe. The slot protects:
@@ -259,7 +258,7 @@ connection" is unsafe. The slot protects:
 - **(b) Best-effort dispatch waits for admitted best-effort work** (`ServerPeer._bestEffortExecuting`).
 - **(c) A straggler never displaces a live reader.**
 
-**The server** keeps, for each client instance, the highest connection number it has seen
+**The server** tracks, for each client instance, the highest connection number it has seen
 (`ServerPeer.TrySupersedeWith`).
 
 - **A connection with a higher number supersedes.** The server closes the connection it supersedes, under its
@@ -270,7 +269,7 @@ connection" is unsafe. The slot protects:
   live connection nor the slot is touched: (c).
 - **A superseded connection that was itself still waiting for the slot** gets it in its turn, fails to write its
   acceptance on its closed stream, and releases the slot to the one after it.
-- **The server forgets a client instance** when its last connection has ended and its last execution has exited, as
+- **The server removes a client instance** when its last connection has ended and its last execution has exited, as
   before, and its highest number with it. A straggler that arrives after that is served as a first connection.
   Nothing live is displaced, and the client's next connection supersedes it.
 - **One connection per client instance and server** is what the numbering assumes, as the slot always did. A client
@@ -287,7 +286,7 @@ deduplication never rested on which connection carried a tessage.
 - **A is superseded in the middle of N's frame.** The reader never had a whole frame, so N was never admitted. B's
   N is the first, and N+1 follows it.
 
-**Specified** on one machine, on named pipes and TCP, with a client played by hand that keeps the connection it
+**Specified** on one machine, on named pipes and TCP, with a client played by hand that leaves the connection it
 replaces open: `Given_a_client_instance_whose_connection_an_endpoint_is_serving` (a higher, a lower and the same
 number, and two higher ones right after each other), `When_a_client_introduces_a_connection_that_an_endpoint_cannot_serve` (the preface of another version, connection
 number zero), and `When_a_client_replaces_its_framed_connection_while_delivering_exactly_once_tommands` (the two
@@ -297,7 +296,7 @@ cases above).
 
 **The fault.** Version 2 sent the UTC instant of a call's deadline, and the receiver compared it with its own clock
 (`TransportRequestHandlerMap`, on every transport). A receiver whose clock was ahead of the caller's by more than a
-call's budget refused every such call as expired before it ran. One whose clock was behind signalled its handler
+call's budget rejected every such call as expired before it ran. One whose clock was behind signalled its handler
 late. Magnus, 2026-12-02: "Clock skew is not a rare edge case I would not think, more like very common".
 
 **What travels** is how many milliseconds remain until the deadline when the call is sent, rounded up, and zero once
@@ -324,7 +323,7 @@ a caller played by hand, and `every_step_of_a_composed_navigation_receives_what_
 The client's 10-second budget for opening and negotiating was within a second of failing in the lab with version 2.
 With version 3 the acceptance no longer waits for the old connection. The budget still deserves a look.
 
-## Peers of different versions tell each other so
+## How peers report protocol version mismatches
 
 Built 2026-12-03 on the branch tcp-protocol, on Magnus's go on compze-owner-rep's topic "Fail at once, naming both
 versions, when a peer speaks another wire protocol?".
@@ -332,48 +331,48 @@ versions, when a peer speaks another wire protocol?".
 **The fault.** Cloyt moved its hub to 0.21.0-alpha, which speaks version 3. A client still on 0.19.0-alpha,
 which speaks version 2, took the hub's version 3 pipe for no hub at all, and waited 30 seconds for one to appear.
 Nothing said that the two spoke different versions. The released clients cannot be changed. What can be is how
-version 3 meets every other version, so that the next break of the wire says what it is.
+version 3 handles every other version, so that the next break of the wire says what it is.
 
 **What a client does.** When it finds that the endpoint speaks another version it fails the exchange at once, with
-an `ProtocolVersionMismatchException`, and its connection is not replaced
+a `ProtocolVersionMismatchException`, and its connection is not replaced
 (`ClientConnection.CanReconnect`). The caller gets a `TessageNotExecutedException` with that as its cause: nothing
 was executed. The message names both versions and says which process to upgrade, the one that speaks the older
 version. The exception is internal: no code can recover from what was deployed.
 
-**How each transport tells, which every later version has to keep.** A version that changed any of this could not
-be told from a peer that is not there by the versions before it.
+**How each transport reports its version.** Later versions must preserve this behavior. A version that changed any of this could not
+be distinguished from a peer that is not there by the versions before it.
 
 - **Named pipes: the name.** A pipe is named `Compze.v<version>.` and then what makes its name unique. A client
   reads the version from the name and does not connect to a pipe of another version, whether it exists or not
   (`NamedPipeAddress.VersionSpokenByTheServerOf`). The first version named its pipes `Compze.` and 32 hexadecimal
   digits, which is read as version 1.
 - **A framed connection, over TCP or a pipe: the preface.** A preface is `CPZE` and one byte, the version. A client
-  says its preface first. An endpoint answers with its own, also to a client whose version it does not speak
+  says its preface first. An endpoint responds with its own, also to a client whose version it does not speak
   (`ExchangeFraming.RefuseClientOfAnotherVersionAsync`), and a client reads the endpoint's version from that
-  answer (`ExchangeFraming.ReadPeersVersionAsync`).
-  - The endpoint reads while it answers, and until the client closes the connection, for two seconds at most. A
+  response (`ExchangeFraming.ReadPeersVersionAsync`).
+  - The endpoint reads while it responds, and until the client closes the connection, for two seconds at most. A
     client says all its first words before it reads, and the endpoint does not know how many they are in another
-    version. Over a pipe they reach the endpoint only as it reads them, so an endpoint that answered first waited
+    version. Over a pipe they reach the endpoint only as it reads them, so an endpoint that responded first waited
     for a client that waited for it: found by the specification, on named pipes. And an endpoint that closed first
-    would close with words of the client's unread, which resets a TCP connection and can discard the answer.
+    would close with words of the client's unread, which resets a TCP connection and can discard the response.
   - The endpoint logs a warning that names both versions, the address it listens at, and which process to upgrade.
-- **HTTP: the answer to a request.** A route begins with `compze/v<version>/`. An endpoint answers a request on a
+- **HTTP: the response to a request.** A route begins with `compze/v<version>/`. An endpoint responds to a request on a
   route of any version but its own with 426, Upgrade Required, and its own version in the header `Compze-Protocol`,
-  before it dispatches anything. A client that gets that answer reads the endpoint's version from the header.
+  before it dispatches anything. A client that gets that response reads the endpoint's version from the header.
 
-**What is not covered.** A peer that says nothing in any of these ways is met as before: a version 2 endpoint
-closes a TCP connection without a word, and answers 404 to a route of version 3. No version 2 TCP transport was
-released. Every HTTP endpoint released before this answers a route of a later version with 404, 0.21.0-alpha's
+**What is not covered.** A peer that says nothing in any of these ways is handled as before: a version 2 endpoint
+closes a TCP connection without a word, and returns 404 for a route of version 3. No version 2 TCP transport was
+released. Every HTTP endpoint released before this returns 404 for a route of a later version, 0.21.0-alpha's
 included.
 
-**An endpoint that discovers such a peer** in its registry passes it over: it cannot ask it what it serves.
+**An endpoint that discovers such a peer** in its registry passes it over: it cannot query it for the types it serves.
 
 - It logs the failure as a warning at each reconciliation pass, as it does for any peer it cannot reach, now with the
   versions in it. Nothing stops the retrying: left as it is.
-- The router remembers each such address for as long as the registry lists it
-  (`TessagingRouter.RegisteredEndpointsOfAnotherProtocolVersion`). A call that waited its handler-availability
-  patience for a typermedia handler and found none names them in its `NoHandlerForTypermediaTypeException`, with
-  both versions and which process to upgrade: the handler may be one of theirs. The call still waits its patience,
+- The router tracks each such address for as long as the registry lists it
+  (`TessagingRouter.RegisteredEndpointsOfAnotherProtocolVersion`). A call that waited the full handler-availability
+  timeout for a typermedia handler and found none names them in its `NoHandlerForTypermediaTypeException`, with
+  both versions and which process to upgrade: the handler may be one of theirs. The call still waits for the timeout to expire,
   since the handler may as well be on an endpoint that has not come up yet.
 - Not done for a tommand that finds no receiver (`NoHandlerForTessageTypeException`), nor for an endpoint awaiting
   readiness (`EndpointNotReadyException`): their failures say nothing of versions.

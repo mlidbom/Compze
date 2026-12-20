@@ -23,8 +23,8 @@ allows.
 ## The flaw
 
 A best-effort tevent's handlers run while its delivery request is handled, and the acknowledgement is written after
-they finish. The publisher sends a subscriber its next tevent only after that acknowledgement. That keeps one
-publisher instance's tevents in order. Nothing orders two instances of the same publisher endpoint: each has its own
+they finish. The publisher sends a subscriber its next tevent only after that acknowledgement. That preserves the order of tevents
+from one publisher instance. Nothing orders two instances of the same publisher endpoint: each has its own
 transport client, its own connection and its own queue, and the subscriber's server serves each connection on its
 own. During a handover both can deliver at once, so an old tevent can be handled after the new instance's start
 notice, and so after the subscriber re-read its state there, overwriting newer state with older.
@@ -32,22 +32,22 @@ notice, and so after the subscriber re-read its state there, overwriting newer s
 [ServerPeer](../../_private/Transport/FramedConnections/ServerPeer.cs) serializes best-effort execution per client
 instance, which is per publisher instance, never across instances.
 
-## What the wire tells a subscriber today, and what it lacks
+## What the wire identifies for a subscriber today, and what it lacks
 
-| Identity | Where | What it tells the subscriber |
+| Identity | Where | What the subscriber can determine |
 |---|---|---|
 | `ClientIntroduction.ClientInstanceId` | Once per connection | Which transport client opened the connection. There is one per endpoint instance, but nothing says which endpoint it belongs to. |
 | `DeliveryStartedOrResumedNotice.Publisher` and `PublisherInstance` | The start notice's body | The publisher endpoint and its instance. Sent only to subscribers that registered a start-notice handler for that publisher, and asynchronously: it can arrive after the new instance's first tevents. |
 | A best-effort tevent request | Kind 7 | The tessage id, type and body. Nothing of who published it: `IPublisherTevent` names a domain publisher, not an endpoint. |
 
-So a subscriber can't tell which publisher endpoint a best-effort tevent came from, and so can't order two instances'
+So a subscriber can't determine which publisher endpoint a best-effort tevent came from, and so can't order two instances'
 tevents by construction. Tying the connection's client instance to the notice covers only subscribers with a
 start-notice handler, and only once the notice has arrived.
 
 **The fix needs the publisher's identity on each best-effort tevent:** its endpoint id and its instance id, in the
 request frame of kind 7, as an exactly-once request carries its sender in its `DeliveryStreamPosition`. That changes
 the framing of an existing exchange, so the transport protocol goes to version 4: an endpoint on version 3 and one on
-version 4 refuse each other, loudly, as for every version change before.
+version 4 reject each other, loudly, as for every version change before.
 
 The instance id is the one the notice already carries as `PublisherInstance`, and the advertisement as
 `SubscriptionNotificationSupport.InstanceId`. It gets a home of its own, one per endpoint instance, so the transport
@@ -57,19 +57,19 @@ message poster can put it on the wire.
 
 The usual handover has nothing in flight: the old instance stopped, or crashed, and its connection closed. The
 subscriber must see that, or it would wait out the limit every time. The transport server already knows it:
-`FramedConnectionServer` forgets a client instance once its last connection has closed and nothing it sent is still
-executing. Each request the server hands to a handler carries the presence of the client instance it came from, with
+`FramedConnectionServer` removes a client instance once its last connection has closed and nothing it sent is still
+executing. Each request the server passes to a handler carries the presence of the client instance it came from, with
 a task that completes at that moment. A loopback request has none, and neither best-effort tevents nor notices
 ever travel the loopback.
 
 ## The design: each publisher's delivering instance
 
-The subscriber keeps, per publisher endpoint, its **delivering instance**: the one instance of that publisher whose
+The subscriber tracks, for each publisher endpoint, its **delivering instance**: the one instance of that publisher whose
 best-effort tevents and start notices it accepts. A **handover** is the delivering instance changing to a newer one.
 During a handover, the instance being replaced is the **previous instance**, and the subscriber **finishes with it**
 before the new one's work starts.
 
-All of a publisher's state is kept under one lock, and every decision below is made under it.
+A publisher's entire state is protected by one lock, and every decision below is made under it.
 
 **Which instance is newer.** An instance id is a version-7 GUID, whose first 48 bits are the time the instance
 started, in milliseconds. A later start is newer; the same millisecond is decided by the rest of the id, so every
@@ -97,7 +97,7 @@ has passed and nothing of it is being handled. A handler that is running is alwa
 
 **The limit is ten seconds,** matching the time the TCP transport takes to notice a vanished machine
 (`VanishedMachineDetection`). It applies only when the old instance stays connected and delivers nothing: it hangs, or
-it runs beside the new one during the handover. The subscriber can't tell an old instance with nothing in flight from
+it runs beside the new one during the handover. The subscriber can't distinguish an old instance with nothing in flight from
 one whose tevent is still on its way, so such a handover waits the whole limit.
 
 **Each completed handover requests the start-notice handlers** of whoever registered for E, through the notice the new
@@ -135,12 +135,12 @@ re-read itself never comes before an older instance's tevent.
 than the time between the two starts are ordered wrong. The subscriber then drops the newer one while the older one
 is still connected, and takes the newer one back, with its start-notice handlers, when the older one's connection
 closes. Nothing older than what was re-read is handled: the order holds; only more is lost. When the two instances also
-meet each other in a registry, the one this order makes older stops: see
+discover each other through a registry, the one this order makes older stops: see
 [when two instances of an endpoint meet](../when-two-instances-of-an-endpoint-meet.md).
 
 ## Walk-through: exactly-once is untouched
 
-- **Its requests don't pass through the delivering instance.** Exactly-once tevents and tommands, kinds 1 and 2, keep
+- **Its requests don't pass through the delivering instance.** Exactly-once tevents and tommands, kinds 1 and 2, retain
   their framing, their `DeliveryStreamPosition`, and their admission in stream order by the inbox.
 - **The transport server changes by one signal.** A client instance's presence completes a task when it ends. Its
   window, its reader slot and its best-effort execution slot are as before. The presence is created and completed

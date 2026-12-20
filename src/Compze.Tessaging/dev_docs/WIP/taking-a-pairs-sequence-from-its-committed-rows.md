@@ -1,4 +1,4 @@
-# Taking a pair's sequence from its committed rows: design study
+# Assigning sequence numbers to a pair's committed rows: design study
 
 ## Status
 
@@ -17,7 +17,7 @@ Magnus's yes on topic `e58f0b6da326407281e06f0da8623a86` ("Another tessaging per
   (topic `872c58eabf324e46ab959e76e564a287`) lifts the delivery stream's limit, and names the next one: a sender's units
   of work that publish to one receiver commit one at a time.
 - **Done so far:** the design, and the guarantee walked through it. Magnus answered on topic
-  `cd8b924d57224c3692e905235eb0d17a` that the order it keeps is the same guarantee in substance, with compze-owner-rep's
+  `cd8b924d57224c3692e905235eb0d17a` that the order it preserves is the same guarantee in substance, with compze-owner-rep's
   two conditions, both met below: every receiver sees the tessages it shares with another in the same relative order,
   and the documents state the promise precisely. Build it only if the prototype's numbers are good.
 - **The prototypes,** on branches that won't go to main: `taking-the-sequence-prototype-1-fixed`, numbering in rounds, and
@@ -91,7 +91,7 @@ The outbox numbers rows in *rounds*: one transaction each, which
    lock now, and advances the counters;
 5. commits.
 
-It then hands each live stream the rows it numbered for that stream's receiver. A stream delivers what is numbered, as
+It then passes each live stream the rows it numbered for that stream's receiver. A stream delivers what is numbered, as
 today: lowest number first, one exchange at a time, alone or in batches, each delivery declaring the predecessor read from
 the durable rows. A round runs
 
@@ -113,7 +113,7 @@ rows tries to number them itself, in its own transaction, just before it commits
 1. it takes the outbox's numbering row's lock **only if no other transaction holds it** (`FOR UPDATE SKIP LOCKED` on MySQL
    and PostgreSQL, `READPAST` on SQL Server): it never waits for it;
 2. if it got the lock, it numbers as a round does, steps 2 to 4, its own rows among the committed ones, and holds the lock
-   through its commit. Once committed, its commit hook hands the streams what it numbered;
+   through its commit. Once committed, its commit hook passes the streams what it numbered;
 3. if it didn't, it leaves its rows to the next round, which its commit hook wakes.
 
 When units of work publish one at a time, each numbers itself, and a tessage costs no commit more than today. When many
@@ -127,7 +127,7 @@ A synchronous unit of work, which commits as it prepares, leaves its rows to the
 Measured, the numbering's statements cost more than its commit wherever commits don't wait for a disk: five to nine round
 trips to the database. So the third prototype does each numbering in one command:
 
-- **A unit of work's:** the one command that writes its rows also tries the lock, and numbers, with the numbers worked out
+- **A unit of work's:** the one command that writes its rows also tries to take the lock, and numbers, with the numbers worked out
   in the database: `ROW_NUMBER()` over each receiver's rows in write order, from its counter. A unit of work that finds no
   one numbering costs no round trip more than writing its rows did. A MySQL command passes values between its statements in
   user variables, which its connections then allow, and the rows it numbers in a temporary table.
@@ -137,7 +137,7 @@ trips to the database. So the third prototype does each numbering in one command
 - **SQL Server:** a unit of work's reads skip the rows others hold locked (`READPAST`), so that it waits for no other unit of
   work, and a round's lock (`READCOMMITTEDLOCK`), so that it waits for a row in doubt. Skipping is right for uncommitted rows,
   not for a committed row that a stranding holds locked, which a unit of work would number after its own. Built for main, a
-  unit of work that meets a locked row would leave its numbering to the round (a lock timeout of zero, caught), rather than
+  unit of work that encounters a locked row would leave its numbering to the round (a lock timeout of zero, caught), rather than
   skip the row.
 
 **Why the outbox numbers, not each stream:** a stream that numbered its own rows when it got to them could number one of
@@ -150,9 +150,9 @@ same relative order.
 
 - **The counter's lock in the unit of work,** and with it the deadlock between units of work that publish to the same
   receivers in different orders.
-- **The refusal of a tessage whose predecessor's commit hook runs late.** Today the stream may hold a tessage whose
-  predecessor committed first but has not reached the queue yet: it posts it, is refused, and tries again. The stream
-  now gets its rows from the rounds, which number only committed rows and hand them over in order, so it never holds a
+- **The rejection of a tessage whose predecessor's commit hook runs late.** Today the stream may hold a tessage whose
+  predecessor committed first but has not reached the queue yet: the stream posts it, receives a rejection and retries. The stream
+  now gets its rows from the rounds, which number only committed rows and pass them to the streams in order, so it never holds a
   tessage before its predecessor.
 
 ## The guarantee, walked through
@@ -207,9 +207,9 @@ the rows written after it overlapped, or the late row would have been visible to
 
 ### Exactly once: unchanged
 
-The receiver is unchanged: it admits a tessage if its high-water mark equals the declared predecessor, answers one at
-or below the mark as a duplicate, and refuses the rest. That rests on a number naming one tessage for good, so
-**a number must be durable before the tessage is posted.** A round commits before it hands the streams what it
+The receiver is unchanged: it admits a tessage if its high-water mark equals the declared predecessor, acknowledges one at
+or below the mark as a duplicate, and rejects the rest. That rests on a number naming one tessage for good, so
+**a number must be durable before the tessage is posted.** A round commits before it passes the streams what it
 numbered, and the unique index on each pair's numbers stays. Were a delivered number lost, as when a sender crashes
 before its round commits, the next round could give it to another tessage, and the receiver would take that one for a
 duplicate and drop it.
@@ -218,33 +218,33 @@ duplicate and drop it.
   two run one after the other, as when two processes of an endpoint overlap during a handover. Each reads after it has
   the lock, so it numbers only what the other left unnumbered. A numbering locks the pairs' counters only once it holds the
   numbering row, so numberings never deadlock.
-- **"Reads after it has the lock" is a rule each engine's statements must keep:** a read from a snapshot taken before the
+- **"Reads after it has the lock" is a rule each engine's statements must follow:** a read from a snapshot taken before the
   lock was held may not see the numbers its last holder gave, and number those rows again, so that one tessage is
   delivered at two numbers. A smoke run of the third prototype caught exactly that on PostgreSQL, where its unit of work
-  tried the lock (`SKIP LOCKED`) inside the statement that numbered, whose snapshot was taken as it started: a holder that
-  committed in between left it the lock and numbers it didn't see. The receiver's unique index on tessage ids refused the
-  second copy, which stopped the receiver, loudly. The try is now a statement of its own. MySQL and SQL Server take the lock
+  tried to take the lock (`SKIP LOCKED`) inside the statement that numbered, whose snapshot was taken as it started: a holder that
+  committed in between left it the lock and numbers it didn't see. The receiver's unique index on tessage ids rejected the
+  second copy, which stopped the receiver, loudly. The lock attempt is now a statement of its own. MySQL and SQL Server take the lock
   in a statement of its own, and read committed afresh in each statement after it.
 - **Stranding:** a row whose type the receiver's advertisement renounced is stranded whether it has a number or not.
   A round skips stranded rows, so a row stranded before its round never gets a number, and leaves no hole. One stranded
   after its round is a hole that the declared predecessor crosses, as today. A round and a stranding of the same row lock
   it one after the other, and either order ends as one of those two. The reconciliation that strands reads the
   receiver's undelivered rows, numbered or not.
-- **The refusal that carries the receiver's mark** (0.54.0-alpha): a number the receiver admitted is durable, so the
+- **The rejection that carries the receiver's mark** (0.54.0-alpha): a number the receiver admitted is durable, so the
   sender's records and the receiver's still disagree only by what the sender didn't record as received, as today.
 
 ### The windows
 
 - **A crash after a unit of work commits, before its rows are numbered:** they are committed and unnumbered, and the
   round that the first stream's start causes, at the endpoint's next start, numbers them.
-- **A crash during a round:** it rolls back whole. Nothing it numbered was handed to a stream.
+- **A crash during a round:** it rolls back whole. Nothing it numbered was passed to a stream.
 - **A crash after a round commits, before delivery:** the rows are numbered and not received, and the backlog loaded
   at the next start delivers them in number order: today's recovery.
 - **A crash after the receiver admits, before the sender marks them received:** the backlog delivers them again, and the
-  receiver answers them as duplicates: today's.
-- **An answer lost:** as today, and as with batches.
+  receiver acknowledges them as duplicates: today's.
+- **A lost acknowledgement:** as today, and as with batches.
 - **An endpoint replaced mid-stream, by a handover to another process:** the old process ends its units of work and its
-  streams before it lets go of the endpoint's process lock. The new process's first stream to start has a round number
+  streams before it releases the endpoint's process lock. The new process's first stream to start has a round number
   whatever the old one left unnumbered.
 - **A connection replaced while its old stream still sends:** the new stream registers for the rounds' rows, and loads
   the backlog, numbered and not received, which holds whatever the old stream didn't deliver. The receiver decides each
@@ -257,7 +257,7 @@ duplicate and drop it.
 - **A commit hook runs only once the database has committed, so the round it causes sees the rows.** That is what
   makes every committed row numbered promptly, with no timer:
   - **On MySQL and PostgreSQL,** Compze's database transaction commits as the transaction's decision, in a single phase,
-    before any participant is told the outcome (`DatabaseTransactionAsTheDecision`), and votes to roll back every
+    before any participant is notified of the outcome (`DatabaseTransactionAsTheDecision`), and votes to roll back every
     distributed transaction. So a unit of work's commit hook runs after its rows are committed.
   - **On SQL Server,** SqlClient's own enlistment does the same, unless the application allows distributed transactions
     and one becomes distributed. Then the hook may run while the database still waits for the second phase, holding the
@@ -274,9 +274,9 @@ tessage row's generated id is that, on each engine:
 
 - **MySQL:** an `AUTO_INCREMENT` column. In InnoDB's interleaved lock mode, the default since 8.0, its values are unique and
   monotonically increasing across concurrent inserts: the manual says so.
-- **PostgreSQL:** an identity column, whose sequence has a cache of 1, the default, so `nextval` hands its values out in
+- **PostgreSQL:** an identity column, whose sequence has a cache of 1, the default, so `nextval` returns its values in
   increasing order across sessions: the manual says so. A cache above 1 would break it.
-- **SQL Server:** an `IDENTITY` column, whose values are handed out in memory under a spinlock as rows are inserted. Its
+- **SQL Server:** an `IDENTITY` column, whose values are allocated in memory under a spinlock as rows are inserted. Its
   documentation promises unique values, not increasing ones across transactions. A `rowversion` column on the tessage's row,
   which is never updated, is documented as a counter that increases, and would make the construction rest on a promise.
 
@@ -337,9 +337,9 @@ the outbox, so lifting the outbox's lock leaves them as they are.
 
 **The same lift for them,** not prototyped: a tommand takes its place in the handling order as its row is written, under
 the coordinator's monitor, as now, but with no lock in the database; the handling order already waits for each place's
-sender to commit or roll back before it dispatches what keeps its place behind it. The rows need no number from the
+sender to commit or roll back before it dispatches later ordered tessages. The rows need no number from the
 admission row, which no longer stands in for the order: the recovery scan already orders by the rows' generated ids. The
-order kept is the outbox's: after every tommand whose sender committed before this one's wrote it.
+order preserved is the outbox's: after every tommand whose sender committed before this one's wrote it.
 
 **What it would cost:** the inbox's `UnitOfWorkBatch` and the coordinator's `SelfSendAdmission`, the three
 engines' `SaveSelfSentTessage` and the inbox schema's numbers for the endpoint's own rows, and specifications of the order
@@ -348,13 +348,13 @@ in the same release.
 
 ## How it fits delivery in batches and order per key
 
-- **Batches:** a round gives each stream consecutive numbers for what it finds, and hands them over at once, so that run
+- **Batches:** a round gives each stream consecutive numbers for what it finds, and passes them to the stream at once, so that run
   is the next batch: the stream sends up to the cap of it in one exchange. The batching design's gaps from commit hooks
   that run late go away; only stranding leaves holes. The receiver's rule for a batch is unchanged. The sender commits once
   for each exchange, to mark it received, as in the batching design, and once for each round of the numbering, which
   serves every stream. The two could share a commit: a round could mark received what the streams delivered meanwhile,
   as a marking need not be durable before the next exchange. Not prototyped.
-- **Order per key:** handling per key, at the receiver, is unaffected. Delivery per key, part 2, was meant to keep units of work
+- **Order per key:** handling per key, at the receiver, is unaffected. Delivery per key, part 2, was meant to prevent units of work
   publishing under different keys from lining up on one counter; with no counter in the unit of work, nothing lines up.
 
 ## Measured
@@ -456,7 +456,7 @@ differences there of about 20% as noise.
   round trips. It brings a lone tevent's latency back, but that is the wrong trade.
 - **On SQL Server both prototypes deliver less than batching:** prototype 1 a quarter to two fifths less one at a time, and
   a quarter to a half less with ten at once. Its stream delivers batches of 60 to 80 slowly, where batching's are of 5 to 7. Not understood yet:
-  something in the prototypes holds up the stream's exchanges on SQL Server. CI found one such thing in prototype 3, a
+  something in the prototypes blocks the stream's exchanges on SQL Server. CI found one such thing in prototype 3, a
   deadlock between the stream's marking and the numbering's update, which scanned the rows; fixed, by seeking them.
 
 ### What CI says
@@ -512,11 +512,11 @@ tevents handled a second, the rounds against main, the mean of the rounds; and a
 
 ### SQL Server's loss with ten at once, found
 
-2026-12-16, on threadripper, with each step of the rounds, the stream and the receiver's tries timed, and a timeline of
+2026-12-16, on threadripper, with each step of the rounds, the stream and the receiver's handling attempts timed, and a timeline of
 each:
 
 - **A plan SQL Server cached while the tables were small.** The numbering's update was compiled as a scan of the
-  dispatching table for each row it numbered, and SQL Server kept that plan as the table grew: a round of 500 took
+  dispatching table for each row it numbered, and SQL Server reused that plan as the table grew: a round of 500 took
   1.4 s, 2 to 3 ms a row, and the rounds, not the stream, set the pace: 390 tevents a second against main's 600. Whether
   a run got that plan depended on the database DbPool lent it, so the same fact measured 384 one run and 489 the next.
   The round's two reads had plans of the same kind: they scanned the whole dispatching table, numbered rows included,
@@ -530,12 +530,12 @@ each:
 ### `Ordered`'s loss, found: the way the facts were measured
 
 - **All ten facts ran in one test process, one after another, in an order of xUnit's that differs between the two builds'
-  assemblies.** A fact measured its receiver's tries up to half as slow again when facts had run before it in the same
+  assemblies.** A fact measured its receiver's handling attempts up to half as slow again when facts had run before it in the same
   process, in ways no warmup removed: neither a tenth of a round first, nor a round of a thousand tevents before the first
-  fact. The rounds' build ran ten at once with `Ordered` first, main's ran it second, and its tries measured 1.8 ms on
+  fact. The rounds' build ran ten at once with `Ordered` first, main's ran it second, and its handling attempts measured 1.8 ms on
   PostgreSQL against main's 1.0 to 1.4.
 - **Each fact in a process of its own,** both builds alike, three rounds alternating (2026-12-16 02:28-02:38): the rounds'
-  tries are as fast as main's or faster on every engine, and `Ordered` gains everywhere, tevents handled a second:
+  handling attempts are as fast as main's or faster on every engine, and `Ordered` gains everywhere, tevents handled a second:
 
   | Ten at once, `Ordered` | MySQL | PostgreSQL | SQL Server |
   |---|---|---|---|
@@ -545,7 +545,7 @@ each:
   The rounds against main, each the mean of three; the rounds vary by 3% at most between runs, where the facts measured
   together varied by up to 40%.
 - **Large batches cost the receiver nothing measurable.** The rounds deliver batches of about 90 where main's are about 15,
-  and the receiver's tries take as long. What a large batch does cost is its wait to be admitted before its first tessage
+  and the receiver's handling attempts take as long. What a large batch does cost is its wait to be admitted before its first tessage
   can be handled: about 100 ms once, at the start of a burst, on threadripper.
 
 ### The build, measured with each fact in a process of its own
@@ -581,7 +581,7 @@ handled a second, the rounds against main, the mean of the rounds; and a lone te
 - **What is lost: four pairs, 3 to 7% on PostgreSQL and SQL Server.** Four endpoints that each publish one unit of work at a
   time, to receivers of their own, all on one database server. Each sender's round of numbering is a transaction of its
   own, about six statements and a commit for every three tevents, and with eight databases on one server those extra
-  statements slow every other: a receiver's try took 2.6 ms against main's 2.3 on PostgreSQL. A round that did its work in
+  statements slow every other: a receiver's handling attempt took 2.6 ms against main's 2.3 on PostgreSQL. A round that did its work in
   fewer statements would shrink this, not remove it: the extra commit is the design's.
 - **A lone tevent** waits 4 to 6 ms longer, the round's statements and commit.
 
@@ -604,7 +604,7 @@ Server.
 - **SQL Server first:** the build's first increment finds why the stream delivers less with the rounds there, and stops the
   build if SQL Server can't reach batching's throughput.
 - **Building it then:** one release of Compze.Tessaging after the batching release: the outbox's rounds, the stream to itself
-  lifted the same way, the documents listed, and specifications of the order kept, of a row committed late, and of a
+  lifted the same way, the documents listed, and specifications of the order preserved, of a row committed late, and of a
   numbering's reads after its lock. The outbox's and the inbox's schemas change; there is no data to migrate.
 
 ## Decisions for Magnus

@@ -6,8 +6,8 @@ raised durable SQL Server throughput from 657 to 2,273 tevents handled per secon
 and `HandlingOrder.Unordered`. With ordered handling the gain was 10%. No measured throughput loss held
 outside the run-to-run spread. A lone tevent on MySQL took about half a millisecond longer.
 
-[Measurements](#end-to-end-results) · [Guarantee](#why-this-keeps-exactly-once-delivery-in-order) ·
-[Deadlocks](#when-marking-met-a-numbering-round)
+[Measurements](#end-to-end-results) · [Guarantee](#why-this-preserves-exactly-once-delivery-in-order) ·
+[Deadlocks](#deadlocks-between-marking-and-numbering)
 
 ## What still limits a stream on main
 
@@ -28,13 +28,13 @@ These are elapsed times in the two loops, including the database work and waits.
 changed build can say how much of that time we can save. The old estimate of 2 to 3 ms per row predates the
 [rounds and the fix to SQL Server's numbering plan](taking-a-pairs-sequence-from-its-committed-rows.md).
 
-**Keep the mark in the stream.** On SQL Server, 0.011 ms per row separates the whole mark from its loop.
+**Leave marking to the stream.** On SQL Server, 0.011 ms per row separates the whole mark from its loop.
 Even on MySQL, with its expensive commits, the difference was about 0.08 ms. Sharing the numbering commit
 would still require the update, would need a round even when nothing else is published, and would make a
 stream wait for the other streams' numbering or leave the mark outstanding at handover. A single update
 has its own atomic commit and lets the stream wait for exactly what it delivered.
 
-## Why this keeps exactly-once delivery in order
+## Why this preserves exactly-once delivery in order
 
 A batch belongs to one pair. The [delivery stream](delivering-a-pairs-waiting-tessages-in-batches.md) takes
 consecutive positions from its head, recomputes the head's predecessor from the durable dispatching rows on
@@ -51,13 +51,13 @@ implement these cases.
   Insert only M + 1 through L.
 - **M ≥ L.** The whole batch is a replay. Acknowledge it without advancing, registering, observing or
   handling any of it again.
-- **M < H and M ≠ P.** Refuse the head and everything after it. No later predecessor equals M.
-  The refusal carries M. When M lies above P the sender can still reconcile a stranded row at M and retry.
+- **M < H and M ≠ P.** Reject the head and everything after it. No later predecessor equals M.
+  The rejection carries M. When M lies above P the sender can still reconcile a stranded row at M and retry.
   The known ambiguity about earlier stranded rows is unchanged.
 
 One stored advance is equivalent to those individual advances because no intermediate mark can be seen
 outside the transaction. The first contact must be decided against zero even when two requests race.
-The sender's turn covers registration through queueing after commit. It keeps two connections of the same
+The sender's turn covers registration through queueing after commit. It prevents two connections of the same
 sender from overtaking one another. The database guard and unique keys protect durable admission.
 
 - **Receiver interrupted during admission.** The mark, the new rows and the reading of new bodies for observers
@@ -101,15 +101,15 @@ Other senders can have ids between these without changing this pair's order.
 ## What the specifications exercise
 
 - The public receiver gets a batch ahead of its predecessor, then the missing run, a full replay and a
-  partial replay. A gap is refused until the head declares the actual mark. Only the expected tommands run.
+  partial replay. A gap is rejected until the head declares the actual mark. Only the expected tommands run.
 - A connected client delivers 100 tommands and disconnects after acknowledgement. The receiver stops
   during the second handler. It recovers the 99 unhandled tommands in order with no sender to redeliver.
 - Reading the second observed tevent fails after the first was readable. Both return after restart, once
   each, in order, for both handlers and observers.
 - The existing delivery specifications stop the exchange before receipt, after receipt, before and
-  after the sender's mark. They also cover a lost answer, a changed advertisement and the batch caps.
+  after the sender's mark. They also cover a lost acknowledgement, a changed advertisement and the batch caps.
 
-## When marking met a numbering round
+## Deadlocks between marking and numbering
 
 The first build, `3d5db4d5f` with probes at `779c544de`, used `TessageId IN (...)` on MySQL.
 Two measurements failed. InnoDB's deadlock reports at 07:23:18 and 07:30:26 on threadripper both showed
@@ -149,9 +149,9 @@ error (SQL Server 1205, PostgreSQL 40P01, MySQL 1213) permits another attempt. T
 must have owned its transaction and the round must still be running. A warning identifies the engine,
 operation and attempt. There are five attempts in all, so a persistent failure still stops the endpoint.
 
-- A round starts over, including taking the lock, reading the bound and assigning numbers. It handed
+- A round starts over, including taking the lock, reading the bound and assigning numbers. It passed
   nothing to a stream from the aborted transaction.
-- A mark repeats only the same update. The stream has already heard the receiver's acknowledgement.
+- A mark repeats only the same update. The stream has already received the receiver's acknowledgement.
   No tessage is posted again to retry that update.
 - Other failures, including an uncertain commit, still escape. The next start finds whatever committed.
 - The public specifications induce a real deadlock between two other transactions on the sender's database.
