@@ -51,7 +51,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store : Unive
 
    ITeventStoreReader TeventStoreReader => _container.RootResolver.Resolve<ITeventStoreReader>();
 
-   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) => _container.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.TaggregateStoreUpdater()));
+   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.TaggregateStoreUpdater()));
 
    void AddUserAndVocab(ITaggregateStoreUpdater taggregates)
    {

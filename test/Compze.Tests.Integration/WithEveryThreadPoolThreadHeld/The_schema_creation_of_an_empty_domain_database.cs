@@ -53,12 +53,12 @@ public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    [PCT] public void a_synchronous_first_unit_of_work_creates_the_schema_and_adds_a_user_to_the_tevent_store() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork => CQRS.User.Register(unitOfWork.TaggregateStoreUpdater(), "first@example.com", "password", EntityId.New()).Email),
+      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => CQRS.User.Register(unitOfWork.TaggregateStoreUpdater(), "first@example.com", "password", EntityId.New()).Email),
                                     PatienceForCreatingTheSchema)
                                .Must().Be("first@example.com");
 
    [PCT] public void a_synchronous_first_unit_of_work_creates_the_schema_and_saves_a_dog_in_the_document_db() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
+      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
                                     {
                                        var dog = new Dog { Name = "Fido" };
                                        unitOfWork.DocumentDbUpdater().Save(dog);

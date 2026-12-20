@@ -269,7 +269,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
 
          var initialHistory = TestTaggregate.FromTevents(dependencies, id, EnumerableBX.OfTypes<Ec1, E1, E2, E3, E4>()).History;
 
-         var firstSavedHistory = container.ExecuteUnitOfWork(unitOfWork =>
+         var firstSavedHistory = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          {
             TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableBX.OfTypes<Ec1, E1, E2, E3, E4>());
             return unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History;
@@ -280,7 +280,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
          migrations = [Replace<E1>.With<E5>()];
          ClearCache(container);
 
-         var migratedHistory = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         var migratedHistory = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          var expectedAfterReplacingE1WithE5 =
             TestTaggregate.FromTevents(dependencies, id, EnumerableBX.OfTypes<Ec1, E5, E2, E3, E4>()).History;
          AssertStreamsAreIdenticalExceptForEventIds(expected: expectedAfterReplacingE1WithE5, migratedHistory: migratedHistory, descriptionOfHistory: "migrated history");
@@ -288,30 +288,30 @@ public class TeventMigrationTest : TeventMigrationTestBase
          var historyAfterPersistingButBeforeReload = container.ScopeFactory.ExecuteInIsolatedScope(scope =>
          {
             scope.TeventStore().PersistMigrations();
-            return container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+            return container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          });
 
          AssertStreamsAreIdenticalExceptForEventIds(expected: expectedAfterReplacingE1WithE5, migratedHistory: historyAfterPersistingButBeforeReload, descriptionOfHistory: "migrated, persisted");
 
-         var historyAfterPersistingAndReloading = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         var historyAfterPersistingAndReloading = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          AssertStreamsAreIdenticalExceptForEventIds(expected: expectedAfterReplacingE1WithE5, migratedHistory: historyAfterPersistingAndReloading, descriptionOfHistory: "migrated, persisted, reloaded");
 
          migrations = [Replace<E2>.With<E6>()];
 
          toDispose.Add(container = container.CloneAndBuild());
 
-         migratedHistory = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         migratedHistory = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          var expectedAfterReplacingE2WithE6 = TestTaggregate.FromTevents(dependencies, id, EnumerableBX.OfTypes<Ec1, E5, E6, E3, E4>()).History;
          AssertStreamsAreIdenticalExceptForEventIds(expected: expectedAfterReplacingE2WithE6, migratedHistory: migratedHistory, descriptionOfHistory: "migrated history");
 
          historyAfterPersistingButBeforeReload = container.ScopeFactory.ExecuteInIsolatedScope(scope =>
          {
             scope.TeventStore().PersistMigrations();
-            return container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+            return container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          });
 
          AssertStreamsAreIdenticalExceptForEventIds(expected: expectedAfterReplacingE2WithE6, migratedHistory: historyAfterPersistingButBeforeReload, descriptionOfHistory: "migrated, persisted");
-         historyAfterPersistingAndReloading = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         historyAfterPersistingAndReloading = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          AssertStreamsAreIdenticalExceptForEventIds(expected: expectedAfterReplacingE2WithE6, migratedHistory: historyAfterPersistingAndReloading, descriptionOfHistory: "migrated, persisted, reloaded");
       }
       finally
@@ -337,7 +337,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
 
          var initialHistory = TestTaggregate.FromTevents(dependencies, id, EnumerableBX.OfTypes<Ec1, E1, E2, E3, E4>()).History;
 
-         var firstSavedHistory = container.ExecuteUnitOfWork(unitOfWork =>
+         var firstSavedHistory = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          {
             TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableBX.OfTypes<Ec1, E1, E2, E3, E4>());
             return unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History;
@@ -348,7 +348,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
          migrations = [Replace<E1>.With<E5>()];
          ClearCache(container);
 
-         var migratedHistory = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         var migratedHistory = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          var expectedAfterReplacingE1WithE5 =
             TestTaggregate.FromTevents(dependencies, id, EnumerableBX.OfTypes<Ec1, E5, E2, E3, E4>()).History;
          AssertStreamsAreIdenticalExceptForEventIds(expected: expectedAfterReplacingE1WithE5, migratedHistory: migratedHistory, descriptionOfHistory: "migrated history");
@@ -356,36 +356,36 @@ public class TeventMigrationTest : TeventMigrationTestBase
          var historyAfterPersistingButBeforeReload = container.ScopeFactory.ExecuteInIsolatedScope(scope =>
          {
             scope.TeventStore().PersistMigrations();
-            return container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+            return container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          });
 
          AssertStreamsAreIdenticalExceptForEventIds(expected: expectedAfterReplacingE1WithE5, migratedHistory: historyAfterPersistingButBeforeReload, descriptionOfHistory: "migrated, persisted");
 
-         var historyAfterPersistingAndReloading = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         var historyAfterPersistingAndReloading = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          AssertStreamsAreIdenticalExceptForEventIds(expected: expectedAfterReplacingE1WithE5, migratedHistory: historyAfterPersistingAndReloading, descriptionOfHistory: "migrated, persisted, reloaded");
 
-         container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).Publish(new E6(), new E7()));
+         container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).Publish(new E6(), new E7()));
 
          migrations = [Replace<E2>.With<E6>()];
          toDispose.Add(container = container.CloneAndBuild());
 
-         migratedHistory = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         migratedHistory = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          var expectedAfterReplacingE2WithE6 = TestTaggregate.FromTevents(dependencies, id, EnumerableBX.OfTypes<Ec1, E5, E6, E3, E4, E6, E7>()).History;
          AssertStreamsAreIdenticalExceptForEventIds(expected: expectedAfterReplacingE2WithE6, migratedHistory: migratedHistory, descriptionOfHistory: "migrated history");
 
          historyAfterPersistingButBeforeReload = container.ScopeFactory.ExecuteInIsolatedScope(scope =>
          {
             scope.TeventStore().PersistMigrations();
-            return container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+            return container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          });
 
          AssertStreamsAreIdenticalExceptForEventIds(expected: expectedAfterReplacingE2WithE6, migratedHistory: historyAfterPersistingButBeforeReload, descriptionOfHistory: "migrated, persisted");
-         historyAfterPersistingAndReloading = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         historyAfterPersistingAndReloading = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          AssertStreamsAreIdenticalExceptForEventIds(expected: expectedAfterReplacingE2WithE6, migratedHistory: historyAfterPersistingAndReloading, descriptionOfHistory: "migrated, persisted, reloaded");
 
          migrations = Enumerable.Empty<ITeventMigration>().ToList();
-         container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).Publish(new E8(), new E9()));
-         historyAfterPersistingAndReloading = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).Publish(new E8(), new E9()));
+         historyAfterPersistingAndReloading = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          var expectedAfterReplacingE2WithE6AndRaisingE8E9 = TestTaggregate.FromTevents(dependencies, id, EnumerableBX.OfTypes<Ec1, E5, E6, E3, E4, E6, E7, E8, E9>()).History;
          AssertStreamsAreIdenticalExceptForEventIds(expected: expectedAfterReplacingE2WithE6AndRaisingE8E9, migratedHistory: historyAfterPersistingAndReloading, descriptionOfHistory: "migrated, persisted, reloaded");
       }
@@ -409,7 +409,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
 
          var id = EntityId.New();
 
-         container.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableBX.OfTypes<Ec1, E1>()));
+         container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableBX.OfTypes<Ec1, E1>()));
 
          migrations = [Replace<E1>.With<E5>()];
 
@@ -417,9 +417,9 @@ public class TeventMigrationTest : TeventMigrationTestBase
 
          migrations = [.. EnumerableBX.Create<ITeventMigration>()];
 
-         container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).Publish(new E2()));
+         container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).Publish(new E2()));
 
-         var taggregate = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id));
+         var taggregate = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id));
 
          var expected = TestTaggregate.FromTevents(dependencies, id, EnumerableBX.OfTypes<Ec1, E5, E2>()).History;
          AssertStreamsAreIdenticalExceptForEventIds(expected: expected, migratedHistory: taggregate.History, descriptionOfHistory: "migrated history");
@@ -455,22 +455,22 @@ public class TeventMigrationTest : TeventMigrationTestBase
          var expectedHistoryAfterFirstMigration = TestTaggregate.FromTevents(dependencies, id, EnumerableBX.OfTypes<Ec1, E2, E1>()).History;
          var expectedHistoryAfterSecondMigration = TestTaggregate.FromTevents(dependencies, id, EnumerableBX.OfTypes<Ec1, E2, E3, E1>()).History;
 
-         container.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableBX.OfTypes<Ec1, E1>()));
+         container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableBX.OfTypes<Ec1, E1>()));
          migrations = firstMigration;
          ClearCache(container);
-         var historyWithFirstMigrationUnPersisted = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         var historyWithFirstMigrationUnPersisted = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
 
          container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().PersistMigrations());
-         var historyAfterPersistingFirstMigration = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         var historyAfterPersistingFirstMigration = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          AssertStreamsAreIdenticalExceptForEventIds(expectedHistoryAfterFirstMigration, historyWithFirstMigrationUnPersisted, nameof(historyWithFirstMigrationUnPersisted));
          AssertStreamsAreIdenticalExceptForEventIds(expectedHistoryAfterFirstMigration, historyAfterPersistingFirstMigration, nameof(historyAfterPersistingFirstMigration));
 
          migrations = secondMigration;
          toDispose.Add(container = container.CloneAndBuild());
-         var historyWithSecondMigrationUnPersisted = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         var historyWithSecondMigrationUnPersisted = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
 
          container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().PersistMigrations());
-         var historyAfterPersistingSecondMigration = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         var historyAfterPersistingSecondMigration = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          AssertStreamsAreIdenticalExceptForEventIds(expectedHistoryAfterSecondMigration, historyWithSecondMigrationUnPersisted, nameof(historyWithSecondMigrationUnPersisted));
          AssertStreamsAreIdenticalExceptForEventIds(expectedHistoryAfterSecondMigration, historyAfterPersistingSecondMigration, nameof(historyAfterPersistingSecondMigration));
       }
@@ -497,22 +497,22 @@ public class TeventMigrationTest : TeventMigrationTestBase
          var expectedHistoryAfterFirstMigration = TestTaggregate.FromTevents(dependencies, id, EnumerableBX.OfTypes<Ec1, E1, E2>()).History;
          var expectedHistoryAfterSecondMigration = TestTaggregate.FromTevents(dependencies, id, EnumerableBX.OfTypes<Ec1, E1, E3, E2>()).History;
 
-         container.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableBX.OfTypes<Ec1, E1>()));
+         container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableBX.OfTypes<Ec1, E1>()));
          migrations = firstMigration;
          ClearCache(container);
-         var historyWithFirstMigrationUnPersisted = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         var historyWithFirstMigrationUnPersisted = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
 
          container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().PersistMigrations());
-         var historyAfterPersistingFirstMigration = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         var historyAfterPersistingFirstMigration = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          AssertStreamsAreIdenticalExceptForEventIds(expectedHistoryAfterFirstMigration, historyWithFirstMigrationUnPersisted, nameof(historyWithFirstMigrationUnPersisted));
          AssertStreamsAreIdenticalExceptForEventIds(expectedHistoryAfterFirstMigration, historyAfterPersistingFirstMigration, nameof(historyAfterPersistingFirstMigration));
 
          migrations = secondMigration;
          toDispose.Add(container = container.CloneAndBuild());
-         var historyWithSecondMigrationUnPersisted = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         var historyWithSecondMigrationUnPersisted = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
 
          container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().PersistMigrations());
-         var historyAfterPersistingSecondMigration = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
+         var historyAfterPersistingSecondMigration = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
          AssertStreamsAreIdenticalExceptForEventIds(expectedHistoryAfterSecondMigration, historyWithSecondMigrationUnPersisted, nameof(historyWithSecondMigrationUnPersisted));
          AssertStreamsAreIdenticalExceptForEventIds(expectedHistoryAfterSecondMigration, historyAfterPersistingSecondMigration, nameof(historyAfterPersistingSecondMigration));
       }
@@ -545,19 +545,19 @@ public class TeventMigrationTest : TeventMigrationTestBase
       {
          var id = EntityId.New();
 
-         otherProcessContainer.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableBX.OfTypes<Ec1, E1, E2, E3, E4>()));
+         otherProcessContainer.ScopeFactory.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableBX.OfTypes<Ec1, E1, E2, E3, E4>()));
          migrations = actualMigrations;
-         otherProcessContainer.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id));
+         otherProcessContainer.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id));
 
-         var test = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().GetTaggregateHistory(id));
+         var test = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().GetTaggregateHistory(id));
          test.Count.Must().BeGreaterThan(0);
 
          container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().PersistMigrations());
 
-         otherProcessContainer.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).Publish(new E3()));
+         otherProcessContainer.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).Publish(new E3()));
 
-         var firstProcessHistory = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().GetTaggregateHistory(id).Tevents().ToList());
-         var secondProcessHistory = otherProcessContainer.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().GetTaggregateHistory(id).Tevents().ToList());
+         var firstProcessHistory = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().GetTaggregateHistory(id).Tevents().ToList());
+         var secondProcessHistory = otherProcessContainer.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().GetTaggregateHistory(id).Tevents().ToList());
 
          AssertStreamsAreIdenticalExceptForEventIds(firstProcessHistory, secondProcessHistory, "Both process histories should be identical");
       }

@@ -71,7 +71,7 @@ public class The_tevent_store_none_has_used_that_sixty_four_units_of_work_add_us
    {
       try
       {
-         _container.ExecuteUnitOfWork(unitOfWork => User.Register(unitOfWork.TaggregateStoreUpdater(), EmailOf(userId), "password", userId));
+         _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => User.Register(unitOfWork.TaggregateStoreUpdater(), EmailOf(userId), "password", userId));
       }
       catch(Exception failure)
       {
@@ -81,7 +81,7 @@ public class The_tevent_store_none_has_used_that_sixty_four_units_of_work_add_us
 #pragma warning restore CA1031
 
    EntityId[] UsersWhoseStoredEmailIsNotTheirs() =>
-      _container.ExecuteUnitOfWork(unitOfWork => _userIds.Where(userId => unitOfWork.TaggregateStoreUpdater().GetForUpdate<User>(userId).Email != EmailOf(userId)).ToArray());
+      _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => _userIds.Where(userId => unitOfWork.TaggregateStoreUpdater().GetForUpdate<User>(userId).Email != EmailOf(userId)).ToArray());
 
    static string EmailOf(EntityId userId) => $"{userId}@example.com";
 }

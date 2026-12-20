@@ -52,10 +52,10 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    protected void UseInTransactionalScope([InstantHandle] Action<ITaggregateStoreUpdater> useSession)
-      => _container.ExecuteUnitOfWork(unitOfWork => useSession(unitOfWork.TaggregateStoreUpdater()));
+      => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => useSession(unitOfWork.TaggregateStoreUpdater()));
 
    protected TResult UseInTransactionalScope<TResult>([InstantHandle] Func<ITaggregateStoreUpdater, TResult> useSession)
-      => _container.ExecuteUnitOfWork(unitOfWork => useSession(unitOfWork.TaggregateStoreUpdater()));
+      => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => useSession(unitOfWork.TaggregateStoreUpdater()));
 
    ITaggregateStoreReader Reader => _container.RootResolver.Resolve<ITaggregateStoreReader>();
 
@@ -170,7 +170,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    {
       var user = UseInTransactionalScope(session => User.Register(session, "OriginalEmail", "password", EntityId.New()));
 
-      _container.ExecuteUnitOfWork(unitOfWork =>
+      _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var loadedUser = unitOfWork.TeventStoreReader().GetReadOnlyCopyOfVersion<User>(user.Id, 1);
          MustActions.Invoking(() => loadedUser.ChangeEmail("NewEmail")).Must().Throw<InvalidOperationException>();
@@ -354,7 +354,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
          _teventSpy.DispatchedTessages.Count().Must().Be(18);
       });
 
-      _container.ExecuteUnitOfWork(unitOfWork =>
+      _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          _teventSpy.DispatchedTessages.Count().Must().Be(18);
 
@@ -387,7 +387,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
          var clonedContainer = _container.CloneAndBuild();
          try
          {
-            return clonedContainer.ExecuteUnitOfWork(unitOfWork =>
+            return clonedContainer.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
             {
                var session = unitOfWork.TaggregateStoreUpdater();
                var another = User.Register(session,

@@ -38,7 +38,7 @@ public class Given_a_tevent_store_whose_participation_handler_changes_a_new_user
                                                                 .ForTevent((IUserTevent it) => _handlerDeliveries.Add(it.GetType().Name))),
                                                              declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)));
 
-      _userRegistered = _container.ExecuteUnitOfWork(unitOfWork => User.Register(unitOfWork.TaggregateStoreUpdater(), "registered@example.com", "password", _userId));
+      _userRegistered = _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => User.Register(unitOfWork.TaggregateStoreUpdater(), "registered@example.com", "password", _userId));
    }
 
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
@@ -49,5 +49,5 @@ public class Given_a_tevent_store_whose_participation_handler_changes_a_new_user
       _handlerDeliveries.Must().SequenceEqual([nameof(UserRegistered), nameof(UserChangedEmail)]);
 
    [PCT] public void the_user_loaded_afterwards_has_the_email_the_handler_gave_it() =>
-      _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<User>(_userId).Email).Must().Be("changed@example.com");
+      _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<User>(_userId).Email).Must().Be("changed@example.com");
 }

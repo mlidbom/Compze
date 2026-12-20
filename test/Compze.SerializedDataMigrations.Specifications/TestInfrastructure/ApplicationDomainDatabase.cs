@@ -120,7 +120,7 @@ public abstract class ApplicationDomainDatabase : UniversalTestBase
 
    ///<summary>Has <paramref name="memoryImage"/>, of the build of <paramref name="version"/>, store the receipt book with <see cref="Receipts"/>.</summary>
    protected void StoreBook(IDependencyInjectionContainer memoryImage, int version) =>
-      memoryImage.ExecuteUnitOfWork(unitOfWork =>
+      memoryImage.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
          if(version == 0) ReceiptBookAsOfVersion0.Create(taggregates, BookId, Receipts);

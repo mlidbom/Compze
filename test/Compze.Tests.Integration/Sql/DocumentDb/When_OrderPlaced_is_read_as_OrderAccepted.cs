@@ -51,7 +51,7 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
    }
 
    void SaveOriginals(EntityId placed, EntityId accepted) =>
-      _before.ExecuteUnitOfWork(scope =>
+      _before.ScopeFactory.ExecuteUnitOfWork(scope =>
       {
          scope.DocumentDbUpdater().Save(new OrderPlaced { Id = placed, Description = "placed" });
          scope.DocumentDbUpdater().Save(new OrderAccepted { Id = accepted, Description = "accepted" });
@@ -60,7 +60,7 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
    [PCT] public void reading_a_document_does_not_materialize_an_unrelated_payload_at_the_same_key()
    {
       var largeValue = new string('x', 512 * 1024);
-      _after.ExecuteUnitOfWork(scope =>
+      _after.ScopeFactory.ExecuteUnitOfWork(scope =>
       {
          scope.DocumentDbUpdater().Save(_accepted, largeValue);
          scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _accepted, Description = "small" });
@@ -74,7 +74,7 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
    {
       SaveOriginals(_placed, _accepted);
       var newOrder = new OrderAccepted { Description = "new" };
-      _after.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(newOrder));
+      _after.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(newOrder));
       _before.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(newOrder.Id)).Description.Must().Be("new");
    }
 
@@ -107,11 +107,11 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
 
    [PCT] public void a_stale_bulk_filter_cannot_allow_a_save_to_create_a_key_collision()
    {
-      _after.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _accepted }));
-      _before.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderPlaced { Id = _placed }));
+      _after.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _accepted }));
+      _before.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderPlaced { Id = _placed }));
       _after.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAllIds<OrderAccepted>().Single()).Must().Be(_accepted.Value);
 
-      Invoking(() => _after.ExecuteUnitOfWork(scope => scope.DocumentDb().Add(_placed, new OrderAccepted { Id = _placed }, [])))
+      Invoking(() => _after.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDb().Add(_placed, new OrderAccepted { Id = _placed }, [])))
          .Must().Throw<AttemptToSaveAlreadyPersistedValueException>();
       _after.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAllIds<OrderAccepted>().Count()).Must().Be(2);
       _before.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().TryGet<OrderAccepted>(_placed, out _)).Must().BeFalse();
@@ -119,22 +119,22 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
 
    [PCT] public void a_mutation_refuses_a_second_document_added_by_an_old_deployment_after_the_cache_was_warmed()
    {
-      _after.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _accepted, Description = "accepted" }));
-      _before.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderPlaced { Id = _accepted, Description = "placed" }));
-      AssertCollision(() => _after.ExecuteUnitOfWork(scope => scope.DocumentDb().Remove(_accepted, typeof(OrderAccepted))), _accepted);
+      _after.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _accepted, Description = "accepted" }));
+      _before.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderPlaced { Id = _accepted, Description = "placed" }));
+      AssertCollision(() => _after.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDb().Remove(_accepted, typeof(OrderAccepted))), _accepted);
       _before.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_accepted)).Description.Must().Be("accepted");
       _before.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderPlaced>(_accepted)).Description.Must().Be("placed");
    }
 
    [PCT] public void an_explicit_update_of_an_unchanged_document_leaves_a_later_collision_untouched()
    {
-      _after.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _accepted }));
+      _after.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _accepted }));
       _after.ScopeFactory.ExecuteInIsolatedScope(scope =>
       {
          var documents = scope.DocumentDb();
          var originals = new Dictionary<Type, Dictionary<string, string>>();
          documents.TryGet<OrderAccepted>(_accepted, typeof(OrderAccepted), out var order, originals, useUpdateLock: false).Must().BeTrue();
-         _before.ExecuteUnitOfWork(old => old.DocumentDbUpdater().Save(new OrderPlaced { Id = _accepted }));
+         _before.ScopeFactory.ExecuteUnitOfWork(old => old.DocumentDbUpdater().Save(new OrderPlaced { Id = _accepted }));
          documents.Update([new(_accepted.ToString(), order!)], originals);
          AssertCollision(() => documents.TryGet<OrderAccepted>(_accepted, typeof(OrderAccepted), out _, originals, useUpdateLock: false), _accepted);
       });
@@ -142,15 +142,15 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
 
    [PCT] public void an_unmapped_row_leaves_the_key_available_until_its_type_is_read_as_the_survivor()
    {
-      _before.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderPlaced { Id = _placed, Description = "placed" }));
+      _before.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderPlaced { Id = _placed, Description = "placed" }));
       using(var withoutPlaced = OpenDatabase(PlacedMapping.Absent))
       {
-         withoutPlaced.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _placed, Description = "accepted" }));
+         withoutPlaced.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _placed, Description = "accepted" }));
          withoutPlaced.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_placed)).Description.Must().Be("accepted");
       }
 
       AssertCollision(() => _after.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_placed)), _placed);
-      AssertCollision(() => _after.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Delete<OrderAccepted>(_placed)), _placed);
+      AssertCollision(() => _after.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Delete<OrderAccepted>(_placed)), _placed);
       _before.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderPlaced>(_placed)).Description.Must().Be("placed");
       _before.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_placed)).Description.Must().Be("accepted");
    }
@@ -189,7 +189,7 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
    [PCT] public void updating_a_retired_document_writes_it_under_the_surviving_types_id()
    {
       SaveOriginals(_placed, _accepted);
-      _after.ExecuteUnitOfWork(scope => { scope.DocumentDbUpdater().GetForUpdate<OrderAccepted>(_placed).Description = "changed"; });
+      _after.ScopeFactory.ExecuteUnitOfWork(scope => { scope.DocumentDbUpdater().GetForUpdate<OrderAccepted>(_placed).Description = "changed"; });
       _before.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_placed)).Description.Must().Be("changed");
       _before.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().TryGet<OrderPlaced>(_placed, out _)).Must().BeFalse();
    }
@@ -197,7 +197,7 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
    [PCT] public void deleting_a_retired_document_leaves_the_other_document_readable()
    {
       SaveOriginals(_placed, _accepted);
-      _after.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Delete<OrderAccepted>(_placed));
+      _after.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Delete<OrderAccepted>(_placed));
       _before.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().TryGet<OrderPlaced>(_placed, out _)).Must().BeFalse();
       _after.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_accepted)).Description.Must().Be("accepted");
    }
@@ -209,7 +209,7 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
       _before.RootResolver.Resolve<ITypeIdInterner>().GetOrInternId(before.GetId(typeof(OrderAccepted)));
       SaveOriginals(_placed, _accepted);
       var duplicate = new OrderAccepted { Id = _placed };
-      Invoking(() => _after.ExecuteUnitOfWork(scope => scope.DocumentDb().Add(_placed, duplicate, []))).Must().Throw<AttemptToSaveAlreadyPersistedValueException>();
+      Invoking(() => _after.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDb().Add(_placed, duplicate, []))).Must().Throw<AttemptToSaveAlreadyPersistedValueException>();
    }
 
    [PCT] public void colliding_keys_report_how_to_recover_and_preserve_every_document()
@@ -217,9 +217,9 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
       SaveOriginals(_placed, _placed);
       SaveOriginals(_accepted, _accepted);
       AssertCollision(() => _after.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_placed)), _placed);
-      AssertCollision(() => _after.ExecuteUnitOfWork(scope => scope.DocumentDb().Remove(_placed, typeof(OrderAccepted))), _placed);
-      AssertCollision(() => _after.ExecuteUnitOfWork(scope => scope.DocumentDb().Update([new(_placed.ToString(), new OrderAccepted { Id = _placed })], [])), _placed);
-      AssertCollision(() => _after.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _placed })), _placed);
+      AssertCollision(() => _after.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDb().Remove(_placed, typeof(OrderAccepted))), _placed);
+      AssertCollision(() => _after.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDb().Update([new(_placed.ToString(), new OrderAccepted { Id = _placed })], [])), _placed);
+      AssertCollision(() => _after.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _placed })), _placed);
       AssertCollision(() => _after.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAll<OrderAccepted>().ToArray()), _placed, _accepted);
       AssertCollision(() => _after.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().GetAll<OrderAccepted>([_placed, _accepted]).ToArray()), _placed, _accepted);
       AssertCollision(() => _after.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAllIds<OrderAccepted>().ToArray()), _placed, _accepted);
