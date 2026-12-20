@@ -68,7 +68,7 @@ A fatal stop is never worse than a crash of the process, which exactly-once in-o
 
 - **The sending side:** undelivered outbox rows are durable and wait for the endpoint's next process, which loads them in
   delivery-stream order. A post in flight at the stop either reached the receiver, which deduplicates its re-send, or
-  didn't, and is re-sent. `MarkAsReceived` not having run means only a re-send.
+  didn't, and is re-sent. `ITessageStorage.MarkAsReceivedAsync` not having run means only a re-send.
 - **The receiving side:** a registered tessage is durable. A handling attempt running at the stop is cancelled and rolls back, its
   work and its success together. It, and what was queued behind it, are loaded again on the next start, in their order:
   the inbox's own cancellable stop, which a stop with a cancelled token already used before this effort.

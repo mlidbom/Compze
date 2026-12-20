@@ -300,12 +300,12 @@ call's budget rejected every such call as expired before it ran. One whose clock
 late. Magnus, 2026-12-02: "Clock skew is not a rare edge case I would not think, more like very common".
 
 **What travels** is how many milliseconds remain until the deadline when the call is sent, rounded up, and zero once
-it has passed (`RemoteCallDeadline.MillisecondsRemaining`).
+it has passed (`RemoteCallBudget.MillisecondsRemaining`).
 
 - **A framed-connection transport reads it as it writes the frame** (`ExchangeFraming.EncodedFrame`), after any wait
   for capacity and for the writer, beside the exchange id it fills in at the same moment.
 - **HTTP reads it as it builds the request**, before it connects. The time a connect takes is not counted.
-- **The receiver makes its own instant of it when the call arrives** (`RemoteCallDeadline.OfACallArrivingWith`): the
+- **The receiver makes its own instant of it when the call arrives** (`RemoteCallBudget.FromRemainingMilliseconds`): the
   framed-connection transports when the reader has the whole frame, HTTP before it reads the body. A negative
   time is an invalid frame. A time that would pass the last instant .NET can express gives that instant.
 - **Within a machine the deadline is still one instant.** A handler sees its own machine's instant

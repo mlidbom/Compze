@@ -465,7 +465,7 @@ The whole suite ran in CI on each prototype, every combination, Linux and Window
 
 - **Prototype 1** (run 49292307114, `2fdad594a`): every delivery specification passes. Two specifications fail by design:
   `Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked_as_received` reads the sequence numbers the outbox's
-  save returned, which it no longer does; `When_an_async_unit_of_work_publishes_while_another_that_published_to_the_same_receiver_is_held_in_its_commit`
+  save returned, which it no longer does; `When_a_unit_of_work_publishes_while_another_that_published_to_the_same_receiver_is_held_in_its_commit`
   pins the very wait this removes, and failed in one job.
 - **Prototype 3** (run 49306435505, `289193126`): the same, and on SQL Server the deadlock above, which fails the throughput
   tests there. Fixed since, not run again.

@@ -658,12 +658,12 @@ class HubOperations : ExactlyOnceEndpointDeclaration<HubOperations>, IEndpointId
 
 ## What changes in the current-state documents
 
-- **[Tessaging](../tessaging.md), "Peer memory and administration":** the administration surfaces become the administration
+- **[Tessaging](../tessaging.md), "Known peers and administration":** the administration surfaces become the administration
   bus, pointing here. "Lifecycle and topology" gains the administration transport, first up and last down.
 - **[The tevent delivery model](../tevent-delivery-model.md):** a pointer to administration tevents, which are outside its
   ladder: observed through the administration bus's own API, delivered to observers connected now.
 - **[Storage](../storage.md)** and the todo at `IEndpointCatalogSqlLayer`: the storage drop is increment 7's.
-- **[Peers](../peers.md), "Removing peers from memory":** increment 6's.
+- **[Peers](../peers.md), "Removing known peers: future design, deliberately unimplemented":** increment 6's.
 - **The failed-tessage todo and peer administration** are absorbed into this design once it is agreed, at the merge of the
   tessaging-deferred-handling branch, whose helper still works on the first.
 - **The public `_docs`:** a page on administration, with increment 1. Done: `_docs/administration.md`. The pointers from
@@ -727,7 +727,7 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
    - **The retry tommand,** `RetryFailedTessage`, carries the administered endpoint's id beside the tessage's, and is rejected
      by any other endpoint: endpoints that receive one tevent hold it under one tessage id.
    - **`_private.LocalAdministrationNavigator`** executes administration tessages in process and rejects navigation within
-     a transaction; the application's `RemoteTypermediaNavigator` rejects an administration tessage, should a cast get one
+     a transaction; the application's `_private.RemotableTypermediaNavigator` rejects an administration tessage, should a cast get one
      to it.
    - **The inbox's acts,** `IInboxAdministration`, which `IInbox` extends; a best-effort endpoint registers
      `NoInboxAdministration`, which lists nothing. A retry takes its turn among the changes of failed marks, as the walk
@@ -746,7 +746,7 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
      by a handling attempt that outlived the inbox's drain, is dropped.
    - **What is published is what the tevent is made from:** a `FailingTessage`, a snapshot of the tessage's id, sender,
      type, deserialized instance and failures so far, and the exception. The pump makes the tevent: the exception into a
-     `HandlingFailure` (`HandlingFailure.Of`, which the inbox's storage records a failed handling attempt with too), and the typed form
+     `HandlingFailure` (`HandlingFailure.FromException`, which the inbox's storage records a failed handling attempt with too), and the typed form
      closed over the runtime type of the tessage, or, for a tevent, of the tevent its `IPublisherTevent` wraps. Typed
      only when a handling attempt deserialized the tessage (`TransportTessage.Incoming.DeserializedApplicationTessage`); untyped otherwise.
    - **Published from `HandlerExecutionTask`** (`Inbox.HandlerExecutionEngine.Coordinator.HandlerExecutionTask.cs`):
@@ -769,7 +769,7 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
    scan (`Inbox.StartAsync`), on a task of its own, the rows marked failed are paged through, 100 at a time, and
    `ITessageMarkedFailed` published again for each, as the record holds it, with
    `AdministrationTeventDispatcher.RepublishTessageMarkedFailedAsync`, which waits for room in the publishing queue
-   (`DroppingDispatchQueue.EnqueueWhenThereIsRoomAsync`) rather than drop. An observer's own queue still drops when full, and
+   (`DroppingDispatchQueue.EnqueueWhenCapacityAvailableAsync`) rather than drop. An observer's own queue still drops when full, and
    reports the drop. The typed form needs the tessage deserialized from its row; a body that can't be deserialized, often why its handling attempts
    failed, is republished untyped, logged, and the walk goes on. Nothing is read when nothing observes. The endpoint's stop
    ends the republishing and waits for its end (`Inbox.DrainAndStopHandlingAsync`) before the dispatch drains.
