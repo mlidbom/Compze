@@ -73,7 +73,7 @@ class WelcomeMailer
          await publisher.PublishAsync(new WelcomeMailed(registered.AccountId));
       }));
 
-   //End observation before stopping the engine so any welcome email in progress can still trigger publication.
+   //Called before the engine stops, so that a welcome being mailed publishes WelcomeMailed before the stop begins.
    public Task EndAsync() => _observation.EndAsync();
 }
 #endregion

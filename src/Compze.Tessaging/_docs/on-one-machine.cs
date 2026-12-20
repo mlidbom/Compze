@@ -109,7 +109,7 @@ static class SelfUpdatingDesktopProcess
 #region looking_up
 static class DesktopClientTool
 {
-   internal static async Task<TypermediaClient?> ConnectToDesktopIfRunningAsync(DirectoryInfo suiteDirectory, CancellationToken cancellationToken)
+   internal static async Task<TypermediaClient?> TryConnectToDesktopAsync(DirectoryInfo suiteDirectory, CancellationToken cancellationToken)
    {
       using var registry = InterprocessEndpointRegistry.OpenOrCreate("DesktopSuite.EndpointRegistry", suiteDirectory);
       //While the desktop hands over to its successor, this waits for the successor. With no desktop running, it returns null immediately.
