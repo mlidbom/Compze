@@ -17,15 +17,17 @@ interface IMemoryImageStateStoreSqlLayer
    ///<summary>The name the database server shows for the connections of the pool the reads of a load run on.</summary>
    const string ApplicationNameOfTheLoadsConnections = "Compze memory image loads";
 
-   ///<summary>Hands <paramref name="eachRow"/> every committed row of the classes named <paramref name="classNames"/>, each as it is read,<br/>
-   /// waiting for outstanding writes to settle first. Called in a read-committed transaction of its own, in which it keeps the rows from<br/>
-   /// changing until the transaction ends. A snapshot read could miss a commit still under way on the database server.</summary>
-   void ReadAll(IReadOnlyList<string> classNames, Action<TaggregateRow> eachRow);
+   ///<summary>Hands <paramref name="eachRow"/> every committed row of the classes whose <see cref="TableSchemaStrings.TypeId"/>s are<br/>
+   /// <paramref name="typeIds"/>, each as it is read, waiting for outstanding writes to settle first. Called in a read-committed transaction of<br/>
+   /// its own, in which it keeps the rows from changing until the transaction ends. A snapshot read could miss a commit still under way on the<br/>
+   /// database server.</summary>
+   void ReadAll(IReadOnlyList<string> typeIds, Action<TaggregateRow> eachRow);
 
-   ///<summary>Every committed row of the classes named <paramref name="classNames"/>, without its snapshot, waiting for outstanding writes to<br/>
-   /// settle first, as <see cref="ReadAll"/> does: for a load cache to tell which rows it holds. Called in a read-committed transaction of<br/>
-   /// its own, in which it keeps the rows from changing until the transaction ends, so that <see cref="ReadRows"/> reads them as listed.</summary>
-   IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> classNames);
+   ///<summary>Every committed row of the classes whose <see cref="TableSchemaStrings.TypeId"/>s are <paramref name="typeIds"/>, without its<br/>
+   /// snapshot, waiting for outstanding writes to settle first, as <see cref="ReadAll"/> does: for a load cache to tell which rows it holds.<br/>
+   /// Called in a read-committed transaction of its own, in which it keeps the rows from changing until the transaction ends, so that<br/>
+   /// <see cref="ReadRows"/> reads them as listed.</summary>
+   IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> typeIds);
 
    ///<summary>Hands <paramref name="eachRow"/> the row of each of <paramref name="ids"/>, each as it is read, in the transaction in which<br/>
    /// <see cref="ListAll"/> has just listed them.</summary>
@@ -81,14 +83,19 @@ interface IMemoryImageStateStoreSqlLayer
       internal const string OwnershipLost = "The memory image lost its lock on the tables in the domain database. Dispose its container and load a new memory image.";
 
       internal const string Id = nameof(Id);
-      internal const string ClassName = nameof(ClassName);
+
+      ///<summary>The column of each row's taggregate class, by the class's <see cref="Compze.TypeIdentifiers.TypeId"/> as the type map persists it,<br/>
+      /// its <see cref="Compze.TypeIdentifiers.TypeId.CanonicalString"/>, such as <c>b9d058e1-dcf9-4657-9a1e-e4f38da826d0, 0</c>: renaming or<br/>
+      /// moving the class leaves it as it is.</summary>
+      internal const string TypeId = nameof(TypeId);
+
       internal const string Snapshot = nameof(Snapshot);
 
       ///<summary>The column of each row's <see cref="Compze.Teventive.MemoryImageStateStore._internal.SqlLayer.SnapshotHash"/>, which the database computes from <see cref="Snapshot"/> as<br/>
       /// it writes the row: no write names it.</summary>
       internal const string SnapshotHash = nameof(SnapshotHash);
 
-      ///<summary>The longest class name, as the tables' column holds it.</summary>
-      internal const int ClassNameLength = 400;
+      ///<summary>The longest <see cref="TypeId"/> the tables' column holds.</summary>
+      internal const int TypeIdLength = 400;
    }
 }

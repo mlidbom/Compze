@@ -15,7 +15,7 @@ partial class MsSqlMemoryImageStateStoreSqlLayer
            CREATE TABLE {Schema.TaggregateTable}
            (
                {Schema.Id}        uniqueidentifier NOT NULL,
-               {Schema.ClassName} nvarchar({Schema.ClassNameLength}) NOT NULL,
+               {Schema.TypeId} nvarchar({Schema.TypeIdLength}) NOT NULL,
                {Schema.Snapshot}  nvarchar(max)    NOT NULL,
                {SnapshotHashColumn},
 

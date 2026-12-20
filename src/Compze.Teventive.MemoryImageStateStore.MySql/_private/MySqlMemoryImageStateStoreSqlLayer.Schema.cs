@@ -21,7 +21,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer
        CREATE TABLE IF NOT EXISTS {Schema.TaggregateTable}
        (
            {Schema.Id}        CHAR(36)     NOT NULL,
-           {Schema.ClassName} VARCHAR({Schema.ClassNameLength}) NOT NULL,
+           {Schema.TypeId} VARCHAR({Schema.TypeIdLength}) NOT NULL,
            {Schema.Snapshot}  LONGTEXT     NOT NULL,
            {SnapshotHashColumn},
 

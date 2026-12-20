@@ -35,17 +35,17 @@ registrar.MemoryImageStateStore(store => store
    .Taggregate(() => new VocabNote())
    .Taggregate(() => new KanjiNote())
    .WaitingForAnotherMemoryImageToReleaseTheStorage(WaitTimeout.Seconds(30))   //for a hand-over, if any
-   .StoredInTheDomainDatabase(rows => rows.StartingFromAMemoryPackCache(new DirectoryInfo(cacheFolder))   //if any
-                                          .ClassNamed<VocabNote>("vocab")
-                                          .ClassNamed<KanjiNote>("kanji")));
+   .StoredInTheDomainDatabase(rows => rows.StartingFromAMemoryPackCache(new DirectoryInfo(cacheFolder))));   //the cache, if any
 ```
 
-- **`MemoryImageStateStoreBuilder.StoredInTheDomainDatabase(Action<TaggregateRowsBuilder>)`,**
+- **`MemoryImageStateStoreBuilder.StoredInTheDomainDatabase(Action<TaggregateRowsBuilder>? declare = null)`,**
   beside `StoredInJsonFiles`. "The domain database" is Compze's term: the database an endpoint joins, declared with
   `MsSqlDomainDatabase(...)` and its siblings, whose connection every SQL layer the endpoint registers uses.
-- **`TaggregateRowsBuilder.ClassNamed<TTaggregate>(string name)`:** each class's name in the rows, as `FolderOf` names a
-  class's folder, so that renaming or moving a class leaves its rows readable. Every class the store keeps is named, and no
-  two share a name: asserted where the store is composed.
+- **Each row holds its class by the class's `TypeId`,** as the type map writes it (`TypeId.CanonicalString`), so that
+  renaming or moving a class leaves its rows readable. Every class the store keeps needs a mapping: the store's first use
+  throws, naming a class without one. Until 2026-12-20 a name each class was declared with, `rows.ClassNamed<T>("vocab")`,
+  did the type map's job: it predated the store's move onto Compze's serializer, and was kept for that move's one-time
+  migration ([We have storage that ignores the typeid mapping and just uses some hard-coded strings?](cloyt:topic?id=c8762a31b94d4b0b9a6071b304bb9cfd)).
 - **`MemoryImageStateStoreBuilder.WaitingForAnotherMemoryImageToReleaseTheStorage(WaitTimeout atMost)`,** for the files and
   the tables alike: see [One memory image at a time](#one-memory-image-at-a-time-the-tables-lock).
 - **`MsSqlMemoryImageStateStoreSqlLayer()`,** `PgSqlMemoryImageStateStoreSqlLayer()` and
@@ -60,11 +60,11 @@ registrar.MemoryImageStateStore(store => store
 
 | Table | Columns |
 |---|---|
-| `MemoryImageStateStoreTaggregate` | `Id` (the taggregate's id, primary key), `ClassName` (the declared name), `Snapshot` (the JSON), `SnapshotHash` (SHA-256 of the JSON, which the database computes) |
+| `MemoryImageStateStoreTaggregate` | `Id` (the taggregate's id, primary key), `TypeId` (the class's `TypeId`), `Snapshot` (the JSON), `SnapshotHash` (SHA-256 of the JSON, which the database computes) |
 | `DatabaseProcessLockHolder` | the database server's process locks' holders: `LockName` (primary key), `Holder` |
 
 - **A deleted taggregate's row is deleted.**
-- **A store reads only the rows of the class names it declares:** the rows of a class it no longer keeps are left as they
+- **A store reads only the rows of the classes it keeps:** the rows of a class it no longer keeps are left as they
   are. Two stores can't use one database, even with classes of their own: the tables' lock is one for the database.
 - **Each SQL layer contributes its schema** through its database's schema contribution, created before the database's
   first use, as the document db's and the tevent store's are.
@@ -210,7 +210,7 @@ really an optional feature to such a tool".
     connection string may not allow. So its layer checks `information_schema.COLUMNS` itself, once per process, and runs
     the `ALTER TABLE` outside any transaction, as MySQL commits the transaction an `ALTER TABLE` runs in.
 - **The load, in one read-committed transaction of its own, under the shared table lock of any load:** `ListAll` reads
-  each row's id, class name and hash; the cache's hits go to the loading threads at once; `ReadRows` reads the rows it
+  each row's id, its class's TypeId and its hash; the cache's hits go to the loading threads at once; `ReadRows` reads the rows it
   missed by id (`= ANY` on PostgreSQL, lists of 1,000 parameters on SQL Server and MySQL), or `ReadAll` reads them all
   when it missed every row. Each row read keeps the hash it was read with, which the cache then stamps it with.
 - **A commit in doubt is safe by construction:** the recovery's reload compares each row's hash with the cache's, so a

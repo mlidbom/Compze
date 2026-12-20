@@ -77,24 +77,24 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 
    public Task<string> TheDatabaseAsync() => _processLocks.TheirDatabaseAsync();
 
-   public void ReadAll(IReadOnlyList<string> classNames, Action<TaggregateRow> eachRow)
+   public void ReadAll(IReadOnlyList<string> typeIds, Action<TaggregateRow> eachRow)
    {
       WaitForOutstandingWritesAndKeepTheRowsFromChanging();
-      _loadsConnectionPool.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.ClassName} = ANY(@ClassNames);")
-                                                       .Parameters.AddWithValue("ClassNames", classNames.ToArray()), //A string array, which Npgsql sends as text[].
+      _loadsConnectionPool.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.TypeId} = ANY(@TypeIds);")
+                                                       .Parameters.AddWithValue("TypeIds", typeIds.ToArray()), //A string array, which Npgsql sends as text[].
                                      reader => HandEachRow(reader, eachRow));
    }
 
-   public IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> classNames)
+   public IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> typeIds)
    {
       WaitForOutstandingWritesAndKeepTheRowsFromChanging();
-      return _loadsConnectionPool.ReadRows(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.ClassName} = ANY(@ClassNames);")
-                                                              .Parameters.AddWithValue("ClassNames", classNames.ToArray()),
+      return _loadsConnectionPool.ReadRows(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.TypeId} = ANY(@TypeIds);")
+                                                              .Parameters.AddWithValue("TypeIds", typeIds.ToArray()),
                                            reader => new ListedRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), new SnapshotHash(reader.GetFieldValue<byte[]>(2))));
    }
 
    public void ReadRows(IReadOnlyCollection<EntityId> ids, Action<TaggregateRow> eachRow) =>
-      _loadsConnectionPool.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.Id} = ANY(@Ids);")
+      _loadsConnectionPool.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.Id} = ANY(@Ids);")
                                                        .Parameters.AddWithValue("Ids", ids.Select(it => it.Value).ToArray()), //A Guid array, which Npgsql sends as uuid[].
                                      reader => HandEachRow(reader, eachRow));
 
@@ -106,7 +106,7 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _loadsConnectionPool.ExecuteNonQuery($"LOCK TABLE {Schema.TaggregateTable} IN SHARE MODE");
    }
 
-   ///<summary>Hands <paramref name="eachRow"/> each row of <paramref name="reader"/>'s result as it is read: its id, class name, snapshot and hash.</summary>
+   ///<summary>Hands <paramref name="eachRow"/> each row of <paramref name="reader"/>'s result as it is read: its id, its class's TypeId, its snapshot and its hash.</summary>
    static void HandEachRow(NpgsqlDataReader reader, Action<TaggregateRow> eachRow)
    {
       while(reader.Read()) eachRow(new TaggregateRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetString(2), new SnapshotHash(reader.GetFieldValue<byte[]>(3))));
@@ -148,6 +148,6 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       command.SetCommandText("SELECT WriteMemoryImageRow(@generation, @id, @class, @snapshot)")
              .AddNullableParameter("generation", NpgsqlDbType.Bigint, generationToAdmit)
              .AddNullableParameter("id", NpgsqlDbType.Uuid, id?.Value)
-             .AddNullableParameter("class", NpgsqlDbType.Text, row?.ClassName)
+             .AddNullableParameter("class", NpgsqlDbType.Text, row?.TypeId)
              .AddNullableParameter("snapshot", NpgsqlDbType.Text, row?.Snapshot);
 }

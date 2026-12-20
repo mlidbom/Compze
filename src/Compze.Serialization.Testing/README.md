@@ -26,7 +26,7 @@ public class What_earlier_builds_stored_reads_back
   whose stored values hold no type of its own with a type id, such as one that stores only snapshots, leaves it out:
   `ISerializationSamples.In("SerializationSamples", [typeof(VocabNote).Assembly])`.
 - **`Snapshot<TTaggregate, TSnapshot>`:** a taggregate's snapshot, as a memory image state store keeps it, under the
-  name the store keeps the class by: the one `FolderOf` or `ClassNamed` gives it.
+  name the class's samples are known by, which outlives renaming the class, such as the folder `FolderOf` gives it.
 - **`Tevent<TTaggregate>`:** a tevent, as the tevent store keeps it, wrapped as that taggregate class wraps the tevents it
   publishes.
 - **`Tessage`:** an exactly-once tessage, as an endpoint's inbox and outbox keep it.

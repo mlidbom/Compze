@@ -63,7 +63,7 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
    protected override void RegisterComponents(IComponentRegistrar registrar) =>
       registrar.RequireIntegrationTestTypeMappings()
                .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                     .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")))
+                                                     .StoredInTheDomainDatabase())
                .Register(Singleton.For<ComponentWhoseDisposalPassesThroughAGate>().CreatedBy(() => new ComponentWhoseDisposalPassesThroughAGate(_containerDisposal)));
 
    protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle

@@ -22,6 +22,7 @@ class NoteTypeMappings : IAssemblyTypeMapper
       .Map<KeptInPrivateMembers.StartsWith>("51773887-df1c-4e3a-abe4-05f8910c087c")
       .Map<Sentence>("6c146024-7895-4fb0-8b47-77fa8fc64edd")
       .Map<KeptInPrivateMembers.Sentence>("7d5e5cca-d271-4910-abf0-c6c58d2da94f")
+      .Map<CachedNote>("8a3cd509-c102-420f-8399-5e94a3b34116")
       .Map<ICachedNoteTevent>("3682ee4b-5233-48cb-9f37-115b69877941")
       .Map<ICachedNoteTevent.ICreated>("aa154e81-5d97-4ff7-8425-f2be3ab5df19")
       .Map<ICachedNoteTevent.IAnswerChanged>("43db0a37-342b-422d-9845-c1fe62c5d4fe")

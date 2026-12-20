@@ -34,7 +34,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
    Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache(TestDatabaseSchemas schemas, DirectoryInfo cacheFolder)
       : base(schemas, store => store.Taggregate(dependencies => new CachedVocab(dependencies))
                                     .Index<CachedVocab, string>(it => [it.Question])
-                                    .StoredInTheDomainDatabase(rows => rows.StartingFromAMemoryPackCache(cacheFolder).ClassNamed<CachedVocab>("vocab"))) =>
+                                    .StoredInTheDomainDatabase(rows => rows.StartingFromAMemoryPackCache(cacheFolder))) =>
       _cacheFolder = cacheFolder;
 
    ///<summary>Starts the next memory image, as <see cref="Given_a_memory_image_state_store_kept_in_the_domain_database.TheNextMemoryImageAsync"/> does,<br/>
@@ -256,7 +256,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
          await base.InitializeAsyncInternal();
          ReserveTheDomainDatabase();
          OnTheDatabase(TheTableAsAnEarlierVersionCreatedIt);
-         OnTheDatabase($"INSERT INTO {TheTable} (Id, ClassName, Snapshot) VALUES (@id, 'vocab', @snapshot)",
+         OnTheDatabase($"INSERT INTO {TheTable} (Id, TypeId, Snapshot) VALUES (@id, 'e4228dbd-7506-4665-a8a8-11b550e21672, 0', @snapshot)",
                        ("@id", VocabId.Value),
                        ("@snapshot", $$"""{"Id":"{{VocabId.Value}}","Question":"taberu","Meaning":"to eat"}"""));
          await StartTheNextMemoryImageAsync();
@@ -278,9 +278,9 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
       ///<summary>The taggregate table as the store created it before its rows held the hash of their snapshot.</summary>
       static string TheTableAsAnEarlierVersionCreatedIt => TestEnv.SqlLayer switch
       {
-         SqlLayer.PgSql => $"CREATE TABLE {TheTable} (Id UUID NOT NULL PRIMARY KEY, ClassName VARCHAR(400) NOT NULL, Snapshot TEXT NOT NULL)",
-         SqlLayer.MsSql => $"CREATE TABLE {TheTable} (Id uniqueidentifier NOT NULL, ClassName nvarchar(400) NOT NULL, Snapshot nvarchar(max) NOT NULL, CONSTRAINT PK_{TheTable} PRIMARY KEY CLUSTERED (Id))",
-         SqlLayer.MySql => $"CREATE TABLE {TheTable} (Id CHAR(36) NOT NULL, ClassName VARCHAR(400) NOT NULL, Snapshot LONGTEXT NOT NULL, PRIMARY KEY (Id)) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4",
+         SqlLayer.PgSql => $"CREATE TABLE {TheTable} (Id UUID NOT NULL PRIMARY KEY, TypeId VARCHAR(400) NOT NULL, Snapshot TEXT NOT NULL)",
+         SqlLayer.MsSql => $"CREATE TABLE {TheTable} (Id uniqueidentifier NOT NULL, TypeId nvarchar(400) NOT NULL, Snapshot nvarchar(max) NOT NULL, CONSTRAINT PK_{TheTable} PRIMARY KEY CLUSTERED (Id))",
+         SqlLayer.MySql => $"CREATE TABLE {TheTable} (Id CHAR(36) NOT NULL, TypeId VARCHAR(400) NOT NULL, Snapshot LONGTEXT NOT NULL, PRIMARY KEY (Id)) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4",
          _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
       };
    }

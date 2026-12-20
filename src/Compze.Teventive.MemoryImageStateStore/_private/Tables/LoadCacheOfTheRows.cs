@@ -31,11 +31,12 @@ sealed class LoadCacheOfTheRows
    ///<summary>The key a row's snapshot has in the cache: its taggregate's id.</summary>
    internal static string KeyOf(EntityId id) => id.Value.ToString("N");
 
-   ///<summary>What the cache holds of the rows of the class named <paramref name="className"/>, whose snapshots are of <paramref name="snapshotType"/>,<br/>
-   /// its parts read on <paramref name="threads"/>: nothing before its first write. Whatever fails is rethrown naming the file, and saying to delete it.</summary>
-   internal CachedSnapshotsOfAClass Of(string className, Type snapshotType, LoadingThreads threads)
+   ///<summary>What the cache holds of the rows of the class whose TypeId is <paramref name="typeId"/>, as the rows hold it, whose snapshots are of<br/>
+   /// <paramref name="snapshotType"/>, its parts read on <paramref name="threads"/>: nothing before its first write. Whatever fails is rethrown<br/>
+   /// naming the file, and saying to delete it.</summary>
+   internal CachedSnapshotsOfAClass Of(string typeId, Type snapshotType, LoadingThreads threads)
    {
-      var file = FileOf(className);
+      var file = FileOf(typeId);
       try
       {
          return CachedSnapshotsOfAClass.In(File.Exists(file) ? File.ReadAllBytes(file) : null, Format, snapshotType, threads);
@@ -46,12 +47,12 @@ sealed class LoadCacheOfTheRows
       }
    }
 
-   ///<summary>Writes <paramref name="content"/> as the cache of the rows of the class named <paramref name="className"/>: whole, under a temporary<br/>
+   ///<summary>Writes <paramref name="content"/> as the cache of the rows of the class whose TypeId is <paramref name="typeId"/>: whole, under a temporary<br/>
    /// name, flushed to the disk, then renamed over the cache written before. So a crash, a power loss or a system crash leaves the one or the<br/>
    /// other, never a torn file.</summary>
-   internal void Write(string className, byte[] content)
+   internal void Write(string typeId, byte[] content)
    {
-      var file = FileOf(className);
+      var file = FileOf(typeId);
       var temporaryFile = file + BeingWrittenExtension;
       Directory.CreateDirectory(_folder.FullName);
       using(var stream = new FileStream(temporaryFile, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -63,9 +64,9 @@ sealed class LoadCacheOfTheRows
       Retried.WhileAnotherProgramHoldsTheFile(() => File.Move(temporaryFile, file, overwrite: true));
    }
 
-   ///<summary>The file of the class named <paramref name="className"/>: named by that name, escaped for the file system, and each upper-case letter<br/>
-   /// after a <c>^</c>, so that names that differ only in case, which a file system that ignores case, as Windows' does, can't tell apart, name<br/>
+   ///<summary>The file of the class whose TypeId is <paramref name="typeId"/>: named by it, escaped for the file system, and each upper-case letter<br/>
+   /// after a <c>^</c>, so that TypeIds that differ only in case, which a file system that ignores case, as Windows' does, can't tell apart, name<br/>
    /// files of their own.</summary>
-   string FileOf(string className) =>
-      Path.Combine(_folder.FullName, string.Concat(Uri.EscapeDataString(className).Select(it => char.IsUpper(it) ? $"^{it}" : it.ToString())) + Extension);
+   string FileOf(string typeId) =>
+      Path.Combine(_folder.FullName, string.Concat(Uri.EscapeDataString(typeId).Select(it => char.IsUpper(it) ? $"^{it}" : it.ToString())) + Extension);
 }

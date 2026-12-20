@@ -17,6 +17,7 @@ using Compze.Teventive.Taggregates;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates._internal;
 using Compze.Threading;
+using Compze.TypeIdentifiers;
 using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore;
@@ -211,10 +212,15 @@ public sealed class MemoryImageStateStoreBuilder
    ///<summary>Declares that the store keeps what it commits in tables of the domain database: the database the container declares, such as<br/>
    /// with <c>PgSqlDomainDatabase(...)</c>, beside the store's SQL layer for it, such as <c>PgSqlMemoryImageStateStoreSqlLayer()</c>,<br/>
    /// of the package Compze.Teventive.MemoryImageStateStore.PostgreSql or its siblings for SQL Server and MySQL. A row for each<br/>
-   /// taggregate holds the name <paramref name="declare"/> declares for its class, and exactly what Compze's serializer of snapshots makes<br/>
-   /// of its snapshot, as for <see cref="StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>.<br/>
+   /// taggregate holds its class's <see cref="TypeId"/>, which the <see cref="ITypeMap"/> gives it, and exactly what Compze's serializer of<br/>
+   /// snapshots makes of its snapshot, as for <see cref="StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>.<br/>
+   /// <paramref name="declare"/>, if given, declares the cache the store starts from.<br/>
    /// A unit of work commits as one database transaction, which also holds whatever else the unit of work writes to the<br/>
    /// domain database, such as an exactly-once endpoint's inbox and outbox.</summary>
+   ///<remarks><b>Each class the store keeps needs a mapping in the <see cref="ITypeMap"/>,</b> as a tevent does:<br/>
+   /// <c>map.Map&lt;User&gt;("&lt;a GUID of its own&gt;")</c>. So the class can be renamed or moved freely, and its rows still be read.<br/>
+   /// Without a mapping, the store's first use throws, naming the class. A store reads only the rows of the classes it keeps: the rows of a<br/>
+   /// class it no longer keeps are left as they are.</remarks>
    ///<remarks><b>One memory image at a time uses the tables,</b> whichever process, on whichever machine, it is in: the store is built to be<br/>
    /// fast for one process. Its first load takes a process lock of the domain database, the kind an exactly-once endpoint holds, and holds<br/>
    /// it until the container is disposed: the database releases it when the holder's process dies. A second memory image is refused at its<br/>
@@ -234,14 +240,14 @@ public sealed class MemoryImageStateStoreBuilder
    /// whenever the row is written, take each snapshot the cache holds with the row's hash from the cache, and read only the other rows.<br/>
    /// Whatever changed a row, the store, a restored backup or a change by hand, changed its hash, so the cache can't hold it stale.<br/>
    /// The tables of an earlier version of the store get the hash's column at the first start, which computes the hash of every row.</remarks>
-   public MemoryImageStateStoreBuilder StoredInTheDomainDatabase(Action<TaggregateRowsBuilder> declare)
+   public MemoryImageStateStoreBuilder StoredInTheDomainDatabase(Action<TaggregateRowsBuilder>? declare = null)
    {
       var rows = new TaggregateRowsBuilder();
-      declare(rows);
+      declare?.Invoke(rows);
       _rows = rows;
       return DeclareStorage((resolver, classes) => new TaggregateTableStorage(resolver.Resolve<IMemoryImageStateStoreSqlLayer>(),
                                                                               new SnapshotJson(resolver.Resolve<TaggregateSnapshotSerializer>(), classes),
-                                                                              new TaggregateClassNames(rows.NamesByClass, classes),
+                                                                              new TaggregateClassTypeIds(resolver.Resolve<ITypeMap>(), classes),
                                                                               WaitForAnotherMemoryImageToReleaseTheStorage,
                                                                               LoadingThreads,
                                                                               rows.LoadCache));
@@ -291,11 +297,10 @@ public sealed class MemoryImageStateStoreBuilder
    }
 
    ///<summary>Asserts, once everything is declared, that the declarations fit together: that a store kept in files declares the files<br/>
-   /// of each class it keeps, and of no other, that no two classes share a folder, that a store kept in tables names each class it keeps,<br/>
-   /// and no other, and that the cache it starts from, if any, can hold each class's snapshots.</summary>
+   /// of each class it keeps, and of no other, that no two classes share a folder, and that the cache it starts from, if any, can hold each<br/>
+   /// class's snapshots.</summary>
    internal void AssertDeclarationsFitTogether()
    {
-      AssertEveryClassKeptInTablesIsNamed();
       AssertTheCacheCanHoldEachClass(_files?.LoadCache ?? _rows?.LoadCache?.Format);
       if(_files == null) return;
       var filesDeclared = _files.Declarations.ToList();
@@ -312,16 +317,6 @@ public sealed class MemoryImageStateStoreBuilder
    {
       if(cache == null) return;
       foreach(var snapshotType in _snapshotTypes.Values) cache.AssertCanHold(snapshotType);
-   }
-
-   ///<summary>Asserts, for a store kept in tables, that each class it keeps is named, and no class it doesn't keep.</summary>
-   void AssertEveryClassKeptInTablesIsNamed()
-   {
-      if(_rows == null) return;
-      var keptWithoutAName = _taggregateClasses.Keys.Where(kept => !_rows.NamesByClass.ContainsKey(kept)).Select(it => it.FullName).ToList();
-      State.Assert(keptWithoutAName.None(), $"The memory image state store is kept in tables, and no name in the rows is declared for {string.Join(", ", keptWithoutAName)}. Declare each class's name where the store is composed: rows => rows.ClassNamed<TTaggregate>(name).");
-      var namedButNotKept = _rows.NamesByClass.Keys.Where(it => !_taggregateClasses.ContainsKey(it)).Select(it => it.FullName).ToList();
-      State.Assert(namedButNotKept.None(), $"Names in the rows are declared for {string.Join(", ", namedButNotKept)}, which the memory image state store isn't declared to keep.");
    }
 
    ///<summary>The store, keeping the classes declared, and building their instances through <paramref name="instantiator"/>.</summary>

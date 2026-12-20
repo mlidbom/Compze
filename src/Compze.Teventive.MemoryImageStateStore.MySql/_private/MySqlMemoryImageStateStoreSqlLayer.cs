@@ -77,18 +77,18 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    public Task<string> TheDatabaseAsync() => _processLocks.TheirDatabaseAsync();
 
    ///<remarks>The locking read, whose locks last until the transaction ends, waits for outstanding writes and keeps the rows from changing.</remarks>
-   public void ReadAll(IReadOnlyList<string> classNames, Action<TaggregateRow> eachRow)
+   public void ReadAll(IReadOnlyList<string> typeIds, Action<TaggregateRow> eachRow)
    {
       EnsureTheSchemaIsInitialized();
-      _loadsConnectionPool.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.ClassName} IN ({ClassNameParameters(command, classNames)}) FOR SHARE;"),
+      _loadsConnectionPool.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)}) FOR SHARE;"),
                                      reader => HandEachRow(reader, eachRow));
    }
 
    ///<remarks>The locking read, whose locks last until the transaction ends, waits for outstanding writes and keeps the rows from changing.</remarks>
-   public IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> classNames)
+   public IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> typeIds)
    {
       EnsureTheSchemaIsInitialized();
-      return _loadsConnectionPool.ReadRows(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.ClassName} IN ({ClassNameParameters(command, classNames)}) FOR SHARE;"),
+      return _loadsConnectionPool.ReadRows(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)}) FOR SHARE;"),
                                            reader => new ListedRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), new SnapshotHash(reader.GetFieldValue<byte[]>(2))));
    }
 
@@ -113,7 +113,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _loadsConnectionPool.UseConnection(connection =>
       {
          foreach(var someIds in ids.Chunk(IdsPerCommand))
-            connection.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.Id} IN ({IdParameters(command, someIds)});"),
+            connection.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.Id} IN ({IdParameters(command, someIds)});"),
                                  reader => HandEachRow(reader, eachRow));
       });
 
@@ -126,19 +126,19 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       return string.Join(", ", ids.Select((_, index) => $"@{Schema.Id}{index}"));
    }
 
-   ///<summary>Hands <paramref name="eachRow"/> each row of <paramref name="reader"/>'s result as it is read: its id, class name, snapshot and hash.</summary>
+   ///<summary>Hands <paramref name="eachRow"/> each row of <paramref name="reader"/>'s result as it is read: its id, its class's TypeId, its snapshot and its hash.</summary>
    static void HandEachRow(MySqlDataReader reader, Action<TaggregateRow> eachRow)
    {
       while(reader.Read()) eachRow(new TaggregateRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetString(2), new SnapshotHash(reader.GetFieldValue<byte[]>(3))));
    }
 
-   ///<summary>A parameter of <paramref name="command"/> for each of <paramref name="classNames"/>, as a list for an IN clause; NULL, which<br/>
+   ///<summary>A parameter of <paramref name="command"/> for each of <paramref name="typeIds"/>, as a list for an IN clause; NULL, which<br/>
    /// matches nothing, for none.</summary>
-   static string ClassNameParameters(MySqlCommand command, IReadOnlyList<string> classNames)
+   static string TypeIdParameters(MySqlCommand command, IReadOnlyList<string> typeIds)
    {
-      if(classNames.Count == 0) return "NULL";
-      for(var index = 0; index < classNames.Count; index++) command.AddVarcharParameter($"{Schema.ClassName}{index}", Schema.ClassNameLength, classNames[index]);
-      return string.Join(", ", classNames.Select((_, index) => $"@{Schema.ClassName}{index}"));
+      if(typeIds.Count == 0) return "NULL";
+      for(var index = 0; index < typeIds.Count; index++) command.AddVarcharParameter($"{Schema.TypeId}{index}", Schema.TypeIdLength, typeIds[index]);
+      return string.Join(", ", typeIds.Select((_, index) => $"@{Schema.TypeId}{index}"));
    }
 
    public void Write(long ownershipGeneration, IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted) =>
@@ -191,12 +191,12 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    /// unit of work's is: holding admission until the transaction ends.</summary>
    static MySqlCommand TheUpsertOf(MySqlCommand command, TaggregateRowToSave row, long? generationToAdmit) =>
       Admitting(command.SetCommandText($"""
-                          INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.ClassName}, {Schema.Snapshot})
-                          SELECT @{Schema.Id}, @{Schema.ClassName}, @{Schema.Snapshot} {(generationToAdmit.HasValue ? FromOwnedTables : "")}
-                          ON DUPLICATE KEY UPDATE {Schema.ClassName} = @{Schema.ClassName}, {Schema.Snapshot} = @{Schema.Snapshot};
+                          INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.TypeId}, {Schema.Snapshot})
+                          SELECT @{Schema.Id}, @{Schema.TypeId}, @{Schema.Snapshot} {(generationToAdmit.HasValue ? FromOwnedTables : "")}
+                          ON DUPLICATE KEY UPDATE {Schema.TypeId} = @{Schema.TypeId}, {Schema.Snapshot} = @{Schema.Snapshot};
                           """)
                        .AddParameter(Schema.Id, row.Id.Value)
-                       .AddVarcharParameter(Schema.ClassName, Schema.ClassNameLength, row.ClassName)
+                       .AddVarcharParameter(Schema.TypeId, Schema.TypeIdLength, row.TypeId)
                        .AddParameter(Schema.Snapshot, MySqlDbType.LongText, row.Snapshot),
                 generationToAdmit);
 

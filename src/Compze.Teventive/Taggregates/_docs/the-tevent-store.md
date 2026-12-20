@@ -57,7 +57,9 @@ as after a restart.
 
   The mapped types are every interface and class of the taggregate's tevent hierarchy, and the class of its wrapper
   tevent, as an open generic type. A store that keeps a class with a type unmapped fails at its first use,
-  naming the type.
+  naming the type. `User` itself is mapped for the
+  [memory image state store kept in tables](the-memory-image-state-store.md#kept-in-tables), which keeps each row's class
+  by its type identity.
 - **`TeventStore` declares the classes the store keeps,** each by the function that builds empty instances of it:
   `store => store.Taggregate(dependencies => new User(dependencies))`.
 - **The LocalTessagingEngine** delivers the users' tevents to the handlers `UserHandlers.Declare` declares: see

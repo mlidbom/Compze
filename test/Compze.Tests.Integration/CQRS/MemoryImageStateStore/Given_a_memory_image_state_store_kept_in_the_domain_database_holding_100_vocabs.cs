@@ -41,7 +41,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_holdin
       builder.Registrar.Register(Singleton.For<RecordedThreads>().CreatedBy(() => new RecordedThreads()));
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(TrackedTransient.For<ThreadRecordingVocab>().CreatedBy((TaggregateDependencies dependencies, RecordedThreads threads) => new ThreadRecordingVocab(dependencies, threads)))
                                                                                                    .LoadingOnThreads(4)
-                                                                                                   .StoredInTheDomainDatabase(rows => rows.ClassNamed<ThreadRecordingVocab>("vocab")));
+                                                                                                   .StoredInTheDomainDatabase());
       builder.Registrar.LocalTessagingEngine(_ => {});
       _composition = builder.Build();
       _theMemoryImage = _composition.CloneAndBuild();
