@@ -2,6 +2,7 @@ using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Serialization;
+using Compze.SerializedData;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
@@ -27,11 +28,20 @@ sealed class TessagingSerializer
         .Register(Singleton.For<TessagingSerializer>()
                            .CreatedBy((ITypeMap typeMap) => new TessagingSerializer(typeMap)));
 
-   internal TessagingSerializer(ITypeMap typeMap)
+   internal TessagingSerializer(ITypeMap typeMap) : this(ICompzeSerializer.For(typeMap), ICompzeSerializer.SkippingUnknownMembers(typeMap)) {}
+
+   TessagingSerializer(ICompzeSerializer serializer, ICompzeSerializer receivedTeventReader)
    {
-      _serializer = ICompzeSerializer.For(typeMap);
-      _receivedTeventReader = ICompzeSerializer.SkippingUnknownMembers(typeMap);
+      _serializer = serializer;
+      _receivedTeventReader = receivedTeventReader;
    }
+
+   ///<summary>The serializer of tessages stored at <paramref name="versions"/>, in an inbox or an outbox: it reads and writes each tessage<br/>
+   /// as it was serialized at those versions, as a migration reads what was stored before a change declared in a later version. It reads a<br/>
+   /// publication from another endpoint skipping members it doesn't know, as this pipeline's own serializer does. See<br/>
+   /// <see cref="ICompzeSerializer.At"/> and <see cref="ICompzeSerializer.SkippingUnknownMembersAt"/>.</summary>
+   internal static TessagingSerializer At(SerializedDataVersions versions, ITypeMap typeMap) =>
+      new(ICompzeSerializer.At(versions, typeMap), ICompzeSerializer.SkippingUnknownMembersAt(versions, typeMap));
 
    internal string SerializeTessage(ITessage tessage) => _serializer.Serialize(tessage);
 
