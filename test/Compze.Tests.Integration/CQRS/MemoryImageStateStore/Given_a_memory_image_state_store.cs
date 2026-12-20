@@ -471,15 +471,15 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       {
          Compose();
          RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
-         _taggregateReference = Reader.Reference<ITaggregate>(VocabId);
-         _vocabReference = Reader.Reference<StoredVocab>(VocabId);
+         _taggregateReference = Reader.GetReference<ITaggregate>(VocabId);
+         _vocabReference = Reader.GetReference<StoredVocab>(VocabId);
       }
 
       [PCT] public void the_two_references_are_equal() => _taggregateReference.Equals(_vocabReference).Must().BeTrue();
       [PCT] public void the_reference_as_a_vocab_equals_the_reference_as_a_taggregate() => _vocabReference.Equals(_taggregateReference).Must().BeTrue();
       [PCT] public void their_hash_codes_are_equal() => _taggregateReference.GetHashCode().Must().Be(_vocabReference.GetHashCode());
       [PCT] public void a_set_of_references_holds_the_vocab_once() => new HashSet<ITaggregateReference<ITaggregate>> { _taggregateReference, _vocabReference }.Count.Must().Be(1);
-      [PCT] public void a_reference_to_another_vocab_is_not_equal() => _vocabReference.Equals(Reader.Reference<StoredVocab>(new EntityId(Guid.NewGuid()))).Must().BeFalse();
+      [PCT] public void a_reference_to_another_vocab_is_not_equal() => _vocabReference.Equals(Reader.GetReference<StoredVocab>(new EntityId(Guid.NewGuid()))).Must().BeFalse();
    }
 
    ///<summary>A restore adds entities without their tevents, and only a restore: once the store has restored the copy a unit of work<br/>

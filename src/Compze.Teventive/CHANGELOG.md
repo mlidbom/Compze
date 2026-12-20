@@ -4,6 +4,34 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.92.0-alpha
+
+- **Breaking change. Compze now requires Compze.DependencyInjection 0.72.0-alpha.** Rebuild consumers against the new
+  version. `ContainerBuilder.Build`, `MicrosoftContainerBuilder.Build` and `AutofacContainerBuilder.Build` return
+  `IDependencyInjectionContainer`. Code that named `MicrosoftContainer`, `AutofacContainer` or
+  `DependencyInjectionContainer`, which are internal now, names `IDependencyInjectionContainer` instead. Code that named
+  `ServiceResolver` or `ScopeResolver` depends on `IServiceResolver` or `IScopeResolver`. The interfaces
+  `IMicrosoftBuilderInternals`, `IMicrosoftContainerInternals`, `IAutofacBuilderInternals` and
+  `IAutofacContainerInternals` are gone.
+  See the [Compze.DependencyInjection changelog](https://github.com/mlidbom/Compze.DependencyInjection/blob/Compze.DependencyInjection/v0.72.0-alpha/src/Compze.DependencyInjection/CHANGELOG.md#0720-alpha).
+- **Renamed for standard terms, with no change in behavior.** Replace each sname on the left with the one on the right:
+  - `ITaggregateStoreReader.Reference` → `GetReference`
+  - `ITaggregateReferenceCE.CurrentIfPresent` → `CurrentOrNone`
+  - `ITaggregateReferenceCE.StillPresent` → `SelectExisting`
+  - `SnapshotRoundTrip.DifferencesBetweenItAndItsCopy` → `FindDifferences`
+  - `Shared.SharedTomponentSlotInAnOwner<TTomponentTevent>` → `BoundSharedTomponentSlot<TTomponentTevent>`
+  - `SharedTomponentSlot.In(owner)` → `BindTo(owner)`, and the parameter `tomponentOf` of the slot's constructor →
+    `getTomponent`
+  - `Tevents.IGetSetTaggregateEntityTeventEntityId<TTeventImplementation, TTevent>` →
+    `ITeventEntityIdGetterSetter<TTeventImplementation, TTevent>`
+  - `Tevents.IGetTaggregateEntityTeventEntityId<TTevent>` → `ITeventEntityIdGetter<TTevent>`, and its `GetId` →
+    `GetEntityId`
+- **The analyzers recognize a tentity's id getter and setter by `ITeventEntityIdGetterSetter`.**
+- **Breaking change. Upgrade Compze.UnitOfWork and Compze.Internals.UnitOfWork together to 0.79.0-alpha.**
+  Replace `container.ExecuteUnitOfWork(...)` with `container.ScopeFactory.ExecuteUnitOfWork(...)` and recompile.
+  Asynchronous calls already use the scope factory. See the
+  [Compze.UnitOfWork changelog](https://github.com/mlidbom/Compze.Infrastructure/blob/Compze.UnitOfWork/v0.79.0-alpha/src/Compze.UnitOfWork/CHANGELOG.md#0790-alpha).
+
 ## 0.91.0-alpha
 
 - **Breaking change. Compze now requires Compze.DependencyInjection 0.71.0-alpha.** Rebuild consumers against the new

@@ -274,7 +274,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _retainedReference = Reader.Reference<StoredVocab>(VocabId);
+         _retainedReference = Reader.GetReference<StoredVocab>(VocabId);
          _ = _retainedReference.Current;
          WriteVocabFile(VocabId, "kuu", "to eat, rudely");
          WriteVocabFile(_addedVocabId, "nomu", "to drink");

@@ -17,5 +17,5 @@ public interface ITeventStoreReader
    ///<remarks>Throws an <see cref="ArgumentOutOfRangeException"/> if the tevent store persists no history of a <typeparamref name="TTaggregate"/><br/>
    /// with that id. As for <see cref="ITaggregateStoreReader.Get{TTaggregate}"/>, the class and the id together are the key: the history of<br/>
    /// a taggregate of another class is none.</remarks>
-   TTaggregate GetReadonlyCopyOfVersion<TTaggregate>(EntityId taggregateId, int version) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity>;
+   TTaggregate GetReadOnlyCopyOfVersion<TTaggregate>(EntityId taggregateId, int version) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity>;
 }

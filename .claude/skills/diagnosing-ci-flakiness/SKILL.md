@@ -64,9 +64,9 @@ rather than theorise further:
   yields to the CI runs that a release or top-priority work waits for: cancel it, and hunt again after them. CI runs on
   pushes to main only: a work branch's CI is started by hand, when its results are needed, with
   `gh workflow run ci.yml --repo mlidbom/Compze --ref <branch>` (Magnus, 2026-12-05, same topic).
-- **Size a hunt to the failure rate, not to as many runs as fit.** Telling a 2% flake from none takes 150 to 300 runs:
-  after 150 runs without a failure, a 2% flake was still missed 5% of the time, after 300, 0.2% of the time. Telling
-  two rates apart takes far more: 3 failures in 160 runs before a change and 4 in 160 after it showed only that the
+- **Size a hunt to the failure rate, not to as many runs as fit.** Distinguishing a 2% flake from none takes 150 to 300 runs:
+  after 150 runs without a failure, a 2% flake was still missed 5% of the time, after 300, 0.2% of the time. Distinguishing
+  two rates takes far more: 3 failures in 160 runs before a change and 4 in 160 after it showed only that the
   flake was there before the change, not that the change made no difference. Lower `RUNS_PER_RUNNER`, or the runners,
   when fewer runs answer the question.
 - **A slow test that passes says nothing:** only failed tests print their output. To see where a slow one's time goes,
@@ -101,18 +101,18 @@ The 2026-11-12 case: an endpoint's router parked a pool thread in its registry w
 and the PostgreSQL sql layers prepared statements synchronously from async code; on a 4-processor runner the
 pool's 4–5 threads were all parked and a recording hung in a synchronous socket read for over 10 seconds.
 
-**Synchronous tests starve the pool that a server in the same test process answers on.** xUnit v3's conservative
+**Synchronous tests starve the pool that a server in the same test process responds on.** xUnit v3's conservative
 scheduler runs each test on a pool thread, as many at once as the runner has processors: the pool's minimum. A test
 that waits seconds for a program, as the script scenarios wait for pwsh in `Process.WaitForExit`, holds its thread
-throughout. A Kestrel stand-in in that process then answers only once the pool adds a thread: after 0.5 s, or, with the
+throughout. A Kestrel stand-in in that process then responds only once the pool adds a thread: after 0.5 s, or, with the
 machine's processors 80% busy or more, after a second for each thread the pool has (`PortableThreadPool.GateThread`).
-`Task.Wait` tells the pool its thread blocks, and the pool adds threads at once; a wait on a wait handle, such as
+`Task.Wait` notifies the pool that its thread blocks, and the pool adds threads at once; a wait on a wait handle, such as
 `Process.WaitForExit`, doesn't. The 2026-12-11 case: ReleaseScripts.Specifications on CI's 4-processor Windows runners,
-88% busy, failed 14% of runs. Its stand-ins answered up to 4.4 s late, each answer the instant a pool stall ended. Since
+88% busy, failed 14% of runs. Its stand-ins responded up to 4.4 s late, each response the instant a pool stall ended. Since
 then, `ScenarioSpecification<TOutcome>` (DevScripts/ScriptScenarios) runs each scenario on a thread of its own, which
 `IAsyncLifetime.InitializeAsync` awaits. The probe that showed it, on the branch
 `flake-hunt/script-scenarios-thread-pool`, has a thread of its own queue a work item every 100 ms and log each that
-runs 200 ms or more late. Beside those stalls it logs when each stand-in got and answered a request, and when each
+runs 200 ms or more late. Beside those stalls it logs when each stand-in got and responded to a request, and when each
 script's read started and ended.
 
 **A program a test runs can leave a detached child that outlives it.** gh 2.106 ends by starting `gh send-telemetry`,
@@ -121,7 +121,7 @@ after found it "being used by another process", in 2% of runs, once the scenario
 The script scenarios set `GH_TELEMETRY=false` for every program they run. When a folder is in use right after the
 programs that used it ended, list the processes started since then: the same hunt's `ScenarioRepository.Dispose` does.
 
-**A synchronous socket read that the server never answers, with the server idle, is a send that never left.**
+**A synchronous socket read that the server never responds to, with the server idle, is a send that never left.**
 Npgsql 9 sends the second and later statements of a *synchronous* command, and flushes the whole command, from the
 thread pool, while the calling thread waits in `recv`. With the pool starved, `pg_stat_activity` shows as many idle
 backends in wait event `ClientRead` as the client has threads in `NpgsqlReadBuffer.Ensure`: each side waits for the
@@ -129,7 +129,7 @@ other. The 2026-11-24 case: the memory image state store's two-statement reads s
 work from `Task.Run`, on a 32-core machine, until each statement became a command of its own. `psql` from
 `C:\Program Files\PostgreSQL\18\bin` reads `pg_stat_activity` on any of the test servers during a stall.
 
-**On Linux, a synchronous socket read waits for a thread-pool thread too, even when the server has answered.** .NET
+**On Linux, a synchronous socket read waits for a thread-pool thread too, even when the server has responded.** .NET
 emulates a synchronous operation on a socket that has gone non-blocking, as Npgsql leaves every socket. The epoll thread
 wakes a reader already queued itself, but readiness that arrives before the reader is queued goes to the thread pool,
 and only a pool thread then wakes the reader: now and then, by a race. The fingerprint, in a dump: the reader in
@@ -159,7 +159,7 @@ seconds, so other tests of the run may fail beside the one that dumped.
 
 **A transaction that stays active long past its timeout, on an idle machine, is .NET 11.0.0 losing the timeout:**
 [dotnet/runtime#136986](https://github.com/dotnet/runtime/issues/136986). Threads starting transactions with new timeouts
-at the same moment can break the list `TransactionTable` keeps timeouts in, and every transaction beyond the break then
+at the same moment can break the list `TransactionTable` holds timeouts in, and every transaction beyond the break then
 runs on and commits. A test process, with its tests in parallel, does that now and then. The 2026-11-27 case, CI run
 46034651748: a tevent's handling with a timeout of a second ran ten seconds and committed. Late timer ticks under load
 were blamed for its first sighting, wrongly. `TransactionScopeCe.ExecuteAsync(action, timeout)` has a timer of its own
@@ -172,7 +172,7 @@ The reproduction and the server's acknowledgement before cancellation are in `de
 
 **On SQL Server, "Incorrect syntax near" a stray character, or "The incoming tabular data stream (TDS) protocol stream
 is incorrect. The TDS headers contained errors.", for a statement that is fine, means the server received a garbled
-request.** Two causes are known, and what the server received tells them apart:
+request.** Two causes are known, and what the server received distinguishes them:
 
 - **SqlClient's EventSource was enabled or disabled while the command was written.** SqlClient 6.1.3's
   `TdsParser.WriteRPCBatchHeaders` reads `SqlClientEventSource.Log.IsEnabled()` twice: to size a request's headers, and
@@ -230,7 +230,7 @@ What that hunt left for the next one:
   specification of a race: `WhenSqlClientHasClosedTheConnectionThatRan` in Compze.Sql.InternalSpecifications runs an
   action once a connection is back in SqlClient's pool, before its close returns.
 - **The 2026-12-07 hunt's tools,** on the branch `experiment/sqlclient-eventsource-toggling`: a script that runs
-  Compze.Sql.InternalSpecifications in several processes at once on threadripper; a probe, opt-in, that keeps each
+  Compze.Sql.InternalSpecifications in several processes at once on threadripper; a probe, opt-in, that records each
   physical connection's history from SqlClient's diagnostic events and writes it when a command on it fails garbled; and
   the experiment that toggles SqlClient's EventSource beside commands. Without them, the project's own loop on threadripper
   (`C-Test -Filter 'FullyQualifiedName~Compze.Sql.InternalSpecifications' -Iterations 40`) showed the flake once in 40.
@@ -242,13 +242,13 @@ kinds of gap, with the CPU idle and nothing pending in the thread pool: a fresh 
 threads in `sqlite3_step` running schema DDL), and an endpoint's container closing its connections, each close a WAL
 checkpoint that Microsoft.Data.Sqlite's `ClearPool` runs under one lock for the whole process, so the endpoint disposals
 of every test wait for each other. Same code, the pool's files moved to D:: 27 user stories over 10 s in 40 runs on C:,
-none on D:, and the suite twice as fast. CI kept them in `RUNNER_TEMP`, on D:, from then until Compze dropped SQLite on
+none on D:, and the suite twice as fast. CI stored them in `RUNNER_TEMP`, on D:, from then until Compze dropped SQLite on
 2026-12-05. Defender's real-time protection is off on those runners, and both
 drives are excluded. AccountManagement.Tests had taken 45 s to 2 m 45 s in 11 of the last 150 or so runs of the two
 SQLite jobs on Windows, against 30-40 s otherwise, unnoticed while no test failed.
-A stall on Windows with the CPU idle and no backlog in the pool: look at what the test keeps on C: first.
+A stall on Windows with the CPU idle and no backlog in the pool: look at what the test stores on C: first.
 
-**SQL Server LocalDB keeps a database on C: unless CREATE DATABASE names its files.** It puts one in the profile folder
+**SQL Server LocalDB stores a database on C: unless CREATE DATABASE names its files.** It puts one in the profile folder
 of its Windows account, whatever its default folder is set to (the machine-wide `DefaultData` of its version is ignored:
 probed 2026-12-10). The 2026-12-09 cases, CI runs 48431315825 and 48447626773: the DbPool service readied no database
 within its 30 s as the tests started ("8 being created or set up"), and in run 48428318008 a deck specification's commit
@@ -262,7 +262,7 @@ creation took 6.3 s, and SQL Server's `WRITELOG` waits fell from 231 s to 32 s a
 **LocalDB still waits for C: with the pool's databases on D:,** whose tempdb, system databases and default trace stay
 there. The 2026-12-09 case, CI run 48234352834: a scheduling specification went silent for 10 s and failed at the host's
 disposal, a tevent still held by its delivery stream. The 10 s was the disposal's own wait for no tessages in flight
-(`AwaitNoTessagesInFlightAsync`, 10 s by default), not a connection's patience; the database work of both endpoints was slow
+(`AwaitNoTessagesInFlightAsync`, 10 s by default), not a connection's timeout; the database work of both endpoints was slow
 throughout, and a best-effort test beside it stalled at the same seconds. On 2026-12-10, run 48654995909, three such
 specifications took 10 s each exactly while C:'s writes took 1.4 to 2.4 s, with LocalDB's longest page latch wait at 6.3 s.
 The hunt of it (`flake-hunt/windows-silent-ten-seconds`): on runners whose C: was healthy, about 470 runs of the class showed
@@ -270,7 +270,7 @@ no stall; with C: kept busy (`SLOW_C_DRIVE_WHILE_HUNTING`), 7 in 480 stalled 7 t
 as a dump and a probe of SqlClient's slow operations showed (a DDL statement 5.3 s, an inbox insert 4.4 s), and none in
 the transport. What didn't move LocalDB off C:: a junction for its instances folder, which left SQL Server denied access to
 master's files, and `ALTER DATABASE tempdb MODIFY FILE` with a restart, after which tempdb was still on C:. With the default
-trace off alone, the same hunt had 3 stalls in 480: no telling it apart. A hunt's first run on each runner starts cold: its
+trace off alone, the same hunt had 3 stalls in 480: indistinguishable. A hunt's first run on each runner starts cold: its
 first scheduling specification took up to 9 s.
 
 **LocalDB's resource database is on C: too, beside its program, and a system procedure's first run reads its code from
@@ -285,7 +285,7 @@ look at what it reads from the resource database, which `Show-SqlServerLocalDbWa
 
 **On a developer machine, Defender scans the temp folder, and a file open waits for its scan.** The 2026-12-05 case:
 the interprocess object's specifications in Compze.Threading.Specifications timed out in about one full suite in three on
-threadripper, never here, each call stuck in `CreateFile` under `InterprocessObjectFile.Read`. Threadripper's runs kept
+threadripper, never here, each call stuck in `CreateFile` under `InterprocessObjectFile.Read`. Threadripper's runs stored
 their files in Magnus's temp folder, which Defender scans; the aigents' temp folder here, `C:\Dev\AgentTMP`, it doesn't.
 The interprocess object then wrote a new file for every update and opened it for every read, so each read after an update
 waited for a fresh scan (it keeps its file mapped for an instance's life since, and opens it once per instance), and under a full suite Defender's queue made that 0.3 to 2 s, past 10 s at worst. Its tests
@@ -310,7 +310,7 @@ by Defender's `MpAsyncScanWorkerThread`. Others waited in `Ntfs!NtfsConvertToNon
 synchronous write to a busy disk, as the object pads its staging file to its capacity.
 
 **When SQL Server is slow and the DbPool service's log says nothing, read SQL Server's plan cache.** For each statement
-it kept a plan of, `sys.dm_exec_query_stats` tells how often it ran, its slowest run and the processor time it used:
+it cached a plan of, `sys.dm_exec_query_stats` reports how often it ran, its slowest run and the processor time it used:
 
 ```sql
 SELECT TOP 25 SUM(qs.execution_count) AS runs, MAX(qs.max_elapsed_time) / 1000 AS slowest_ms,
@@ -326,6 +326,6 @@ within 30 seconds`. Two timed out in SQL that needed no thread-pool thread. The 
 kymo showed sqlservr on 15 to 25 of the 32 cores while Cloyt's specifications ran beside the gate. The
 plan cache had the service's own search for the sessions holding locks in a returned database first: 12,000 s of
 processor time, up to 45 s a run. The service's restarts had planned that search for every database while the
-instance was quiet, and those kept plans listed every lock of the instance once for each of its user sessions. A
+instance was quiet, and those cached plans listed every lock of the instance once for each of its user sessions. A
 return waits for the search whenever a session is still connected to its database. DbPool 0.17.1-alpha lists the
-locks once, and logs each request it refuses on a deadline as a warning. Compare the execution count and total worker time of the lock query across the stall.
+locks once, and logs each request it rejects on a deadline as a warning. Compare the execution count and total worker time of the lock query across the stall.

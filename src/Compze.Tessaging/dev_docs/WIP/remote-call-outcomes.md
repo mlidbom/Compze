@@ -98,7 +98,7 @@ serialization errors retain their own diagnostics.
 - **Loopback.** Use the same execution context, reply classification and result copying with a separate admission gate in
   `TypermediaLoopback`. Give the caller a cancellable wait on endpoint-owned execution, including a handler that
   blocks before returning its task. Track that execution and its scope to completion even after
-  abandonment. `ICreateMyOwnResultTuery.CreateResult()` checks the budget before its caller-local fast path. It
+  abandonment. `IResultCreatingTuery.CreateResult()` checks the budget before its caller-local fast path. It
   invokes no endpoint handler. Strictly-local navigation and this endpoint's administration API have their own
   contracts.
 

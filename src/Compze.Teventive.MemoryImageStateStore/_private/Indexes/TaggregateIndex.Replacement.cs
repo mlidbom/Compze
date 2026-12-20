@@ -27,7 +27,7 @@ partial class TaggregateIndex<TTaggregate, TKey>
       {
          if(_loaded[position] is not TTaggregate taggregate) return;
          var keys = _index.GetDistinctKeys(taggregate);
-         if(keys.Length > 0) _entriesByPosition[position] = new IndexEntry(_index._store.Reference<TTaggregate>(taggregate.Id), keys);
+         if(keys.Length > 0) _entriesByPosition[position] = new IndexEntry(_index._store.GetReference<TTaggregate>(taggregate.Id), keys);
       }
 
       public void BuildLookupByKey() =>

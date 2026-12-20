@@ -37,7 +37,7 @@ public static class PublisherTevent
    ///<summary>The wrapper type every wrapping of <paramref name="teventType"/> is assignable to: <see cref="IPublisherTevent{TTevent}"/> closed over it.<br/>
    /// This is the one translation rule of the routing model: subscribing to, filtering by, or ignoring an inner tevent type means matching every<br/>
    /// <see cref="IPublisherTevent{TTevent}"/> of it. A type that is already a wrapper type passes through unchanged.</summary>
-   public static Type WrapperTypeMatchingAllWrappingsOf(Type teventType) =>
+   public static Type GetWrapperInterfaceType(Type teventType) =>
       teventType.Is<IPublisherTevent<ITevent>>() ? teventType : typeof(IPublisherTevent<>).MakeGenericType(teventType);
 }
 

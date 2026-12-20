@@ -26,7 +26,7 @@ public abstract class Tentity<TParent,
    where TTentityTeventImplementation : TParentTeventImplementation, TTentityTevent
    where TTentityCreatedTevent : TTentityTevent
    where TTentity : Tentity<TParent, TParentTevent, TParentTeventImplementation, TTentity, TTentityTeventImplementation, TTentityTevent, TTentityCreatedTevent, TTentityTeventIdGetterSetter>
-   where TTentityTeventIdGetterSetter : IGetSetTaggregateEntityTeventEntityId<TTentityTeventImplementation, TTentityTevent>
+   where TTentityTeventIdGetterSetter : ITeventEntityIdGetterSetter<TTentityTeventImplementation, TTentityTevent>
 {
    static Tentity() => TaggregateTypeValidator<TTentity, TTentityTeventImplementation, TTentityTevent>.AssertValidStaticStructure();
 
@@ -48,13 +48,13 @@ public abstract class Tentity<TParent,
    private protected static TeventRouting<TTentity, TTentityTevent> DeclareTentityAppliers(Action<TeventRouting<TTentity, TTentityTevent>.Declaration> declare) =>
       TeventRouting<TTentity, TTentityTevent>.DeclareAppliers(it =>
       {
-         it.For<TTentityCreatedTevent>(static (entity, created) => entity._id = IdGetterSetter.GetId(created)._assert().NotNull());
+         it.For<TTentityCreatedTevent>(static (entity, created) => entity._id = IdGetterSetter.GetEntityId(created)._assert().NotNull());
          declare(it);
       });
 
    protected override void Publish(TTentityTeventImplementation tevent)
    {
-      var id = IdGetterSetter.GetId(tevent);
+      var id = IdGetterSetter.GetEntityId(tevent);
       if(id is null)
       {
          IdGetterSetter.SetEntityId(tevent, Id);
@@ -86,7 +86,7 @@ public abstract class Tentity<TParent,
 #pragma warning restore CS0618
       }
 
-      protected override EntityId GetEntityId(TTentityTevent tevent) => IdGetter.GetId(tevent)._assert().NotNull();
+      protected override EntityId GetEntityId(TTentityTevent tevent) => IdGetter.GetEntityId(tevent)._assert().NotNull();
       protected override bool IsCreationTevent(TTentityTevent tevent) => tevent is TTentityCreatedTevent;
 
       ///<summary>A new entity of the parent. It applies its created tevent itself, which gives it its id.</summary>

@@ -36,7 +36,7 @@ public class Given_handlers_that_return_null : UniversalTestBase
 
    sealed class LocalTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<LocalTuery, Lookup>;
    sealed class LocalTommand : StrictlyLocal.Tommands.StrictlyLocalTommand<Lookup>;
-   sealed class SelfCreatingTuery : IRemotableCreateMyOwnResultTuery<Lookup>
+   sealed class SelfCreatingTuery : IRemotableResultCreatingTuery<Lookup>
    {
       public Lookup CreateResult() => null!;
    }

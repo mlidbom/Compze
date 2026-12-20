@@ -152,13 +152,13 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
 
       ///<summary>Whether the failed tessage is of <paramref name="tessageType"/>: the application tessage is assignable to it, or the<br/>
       /// type it travelled as is, matched as the routing matches it. For a tevent type, the routing matches every<br/>
-      /// <see cref="IPublisherTevent{TTevent}"/> of it (<see cref="PublisherTevent.WrapperTypeMatchingAllWrappingsOf"/>), so a<br/>
+      /// <see cref="IPublisherTevent{TTevent}"/> of it (<see cref="PublisherTevent.GetWrapperInterfaceType"/>), so a<br/>
       /// tevent that failed deserialization still matches the type its wrapper declares.</summary>
       internal bool MatchesTessageType(Type tessageType) =>
          _applicationTessageType?.IsAssignableTo(tessageType) == true
       || GetRoutingType(tessageType).IsAssignableFrom(_transportTessageType);
 
-      static Type GetRoutingType(Type tessageType) => tessageType.Is<ITevent>() ? PublisherTevent.WrapperTypeMatchingAllWrappingsOf(tessageType) : tessageType;
+      static Type GetRoutingType(Type tessageType) => tessageType.Is<ITevent>() ? PublisherTevent.GetWrapperInterfaceType(tessageType) : tessageType;
    }
 
    class TrackerState

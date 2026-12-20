@@ -20,16 +20,16 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
          _vocabReferences = BulkReader.GetAllReferences<StoredVocab>();
       }
 
-      [PCT] public void CurrentIfPresent_reads_the_instances_held_for_update() =>
+      [PCT] public void CurrentOrNone_reads_the_instances_held_for_update() =>
          InUnitOfWork(taggregates =>
          {
             var user = taggregates.GetForUpdate<User>(_userId);
             var vocab = taggregates.GetForUpdate<StoredVocab>(_vocabId);
-            _userReferences.Single().CurrentIfPresent.Must().Satisfy(it => it is Option<ITaggregate>.Some some && ReferenceEquals(some.Value, user));
-            _vocabReferences.Single().CurrentIfPresent.Must().Satisfy(it => it is Option<StoredVocab>.Some some && ReferenceEquals(some.Value, vocab));
+            _userReferences.Single().CurrentOrNone.Must().Satisfy(it => it is Option<ITaggregate>.Some some && ReferenceEquals(some.Value, user));
+            _vocabReferences.Single().CurrentOrNone.Must().Satisfy(it => it is Option<StoredVocab>.Some some && ReferenceEquals(some.Value, vocab));
          });
 
-      [PCT] public void CurrentIfPresent_is_None_inside_the_unit_of_work_that_deletes_both_and_after_it_commits()
+      [PCT] public void CurrentOrNone_is_None_inside_the_unit_of_work_that_deletes_both_and_after_it_commits()
       {
          InUnitOfWork(taggregates =>
          {
@@ -41,24 +41,24 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
 
          void BothReferencesReadNone()
          {
-            _userReferences.Single().CurrentIfPresent.Must().Satisfy(it => it is Option<ITaggregate>.None);
-            _vocabReferences.Single().CurrentIfPresent.Must().Satisfy(it => it is Option<StoredVocab>.None);
+            _userReferences.Single().CurrentOrNone.Must().Satisfy(it => it is Option<ITaggregate>.None);
+            _vocabReferences.Single().CurrentOrNone.Must().Satisfy(it => it is Option<StoredVocab>.None);
          }
       }
 
-      [PCT] public void StillPresent_skips_a_taggregate_deleted_between_two_calls_to_MoveNext()
+      [PCT] public void SelectExisting_skips_a_taggregate_deleted_between_two_calls_to_MoveNext()
       {
-         using var taggregates = _userReferences.Concat(_vocabReferences).StillPresent().GetEnumerator();
+         using var taggregates = _userReferences.Concat(_vocabReferences).SelectExisting().GetEnumerator();
          taggregates.MoveNext().Must().BeTrue();
          taggregates.Current.Id.Must().Be(_userId);
          InUnitOfWork(updater => updater.GetForUpdate<StoredVocab>(_vocabId).Delete());
          taggregates.MoveNext().Must().BeFalse();
       }
 
-      [PCT] public void each_enumeration_of_StillPresent_skips_users_and_vocab_deleted_since_GetAllReferences()
+      [PCT] public void each_enumeration_of_SelectExisting_skips_users_and_vocab_deleted_since_GetAllReferences()
       {
-         var users = _userReferences.StillPresent();
-         var vocab = _vocabReferences.StillPresent();
+         var users = _userReferences.SelectExisting();
+         var vocab = _vocabReferences.SelectExisting();
          users.Select(it => it.Id).Must().SequenceEqual([_userId]);
          vocab.Select(it => it.Id).Must().SequenceEqual([_vocabId]);
 
