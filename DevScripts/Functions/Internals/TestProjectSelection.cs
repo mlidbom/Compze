@@ -12,7 +12,7 @@
 //     the test projects the solution builds that aren't built.
 //   TestProjectSelection.cs check <folder>
 //     Checks what match rests on against the tests that ran, by the TRX files in the folder, such as those C-Test
-//     -KeepResultsIn stores: that each test's name is among those it reads in the test's assembly. Writes those that aren't,
+//     -ResultsDirectory stores: that each test's name is among those it reads in the test's assembly. Writes those that aren't,
 //     and exits 1 if there are any. Run it after an upgrade of xUnit, or of the VSTest adapter.
 //
 // It errs on the side of running: a project it wrongly leaves out would hide its tests, while one it wrongly includes only

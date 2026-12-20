@@ -1,12 +1,12 @@
 # NOTE: Scripts that make changes should NOT log everything they do. They should only write output if something goes wrong.
-function C-VM-ConverseWhileTheLabMachineVanishes {
+function C-VM-TestLabEndpointInterruptions {
     <#
     .SYNOPSIS
-    Holds a conversation with the lab endpoint while the lab machine is made to vanish and to come back, and writes what each tuery experienced
+    Holds a conversation with the lab endpoint across an interruption of the lab machine, and writes what each tuery experienced
 
     .DESCRIPTION
     Starts one of the lab program's ways to converse on the host, against the lab endpoint in the lab machine. A few
-    seconds in, it makes the machine vanish as requested, and later brings it back. When the conversation is over
+    seconds in, it interrupts the machine as requested, and later ends the interruption. When the conversation is over
     it writes one timeline, in time order: what was done to the machine (the lines marked >>>>>>), what the conversing
     side logged, and one line for each tuery, its duration and any failure.
 
@@ -18,7 +18,7 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
                            server on the host, and finds the lab endpoint through the lab registry. This command starts
                            the lab endpoint itself, before the registry server exists, with the registry server's listen address.
 
-    The ways to vanish:
+    The interruptions:
 
       Pause              The machine is paused, then resumed. Nothing in it runs meanwhile, and no notification is sent.
       DisconnectNetwork  Its network adapter is disconnected from the virtual switch, then connected again. The guest
@@ -38,7 +38,7 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
     the host's address. In the lab this took about ten seconds after the guest resumed and its keepalive detected
     the lost connection. During that interval the host's connection attempts received no response.
 
-    -KeepTheGuestInTheHostsNeighborCache maintains a permanent neighbor entry for the duration of the run.
+    -UsePermanentGuestNeighborEntry maintains a permanent neighbor entry for the duration of the run.
     The host continues sending packets directly to the guest even while it is paused.
     (Measured 2026-12-03 with a packet capture on the host.)
 
@@ -56,28 +56,28 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
     host starts, different ones each time, and nothing may listen in them (50505, the port until 2026-12-03, was in
     such a range after a restart).
 
-    .PARAMETER Vanish
-    How the machine vanishes: Pause, DisconnectNetwork, TurnOff, KillLabProgram, RestartLabProgram or Never.
+    .PARAMETER Interruption
+    How the machine is interrupted: Pause, DisconnectNetwork, TurnOff, KillLabProgram, RestartLabProgram or Never.
 
     .PARAMETER ConversationOptions
     Options for the lab program's ways to converse, as it takes them, such as '--tueries-per-round', '8'. Run the lab
     program without arguments to see them. '--for' is set by this command.
 
-    .PARAMETER SecondsBeforeVanishing
-    How long the conversation runs before the machine vanishes.
+    .PARAMETER SecondsBeforeInterruption
+    How long the conversation runs before the interruption.
 
-    .PARAMETER SecondsVanished
-    How long the machine stays vanished.
+    .PARAMETER InterruptionSeconds
+    How long the interruption lasts.
 
-    .PARAMETER SecondsAfterComingBack
-    How long the conversation goes on after the machine is back.
+    .PARAMETER SecondsAfterRecovery
+    How long the conversation goes on after the interruption has ended.
 
-    .PARAMETER KeepTheGuestInTheHostsNeighborCache
+    .PARAMETER UsePermanentGuestNeighborEntry
     Gives the host a permanent entry for the guest in its neighbor cache while the conversation goes on, and removes
     it afterwards: the host's Windows then never marks the guest unreachable. Needs an elevated process on the host;
     on another machine's Hyper-V it is one.
 
-    .PARAMETER FailuresInFull
+    .PARAMETER ShowFullExceptions
     Also write, the first time a tuery fails in each way, the whole exception. Without it a failure is its one line.
 
     .PARAMETER OnThisMachine
@@ -85,15 +85,15 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
     (Get-ConfiguredHyperVHost). On such a host, the host is the side that converses with the guest.
 
     .EXAMPLE
-    C-VM-ConverseWhileTheLabMachineVanishes -LabEndpointAddress (C-VM-StartLabEndpoint) -Vanish Pause
+    C-VM-TestLabEndpointInterruptions -LabEndpointAddress (C-VM-StartLabEndpoint) -Interruption Pause
 
     .EXAMPLE
-    C-VM-ConverseWhileTheLabMachineVanishes -ThroughRegistry -Vanish RestartLabProgram
+    C-VM-TestLabEndpointInterruptions -ThroughRegistry -Interruption RestartLabProgram
     The lab endpoint leaves the registry when its program is killed, and is found again at its new address
 
     .EXAMPLE
-    C-VM-ConverseWhileTheLabMachineVanishes -LabEndpointAddress $address -Vanish DisconnectNetwork -ConversationOptions '--tueries-per-round', '8', '--pause-between-rounds', '20000' -SecondsBeforeVanishing 3 -SecondsVanished 14
-    Eight connections sit idle in the client's pool while the machine is away, and are needed again once it is back
+    C-VM-TestLabEndpointInterruptions -LabEndpointAddress $address -Interruption DisconnectNetwork -ConversationOptions '--tueries-per-round', '8', '--pause-between-rounds', '20000' -SecondsBeforeInterruption 3 -InterruptionSeconds 14
+    Eight connections sit idle in the client's pool during the interruption, and are needed again once it has ended
     #>
     [CmdletBinding(DefaultParameterSetName = 'ToldTheAddress')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]
@@ -109,14 +109,14 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
 
         [Parameter(Mandatory)]
         [ValidateSet('Pause', 'DisconnectNetwork', 'TurnOff', 'KillLabProgram', 'RestartLabProgram', 'Never')]
-        [string]$Vanish,
+        [string]$Interruption,
 
         [string[]]$ConversationOptions = @(),
-        [int]$SecondsBeforeVanishing = 5,
-        [int]$SecondsVanished = 30,
-        [int]$SecondsAfterComingBack = 25,
-        [switch]$KeepTheGuestInTheHostsNeighborCache,
-        [switch]$FailuresInFull,
+        [int]$SecondsBeforeInterruption = 5,
+        [int]$InterruptionSeconds = 30,
+        [int]$SecondsAfterRecovery = 25,
+        [switch]$UsePermanentGuestNeighborEntry,
+        [switch]$ShowFullExceptions,
         [switch]$OnThisMachine
     )
 
@@ -129,7 +129,7 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
         return
     }
     $labProgram = Join-Path $builtLabProgram "$labProgramName.exe"
-    if ($Vanish -eq 'RestartLabProgram' -and -not $ThroughRegistry) {
+    if ($Interruption -eq 'RestartLabProgram' -and -not $ThroughRegistry) {
         Write-CommandFailure -Command $PSCmdlet -Message "RestartLabProgram needs -ThroughRegistry: the lab endpoint comes back at a new address, which a pure client configured with the old one never discovers."
         return
     }
@@ -149,15 +149,15 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
         try { $listener.LocalEndpoint.Port } finally { $listener.Stop() }
     }
 
-    $secondsOfConversation = $SecondsBeforeVanishing + $SecondsVanished + $SecondsAfterComingBack
+    $secondsOfConversation = $SecondsBeforeInterruption + $InterruptionSeconds + $SecondsAfterRecovery
     if ($ThroughRegistry) {
         $hostAddress = Get-LabHostAddress
         if (-not $RegistryServerPort) { $RegistryServerPort = Get-FreePortOn $hostAddress }
-        $registryServerListensAt = "${hostAddress}:$RegistryServerPort"
-        Mark "starting the lab endpoint in the guest, with registry server address $registryServerListensAt"
-        $startedAt = C-VM-StartLabEndpoint -RegistryServerListensAt $registryServerListensAt -OnThisMachine
+        $registryServerAddress = "${hostAddress}:$RegistryServerPort"
+        Mark "starting the lab endpoint in the guest, with registry server address $registryServerAddress"
+        $startedAt = C-VM-StartLabEndpoint -RegistryServerAddress $registryServerAddress -OnThisMachine
         Mark "the lab endpoint listens at $startedAt"
-        $howToConverse = @('converse-through-registry', $registryServerListensAt)
+        $howToConverse = @('converse-through-registry', $registryServerAddress)
     } else {
         $howToConverse = @('converse', $LabEndpointAddress)
     }
@@ -177,13 +177,13 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
 
     $conversationOutput = Join-Path ([IO.Path]::GetTempPath()) "Compze\conversation-with-the-lab-endpoint-$([Guid]::NewGuid().ToString('N'))"
     New-Item -ItemType Directory -Path (Split-Path $conversationOutput -Parent) -Force | Out-Null
-    if ($KeepTheGuestInTheHostsNeighborCache) { Add-PermanentNeighborEntryForTheGuest }
+    if ($UsePermanentGuestNeighborEntry) { Add-PermanentNeighborEntryForTheGuest }
     try {
         $conversation = Start-Process $labProgram -ArgumentList ($howToConverse + @('--for', $secondsOfConversation) + $ConversationOptions) `
             -RedirectStandardOutput "$conversationOutput.log" -RedirectStandardError "$conversationOutput.errors.log" -PassThru -WindowStyle Hidden
 
-        Start-Sleep -Seconds $SecondsBeforeVanishing
-        switch ($Vanish) {
+        Start-Sleep -Seconds $SecondsBeforeInterruption
+        switch ($Interruption) {
             'Pause'             { Mark 'pausing the machine'; Suspend-VM -Name $machine.Name; Mark 'the machine is paused' }
             'DisconnectNetwork' { Mark 'disconnecting the machine from the network'; Disconnect-VMNetworkAdapter -VMName $machine.Name; Mark 'the machine is disconnected' }
             'TurnOff'           { Mark 'turning the machine off'; Stop-VM -Name $machine.Name -TurnOff -Force; Mark 'the machine is off' }
@@ -191,17 +191,17 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
             'RestartLabProgram' { Mark 'killing the lab program in the guest'; Stop-LabProgramInGuest; Mark 'the lab program is killed' }
             'Never'             { Mark 'nothing is done to the machine' }
         }
-        Start-Sleep -Seconds $SecondsVanished
-        switch ($Vanish) {
+        Start-Sleep -Seconds $InterruptionSeconds
+        switch ($Interruption) {
             'Pause'             { Mark 'resuming the machine'; Resume-VM -Name $machine.Name; Mark 'the machine is resumed' }
             'DisconnectNetwork' { Mark 'connecting the machine to the network again'; Connect-VMNetworkAdapter -VMName $machine.Name -SwitchName $machine.Switch; Mark 'the machine is connected again' }
             'TurnOff'           { Mark 'the machine stays off' }
             'KillLabProgram'    { Mark 'the lab program stays killed' }
-            'RestartLabProgram' { Mark 'starting the lab program in the guest again'; $startedAt = C-VM-StartLabEndpoint -RegistryServerListensAt $registryServerListensAt -OnThisMachine; Mark "the lab endpoint listens at $startedAt" }
+            'RestartLabProgram' { Mark 'starting the lab program in the guest again'; $startedAt = C-VM-StartLabEndpoint -RegistryServerAddress $registryServerAddress -OnThisMachine; Mark "the lab endpoint listens at $startedAt" }
         }
 
         # A tuery sent just before the conversation's time is up may take the connect timeout to fail.
-        if (-not $conversation.WaitForExit(($SecondsAfterComingBack + 90) * 1000)) {
+        if (-not $conversation.WaitForExit(($SecondsAfterRecovery + 90) * 1000)) {
             Mark 'the conversation had not ended 90 s after it should have: killing it'
             $conversation.Kill()
         }
@@ -213,7 +213,7 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
             elseif ($timeline.Count -gt 0) { $timeline[$timeline.Count - 1].Lines.Add($line) }
         }
         foreach ($mark in $whatWasDoneToTheMachine) { $timeline.Add([pscustomobject]@{ Time = $mark.Substring(0, 12); Lines = [Collections.Generic.List[string]]@($mark) }) }
-        if (-not $FailuresInFull) { $timeline = @($timeline | Where-Object { $_.Lines[0] -notmatch 'the first failure of that kind, in full:' }) }
+        if (-not $ShowFullExceptions) { $timeline = @($timeline | Where-Object { $_.Lines[0] -notmatch 'the first failure of that kind, in full:' }) }
         $timeline | Sort-Object Time -Stable | ForEach-Object { $_.Lines }
 
         $conversationErrors = Get-Content "$conversationOutput.errors.log" -ErrorAction SilentlyContinue
@@ -223,7 +223,7 @@ function C-VM-ConverseWhileTheLabMachineVanishes {
         }
         $global:LASTEXITCODE = 0
     } finally {
-        if ($KeepTheGuestInTheHostsNeighborCache) { Remove-PermanentNeighborEntryForTheGuest }
+        if ($UsePermanentGuestNeighborEntry) { Remove-PermanentNeighborEntryForTheGuest }
         Remove-Item "$conversationOutput.log", "$conversationOutput.errors.log" -ErrorAction SilentlyContinue
     }
 }

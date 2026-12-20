@@ -42,7 +42,7 @@ host restarts. The lab machine has 10.77.42.10 on each host, set in its Windows 
   seconds after a paused guest stops answering, the host's Windows marks it unreachable, sends what is meant for it to
   the default gateway, and finds it again only when the guest asks for the host, ten seconds or more after the resume.
   The host's connects go unanswered meanwhile, whatever Compze does.
-  `C-VM-ConverseWhileTheLabMachineVanishes -KeepTheGuestInTheHostsNeighborCache` takes it out of a run.
+  `C-VM-TestLabEndpointInterruptions -UsePermanentGuestNeighborEntry` takes it out of a run.
 - **No port can be named for good on a Hyper-V host:** it sets ranges of ports aside for itself at each start, other
   ones each time (`netsh interface ipv4 show excludedportrange protocol=tcp`). Listening in one fails with socket error
   10013. The registry server's port is one Windows picks.

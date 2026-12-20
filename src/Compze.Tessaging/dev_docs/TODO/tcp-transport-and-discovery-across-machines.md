@@ -54,11 +54,11 @@ with another way to connect, so it was built again:
 On threadripper, between the host and the lab machine, whose only .NET is the base runtime (.NET 11.0.0).
 
 - **Through the registry, with the lab program killed and started again 12 s later**
-  (`C-VM-ConverseWhileTheLabMachineVanishes -ThroughRegistry -Vanish RestartLabProgram`): 103 tueries completed,
+  (`C-VM-TestLabEndpointInterruptions -ThroughRegistry -Interruption RestartLabProgram`): 103 tueries completed,
   none failed. A tuery took 2 to 4 ms. The conversing endpoint stopped delivering to the lab endpoint 20 ms
   before the command reported the kill done: the registry server notified it. The tuery issued meanwhile waited 24 s
   for a response from the new address.
-- **A pure client, with the machine paused for 22 s** (`-Vanish Pause`): 14 completed, 3 failed.
+- **A pure client, with the machine paused for 22 s** (`-Interruption Pause`): 14 completed, 3 failed.
   - The tuery that was on the connection failed after 9.5 s with `TessageOutcomeUnknownException`: keepalive
     ended the connection.
   - The next two failed after 5.0 s each with `TessageNotExecutedException`: no response to the connection request.
@@ -76,7 +76,7 @@ On threadripper again, with the lab machine on the switch `Lab NAT` (`DevScripts
 lab"). The logs and the packet captures are not tracked in the repository.
 
 - **A replacement connection is served at once, while the server still holds the old one.** A pure client, the
-  machine paused for 22 s, `-KeepTheGuestInTheHostsNeighborCache` (below). From a packet capture on the host:
+  machine paused for 22 s, `-UsePermanentGuestNeighborEntry` (below). From a packet capture on the host:
   the client's introduction reached the resumed guest, the guest closed the old connection 2 ms later, and its
   acceptance of the new one left 10 ms after the introduction. The tuery in progress across the resume
   received a response 1.0 s after it was issued, one second being the wait before its connect was sent again, and the
@@ -268,7 +268,7 @@ What each of these looks like to a conversation was observed, not only reasoned:
   `C:\CompzeVMLab`: a clone of the baseline of Deskmancer's Windows 11 24H2 machine, connected to Hyper-V's
   Default Switch. Its Windows has the host's .NET runtime and no ASP.NET Core runtime. DevScripts' `C-VM-*`
   commands create it, start it from its `baseline` checkpoint, start the lab endpoint in it, and hold a
-  conversation while it is made to vanish (`C-VM-ConverseWhileTheLabMachineVanishes`, which repeats the runs
+  conversation while it is interrupted (`C-VM-TestLabEndpointInterruptions`, which repeats the runs
   behind the table below).
 - **The network between the two** was the Default Switch then: the guest got an address there that the host
   could connect to, and reached the internet through it. Since 2026-12-02 it is the switch `Lab NAT`, the same on
@@ -503,7 +503,7 @@ recommend."
 The lab program has a second way to converse, `converse-through-registry`: a conversing endpoint on the host
 that receives no address. It hosts the registry server, as a specification process would, and finds the lab
 endpoint through the lab registry. The lab endpoint in the guest receives only the server's listening address, and
-is started before the server exists. `C-VM-ConverseWhileTheLabMachineVanishes -ThroughRegistry` runs it.
+is started before the server exists. `C-VM-TestLabEndpointInterruptions -ThroughRegistry` runs it.
 
 **What a conversation through the registry experienced** (a Debug build, one run of each):
 

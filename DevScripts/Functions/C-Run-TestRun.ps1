@@ -31,7 +31,7 @@ function C-Run-TestRun {
     a test starts inherit. Not in dotnet test's own environment, which the MSBuild nodes it starts would inherit, and such a
     node may stay to serve later builds.
 
-    .PARAMETER KeepResultsIn
+    .PARAMETER ResultsDirectory
     Moves the run's TRX files into a folder of their own under this folder once counted. By default they are deleted, unless
     a test process crashed: then they are left in the folder they were written to, under the temporary folder.
 
@@ -97,7 +97,7 @@ function C-Run-TestRun {
 
         [hashtable]$TestProcessEnvironmentVariables = @{},
 
-        [string]$KeepResultsIn,
+        [string]$ResultsDirectory,
 
         [string]$Filter,
 
@@ -110,8 +110,8 @@ function C-Run-TestRun {
 
     # Run tests and capture output. Each test assembly also writes its results to a TRX file, which the counts are read from:
     # test hosts running side by side can write their summaries onto one console line, which a count from the console misses.
-    $resultsDirectory = Join-Path ([IO.Path]::GetTempPath()) "compze-test-results-$([guid]::NewGuid())"
-    $testArguments = @('test', $SolutionPath, '--no-build', '--logger', 'trx', '--results-directory', $resultsDirectory)
+    $runResultsDirectory = Join-Path ([IO.Path]::GetTempPath()) "compze-test-results-$([guid]::NewGuid())"
+    $testArguments = @('test', $SolutionPath, '--no-build', '--logger', 'trx', '--results-directory', $runResultsDirectory)
     if ($Filter) {
         $testArguments += @('--filter', $Filter)
     }
@@ -156,8 +156,8 @@ function C-Run-TestRun {
     # path would read as a character class.
     $testAssemblyRuns = @()
     $outputOfPassedTests = @()
-    if (Test-Path -LiteralPath $resultsDirectory) {
-        foreach ($resultsFile in Get-ChildItem -LiteralPath $resultsDirectory -Filter *.trx) {
+    if (Test-Path -LiteralPath $runResultsDirectory) {
+        foreach ($resultsFile in Get-ChildItem -LiteralPath $runResultsDirectory -Filter *.trx) {
             [xml]$results = Get-Content -LiteralPath $resultsFile.FullName -Raw
             foreach ($result in $results.TestRun.Results.UnitTestResult) {
                 $executed++
@@ -208,14 +208,14 @@ function C-Run-TestRun {
 
         # A crashed test process's output is shown only in part when it is long, so the TRX files are then left where they are,
         # for the rest of it.
-        if ($KeepResultsIn) {
-            New-Item -ItemType Directory -Force -Path $KeepResultsIn | Out-Null
-            Copy-Item -LiteralPath $resultsDirectory -Destination $KeepResultsIn -Recurse
-            Remove-Item -LiteralPath $resultsDirectory -Recurse -Force
-            $storedResultsDirectory = Join-Path $KeepResultsIn (Split-Path -Leaf $resultsDirectory)
+        if ($ResultsDirectory) {
+            New-Item -ItemType Directory -Force -Path $ResultsDirectory | Out-Null
+            Copy-Item -LiteralPath $runResultsDirectory -Destination $ResultsDirectory -Recurse
+            Remove-Item -LiteralPath $runResultsDirectory -Recurse -Force
+            $storedResultsDirectory = Join-Path $ResultsDirectory (Split-Path -Leaf $runResultsDirectory)
             $testAssemblyRuns | ForEach-Object { $_.ResultsFile = Join-Path $storedResultsDirectory (Split-Path -Leaf $_.ResultsFile) }
         } elseif (-not ($testAssemblyRuns | Where-Object TestProcessCrashed)) {
-            Remove-Item -LiteralPath $resultsDirectory -Recurse -Force
+            Remove-Item -LiteralPath $runResultsDirectory -Recurse -Force
             $testAssemblyRuns | ForEach-Object { $_.ResultsFile = $null }
         }
     }

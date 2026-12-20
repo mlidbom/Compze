@@ -93,7 +93,7 @@ function C-Test {
 
     The GC is among a test assembly's inputs: one that passed on workstation GC runs again on server GC, and the other way round.
 
-    .PARAMETER KeepResultsIn
+    .PARAMETER ResultsDirectory
     Stores each test run's TRX files, the test results with each failure's message and stack trace, in a folder of its own
     under this folder. By default they are deleted once counted, unless a test process crashed: then they are left under
     the temporary folder, and it says where. A relative path is relative to the current folder.
@@ -205,7 +205,7 @@ function C-Test {
         [int]$MaxParallelAssemblies = $script:DefaultMaxParallelTestAssemblies,
         [int]$MaxParallelThreads = $script:DefaultMaxParallelTestThreads,
         [switch]$ServerGc,
-        [string]$KeepResultsIn,
+        [string]$ResultsDirectory,
         [switch]$ShowOutput,
         [int]$Iterations = 1,
         [string[]]$Combinations,
@@ -225,8 +225,8 @@ function C-Test {
     }
 
     # Relative to the caller's folder, before the Push-Location below.
-    if ($KeepResultsIn) {
-        $KeepResultsIn = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($KeepResultsIn)
+    if ($ResultsDirectory) {
+        $ResultsDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ResultsDirectory)
     }
 
     Push-Location $script:CompzeSrcRoot
@@ -286,7 +286,7 @@ function C-Test {
             }
 
             # Run tests
-            $testRunResult = C-Run-TestRun -SolutionPath $solutionToTest -SingleThreaded:$SingleThreadedTesting -MaxParallelAssemblies $MaxParallelAssemblies -MaxParallelThreads $MaxParallelThreads -TestProcessEnvironmentVariables $testProcessEnvironmentVariables -KeepResultsIn $KeepResultsIn -Filter $Filter -TestAssembliesToSkip $testAssembliesToSkip.Name -ChosenCombinations $Combinations
+            $testRunResult = C-Run-TestRun -SolutionPath $solutionToTest -SingleThreaded:$SingleThreadedTesting -MaxParallelAssemblies $MaxParallelAssemblies -MaxParallelThreads $MaxParallelThreads -TestProcessEnvironmentVariables $testProcessEnvironmentVariables -ResultsDirectory $ResultsDirectory -Filter $Filter -TestAssembliesToSkip $testAssembliesToSkip.Name -ChosenCombinations $Combinations
             
             # Collect failed tests from this iteration
             if ($testRunResult.FailedTests -and $testRunResult.FailedTests.Count -gt 0) {

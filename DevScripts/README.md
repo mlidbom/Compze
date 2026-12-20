@@ -42,7 +42,7 @@ Every command that builds, packs or cleans the solution, such as C-Build, C-Pack
   - `-SingleThreadedTesting` - Run tests single-threaded for debugging
   - `-MaxParallelAssemblies <n>` - Run at most this many test assemblies at once: by default 8, or one for each logical processor on a machine with fewer; 0 leaves it to MSBuild, which runs one for each logical processor
   - `-MaxParallelThreads <n>` - Run at most this many test classes at once within each test assembly: by default 8, or one for each logical processor, xUnit's own default, on a machine with fewer. With 8 test assemblies at once, it cut a run's processor time by 18% at the same wall time, and MySQL's DDL throughput stops rising at about 8 at once; 0 leaves it to xUnit
-  - `-KeepResultsIn <folder>` - Store each run's TRX files, with each failure's message and stack trace, under this folder. Without it, C-Test retains them in the temporary folder only if a test process crashes
+  - `-ResultsDirectory <folder>` - Store each run's TRX files, with each failure's message and stack trace, under this folder. Without it, C-Test retains them in the temporary folder only if a test process crashes
   - `-ShowOutput` - Also show what each test that passed wrote to its test output, xUnit's `ITestOutputHelper`, such as a performance test's measurements: `dotnet test` shows only a failed test's. Meant for a run with `-Filter`
   - When a test process crashes, such as by `Environment.FailFast`, the console shows only `[FATAL ERROR] Xunit.Sdk.TestPipelineException`: C-Test then shows, after the failed tests, what that test assembly's run wrote to standard output, which says why, with its middle cut when it is long, and where its TRX file is
   - `-Iterations <n>` - Run suite multiple times and show summary
@@ -102,15 +102,15 @@ $encrypted = [Security.Cryptography.ProtectedData]::Protect(
   - `-FileToDownload` - The address of the file both sides download
 
 - **C-VM-StartLabEndpoint** - Copies the built lab program into the lab machine and starts it there serving the lab endpoint; returns the endpoint's address, which the lab program's `converse` command on the host takes
-  - `-RegistryServerListensAt` - The address and port of the lab's registry server, such as `10.77.42.1:51000`: the lab endpoint then participates in the lab registry there, whether or not the server is up yet
+  - `-RegistryServerAddress` - The address and port of the lab's registry server, such as `10.77.42.1:51000`: the lab endpoint then participates in the lab registry there, whether or not the server is up yet
 
-- **C-VM-ConverseWhileTheLabMachineVanishes** - Holds a conversation with the lab endpoint from the host while the lab machine is made to vanish and to come back, and writes one timeline: what was done to the machine, and what each tuery experienced
+- **C-VM-TestLabEndpointInterruptions** - Holds a conversation with the lab endpoint from the host across an interruption of the lab machine, and writes one timeline: what was done to the machine, and what each tuery experienced
   - `-LabEndpointAddress` - Converse as a pure client using the address `C-VM-StartLabEndpoint` returned
   - `-ThroughRegistry` - Converse as an endpoint with no configured peer address. It hosts the lab's registry server on this computer and finds the lab endpoint through the lab registry. The command starts the lab endpoint itself
-  - `-Vanish` - `Pause`, `DisconnectNetwork`, `TurnOff`, `KillLabProgram`, or with `-ThroughRegistry` also `RestartLabProgram`; `Never` does nothing to the machine, for a conversation to compare the others with
-  - `-KeepTheGuestInTheHostsNeighborCache` - Gives the host a permanent entry for the lab machine in its neighbor cache during the run. Without it, Windows marks an unresponsive guest unreachable after about ten seconds and stops sending directly to it until it receives a request from the guest. After a pause the host's first connection attempts get no response for ten seconds or more. With it the host goes on sending, as to a machine beyond a router
+  - `-Interruption` - `Pause`, `DisconnectNetwork`, `TurnOff`, `KillLabProgram`, or with `-ThroughRegistry` also `RestartLabProgram`; `Never` does nothing to the machine, for a conversation to compare the others with
+  - `-UsePermanentGuestNeighborEntry` - Gives the host a permanent entry for the lab machine in its neighbor cache during the run. Without it, Windows marks an unresponsive guest unreachable after about ten seconds and stops sending directly to it until it receives a request from the guest. After a pause the host's first connection attempts get no response for ten seconds or more. With it the host goes on sending, as to a machine beyond a router
   - `-ConversationOptions` - Options for the lab program's `converse` command, such as `'--tueries-per-round', '8'`
-  - `-SecondsBeforeVanishing`, `-SecondsVanished`, `-SecondsAfterComingBack`, `-FailuresInFull`
+  - `-SecondsBeforeInterruption`, `-InterruptionSeconds`, `-SecondsAfterRecovery`, `-ShowFullExceptions`
 
 - **C-VM-RemoveLabMachine** - Removes the lab machine, its checkpoints and its disk
 
