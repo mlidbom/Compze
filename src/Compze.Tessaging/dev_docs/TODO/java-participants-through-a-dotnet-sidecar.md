@@ -39,7 +39,7 @@ What a Java participant would have to reproduce, none of it versioned or documen
   - Request kinds: 1 exactly-once tevent, 2 exactly-once tommand, 3 typermedia tuery, 4 typermedia tommand with a
     result, 5 typermedia void tommand, 6 endpoint discovery, 7 best-effort tevent.
   - Addresses are `compze.pipe://localhost/Compze.<guid>`, and pipes are created `CurrentUserOnly`.
-- **Discovery:** request kind 6 is answered with `EndpointInformation` `{Name, Id, HandledTessageTypes}`, serialized
+- **Discovery:** the response to request kind 6 contains `EndpointInformation` `{Name, Id, HandledTessageTypes}`, serialized
   by System.Text.Json.
 - **Type identity:**
   - Types are named by TypeIdentifier's canonical strings, with ECMA-335 brackets for generics (see
@@ -53,8 +53,8 @@ What a Java participant would have to reproduce, none of it versioned or documen
   - The registry file, `InterprocessEndpointRegistry/<name>_v3_f3.mmf` under the configured directory, begins with a 16-byte
     header: the format, -3, as an int32; the capacity of each of its two slots, an int32; and the commit, an int64 whose high
     32 bits say which slot holds the committed payload and whose low 32 bits say how long it is. The two slots follow. A writer
-    writes the next payload into the other slot, then switches the commit in one 8-byte store. Each process keeps the file
-    mapped. The payload is a `BinaryWriter` payload: the count of announcements, and per announcement the endpoint id's
+    writes the next payload into the other slot, then switches the commit in one 8-byte store. Each process holds a mapping
+    of the file. The payload is a `BinaryWriter` payload: the count of announcements, and per announcement the endpoint id's
     Guid bytes, the address as a string with `BinaryWriter`'s 7-bit length prefix, an int32 process id and int64 UTC start
     ticks; then the count of handovers to a successor, and per handover the endpoint id's Guid bytes and the int64 UTC
     ticks by which the successor announces it. Each slot holds at most 64 KB.
@@ -64,7 +64,7 @@ What a Java participant would have to reproduce, none of it versioned or documen
   - A process counts as alive by its id and its start time, within 1 second.
 
 On the Java side, none of this is impossible:
-- Erasure is manageable: the wire carries the closed type, and declared generic interfaces keep `TResult`.
+- Erasure is manageable: the wire carries the closed type, and declared generic interfaces retain `TResult`.
 - JNA is bundled with the IDE (`com.intellij.modules.jna`), for the mutex and the mapped file.
 - Plugins compile to Java 21, where the foreign function API is still a preview.
 - The IDE's runtime, JBR, is 25.0.4.1.
@@ -146,7 +146,7 @@ compze-rep found most of these by reading. Five of them, from the missing deadli
 
 - **No way to address one endpoint among several:** [its own document](addressing-one-endpoint-among-several.md).
   Magnus: it "probably needs to change no matter what we decide here".
-- **No per-call deadline.** Patience bounds only the wait for a route; the wait for the response has no timeout.
+- **No per-call deadline.** The handler-availability timeout bounds only the wait for a route; the wait for the response has no timeout.
 - **No cancellation,** locally or across the wire.
 - **A request holds one of the 8 pooled connections to its peer for its handler's whole run,** so long requests block
   the peer. tessaging-in-tooling: fix it in Compze by multiplexing, not by reshaping the callers around it.
@@ -158,13 +158,13 @@ compze-rep found most of these by reading. Five of them, from the missing deadli
 - **No "not done" outcome** when the hub hands over to its successor.
 - **Retracting an endpoint removes a successor's announcement under the same id:** a `review:` comment on
   `InterprocessEndpointRegistry.RetractEndpointAddress`, commit 1913b8935.
-- **Nothing forgets a peer,** so a departed subscriber's best-effort queue fills (above). `DoNotQueueTeventsFor` needs
+- **No operation removes a known peer,** so a departed subscriber's best-effort queue fills (above). `DoNotQueueTeventsFor` needs
   the peers' `EndpointId`s at the publisher's composition.
 - **No Native AOT:** [its own document](native-aot.md).
 - **The registry's mutex is named by the registry name alone,** not its directory. The mutex belongs to the
   interprocess object: a `review:` comment in `src/Compze.Threading.Interprocess/ResourceAccess/IInterprocessObject.Implementation.cs`,
   commit a4f9204c0.
-- **The roster delivers a tevent's handlers grouped by subscribed type,** not in registration order: a `review:`
+- **The handler map returns a tevent's handlers grouped by subscribed type,** not in registration order: a `review:`
   comment on `TessageHandlerMap.GetTeventHandlers`, commit 0c812bcff.
 
 ## Open decisions
@@ -172,11 +172,11 @@ compze-rep found most of these by reading. Five of them, from the missing deadli
 Magnus's, put to him on 2026-11-20 and deferred with the work:
 
 - **The scope above:** a partial join, with discovery and calls first, conversation streams later and pushed.
-- **A protocol version in the discovery answer, and a document of the wire protocol.** The sidecar ships with the plugin,
+- **A protocol version in the discovery response, and a document of the wire protocol.** The sidecar ships with the plugin,
   and Cloyt's processes are built on their own, so their Compze versions can differ. A mismatch fails obscurely
   today, and the wire is defined only by the code.
 - **An ephemeral subscriber:** a subscriber declares in its advertisement that publishers neither queue for it while
-  it is absent nor remember it once it has gone. A sidecar that restarts with each reload needs it.
+  it is absent nor retain it as a known peer once it has gone. A sidecar that restarts with each reload needs it.
 
 ## Related
 
