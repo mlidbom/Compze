@@ -29,7 +29,7 @@ Decided 2026-12-20 on [Public renames, group 1: the recurring terms](cloyt:topic
 
 | Concept | The one term | Words that go |
 |---|---|---|
-| One run of a tessage's handler by the inbox | **try**, and the sname says what is tried: a handling try. `FailedHandlingTries`, `ITessageHandlingTryFailed`, `ITommandHandlingTry` | attempt. Magnus: "There is no such thing as trying a tessage. There is such a thing as trying to handle a tessage" |
+| One run of a tessage's handler by the inbox | **attempt**, and the sname says what is attempted: a handling attempt. `FailedHandlingAttempts`, `ITessageHandlingAttemptFailed`, `ITommandHandlingAttempt` | try, tries. Magnus: "There is no such thing as trying a tessage. There is such a thing as trying to handle a tessage". He first chose "try", then "attempt", the same day |
 | One process wants the endpoint, or a lock, from the process that has it | **request**: `OnHandoverRequested` | ask, asked, an ask |
 | How long a send, or a wait for readiness, waits for a handler to become available | **timeout**: `HandlerAvailabilityTimeout` | patience |
 | Write to a database or a file | **store**, and **persist** where the subject is itself a store | keep, keeps, kept |
@@ -54,17 +54,17 @@ In doc comments and documents, with no public sname of their own:
 
 | Today | After |
 |---|---|
-| `Administration.ITessageTryFailed` | `Administration.ITessageHandlingTryFailed` |
-| `FailedTessage.FailedTries`, and the same member on `ITessageMarkedFailed`, `ITessageTryFailed` and `IFailedTommandAttempt` | `FailedHandlingTries` on each |
-| `AtLeastOnce.ITommandAttempt` | `AtLeastOnce.ITommandHandlingTry` |
-| `AtLeastOnce.IFailedTommandAttempt` | `AtLeastOnce.IFailedTommandHandlingTry` |
-| `AtLeastOnce.TommandAttemptId` | `AtLeastOnce.TommandHandlingTryId` |
-| `ITommandAttempt.PreviousAttemptWithoutOutcome` | `ITommandHandlingTry.PreviousTryWithoutOutcome` |
-| `TommandExecutionPolicy.CancelTryAfter` | `TommandExecutionPolicy.CancelHandlingTryAfter` |
-| `TommandExecutionPolicy.MaximumConcurrentTries` | `TommandExecutionPolicy.MaximumConcurrentHandlingTries` |
+| `Administration.ITessageTryFailed` | `Administration.ITessageHandlingAttemptFailed` |
+| `FailedTessage.FailedTries`, and the same member on `ITessageMarkedFailed`, `ITessageTryFailed` and `IFailedTommandAttempt` | `FailedHandlingAttempts` on each |
+| `AtLeastOnce.ITommandAttempt` | `AtLeastOnce.ITommandHandlingAttempt` |
+| `AtLeastOnce.IFailedTommandAttempt` | `AtLeastOnce.IFailedTommandHandlingAttempt` |
+| `AtLeastOnce.TommandAttemptId` | `AtLeastOnce.TommandHandlingAttemptId` |
+| `TommandExecutionPolicy.CancelTryAfter` | `TommandExecutionPolicy.CancelHandlingAttemptAfter` |
+| `TommandExecutionPolicy.MaximumConcurrentTries` | `TommandExecutionPolicy.MaximumConcurrentHandlingAttempts` |
 
-Posted to Magnus as what his choice gives, for him to object to. Where a type's sname already says "handling try", its
-members say only "try".
+Posted to Magnus as what his choice gives, for him to object to. Where a type's sname already says "handling attempt",
+its members say only "attempt": `ITommandHandlingAttempt.PreviousAttemptWithoutOutcome` keeps its sname. The database
+already says "attempt": the table `TommandAttempts` and the column `LastAttemptTime`.
 
 ## Shapes
 
