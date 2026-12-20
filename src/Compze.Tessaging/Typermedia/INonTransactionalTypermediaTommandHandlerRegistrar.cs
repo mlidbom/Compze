@@ -8,7 +8,7 @@ namespace Compze.Tessaging.Typermedia;
 /// <c>RegisterNonTransactionalTypermediaTommandHandlers</c> override receives.</summary>
 ///<remarks>What such a handler is for: a tommand that acts outside the database, such as typing into another program, starting a<br/>
 /// process or running Git, which a unit of work would hold a transaction open around, roll back after its timeout, and could run<br/>
-/// again. The caller gets the handler's answer when it returns, and its failure when it throws. The handler runs once for each<br/>
+/// again. The caller gets the handler's result when it returns, and its failure when it throws. The handler runs once for each<br/>
 /// post, and is never run again. A handler that must record something before it acts executes a strictly-local tommand through<br/>
 /// <see cref="IIndependentLocalTypermediaNavigator"/>, which commits it in a unit of work of its own.</remarks>
 ///<remarks>A handler that takes a <see cref="CancellationToken"/> receives the token of the call it serves, which<br/>
@@ -40,7 +40,7 @@ public interface INonTransactionalTypermediaTommandHandlerRegistrar
    INonTransactionalTypermediaTommandHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IScopeResolver> handler) where TTommand : INonTransactionalTypermediaTommand
       => ForTommand<TTommand>((tommand, scope, _) => handler(tommand, scope));
 
-   ///<summary>Registers the handler for <typeparamref name="TTommand"/>, whose result answers the caller. The handler receives the<br/>
+   ///<summary>Registers the handler for <typeparamref name="TTommand"/>, whose result is returned to the caller. The handler receives the<br/>
    /// scope its execution runs in, with no transaction, and the token of the call it serves.</summary>
    INonTransactionalTypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IScopeResolver, CancellationToken, Task<TResult>> handler) where TTommand : INonTransactionalTypermediaTommand<TResult> where TResult : class;
 
@@ -49,7 +49,7 @@ public interface INonTransactionalTypermediaTommandHandlerRegistrar
    INonTransactionalTypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IScopeResolver, Task<TResult>> handler) where TTommand : INonTransactionalTypermediaTommand<TResult> where TResult : class
       => ForTommand<TTommand, TResult>((tommand, scope, _) => handler(tommand, scope));
 
-   ///<summary>Registers a synchronous handler whose result answers the caller, and which receives its scope and the token of the call<br/>
+   ///<summary>Registers a synchronous handler whose result is returned to the caller, and which receives its scope and the token of the call<br/>
    /// it serves. A synchronous call runs only a handler registered in a synchronous form.</summary>
    INonTransactionalTypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IScopeResolver, CancellationToken, TResult> handler) where TTommand : INonTransactionalTypermediaTommand<TResult> where TResult : class;
 

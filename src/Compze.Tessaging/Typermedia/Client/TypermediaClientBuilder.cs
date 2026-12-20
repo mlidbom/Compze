@@ -5,7 +5,7 @@ using Compze.Tessaging.Typermedia._private;
 
 namespace Compze.Tessaging.Typermedia.Client;
 
-///<summary>Builds a <see cref="TypermediaClient"/>. What <see cref="TypermediaClient.Build"/> hands its build callback.</summary>
+///<summary>Builds a <see cref="TypermediaClient"/>. What <see cref="TypermediaClient.Build"/> passes to its build callback.</summary>
 public sealed class TypermediaClientBuilder
 {
    readonly IContainerBuilder _containerBuilder;

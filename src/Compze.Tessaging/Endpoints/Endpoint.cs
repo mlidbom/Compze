@@ -24,7 +24,7 @@ namespace Compze.Tessaging.Endpoints;
 
 ///<summary>
 /// An endpoint: a LocalTessagingEngine given identity and a wire — an <see cref="EndpointId"/> (stable identity across
-/// restarts), one transport server with one address, discovery and announcement, the router, peer memory, and the TessageBus
+/// restarts), one transport server with one address, discovery and announcement, the router, its known peers, and the TessageBus
 /// delivery machinery of its tier. There are exactly two endpoint types, differing only in what crossing the endpoint
 /// boundary guarantees: <see cref="BestEffortEndpoint"/> and <see cref="ExactlyOnceEndpoint"/>. Both serve all four tessage
 /// kinds, unconditionally.
@@ -73,7 +73,7 @@ public abstract partial class Endpoint : IEndpoint
    bool _isListening;
    bool _isSending;
    bool _startCompleted;
-   ///<summary>Orders the start's completion against a hand-over that another process's ask begins: see<br/>
+   ///<summary>Orders the start's completion against a hand-over that another process's request begins: see<br/>
    /// <see cref="CompleteTheStartUnlessAHandOverHasBegun"/> and <see cref="HandOverAtOnceIfStillStarting"/>.</summary>
    readonly IMonitor _theStartsCompletion = IMonitor.New();
 
@@ -206,9 +206,9 @@ public abstract partial class Endpoint : IEndpoint
       finally { _lifecycleGate.Release(); }
    }
 
-   ///<summary>Completes the start, unless another process's ask began a hand-over while it ran (<see cref="HandOverAtOnceIfStillStarting"/>):<br/>
+   ///<summary>Completes the start, unless another process's request began a hand-over while it ran (<see cref="HandOverAtOnceIfStillStarting"/>):<br/>
    /// then throws the <see cref="OperationCanceledException"/> of a start the hand-over interrupted. So once a start has completed, the<br/>
-   /// endpoint runs its work when asked to hand over before any hand-over, and the application never begins work through an endpoint that a<br/>
+   /// endpoint runs its work when requested to hand over before any hand-over, and the application never begins work through an endpoint that a<br/>
    /// hand-over then stops without that work.</summary>
    void CompleteTheStartUnlessAHandOverHasBegun() => _theStartsCompletion.Locked(() =>
    {
@@ -317,7 +317,7 @@ public abstract partial class Endpoint : IEndpoint
    private protected virtual Task ClaimTheProcessLockAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
    ///<summary>The exactly-once tier runs the work its declaration gives to run once the endpoint is claimed: once its peer registry has<br/>
-   /// loaded the peers it has met and its durable vertical is ready, and before its inbox handles anything or it listens. The best-effort<br/>
+   /// loaded the peers it has discovered and its durable vertical is ready, and before its inbox handles anything or it listens. The best-effort<br/>
    /// endpoint claims nothing, so the base does nothing.</summary>
    private protected virtual Task RunTheWorkWhenClaimedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
@@ -325,37 +325,37 @@ public abstract partial class Endpoint : IEndpoint
    /// endpoint has no inbox, so the base does nothing.</summary>
    private protected virtual void StartHandling() {}
 
-   ///<summary>The exactly-once tier stops watching for another process asking for the endpoint, as a stop's first act once the endpoint's<br/>
-   /// start has left it, and waits for the work it runs when asked to hand over, if that runs, to end: <paramref name="stop"/> forcing<br/>
-   /// itself cancels that work, and keeps what it failed on. The best-effort endpoint has no process lock to ask for, so the base does nothing.</summary>
+   ///<summary>The exactly-once tier stops watching for another process requesting the endpoint, as a stop's first act once the endpoint's<br/>
+   /// start has left it, and waits for the work it runs when requested to hand over, if that runs, to end: <paramref name="stop"/> forcing<br/>
+   /// itself cancels that work, and retains what it failed on. The best-effort endpoint has no process lock to request, so the base does nothing.</summary>
    private protected virtual Task StopWatchingForAnAskAsync(LocalTessagingEngine.Stopping stop) => Task.CompletedTask;
 
    ///<summary>The exactly-once tier settles its process ownership as the last act of stopping — after the observation drain: it<br/>
-   /// joins the writers that remain, telling <paramref name="reportStopPhase"/> of each step, and, if <paramref name="writersJoined"/><br/>
+   /// joins the writers that remain, reporting each step to <paramref name="reportStopPhase"/>, and, if <paramref name="writersJoined"/><br/>
    /// and they join, leaves its process lock to be released once its container is disposed (<see cref="ReleaseTheProcessLockAsync"/>).<br/>
    /// The best-effort endpoint has no database, so the base does nothing.</summary>
    private protected virtual Task FinishProcessOwnershipAsync(bool writersJoined, Action<string> reportStopPhase) => Task.CompletedTask;
 
    ///<summary>The exactly-once tier hands the endpoint over, once the phases of a stop that hands it over have ended: it disposes the<br/>
-   /// endpoint's container, which releases its process lock last, unless those phases kept the lock. The best-effort endpoint has no<br/>
+   /// endpoint's container, which releases its process lock last, unless those phases retained the lock. The best-effort endpoint has no<br/>
    /// process lock to hand over, so the base does nothing.</summary>
    private protected virtual Task HandOverAsync(Action<string> reportStopPhase) => Task.CompletedTask;
 
-   ///<summary>The exactly-once tier releases its process lock, once the endpoint's container is disposed, telling <paramref name="reportStep"/>,<br/>
-   /// unless its stop kept the lock, as when the writers it joins didn't join. Nothing in this process then writes to its domain<br/>
+   ///<summary>The exactly-once tier releases its process lock, once the endpoint's container is disposed, reporting to <paramref name="reportStep"/>,<br/>
+   /// unless its stop retained the lock, as when the writers it joins didn't join. Nothing in this process then writes to its domain<br/>
    /// database, nor holds what the container held, such as a memory image state store's tables, so the process that claims the<br/>
    /// endpoint next finds all of it free. The best-effort endpoint has no process lock, so the base does nothing.</summary>
    private protected virtual Task ReleaseTheProcessLockAsync(Action<string> reportStep) => Task.CompletedTask;
 
-   ///<summary>Starts the stop that hands the endpoint over to the process that asked for it, unless a stop has begun: the process that<br/>
-   /// asked then gets the endpoint once that stop has ended and the endpoint is disposed, as after any stop. Doesn't wait for the stop:<br/>
+   ///<summary>Starts the stop that hands the endpoint over to the process that requested it, unless a stop has begun: the process that<br/>
+   /// requested it then gets the endpoint once that stop has ended and the endpoint is disposed, as after any stop. Doesn't wait for the stop:<br/>
    /// <see cref="Stopped"/> reports it.</summary>
    private protected void StartTheStopToHandOver() => _ = StopToHandOverAsync();
 
    ///<summary>Starts the stop that hands the endpoint over (<see cref="StartTheStopToHandOver"/>) at once, if the endpoint's start hasn't<br/>
-   /// completed, and returns true: an ask during the start interrupts it, and the start throws, saying so, before the application could<br/>
+   /// completed, and returns true: a request during the start interrupts it, and the start throws, saying so, before the application could<br/>
    /// begin any work through the endpoint. Returns false once the start has completed: the application may then run work through the<br/>
-   /// endpoint, which the work the endpoint runs when asked to hand over stops before the stop begins.</summary>
+   /// endpoint, which the work the endpoint runs when requested to hand over stops before the stop begins.</summary>
    private protected bool HandOverAtOnceIfStillStarting() => _theStartsCompletion.Locked(() =>
    {
       if(_startCompleted) return false;
@@ -373,9 +373,9 @@ public abstract partial class Endpoint : IEndpoint
    private protected virtual Task StopTheDurableVerticalAsync() => Task.CompletedTask;
 
    ///<summary>Drains the exactly-once inbox before teardown: waits for every already-received tessage to finish handling so the<br/>
-   /// endpoint tears down with empty queues, then stops its handling. A tessage waiting to be tried again, and those behind it,<br/>
+   /// endpoint tears down with empty queues, then stops its handling. A tessage waiting to be retried, and those behind it,<br/>
    /// are left for the recovery scan at the next start. The best-effort endpoint has no inbox, so the base does nothing.</summary>
-   ///<param name="cancellationToken">The stop's token: it ends the wait, cancelling the tries still running.</param>
+   ///<param name="cancellationToken">The stop's token: it ends the wait, cancelling the handling attempts still running.</param>
    private protected virtual Task DrainTheInboxAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
    ///<summary>Stops the exactly-once inbox's handling the moment the stop's token is cancelled, in whichever phase the stop then<br/>
@@ -411,7 +411,7 @@ public abstract partial class Endpoint : IEndpoint
    /// the thread pool once the stop finishes. A later call awaits that release and throws what it failed on.</summary>
    public ValueTask DisposeAsync() => new(DisposeWithinStopTimeoutAsync(null));
 
-   ///<summary>The release once requested. Null if disposal was refused in a unit of work the stop must wait for.<br/>
+   ///<summary>The release once requested. Null if disposal was rejected in a unit of work the stop must wait for.<br/>
    /// An ordinary disposal reports its own failures. Only a release after a timeout reports them to later callers.</summary>
    internal Task? Disposal => Volatile.Read(ref _disposal)?.Task;
 
@@ -474,7 +474,7 @@ public abstract partial class Endpoint : IEndpoint
       ThrowWhatDisposalFailedOn(releasing, timedOutAttempt);
    }
 
-   ///<summary>Disposes the endpoint's container, then releases its process lock (<see cref="ReleaseTheProcessLockAsync"/>), telling<br/>
+   ///<summary>Disposes the endpoint's container, then releases its process lock (<see cref="ReleaseTheProcessLockAsync"/>), reporting to<br/>
    /// <paramref name="reportStep"/>, unless that has begun: the endpoint's disposal does, once it has stopped, and so does the stop of a<br/>
    /// hand-over. The lock is released even when the container's disposal fails: the stop that left it to be released has joined the<br/>
    /// endpoint's writers. A later call waits for the first to end, the release included, and throws nothing of what it failed on, which<br/>
@@ -510,7 +510,7 @@ public abstract partial class Endpoint : IEndpoint
          throw new ObjectDisposedException(_configuration.Name, $"Endpoint '{_configuration.Name}' ({Id}) has been disposed.");
    }
 
-   ///<summary>Throws every failure the endpoint's disposal met that no other call reports, so that none hides another: what its<br/>
+   ///<summary>Throws every failure the endpoint's disposal encountered that no other call reports, so that none hides another: what its<br/>
    /// stop failed on (<see cref="LocalTessagingEngine.WhatOnlyDisposalReportsOfTheStop"/>), then the failure releasing its resources,<br/>
    /// <paramref name="releasing"/>'s, then the failures only disposal surfaces (<see cref="WhatOnlyDisposalSurfaces"/>). One failure<br/>
    /// is thrown as it is.</summary>

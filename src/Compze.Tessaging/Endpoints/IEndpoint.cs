@@ -44,26 +44,26 @@ public interface IEndpoint : IAsyncDisposable
    ///<remarks>A start either completes with the endpoint started, or ends with nothing of it left running. Cancelling<br/>
    /// <paramref name="cancellationToken"/> before the start completes stops the endpoint, as <see cref="StopAsync"/> does when given<br/>
    /// a cancelled token: its address is retracted, its transport stops listening, what its inbox has not finished handling is<br/>
-   /// handled at its next start. The start throws once that stop has ended. An exactly-once endpoint then keeps its process lock<br/>
+   /// handled at its next start. The start throws once that stop has ended. An exactly-once endpoint then holds its process lock<br/>
    /// until it is disposed, as after any stop. A start that fails once it has claimed the endpoint, such as<br/>
    /// when its first discovery cannot read its registry, stops it the same way, gracefully unless <paramref name="cancellationToken"/> is<br/>
    /// cancelled, then throws the failure. An endpoint that stops on a fatal failure of its own machinery while the start runs<br/>
    /// (<see cref="Stopped"/>) ends the start too: the start throws once the endpoint has stopped, with an exception that says so, whose<br/>
    /// inner exception is what <see cref="Stopped"/> faults with. A stopped endpoint never starts again: build a new one from its<br/>
-   /// declaration. A start refused its claim, such as with <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, acquired<br/>
+   /// declaration. A start whose claim is rejected, such as with <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, acquired<br/>
    /// nothing and stops nothing: the endpoint can be started again.</remarks>
    ///<remarks>An exactly-once endpoint that hands over between processes<br/>
-   /// (<see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>) claims itself asking the process that runs it, if<br/>
-   /// one does, to hand it over, and waits for it, as long as it declares. Once an exactly-once endpoint is claimed and its storage is<br/>
+   /// (<see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>) claims itself by requesting the endpoint from the process that runs it, if<br/>
+   /// one does, and waits for it, as long as it declares. Once an exactly-once endpoint is claimed and its storage is<br/>
    /// ready, and before it handles anything or listens, it runs the work its declaration gives with<br/>
-   /// <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.WhenClaimed"/>. Should another process ask for it once it is claimed, before the<br/>
+   /// <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.WhenClaimed"/>. Should another process request it once it is claimed, before the<br/>
    /// start completes, it hands itself over to that process at once, without running the work declared with<br/>
    /// <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.WhenAskedToHandOver"/>: the start throws an exception that says so, and<br/>
    /// <see cref="Stopped"/> completes once the hand-over has ended.</remarks>
    ///<param name="cancellationToken">Cancels the start, such as when the application is shut down while its endpoints start.</param>
    ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
    ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint had<br/>
-   /// started, and the endpoint has stopped; or a stop that the application asked for meanwhile, by a call of <see cref="StopAsync"/> or a<br/>
+   /// started, and the endpoint has stopped; or a stop that the application requested meanwhile, by a call of <see cref="StopAsync"/> or a<br/>
    /// disposal, interrupted the start.</exception>
    ///<exception cref="TimeoutException">The stop of a cancelled start still had work running five seconds after it was cancelled:<br/>
    /// see <see cref="StopAsync"/>.</exception>
@@ -78,13 +78,13 @@ public interface IEndpoint : IAsyncDisposable
    ///<remarks>A fatal failure the endpoint stopped on by itself is reported here alone: disposing the endpoint doesn't throw<br/>
    /// it again.</remarks>
    ///<remarks>An exactly-once endpoint that hands itself over to another process, as one declared with<br/>
-   /// <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/> does when one asks for it, runs the work declared with<br/>
+   /// <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/> does when one requests it, runs the work declared with<br/>
    /// <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.WhenAskedToHandOver"/>, stops as <see cref="StopAsync"/> does, disposes its container,<br/>
    /// then releases its process lock: this completes after all of it, so an application can end its process on it. What that work threw and<br/>
    /// what the stop fails on are reported here alone, as for a fatal failure. Disposing the<br/>
    /// endpoint afterwards disposes nothing more, and throws only what disposal always throws, such as failures on background threads.<br/>
    /// The container's disposal and the release have two minutes of their own, apart from the stop's 30 seconds to drain: a hand-over<br/>
-   /// that takes longer is logged as it overruns, keeps the lock until its disposal has ended, and then faults this with a<br/>
+   /// that takes longer is logged as it overruns, holds the lock until its disposal has ended, and then faults this with a<br/>
    /// <see cref="TimeoutException"/>. Once the stop is forced, by a cancelled token or a fatal failure, the hand-over has no more than<br/>
    /// the five-second final join, as the stop's other work has: a fatal failure during a slow disposal then faults this at once.</remarks>
    Task Stopped { get; }
@@ -92,7 +92,7 @@ public interface IEndpoint : IAsyncDisposable
    ///<summary>Stops the endpoint for good, driving its lifecycle phases in the reverse order of <see cref="StartAsync"/>: retract<br/>
    /// (the address is withdrawn from every declared announcer), stop sending, stop listening — then drains: every tessage<br/>
    /// already received finishes handling and every queued tevent observation runs. The container keeps serving until the endpoint<br/>
-   /// is disposed, and an exactly-once endpoint keeps its process lock until then: its disposal releases it, after its container's.<br/>
+   /// is disposed, and an exactly-once endpoint holds its process lock until then: its disposal releases it, after its container's.<br/>
    /// A stopped endpoint never starts again. Calling <see cref="StopAsync"/> again, even after <see cref="IAsyncDisposable.DisposeAsync"/>,<br/>
    /// joins the same stop. After cleanup the call reports its final outcome, including any later failures. What the stop<br/>
    /// failed on, the call throws, and disposing the endpoint once the stop has ended doesn't throw it again.</summary>
@@ -104,17 +104,17 @@ public interface IEndpoint : IAsyncDisposable
    /// finished. If disposal times out, even components bound to one thread are disposed on the thread pool.</remarks>
    ///<remarks>Once its inbox has drained, the stop closes the endpoint to every unit of work that would begin publishing a tevent<br/>
    /// or sending a tommand through it, and waits for those that began before to commit or roll back: what they commit is observed,<br/>
-   /// and written before the endpoint gives up its process lock. From then on, such a unit of work is refused with an<br/>
+   /// and written before the endpoint gives up its process lock. From then on, such a unit of work is rejected with an<br/>
    /// <see cref="InvalidOperationException"/> naming the endpoint, at the publish or the send, so it rolls back; a strictly local<br/>
-   /// tommand through <see cref="Compze.Tessaging.Typermedia.IIndependentLocalTypermediaNavigator"/> is refused before its handler runs.<br/>
+   /// tommand through <see cref="Compze.Tessaging.Typermedia.IIndependentLocalTypermediaNavigator"/> is rejected before its handler runs.<br/>
    /// So stop the work that runs through the endpoint, or let it end, before stopping the endpoint: the stop waits for a unit of work<br/>
    /// that has begun publishing or sending, however long it takes, within the 30 seconds below. The container still resolves and<br/>
    /// runs tueries.</remarks>
    ///<remarks>An exactly-once endpoint that hands itself over to another process stops itself, without this being called: there, stop that<br/>
    /// work in the work declared with <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.WhenAskedToHandOver"/>, which the endpoint runs when<br/>
-   /// asked, before it stops.</remarks>
+   /// requested to hand over, before it stops.</remarks>
    ///<remarks>The whole endpoint has 30 seconds to drain. Cancelling <paramref name="cancellationToken"/> or a fatal<br/>
-   /// failure ends the grace period early, signals active calls and inbox tries, and stops new inbox dispatch. If the work<br/>
+   /// failure ends the grace period early, signals active calls and inbox handling attempts, and stops new inbox dispatch. If the work<br/>
    /// still owns resources five seconds later, the disposal of its container in a hand-over to another process included, the<br/>
    /// attempt throws <see cref="TimeoutException"/> naming the phase.<br/>
    /// A fatal failure faults <see cref="Stopped"/> at that point. Stopping continues while the work holds its scopes.<br/>
@@ -128,17 +128,17 @@ public interface IEndpoint : IAsyncDisposable
 
    ///<summary>Stops the endpoint for good, as <see cref="StopAsync"/> does, for a successor: a new instance of the endpoint, in this<br/>
    /// process or another, that announces it within <paramref name="successorAnnouncesWithin"/>, as when an application restarts to<br/>
-   /// update itself. The stop retracts the address telling the registries the endpoint announced to that the successor is coming,<br/>
+   /// update itself. The stop retracts the address notifying the registries the endpoint announced to that the successor is coming,<br/>
    /// so a client that looks the endpoint up meanwhile waits for the successor rather than find the endpoint gone, such as a client<br/>
    /// that connects a <see cref="Typermedia.Client.TypermediaClient"/> through <c>InterprocessEndpointRegistry.AddressOfAsync</c>.</summary>
    ///<remarks>The hand-over ends when the successor announces the endpoint, or once <paramref name="successorAnnouncesWithin"/> has<br/>
    /// passed since the retraction: a successor that never comes, as when its process fails to start, keeps clients waiting that long<br/>
-   /// and no longer. Called once a stop has retracted the address, it joins that stop and tells of no successor.</remarks>
-   ///<remarks>The same-machine registry, <c>InterprocessEndpointRegistry</c>, tells of the successor. Another registry, such as the<br/>
+   /// and no longer. Called once a stop has retracted the address, it joins that stop and notifies the registries of no successor.</remarks>
+   ///<remarks>The same-machine registry, <c>InterprocessEndpointRegistry</c>, records that a successor is coming. Another registry, such as the<br/>
    /// across-machines one, has the address retracted as <see cref="StopAsync"/> does.</remarks>
    ///<remarks>A successor that starts before this instance stops needs none of it: its announcement replaces this instance's address,<br/>
    /// and the stop leaves the successor listed. An exactly-once endpoint that hands over between processes<br/>
-   /// (<see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>) tells of its successor by itself when asked.</remarks>
+   /// (<see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>) notifies the registries of its successor by itself when requested to hand over.</remarks>
    ///<param name="successorAnnouncesWithin">How long after the retraction the successor announces the endpoint at the latest. Positive and finite.</param>
    ///<param name="cancellationToken">Ends the graceful drain, as for <see cref="StopAsync"/>.</param>
    ///<exception cref="InvalidOperationException">As for <see cref="StopAsync"/>.</exception>

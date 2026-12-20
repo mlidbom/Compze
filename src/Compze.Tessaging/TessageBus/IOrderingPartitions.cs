@@ -3,7 +3,7 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 namespace Compze.Tessaging.TessageBus;
 
 ///<summary>Takes the ordering partitions of an exactly-once endpoint offline, and brings them back online. The endpoint's inbox<br/>
-/// keeps an offline partition's tessages, untried, and handles them in order once the partition is back online, while it<br/>
+/// holds an offline partition's tessages, unhandled, and handles them in order once the partition is back online, while it<br/>
 /// handles the other partitions' tessages meanwhile. Resolved from the endpoint's container once the endpoint declares an<br/>
 /// ordering partitioner (<see cref="ExactlyOnceEndpointBuilder.PartitionTheHandlingOrderBy"/>).</summary>
 ///<remarks>For a partition whose tessages can't be handled for a while, for a reason the application knows, and that retrying<br/>
@@ -16,9 +16,9 @@ public interface IOrderingPartitions
 {
    //review-naming: IOrderingPartitions, TakeOffline and BringOnline, after Magnus's word "offline" on topic 22e016eb8fc74777a2a08731cc9d460d.
 
-   ///<summary>From now on, the inbox tries none of <paramref name="partition"/>'s tessages until it is brought back online. It<br/>
-   /// still admits and stores them, and keeps them in their order. A try under way runs to its end: if it fails, the tessage is<br/>
-   /// kept, ahead of the others. A tessage waiting to be tried again stops waiting, and is kept. The time a tessage is kept<br/>
+   ///<summary>From now on, the inbox attempts to handle none of <paramref name="partition"/>'s tessages until it is brought back online. It<br/>
+   /// still admits and stores them, and holds them in their order. A handling attempt under way runs to its end: if it fails, the tessage is<br/>
+   /// held, ahead of the others. A tessage waiting to be retried stops waiting, and is held. The time a tessage is held<br/>
    /// doesn't count toward its failing time.</summary>
    ///<remarks>Takes effect at once, also when called in a unit of work: an application that takes a partition offline in a unit<br/>
    /// of work calls it once the unit of work has committed. Taking an offline partition offline changes nothing.</remarks>

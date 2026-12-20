@@ -7,7 +7,7 @@ namespace Compze.Internals.Testing.Utilities.Awaiting;
 /// waiting for.</summary>
 ///<remarks>A floor, not a period: sleeping for a duration guarantees only that at least that much time passes, so the actual gap
 /// between evaluations depends on the platform's timer resolution and on how loaded the machine is. Nothing is timed by it — it
-/// only decides how often the question gets asked — so being imprecise costs nothing but a few wasted evaluations.</remarks>
+/// only decides how often the condition gets evaluated — so being imprecise costs nothing but a few wasted evaluations.</remarks>
 public readonly struct PollingInterval : IEquatable<PollingInterval>
 {
    PollingInterval(TimeSpan value)
@@ -20,7 +20,7 @@ public readonly struct PollingInterval : IEquatable<PollingInterval>
    public TimeSpan Value { get; }
 
    ///<summary>The default polling interval: 1 millisecond. Nearly every condition a specification waits for is a field read or a
-   /// collection lookup, so asking often is cheap and makes the wait end promptly. A condition that is expensive to evaluate —
+   /// collection lookup, so evaluating often is cheap and makes the wait end promptly. A condition that is expensive to evaluate —
    /// one that queries a database, or takes a contended lock — passes its own longer interval instead.</summary>
    public static readonly PollingInterval Default = Milliseconds(1);
 

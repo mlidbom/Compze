@@ -18,7 +18,7 @@ public static class EndpointAdministration
    ///<summary>The first page of tessages marked failed at or after <paramref name="time"/>, oldest mark first.</summary>
    ///<remarks>The inbox timestamps a mark before its transaction commits. Polling from the last mark seen can miss a mark<br/>
    /// with an earlier timestamp that commits later. Observe <see cref="ITessageMarkedFailed"/> and recover from<br/>
-   /// <see cref="IAdministrationTeventsMayHaveBeenMissed.ReadFailedTessagesFrom"/> when told of a drop.</remarks>
+   /// <see cref="IAdministrationTeventsMayHaveBeenMissed.ReadFailedTessagesFrom"/> when notified of a drop.</remarks>
    public static IAdministrationTuery<FailedTessagesPage> FailedTessagesMarkedSince(DateTimeOffset time) =>
       new FailedTessagesPageLink(FailedTessagesCursor.MarkedSince(time.UtcDateTime));
 

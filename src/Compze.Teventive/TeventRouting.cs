@@ -11,7 +11,7 @@ using Compze.Teventive.Taggregates.Tevents;
 namespace Compze.Teventive;
 
 ///<summary>The tevent routing of one class: which applier, or which tevent handler, each tevent reaches in an instance of the class.<br/>
-/// Declared once per class, kept in a static field, and shared by every instance, so an instance holds none of it.</summary>
+/// Declared once per class, stored in a static field, and shared by every instance, so an instance holds none of it.</summary>
 ///<remarks>A tevent reaches every route it matches, one after another, in the order the routes were declared, and a base class's routes come<br/>
 /// before a subclass's. So an applier may rely on the appliers declared before it having applied the same tevent.</remarks>
 ///<remarks>A class's first routing comes from the protected <c>DeclareAppliers</c> of the Compze base class it derives from, such as<br/>
@@ -157,7 +157,7 @@ public sealed class TeventRouting<TInstance, TTevent> : TeventRouting where TIns
       public Declaration Entities<TEntityTevent>(Func<TInstance, ITeventRoutedPart<TEntityTevent>> entities) where TEntityTevent : TTevent => Part(entities);
 
       ///<summary>Routes every tevent wrapped in the adopting wrapper tevent of <paramref name="slot"/>, a slot that belongs to this class, to the<br/>
-      /// shared tomponent in that slot of the instance. The instance keeps no slot object: the route gets the shared tomponent from it.</summary>
+      /// shared tomponent in that slot of the instance. The instance holds no slot object: the route gets the shared tomponent from it.</summary>
       public Declaration SharedTomponent<TOwnerTevent, TOwnerTeventImplementation, TTomponentTevent, TAdoptingWrapperTevent>(
          SharedTomponentSlot<TInstance, TOwnerTevent, TOwnerTeventImplementation, TTomponentTevent, TAdoptingWrapperTevent> slot)
          where TOwnerTevent : class, ITaggregateTevent

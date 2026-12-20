@@ -13,19 +13,19 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Hosting.AcrossMachines;
 
-///<summary>The across-machines <see cref="IEndpointRegistry"/> and <see cref="IEndpointAddressAnnouncer"/>: a registry kept<br/>
+///<summary>The across-machines <see cref="IEndpointRegistry"/> and <see cref="IEndpointAddressAnnouncer"/>: a registry hosted<br/>
 /// by an <see cref="EndpointRegistryServer"/>, as one process sees it. The process's endpoints announce through it the<br/>
 /// addresses they listen at, and it lists what every process that opened the registry of the same name on the same server<br/>
 /// announced. Nothing but the server's address is configured.</summary>
-///<remarks>It keeps one connection to the server, in the background, for as long as it lives. What the process announces<br/>
+///<remarks>It maintains one connection to the server, in the background, for as long as it lives. What the process announces<br/>
 /// is in the registry while that connection lasts, so the process's end, or its machine vanishing, takes its addresses<br/>
 /// out of the registry: see <see cref="EndpointRegistryServer"/>.</remarks>
 ///<remarks>It connects and converses with blocking calls only, on two threads of its own, one receiving and one sending, so that<br/>
 /// it needs no thread-pool thread: it comes to list the server's endpoints while every thread of the pool is busy, such as<br/>
 /// with synchronous callers that wait for what it lists.</remarks>
-///<remarks>While it has no connection to the server it lists nothing, since nothing then tells which endpoints are up, and<br/>
+///<remarks>While it has no connection to the server it lists nothing, since nothing then indicates which endpoints are up, and<br/>
 /// it keeps trying to connect. That is also how it starts: it can be opened, and announced to, before the server exists.<br/>
-/// Once connected it announces everything that was announced to it, and lists what the server tells it. A router waiting<br/>
+/// Once connected it announces everything that was announced to it, and lists what the server reports to it. A router waiting<br/>
 /// in <see cref="AwaitPossibleMembershipChange"/> wakes when what it lists changes.</remarks>
 public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAsyncDisposable
 {
@@ -59,7 +59,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    public IEnumerable<EndpointAddress> ServerEndpointAddresses => _participation.Read(it => it.Membership.ToList());
 
    ///<summary>Blocks until the registry's membership differs from what it is when the wait begins, <paramref name="timeout"/><br/>
-   /// elapses, or <paramref name="cancellationToken"/> is cancelled. The server tells of every change as it happens, the<br/>
+   /// elapses, or <paramref name="cancellationToken"/> is cancelled. The server reports every change as it happens, the<br/>
    /// end of another process among them, so a waiting router reconciles at network latency.</summary>
    public void AwaitPossibleMembershipChange(TimeSpan timeout, CancellationToken cancellationToken)
    {
@@ -74,12 +74,12 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    }
 
    ///<summary>Announces that the endpoint listens at <paramref name="address"/>, replacing any address it announced before.<br/>
-   /// Returns at once: the server is told in the background, now or once it is reached.</summary>
+   /// Returns at once: the server is notified in the background, now or once it is reached.</summary>
    public void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address) => _participation.Update(it => it.Announce(endpointId, address));
 
    ///<summary>Retracts <paramref name="address"/>, which this process announced for the endpoint — what an endpoint does when it<br/>
    /// stops listening. An address the process announced for the endpoint since stays, such as that of a newer instance of the<br/>
-   /// endpoint, started before this one stopped. Returns at once: the server is told in the background.</summary>
+   /// endpoint, started before this one stopped. Returns at once: the server is notified in the background.</summary>
    public void RetractEndpointAddress(EndpointId endpointId, EndpointAddress address) => _participation.Update(it => it.Retract(endpointId, address));
 
    ///<summary>Ends the connection to the server, which takes what this process announced out of the registry.</summary>
@@ -127,7 +127,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    }
 
    ///<summary>Connects to the server and converses with it until the connection ends, or this registry is disposed.<br/>
-   /// The membership is what the server tells for as long as the conversation lasts, and nothing after it.</summary>
+   /// The membership is what the server reports for as long as the conversation lasts, and nothing after it.</summary>
    void ParticipateOverOneConnection()
    {
       using var connection = new RegistryConnection(StreamConnectedToTheServer());
@@ -201,7 +201,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    }
 
    ///<summary>This process's participation in the registry: what it announces there, and the registry's membership as the<br/>
-   /// server last told it.</summary>
+   /// server last reported it.</summary>
    sealed class Participation
    {
       readonly Dictionary<EndpointId, EndpointAddress> _announcedAddressByEndpoint = new();

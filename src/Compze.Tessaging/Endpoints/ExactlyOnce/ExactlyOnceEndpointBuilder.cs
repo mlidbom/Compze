@@ -20,7 +20,7 @@ namespace Compze.Tessaging.Endpoints.ExactlyOnce;
 
 ///<summary>The <see cref="EndpointBuilder"/> an <see cref="ExactlyOnceEndpoint"/> is built through — everything the base<br/>
 /// declares, plus the domain database this endpoint joins (<see cref="ConfigurePersistence"/>): the<br/>
-/// durable vertical — inbox, outbox, durable peer memory — lives in it, and its atomicity <em>is</em> its co-location with<br/>
+/// durable vertical — inbox, outbox, durably stored known peers — lives in it, and its atomicity <em>is</em> its co-location with<br/>
 /// the domain data the endpoint's executions touch. Declared through a database package's named extensions, such as<br/>
 /// <c>PgSqlDomainDatabase(...)</c> and <c>PgSqlTessagingSqlLayer()</c>, which register the engine pairing — the connection pool, the<br/>
 /// type-id interner, and Tessaging's sql layers for that engine.</summary>
@@ -35,7 +35,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    readonly List<Func<IRootResolver, CancellationToken, Task>> _workWhenClaimed = [];
    readonly List<Func<IRootResolver, CancellationToken, Task>> _workWhenAskedToHandOver = [];
 
-   ///<summary>Has a testing host keep the endpoint's tommand runner locks in <paramref name="folder"/>, unless the endpoint declares a folder of<br/>
+   ///<summary>Has a testing host store the endpoint's tommand runner locks in <paramref name="folder"/>, unless the endpoint declares a folder of<br/>
    /// its own with <see cref="StoreTommandRunnerLocksIn"/>: the host's environment configures the endpoint before the endpoint declares itself.</summary>
    internal void KeepTheTommandRunnerLocksOfTestsIn(DirectoryInfo folder)
    {
@@ -56,25 +56,25 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       return this;
    }
 
-   ///<summary>Declares the endpoint's ordering partitioner: <paramref name="orderingPartitionOf"/> answers which ordering partition a<br/>
+   ///<summary>Declares the endpoint's ordering partitioner: <paramref name="orderingPartitionOf"/> returns the ordering partition a<br/>
    /// tessage belongs to, or null to decline it. The endpoint's inbox handles the tessages of one ordering partition one at a time,<br/>
    /// in the order it admitted them, and different ordering partitions at the same time, up to 20 tessages at once. A tessage that<br/>
-   /// keeps failing holds up its own ordering partition. Declared at most once; an endpoint that declares none handles every tessage<br/>
+   /// keeps failing blocks its own ordering partition. Declared at most once; an endpoint that declares none handles every tessage<br/>
    /// that keeps its place in the handling order one at a time (<see cref="HandlingOrder.AsAdmitted"/>).</summary>
    ///<remarks>A tessage it declines keeps its place among all the others: it is handled once every tessage admitted before it<br/>
    /// that keeps its place is, alone, and those admitted after it wait for it. So declaring a partitioner gives up only the order<br/>
-   /// between tessages of different ordering partitions. It isn't asked about a tessage whose handlers all gave up their place<br/>
+   /// between tessages of different ordering partitions. It isn't called for a tessage whose handlers all gave up their place<br/>
    /// (<see cref="HandlingOrder.None"/>).</remarks>
-   ///<remarks>It is asked about an at-least-once tommand of a non-transactional handler too<br/>
+   ///<remarks>It is called for an at-least-once tommand of a non-transactional handler too<br/>
    /// (<see cref="RegisterNonTransactionalAtLeastOnceTommandHandlers"/>). One it puts in a partition keeps its place<br/>
-   /// there until it is handled or marked failed, its waits between tries included: the tessages of its partition admitted<br/>
+   /// there until it is handled or marked failed, its waits between attempts included: the tessages of its partition admitted<br/>
    /// after it wait for it. Its handling attempts count against its registration's <see cref="TommandExecutionPolicy{TTommand}.MaximumConcurrentHandlingAttempts"/>,<br/>
    /// and its waits against nothing. One it declines keeps no place, as without a partitioner.</remarks>
-   ///<remarks><paramref name="orderingPartitionOf"/> gets a tommand, or a tevent without its publisher's wrapper. It must answer the<br/>
+   ///<remarks><paramref name="orderingPartitionOf"/> gets a tommand, or a tevent without its publisher's wrapper. It must return the<br/>
    /// same for the same tessage for as long as the process runs, read nothing but the tessage, and not throw: the inbox calls it<br/>
    /// once for each tessage, as the tessage takes its place in the handling order. Should it throw, it is broken, and the endpoint<br/>
    /// stops, on a fatal failure (<see cref="IEndpoint.Stopped"/>). A tessage whose body the endpoint can't read isn't given to it:<br/>
-   /// it keeps the place of one declined, and is marked failed at its first try. Handlers of different ordering partitions<br/>
+   /// it keeps the place of one declined, and is marked failed at its first handling attempt. Handlers of different ordering partitions<br/>
    /// run at the same time, so what they share in memory needs locking.</remarks>
    public ExactlyOnceEndpointBuilder PartitionTheHandlingOrderBy(Func<IAtLeastOnceTessage, OrderingPartitionId?> orderingPartitionOf)
    {
@@ -91,7 +91,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// endpoint's database records while a process runs them. Declared at most once; an endpoint that declares nothing stores them in<br/>
    /// <c>Compze/TommandRunners</c> in the local application data folder of the account running it.</summary>
    ///<remarks>Every process that may run the same endpoint against the same store on the machine must name the same folder, or none: a process<br/>
-   /// naming another is in another lock domain, and the endpoint's database refuses it the tommands while the first one's generation is open.</remarks>
+   /// naming another is in another lock domain, and the endpoint's database denies it the tommands while the first one's generation is open.</remarks>
    ///<remarks>The folder must persist across restarts: losing it loses the domain's id, and a generation left open by a process that died can then<br/>
    /// only be closed by administrative recovery. Nothing may clean it of files in use. Name it where the account's local application data isn't<br/>
    /// on a persistent volume, or where a program gives its components the folders they store files in.</remarks>
@@ -125,20 +125,20 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    }
 
    ///<summary>Has the endpoint hand over between its processes, as when a new version of the application replaces the running one: a new<br/>
-   /// process's start asks the process that runs the endpoint to hand it over, and waits at most <paramref name="waitingAtMost"/> for it.<br/>
-   /// Once running, the endpoint hands itself over when another process asks: it runs the work declared with <see cref="WhenAskedToHandOver"/>,<br/>
+   /// process's start requests the endpoint from the process that runs it, and waits at most <paramref name="waitingAtMost"/> for it.<br/>
+   /// Once running, the endpoint hands itself over when another process requests it: it runs the work declared with <see cref="WhenAskedToHandOver"/>,<br/>
    /// then stops, as <see cref="IEndpoint.StopAsync"/> does, disposes its container, then releases its process lock, and<br/>
    /// <see cref="IEndpoint.Stopped"/> completes. So the new process finds free whatever the old one's container held, such as a memory image<br/>
    /// state store, once its start holds the endpoint. Declared at most once.</summary>
-   ///<remarks>Every process of the endpoint that should take it over, or give it up, declares it: a process that doesn't is refused at once<br/>
-   /// while another runs the endpoint, and isn't asked, as it doesn't watch for an ask. Asking and watching work through the endpoint's<br/>
+   ///<remarks>Every process of the endpoint that should take it over, or give it up, declares it: a process that doesn't is rejected at once<br/>
+   /// while another runs the endpoint, and receives no request, as it doesn't watch for one. Requesting and watching work through the endpoint's<br/>
    /// domain database, so the processes may run on different machines.</remarks>
    ///<remarks><paramref name="waitingAtMost"/> is positive and finite, and must cover the running process's whole hand-over: the work it<br/>
-   /// runs when asked, its stop's 30 seconds to drain, and its container's disposal, which waits for writes still under way, with up to two<br/>
+   /// runs when requested to hand over, its stop's 30 seconds to drain, and its container's disposal, which waits for writes still under way, with up to two<br/>
    /// minutes of its own. A start whose wait runs out first fails, with <see cref="Exceptions.EndpointAlreadyRunningInAnotherProcessException"/>,<br/>
-   /// naming the process that still runs the endpoint. While another process asks for the endpoint, a start waits for that ask to end before<br/>
-   /// it asks, within the same wait. Cancelling the start's token ends the wait.</remarks>
-   ///<remarks>Asked, the endpoint tells of its successor as it retracts its address, as <see cref="IEndpoint.HandOverToASuccessorAsync"/><br/>
+   /// naming the process that still runs the endpoint. While another process requests the endpoint, a start waits for that request to end before<br/>
+   /// it makes its own, within the same wait. Cancelling the start's token ends the wait.</remarks>
+   ///<remarks>On a request, the endpoint notifies the registries of its successor as it retracts its address, as <see cref="IEndpoint.HandOverToASuccessorAsync"/><br/>
    /// does, giving it <paramref name="waitingAtMost"/> to announce the endpoint: as long as the successor waits for the endpoint. A client<br/>
    /// that looks the endpoint up meanwhile waits for the successor rather than find the endpoint gone.</remarks>
    ///<remarks>The endpoint disposes its container on a thread-pool thread. An application whose components are bound to one thread, such as<br/>
@@ -159,11 +159,11 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// alone runs the endpoint, and before the endpoint handles anything or listens, such as a memory image state store's first load. Several<br/>
    /// run in the order declared. A <paramref name="work"/> that throws fails the start, which then stops the endpoint.</summary>
    ///<remarks><paramref name="work"/> gets the endpoint's resolver and the start's cancellation token, which a concurrent stop cancels too.</remarks>
-   ///<remarks>It runs once the endpoint has loaded the peers it has met and its storage is ready, so what it publishes or sends in a unit<br/>
+   ///<remarks>It runs once the endpoint has loaded the peers it has discovered and its storage is ready, so what it publishes or sends in a unit<br/>
    /// of work is delivered as from any other: exactly once, in order, and the tommands the endpoint sends itself behind what its previous<br/>
-   /// process left unhandled. But the endpoint meets its peers anew only once it has started: a tevent the work publishes reaches the<br/>
-   /// subscribers the endpoint has met before, and a tommand it sends binds to a handler the endpoint has met before, or else waits out the<br/>
-   /// endpoint's patience and fails.</remarks>
+   /// process left unhandled. But the endpoint discovers its peers anew only once it has started: a tevent the work publishes reaches the<br/>
+   /// subscribers the endpoint has discovered before, and a tommand it sends binds to a handler the endpoint has discovered before, or else waits out the<br/>
+   /// endpoint's handler-availability timeout and fails.</remarks>
    public ExactlyOnceEndpointBuilder WhenClaimed(Func<IRootResolver, CancellationToken, Task> work)
    {
       //review-naming: WhenClaimed, and its parameter work (design study, topic adf313065cef41478d1a9e7dea3364ba). It was OnceClaimed, which
@@ -173,22 +173,22 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       return this;
    }
 
-   ///<summary>Runs <paramref name="work"/> when another process asks for the endpoint, before the endpoint stops to hand itself over<br/>
+   ///<summary>Runs <paramref name="work"/> when another process requests the endpoint, before the endpoint stops to hand itself over<br/>
    /// (<see cref="HandsOverBetweenProcesses"/>): work that stops what the application runs through the endpoint outside its handlers, such<br/>
    /// as loops, timers or hosted services that publish or send through it. It runs while the endpoint still runs fully, so it can still publish<br/>
    /// and send. Several run in the order declared, each whatever the ones before it threw. Only an endpoint that hands over between processes<br/>
-   /// declares it: building one that declares it without is refused.</summary>
+   /// declares it: building one that declares it without is rejected.</summary>
    ///<remarks><paramref name="work"/> gets the endpoint's resolver and a cancellation token, and runs on a thread-pool thread with no ambient<br/>
-   /// transaction. The token is cancelled once no process asks for the endpoint any more, as when the process that asked has given up<br/>
+   /// transaction. The token is cancelled once no process requests the endpoint any more, as when the process that requested it has given up<br/>
    /// waiting, and once a stop of the endpoint that began while the work runs is forced, by a cancelled token or a fatal failure. The endpoint<br/>
    /// waits for the work to end, however long it takes: it never stops under work that may still use it.</remarks>
-   ///<remarks>The work's time counts against the wait of the process that asks, which must cover the whole hand-over. Should the work outlast<br/>
+   ///<remarks>The work's time counts against the wait of the process that requests the endpoint, which must cover the whole hand-over. Should the work outlast<br/>
    /// it, that process's start fails, and the work's token is cancelled. Once the work has ended, the endpoint stops all the same, and the<br/>
    /// next process that claims it finds it free.</remarks>
-   ///<remarks>What the work throws doesn't keep the endpoint from handing itself over, and the stop that follows is the same:<br/>
+   ///<remarks>What the work throws doesn't prevent the endpoint from handing itself over, and the stop that follows is the same:<br/>
    /// <see cref="IEndpoint.Stopped"/> then faults, with an exception that holds what it threw. Work that ends on its token without throwing<br/>
    /// reports nothing.</remarks>
-   ///<remarks>An ask that comes while the endpoint still starts interrupts the start without running the work: the start then throws, before<br/>
+   ///<remarks>A request that comes while the endpoint still starts interrupts the start without running the work: the start then throws, before<br/>
    /// the application could begin any work through the endpoint. A stop the application begins itself runs no work: stop the application's<br/>
    /// work before it, as <see cref="IEndpoint.StopAsync"/> says. Such a stop waits for work already running, so the work mustn't stop or<br/>
    /// dispose the endpoint itself: that stop would wait for the work, and the work for it.</remarks>
@@ -217,7 +217,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    {
       base.AssertTheFoundationIsDeclared();
       State.Assert(_registerDomainDatabase is not null,
-                   () => "The endpoint declares no domain database. An exactly-once endpoint's durable vertical — inbox, outbox, durable peer memory — lives in the domain database it joins: declare it in the environment's ConfigureDomainDatabase, e.g. endpointBuilder.ConfigurePersistence(registrar => registrar.PgSqlDomainDatabase(...).PgSqlTessagingSqlLayer()). An endpoint that deliberately persists nothing is a best-effort endpoint instead (BestEffortEndpointDeclaration).");
+                   () => "The endpoint declares no domain database. An exactly-once endpoint's durable vertical — inbox, outbox, durably stored known peers — lives in the domain database it joins: declare it in the environment's ConfigureDomainDatabase, e.g. endpointBuilder.ConfigurePersistence(registrar => registrar.PgSqlDomainDatabase(...).PgSqlTessagingSqlLayer()). An endpoint that deliberately persists nothing is a best-effort endpoint instead (BestEffortEndpointDeclaration).");
       State.Assert(_workWhenAskedToHandOver.Count == 0 || _handOverWaitingAtMost != null,
                    () => $"The endpoint declares work to run when asked to hand over ({nameof(WhenAskedToHandOver)}), but not that it hands over between processes ({nameof(HandsOverBetweenProcesses)}): "
                        + "no process asks it to hand over, so the work would never run. Declare both, or neither, as in a build of the application that never gives up the endpoint.");
@@ -259,7 +259,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    ///<summary>Has the endpoint take its place in its domain database as it is built, rather than as it starts: its <see cref="EndpointTableSet"/>,<br/>
    /// and its <see cref="EndpointSchemaManager"/>. A test database pool then numbers the endpoints of a database (<see cref="EndpointTableNumbering"/>)<br/>
    /// in the order they are built, which a composition repeats every time, rather than in the order they happen to start; and every<br/>
-   /// endpoint a test builds hands its tables to the pool before the first of them starts and reserves the database.</summary>
+   /// endpoint a test builds passes its tables to the pool before the first of them starts and reserves the database.</summary>
    static void TakeItsPlaceInItsDomainDatabaseNow(IDependencyInjectionContainer container)
    {
       container.RootResolver.Resolve<EndpointTableSet>();

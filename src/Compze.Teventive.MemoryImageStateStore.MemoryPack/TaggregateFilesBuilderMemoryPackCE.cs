@@ -4,12 +4,12 @@ using Compze.Teventive.MemoryImageStateStore.MemoryPack._private;
 
 namespace Compze.Teventive.MemoryImageStateStore.MemoryPack;
 
-///<summary>Has a memory image state store kept in files start from a MemoryPack cache: <c>files.StartingFromAMemoryPackCache().FolderOf&lt;VocabNote&gt;("vocab")</c>.</summary>
+///<summary>Has a memory image state store with its storage in files start from a MemoryPack cache: <c>files.StartingFromAMemoryPackCache().FolderOf&lt;VocabNote&gt;("vocab")</c>.</summary>
 public static class TaggregateFilesBuilderMemoryPackCE
 {
    extension(TaggregateFilesBuilder @this)
    {
-      ///<summary>Has the store start from a cache of the snapshots its files held at an earlier start, kept with MemoryPack in the<br/>
+      ///<summary>Has the store start from a cache of the snapshots its files held at an earlier start, stored with MemoryPack in the<br/>
       /// store's own folder, so that it reads only the files that are new, or whose length or last write time changed since.</summary>
       ///<remarks>Each class's snapshot type must be one MemoryPack serializes, such as a <c>[MemoryPackable]</c> class: asserted where<br/>
       /// the store is composed. Mark each <see cref="EntityId"/> member <c>[MemoryPackAllowSerialize]</c> so MemoryPack's source generator<br/>

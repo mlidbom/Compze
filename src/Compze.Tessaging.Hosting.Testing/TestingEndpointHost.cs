@@ -16,7 +16,7 @@ using Compze.Threading.ResourceAccess;
 namespace Compze.Tessaging.Hosting.Testing;
 
 ///<summary>
-/// The endpoint host tests use: an <see cref="EndpointHost"/> plus the per-tier test wiring that hands each registered
+/// The endpoint host tests use: an <see cref="EndpointHost"/> plus the per-tier test wiring that gives each registered
 /// endpoint its test concerns at construction — the host's one tessages-in-flight tracker, the transport and serializers the test selected,
 /// the declared domain database (exactly-once tier), the folder of the tommand runner locks of tests, and participation in the host's endpoint
 /// registry: a real interprocess registry, the same announce/discover pipeline a production same-machine suite runs, private
@@ -30,7 +30,7 @@ namespace Compze.Tessaging.Hosting.Testing;
 /// endpoint that stops on a fatal failure of its own: the host throws that failure as it is disposed, unless the test awaited the
 /// stop with <see cref="AwaitFatalStopOfAsync"/>.
 ///</summary>
-///<remarks>When disposal reports a stop timeout, the host keeps its endpoint registry and any root container it owns<br/>
+///<remarks>When disposal reports a stop timeout, the host retains its endpoint registry and any root container it owns<br/>
 /// until every endpoint finishes disposal. It then releases both automatically. If you supplied a root container,<br/>
 /// await a second <see cref="EndpointHost.DisposeAsync()"/> before disposing that root yourself.</remarks>
 public class TestingEndpointHost : EndpointHost
@@ -84,7 +84,7 @@ public class TestingEndpointHost : EndpointHost
       }
    }
 
-   ///<summary>Keeps the tommand runner locks of every endpoint this host builds in the folder of the tommand runner locks of tests,<br/>
+   ///<summary>Stores the tommand runner locks of every endpoint this host builds in the folder of the tommand runner locks of tests,<br/>
    /// whatever environment the endpoint is registered in, and however its domain database is bound: never in the folder of the<br/>
    /// account running the tests, which the account's production endpoints use.</summary>
    internal override IEndpointEnvironment EnvironmentToBuildIn(IEndpointEnvironment environmentItIsRegisteredIn) =>
@@ -94,7 +94,7 @@ public class TestingEndpointHost : EndpointHost
    /// <paramref name="rootBuilder"/>. Supply the transport registration for each endpoint and, when hosting an
    /// exactly-once endpoint, declare its database through <paramref name="configureDomainDatabase"/>, unless the environment the
    /// endpoint is registered in binds it.</summary>
-   ///<remarks>Use <see cref="DatabaseByEndpointId"/> to reserve by endpoint id. Each id then keeps its own data across
+   ///<remarks>Use <see cref="DatabaseByEndpointId"/> to reserve by endpoint id. Each id then retains its own data across
    /// host restarts on the same live root. Disposing an owning host also releases the root's reservations.</remarks>
    public static TestingEndpointHost Create(IContainerBuilder rootBuilder, Action<IComponentRegistrar> registerTransport,
                                             Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase = null)
@@ -162,10 +162,10 @@ public class TestingEndpointHost : EndpointHost
    /// making to a peer it has discovered: what the endpoint publishes to the peer meanwhile is delivered through that connection.<br/>
    /// A best-effort sender waits for the transport acknowledgement or drops the tevent. The subscriber's host counts<br/>
    /// the tevent from arrival until it is handled or dropped, even if the connection ends meanwhile.<br/>
-   /// An inbox stops counting a tessage it keeps while its ordering partition is offline, and counts it again when<br/>
+   /// An inbox stops counting a tessage it holds while its ordering partition is offline, and counts it again when<br/>
    /// the partition comes back online.<br/>
-   /// A tessage waiting to be tried again stays in flight if it keeps its place in the handling order. One set aside<br/>
-   /// until its next try is due counts again only when it rejoins the line.<br/>
+   /// A tessage waiting to be retried stays in flight if it keeps its place in the handling order. One set aside<br/>
+   /// until its next attempt is due counts again only when it rejoins the queue.<br/>
    /// That holds only while nothing else publishes or brings work back into flight.</remarks>
    ///<param name="timeout">How long to wait before throwing an exception describing the work still in flight.<br/>
    /// Defaults to the same 10 seconds as the wait when disposing the host.</param>
@@ -177,10 +177,10 @@ public class TestingEndpointHost : EndpointHost
    ///<summary>Awaits an endpoint of this host marking failed a tessage of type <typeparamref name="TTessage"/>, or of a type<br/>
    /// assignable to it, and returns that failure: the endpoint that marked it, and what its handling failed with. Disposing the<br/>
    /// host then doesn't rethrow it. For a test that means a tessage's handling to fail: awaiting its failure both specifies<br/>
-   /// that it fails, and tells the host that the failure was expected. Throws a <see cref="TimeoutException"/> when no such<br/>
+   /// that it fails, and declares to the host that the failure was expected. Throws a <see cref="TimeoutException"/> when no such<br/>
    /// failure comes within <paramref name="timeout"/>, 30 seconds unless given.</summary>
-   ///<remarks>An endpoint marks a tessage failed once its retry policy gives up on it, so the wait includes the tries the policy<br/>
-   /// makes: give the endpoint a policy that gives up soon, such as <see cref="RetryPolicy.GiveUpAfter"/><br/>
+   ///<remarks>An endpoint marks a tessage failed once its retry policy gives up on it, so the wait includes the handling attempts the policy<br/>
+   /// allows: give the endpoint a policy that gives up soon, such as <see cref="RetryPolicy.GiveUpAfter"/><br/>
    /// <see cref="TimeSpan.Zero"/>. A failure that came before the call is returned at once; each failure is returned once, the<br/>
    /// earliest first, so a test awaits as many as it expects. A failure no test awaited is rethrown as the host is disposed,<br/>
    /// with its other background failures.</remarks>
@@ -195,7 +195,7 @@ public class TestingEndpointHost : EndpointHost
 
    ///<summary>Awaits <paramref name="endpoint"/>, an endpoint of this host, stopping on a fatal failure of its own machinery, and<br/>
    /// returns what its <see cref="IEndpoint.Stopped"/> task faulted with. Disposing the host then doesn't throw it. For a test that<br/>
-   /// means an endpoint to stop on a fatal failure: awaiting the stop both specifies that the endpoint stops, and tells the host<br/>
+   /// means an endpoint to stop on a fatal failure: awaiting the stop both specifies that the endpoint stops, and declares to the host<br/>
    /// that the stop was expected. Throws a <see cref="TimeoutException"/> when the endpoint hasn't stopped within<br/>
    /// <paramref name="timeout"/>, 30 seconds unless given.</summary>
    ///<remarks>A fatal stop no test awaited is thrown as the host is disposed, with its other background failures: an endpoint that<br/>

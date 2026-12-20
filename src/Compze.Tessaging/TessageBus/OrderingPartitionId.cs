@@ -6,7 +6,7 @@ namespace Compze.Tessaging.TessageBus;
 
 ///<summary>Names an ordering partition of an exactly-once endpoint: the tessages of one ordering partition are handled one at a<br/>
 /// time, in the order the endpoint's inbox admitted them, while tessages of different ordering partitions are handled at the<br/>
-/// same time. An endpoint's ordering partitioner answers it for a tessage: see<br/>
+/// same time. An endpoint's ordering partitioner returns it for a tessage: see<br/>
 /// <see cref="ExactlyOnceEndpointBuilder.PartitionTheHandlingOrderBy"/>.</summary>
 ///<remarks>Usually the id of the thing the tessage concerns, such as a taggregate's id. Two ids are the same ordering partition<br/>
 /// when they were made from equal values: a <see cref="Guid"/> and an <see cref="EntityId"/> of the same value are the same,<br/>

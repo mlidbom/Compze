@@ -16,8 +16,8 @@ namespace Compze.Tessaging.Typermedia;
 /// gives the call five minutes. Caller cancellation throws <see cref="RemoteCallCanceledException"/>. Deadline expiry<br/>
 /// throws an execution outcome whose inner exception is a <see cref="TimeoutException"/>.</remarks>
 ///<remarks>The synchronous members are synchronous throughout, not waits on the asynchronous ones: a call needs no thread-pool<br/>
-/// thread, so it isn't held up while every pool thread is busy. A call to a type this endpoint serves itself runs its handler on<br/>
-/// the calling thread, and so runs only a handler registered in its synchronous form: meeting one registered in its asynchronous<br/>
+/// thread, so it isn't blocked while every pool thread is busy. A call to a type this endpoint serves itself runs its handler on<br/>
+/// the calling thread, and so runs only a handler registered in its synchronous form: on encountering one registered in its asynchronous<br/>
 /// form, it fails at once, before the handler runs, saying to call <see cref="GetAsync{TResult}"/> or <see cref="PostAsync(IRemotableTypermediaTommand, CancellationToken, RemoteCallDeadline?)"/>.</remarks>
 #pragma warning disable CA1068 // The caller's token precedes the optional deadline, as in Compze.Threading.
 public interface IRemotableTypermediaNavigator

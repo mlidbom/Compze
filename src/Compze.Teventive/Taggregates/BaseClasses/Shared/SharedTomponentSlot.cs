@@ -7,7 +7,7 @@ using Compze.Teventive.Taggregates.Tevents;
 namespace Compze.Teventive.Taggregates.BaseClasses.Shared;
 
 ///<summary>A slot of a class, and one owner of that class: what the constructor of the shared tomponent in that slot of that owner takes.<br/>
-/// A ref struct, so making one and handing it over allocates nothing, and it can't be kept.</summary>
+/// A ref struct, so making one and passing it on allocates nothing, and it can't be stored.</summary>
 public readonly ref struct SharedTomponentSlotInAnOwner<TTomponentTevent>
    where TTomponentTevent : class, ITevent
 {
@@ -24,7 +24,7 @@ public readonly ref struct SharedTomponentSlotInAnOwner<TTomponentTevent>
 ///<summary>A slot for a shared tomponent in the class <typeparamref name="TOwner"/>: declared once, in a static field of that class, and shared by every instance of it.<br/>
 /// It holds what is the same for every owner of the class: the adopting wrapper tevent that tevents of the shared tomponent in this slot are published in,<br/>
 /// and how to get that shared tomponent from an owner.</summary>
-///<remarks>With the slot in a static field, a shared tomponent keeps its owner and its slot, and its owner keeps nothing for the slot.<br/>
+///<remarks>With the slot in a static field, a shared tomponent holds its owner and its slot, and its owner holds nothing for the slot.<br/>
 /// See dev_docs/taggregate-improvements.</remarks>
 ///<remarks>The class's <see cref="TeventRouting"/> enters the slot with <see cref="TeventRouting{TInstance,TTevent}.Declaration.SharedTomponent{TOwnerTevent,TOwnerTeventImplementation,TTomponentTevent,TAdoptingWrapperTevent}"/>.<br/>
 /// Declare the slots in a nested static class, such as <c>Slots</c>: the runtime initializes a class's static fields before the first<br/>
@@ -64,7 +64,7 @@ public sealed class SharedTomponentSlot<TOwner, TOwnerTevent, TOwnerTeventImplem
    TOwnerTeventImplementation Adopt(TTomponentTevent tevent) => (TOwnerTeventImplementation)PublisherTevent.WrapIn(_adoptingWrapperTeventImplementation, tevent);
 
    ///<summary>The shared tomponent in this slot of <paramref name="owner"/>, asserted to have been constructed with this slot: a tomponent constructed with<br/>
-   /// another slot of the class and kept in this slot's member would publish through the other slot, and be routed what this one adopts.</summary>
+   /// another slot of the class and held in this slot's member would publish through the other slot, and be routed what this one adopts.</summary>
    internal ISharedTomponentInternals<TTomponentTevent> TomponentOf(TOwner owner)
    {
       var tomponent = _tomponentOf(owner);
@@ -79,7 +79,7 @@ public sealed class SharedTomponentSlot<TOwner, TOwnerTevent, TOwnerTeventImplem
 
 #pragma warning disable CS0618 // This is just the type of infrastructure code the member is for
    ///<summary>Publishes <paramref name="tevent"/> as the owner's tevent, in this slot's adopting wrapper tevent, once asserted to come from the shared tomponent<br/>
-   /// the owner keeps in this slot's member: a tomponent constructed with this slot and kept in another slot's member would have its tevents applied<br/>
+   /// the owner holds in this slot's member: a tomponent constructed with this slot and held in another slot's member would have its tevents applied<br/>
    /// to this slot's tomponent.</summary>
    void ISharedTomponentSlot<TTomponentTevent>.PublishInternal(object owner, object publisher, TTomponentTevent tevent)
    {

@@ -2,7 +2,7 @@ using Compze.Tessaging.Administration;
 
 namespace Compze.Tessaging.TessageBus.AtLeastOnce;
 
-///<summary>What <see cref="TommandExecutionPolicy{TTommand}.OnGivingUp"/> is handed besides the tommand, when the endpoint gives up<br/>
+///<summary>What <see cref="TommandExecutionPolicy{TTommand}.OnGivingUp"/> is passed besides the tommand, when the endpoint gives up<br/>
 /// on it: the failure of its last attempt, and the endpoint's clock.</summary>
 ///<remarks>Only Compze implements it, so it may give more later without breaking the code that reads it.</remarks>
 public interface IGivingUpContext

@@ -9,7 +9,7 @@ using Layer = Compze.Teventive.MemoryImageStateStore.MySql._private.MySqlMemoryI
 
 namespace Compze.Teventive.MemoryImageStateStore.MySql.Wiring;
 
-///<summary>Registers the SQL of a memory image state store kept in a MySQL domain database's tables.</summary>
+///<summary>Registers the SQL of a memory image state store with its storage in a MySQL domain database's tables.</summary>
 public static class MySqlMemoryImageStateStoreRegistrar
 {
    ///<summary>Registers, for a memory image state store composed with <see cref="MemoryImageStateStoreBuilder.StoredInTheDomainDatabase"/>, the SQL of its<br/>

@@ -12,7 +12,7 @@ public sealed class TommandExecutionPolicy<TTommand> where TTommand : IAtLeastOn
    public required IRetryPolicy<TTommand> RetryPolicy { get; init; }
 
    ///<summary>Builds the result that completes the tommand once <see cref="RetryPolicy"/> gives up on it: its tessages commit together<br/>
-   /// with the tommand's failed mark. It is handed the tommand and an <see cref="IGivingUpContext"/>, with the failure of the last attempt<br/>
+   /// with the tommand's failed mark. It is passed the tommand and an <see cref="IGivingUpContext"/>, with the failure of the last attempt<br/>
    /// and the endpoint's clock. None gives an empty result.</summary>
    ///<remarks>It runs outside any transaction or unit of work, and a crash can have it run again for the same failure: keep it free<br/>
    /// of side effects.</remarks>

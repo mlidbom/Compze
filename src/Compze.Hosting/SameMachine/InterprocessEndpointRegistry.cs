@@ -30,7 +30,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    ///<summary>The version of the discovery format, part of the registry's file name. v2 is the first whose lock is named by its file: a process<br/>
    /// of an earlier version takes another lock over the same file, so it must not share it. v3 holds the hand-overs to a successor.</summary>
    ///<remarks>The file's name also holds the <see cref="IInterprocessObject.FileFormatVersion"/> of the Compze.Threading.Interprocess that the<br/>
-   /// process runs on, which versions of other file formats refuse: each file format has a registry of its own.</remarks>
+   /// process runs on, which versions of other file formats reject: each file format has a registry of its own.</remarks>
    const string FormatVersion = "v3";
    const int MaxRegistryBytes = 64 * 1024;
    const string RegistryFilesFolderName = "InterprocessEndpointRegistry"; //Not nameof so that code refactoring does not break storage
@@ -141,7 +141,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    /// While the endpoint is handed over to a successor (<see cref="IEndpoint.HandOverToASuccessorAsync"/>), it waits for the successor<br/>
    /// to announce it, and returns the successor's address. Null when the endpoint isn't announced and isn't handed over, at once, or<br/>
    /// when the successor hasn't announced it by the time the hand-over was to end by.</summary>
-   ///<remarks>An endpoint that stops refuses calls only once it has retracted its address. So a client whose call it refused, such as<br/>
+   ///<remarks>An endpoint that stops rejects calls only once it has retracted its address. So a client whose call it rejected, such as<br/>
    /// with an <see cref="Compze.Tessaging.Typermedia.EndpointStoppingBeforeExecutionException"/>, looks it up again, and that waits for the<br/>
    /// successor, if the endpoint stopped for one.</remarks>
    ///<param name="endpoint">The endpoint to look up.</param>

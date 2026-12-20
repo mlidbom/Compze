@@ -9,7 +9,7 @@ using Layer = Compze.Teventive.MemoryImageStateStore.MicrosoftSql._private.MsSql
 
 namespace Compze.Teventive.MemoryImageStateStore.MicrosoftSql.Wiring;
 
-///<summary>Registers the SQL of a memory image state store kept in a SQL Server domain database's tables.</summary>
+///<summary>Registers the SQL of a memory image state store with its storage in a SQL Server domain database's tables.</summary>
 public static class MsSqlMemoryImageStateStoreRegistrar
 {
    ///<summary>Registers, for a memory image state store composed with <see cref="MemoryImageStateStoreBuilder.StoredInTheDomainDatabase"/>, the SQL of its<br/>

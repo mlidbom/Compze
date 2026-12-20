@@ -4,7 +4,7 @@ namespace Compze.Internals.SystemBX;
 
 ///<summary>Reports the failures of work done over and over for each of several things, such as a reading of each file at every look,<br/>
 /// once for each run of failures of each thing, as <see cref="IFailuresReportedOncePerRun"/> reports them for one.</summary>
-///<remarks>It keeps a thing's run only while the run is under way: a thing whose work succeeds, or that is forgotten, takes no room.<br/>
+///<remarks>It tracks a thing's run only while the run is under way: a thing whose work succeeds, or that is forgotten, takes no room.<br/>
 /// Two failures are the same, and rounds may be reported from any thread, as <see cref="IFailuresReportedOncePerRun"/> says.</remarks>
 ///<typeparam name="TThing">What the work is done for, such as a file's path.</typeparam>
 public interface IFailuresReportedOncePerRunForEach<in TThing> where TThing : notnull

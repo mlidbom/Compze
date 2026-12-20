@@ -18,19 +18,19 @@ namespace Compze.Tessaging.Engine;
 /// the process then is the application's to decide.</remarks>
 public interface ILocalTessagingEngine
 {
-   ///<summary>Completes when the engine has stopped: its stop has refused every unit of work that would begin publishing, waited for<br/>
+   ///<summary>Completes when the engine has stopped: its stop has rejected every unit of work that would begin publishing, waited for<br/>
    /// those that began before to commit or roll back, and every tevent committed has been observed by every observer that observes<br/>
    /// it. Faults with what the stop failed on, or with the failure in the engine's own machinery that stopped it.</summary>
    ///<remarks>A stop that is cancelled or overruns goes on, and <see cref="Stopped"/> reports how it ended once it has: a stop that<br/>
    /// overran faults it with the <see cref="TimeoutException"/> that <see cref="StopAsync"/> threw.</remarks>
    Task Stopped { get; }
 
-   ///<summary>Stops the engine for good: refuses every unit of work that would begin publishing a tevent from now on, waits for those<br/>
-   /// that began before to commit or roll back, then waits, holding no thread, until every tevent committed has been observed by every<br/>
-   /// observer that observes it. A refused unit of work gets an <see cref="InvalidOperationException"/> at the publish, so it rolls<br/>
+   ///<summary>Stops the engine for good: rejects every unit of work that would begin publishing a tevent from now on, waits for those<br/>
+   /// that began before to commit or roll back, then waits, without blocking a thread, until every tevent committed has been observed by every<br/>
+   /// observer that observes it. A rejected unit of work gets an <see cref="InvalidOperationException"/> at the publish, so it rolls<br/>
    /// back. Disposes nothing: dispose the container afterwards as usual. Stopping a stopped engine, or one that is stopping, joins<br/>
    /// that one stop.</summary>
-   ///<remarks>An observer that publishes while the stop waits for the observers is refused too: its failure is reported as any<br/>
+   ///<remarks>An observer that publishes while the stop waits for the observers is rejected too: its failure is reported as any<br/>
    /// observer's is. A dynamic observer whose publications must be done before the stop is ended first, with<br/>
    /// <see cref="TessageBus.IDynamicTeventObservation.EndAsync"/>.</remarks>
    ///<remarks>The stop has 30 seconds to complete. Once they have passed, or once <paramref name="cancellationToken"/> is cancelled,<br/>
@@ -43,7 +43,7 @@ public interface ILocalTessagingEngine
    /// wait for, and which can't end before the stop does. It throws at once, and the engine goes on running.</exception>
    Task StopAsync(CancellationToken cancellationToken = default);
 
-   ///<summary>Waits, holding no thread, until no tessage is in flight in the engine. Leaves the engine running: such as for<br/>
+   ///<summary>Waits, without blocking a thread, until no tessage is in flight in the engine. Leaves the engine running: such as for<br/>
    /// a specification that asserts on what an observer did, and goes on, or for a batch step or a tool of an application that waits<br/>
    /// until the observers have caught up before it reports, exports or backs up.</summary>
    ///<remarks>The tessages in flight in this engine are the committed tevents its observers have yet to observe, so it waits until every<br/>

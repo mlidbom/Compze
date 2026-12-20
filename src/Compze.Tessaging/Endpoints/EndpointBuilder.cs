@@ -158,11 +158,11 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// included, for its dynamic observers: those created through <see cref="IDynamicTeventObservers.ObserveTevents"/>, which come<br/>
    /// and go while the endpoint runs. They then observe such tevents wherever they are published, in this endpoint's process or<br/>
    /// another endpoint's. It registers no observer itself.</summary>
-   ///<remarks>An endpoint asks its peers, once, when it starts, for the tevent types it subscribes to: its handlers' and its<br/>
+   ///<remarks>An endpoint requests the tevent types it subscribes to from its peers, once, when it starts: its handlers' and its<br/>
    /// composed observers' types, and these. A dynamic observer, created later, can't add to that without a round trip to every<br/>
-   /// peer, during which tevents would be missed. So in an endpoint, a dynamic observer is refused unless each of its tevent<br/>
+   /// peer, during which tevents would be missed. So in an endpoint, a dynamic observer is rejected unless each of its tevent<br/>
    /// types is compatible with one subscribed here, even when the tevents it wants are only ever published in the endpoint's own<br/>
-   /// process: when it is created, nothing can tell that no peer publishes them. It is refused at once, rather than observing its<br/>
+   /// process: when it is created, nothing can determine that no peer publishes them. It is rejected at once, rather than observing its<br/>
    /// own process's tevents and silently none of the others'. A dynamic observer is then in effect the moment<br/>
    /// <see cref="IDynamicTeventObservers.ObserveTevents"/> returns, with no round trip: one created before a trigger can't miss a<br/>
    /// tevent published right after it. A subscribed tevent that arrives while no dynamic observer observes it is dropped. A plain<br/>
@@ -227,9 +227,9 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    }
 
    ///<summary>Declares peers this endpoint requires — peers it works with whose <see cref="EndpointId"/> the composition knows.<br/>
-   /// The declaration is the durable peer memory a database-less endpoint cannot keep anywhere else: it survives restarts by<br/>
+   /// The declaration is the durable record of known peers that a database-less endpoint cannot store anywhere else: it survives restarts by<br/>
    /// being code. Every tevent published before a required peer's first advertisement is held for it — in order, within the<br/>
-   /// queue bound — and the subset matching its subscriptions delivers when it is first met, so startup ordering stops<br/>
+   /// queue bound — and the subset matching its subscriptions delivers when it is first discovered, so startup ordering stops<br/>
    /// mattering: nothing a required peer should see is lost to the discovery race<br/>
    /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
    public EndpointBuilder RequirePeers(params EndpointId[] requiredPeers)
@@ -241,7 +241,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       return this;
    }
 
-   ///<summary>Declares peers this endpoint deliberately keeps nothing for — the per-peer opt-down from queue-while-down<br/>
+   ///<summary>Declares peers this endpoint deliberately queues nothing for — the per-peer opt-down from queue-while-down<br/>
    /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>). Ephemerality is a property of the relationship, not of the endpoint:<br/>
    /// an application that requires its billing peer may genuinely not care whether the statistics collector is up. A tevent for<br/>
    /// a not-queued-for peer is delivered only while the peer is connected: published while it is down, the tevent is dropped,<br/>
@@ -276,7 +276,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       _administration.TeventQueueCapacity = capacity;
    }
 
-   ///<summary>Hands the endpoint the tessages-in-flight tracker its testing composition awaits quiescence through — the<br/>
+   ///<summary>Supplies the endpoint with the tessages-in-flight tracker its testing composition awaits quiescence through — the<br/>
    /// testing device behind "a test cannot pass with work silently in flight". Production compositions declare none and get<br/>
    /// the do-nothing tracker.</summary>
    internal EndpointBuilder TrackTessagesInFlightWith(ITessagesInFlightTracker tracker)
@@ -296,7 +296,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    }
 
    ///<summary>The registrations both endpoint tiers share: the engine and its application-facing interfaces, identity, discovery serving, the<br/>
-   /// transport-speaking substrate (router, peer memory and administration, the best-effort delivery leg, request handling),<br/>
+   /// transport-speaking substrate (router, known peers and administration, the best-effort delivery leg, request handling),<br/>
    /// Typermedia's serving and navigating sides — both tiers serve all four tessage kinds, unconditionally — and the endpoint's<br/>
    /// administration.</summary>
    void RegisterTheSharedEndpointCore()
@@ -321,7 +321,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
                .LocalTypermediaNavigatorSession()
                .IndependentLocalTypermediaNavigator();
 
-      //The transport-speaking substrate: one router, peer memory and its public read view, the waiting sends' availability
+      //The transport-speaking substrate: one router, the known peers and their public read view, the waiting sends' availability
       //machinery, the best-effort tevent delivery leg (the RequirePeers/DoNotQueueTeventsFor declarations are captured by the
       //lists), and the tier's request handling.
       Registrar.PeerRegistry()

@@ -22,7 +22,7 @@ public sealed class BestEffortEndpointBuilder : EndpointBuilder
    ///<summary>The wiring rule (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>): a handler demanding more than<br/>
    /// the endpoint delivers fails at composition. This endpoint has no inbox to persist, dedup, and retry with, so a handler<br/>
    /// for a tessage type whose declared contract demands exactly-once delivery could never be honored: advertising it would<br/>
-   /// pull exactly-once traffic the endpoint must refuse, stalling every sender's in-order delivery to it — and silently<br/>
+   /// pull exactly-once traffic the endpoint must reject, stalling every sender's in-order delivery to it — and silently<br/>
    /// downgrading the guarantee instead is data loss dressed as success.</summary>
    private protected override ISet<TypeId> ValidateRosterAndGetAdvertisedTypeIds(TessageHandlerRoster roster)
    {

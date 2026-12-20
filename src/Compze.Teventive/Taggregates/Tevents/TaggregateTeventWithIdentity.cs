@@ -4,8 +4,8 @@ using Compze.Teventive.Taggregates.Tevents._internal;
 
 namespace Compze.Teventive.Taggregates.Tevents;
 
-///<summary>The base class of the tevents of a taggregate that a tevent store keeps: a <see cref="TaggregateTevent"/> with the<br/>
-/// <see cref="Id"/> the store keeps it by.</summary>
+///<summary>The base class of the tevents of a taggregate that a tevent store persists: a <see cref="TaggregateTevent"/> with the<br/>
+/// <see cref="Id"/> the store stores it by.</summary>
 public abstract class TaggregateTeventWithIdentity : TaggregateTevent, IMutableTaggregateTeventWithIdentity
 {
    protected TaggregateTeventWithIdentity() {}

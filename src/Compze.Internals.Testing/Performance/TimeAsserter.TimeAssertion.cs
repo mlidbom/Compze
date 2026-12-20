@@ -6,9 +6,9 @@ namespace Compze.Internals.Testing.Performance;
 
 public static partial class TimeAsserter
 {
-   ///<summary>What one <see cref="TimeAsserter"/> call asserts of a scenario's timings: the limits they must keep within, adjusted for the machine,<br/>
-   /// how many tries the scenario gets to keep within them, and the log of how each try went. The synchronous and the async execution share it,<br/>
-   /// each running the tries its own way.</summary>
+   ///<summary>What one <see cref="TimeAsserter"/> call asserts of a scenario's timings: the limits they must stay within, adjusted for the machine,<br/>
+   /// how many attempts the scenario gets to stay within them, and the log of how each attempt went. The synchronous and the async execution share it,<br/>
+   /// each running the attempts its own way.</summary>
    sealed class TimeAssertion
    {
       readonly int _iterations;
@@ -44,8 +44,8 @@ public static partial class TimeAsserter
          static TimeSpan? LimitOnThisMachine(TimeSpan? limit) => TestEnv.Performance.StressTestOnly ? null : TestEnv.Performance.AdjustForMachineSlowness(limit);
       }
 
-      ///<summary>True if the timings of the scenario's next try, <paramref name="executionSummary"/>, keep within the limits, which it then logs: false<br/>
-      /// if they don't, and another try is due. Throws if they don't on the last try.</summary>
+      ///<summary>True if the timings of the scenario's next attempt, <paramref name="executionSummary"/>, stay within the limits, which it then logs: false<br/>
+      /// if they don't, and another attempt is due. Throws if they don't on the last attempt.</summary>
       internal bool KeptWithinTheLimits(StopwatchBX.TimedExecutionSummary executionSummary)
       {
          _tries++;
@@ -68,7 +68,7 @@ public static partial class TimeAsserter
          return true;
       }
 
-      ///<summary>How long to wait before the next try, after a try that exceeded the limits: exponentially longer each time, starting with 10<br/>
+      ///<summary>How long to wait before the next attempt, after an attempt that exceeded the limits: exponentially longer each time, starting with 10<br/>
       /// milliseconds, up to half a second.</summary>
       internal TimeSpan PauseBeforeTheNextTry()
       {
@@ -77,7 +77,7 @@ public static partial class TimeAsserter
          return pause;
       }
 
-      ///<summary>Null if <paramref name="executionSummary"/> keeps within the limits.</summary>
+      ///<summary>Null if <paramref name="executionSummary"/> stays within the limits.</summary>
       string? HowTheTimingsExceededTheLimits(StopwatchBX.TimedExecutionSummary executionSummary)
       {
          if(_maxTotal.HasValue && executionSummary.Total > _maxTotal.Value)

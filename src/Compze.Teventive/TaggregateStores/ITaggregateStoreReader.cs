@@ -3,7 +3,7 @@ using Compze.Abstractions;
 
 namespace Compze.Teventive.TaggregateStores;
 
-///<summary>Reads the taggregates that the taggregate stores of a container keep, whichever store keeps each class.<br/>
+///<summary>Reads the taggregates that the taggregate stores of a container persist, whichever store persists each class.<br/>
 /// Outside a unit of work it gets a taggregate as last committed, as an instance that is read only: publishing on it throws.<br/>
 /// Inside a unit of work it gets the unit of work's own instance of a taggregate it has got for update or added, so the unit of<br/>
 /// work reads its own writes, and finds none it has deleted. To change a taggregate, get it for update from an<br/>
@@ -18,11 +18,11 @@ public interface ITaggregateStoreReader
    /// taggregate as last committed. Throws an <see cref="ArgumentOutOfRangeException"/> if no store holds a <typeparamref name="TTaggregate"/><br/>
    /// with that id.</summary>
    ///<remarks><b>The class and the id together are the key.</b> An id that the store holds as a taggregate of another class, such as a<br/>
-   /// vocab's id asked for as a sentence, finds nothing, as an id that no store holds does. The exception's message then names the class<br/>
+   /// vocab's id requested as a sentence, finds nothing, as an id that no store holds does. The exception's message then names the class<br/>
    /// the id is held as.</remarks>
-   ///<remarks><typeparamref name="TTaggregate"/> picks the store to ask: the one that keeps that class, or classes derived from it. A class<br/>
-   /// that no store of the container keeps throws, naming the stores and the classes they keep.<br/>
-   /// Asked for as a base class of its own class, the memory image state store gives the taggregate. The tevent store gives it only<br/>
+   ///<remarks><typeparamref name="TTaggregate"/> picks the store to query: the one that persists that class, or classes derived from it. A class<br/>
+   /// that no store of the container persists throws, naming the stores and the classes they persist.<br/>
+   /// Requested as a base class of its own class, the memory image state store gives the taggregate. The tevent store gives it only<br/>
    /// when one class alone of those declared for it derives from the base class, since a history doesn't say which class it is the<br/>
    /// history of: get a taggregate of the tevent store as its own class.</remarks>
    TTaggregate Get<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;

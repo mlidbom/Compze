@@ -21,12 +21,12 @@ namespace Compze.Tessaging.TessageBus;
 /// transaction, so their effects roll back with it. A tevent published without a publisher-identifying wrapper<br/>
 /// (<see cref="IPublisherTevent{TTevent}"/>) is wrapped before routing.</remarks>
 ///<remarks>Both forms publish every tevent kind, the same way: <see cref="Publish"/> on the calling thread, for a caller that is<br/>
-/// synchronous, such as a taggregate, and <see cref="PublishAsync"/> holding no thread while it awaits. They differ in the<br/>
+/// synchronous, such as a taggregate, and <see cref="PublishAsync"/> blocking no thread while it awaits. They differ in the<br/>
 /// participation handlers they run: <see cref="Publish"/> runs only handlers registered in their synchronous form, since waiting<br/>
 /// for an asynchronous one needs a free thread-pool thread, and stalls while the pool is busy. Either leaves an<br/>
 /// <see cref="IExactlyOnceTevent"/>'s outbox rows to be written just before the caller's unit of work commits.</remarks>
 ///<remarks>Neither publishes a taggregate's tevent, wrapped in its wrapper tevent or not: each throws an <see cref="ArgumentException"/>.<br/>
-/// Only the taggregate publishes its tevents. Published from anywhere else, a taggregate's tevent changes no taggregate, and tells<br/>
+/// Only the taggregate publishes its tevents. Published from anywhere else, a taggregate's tevent changes no taggregate, and notifies<br/>
 /// subscribers of a change that never happened.</remarks>
 public interface IUnitOfWorkTeventPublisher
 {
@@ -55,8 +55,8 @@ public interface IUnitOfWorkTeventPublisher
    ///<summary>Publishes <paramref name="tevent"/> per the delivery contract its type declares, awaiting participation. It runs<br/>
    /// participation handlers of either form. An <see cref="IExactlyOnceTevent"/>'s durable outbox rows, which its contract demands, are<br/>
    /// written as the caller's unit of work commits.</summary>
-   ///<remarks>Writing them as the unit of work commits, rather than as the tevent is published, keeps a unit of work that publishes<br/>
-   /// and then goes on working from holding up the other units of work that publish to the same subscribers: each subscriber gets<br/>
+   ///<remarks>Writing them as the unit of work commits, rather than as the tevent is published, prevents a unit of work that publishes<br/>
+   /// and then goes on working from blocking the other units of work that publish to the same subscribers: each subscriber gets<br/>
    /// the tevents in the order their units of work committed. A database failure to write them fails the unit of work's commit.</remarks>
    ///<param name="tevent">The tevent to publish.</param>
    ///<param name="cancellationToken">The participating handlers honour this token. Cancelled before the publish returns, it throws an<br/>

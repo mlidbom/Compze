@@ -9,7 +9,7 @@ using Layer = Compze.Teventive.MemoryImageStateStore.PostgreSql._private.PgSqlMe
 
 namespace Compze.Teventive.MemoryImageStateStore.PostgreSql.Wiring;
 
-///<summary>Registers the SQL of a memory image state store kept in a PostgreSQL domain database's tables.</summary>
+///<summary>Registers the SQL of a memory image state store with its storage in a PostgreSQL domain database's tables.</summary>
 public static class PgSqlMemoryImageStateStoreRegistrar
 {
    ///<summary>Registers, for a memory image state store composed with <see cref="MemoryImageStateStoreBuilder.StoredInTheDomainDatabase"/>, the SQL of its<br/>

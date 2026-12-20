@@ -37,7 +37,7 @@ public abstract class Tentity<TParent,
 
    protected Tentity(TParent taggregate) : base(taggregate) {}
 
-   ///<summary>Declares the tevent appliers of <typeparamref name="TTentity"/>, for it to keep in a static field and return from its override of<br/>
+   ///<summary>Declares the tevent appliers of <typeparamref name="TTentity"/>, for it to store in a static field and return from its override of<br/>
    /// <see cref="TeventApplyingPart{TPart,TPartTevent}.TeventAppliers"/>. Every tevent dispatched to the entity must reach at least one of them.<br/>
    /// The routing starts with the entity's own applier of its created tevent, which gives it its <see cref="Id"/>. A tevent reaches every route<br/>
    /// it matches, one after another: that applier first, then those <paramref name="declare"/> declares, in the order declared.</summary>

@@ -17,7 +17,7 @@ public partial class DocumentDbApi
             (GetDocumentForUpdate<TDocument> tuery, IDocumentDbUpdater updater) => updater.GetForUpdate<TDocument>(tuery.Id));
       }
 
-      ///<summary>Answers <see cref="Option{T}.Some"/> with the requested document, or <see cref="Option{T}.None"/> when its key is absent.</summary>
+      ///<summary>Returns <see cref="Option{T}.Some"/> with the requested document, or <see cref="Option{T}.None"/> when its key is absent.</summary>
       public class TryGetDocument<TDocument> : StrictlyLocal.Tueries.StrictlyLocalTuery<TryGetDocument<TDocument>, Option<TDocument>> where TDocument : class
       {
          internal TryGetDocument(string id) => Id = id;

@@ -25,7 +25,7 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
 {
    static Taggregate() => TaggregateTypeValidator<TTaggregate, TTaggregateTeventImplementation, TTaggregateTevent>.AssertStaticStructureIsValid();
 
-   ///<summary>Only <typeparamref name="TTaggregate"/> constructs its base class, passing on the <paramref name="dependencies"/> Compze hands it.</summary>
+   ///<summary>Only <typeparamref name="TTaggregate"/> constructs its base class, passing on the <paramref name="dependencies"/> Compze passes to it.</summary>
    protected Taggregate(TaggregateDependencies dependencies)
    {
       Argument.NotNull(dependencies);
@@ -42,12 +42,12 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
       (TWrapperTeventInterface)TaggregateIdentifyingTevent.WrapIn(WrapperTeventImplementation, tevent);
 
    ///<summary>The routing of this taggregate's class to its tevent handlers, when the class declares one: the table the class declares with<br/>
-   /// <see cref="DeclareHandlers"/>, or a subclass with <see cref="TeventRouting{TInstance,TTevent}.Extend{TSubclass}"/>, keeps in a static field, and<br/>
+   /// <see cref="DeclareHandlers"/>, or a subclass with <see cref="TeventRouting{TInstance,TTevent}.Extend{TSubclass}"/>, stores in a static field, and<br/>
    /// returns from its override: <c>protected override TeventRouting TeventHandlers => Handlers;</c> None unless overridden. A class that<br/>
-   /// inherits its base class's is refused when it is constructed: every class with tevent handlers overrides it with its own.</summary>
+   /// inherits its base class's is rejected when it is constructed: every class with tevent handlers overrides it with its own.</summary>
    protected virtual TeventRouting? TeventHandlers => null;
 
-   ///<summary>Declares the tevent handlers of <typeparamref name="TTaggregate"/>, for it to keep in a static field and return from its override of<br/>
+   ///<summary>Declares the tevent handlers of <typeparamref name="TTaggregate"/>, for it to store in a static field and return from its override of<br/>
    /// <see cref="TeventHandlers"/>. They run after every applier has applied the tevent, and a tevent may reach none.<br/>
    /// A tevent reaches every handler it matches, one after another, in the order <paramref name="declare"/> declares them.<br/>
    /// A subclass of <typeparamref name="TTaggregate"/> extends that routing with <see cref="TeventRouting{TInstance,TTevent}.Extend{TSubclass}"/>, whose handlers come after these.</summary>
@@ -67,12 +67,12 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    ///<summary>Whether this taggregate has published, or been loaded with, a tevent that deletes it, an <see cref="ITaggregateDeletedTevent"/>.</summary>
    bool _isDeleted;
 
-   ///<summary>The tevents of publish cascades that have ended, yet to be handed to the observers of <see cref="ITaggregate.TeventStream"/>,<br/>
+   ///<summary>The tevents of publish cascades that have ended, yet to be delivered to the observers of <see cref="ITaggregate.TeventStream"/>,<br/>
    /// in the order published.</summary>
    readonly Queue<TWrapperTeventInterface> _teventsToHandOut = new();
 
-   ///<summary>Whether tevents are being handed to the observers of <see cref="ITaggregate.TeventStream"/>, so that a publish an observer<br/>
-   /// makes meanwhile, on this taggregate, has its tevents handed out after those before them, not from inside the observer.</summary>
+   ///<summary>Whether tevents are being delivered to the observers of <see cref="ITaggregate.TeventStream"/>, so that a publish an observer<br/>
+   /// makes meanwhile, on this taggregate, has its tevents delivered after those before them, not from inside the observer.</summary>
    bool _handingOutTevents;
 
    ///<summary>How many tevents the handlers that one hand-out reaches may publish on this taggregate before it gives up: two handlers<br/>
@@ -155,7 +155,7 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    ///<summary>The time now, by the clock of the container that built this taggregate, cut to whole microseconds as the stamps of its<br/>
    /// tevents are: a tevent published now has this very time as its <see cref="ITaggregateTevent.UtcTimeStamp"/>. For a time of the<br/>
    /// taggregate's own that a tevent records, such as when what it grants expires.</summary>
-   ///<remarks>Whole microseconds are the precision every database a tevent store keeps tevents in stores, so a time read here, and<br/>
+   ///<remarks>Whole microseconds are the precision of every database a tevent store stores tevents in, so a time read here, and<br/>
    /// recorded, is the time the store gives back. A test that registers a fake <see cref="TimeProvider"/> in the container moves it.</remarks>
    protected DateTimeOffset UtcNow
    {
@@ -167,10 +167,10 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
       }
    }
 
-   ///<summary>Hands the tevents of the ended publish cascades to the observers of <see cref="ITaggregate.TeventStream"/>, one at a time, in<br/>
+   ///<summary>Delivers the tevents of the ended publish cascades to the observers of <see cref="ITaggregate.TeventStream"/>, one at a time, in<br/>
    /// the order published, until none is left. Called by a publish that an observer makes on this taggregate, it returns at once: the<br/>
-   /// hand-out under way hands that publish's tevents out after those before them.</summary>
-   ///<remarks>When an observer throws, the tevents not yet handed out stay queued, and go out before the next publish's.</remarks>
+   /// delivery under way delivers that publish's tevents after those before them.</summary>
+   ///<remarks>When an observer throws, the tevents not yet delivered stay queued, and go out before the next publish's.</remarks>
    void HandOutTheTeventsUnlessHandingOutAlready()
    {
       if(_handingOutTevents) return;
@@ -185,7 +185,7 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
          }
    }
 
-   ///<summary>Applies <paramref name="wrapped"/>, as any root does, refusing a publish from inside an applier, and noting a deletion.</summary>
+   ///<summary>Applies <paramref name="wrapped"/>, as any root does, rejecting a publish from inside an applier, and noting a deletion.</summary>
    private protected override void Apply(IPublisherTevent<TTaggregateTevent> wrapped)
    {
       using(ScopedChange.Enter(() => _applyingTevents = true, () => _applyingTevents = false))

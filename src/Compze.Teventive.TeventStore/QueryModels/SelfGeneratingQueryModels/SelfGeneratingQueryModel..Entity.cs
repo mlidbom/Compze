@@ -12,7 +12,7 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
    where TQueryModel : SelfGeneratingQueryModel<TQueryModel, TTaggregateTevent>
    where TTaggregateTevent : class, ITaggregateTevent
 {
-   ///<summary>An entity of a query model, or of one of its components: one of a collection of parts with ids, which its parent keeps in the collection<br/>
+   ///<summary>An entity of a query model, or of one of its components: one of a collection of parts with ids, which its parent holds in the collection<br/>
    /// <see cref="CreateSelfManagingCollection"/> creates, and its parent's routing routes to with <c>Entities(...)</c>. A <typeparamref name="TEntityCreatedTevent"/><br/>
    /// adds an entity to the collection, and every tevent of <typeparamref name="TEntityTevent"/> reaches the entity whose id it carries.</summary>
    ///<remarks>The collection creates an entity with its parameterless constructor.</remarks>
@@ -28,7 +28,7 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
       EntityId? _id;
       public EntityId Id => _id._assert().NotNull();
 
-      ///<summary>Declares the tevent appliers of <typeparamref name="TEntity"/>, for it to keep in a static field and return from its override of<br/>
+      ///<summary>Declares the tevent appliers of <typeparamref name="TEntity"/>, for it to store in a static field and return from its override of<br/>
       /// <see cref="TeventApplyingPart{TPart,TPartTevent}.TeventAppliers"/>. Every tevent dispatched to the entity must reach at least one of them.<br/>
       /// The routing starts with the entity's own applier of its created tevent, which gives it its <see cref="Id"/>. A tevent reaches every route<br/>
       /// it matches, one after another: that applier first, then those <paramref name="declare"/> declares, in the order declared.</summary>
@@ -42,7 +42,7 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
             declare(it);
          });
 
-      ///<summary>The collection that keeps a parent's entities, which the parent's routing routes to with <c>Entities(...)</c>.</summary>
+      ///<summary>The collection that holds a parent's entities, which the parent's routing routes to with <c>Entities(...)</c>.</summary>
       public interface ICollectionManager : ITeventRoutedPart<TEntityTevent>
       {
          ///<summary>The entities, by id and in the order they were created.</summary>

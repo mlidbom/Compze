@@ -1,7 +1,7 @@
 namespace Compze.Teventive.Taggregates;
 
 ///<summary>A taggregate whose whole state can be taken as a snapshot, of a type of its own class's choosing, and restored from one.<br/>
-/// A store that keeps taggregates as their state, not their history, stores the snapshots, and makes each unit of work's private<br/>
+/// A store that persists taggregates as their state, not their history, stores the snapshots, and makes each unit of work's private<br/>
 /// copy of a taggregate through one.</summary>
 ///<remarks>Restoring is into a new, empty instance, which the code that composes the store says how to build. It applies no<br/>
 /// tevents: <see cref="RestoreFrom"/> sets the state directly, and first gives the instance its id with the protected<br/>
@@ -15,7 +15,7 @@ namespace Compze.Teventive.Taggregates;
 /// taggregate that holds it. A round trip through the snapshot can't catch this: the copy refers to the same object.</remarks>
 ///<remarks>A collection of entities, or of shared tentities, is restored by adding each entity with its collection's <c>AddWhileRestoring</c>, which<br/>
 /// gives it its id and publishes nothing, and then giving it the rest of its state, as a component is given its. Only <see cref="RestoreFrom"/><br/>
-/// may: when a taggregate store restores an instance, such as the copy a unit of work gets for update, <c>AddWhileRestoring</c> refuses once<br/>
+/// may: when a taggregate store restores an instance, such as the copy a unit of work gets for update, <c>AddWhileRestoring</c> throws once<br/>
 /// <see cref="RestoreFrom"/> has returned.</remarks>
 public interface ISnapshotable<TSelf, TSnapshot> where TSelf : ISnapshotable<TSelf, TSnapshot>
 {

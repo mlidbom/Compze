@@ -13,7 +13,7 @@ namespace Compze.Tessaging.Engine;
 /// returns the builder, so declarations chain, and the registrar exists only inside its callback. The callback's end is the<br/>
 /// registration's end, the build closes the roster, and any attempt to register afterward throws. Dynamic observers, which<br/>
 /// come and go while the engine runs, are the one exception: they are created through <see cref="IDynamicTeventObservers"/>,<br/>
-/// kept apart from the roster, which stays closed.</remarks>
+/// separate from the roster, which stays closed.</remarks>
 ///<remarks>Type mappings are not declared here: a component declares the assemblies whose type identity it needs where it is<br/>
 /// registered, through <c>Registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</c>.</remarks>
 public interface ILocalTessagingEngineBuilder

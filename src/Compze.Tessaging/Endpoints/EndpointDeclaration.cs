@@ -12,7 +12,7 @@ namespace Compze.Tessaging.Endpoints;
 /// <see cref="BestEffortEndpointDeclaration{TIdentity}"/>). An endpoint-declaration is what an endpoint IS — its identity,
 /// its topology stance, and its handlers — declared once, as a class, so that production and tests host the same endpoint
 /// by construction. What varies per deployment — transport, serializer, discovery, the actual
-/// domain database — is the <see cref="IEndpointEnvironment"/>, handed in when the declaration is built.
+/// domain database — is the <see cref="IEndpointEnvironment"/>, passed in when the declaration is built.
 ///
 /// The declaration is a blueprint, not the running endpoint: instantiable and inspectable with no container and no
 /// lifecycle, and buildable any number of times — one declaration, several endpoint instances across restarts.
@@ -38,7 +38,7 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
    ///<summary>The peers this endpoint requires — see <see cref="EndpointBuilder.RequirePeers"/>. Empty by default.</summary>
    protected virtual IReadOnlyList<EndpointId> RequiredPeers => [];
 
-   ///<summary>The peers this endpoint deliberately keeps nothing for — see<br/>
+   ///<summary>The peers this endpoint deliberately queues nothing for — see<br/>
    /// <see cref="EndpointBuilder.DoNotQueueTeventsFor"/>. Empty by default.</summary>
    protected virtual IReadOnlyList<EndpointId> PeersNotQueuedFor => [];
 

@@ -14,7 +14,7 @@ namespace Compze.Teventive.Analyzers;
 /// </summary>
 /// <remarks>
 /// A taggregate publishes only instances of its own tevent classes. An instance of any other class that implements its tevent<br/>
-/// interfaces tells the subscribers of those tevents of something that never happened to the taggregate. And subscribers get<br/>
+/// interfaces notifies the subscribers of those tevents of something that never happened to the taggregate. And subscribers get<br/>
 /// tevents by their interfaces, so what a tevent is, its interface says in full: its class only implements it.
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]

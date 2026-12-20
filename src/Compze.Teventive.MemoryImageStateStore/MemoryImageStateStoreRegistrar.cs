@@ -12,12 +12,12 @@ using Compze.Threading;
 namespace Compze.Teventive.MemoryImageStateStore;
 
 ///<summary>Composes a memory image state store into a container: a memory image of taggregates, every one held in memory for the<br/>
-/// container's life and rebuilt at its start from a snapshot of each, which its storage keeps.</summary>
+/// container's life and rebuilt at its start from a snapshot of each, which its storage holds.</summary>
 public static class MemoryImageStateStoreRegistrar
 {
    ///<summary>Composes a memory image state store: a memory image of taggregates, every one held in memory for the container's life and<br/>
-   /// rebuilt at its start from a snapshot of each, which the storage <paramref name="declare"/> declares keeps, if it declares any. It<br/>
-   /// keeps taggregates as their state, not their history. Its taggregates are read through the container's <see cref="ITaggregateStoreReader"/>,<br/>
+   /// rebuilt at its start from a snapshot of each, which the storage <paramref name="declare"/> declares holds, if it declares any. It<br/>
+   /// stores taggregates as their state, not their history. Its taggregates are read through the container's <see cref="ITaggregateStoreReader"/>,<br/>
    /// and changed through each unit of work's <see cref="ITaggregateStoreUpdater"/>. The tevents they publish are dispatched through<br/>
    /// the container's Tessaging engine, such as a LocalTessagingEngine, as each publish cascade ends.</summary>
    ///<remarks><b>Its memory is its whole data set,</b> and what it costs follows from holding every taggregate:<br/>
@@ -39,7 +39,7 @@ public static class MemoryImageStateStoreRegistrar
    /// <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>'s.</remarks>
    ///<remarks>A taggregate's <see cref="ITaggregate.Version"/> counts the changes since the store loaded it, not its whole history: each<br/>
    /// load restores it at version 1, so the <see cref="ITaggregateTevent.TaggregateVersion"/> of its tevents repeats across loads.</remarks>
-   ///<remarks><b>Most declarations that can't work are refused here,</b> where the store is composed, before anything runs. The store<br/>
+   ///<remarks><b>Most declarations that can't work are rejected here,</b> where the store is composed, before anything runs. The store<br/>
    /// resolves the instances of a taggregate class declared with a registration from the container's root: see<br/>
    /// <see cref="MemoryImageStateStoreBuilder.Taggregate{TTaggregate}(ComponentRegistration{TTaggregate})"/>.</remarks>
    public static IComponentRegistrar MemoryImageStateStore(this IComponentRegistrar @this, Action<MemoryImageStateStoreBuilder> declare)

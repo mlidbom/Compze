@@ -10,7 +10,7 @@ namespace Compze.Teventive.MemoryImageStateStore.Testing;
 ///<remarks>A store composed on it in another container, with <see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory(TaggregateFilesBuilder,IFileSystemInMemory)"/>,<br/>
 /// starts again on the same files, as the next start of an application does: after <see cref="RestartTheMachine"/>, as after a power<br/>
 /// loss or a system crash.</remarks>
-///<remarks>The files keep the <see cref="TimeProvider"/> of the container that created them, even across a restart.<br/>
+///<remarks>The files retain the <see cref="TimeProvider"/> of the container that created them, even across a restart.<br/>
 /// Advance that clock to age the files. Register the same clock in the next container to keep the application in step.</remarks>
 public interface IFileSystemInMemory
 {
@@ -30,7 +30,7 @@ public interface IFileSystemInMemory
    ///<summary>Deletes the file <paramref name="path"/>, and does nothing if there is no such file, as <see cref="File.Delete"/> does.</summary>
    void Delete(string path);
 
-   ///<summary>When the file <paramref name="path"/> was last written, as <see cref="File.GetLastWriteTimeUtc(string)"/> tells of a file on the<br/>
+   ///<summary>When the file <paramref name="path"/> was last written, as <see cref="File.GetLastWriteTimeUtc(string)"/> returns for a file on the<br/>
    /// disk. Throws <see cref="FileNotFoundException"/> if there is no such file.</summary>
    DateTime GetLastWriteTimeUtc(string path);
 

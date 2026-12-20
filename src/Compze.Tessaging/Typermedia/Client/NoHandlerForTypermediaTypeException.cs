@@ -5,9 +5,9 @@ using Compze.Tessaging._private.Routing;
 namespace Compze.Tessaging.Typermedia.Client;
 
 ///<summary>Thrown when a typermedia tessage's type has no handler anywhere the sender can reach. For an endpoint navigating<br/>
-/// remote typermedia this is exclusively the patience-exhausted failure: the send first waited, bounded, for a route to appear<br/>
-/// (see <c>IHandlerAvailability</c>), and the message tells known-but-down — a remembered peer serves the type and is down —<br/>
-/// from never-seen: nothing this endpoint has ever met serves it, almost certainly a deployment or configuration error. It<br/>
+/// remote typermedia this is exclusively the failure of an expired handler-availability timeout: the send first waited, bounded, for a route to appear<br/>
+/// (see <c>IHandlerAvailability</c>), and the message distinguishes known-but-down — a known peer serves the type and is down —<br/>
+/// from never-seen: nothing this endpoint has ever discovered serves it, almost certainly a deployment or configuration error. It<br/>
 /// also names each registered endpoint that this endpoint could not ask what it serves, because the two speak different<br/>
 /// versions of the transport protocol: the handler may be one of theirs. An<br/>
 /// external client application's router throws it immediately instead: the client connects explicitly to every endpoint it<br/>

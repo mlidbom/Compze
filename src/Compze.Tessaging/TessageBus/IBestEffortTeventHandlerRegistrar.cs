@@ -22,7 +22,7 @@ public interface IBestEffortTeventHandlerRegistrar
    /// inbox handles them: the exactly-once tevents published by another endpoint. A tevent gives up its place only when every<br/>
    /// handler it runs gives it up. See <see cref="HandlingOrder"/>.</param>
    ///<param name="transactionTimeout">How long the inbox's handling transaction may run before it times out and rolls back,<br/>
-   /// which counts as a failed try: null keeps the default of 45 seconds. At most<br/>
+   /// which counts as a failed handling attempt: null means the default of 45 seconds. At most<br/>
    /// <see cref="System.Transactions.TransactionManager.MaximumTimeout"/>, 10 minutes unless the process raises it: a longer one<br/>
    /// explodes here. A tevent whose handlers chose several gets the longest of them, the default counting for a handler that chose<br/>
    /// none. It applies where the inbox handles the tevents: one the endpoint itself publishes runs in its publisher's unit of<br/>

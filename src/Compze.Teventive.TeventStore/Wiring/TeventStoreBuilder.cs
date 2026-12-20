@@ -8,7 +8,7 @@ using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.TeventStore.Wiring;
 
-///<summary>Declares, where a tevent store is composed, the taggregate classes it keeps. The container's<br/>
+///<summary>Declares, where a tevent store is composed, the taggregate classes it persists. The container's<br/>
 /// <see cref="TaggregateStores.ITaggregateStoreUpdater"/> and <see cref="TaggregateStores.ITaggregateStoreReader"/> route each of them to the<br/>
 /// tevent store.</summary>
 public sealed class TeventStoreBuilder
@@ -18,8 +18,8 @@ public sealed class TeventStoreBuilder
 
    internal TeventStoreBuilder() {}
 
-   ///<summary>Declares that the store keeps <typeparamref name="TTaggregate"/>, whose new, empty instances <paramref name="createEmpty"/><br/>
-   /// builds, handed the container's <see cref="TaggregateDependencies"/>: each one the store builds from a history, and each one<br/>
+   ///<summary>Declares that the store persists <typeparamref name="TTaggregate"/>, whose new, empty instances <paramref name="createEmpty"/><br/>
+   /// builds, passed the container's <see cref="TaggregateDependencies"/>: each one the store builds from a history, and each one<br/>
    /// created new. Such as <c>store.Taggregate(dependencies =&gt; new User(dependencies))</c>.</summary>
    public TeventStoreBuilder Taggregate<TTaggregate>(Func<TaggregateDependencies, TTaggregate> createEmpty) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity>
    {
@@ -32,7 +32,7 @@ public sealed class TeventStoreBuilder
    ///<summary>The declarations of the classes declared by now.</summary>
    internal IEnumerable<TaggregateClassDeclaration> ClassDeclarations() => _classDeclarations;
 
-   ///<summary>The store, keeping the classes declared by now, each of them checked by <paramref name="validator"/>, and building their<br/>
+   ///<summary>The store, persisting the classes declared by now, each of them checked by <paramref name="validator"/>, and building their<br/>
    /// instances through <paramref name="instantiator"/>.</summary>
    internal TaggregateTeventStore Build(_private.TeventStore teventStore, TaggregateUnitsOfWork unitsOfWork, ITaggregateTypeValidator validator, TaggregateInstantiator instantiator)
    {

@@ -6,7 +6,7 @@ namespace Compze.Tessaging.Typermedia.Client;
 ///<summary>Thrown when a typermedia tessage is executed while more than one connected endpoint advertises handling its type.<br/>
 /// A typermedia tessage executes on exactly one handler, and with several live handlers there is no way to know which is<br/>
 /// intended, so the send fails loud naming the endpoints — never a crash of the topology machinery and never a silent pick.<br/>
-/// For an endpoint navigating remote typermedia this is exclusively the patience-exhausted failure: the send first waited,<br/>
+/// For an endpoint navigating remote typermedia this is exclusively the failure of an expired handler-availability timeout: the send first waited,<br/>
 /// bounded, for the ambiguity to resolve — a rolling replacement resolves it the moment the retiring endpoint retracts. An<br/>
 /// external client application's router throws it immediately instead: the client's connections change only by its own<br/>
 /// explicit connects, so there is nothing to wait for.</summary>

@@ -19,7 +19,7 @@ public interface ISharedTentityTevent : ITevent
 ///<summary>Base class for shared tentities: tevent-sourced entities-with-identity that, like a <see cref="SharedTomponent{TTomponentTevent}"/>, are NOT<br/>
 /// tied to one specific taggregate. Shared tentities live in a <see cref="SharedTentityCollection{TTentity,TTentityTevent,TTentityCreatedTevent}"/>,<br/>
 /// which occupies one slot of its owner's class: the whole collection publishes through one adopting wrapper tevent type, and individual tentities<br/>
-/// are told apart by the <see cref="ISharedTentityTevent.EntityId"/> their tevents carry.</summary>
+/// are distinguished by the <see cref="ISharedTentityTevent.EntityId"/> their tevents carry.</summary>
 [UsedImplicitly(ImplicitUseKindFlags.InstantiatedWithFixedConstructorSignature)]
 public abstract class SharedTentity<TTentity, TTentityTevent, TTentityCreatedTevent>
    where TTentity : SharedTentity<TTentity, TTentityTevent, TTentityCreatedTevent>
@@ -39,13 +39,13 @@ public abstract class SharedTentity<TTentity, TTentityTevent, TTentityCreatedTev
    }
 
    ///<summary>The routing of this tentity's class to its tevent appliers: the table the class declares with <see cref="DeclareAppliers"/>, or a<br/>
-   /// subclass with <see cref="TeventRouting{TInstance,TTevent}.Extend{TSubclass}"/>, keeps in a static field, and returns from its override:<br/>
+   /// subclass with <see cref="TeventRouting{TInstance,TTevent}.Extend{TSubclass}"/>, stores in a static field, and returns from its override:<br/>
    /// <c>protected override TeventRouting TeventAppliers => Appliers;</c><br/>
-   /// Every class overrides it with its own: one that inherits its base class's is refused when it is constructed. A shared tentity has no<br/>
+   /// Every class overrides it with its own: one that inherits its base class's is rejected when it is constructed. A shared tentity has no<br/>
    /// tevent handlers.</summary>
    protected abstract TeventRouting TeventAppliers { get; }
 
-   ///<summary>Declares the tevent appliers of <typeparamref name="TTentity"/>, for it to keep in a static field and return from its override of<br/>
+   ///<summary>Declares the tevent appliers of <typeparamref name="TTentity"/>, for it to store in a static field and return from its override of<br/>
    /// <see cref="TeventAppliers"/>. Every tevent the tentity publishes must reach at least one of them.<br/>
    /// The routing starts with the tentity's own applier of its created tevent, which gives it its <see cref="Id"/>. A tevent reaches every route<br/>
    /// it matches, one after another: that applier first, then those <paramref name="declare"/> declares, in the order declared.</summary>
