@@ -16,7 +16,7 @@ public sealed class ReleasePreparationRun
       _changelogOfEachPackage = repository.Packages.ToDictionary(package => package.Id, package => repository.ReadFile(package.Changelog));
    }
 
-   /// <summary>The run of <c>C-Prepare-Release</c>: its exit code, 1 when it refused, and what it printed.</summary>
+   /// <summary>The run of <c>C-Prepare-Release</c>: its exit code, 1 on rejection, and what it printed.</summary>
    public ScriptRun Run { get; }
 
    /// <summary>The files the run changed, uncommitted, as <c>git status --porcelain</c> lists them.</summary>

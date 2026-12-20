@@ -12,7 +12,7 @@
       <RunAnalyzersDuringLiveAnalysis>False</RunAnalyzersDuringLiveAnalysis>
    </PropertyGroup>
    <ItemGroup>
-      <!-- GitHubStandIn serves GitHub's API to the scenarios, and LateAnsweringServer answers HttpReadRun's reads late. -->
+      <!-- GitHubStandIn serves GitHub's API to the scenarios, and LateAnsweringServer delays responses to HttpReadRun. -->
       <FrameworkReference Include="Microsoft.AspNetCore.App" />
    </ItemGroup>
    <ItemGroup>

@@ -1,10 +1,10 @@
-# Lists each call, in the PowerShell files under -Root, that reads GitHub's API or the web without trying again when the
-# server answers with a server error: what ReadsTryAgainOnServerErrorsPolicy holds the release scripts and DevScripts to.
+# Lists each call, in the PowerShell files under -Root, that reads GitHub's API or the web without retrying when the
+# server reports a server error. ReadsTryAgainOnServerErrorsPolicy checks the release scripts and DevScripts.
 # Writes a line for each, "<file>:<line>: <the call>", with the file's path from -Root; nothing when there is none.
 #
 # Of the calls of gh and of PowerShell's web cmdlets, these pass:
-#   - those in InvokeGitHubRead (lib/GitHubReads.ps1) and InvokeHttpRead (lib/HttpReads.ps1), the reads that try again;
-#   - writes, which are never tried again, since one the server failed may have been done: gh release create, upload and
+#   - those in InvokeGitHubRead (lib/GitHubReads.ps1) and InvokeHttpRead (lib/HttpReads.ps1), which retry reads;
+#   - writes, which are never retried, since one the server failed may have been done: gh release create, upload and
 #     edit, gh workflow run, gh api with a method other than GET, and a web cmdlet's request with a -Method other than Get;
 #   - gh run watch, which only waits: C-Verify-ReleaseCommit reads the run through InvokeGitHubRead after each watch.
 # A file PowerShell can't parse is listed too: what is in it can't be checked.

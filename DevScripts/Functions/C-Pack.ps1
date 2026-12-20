@@ -27,7 +27,7 @@ function C-Pack {
 
     .PARAMETER MaxCpuCount
     How many MSBuild nodes dotnet pack uses, as C-Build's -MaxCpuCount: by default 8, or one for each logical processor on a
-    machine with fewer. MSBuild keeps them for later builds unless the environment variable MSBUILDDISABLENODEREUSE is 1.
+    machine with fewer. MSBuild retains them for later builds unless the environment variable MSBUILDDISABLENODEREUSE is 1.
 
     .EXAMPLE
     C-Pack

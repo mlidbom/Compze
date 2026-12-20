@@ -1,7 +1,7 @@
 # NOTE: Scripts that make changes should NOT log everything they do. They should only write output if something goes wrong.
 
 function Assert-ReleasedChangelogSectionsAreAsReleased([string]$Command) {
-    # Refuses, for $Command, while a package's changelog has a section, for a version that has the package's release tag,
+    # Rejects the release for $Command if a package's changelog has a section, for a version that has the package's release tag,
     # whose entries differ from those that release published: an entry under a released version is in no release's notes.
     #
     # It happened on merging main, while entries were written into the changelog's top section: main then released, and git
@@ -63,12 +63,12 @@ function Assert-ReleasedChangelogSectionsAreAsReleased([string]$Command) {
         }
     })
     if ($changed.Count -eq 0) { return }
-    throw "$Command refuses, and changed nothing: these sections of the changelogs differ from what their release published. An entry under a released version is in no release's notes: move each entry the release didn't publish to a file of its own, src/<PackageId>/$script:ChangelogEntriesFolder/<any name>.md, and restore the rest.`n$($changed -join "`n")"
+    throw "$Command rejected the release and changed no files. These sections of the changelogs differ from what their release published. An entry under a released version is in no release's notes: move each entry the release didn't publish to a file of its own, src/<PackageId>/$script:ChangelogEntriesFolder/<any name>.md, and restore the rest.`n$($changed -join "`n")"
 
 }
 
 function Assert-NoChangelogEntryAwaitsPreparation([string]$Command) {
-    # Refuses, for $Command, while a package has changelog entries in files of their own, under its changelog-entries folder:
+    # Rejects the release for $Command if a package has changelog entries in files of their own, under its changelog-entries folder:
     # they describe changes the release publishes, and a release publishes only its version's sections as its release
     # notes. C-Prepare-Release moves them there; entries that main brought in after the preparation stay behind until it
     # runs again.
@@ -80,5 +80,5 @@ function Assert-NoChangelogEntryAwaitsPreparation([string]$Command) {
         }
     })
     if ($waiting.Count -eq 0) { return }
-    throw "$Command refuses: these changelog entries await a release, and would be in no release's notes. Run C-Prepare-Release, which moves them into the section of the version being released.`n$($waiting -join "`n")"
+    throw "$Command rejected the release. These changelog entries await a release, and would be in no release's notes. Run C-Prepare-Release, which moves them into the section of the version being released.`n$($waiting -join "`n")"
 }

@@ -7,7 +7,7 @@ function Write-ChangelogSectionsIntoPackages {
 
     .DESCRIPTION
     Release notes are what nuget.org's package page and NuGet clients show as what a version changed. A package whose
-    changelog has no section for its version gets none: the release refuses to publish such a package anyway
+    changelog has no section for its version gets none: the release checks reject such a package
     (.github/scripts/lib/ReleaseDetails.ps1).
 
     The changelog sections are read as the release scripts read them (.github/scripts/lib/Changelogs.ps1), so a

@@ -5,12 +5,12 @@ using ScriptScenarios;
 namespace ReleaseScripts.Specifications.HttpReads;
 
 /// <summary>
-/// The release scripts' <c>InvokeHttpRead</c> reads a server that answers a read only after its timeout has elapsed, as nuget.org<br/>
-/// answered a read of Create Releases' pack job on 2026-12-11, which then failed.
+/// The server takes longer to respond than the timeout of <c>InvokeHttpRead</c> allows. A request to nuget.org<br/>
+/// timed out during the Create Releases pack job on 2026-12-11, causing the job to fail.
 /// </summary>
 public abstract class When_a_read_gets_no_answer_within_its_timeout : ScenarioSpecification<HttpReadRun>
 {
-   /// <summary>How many reads, from the first, the server answers late.</summary>
+   /// <summary>The number of initial responses to delay.</summary>
    private protected abstract int ReadsAnsweredLate { get; }
 
    protected override HttpReadRun RunScenario() => HttpReadRun.OfAServerThatAnswersLate(ReadsAnsweredLate);
@@ -21,10 +21,10 @@ public abstract class When_a_read_gets_no_answer_within_its_timeout : ScenarioSp
 
       [XF] public void it_reads_twice() => Outcome.ReadsTheServerGot.Must().Be(2);
 
-      [XF] public void it_returns_the_answer_to_the_second_read() => Outcome.Returned.Must().Be("answer to read 2");
+      [XF] public void it_returns_the_answer_to_the_second_read() => Outcome.Returned.Must().Be("response to read 2");
 
       [XF] public void it_warns_once_that_the_read_of_the_url_timed_out_and_tries_again_in_5_s() =>
-         Outcome.Warnings.Must().Satisfy(warnings => warnings.Count == 1 && warnings[0].StartsWith($"{Outcome.Url} timed out (", StringComparison.Ordinal) && warnings[0].EndsWith("): trying again in 5 s.", StringComparison.Ordinal));
+         Outcome.Warnings.Must().Satisfy(warnings => warnings.Count == 1 && warnings[0].StartsWith($"{Outcome.Url} timed out (", StringComparison.Ordinal) && warnings[0].EndsWith("): retrying in 5 s.", StringComparison.Ordinal));
    }
 
    public class and_every_read_is_answered_late : When_a_read_gets_no_answer_within_its_timeout
@@ -40,9 +40,9 @@ public abstract class When_a_read_gets_no_answer_within_its_timeout : ScenarioSp
          Outcome.Warnings.Must().Satisfy(warnings => warnings.Count == 4 && warnings.All(it => it.StartsWith($"{Outcome.Url} timed out (", StringComparison.Ordinal)));
 
       [XF] public void its_warnings_say_it_tries_again_in_5_10_15_and_15_s_as_after_a_server_error() =>
-         Outcome.Warnings.Select(WhatItDoesNext).Must().SequenceEqual(["trying again in 5 s.", "trying again in 10 s.", "trying again in 15 s.", "trying again in 15 s."]);
+         Outcome.Warnings.Select(WhatItDoesNext).Must().SequenceEqual(["retrying in 5 s.", "retrying in 10 s.", "retrying in 15 s.", "retrying in 15 s."]);
 
-      /// <summary>The end of a warning, after its last <c>": "</c>, such as <c>trying again in 5 s.</c></summary>
+      /// <summary>The end of a warning, after its last <c>": "</c>, such as <c>retrying in 5 s.</c></summary>
       static string WhatItDoesNext(string warning) => warning[(warning.LastIndexOf(": ", StringComparison.Ordinal) + 2)..];
    }
 }

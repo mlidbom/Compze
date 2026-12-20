@@ -40,7 +40,7 @@ function Read-CompzeFilesAtRevision {
     try {
         $errorOutput = $git.StandardError.ReadToEndAsync()
         $output = [System.IO.MemoryStream]::new()
-        # Read while the requests are written: git answers each as it reads it, and would block on a full pipe.
+        # Read while the requests are written: Git responds to each as it reads it, and would block on a full pipe.
         $reading = $git.StandardOutput.BaseStream.CopyToAsync($output)
         foreach ($filePath in $Path) { $git.StandardInput.Write("${Revision}:$filePath`n") }
         $git.StandardInput.Close()
@@ -51,7 +51,7 @@ function Read-CompzeFilesAtRevision {
         $git.Dispose()
     }
 
-    # Each answer is "<object id> <type> <size>", a line feed, the content and a line feed; or, for a name that names no
+    # Each response is "<object id> <type> <size>", a line feed, the content and a line feed; or, for a name that names no
     # object, the name followed by " missing".
     $bytes = $output.ToArray()
     $position = 0

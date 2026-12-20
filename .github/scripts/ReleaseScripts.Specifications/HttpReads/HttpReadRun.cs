@@ -6,8 +6,8 @@ namespace ReleaseScripts.Specifications.HttpReads;
 /// <summary>
 /// One run of <c>InvokeHttpRead</c> in <c>HttpReads.ps1</c> against a <see cref="LateAnsweringServer"/>.<br/>
 /// Records the warnings, the result or error, and how many reads reached the server.<br/>
-/// <c>Invoke-HttpReadWithoutPausing.ps1</c> skips the pauses between tries and gives only the reads the server<br/>
-/// answers late a timeout of <see cref="TimeoutOfALateRead"/>.
+/// <c>Invoke-HttpReadWithoutPausing.ps1</c> skips the delays between attempts. Only reads with delayed responses<br/>
+/// have a timeout of <see cref="TimeoutOfALateRead"/>.
 /// </summary>
 public sealed class HttpReadRun
 {
@@ -37,16 +37,16 @@ public sealed class HttpReadRun
    /// <summary>The warnings the read wrote, in the order it wrote them.</summary>
    public IReadOnlyList<string> Warnings { get; }
 
-   /// <summary>The content of the answer the read returned; <see langword="null"/> when it failed.</summary>
+   /// <summary>The response body, <see langword="null"/> when it failed.</summary>
    public string? Returned { get; }
 
-   /// <summary>The error the read failed with; <see langword="null"/> when it returned an answer.</summary>
+   /// <summary>The error that caused the read to fail, <see langword="null"/> when it returned a response.</summary>
    public string? Failure { get; }
 
-   /// <summary>How many reads the server got: one for each try.</summary>
+   /// <summary>The number of requests the server received, one per attempt.</summary>
    public int ReadsTheServerGot { get; }
 
-   /// <summary>Reads a <see cref="LateAnsweringServer"/> that answers its first <paramref name="readsAnsweredLate"/> reads late.</summary>
+   /// <summary>Reads a <see cref="LateAnsweringServer"/> that delays its first <paramref name="readsAnsweredLate"/> responses.</summary>
    internal static HttpReadRun OfAServerThatAnswersLate(int readsAnsweredLate)
    {
       using var server = LateAnsweringServer.ThatAnswersLate(readsAnsweredLate);

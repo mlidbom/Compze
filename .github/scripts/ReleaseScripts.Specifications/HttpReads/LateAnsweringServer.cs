@@ -7,12 +7,12 @@ using Microsoft.Extensions.Logging;
 namespace ReleaseScripts.Specifications.HttpReads;
 
 /// <summary>
-/// A local web server that answers its first reads late, after the timeout of a read that <see cref="HttpReadRun"/> makes has elapsed,<br/>
-/// and the reads after them at once. Each answer says which read it answers, such as <c>answer to read 2</c>.
+/// A local web server that delays its first responses beyond the timeout set by <see cref="HttpReadRun"/>.<br/>
+/// Subsequent responses are immediate. Each identifies its request, such as <c>response to read 2</c>.
 /// </summary>
 sealed class LateAnsweringServer : IDisposable
 {
-   /// <summary>How long after a read the server answers it when it answers late: well after <see cref="HttpReadRun.TimeoutOfALateRead"/>.</summary>
+   /// <summary>The initial response delay, well beyond <see cref="HttpReadRun.TimeoutOfALateRead"/>.</summary>
    static readonly TimeSpan Lateness = HttpReadRun.TimeoutOfALateRead * 3;
 
    readonly WebApplication _server;
@@ -28,7 +28,7 @@ sealed class LateAnsweringServer : IDisposable
       {
          var read = Interlocked.Increment(ref _readsGot);
          if(read <= readsAnsweredLate) await Task.Delay(Lateness, context.RequestAborted);
-         return $"answer to read {read}";
+         return $"response to read {read}";
       });
       _server.Start();
       Address = new Uri(_server.Urls.Single() + "/");
@@ -37,10 +37,10 @@ sealed class LateAnsweringServer : IDisposable
    /// <summary>The server's address, such as <c>http://127.0.0.1:50123/</c>.</summary>
    public Uri Address { get; }
 
-   /// <summary>How many reads the server got, those it answered late among them.</summary>
+   /// <summary>The request count, including requests with delayed responses.</summary>
    public int ReadsGot => Volatile.Read(ref _readsGot);
 
-   /// <summary>Starts a server that answers its first <paramref name="readsAnsweredLate"/> reads late.</summary>
+   /// <summary>Starts a server that delays its first <paramref name="readsAnsweredLate"/> responses.</summary>
    public static LateAnsweringServer ThatAnswersLate(int readsAnsweredLate) => new(readsAnsweredLate);
 
    public void Dispose() => ((IDisposable)_server).Dispose();

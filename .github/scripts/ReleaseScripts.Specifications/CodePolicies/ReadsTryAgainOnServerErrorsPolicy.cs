@@ -6,13 +6,13 @@ using ScriptScenarios;
 namespace ReleaseScripts.Specifications.CodePolicies;
 
 /// <summary>
-/// Holds the release scripts and DevScripts to reading GitHub's API and the web only through the reads that try again when the<br/>
-/// server answers with a server error: <c>lib/GitHubReads.ps1</c>'s <c>InvokeGitHubRead</c> for gh, and <c>lib/HttpReads.ps1</c>'s<br/>
-/// <c>InvokeHttpRead</c> for PowerShell's web cmdlets. A write is never tried again, and <c>gh run watch</c> only waits: both pass.
+/// Checks that release scripts and DevScripts use functions that retry reads after server errors.<br/>
+/// GitHub CLI calls use <c>InvokeGitHubRead</c> in <c>lib/GitHubReads.ps1</c>. PowerShell web cmdlets use<br/>
+/// <c>InvokeHttpRead</c> in <c>lib/HttpReads.ps1</c>. Writes and <c>gh run watch</c> are exempt.
 /// </summary>
 /// <remarks>
-/// Why: GitHub and the public feeds at times answer a read with a server error that a second try passes. A read that doesn't try<br/>
-/// again ends the script that made it, as one HTTP 503 from the shared feed ended a run of C-SimulateRelease on 2026-12-11.
+/// GitHub and the public feeds sometimes respond with a server error, but a retry succeeds. Without a retry, an error<br/>
+/// ends the script. An HTTP 503 from the shared feed ended a run of C-SimulateRelease on 2026-12-11.
 /// </remarks>
 /// <remarks>
 /// How: <c>Find-ReadsThatDoNotTryAgain.ps1</c> parses each script with PowerShell's parser, and lists each call of gh and of the web<br/>

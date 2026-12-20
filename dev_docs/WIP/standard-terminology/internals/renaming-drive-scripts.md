@@ -213,3 +213,9 @@ normalizes declarations before comparison. **CI summaries** report the coverage 
 | `FindEarlierRunThatCoversTheCommit` | `Find-EarlierCoveringRun` |
 | `Describe` | `Format-CoveringRun` |
 | `Show-HowLongEachDatabaseOfTheServiceTookToCreate` | `Show-DbPoolDatabaseCreationTimes` |
+
+## Release checks and reads
+
+A **rejection** stops preparation or simulation. A **read attempt** can time out before the server
+responds. A **retry** follows a delay, which the warning reports. The HTTP scenarios check the
+response body, retry delays and final timeout.

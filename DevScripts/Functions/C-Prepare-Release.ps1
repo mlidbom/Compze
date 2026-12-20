@@ -17,7 +17,7 @@ function C-Prepare-Release {
     Running it again prepares the same release: the entries added since join the new version's section. With -Patch or
     -Version, or after main has released meanwhile, the section is renamed for the version it raises to now.
 
-    It refuses, changing nothing:
+    It rejects the release without changing files in these cases.
     - when main has commits that the checkout hasn't merged: the release must come after main's;
     - when a section of a changelog, for a version that has its release tag, differs from what that release published:
       an entry there is in no release's notes (Assert-ReleasedChangelogSectionsAreAsReleased);
@@ -32,7 +32,7 @@ function C-Prepare-Release {
     Review the changes with git diff, then run C-SimulateRelease, which checks them as the release will.
 
     .PARAMETER Patch
-    Raise the patch version instead of the minor version: for a release whose changes no consumer meets.
+    Raise the patch version instead of the minor version: for a release without consumer-visible changes.
 
     .PARAMETER Version
     The version to raise to, instead of the next minor or patch version: such as the first release at one version, which
@@ -92,28 +92,28 @@ function C-Prepare-Release {
 
     Update-CompzeReleaseTags
     git -C $script:CompzeRoot merge-base --is-ancestor origin/main HEAD
-    if ($LASTEXITCODE -ne 0) { throw "C-Prepare-Release refuses, and changed nothing: main has commits this checkout hasn't merged, and the release must come after main's. Merge origin/main, then prepare." }
+    if ($LASTEXITCODE -ne 0) { throw "C-Prepare-Release rejected the release and changed no files. Merge origin/main before preparing the release. This checkout lacks commits from main." }
     Assert-ReleasedChangelogSectionsAreAsReleased 'C-Prepare-Release'
 
     $packages = @(GetCompzePackages $script:CompzeRoot)
     $withoutChangelog = @($packages | Where-Object { -not (Test-Path -LiteralPath (Join-Path $script:CompzeRoot $_.Changelog)) })
-    if ($withoutChangelog.Count -gt 0) { throw "C-Prepare-Release refuses, and changed nothing: these packages have no src/<PackageId>/CHANGELOG.md, whose sections are their releases' notes: $(@($withoutChangelog.PackageId) -join ', '). Give each one, with a '# Changelog' title." }
+    if ($withoutChangelog.Count -gt 0) { throw "C-Prepare-Release rejected the release and changed no files. These packages have no src/<PackageId>/CHANGELOG.md, whose sections are their releases' notes: $(@($withoutChangelog.PackageId) -join ', '). Give each one, with a '# Changelog' title." }
 
     $versionFile = Read-ReleaseTextFile (Join-Path $script:CompzeRoot $script:CompzeVersionFile)
     $versionBefore = ReadCompzeVersion $versionFile.Text
     $mainVersion = ReadCompzeVersion ((Read-CompzeFileAtRevision -Revision origin/main -Path $script:CompzeVersionFile) -join "`n")
-    if (-not $Version -and -not $mainVersion) { throw "C-Prepare-Release refuses, and changed nothing: main has no $script:CompzeVersionFile whose version to raise. Give the version with -Version." }
+    if (-not $Version -and -not $mainVersion) { throw "C-Prepare-Release rejected the release and changed no files. The main branch has no $script:CompzeVersionFile to read the version from. Give the version with -Version." }
     $newVersion = if ($Version) { $Version } else { Get-RaisedVersion $mainVersion }
-    if (-not (ConvertTo-ChangelogVersion $newVersion)) { throw "C-Prepare-Release refuses, and changed nothing: '$newVersion' isn't a version." }
+    if (-not (ConvertTo-ChangelogVersion $newVersion)) { throw "C-Prepare-Release rejected the release and changed no files. '$newVersion' isn't a version." }
     $newestReleased = Get-NewestReleasedVersion @($packages.PackageId)
-    if ($newestReleased -and [semver]$newVersion -le $newestReleased.Version) { throw "C-Prepare-Release refuses, and changed nothing: $newVersion isn't higher than $($newestReleased.Version), which a release published of $($newestReleased.PackageId)." }
-    if ($mainVersion -and [semver]$newVersion -le [semver]$mainVersion) { throw "C-Prepare-Release refuses, and changed nothing: $newVersion isn't higher than main's version, $mainVersion." }
+    if ($newestReleased -and [semver]$newVersion -le $newestReleased.Version) { throw "C-Prepare-Release rejected the release and changed no files. $newVersion isn't higher than $($newestReleased.Version), which a release published of $($newestReleased.PackageId)." }
+    if ($mainVersion -and [semver]$newVersion -le [semver]$mainVersion) { throw "C-Prepare-Release rejected the release and changed no files. $newVersion isn't higher than main's version, $mainVersion." }
     # The sections of versions above the newest released are those an earlier run prepared.
     $awaitingAbove = if ($mainVersion) { $mainVersion } elseif ($newestReleased) { "$($newestReleased.Version)" } else { '0.0.0' }
 
     $preparations = @(foreach ($package in $packages) { Get-ReleasePreparation $package $awaitingAbove })
     $withChangesOfTheirOwn = @($preparations | Where-Object HasChangesOfItsOwn | ForEach-Object PackageId)
-    if ($withChangesOfTheirOwn.Count -eq 0) { throw "C-Prepare-Release refuses, and changed nothing: no package has changelog entries, files under src/<PackageId>/$script:ChangelogEntriesFolder, and a release's notes say what it changes. Write the entries that describe the changes first." }
+    if ($withChangesOfTheirOwn.Count -eq 0) { throw "C-Prepare-Release rejected the release and changed no files. No package has changelog entries, files under src/<PackageId>/$script:ChangelogEntriesFolder, and a release's notes say what it changes. Write the entries that describe the changes first." }
 
     foreach ($preparation in $preparations) {
         Write-ReleaseChangelog $preparation.Changelog

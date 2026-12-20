@@ -75,7 +75,7 @@ public class When_a_changelog_gained_an_entry_since_the_release : ReleasePrepara
       [XF] public void the_preparation_fails() => Outcome.Run.ExitCode.Must().Be(1);
 
       [XF] public void it_refuses_naming_the_release_it_must_be_higher_than() =>
-         Printed.Must().Contain("C-Prepare-Release refuses, and changed nothing: 1.0.0 isn't higher than 1.0.0, which a release published of Compze.Library.");
+         Printed.Must().Contain("C-Prepare-Release rejected the release and changed no files. 1.0.0 isn't higher than 1.0.0, which a release published of Compze.Library.");
 
       [XF] public void it_changes_no_file() => Outcome.ChangedFiles.Must().BeEmpty();
    }
@@ -117,7 +117,7 @@ public class When_a_changelog_gained_an_entry_since_the_release : ReleasePrepara
       [XF] public void the_preparation_fails() => Outcome.Run.ExitCode.Must().Be(1);
 
       [XF] public void it_refuses_saying_to_merge_main() =>
-         Printed.Must().Contain("C-Prepare-Release refuses, and changed nothing: main has commits this checkout hasn't merged, and the release must come after main's. Merge origin/main, then prepare.");
+         Printed.Must().Contain("C-Prepare-Release rejected the release and changed no files. Merge origin/main before preparing the release. This checkout lacks commits from main.");
 
       [XF] public void it_changes_no_file() => Outcome.ChangedFiles.Must().BeEmpty();
    }

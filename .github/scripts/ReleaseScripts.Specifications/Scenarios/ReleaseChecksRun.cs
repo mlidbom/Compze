@@ -13,7 +13,7 @@ public sealed class ReleaseChecksRun
       StagedPackages = File.Exists(stagedReleaseFile) ? PackagesIn(File.ReadAllText(stagedReleaseFile)) : [];
    }
 
-   /// <summary>The run of <c>Invoke-ReleaseChecks.ps1</c>: its exit code, 1 when the checks refuse the release, and what it printed.</summary>
+   /// <summary>The run of <c>Invoke-ReleaseChecks.ps1</c>: its exit code, 1 when the checks reject the release, and what it printed.</summary>
    public ScriptRun Run { get; }
 
    /// <summary>The full id of the commit checked out as the checks ran: the one each release's tag would name.</summary>
@@ -21,7 +21,7 @@ public sealed class ReleaseChecksRun
 
    /// <summary>
    /// The packages the run staged for the workflow's publishing jobs, each as <c>&lt;PackageId&gt; &lt;Version&gt;</c>, from the<br/>
-   /// <c>release.json</c> it staged: what the release would publish. None when it staged nothing, as when it refused.
+   /// <c>release.json</c> it staged: what the release would publish. None when it staged nothing, as on rejection.
    /// </summary>
    public IReadOnlyList<string> StagedPackages { get; }
 

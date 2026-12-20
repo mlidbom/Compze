@@ -1,6 +1,6 @@
 # Reads -Uri with the release scripts' lib/HttpReads.ps1's InvokeHttpRead, for HttpReadRun. It
-# skips the pauses between the tries, which would have five tries take most of a minute: the warnings still say them.
-# Prints a line for each warning, "warning: <the warning>", then "returned: <the content of the answer>", or
+# skips the delays between attempts. Five attempts would take most of a minute. Warnings still report the delays.
+# Prints a line for each warning, "warning: <the warning>", then "returned: <the response body>", or
 # "failed: <the error>". Exits with 1 when the read fails, with 0 otherwise.
 
 param(
@@ -20,8 +20,8 @@ $PSStyle.OutputRendering = 'PlainText'
 # InvokeHttpRead calls this rather than the cmdlet: PowerShell looks a command up among the functions before the cmdlets.
 function Start-Sleep { }
 
-# Give the real cmdlet a short deadline only for the reads the server answers late. On Windows CI even an
-# immediate answer could miss that deadline. The successful retry has the whole scenario's time to finish.
+# Give the real cmdlet a short deadline only for reads with delayed responses. On Windows CI even an
+# immediate response could miss that deadline. The successful retry has the whole scenario's time to finish.
 $script:read = 0
 $PSDefaultParameterValues['Invoke-WebRequest:ConnectionTimeoutSeconds'] = {
     $script:read++

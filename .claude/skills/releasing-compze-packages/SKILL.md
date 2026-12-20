@@ -50,9 +50,9 @@ an entry file such as `- The first release.`
 - Running it again is safe: the entries added since join the new section, and with another bump, or after main has
   released meanwhile, the section is renamed for the new version.
 
-It refuses, changing nothing, when main has commits the branch hasn't merged, when no changelog has entries, when the
+It rejects the release without changing files when main has unmerged commits, when no changelog has entries, when the
 version isn't above every version released, and when a section of a released version differs from what its release
-published. That refusal names each entry the release didn't publish: move it to an entry file.
+published. The rejection lists each unpublished entry. Move each one to an entry file.
 
 Then run `C-SimulateRelease`, which checks it all as the release will: every package at the one version, each changelog
 with a section for it, no released section changed, and no entry file left. Each section becomes its package's release
@@ -92,7 +92,7 @@ main, memories included: commit them on your branch.
 
 - Run `C-Wait-ForReleaseToFinishPublishing -RunId <create-releases-run-id>`. When it returns,
   tell `compze-head` immediately so it can notify consumers.
-- The workflow builds Release, runs `C-Pack -CI -NoBuild`, refuses a package packed at another version than Compze's,
+- The workflow builds Release, runs `C-Pack -CI -NoBuild`, rejects a package packed at another version than Compze's,
   selects the packages whose version has no release tag, and checks that each has its changelog section. One artifact
   supplies the same nupkg bytes to the `shared-feed`, `github-releases` and `nuget-org` jobs.
 - `shared-feed`, which `gh run view` lists as `shared-feed / publish`, succeeds after an isolated NuGet restore from the

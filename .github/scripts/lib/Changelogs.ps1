@@ -17,7 +17,7 @@ function GetChangelogSections([string[]]$ChangelogLines) {
     # The changelog's sections, in the changelog's order, newest first: for each "## <version>" heading, the version and
     # the text up to the next "## " heading, trimmed ($null when there is none). A heading may say more after its
     # version, as "## 0.2.0-alpha.1 *(as Compze.Utilities.Testing.Must)*" does: the version is its first word. The
-    # repositories that releases moved to keep theirs as Keep a Changelog does, "## [0.15.0-alpha] - 2026-12-05", with
+    # destination repositories follow the Keep a Changelog format, "## [0.15.0-alpha] - 2026-12-05", with
     # "## [Unreleased]" on top: the version is the first word without its brackets, and Unreleased is no version.
     $sections = @()
     $heading = $null

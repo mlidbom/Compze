@@ -8,7 +8,7 @@
 #
 # The full matrix is declared here, not in ci.yml, because the release gate needs it too: ci.yml's first job chooses the
 # run's test jobs from it (Select-CiTestJobs.ps1), and the release gate accepts only a run that ran every one of them,
-# which it tells by their names.
+# which it identifies by their job names.
 #
 # Why the full matrix is what it is:
 #   - It tests every pair of pluggable components together, on each operating system, not every combination of them:

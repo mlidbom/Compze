@@ -7,7 +7,7 @@ namespace ReleaseScripts.Specifications.ReleaseSimulation;
 
 /// <summary>
 /// <c>C-SimulateRelease</c> runs, as a person runs it before merging a release, on a repository where Compze.Library is released at<br/>
-/// Compze's one version, 1.0.0: it refuses what the release would refuse, packs, and runs the release checks.
+/// Compze's one version, 1.0.0: it rejects what the release would reject, packs, and runs the release checks.
 /// </summary>
 public abstract class When_C_SimulateRelease_runs : ScenarioSpecification<ScenarioRepository, ScriptRun>
 {
@@ -49,7 +49,7 @@ public abstract class When_C_SimulateRelease_runs : ScenarioSpecification<Scenar
          [XF] public void it_fails() => Outcome.ExitCode.Must().Be(1);
 
          [XF] public void it_refuses_naming_the_entry_and_saying_to_prepare_again() =>
-            Outcome.PrintedText.Must().Contain(ScriptRun.Lines("C-SimulateRelease refuses: these changelog entries await a release, and would be in no release's notes. Run C-Prepare-Release, which moves them into the section of the version being released.",
+            Outcome.PrintedText.Must().Contain(ScriptRun.Lines("C-SimulateRelease rejected the release. These changelog entries await a release, and would be in no release's notes. Run C-Prepare-Release, which moves them into the section of the version being released.",
                                                                "  src/Compze.Library/changelog-entries/0001.md:",
                                                                "    - Adds a farewell."));
       }

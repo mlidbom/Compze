@@ -64,11 +64,11 @@ function C-Set-PluggableComponents {
 
     .EXAMPLE
     C-Set-PluggableComponents -MySql
-    Configures the tests to run with MySQL, keeping the defaults' containers and transports
+    Configures the tests to run with MySQL, retaining the defaults' containers and transports
 
     .EXAMPLE
     C-Set-PluggableComponents -PostgreSql -Microsoft
-    Configures the tests to run only with PgSql and the Microsoft DI container, keeping the defaults' transports
+    Configures the tests to run only with PgSql and the Microsoft DI container, retaining the defaults' transports
 
     .EXAMPLE
     C-Set-PluggableComponents -AllSqlLayers
@@ -120,7 +120,7 @@ function C-Set-PluggableComponents {
 
     # The helpers come first: PowerShell knows a function only once its definition has run.
 
-    # Copies the file with the time of the copy as its last write time. Copy-Item keeps the source's, and a build copies
+    # Copies the file with the time of the copy as its last write time. Copy-Item preserves the source's, and a build copies
     # the configuration into the test projects' output folders only when it is newer than their copies.
     function CopyAsWrittenNow([string]$source, [string]$destination) {
         Copy-Item -Path $source -Destination $destination -Force

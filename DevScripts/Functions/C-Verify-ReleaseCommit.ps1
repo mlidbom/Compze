@@ -73,7 +73,7 @@ function StartFullCi([string]$repository, [string]$Branch, [string]$commit) {
     return [long]$RunId
 }
 
-# The commit the run tests, once GitHub's API has the run: in the run's first seconds, it answers 404.
+# The commit the run tests, once GitHub's API has the run: in the run's first seconds, it responds with HTTP 404.
 function WaitForDispatchedCiRun([string]$Repository, [long]$RunId) {
     $elapsed = [Diagnostics.Stopwatch]::StartNew()
     while ($true) {
@@ -85,7 +85,7 @@ function WaitForDispatchedCiRun([string]$Repository, [long]$RunId) {
 }
 
 #gh run watch ends with an error when one of the many API calls it makes fails, such as on an HTTP 502 from GitHub,
-#while the run goes on. So the watch is repeated until the run itself says it has completed. The read that tells outlasts
+#while the run goes on. So the watch is repeated until the run itself says it has completed. The status check tolerates
 #a server error of about four and a half minutes, its 20 attempts: the wait is as long as a CI run, and ends on the first
 #failure that isn't a server error.
 function WaitForCiRunToComplete([string]$Repository, [long]$RunId) {
