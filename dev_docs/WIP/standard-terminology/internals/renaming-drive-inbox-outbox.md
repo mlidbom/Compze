@@ -102,3 +102,41 @@ follow the [term sheet](../term-sheet.md).
 - **Failed handling attempts** and **failing duration** describe the recovery state. The SQL column remains
   `FailingTimeMilliseconds`. SQL Server admission batches still use `TessageId`, `TypeId`, `SequenceNumber` and `Body`.
 - A **handover request** has a requester, a process lock holder, a timeout and a request duration.
+
+## Internal delivery specifications
+
+Discovery establishes a known peer. The connection can still be pending. Waiting for no tessages in flight
+includes the interval between discovery of a subscriber and installation of its connection. A rejected
+delivery remains eligible for redelivery. Specification tessages retain their mapped type IDs.
+
+| Before | After |
+|---|---|
+| `Given_a_domain_database_remembering_a_crashed_processes_catalog_entry.RebornEndpointDeclaration` | `Given_a_domain_database_storing_a_crashed_process_catalog_entry.RestartedEndpointDeclaration` |
+| `Given_a_domain_database_remembering_an_admitted_but_unhandled_inbox_tessage.RebornEndpointDeclaration` | `Given_a_domain_database_storing_an_admitted_but_unhandled_inbox_tessage.RestartedEndpointDeclaration` |
+| `InternalSpecifications.MyExactlyOnceTommandAdmittedBeforeTheCrash` | `InternalSpecifications.PreCrashTommand` |
+| `InternalSpecifications.MyExactlyOnceTommandWhoseHandlerKeepsFailing` | `InternalSpecifications.PersistentlyFailingTommand` |
+| `Given_a_publisher_that_has_met_a_subscriber_and_not_yet_installed_its_connection_to_it.HoldOfThePublishersRouterUntilTheInstall` | `Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_installed_its_connection_to_it.PublisherRouterInstallationGate` |
+| `InternalSpecifications.MyExactlyOnceTommandItsSenderHasNotMarkedAsReceived` | `InternalSpecifications.UnacknowledgedTommand` |
+| `InternalSpecifications.MyExactlyOnceTommandWhoseAdmissionIsTheOpenTransactionsWrite` | `InternalSpecifications.OpenTransactionTommand` |
+| `When_a_sender_delivers_a_tessage_again_while_the_inbox_registers_its_first_delivery.StorageHoldingTheFirstDeliveryWhereItsAdmissionHasCommitted` | `When_a_sender_delivers_a_tessage_again_while_the_inbox_registers_its_first_delivery.FirstDeliveryCommitGateStorage` |
+| `When_forced_stop_races_an_inbox_failure.FailureWhoseMessageWaits` | `When_forced_stop_races_an_inbox_failure.BlockingMessageException` |
+| `When_the_pump_of_a_tevent_observers_queue_fails.TrackerThatThrowsOnTheFirstObservationDispatched` | `When_the_pump_of_a_tevent_observers_queue_fails.FirstObservationFailureTracker` |
+| `InternalSpecifications.TueryAnswer` | `InternalSpecifications.TueryResult` |
+| `InternalSpecifications.TueryOnlyADownPeerServes` | `InternalSpecifications.DisconnectedPeerTuery` |
+| `InternalSpecifications.MyAtLeastOnceTommandHandledOutsideTheDatabase` | `InternalSpecifications.NonTransactionalTommand` |
+| `InternalSpecifications.MyExactlyOnceTommandSentInOrder` | `InternalSpecifications.OrderedTommand` |
+| `InternalSpecifications.IMyExactlyOnceTeventPublishedInOrder` | `InternalSpecifications.IOrderedTevent` |
+| `InternalSpecifications.MyExactlyOnceTeventPublishedInOrder` | `InternalSpecifications.OrderedTevent` |
+| `InternalSpecifications.MyExactlyOnceTommandWithAText` | `InternalSpecifications.TextTommand` |
+| `InternalSpecifications.EnvironmentParticipatingInTheSpecificationsRegistry` | `InternalSpecifications.SpecificationRegistryEnvironment` |
+| `FramedConnections.TcpConnectionClosedAsAReadBegins` | `FramedConnections.CloseOnReadTcpConnection` |
+| `FramedConnections.TcpListenerClosingItsFirstConnectionAsAReadBegins` | `FramedConnections.FirstConnectionCloseOnReadListener` |
+| `FramedConnections.When_an_endpoint_serving_over_TCP_closes_a_superseded_connection_as_a_read_on_it_begins` | `FramedConnections.When_an_endpoint_serving_over_TCP_closes_a_superseded_connection_as_a_read_on_it_starts` |
+| `InternalSpecifications.Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_never_met` | `InternalSpecifications.Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_never_discovered` |
+| `InternalSpecifications.Given_a_domain_database_remembering_a_crashed_processes_catalog_entry` | `InternalSpecifications.Given_a_domain_database_storing_a_crashed_process_catalog_entry` |
+| `InternalSpecifications.Given_a_domain_database_remembering_an_admitted_but_unhandled_inbox_tessage` | `InternalSpecifications.Given_a_domain_database_storing_an_admitted_but_unhandled_inbox_tessage` |
+| `InternalSpecifications.Given_a_domain_database_remembering_an_inbox_tessage_retried_until_its_retry_policy_gave_up` | `InternalSpecifications.Given_a_domain_database_storing_an_inbox_tessage_retried_until_its_retry_policy_gave_up` |
+| `InternalSpecifications.Given_a_met_distributed_tessaging_subscriber_that_goes_down` | `InternalSpecifications.Given_a_discovered_distributed_tessaging_subscriber_that_goes_down` |
+| `InternalSpecifications.Given_a_met_distributed_tessaging_subscriber_the_publisher_does_not_queue_tevents_for` | `InternalSpecifications.Given_a_discovered_distributed_tessaging_subscriber_the_publisher_does_not_queue_tevents_for` |
+| `InternalSpecifications.Given_a_publisher_that_has_met_a_subscriber_and_not_yet_installed_its_connection_to_it` | `InternalSpecifications.Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_installed_its_connection_to_it` |
+| `InternalSpecifications.Given_an_endpoint_navigating_a_typermedia_type_only_a_remembered_down_peer_serves` | `InternalSpecifications.Given_an_endpoint_navigating_a_typermedia_type_only_a_known_down_peer_serves` |

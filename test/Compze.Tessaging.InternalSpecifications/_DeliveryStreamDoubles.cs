@@ -43,9 +43,9 @@ sealed class Posting : ITransportMessagePoster
       _postExactlyOnceTessages = postExactlyOnceTessages;
    }
 
-   internal static Posting OfBestEffortTevents(Func<TransportTessage.OutGoing, EndpointAddress, CancellationToken, Task> post) => new(post, null);
+   internal static Posting ForBestEffortTevents(Func<TransportTessage.OutGoing, EndpointAddress, CancellationToken, Task> post) => new(post, null);
 
-   internal static Posting OfExactlyOnceTessages(Func<IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task> post) => new(null, post);
+   internal static Posting ForExactlyOnceTessages(Func<IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task> post) => new(null, post);
 
    public Task PostAsync(TransportTessage.OutGoing bestEffortTevent, EndpointAddress endPointAddress, CancellationToken cancellationToken) =>
       _postABestEffortTevent._assert().NotNull()(bestEffortTevent, endPointAddress, cancellationToken);
