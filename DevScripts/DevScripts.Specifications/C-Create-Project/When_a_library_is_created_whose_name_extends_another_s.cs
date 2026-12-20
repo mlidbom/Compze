@@ -100,7 +100,7 @@ public class When_a_library_is_created_whose_name_extends_another_s : DevScripts
       [XF] public void Compze_Tests_CodePolicies_does_not_reference_a_library() => TextOf(CodePoliciesProjectFile).Must().NotContain("Compze.Library.Testing");
 
       [ChecksTheRepositoryAfterTheCommand]
-      public class and_its_name_is_that_of_a_specifications_sproj : and_the_repository_has_the_code_policies_sproj
+      public class and_the_project_it_creates_is_a_specifications_sproj : and_the_repository_has_the_code_policies_sproj
       {
          protected override string CommandLine => "C-Create-Project -ProjectName Compze.Library.Specifications";
 
