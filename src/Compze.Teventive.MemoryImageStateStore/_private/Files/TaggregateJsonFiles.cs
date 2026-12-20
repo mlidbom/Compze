@@ -48,14 +48,14 @@ sealed class TaggregateJsonFiles : ITaggregateJsonFiles
 
    public string FileTextOf(ITaggregate taggregate)
    {
-      var declared = Snapshots.DeclaredClass(taggregate.GetType());
-      return Encoding.UTF8.GetString(Snapshots.Utf8Of(declared.Class, declared.TakeSnapshot(taggregate)));
+      var declared = Snapshots.GetDeclaredClass(taggregate.GetType());
+      return Encoding.UTF8.GetString(Snapshots.SerializeToUtf8(declared.Class, declared.TakeSnapshot(taggregate)));
    }
 
    public ITaggregate TaggregateFromFileText(Type taggregateClass, string text)
    {
-      var declared = Snapshots.DeclaredClass(taggregateClass);
-      return declared.Restore(Snapshots.SnapshotInFile(Encoding.UTF8.GetBytes(text), declared));
+      var declared = Snapshots.GetDeclaredClass(taggregateClass);
+      return declared.Restore(Snapshots.DeserializeFile(Encoding.UTF8.GetBytes(text), declared));
    }
 
    ///<summary>The full path of the file of the <paramref name="taggregateClass"/> <paramref name="id"/>. Throws, naming<br/>

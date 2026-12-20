@@ -20,7 +20,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 
    ///<summary>The pool of its own on the database that the reads of a load run on, of one connection, the load's transaction's: see<br/>
    /// <see cref="IMemoryImageStateStoreSqlLayer"/>.</summary>
-   readonly IMySqlConnectionPool _loadsConnectionPool;
+   readonly IMySqlConnectionPool _loadConnectionPool;
 
    readonly MySqlSqlLayerSchemaManager _schemaManager;
    readonly IDatabaseProcessLocks _processLocks;
@@ -28,15 +28,15 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    internal MySqlMemoryImageStateStoreSqlLayer(IMySqlConnectionPool connectionPool, MySqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks)
    {
       _connectionPool = connectionPool;
-      _loadsConnectionPool = connectionPool.APoolOfItsOwn(IMemoryImageStateStoreSqlLayer.ApplicationNameOfTheLoadsConnections, maxPoolSize: 1);
+      _loadConnectionPool = connectionPool.APoolOfItsOwn(IMemoryImageStateStoreSqlLayer.LoadConnectionApplicationName, maxPoolSize: 1);
       _schemaManager = schemaManager;
       _processLocks = processLocks;
    }
 
-   public IAsyncDisposable? TryTakeTablesLock(string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<long> onGenerationTaken) =>
-      _processLocks.TryTake(Schema.TablesLock, purpose, waitTimeout, onLostWhileHeld, session => onGenerationTaken(TakeOwnership(session)));
+   public IAsyncDisposable? TryTakeTablesLock(string purpose, WaitTimeout waitTimeout, Action<Exception> onLockLost, Action<long> onOwnershipAcquired) =>
+      _processLocks.TryTake(Schema.TablesLock, purpose, waitTimeout, onLockLost, session => onOwnershipAcquired(TakeOwnership(session)));
 
-   public Task<bool> TryRunHoldingTheTablesLockAsync(string purpose, WaitTimeout waitTimeout, Func<DbConnection, Task> batch, CancellationToken cancellationToken) =>
+   public Task<bool> TryRunWithTablesLockAsync(string purpose, WaitTimeout waitTimeout, Func<DbConnection, Task> batch, CancellationToken cancellationToken) =>
       _processLocks.TryRunHoldingAsync(Schema.TablesLock, purpose, waitTimeout, async session =>
       {
          await TakeOwnershipAsync(session).caf();
@@ -57,44 +57,44 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       return (long)command.ExecuteScalar()!;
    }
 
-   ///<summary><see cref="TakeOwnership"/>, holding no thread while it waits for the admitted writes.</summary>
+   ///<summary><see cref="TakeOwnership"/>, waiting for admitted writes without blocking a thread.</summary>
    static async Task TakeOwnershipAsync(DbConnection session)
    {
       var command = session.CreateCommand().SetCommandText(TakeOwnershipSql);
       await using(command.caf()) await command.ExecuteScalarAsync().caf();
    }
 
-   public string? TablesLockHolder() => _processLocks.HolderOf(Schema.TablesLock);
+   public string? FindTablesLockHolder() => _processLocks.HolderOf(Schema.TablesLock);
 
-   public Task<string?> TablesLockHolderAsync() => _processLocks.HolderOfAsync(Schema.TablesLock);
+   public Task<string?> FindTablesLockHolderAsync() => _processLocks.HolderOfAsync(Schema.TablesLock);
 
-   public string TheDatabase() => _processLocks.TheirDatabase();
+   public string GetDatabaseDescription() => _processLocks.TheirDatabase();
 
-   public Task<string> TheDatabaseAsync() => _processLocks.TheirDatabaseAsync();
+   public Task<string> GetDatabaseDescriptionAsync() => _processLocks.TheirDatabaseAsync();
 
-   ///<remarks>The locking read, whose locks last until the transaction ends, waits for outstanding writes and keeps the rows from changing.</remarks>
+   ///<remarks>The locking read, whose locks last until the transaction ends, waits for outstanding writes and prevents changes to the rows.</remarks>
    public void ReadAll(IReadOnlyList<string> typeIds, Action<TaggregateRow> eachRow)
    {
       _schemaManager.EnsureSchemaInitialized();
-      _loadsConnectionPool.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)}) FOR SHARE;"),
-                                     reader => HandEachRow(reader, eachRow));
+      _loadConnectionPool.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)}) FOR SHARE;"),
+                                     reader => ProcessRows(reader, eachRow));
    }
 
-   ///<remarks>The locking read, whose locks last until the transaction ends, waits for outstanding writes and keeps the rows from changing.</remarks>
+   ///<remarks>The locking read, whose locks last until the transaction ends, waits for outstanding writes and prevents changes to the rows.</remarks>
    public IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> typeIds)
    {
       _schemaManager.EnsureSchemaInitialized();
-      return _loadsConnectionPool.ReadRows(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)}) FOR SHARE;"),
+      return _loadConnectionPool.ReadRows(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)}) FOR SHARE;"),
                                            reader => new ListedRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), new SnapshotHash(reader.GetFieldValue<byte[]>(2))));
    }
 
    ///<remarks>In commands of at most <see cref="IdsPerCommand"/> ids each, so that no command's text grows with the store.</remarks>
    public void ReadRows(IReadOnlyCollection<EntityId> ids, Action<TaggregateRow> eachRow) =>
-      _loadsConnectionPool.UseConnection(connection =>
+      _loadConnectionPool.UseConnection(connection =>
       {
-         foreach(var someIds in ids.Chunk(IdsPerCommand))
-            connection.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.Id} IN ({IdParameters(command, someIds)});"),
-                                 reader => HandEachRow(reader, eachRow));
+         foreach(var idBatch in ids.Chunk(IdsPerCommand))
+            connection.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.Id} IN ({IdParameters(command, idBatch)});"),
+                                 reader => ProcessRows(reader, eachRow));
       });
 
    const int IdsPerCommand = 1_000;
@@ -106,8 +106,8 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       return string.Join(", ", ids.Select((_, index) => $"@{Schema.Id}{index}"));
    }
 
-   ///<summary>Hands <paramref name="eachRow"/> each row of <paramref name="reader"/>'s result as it is read: its id, its class's TypeId, its snapshot and its hash.</summary>
-   static void HandEachRow(MySqlDataReader reader, Action<TaggregateRow> eachRow)
+   ///<summary>Passes <paramref name="eachRow"/> each row of <paramref name="reader"/>'s result as it is read: its id, its class's TypeId, its snapshot and its hash.</summary>
+   static void ProcessRows(MySqlDataReader reader, Action<TaggregateRow> eachRow)
    {
       while(reader.Read()) eachRow(new TaggregateRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetString(2), new SnapshotHash(reader.GetFieldValue<byte[]>(3))));
    }
@@ -125,52 +125,52 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _connectionPool.UseConnection(connection =>
       {
          long? generationToAdmit = ownershipGeneration;
-         foreach(var row in saved) ExecuteWrite(command => TheUpsertOf(command, row, generationToAdmit));
-         foreach(var id in deleted) ExecuteWrite(command => TheDeleteOf(command, id, generationToAdmit));
+         foreach(var row in saved) ExecuteWrite(command => PrepareUpsert(command, row, generationToAdmit));
+         foreach(var id in deleted) ExecuteWrite(command => PrepareDelete(command, id, generationToAdmit));
          if(generationToAdmit.HasValue) AssertOwnership();
 
          void ExecuteWrite(Func<MySqlCommand, MySqlCommand> write)
          {
             var affected = connection.UseCommand(command => write(command).ExecuteNonQuery());
-            if(MayHaveBeenRefused(generationToAdmit, affected)) AssertOwnership();
+            if(IsPotentiallyRejectedWrite(generationToAdmit, affected)) AssertOwnership();
             generationToAdmit = null;
          }
 
          void AssertOwnership()
          {
-            if(connection.UseCommand(command => TheCheckOfOwnership(command, ownershipGeneration).ExecuteScalar()) is null) throw new InvalidOperationException(Schema.OwnershipLost);
+            if(connection.UseCommand(command => PrepareOwnershipCheck(command, ownershipGeneration).ExecuteScalar()) is null) throw new InvalidOperationException(Schema.OwnershipLost);
          }
       });
 
    public async Task WriteAsync(long ownershipGeneration, IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted)
    {
       long? generationToAdmit = ownershipGeneration;
-      foreach(var row in saved) await ExecuteWriteAsync(command => TheUpsertOf(command, row, generationToAdmit)).caf();
-      foreach(var id in deleted) await ExecuteWriteAsync(command => TheDeleteOf(command, id, generationToAdmit)).caf();
+      foreach(var row in saved) await ExecuteWriteAsync(command => PrepareUpsert(command, row, generationToAdmit)).caf();
+      foreach(var id in deleted) await ExecuteWriteAsync(command => PrepareDelete(command, id, generationToAdmit)).caf();
       if(generationToAdmit.HasValue) await AssertOwnershipAsync().caf();
 
       async Task ExecuteWriteAsync(Func<MySqlCommand, MySqlCommand> write)
       {
          var affected = await _connectionPool.UseCommandAsync(async command => await write(command).ExecuteNonQueryAsync().caf()).caf();
-         if(MayHaveBeenRefused(generationToAdmit, affected)) await AssertOwnershipAsync().caf();
+         if(IsPotentiallyRejectedWrite(generationToAdmit, affected)) await AssertOwnershipAsync().caf();
          generationToAdmit = null;
       }
 
       async Task AssertOwnershipAsync()
       {
-         if(await _connectionPool.UseCommandAsync(async command => await TheCheckOfOwnership(command, ownershipGeneration).ExecuteScalarAsync().caf()).caf() is null)
+         if(await _connectionPool.UseCommandAsync(async command => await PrepareOwnershipCheck(command, ownershipGeneration).ExecuteScalarAsync().caf()).caf() is null)
             throw new InvalidOperationException(Schema.OwnershipLost);
       }
    }
 
    ///<summary>Whether a write that admits itself for <paramref name="generationToAdmit"/>, if given, and changed <paramref name="affected"/><br/>
-   /// rows may have been refused: zero can mean either a stale generation or an admitted write that changed nothing.</summary>
-   static bool MayHaveBeenRefused(long? generationToAdmit, int affected) => generationToAdmit.HasValue && affected == 0;
+   /// rows may have been rejected: zero can mean either a stale generation or an admitted write that changed nothing.</summary>
+   static bool IsPotentiallyRejectedWrite(long? generationToAdmit, int affected) => generationToAdmit.HasValue && affected == 0;
 
    ///<summary>The upsert of <paramref name="row"/>, admitted only for <paramref name="generationToAdmit"/>, if given, as the first write of a<br/>
    /// unit of work's is: holding admission until the transaction ends.</summary>
-   static MySqlCommand TheUpsertOf(MySqlCommand command, TaggregateRowToSave row, long? generationToAdmit) =>
-      Admitting(command.SetCommandText($"""
+   static MySqlCommand PrepareUpsert(MySqlCommand command, TaggregateRowToSave row, long? generationToAdmit) =>
+      AddExpectedGeneration(command.SetCommandText($"""
                           INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.TypeId}, {Schema.Snapshot})
                           SELECT @{Schema.Id}, @{Schema.TypeId}, @{Schema.Snapshot} {(generationToAdmit.HasValue ? FromOwnedTables : "")}
                           ON DUPLICATE KEY UPDATE {Schema.TypeId} = @{Schema.TypeId}, {Schema.Snapshot} = @{Schema.Snapshot};
@@ -180,20 +180,20 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
                        .AddParameter(Schema.Snapshot, MySqlDbType.LongText, row.Snapshot),
                 generationToAdmit);
 
-   ///<summary>The delete of the row of <paramref name="id"/>, admitted as <see cref="TheUpsertOf"/>'s upsert is.</summary>
-   static MySqlCommand TheDeleteOf(MySqlCommand command, EntityId id, long? generationToAdmit)
+   ///<summary>The delete of the row of <paramref name="id"/>, admitted as <see cref="PrepareUpsert"/>'s upsert is.</summary>
+   static MySqlCommand PrepareDelete(MySqlCommand command, EntityId id, long? generationToAdmit)
    {
       var admission = generationToAdmit.HasValue ? $"AND EXISTS (SELECT 1 {FromOwnedTables})" : "";
-      return Admitting(command.SetCommandText($"DELETE FROM {Schema.TaggregateTable} WHERE {Schema.Id} = @{Schema.Id} {admission};")
+      return AddExpectedGeneration(command.SetCommandText($"DELETE FROM {Schema.TaggregateTable} WHERE {Schema.Id} = @{Schema.Id} {admission};")
                               .AddParameter(Schema.Id, id.Value),
                        generationToAdmit);
    }
 
-   static MySqlCommand Admitting(MySqlCommand write, long? generationToAdmit) =>
+   static MySqlCommand AddExpectedGeneration(MySqlCommand write, long? generationToAdmit) =>
       generationToAdmit is {} generation ? write.AddParameter("expectedGeneration", generation) : write;
 
    ///<summary>The query that finds a row only while this memory image owns the tables, as of <paramref name="ownershipGeneration"/>, and holds<br/>
    /// admission until the transaction ends.</summary>
-   static MySqlCommand TheCheckOfOwnership(MySqlCommand command, long ownershipGeneration) =>
+   static MySqlCommand PrepareOwnershipCheck(MySqlCommand command, long ownershipGeneration) =>
       command.SetCommandText($"SELECT 1 {FromOwnedTables}").AddParameter("expectedGeneration", ownershipGeneration);
 }

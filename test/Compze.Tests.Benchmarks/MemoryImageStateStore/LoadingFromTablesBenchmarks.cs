@@ -15,7 +15,7 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tests.Benchmarks.MemoryImageStateStore;
 
-///<summary>What a start of a memory image state store kept in PostgreSQL's tables costs: 8,400 notes of about 5,000 characters of JSON each, as<br/>
+///<summary>What a start of a memory image state store with its storage in PostgreSQL's tables costs: 8,400 notes of about 5,000 characters of JSON each, as<br/>
 /// Cloyt's hub holds, loaded on the machine's physical cores, by reading every row, through a MemoryPack cache that holds nothing, through<br/>
 /// one that holds every row, and through one that misses the 100 rows changed since it was written:<br/>
 /// <c>dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --filter *LoadingFromTables*</c>.</summary>
@@ -35,7 +35,7 @@ public class LoadingFromTablesBenchmarks
    const string Database = "compze_memory_image_load_benchmark";
    const string DomainDatabaseName = "LoadingFromTablesBenchmarks";
 
-   static readonly DirectoryInfo TheCacheFolder = new(Path.Combine(Path.GetTempPath(), "compze-loading-from-tables-benchmarks"));
+   static readonly DirectoryInfo CacheFolder = new(Path.Combine(Path.GetTempPath(), "compze-loading-from-tables-benchmarks"));
 
    static string MasterConnectionString => Environment.GetEnvironmentVariable("COMPZE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING")
                                         ?? throw new InvalidOperationException("COMPZE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING names no PostgreSQL server.");
@@ -45,12 +45,13 @@ public class LoadingFromTablesBenchmarks
 
    ///<summary>Creates the database anew, fills it with the notes, and has a store load them once, which writes the cache.</summary>
    [GlobalSetup]
-   public async Task FillTheTablesAndTheCacheAsync()
+   public async Task PopulateTablesAndCacheAsync()
    {
-      ExecuteOnTheServer($"DROP DATABASE IF EXISTS {Database} WITH (FORCE)");
-      ExecuteOnTheServer($"CREATE DATABASE {Database}");
-      if(TheCacheFolder.Exists) TheCacheFolder.Delete(recursive: true);
-      var store = AStore(startingFromACache: true);
+      ExecuteOnServer($"DROP DATABASE IF EXISTS {Database} WITH (FORCE)");
+      ExecuteOnServer($"CREATE DATABASE {Database}");
+      if(CacheFolder.Exists) CacheFolder.Delete(recursive: true);
+      //refactor: Stop the engine and dispose the setup container in a finally block so a failed load or write also releases the store lock.
+      var store = BuildStoreContainer(useLoadCache: true);
       store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
       foreach(var notes in Enumerable.Range(0, Notes).Chunk(NotesPerUnitOfWork))
          store.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
@@ -63,31 +64,32 @@ public class LoadingFromTablesBenchmarks
    }
 
    [GlobalCleanup]
-   public void DropTheTablesAndTheCache()
+   public void DropDatabaseAndDeleteCache()
    {
       NpgsqlConnection.ClearAllPools();
-      ExecuteOnTheServer($"DROP DATABASE IF EXISTS {Database} WITH (FORCE)");
-      if(TheCacheFolder.Exists) TheCacheFolder.Delete(recursive: true);
+      ExecuteOnServer($"DROP DATABASE IF EXISTS {Database} WITH (FORCE)");
+      if(CacheFolder.Exists) CacheFolder.Delete(recursive: true);
    }
 
-   [IterationSetup(Target = nameof(EveryRowRead))]
-   public void ComposeAFreshStoreWithNoCache() => _freshStore = AStore(startingFromACache: false);
+   [IterationSetup(Target = nameof(LoadAllRowsWithoutCache))]
+   public void ComposeFreshStoreWithoutCache() => _freshStore = BuildStoreContainer(useLoadCache: false);
 
-   [IterationSetup(Target = nameof(ThroughACacheHoldingNothing))]
-   public void DeleteTheCacheAndComposeAFreshStore()
+   [IterationSetup(Target = nameof(LoadWithEmptyCache))]
+   public void DeleteCacheAndComposeFreshStore()
    {
-      if(Directory.Exists(TheCacheFolder.FullName)) Directory.Delete(TheCacheFolder.FullName, recursive: true);
-      _freshStore = AStore(startingFromACache: true);
+      if(Directory.Exists(CacheFolder.FullName)) Directory.Delete(CacheFolder.FullName, recursive: true);
+      _freshStore = BuildStoreContainer(useLoadCache: true);
    }
 
-   [IterationSetup(Target = nameof(ThroughACacheHoldingEveryRow))]
-   public void ComposeAFreshStore() => _freshStore = AStore(startingFromACache: true);
+   [IterationSetup(Target = nameof(LoadWithFullCache))]
+   public void ComposeFreshStore() => _freshStore = BuildStoreContainer(useLoadCache: true);
 
    ///<summary>Has a store change <see cref="ChangedNotes"/> notes, as a running application does between its starts, then composes a fresh one.</summary>
-   [IterationSetup(Target = nameof(ThroughACacheMissingTheRowsChangedSinceItWasWritten))]
-   public async Task ChangeSomeNotesAndComposeAFreshStoreAsync()
+   [IterationSetup(Target = nameof(LoadWithPartiallyStaleCache))]
+   public async Task ChangeNotesAndComposeFreshStoreAsync()
    {
-      var store = AStore(startingFromACache: true);
+      //refactor: Stop the engine and dispose the setup container in a finally block so a failed load or write also releases the store lock.
+      var store = BuildStoreContainer(useLoadCache: true);
       var memoryImage = store.RootResolver.Resolve<IMemoryImageStateStore>();
       memoryImage.LoadFromStorage();
       var change = ++_changes;
@@ -99,22 +101,22 @@ public class LoadingFromTablesBenchmarks
       });
       await store.StopTheEngineAndDisposeAsync();
 
-      _freshStore = AStore(startingFromACache: true);
+      _freshStore = BuildStoreContainer(useLoadCache: true);
    }
 
-   [IterationCleanup] public Task DisposeTheFreshStoreAsync() => _freshStore.StopTheEngineAndDisposeAsync();
+   [IterationCleanup] public Task DisposeFreshStoreAsync() => _freshStore.StopTheEngineAndDisposeAsync();
 
-   [Benchmark(Baseline = true)] public ChangesFoundInStorage EveryRowRead() => Load();
+   [Benchmark(Baseline = true)] public ChangesFoundInStorage LoadAllRowsWithoutCache() => Load();
 
-   [Benchmark] public ChangesFoundInStorage ThroughACacheHoldingNothing() => Load();
+   [Benchmark] public ChangesFoundInStorage LoadWithEmptyCache() => Load();
 
-   [Benchmark] public ChangesFoundInStorage ThroughACacheHoldingEveryRow() => Load();
+   [Benchmark] public ChangesFoundInStorage LoadWithFullCache() => Load();
 
-   [Benchmark] public ChangesFoundInStorage ThroughACacheMissingTheRowsChangedSinceItWasWritten() => Load();
+   [Benchmark] public ChangesFoundInStorage LoadWithPartiallyStaleCache() => Load();
 
    ChangesFoundInStorage Load() => _freshStore.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
-   static IDependencyInjectionContainer AStore(bool startingFromACache)
+   static IDependencyInjectionContainer BuildStoreContainer(bool useLoadCache)
    {
       IContainerBuilder builder = new MicrosoftContainerBuilder();
       builder.Registrar.PgSqlDomainDatabase(DomainDatabaseName, new NpgsqlConnectionStringBuilder(MasterConnectionString) { Database = Database }.ConnectionString)
@@ -123,13 +125,13 @@ public class LoadingFromTablesBenchmarks
              .MemoryImageStateStore(store => store.Taggregate(CachedNote.Empty)
                                                   .StoreInDomainDatabase(rows =>
                                                    {
-                                                      if(startingFromACache) rows.StartingFromAMemoryPackCache(TheCacheFolder);
+                                                      if(useLoadCache) rows.StartingFromAMemoryPackCache(CacheFolder);
                                                    }))
              .LocalTessagingEngine(_ => {});
       return builder.Build();
    }
 
-   static void ExecuteOnTheServer(string sql)
+   static void ExecuteOnServer(string sql)
    {
       using var connection = new NpgsqlConnection(MasterConnectionString);
       connection.Open();

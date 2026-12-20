@@ -21,19 +21,19 @@ class BookPile : Taggregate<BookPile, IBookPileTevent, BookPileTevent, IBookPile
    public BookPile(TaggregateDependencies dependencies) : base(dependencies) {}
 
    static readonly TeventRouting<BookPile, IBookPileTevent> Appliers = DeclareAppliers(it => it
-     .For<IBookPileTevent.IPiledUp>(static (pile, piledUp) => pile.Titles = PiledTitles.FromTheBottomUp(piledUp.TitlesFromTheBottomUp))
+     .For<IBookPileTevent.IPiledUp>(static (pile, piledUp) => pile.Titles = PiledTitles.FromBottomUpTitles(piledUp.TitlesFromTheBottomUp))
      .For<IBookPileTevent.IFavouritesMarked>(static (pile, marked) => pile.Favourites = marked.Favourites));
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   public PiledTitles Titles { get; private set; } = PiledTitles.FromTheBottomUp([]);
+   public PiledTitles Titles { get; private set; } = PiledTitles.FromBottomUpTitles([]);
 
    public IReadOnlySet<string> Favourites { get; private set; } = new HashSet<string>();
 
-   public static BookPile PileUp(ITaggregateStoreUpdater taggregates, EntityId id, IReadOnlyList<string> titlesFromTheBottomUp)
+   public static BookPile PileUp(ITaggregateStoreUpdater taggregates, EntityId id, IReadOnlyList<string> bottomUpTitles)
    {
       var pile = taggregates.Create<BookPile>();
-      pile.Publish(new BookPilePiledUp(id, titlesFromTheBottomUp));
+      pile.Publish(new BookPilePiledUp(id, bottomUpTitles));
       return pile;
    }
 
@@ -62,10 +62,10 @@ class BookPileSnapshot(EntityId id, PiledTitles titles, IReadOnlySet<string> fav
 /// enumerates them, top first, would build upside down. Two are declared as the BCL's collection interfaces, as a consumer's member often is.</summary>
 [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] class PiledTitles
 {
-   public static PiledTitles FromTheBottomUp(IReadOnlyList<string> titles)
+   public static PiledTitles FromBottomUpTitles(IReadOnlyList<string> titles)
    {
-      var positionsFromTheBottom = new Dictionary<string, int>();
-      for(var position = 0; position < titles.Count; position++) positionsFromTheBottom[titles[position]] = position;
+      var bottomUpPositions = new Dictionary<string, int>();
+      for(var position = 0; position < titles.Count; position++) bottomUpPositions[titles[position]] = position;
 
       return new PiledTitles
              {
@@ -74,8 +74,8 @@ class BookPileSnapshot(EntityId id, PiledTitles titles, IReadOnlySet<string> fav
                 AsNovelsInAReadOnlyCollectionOfBooks = titles.Select(Book (it) => new Novel { Title = it }).ToList().AsReadOnly(),
                 InAReadOnlyObservableCollection = new ReadOnlyObservableCollection<string>([..titles]),
                 InAReadOnlySet = new ReadOnlySet<string>(titles.ToHashSet()),
-                PositionsFromTheBottomInAReadOnlyDictionary = positionsFromTheBottom.AsReadOnly(),
-                PositionsFromTheBottomInAReadOnlyDictionaryDeclaredAsAnIReadOnlyDictionary = positionsFromTheBottom.AsReadOnly(),
+                PositionsFromTheBottomInAReadOnlyDictionary = bottomUpPositions.AsReadOnly(),
+                PositionsFromTheBottomInAReadOnlyDictionaryDeclaredAsAnIReadOnlyDictionary = bottomUpPositions.AsReadOnly(),
                 InAConcurrentBag = [..titles],
                 InAStack = new Stack<string>(titles),
                 InAnImmutableStack = ImmutableStack.CreateRange(titles),

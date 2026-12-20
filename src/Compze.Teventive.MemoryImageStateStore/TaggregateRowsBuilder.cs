@@ -14,14 +14,14 @@ public sealed class TaggregateRowsBuilder
    internal TaggregateRowsBuilder() {}
 
    ///<summary>The cache the store starts from, if a package of its own plugged one in, such as Compze.Teventive.MemoryImageStateStore.MemoryPack.</summary>
-   internal LoadCacheOfTheRows? LoadCache { get; private set; }
+   internal RowLoadCache? LoadCache { get; private set; }
 
    ///<summary>Has the store start from a cache in <paramref name="format"/>, stored in <paramref name="folder"/>, reading the snapshots of only the<br/>
    /// rows that changed since it was written.</summary>
-   internal TaggregateRowsBuilder StartFrom(ILoadCacheFormat format, DirectoryInfo folder)
+   internal TaggregateRowsBuilder UseLoadCache(ILoadCacheFormat format, DirectoryInfo folder)
    {
       State.Assert(LoadCache == null, () => "A cache for the store's start is declared twice.");
-      LoadCache = new LoadCacheOfTheRows(format, folder);
+      LoadCache = new RowLoadCache(format, folder);
       return this;
    }
 }

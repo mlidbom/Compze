@@ -61,7 +61,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
    string StoresOwnFolder => Path.Combine(_folder.FullName, ".state-store");
 
    ///<summary>Every file in the store's own folder but its lock's and its open marker's.</summary>
-   IReadOnlyList<string> FilesInTheStoresOwnFolder => [..Files.Paths.Where(it => it.StartsWith(StoresOwnFolder, StringComparison.OrdinalIgnoreCase) && !TheStoresLockAndOpenMarker.Include(it))];
+   IReadOnlyList<string> FilesInTheStoresOwnFolder => [..Files.Paths.Where(it => it.StartsWith(StoresOwnFolder, StringComparison.OrdinalIgnoreCase) && !StoreLockAndMarkerFiles.IsLockOrMarkerFile(it))];
 
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) => Container.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.TaggregateStoreUpdater()));
 
@@ -71,7 +71,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
       InUnitOfWork(taggregates => StoredVocab.Create(taggregates, _vocabId, "taberu"));
    }
 
-   static string SerializedVocab(EntityId id, string question, string meaning) => SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning));
+   static string SerializedVocab(EntityId id, string question, string meaning) => SnapshotTexts.GetExpectedSnapshotJson(new StoredVocabSnapshot(id, question, meaning));
 
    public class after_a_user_and_a_vocab_are_added_in_units_of_work_of_their_own : Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files
    {

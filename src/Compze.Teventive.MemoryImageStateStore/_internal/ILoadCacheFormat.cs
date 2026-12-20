@@ -1,6 +1,6 @@
 namespace Compze.Teventive.MemoryImageStateStore._internal;
 
-///<summary>How a load cache keeps snapshots in bytes. A load cache lets a memory image state store start without reading and deserializing<br/>
+///<summary>How a load cache stores snapshots as bytes. A load cache lets a memory image state store start without reading and deserializing<br/>
 /// what its storage holds of each taggregate unchanged since the cache was written: for each class, it holds the snapshots of an earlier<br/>
 /// load, each with the key and stamp of what held it in the storage (<see cref="CachedSnapshot"/>).</summary>
 ///<remarks>A package of its own plugs one in through <see cref="TaggregateFilesBuilder"/>, such as Compze.Teventive.MemoryImageStateStore.MemoryPack:<br/>
@@ -12,20 +12,20 @@ namespace Compze.Teventive.MemoryImageStateStore._internal;
 interface ILoadCacheFormat
 {
    ///<summary>Asserts, where the store is composed, that the format can hold snapshots of <paramref name="snapshotType"/>.</summary>
-   void AssertCanHold(Type snapshotType);
+   void AssertSupportsSnapshotType(Type snapshotType);
 
-   ///<summary>The parts of <paramref name="content"/>, as <see cref="ContentOf"/> wrote them, reading none of their snapshots: none if the<br/>
+   ///<summary>The parts of <paramref name="content"/>, as <see cref="AssembleCache"/> wrote them, reading none of their snapshots: none if the<br/>
    /// content is of another format, such as an earlier version's, or holds snapshots of another shape of <paramref name="snapshotType"/>.</summary>
-   IReadOnlyList<ReadOnlyMemory<byte>> PartsIn(byte[] content, Type snapshotType);
+   IReadOnlyList<ReadOnlyMemory<byte>> ReadParts(byte[] content, Type snapshotType);
 
-   ///<summary>The snapshots, of <paramref name="snapshotType"/>, that <paramref name="part"/>, one of <see cref="PartsIn"/>, holds. Called on several<br/>
+   ///<summary>The snapshots, of <paramref name="snapshotType"/>, that <paramref name="part"/>, one of <see cref="ReadParts"/>, holds. Called on several<br/>
    /// threads at once.</summary>
-   IReadOnlyList<CachedSnapshot> SnapshotsIn(ReadOnlyMemory<byte> part, Type snapshotType);
+   IReadOnlyList<CachedSnapshot> DeserializeSnapshots(ReadOnlyMemory<byte> part, Type snapshotType);
 
    ///<summary>A part holding <paramref name="snapshots"/>, of <paramref name="snapshotType"/>. Called on several threads at once.</summary>
-   byte[] PartHolding(IReadOnlyList<CachedSnapshot> snapshots, Type snapshotType);
+   byte[] SerializePart(IReadOnlyList<CachedSnapshot> snapshots, Type snapshotType);
 
-   ///<summary>The content of a cache whose parts are <paramref name="parts"/>, as <see cref="PartHolding"/> wrote them, of snapshots of<br/>
+   ///<summary>The content of a cache whose parts are <paramref name="parts"/>, as <see cref="SerializePart"/> wrote them, of snapshots of<br/>
    /// <paramref name="snapshotType"/>.</summary>
-   byte[] ContentOf(IReadOnlyList<byte[]> parts, Type snapshotType);
+   byte[] AssembleCache(IReadOnlyList<byte[]> parts, Type snapshotType);
 }

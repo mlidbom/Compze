@@ -36,30 +36,30 @@ public sealed class TaggregateFilesBuilder
    }
 
    ///<summary>Puts the files on a file system in memory: what <see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory(TaggregateFilesBuilder)"/> declares.</summary>
-   internal TaggregateFilesBuilder PutOnAFileSystemInMemory()
+   internal TaggregateFilesBuilder UseInMemoryFileSystem()
    {
-      State.Assert(!IsOnAFileSystemInMemory, () => "That the files are on a file system in memory is declared twice.");
-      IsOnAFileSystemInMemory = true;
+      State.Assert(!UsesInMemoryFileSystem, () => "That the files are on a file system in memory is declared twice.");
+      UsesInMemoryFileSystem = true;
       return this;
    }
 
-   ///<summary>Puts the files on <paramref name="anotherContainers"/>, the file system in memory of a store composed in another container: what<br/>
+   ///<summary>Puts the files on <paramref name="sharedFileSystem"/>, the file system in memory of a store composed in another container: what<br/>
    /// <see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory(TaggregateFilesBuilder,IFileSystemInMemory)"/> declares.</summary>
-   internal TaggregateFilesBuilder PutOnAFileSystemInMemory(IFileSystemInMemory anotherContainers)
+   internal TaggregateFilesBuilder UseInMemoryFileSystem(IFileSystemInMemory sharedFileSystem)
    {
-      Argument.Assert(anotherContainers is FileSystemInMemory,
-                      $"A {anotherContainers.GetType().FullName} is no file system in memory of a memory image state store: pass the {nameof(IFileSystemInMemory)} that another container, whose store's files are on a file system in memory, resolves.");
-      PutOnAFileSystemInMemory();
-      FileSystemInMemoryOfAnotherContainer = (FileSystemInMemory)anotherContainers;
+      Argument.Assert(sharedFileSystem is FileSystemInMemory,
+                      $"A {sharedFileSystem.GetType().FullName} is no file system in memory of a memory image state store: pass the {nameof(IFileSystemInMemory)} that another container, whose store's files are on a file system in memory, resolves.");
+      UseInMemoryFileSystem();
+      SharedFileSystem = (FileSystemInMemory)sharedFileSystem;
       return this;
    }
 
    ///<summary>Whether <see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory(TaggregateFilesBuilder)"/>, or its overload, is declared.</summary>
-   internal bool IsOnAFileSystemInMemory { get; private set; }
+   internal bool UsesInMemoryFileSystem { get; private set; }
 
    ///<summary>The file system in memory of another container that the files are put on, if<br/>
    /// <see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory(TaggregateFilesBuilder,IFileSystemInMemory)"/> is declared.</summary>
-   internal FileSystemInMemory? FileSystemInMemoryOfAnotherContainer { get; private set; }
+   internal FileSystemInMemory? SharedFileSystem { get; private set; }
 
    ///<summary>Accepts that a unit of work that writes the files and a database doesn't commit the two atomically: a crash between<br/>
    /// their commits loses the files' change, or, in an endpoint with exactly-once delivery, delivers a tevent about a change that was<br/>
@@ -72,13 +72,13 @@ public sealed class TaggregateFilesBuilder
    /// files don't commit, though the database may have: the files then lose the change, as in a crash between the two commits.</remarks>
    public TaggregateFilesBuilder AllowNonAtomicCommitsWithDatabase()
    {
-      State.Assert(!IsAcceptingNonAtomicCommitsWithADatabase, () => "That the files accept commits that aren't atomic with a database's is declared twice.");
-      IsAcceptingNonAtomicCommitsWithADatabase = true;
+      State.Assert(!AllowsNonAtomicCommitsWithDatabase, () => "That the files accept commits that aren't atomic with a database's is declared twice.");
+      AllowsNonAtomicCommitsWithDatabase = true;
       return this;
    }
 
    ///<summary>Whether <see cref="AllowNonAtomicCommitsWithDatabase"/> is declared.</summary>
-   internal bool IsAcceptingNonAtomicCommitsWithADatabase { get; private set; }
+   internal bool AllowsNonAtomicCommitsWithDatabase { get; private set; }
 
    internal IReadOnlyCollection<TaggregateClassFiles.Declaration> Declarations => _declarations.Values;
 
@@ -86,7 +86,7 @@ public sealed class TaggregateFilesBuilder
    internal ILoadCacheFormat? LoadCache { get; private set; }
 
    ///<summary>Has the store start from <paramref name="cache"/>, reading only the files that changed since it was written.</summary>
-   internal TaggregateFilesBuilder StartFrom(ILoadCacheFormat cache)
+   internal TaggregateFilesBuilder UseLoadCache(ILoadCacheFormat cache)
    {
       State.Assert(LoadCache == null, () => "A cache for the store's start is declared twice.");
       LoadCache = cache;

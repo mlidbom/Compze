@@ -21,12 +21,12 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store keeping 2,500 vocabs in JSON files on a file system in memory, starting from a MemoryPack cache: more vocabs<br/>
+///<summary>A memory image state store persisting 2,500 vocabs in JSON files on an in-memory file system, starting from a MemoryPack cache: more vocabs<br/>
 /// than a loading thread takes at a time, and than one part of the cache holds. A unit of work added them, each with a meaning of its own. Each<br/>
-/// vocab's restore tells the container's <see cref="RecordedThreads"/> the thread it runs on. Two indexes file them: one by the keys each<br/>
-/// meaning gives, <see cref="KeysOfTheMeaning"/>, whose key function tells <see cref="_keyFunctionThreads"/> the thread it runs on, and one<br/>
+/// vocab's restore reports to the container's <see cref="RecordedThreads"/> the thread it runs on. Two indexes file them: one by the keys each<br/>
+/// meaning gives, <see cref="GetMeaningKeys"/>, whose key function reports to <see cref="_keyFunctionThreads"/> the thread it runs on, and one<br/>
 /// by the length of the meaning.</summary>
-public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs : UniversalTestBase
+public class Given_a_memory_image_state_store_stored_in_files_holding_2500_vocabs : UniversalTestBase
 {
    const int Vocabs = 2_500;
 
@@ -35,17 +35,17 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
    readonly IReadOnlyList<EntityId> _vocabIds = [..Enumerable.Range(0, Vocabs).Select(_ => new EntityId(Guid.NewGuid()))];
    readonly RecordedThreads _keyFunctionThreads = new();
 
-   ///<summary>The store, loading on at most <paramref name="loadingOnThreads"/> threads.</summary>
-   protected Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs(int loadingOnThreads)
+   ///<summary>The store, loading on at most <paramref name="maxThreads"/> threads.</summary>
+   protected Given_a_memory_image_state_store_stored_in_files_holding_2500_vocabs(int maxThreads)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.Register(Singleton.For<RecordedThreads>().CreatedBy(() => new RecordedThreads()));
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(TrackedTransient.For<ThreadRecordingVocab>().CreatedBy((TaggregateDependencies dependencies, RecordedThreads threads) => new ThreadRecordingVocab(dependencies, threads)))
-                                                 .LoadOnThreads(loadingOnThreads)
+                                                 .LoadOnThreads(maxThreads)
                                                  .Index<ThreadRecordingVocab, string>(vocab =>
                                                   {
                                                      _keyFunctionThreads.Record();
-                                                     return KeysOfTheMeaning(vocab.Meaning);
+                                                     return GetMeaningKeys(vocab.Meaning);
                                                   })
                                                  .Index<ThreadRecordingVocab, int>(vocab => [vocab.Meaning.Length])
                                                  .StoreInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache()
@@ -66,93 +66,93 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
 
    string CacheFile => Path.Combine(_folder.FullName, ".state-store", "vocab.load-cache");
 
-   string FileOfVocab(int index) => _store.RootResolver.Resolve<ITaggregateJsonFiles>().GetPath<ThreadRecordingVocab>(_vocabIds[index]);
+   string GetVocabPath(int index) => _store.RootResolver.Resolve<ITaggregateJsonFiles>().GetPath<ThreadRecordingVocab>(_vocabIds[index]);
 
    ///<summary>Each vocab's id with its meaning, as the store holds them, in the order of the ids.</summary>
-   IReadOnlyList<string> MeaningsOfTheVocabs =>
+   IReadOnlyList<string> VocabMeaningsById =>
       [.._store.RootResolver.Resolve<ITaggregateStoreBulkReader>().GetAllReferences<ThreadRecordingVocab>().Select(it => $"{it.Id.Value}: {it.Current.Meaning}").Order(StringComparer.Ordinal)];
 
    ///<summary>Each vocab's id with the meaning the unit of work gave it, the vocab of index <paramref name="changedIndex"/>, if any, with<br/>
    /// <paramref name="changedMeaning"/> instead, in the order of the ids.</summary>
-   IReadOnlyList<string> MeaningsGiven(int? changedIndex = null, string? changedMeaning = null) =>
+   IReadOnlyList<string> GetExpectedMeaningsById(int? changedIndex = null, string? changedMeaning = null) =>
       [.._vocabIds.Select((id, index) => $"{id.Value}: {(index == changedIndex ? changedMeaning : $"meaning {index}")}").Order(StringComparer.Ordinal)];
 
-   const string EveryVocab = "every vocab";
-   const string MeaningTheKeyFunctionThrowsFor = "a meaning the key function throws for";
+   const string SharedVocabKey = "every vocab";
+   const string InvalidIndexMeaning = "a meaning the key function throws for";
 
    ///<summary>The keys the index by meaning files a vocab of <paramref name="meaning"/> under: the meaning, the meanings that end in the same<br/>
-   /// character, of which there are ten, and the key every vocab shares. Throws for <see cref="MeaningTheKeyFunctionThrowsFor"/>.</summary>
-   static IReadOnlyList<string> KeysOfTheMeaning(string meaning) =>
-      meaning == MeaningTheKeyFunctionThrowsFor
+   /// character, of which there are ten, and the key every vocab shares. Throws for <see cref="InvalidIndexMeaning"/>.</summary>
+   static IReadOnlyList<string> GetMeaningKeys(string meaning) =>
+      meaning == InvalidIndexMeaning
          ? throw new InvalidOperationException($"The key function throws for \"{meaning}\".")
-         : [meaning, $"meanings ending in {meaning[^1]}", EveryVocab];
+         : [meaning, $"meanings ending in {meaning[^1]}", SharedVocabKey];
 
    ITaggregateIndex<ThreadRecordingVocab, string> ByMeaning => _store.RootResolver.Resolve<ITaggregateIndex<ThreadRecordingVocab, string>>();
 
-   ITaggregateIndex<ThreadRecordingVocab, int> ByLengthOfTheMeaning => _store.RootResolver.Resolve<ITaggregateIndex<ThreadRecordingVocab, int>>();
+   ITaggregateIndex<ThreadRecordingVocab, int> ByMeaningLength => _store.RootResolver.Resolve<ITaggregateIndex<ThreadRecordingVocab, int>>();
 
    ///<summary>Each key the indexes file a vocab under for a meaning the unit of work gave a vocab, or <paramref name="changedMeaning"/>, with the<br/>
    /// ids of the vocabs the indexes file under it: as the indexes file them.</summary>
-   IReadOnlyList<string> KeysWithTheVocabsFiledUnderThem(string? changedMeaning = null) =>
-      KeysWithTheVocabsUnderThem(changedMeaning, key => ByMeaning.Lookup(key).Select(it => it.Id), length => ByLengthOfTheMeaning.Lookup(length).Select(it => it.Id));
+   IReadOnlyList<string> GetIndexedVocabIdsByKey(string? changedMeaning = null) =>
+      FormatVocabIdsByKey(changedMeaning, key => ByMeaning.Lookup(key).Select(it => it.Id), length => ByMeaningLength.Lookup(length).Select(it => it.Id));
 
    ///<summary>Each key the indexes file a vocab under for a meaning the unit of work gave a vocab, or <paramref name="changedMeaning"/>, with the<br/>
    /// ids of the vocabs whose meaning gives it: the meaning the unit of work gave each, the vocab of index <paramref name="changedIndex"/>, if any,<br/>
    /// having <paramref name="changedMeaning"/> instead.</summary>
-   IReadOnlyList<string> KeysWithTheVocabsTheirMeaningsGive(int? changedIndex = null, string? changedMeaning = null)
+   IReadOnlyList<string> GetExpectedVocabIdsByKey(int? changedIndex = null, string? changedMeaning = null)
    {
       var meanings = _vocabIds.Select((id, index) => (Id: id, Meaning: index == changedIndex ? changedMeaning! : $"meaning {index}")).ToList();
-      var byKey = meanings.SelectMany(vocab => KeysOfTheMeaning(vocab.Meaning).Select(key => (Key: key, vocab.Id))).ToLookup(it => it.Key, it => it.Id);
+      var byKey = meanings.SelectMany(vocab => GetMeaningKeys(vocab.Meaning).Select(key => (Key: key, vocab.Id))).ToLookup(it => it.Key, it => it.Id);
       var byLength = meanings.ToLookup(it => it.Meaning.Length, it => it.Id);
-      return KeysWithTheVocabsUnderThem(changedMeaning, key => byKey[key], length => byLength[length]);
+      return FormatVocabIdsByKey(changedMeaning, key => byKey[key], length => byLength[length]);
    }
 
    ///<summary>Each key the indexes file a vocab under for a meaning the unit of work gave a vocab, or <paramref name="changedMeaning"/>, with the<br/>
-   /// ids <paramref name="underTheKey"/> or <paramref name="underTheLength"/> gives for it, in the order of the ids.</summary>
-   static IReadOnlyList<string> KeysWithTheVocabsUnderThem(string? changedMeaning, Func<string, IEnumerable<EntityId>> underTheKey, Func<int, IEnumerable<EntityId>> underTheLength)
+   /// ids <paramref name="getIdsByKey"/> or <paramref name="getIdsByLength"/> gives for it, in the order of the ids.</summary>
+   static IReadOnlyList<string> FormatVocabIdsByKey(string? changedMeaning, Func<string, IEnumerable<EntityId>> getIdsByKey, Func<int, IEnumerable<EntityId>> getIdsByLength)
    {
       IReadOnlyList<string> meanings = [..Enumerable.Range(0, Vocabs).Select(index => $"meaning {index}"), ..changedMeaning is null ? [] : new[] { changedMeaning }];
-      return [..meanings.SelectMany(KeysOfTheMeaning).Distinct().Select(key => $"{key}: {IdsIn(underTheKey(key))}"),
-              ..meanings.Select(it => it.Length).Distinct().Select(length => $"{length} characters: {IdsIn(underTheLength(length))}")];
+      return [..meanings.SelectMany(GetMeaningKeys).Distinct().Select(key => $"{key}: {FormatSortedIds(getIdsByKey(key))}"),
+              ..meanings.Select(it => it.Length).Distinct().Select(length => $"{length} characters: {FormatSortedIds(getIdsByLength(length))}")];
 
-      static string IdsIn(IEnumerable<EntityId> ids) => string.Join(", ", ids.Select(it => it.Value).Order());
+      static string FormatSortedIds(IEnumerable<EntityId> ids) => string.Join(", ", ids.Select(it => it.Value).Order());
    }
 
    void Reload() => _store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
    protected override async Task DisposeAsyncInternal() => await _store.StopTheEngineAndDisposeAsync();
 
-   public class loading_on_four_threads : Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs
+   public class loading_on_four_threads : Given_a_memory_image_state_store_stored_in_files_holding_2500_vocabs
    {
-      public loading_on_four_threads() : base(loadingOnThreads: 4) {}
+      public loading_on_four_threads() : base(maxThreads: 4) {}
 
       public class when_each_restore_waits_for_one_on_another_thread_and_the_store_reloads_reading_every_file : loading_on_four_threads
       {
          public when_each_restore_waits_for_one_on_another_thread_and_the_store_reloads_reading_every_file()
          {
-            RestoringThreads.BeginRecording(eachWaitsForOneOnAnotherThread: true);
+            RestoringThreads.StartRecording(waitForAnotherThread: true);
             Reload();
          }
 
-         [PCT] public void the_store_has_every_vocab_with_its_meaning() => MeaningsOfTheVocabs.Must().SequenceEqual(MeaningsGiven());
+         [PCT] public void the_store_has_every_vocab_with_its_meaning() => VocabMeaningsById.Must().SequenceEqual(GetExpectedMeaningsById());
 
          [PCT] public void the_restores_ran_on_more_than_one_thread() => RestoringThreads.Threads.Must().Satisfy(it => it.Count > 1);
 
-         [PCT] public void the_indexes_file_each_vocab_under_the_keys_its_meaning_gives() => KeysWithTheVocabsFiledUnderThem().Must().SequenceEqual(KeysWithTheVocabsTheirMeaningsGive());
+         [PCT] public void the_indexes_file_each_vocab_under_the_keys_its_meaning_gives() => GetIndexedVocabIdsByKey().Must().SequenceEqual(GetExpectedVocabIdsByKey());
 
          public class and_reloads_again_from_its_load_cache : when_each_restore_waits_for_one_on_another_thread_and_the_store_reloads_reading_every_file
          {
             public and_reloads_again_from_its_load_cache()
             {
-               RestoringThreads.BeginRecording(eachWaitsForOneOnAnotherThread: true);
+               RestoringThreads.StartRecording(waitForAnotherThread: true);
                Reload();
             }
 
-            [PCT] public void the_store_still_has_every_vocab_with_its_meaning() => MeaningsOfTheVocabs.Must().SequenceEqual(MeaningsGiven());
+            [PCT] public void the_store_still_has_every_vocab_with_its_meaning() => VocabMeaningsById.Must().SequenceEqual(GetExpectedMeaningsById());
 
             [PCT] public void the_restores_from_the_cache_ran_on_more_than_one_thread() => RestoringThreads.Threads.Must().Satisfy(it => it.Count > 1);
 
-            [PCT] public void the_indexes_still_file_each_vocab_under_the_keys_its_meaning_gives() => KeysWithTheVocabsFiledUnderThem().Must().SequenceEqual(KeysWithTheVocabsTheirMeaningsGive());
+            [PCT] public void the_indexes_still_file_each_vocab_under_the_keys_its_meaning_gives() => GetIndexedVocabIdsByKey().Must().SequenceEqual(GetExpectedVocabIdsByKey());
          }
       }
 
@@ -160,13 +160,13 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
       {
          public when_each_key_function_of_the_index_by_meaning_waits_for_one_on_another_thread_and_the_store_reloads()
          {
-            _keyFunctionThreads.BeginRecording(eachWaitsForOneOnAnotherThread: true);
+            _keyFunctionThreads.StartRecording(waitForAnotherThread: true);
             Reload();
          }
 
          [PCT] public void the_key_functions_ran_on_more_than_one_thread() => _keyFunctionThreads.Threads.Must().Satisfy(it => it.Count > 1);
 
-         [PCT] public void the_indexes_file_each_vocab_under_the_keys_its_meaning_gives() => KeysWithTheVocabsFiledUnderThem().Must().SequenceEqual(KeysWithTheVocabsTheirMeaningsGive());
+         [PCT] public void the_indexes_file_each_vocab_under_the_keys_its_meaning_gives() => GetIndexedVocabIdsByKey().Must().SequenceEqual(GetExpectedVocabIdsByKey());
       }
 
       public class when_the_store_reloads_reading_every_file : loading_on_four_threads
@@ -177,24 +177,24 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
          {
             public and_one_vocabs_file_is_changed_behind_it_and_it_reloads()
             {
-               Files.WriteAllText(FileOfVocab(1_234), Files.ReadAllText(FileOfVocab(1_234)).Replace("\"meaning 1234\"", "\"changed\"", StringComparison.Ordinal));
+               Files.WriteAllText(GetVocabPath(1_234), Files.ReadAllText(GetVocabPath(1_234)).Replace("\"meaning 1234\"", "\"changed\"", StringComparison.Ordinal));
                Reload();
             }
 
             [PCT] public void the_store_has_the_changed_meaning_and_every_other_vocab_with_its_meaning() =>
-               MeaningsOfTheVocabs.Must().SequenceEqual(MeaningsGiven(changedIndex: 1_234, changedMeaning: "changed"));
+               VocabMeaningsById.Must().SequenceEqual(GetExpectedMeaningsById(changedIndex: 1_234, changedMeaning: "changed"));
 
             [PCT] public void the_indexes_file_the_changed_vocab_under_the_keys_of_its_changed_meaning_and_every_other_under_those_of_its_meaning() =>
-               KeysWithTheVocabsFiledUnderThem(changedMeaning: "changed").Must().SequenceEqual(KeysWithTheVocabsTheirMeaningsGive(changedIndex: 1_234, changedMeaning: "changed"));
+               GetIndexedVocabIdsByKey(changedMeaning: "changed").Must().SequenceEqual(GetExpectedVocabIdsByKey(changedIndex: 1_234, changedMeaning: "changed"));
          }
 
          public class and_one_vocabs_file_is_changed_behind_it_to_a_meaning_the_key_function_throws_for : when_the_store_reloads_reading_every_file
          {
             public and_one_vocabs_file_is_changed_behind_it_to_a_meaning_the_key_function_throws_for() =>
-               Files.WriteAllText(FileOfVocab(1_234), Files.ReadAllText(FileOfVocab(1_234)).Replace("\"meaning 1234\"", $"\"{MeaningTheKeyFunctionThrowsFor}\"", StringComparison.Ordinal));
+               Files.WriteAllText(GetVocabPath(1_234), Files.ReadAllText(GetVocabPath(1_234)).Replace("\"meaning 1234\"", $"\"{InvalidIndexMeaning}\"", StringComparison.Ordinal));
 
             [PCT] public void reloading_fails_with_what_the_key_function_threw() =>
-               Invoking(Reload).Must().Throw<InvalidOperationException>().Which.Message.Must().Be($"The key function throws for \"{MeaningTheKeyFunctionThrowsFor}\".");
+               Invoking(Reload).Must().Throw<InvalidOperationException>().Which.Message.Must().Be($"The key function throws for \"{InvalidIndexMeaning}\".");
          }
 
          public class and_its_load_cache_is_replaced_by_content_of_another_format_as_an_earlier_version_wrote_and_it_reloads : when_the_store_reloads_reading_every_file
@@ -205,42 +205,42 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
                Reload();
             }
 
-            [PCT] public void the_store_has_every_vocab_with_its_meaning() => MeaningsOfTheVocabs.Must().SequenceEqual(MeaningsGiven());
+            [PCT] public void the_store_has_every_vocab_with_its_meaning() => VocabMeaningsById.Must().SequenceEqual(GetExpectedMeaningsById());
 
             [PCT] public void the_store_wrote_the_load_cache_anew() => Files.ReadAllText(CacheFile).Must().NotBe("A load cache of a format this version doesn't write.");
          }
 
          public class and_one_vocabs_file_is_replaced_by_text_that_isnt_json : when_the_store_reloads_reading_every_file
          {
-            public and_one_vocabs_file_is_replaced_by_text_that_isnt_json() => Files.WriteAllText(FileOfVocab(1_234), "Not JSON.");
+            public and_one_vocabs_file_is_replaced_by_text_that_isnt_json() => Files.WriteAllText(GetVocabPath(1_234), "Not JSON.");
 
-            [PCT] public void reloading_fails_naming_the_file() => Invoking(Reload).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain(FileOfVocab(1_234));
+            [PCT] public void reloading_fails_naming_the_file() => Invoking(Reload).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain(GetVocabPath(1_234));
          }
       }
    }
 
-   public class loading_on_one_thread : Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs
+   public class loading_on_one_thread : Given_a_memory_image_state_store_stored_in_files_holding_2500_vocabs
    {
-      public loading_on_one_thread() : base(loadingOnThreads: 1) {}
+      public loading_on_one_thread() : base(maxThreads: 1) {}
 
       public class when_the_store_reloads_reading_every_file : loading_on_one_thread
       {
-         readonly int _theThreadThatReloads = Environment.CurrentManagedThreadId;
+         readonly int _reloadThreadId = Environment.CurrentManagedThreadId;
 
          public when_the_store_reloads_reading_every_file()
          {
-            RestoringThreads.BeginRecording(eachWaitsForOneOnAnotherThread: false);
-            _keyFunctionThreads.BeginRecording(eachWaitsForOneOnAnotherThread: false);
+            RestoringThreads.StartRecording(waitForAnotherThread: false);
+            _keyFunctionThreads.StartRecording(waitForAnotherThread: false);
             Reload();
          }
 
-         [PCT] public void the_store_has_every_vocab_with_its_meaning() => MeaningsOfTheVocabs.Must().SequenceEqual(MeaningsGiven());
+         [PCT] public void the_store_has_every_vocab_with_its_meaning() => VocabMeaningsById.Must().SequenceEqual(GetExpectedMeaningsById());
 
-         [PCT] public void every_restore_ran_on_the_thread_that_reloads() => RestoringThreads.Threads.Must().SequenceEqual([_theThreadThatReloads]);
+         [PCT] public void every_restore_ran_on_the_thread_that_reloads() => RestoringThreads.Threads.Must().SequenceEqual([_reloadThreadId]);
 
-         [PCT] public void every_key_function_ran_on_the_thread_that_reloads() => _keyFunctionThreads.Threads.Must().SequenceEqual([_theThreadThatReloads]);
+         [PCT] public void every_key_function_ran_on_the_thread_that_reloads() => _keyFunctionThreads.Threads.Must().SequenceEqual([_reloadThreadId]);
 
-         [PCT] public void the_indexes_file_each_vocab_under_the_keys_its_meaning_gives() => KeysWithTheVocabsFiledUnderThem().Must().SequenceEqual(KeysWithTheVocabsTheirMeaningsGive());
+         [PCT] public void the_indexes_file_each_vocab_under_the_keys_its_meaning_gives() => GetIndexedVocabIdsByKey().Must().SequenceEqual(GetExpectedVocabIdsByKey());
       }
    }
 }

@@ -18,30 +18,30 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store holding one vocab, "taberu", with an index whose key function breaks its contract: the keys it gives start<br/>
+///<summary>A memory image state store holding one vocab, "taberu", with an index whose key function depends on external state: the keys it gives start<br/>
 /// with a prefix that isn't the vocab's state, and that the specifications change between units of work.</summary>
 public class Given_a_memory_image_state_store_whose_index_key_function_reads_more_than_the_vocabs_state : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
    readonly EntityId _vocabId = new(Guid.NewGuid());
-   string _prefixOutsideTheVocab = "first:";
+   string _externalKeyPrefix = "first:";
 
    protected Given_a_memory_image_state_store_whose_index_key_function_reads_more_than_the_vocabs_state()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                 .Index<StoredVocab, string>(vocab => [_prefixOutsideTheVocab + vocab.Question]));
+                                                 .Index<StoredVocab, string>(vocab => [_externalKeyPrefix + vocab.Question]));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
-      InUnitOfWork(taggregates => StoredVocab.Create(taggregates, _vocabId, "taberu"));
+      RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, _vocabId, "taberu"));
    }
 
-   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
+   void RunInUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
    ITaggregateStoreReader Reader => _container.RootResolver.Resolve<ITaggregateStoreReader>();
 
-   IReadOnlyList<EntityId> IdsFiledUnder(string key) => [.._container.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>().Lookup(key).Select(it => it.Id)];
+   IReadOnlyList<EntityId> GetVocabIdsByKey(string key) => [.._container.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>().Lookup(key).Select(it => it.Id)];
 
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
@@ -51,8 +51,8 @@ public class Given_a_memory_image_state_store_whose_index_key_function_reads_mor
 
       public when_the_prefix_changes_and_a_unit_of_work_then_changes_the_vocab()
       {
-         _prefixOutsideTheVocab = "second:";
-         _exception = Invoking(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(_vocabId).ChangeMeaning("to dine")))
+         _externalKeyPrefix = "second:";
+         _exception = Invoking(() => RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(_vocabId).ChangeMeaning("to dine")))
                      .Must().Throw<TransactionAbortedException>().Which;
       }
 
@@ -60,6 +60,6 @@ public class Given_a_memory_image_state_store_whose_index_key_function_reads_mor
          _exception.Message.Must().Contain("must give keys from the taggregate's own state alone");
 
       [PCT] public void the_reader_gets_the_meaning_committed_before() => Reader.Get<StoredVocab>(_vocabId).Meaning.Must().Be("");
-      [PCT] public void the_index_still_files_the_vocab_under_the_key_it_was_filed_under() => IdsFiledUnder("first:taberu").Must().SequenceEqual([_vocabId]);
+      [PCT] public void the_index_still_files_the_vocab_under_the_key_it_was_filed_under() => GetVocabIdsByKey("first:taberu").Must().SequenceEqual([_vocabId]);
    }
 }

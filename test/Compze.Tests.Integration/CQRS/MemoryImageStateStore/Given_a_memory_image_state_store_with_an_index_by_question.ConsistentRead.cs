@@ -18,12 +18,12 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
       [PCT] public async Task a_commit_waits_while_the_reader_sees_both_vocabs_and_their_index_as_they_were_before_it()
       {
          var second = EntityId.New();
-         InUnitOfWorkWithItsUpdater(updater => StoredVocab.Create(updater, second, "taberu"));
+         RunInUnitOfWork(updater => StoredVocab.Create(updater, second, "taberu"));
          var commitPrepared = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
          var commitReturned = IThreadGate.NewOpen(WaitTimeout.Seconds(10));
          var writer = Task.RunOnDedicatedThreadAsync(() =>
          {
-            InUnitOfWorkWithItsUpdater(updater =>
+            RunInUnitOfWork(updater =>
             {
                updater.GetForUpdate<StoredVocab>(VocabId).ChangeQuestion("kuu");
                updater.GetForUpdate<StoredVocab>(second).ChangeQuestion("kuu");
@@ -40,7 +40,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
                var firstQuestion = Reader.Get<StoredVocab>(VocabId).Question;
                commitPrepared.Open().AwaitPassedThroughCountEqualTo(1);
                commitReturned.TryAwaitPassedThroughCountEqualTo(1, WaitTimeout.Milliseconds(100)).Must().BeFalse();
-               return (firstQuestion, ReferenceTo(second).Current.Question, ByQuestion.Lookup("taberu").Count, ByQuestion.Lookup("kuu").Count);
+               return (firstQuestion, GetVocabReference(second).Current.Question, ByQuestion.Lookup("taberu").Count, ByQuestion.Lookup("kuu").Count);
             });
             before.Must().Be(("taberu", "taberu", 2, 0));
          } finally
@@ -49,7 +49,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
             await writer;
          }
 
-         MemoryImage.ConsistentRead(() => (Reader.Get<StoredVocab>(VocabId).Question, ReferenceTo(second).Current.Question,
+         MemoryImage.ConsistentRead(() => (Reader.Get<StoredVocab>(VocabId).Question, GetVocabReference(second).Current.Question,
                                             ByQuestion.Lookup("taberu").Count, ByQuestion.Lookup("kuu").Count)).Must().Be(("kuu", "kuu", 0, 2));
       }
 
@@ -57,10 +57,10 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
       {
          var removed = EntityId.New();
          var added = EntityId.New();
-         InUnitOfWorkWithItsUpdater(updater => StoredVocab.Create(updater, removed, "taberu"));
+         RunInUnitOfWork(updater => StoredVocab.Create(updater, removed, "taberu"));
          var bulk = Container.RootResolver.Resolve<ITaggregateStoreBulkReader>();
-         var reference = ReferenceTo(VocabId);
-         InUnitOfWorkWithItsUpdater(updater =>
+         var reference = GetVocabReference(VocabId);
+         RunInUnitOfWork(updater =>
          {
             updater.GetForUpdate<StoredVocab>(VocabId).ChangeQuestion("kuu");
             updater.GetForUpdate<StoredVocab>(removed).Delete();
@@ -69,42 +69,42 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
             {
                var question = MemoryImage.ConsistentRead(() => reference.Current.Question);
                return (question, FoundAdded: Reader.TryGet<StoredVocab>(added, out _), FoundRemoved: Reader.TryGet<StoredVocab>(removed, out _),
-                       All: bulk.GetAllReferences<StoredVocab>().Select(it => it.Id).ToHashSet(), Filed: IdsFiledUnder("taberu").ToHashSet(),
+                       All: bulk.GetAllReferences<StoredVocab>().Select(it => it.Id).ToHashSet(), Filed: GetVocabIdsByQuestion("taberu").ToHashSet(),
                        UnderNewQuestion: ByQuestion.Lookup("kuu").Count);
             });
             (committed.question, committed.FoundAdded, committed.FoundRemoved, committed.UnderNewQuestion).Must().Be(("taberu", false, true, 0));
             committed.All.Must().Satisfy(it => it.SetEquals(new[] { VocabId, removed }));
             committed.Filed.Must().Satisfy(it => it.SetEquals(new[] { VocabId, removed }));
             reference.Current.Question.Must().Be("kuu");
-            IdsFiledUnder("kuu").ToHashSet().Must().Satisfy(it => it.SetEquals(new[] { VocabId, added }));
+            GetVocabIdsByQuestion("kuu").ToHashSet().Must().Satisfy(it => it.SetEquals(new[] { VocabId, added }));
          });
       }
 
       [PCT] public void a_callback_exception_releases_the_read_and_restores_the_unit_of_works_view()
       {
-         InUnitOfWorkWithItsUpdater(updater =>
+         RunInUnitOfWork(updater =>
          {
             updater.GetForUpdate<StoredVocab>(VocabId).ChangeQuestion("kuu");
             Invoking(() => MemoryImage.ConsistentRead<int>(() => throw new FormatException())).Must().Throw<FormatException>();
-            ReferenceTo(VocabId).Current.Question.Must().Be("kuu");
+            GetVocabReference(VocabId).Current.Question.Must().Be("kuu");
          });
-         MemoryImage.ConsistentRead(() => ReferenceTo(VocabId).Current.Question).Must().Be("kuu");
+         MemoryImage.ConsistentRead(() => GetVocabReference(VocabId).Current.Question).Must().Be("kuu");
       }
 
-      [PCT] public void a_consistent_read_refuses_getting_a_vocab_for_update_even_when_the_unit_of_work_already_holds_it()
+      [PCT] public void a_consistent_read_rejects_getting_a_vocab_for_update_even_when_the_unit_of_work_already_holds_it()
       {
-         InUnitOfWorkWithItsUpdater(updater =>
+         RunInUnitOfWork(updater =>
          {
             updater.GetForUpdate<StoredVocab>(VocabId);
             Invoking(() => MemoryImage.ConsistentRead(() => updater.GetForUpdate<StoredVocab>(VocabId))).Must().Throw<InvalidOperationException>();
          });
       }
 
-      [PCT] public void a_consistent_read_refuses_a_new_unit_of_works_first_update()
+      [PCT] public void a_consistent_read_rejects_a_new_unit_of_works_first_update()
       {
          MemoryImage.ConsistentRead(() =>
          {
-            Invoking(() => InUnitOfWorkWithItsUpdater(updater => StoredVocab.Create(updater, EntityId.New(), "kuu"))).Must().Throw<InvalidOperationException>();
+            Invoking(() => RunInUnitOfWork(updater => StoredVocab.Create(updater, EntityId.New(), "kuu"))).Must().Throw<InvalidOperationException>();
             return ByQuestion.Lookup("kuu").Count;
          }).Must().Be(0);
       }

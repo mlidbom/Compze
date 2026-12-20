@@ -41,7 +41,7 @@ class StoredDeck : Taggregate<StoredDeck, IStoredDeckTevent, StoredDeckTevent, I
    public StoredCard AddCard(string text) => _cards.AddByPublishing(new StoredDeckTevent.Card.Added(EntityId.New(), text));
 
    ///<summary>Adds a card without its tevent, as a restore does: for the specification that only a restore may.</summary>
-   internal StoredCard AddARestoredCard() => _cards.AddWhileRestoring(EntityId.New());
+   internal StoredCard AddRestoredCard() => _cards.AddWhileRestoring(EntityId.New());
 
    public StoredDeckSnapshot TakeSnapshot() => new(Id, [..Cards.InCreationOrder.Select(it => it.TakeSnapshot())]);
 

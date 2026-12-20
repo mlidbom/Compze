@@ -18,9 +18,9 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store kept in JSON files on a file system in memory, whose files hold two vocabs, "taberu" and "nomu", and which has been used once.<br/>
+///<summary>A memory image state store with its storage in JSON files on an in-memory file system, whose files hold two vocabs, "taberu" and "nomu", and which has been used once.<br/>
 /// <see cref="VocabSnapshotSerializations"/> records whose snapshots the store serializes, so a specification sees them, and can have one<br/>
-/// refused, as a snapshot that can't be serialized.</summary>
+/// rejected, as a snapshot that can't be serialized.</summary>
 public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_serializations_are_watched : UniversalTestBase
 {
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-files-in-memory", Guid.NewGuid().ToString("N")));
@@ -35,10 +35,10 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
                                                  .StoreInJsonFiles(_folder, files => files.OnAFileSystemInMemory().FolderOf<StoredVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
-      WriteTheVocabsFile(TaberuId, "taberu", "to eat");
-      WriteTheVocabsFile(NomuId, "nomu", "to drink");
+      WriteVocabFile(TaberuId, "taberu", "to eat");
+      WriteVocabFile(NomuId, "nomu", "to drink");
       _ = Reader.Get<StoredVocab>(TaberuId);
-      ForgetWhatWasWritten();
+      ResetWriteCounts();
    }
 
    ITaggregateStoreReader Reader => _container.RootResolver.Resolve<ITaggregateStoreReader>();
@@ -47,20 +47,20 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
 
    IFileSystemInMemory Files => _container.RootResolver.Resolve<IFileSystemInMemory>();
 
-   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
+   void RunInUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
-   string VocabFile(EntityId id) => Path.Combine(_folder.FullName, "vocab", id.Value.ToString("N")[..2], $"{id.Value}.json");
+   string GetVocabPath(EntityId id) => Path.Combine(_folder.FullName, "vocab", id.Value.ToString("N")[..2], $"{id.Value}.json");
 
    ///<summary>Writes a vocab's file behind the store's back, as another program would.</summary>
-   void WriteTheVocabsFile(EntityId id, string question, string meaning) => Files.WriteAllText(VocabFile(id), SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning)));
+   void WriteVocabFile(EntityId id, string question, string meaning) => Files.WriteAllText(GetVocabPath(id), SnapshotTexts.GetExpectedSnapshotJson(new StoredVocabSnapshot(id, question, meaning)));
 
-   IReadOnlyList<EntityId> SnapshotsWritten => VocabSnapshotSerializations.WrittenOf(TaberuId, NomuId);
+   IReadOnlyList<EntityId> SnapshotsWritten => VocabSnapshotSerializations.GetWrittenIds(TaberuId, NomuId);
 
-   void ForgetWhatWasWritten() => VocabSnapshotSerializations.ForgetWhatWasWrittenOf(TaberuId, NomuId);
+   void ResetWriteCounts() => VocabSnapshotSerializations.ResetWriteCounts(TaberuId, NomuId);
 
    ///<summary>Every file and its text, sorted by path.</summary>
-   IReadOnlyList<(string Path, string Text)> EveryFileAndItsText => [..Files.Paths.Order(StringComparer.OrdinalIgnoreCase).Select(it => (it, Files.ReadAllText(it)))];
+   IReadOnlyList<(string Path, string Text)> SortedFileContents => [..Files.Paths.Order(StringComparer.OrdinalIgnoreCase).Select(it => (it, Files.ReadAllText(it)))];
 
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
@@ -80,8 +80,8 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
 
       public after_a_unit_of_work_changes_a_vocab_and_the_store_reloads()
       {
-         InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(TaberuId).ChangeMeaning("to dine"));
-         ForgetWhatWasWritten();
+         RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(TaberuId).ChangeMeaning("to dine"));
+         ResetWriteCounts();
          _reloaded = MemoryImageStateStore.LoadFromStorage();
       }
 
@@ -95,7 +95,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
 
       public after_another_program_changes_one_vocabs_file_and_the_store_reloads()
       {
-         WriteTheVocabsFile(TaberuId, "taberu", "to eat, quickly");
+         WriteVocabFile(TaberuId, "taberu", "to eat, quickly");
          _reloaded = MemoryImageStateStore.LoadFromStorage();
       }
 
@@ -110,13 +110,13 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
 
       public when_a_snapshot_cant_be_serialized_as_the_store_writes_every_taggregate_anew()
       {
-         _filesBefore = EveryFileAndItsText;
-         VocabSnapshotSerializations.RefuseToWrite(NomuId);
+         _filesBefore = SortedFileContents;
+         VocabSnapshotSerializations.RejectWrites(NomuId);
          _thrown = Invoking(() => MemoryImageStateStore.WriteAllToStorage()).Must().Throw<Exception>().Which;
       }
 
-      [PCT] public void the_serializers_failure_comes_out() => _thrown.ToString().Must().Contain($"refuses to have taggregate {NomuId} written");
-      [PCT] public void every_file_is_as_before_and_no_temporary_file_is_left() => EveryFileAndItsText.Must().SequenceEqual(_filesBefore);
+      [PCT] public void the_serializers_failure_comes_out() => _thrown.ToString().Must().Contain($"rejects serialization of taggregate {NomuId}");
+      [PCT] public void every_file_is_as_before_and_no_temporary_file_is_left() => SortedFileContents.Must().SequenceEqual(_filesBefore);
       [PCT] public void the_reader_gets_both_vocabs_as_before() =>
          new[] { Reader.Get<StoredVocab>(TaberuId).Meaning, Reader.Get<StoredVocab>(NomuId).Meaning }.Must().SequenceEqual(["to eat", "to drink"]);
    }

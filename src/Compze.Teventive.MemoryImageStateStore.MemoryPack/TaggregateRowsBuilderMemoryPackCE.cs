@@ -26,7 +26,7 @@ public static class TaggregateRowsBuilderMemoryPackCE
       {
          //review-naming: StartingFromAMemoryPackCache(folder), the rows' counterpart of the files' StartingFromAMemoryPackCache(), whose cache
          //   is in the store's own folder.
-         return @this.StartFrom(new MemoryPackLoadCacheFormat(), folder);
+         return @this.UseLoadCache(new MemoryPackLoadCacheFormat(), folder);
       }
    }
 }

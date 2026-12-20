@@ -2,7 +2,7 @@ using Compze.Abstractions;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Storage;
 
-///<summary>The state of one taggregate as a memory image state store hands it to its storage and gets it back: a snapshot of the type the<br/>
+///<summary>The state of one taggregate as a memory image state store passes it to storage and reads it back: a snapshot of the type the<br/>
 /// taggregate's class chooses, with what the storage knows of it when it loads it.</summary>
 sealed class TaggregateSnapshot
 {
@@ -14,7 +14,7 @@ sealed class TaggregateSnapshot
       Snapshot = snapshot;
    }
 
-   ///<summary>The taggregate's class, one of those the store is declared to keep.</summary>
+   ///<summary>The taggregate's class, one of those the store is declared to persist.</summary>
    public Type TaggregateClass { get; }
 
    ///<summary>The taggregate's id.</summary>
@@ -29,9 +29,9 @@ sealed class TaggregateSnapshot
 
    ///<summary>Whether the storage knows, as it loads this snapshot, that it holds the state it held when the store last read or wrote<br/>
    /// the taggregate: such as a file that no other program has changed since. A reload compares such a snapshot with nothing.</summary>
-   internal bool IsUnchangedSinceTheStoreLastReadOrWroteIt { get; init; }
+   internal bool IsUnchangedSinceLastReadOrWrite { get; init; }
 
    ///<summary>The text the storage read this snapshot from, as it loads it, where it may hold another state than the store held, such as<br/>
    /// a changed file: what a reload compares first, with what the storage would write for the taggregate the store held.</summary>
-   internal string? TextReadFrom { get; init; }
+   internal string? StoredJson { get; init; }
 }
