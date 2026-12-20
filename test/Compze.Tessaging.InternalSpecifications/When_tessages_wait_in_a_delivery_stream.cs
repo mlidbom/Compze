@@ -77,8 +77,8 @@ public class When_tessages_wait_in_a_delivery_stream
       await receiversHost.StartAsync();
 
       var storage = sender.ServiceLocator.Resolve<Outbox.ITessageStorage>();
-      foreach(var tommand in tommands) TransactionScopeBX.Execute(() => storage.SaveTessage(storage.TheWireRepresentationOf(tommand, tommand.Id), [Receiver.Id]));
-      var numbered = (await storage.NumberTheCommittedAsync(most: tommands.Count, CancellationToken.None)).ToDictionary(it => it.Tessage.TessageId, it => it.Tessage);
+      foreach(var tommand in tommands) TransactionScopeBX.Execute(() => storage.SaveTessage(storage.CreateWireRepresentation(tommand, tommand.Id), [Receiver.Id]));
+      var numbered = (await storage.NumberCommittedTessagesAsync(maxCount: tommands.Count, CancellationToken.None)).ToDictionary(it => it.Tessage.TessageId, it => it.Tessage);
       var positions = tommands.Select((tommand, index) => (tommand.Id, Position: index + 1)).ToDictionary(it => it.Id, it => it.Position);
       var heldBack = heldBackUntilARefusal is {} position ? tommands[position - 1] : null;
 

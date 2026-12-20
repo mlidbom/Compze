@@ -118,8 +118,8 @@ public partial class When_delivery_is_interrupted
       //Numbered before a stream starts, so that the stream loads them as its backlog, and its first exchange carries them all.
       async Task SaveAndNumberAsync(params MyExactlyOnceTommandWhoseHandlerKeepsFailing[] tommands)
       {
-         foreach(var tommand in tommands) TransactionScopeBX.Execute(() => storage.SaveTessage(storage.TheWireRepresentationOf(tommand, tommand.Id), [Receiver.Id]));
-         await storage.NumberTheCommittedAsync(most: tommands.Length, CancellationToken.None);
+         foreach(var tommand in tommands) TransactionScopeBX.Execute(() => storage.SaveTessage(storage.CreateWireRepresentation(tommand, tommand.Id), [Receiver.Id]));
+         await storage.NumberCommittedTessagesAsync(maxCount: tommands.Length, CancellationToken.None);
       }
 
       //Starting the first stream schedules a numbering round that can number the third tommand even after that stream stops.
