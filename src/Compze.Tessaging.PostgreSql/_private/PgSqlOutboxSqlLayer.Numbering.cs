@@ -14,7 +14,7 @@ namespace Compze.Tessaging.PostgreSql._private;
 /// sequence number theirs, in the order they were written.</summary>
 partial class PgSqlOutboxSqlLayer
 {
-   public async Task<long> LockTheCounterOfAsync(EndpointId receiverId, CancellationToken cancellationToken) =>
+   public async Task<long> LockDeliveryStreamCounterAsync(EndpointId receiverId, CancellationToken cancellationToken) =>
       (long)(await _connectionFactory.UseCommandAsync(
                 async command => await command.SetCommandText(
                                                  $"""
@@ -30,7 +30,7 @@ partial class PgSqlOutboxSqlLayer
                                               .AddParameter(CounterTable.EndpointId, receiverId.Value)
                                               .ExecutePreparedScalarAsync(cancellationToken).caf(), cancellationToken).caf())!;
 
-   public async Task<long> GetTheBoundOfTheUnnumberedAsync(CancellationToken cancellationToken) =>
+   public async Task<long> GetUnnumberedUpperBoundAsync(CancellationToken cancellationToken) =>
       Convert.ToInt64(await _connectionFactory.UseCommandAsync(
                          async command => await command.SetCommandText(
                                                           $"""
@@ -45,7 +45,7 @@ partial class PgSqlOutboxSqlLayer
                                                        .ExecutePreparedScalarAsync(cancellationToken).caf(), cancellationToken).caf(),
                       System.Globalization.CultureInfo.InvariantCulture);
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage>> GetTheUnnumberedUpToAsync(long bound, int most, CancellationToken cancellationToken)
+   public async Task<IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage>> GetUnnumberedTessagesUpToAsync(long bound, int maxCount, CancellationToken cancellationToken)
    {
       var raw = await _connectionFactory.ReadRowsAsync(
          async command => await command.SetCommandText(
@@ -62,7 +62,7 @@ partial class PgSqlOutboxSqlLayer
 
                                            """)
                                        .AddParameter("Bound", bound)
-                                       .AddParameter("Most", most)
+                                       .AddParameter("Most", maxCount)
                                        .PrepareStatementAsync(cancellationToken).caf(),
          reader => (TessageId: new TessageId(reader.GetGuid(0)), TypeId: reader.GetInt32(1), Body: reader.GetString(2), ReceiverId: new EndpointId(reader.GetGuid(3))),
          cancellationToken).caf();

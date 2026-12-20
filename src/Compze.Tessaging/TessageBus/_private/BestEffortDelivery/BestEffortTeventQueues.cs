@@ -16,10 +16,8 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 /// connection's best-effort delivery stream drains the peer's queue while one is live: a known peer that is down accumulates its<br/>
 /// tessages in order and receives them on its return (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>). Being memory, it<br/>
 /// promises nothing across a crash of this process — that is the exactly-once tier's job.</summary>
-///<remarks>A required peer the endpoint has never met (<c>RequirePeers</c> on the distributed Tessaging feature) has its queue<br/>
-/// from the start, awaiting first contact: everything published is held for it — its subscriptions are unknown until its first<br/>
-/// advertisement — and the matching subset delivers, in order, when it is first met (<see cref="ForConnectedPeer"/>). That<br/>
-/// makes startup deterministic: nothing a required peer should see is lost to the discovery race.</remarks>
+///<remarks>Each required peer has a queue from startup. Until discovery it holds every published tevent. On first<br/>
+/// connection, <see cref="GetConnectedPeerQueue"/> filters committed tevents by subscription in publication order.</remarks>
 partial class BestEffortTeventQueues : IDisposable
 {
    ///<summary>The bound on each peer's queue — generous: a lot of tevents, little memory on current hardware. A publish that<br/>
@@ -31,27 +29,27 @@ partial class BestEffortTeventQueues : IDisposable
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
    readonly IMonitor _monitor = IMonitor.New();
    readonly Dictionary<EndpointId, PeerQueue> _queues = new();
-   readonly HashSet<EndpointId> _peersNotQueuedFor;
+   readonly HashSet<EndpointId> _peersWithOfflineQueueingDisabled;
 
-   internal BestEffortTeventQueues(IReadOnlyList<EndpointId> requiredPeers, IReadOnlyList<EndpointId> peersNotQueuedFor, ITypeMap typeMap, ITessagesInFlightTracker tessagesInFlightTracker)
+   internal BestEffortTeventQueues(IReadOnlyList<EndpointId> requiredPeers, IReadOnlyList<EndpointId> peersWithOfflineQueueingDisabled, ITypeMap typeMap, ITessagesInFlightTracker tessagesInFlightTracker)
    {
-      State.Assert(!requiredPeers.Intersect(peersNotQueuedFor).Any(),
-                   $"A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is discovered, declining to queue means queuing nothing for it while it is away. Declared as both: {string.Join(", ", requiredPeers.Intersect(peersNotQueuedFor))}.");
+      State.Assert(!requiredPeers.Intersect(peersWithOfflineQueueingDisabled).Any(),
+                   $"Peers {string.Join(", ", requiredPeers.Intersect(peersWithOfflineQueueingDisabled))} were passed to both EndpointBuilder.RequirePeers and EndpointBuilder.DoNotQueueTeventsFor. The endpoint must queue tevents for required peers until it discovers them.");
       _typeMap = typeMap;
       _tessagesInFlightTracker = tessagesInFlightTracker;
-      _peersNotQueuedFor = [..peersNotQueuedFor];
+      _peersWithOfflineQueueingDisabled = [..peersWithOfflineQueueingDisabled];
       foreach(var requiredPeer in requiredPeers.Distinct())
          _queues.Add(requiredPeer, new PeerQueue(requiredPeer, awaitingFirstContact: true));
-      foreach(var peerNotQueuedFor in _peersNotQueuedFor)
-         _queues.Add(peerNotQueuedFor, new PeerQueue(peerNotQueuedFor, awaitingFirstContact: false, queueingDeclined: true));
+      foreach(var peerId in _peersWithOfflineQueueingDisabled)
+         _queues.Add(peerId, new PeerQueue(peerId, awaitingFirstContact: false, disableOfflineQueueing: true));
    }
 
    ///<summary>The queue holding what this endpoint owes <paramref name="peer"/> — created on first use and living until the<br/>
    /// endpoint does: the peer's connections come and go around it.</summary>
-   internal PeerQueue For(EndpointId peer) => _monitor.Locked(() =>
+   internal PeerQueue GetOrCreateQueue(EndpointId peer) => _monitor.Locked(() =>
    {
       if(!_queues.TryGetValue(peer, out var queue))
-         _queues.Add(peer, queue = new PeerQueue(peer, awaitingFirstContact: false, queueingDeclined: _peersNotQueuedFor.Contains(peer)));
+         _queues.Add(peer, queue = new PeerQueue(peer, awaitingFirstContact: false, disableOfflineQueueing: _peersWithOfflineQueueingDisabled.Contains(peer)));
       return queue;
    });
 
@@ -59,16 +57,14 @@ partial class BestEffortTeventQueues : IDisposable
    internal IReadOnlyList<EndpointId> PeersAwaitingFirstContact =>
       _monitor.Locked(() => (IReadOnlyList<EndpointId>)[.._queues.Values.Where(queue => queue.IsAwaitingFirstContact).Select(queue => queue.PeerId)]);
 
-   ///<summary>The queue the connected peer's delivery stream drains, resolved when the stream starts. For a required peer met<br/>
-   /// for the first time this resolves its held tevents against its just-learned subscriptions: the matching subset stays<br/>
-   /// queued in publish order — the starting stream delivers it next — and the rest, held only because the peer's subscriptions<br/>
-   /// were unknown, is discarded. For every other peer: its standing queue.</summary>
-   internal PeerQueue ForConnectedPeer(EndpointInformation advertisement)
+   ///<summary>Returns the queue for the connected peer's delivery stream. On first discovery of a required peer,<br/>
+   /// filters committed tevents using the subscriptions in <paramref name="advertisement"/>.</summary>
+   internal PeerQueue GetConnectedPeerQueue(EndpointInformation advertisement)
    {
-      var queue = For(advertisement.Id);
+      var queue = GetOrCreateQueue(advertisement.Id);
 
       if(queue.IsAwaitingFirstContact)
-         queue.FlushHeldTeventsOnFirstContact(new KnownPeer(advertisement.Id, advertisement.HandledTessageTypes, _typeMap), _tessagesInFlightTracker);
+         queue.FilterHeldTeventsOnDiscovery(new KnownPeer(advertisement.Id, advertisement.HandledTessageTypes, _typeMap), _tessagesInFlightTracker);
       return queue;
    }
 

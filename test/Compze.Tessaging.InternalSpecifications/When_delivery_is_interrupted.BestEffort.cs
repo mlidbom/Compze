@@ -40,9 +40,9 @@ public partial class When_delivery_is_interrupted
       await using var connection = DeliveryStreamConnection.New(sender, target.Address!, posts, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues);
       await connection.InitAsync(CancellationToken.None);
       connection.StartDelivery();
-      var queue = queues.For(Receiver.Id);
+      var queue = queues.GetOrCreateQueue(Receiver.Id);
       queue.TryReserveSlot().Must().BeTrue();
-      var place = queue.TakeAPlace(TransportTessage.OutGoing.Create(PublisherTevent.WrapTevent(new SequencedBestEffortTevent()), TessageId.New(), map, serializer));
+      var place = queue.EnqueueReservedTevent(TransportTessage.OutGoing.Create(PublisherTevent.WrapTevent(new SequencedBestEffortTevent()), TessageId.New(), map, serializer));
       place.Must().NotBeNull();
       queue.Commit(place!).Must().BeTrue();
       //The router's fatal-failure reporter is independent of the test hosts that provide the real transport.
@@ -79,7 +79,7 @@ public partial class When_delivery_is_interrupted
       var map = sender.ServiceLocator.Resolve<ITypeMap>();
       var tracker = target.ServiceLocator.Resolve<ITessagesInFlightTracker>();
       using var queues = new BestEffortTeventQueues([], queueForPeer ? [] : [Receiver.Id], map, tracker);
-      var queue = queues.For(Receiver.Id);
+      var queue = queues.GetOrCreateQueue(Receiver.Id);
       var firstInFlight = Signal();
       var failFirst = Signal();
       var posted = new ConcurrentQueue<int>();
@@ -143,7 +143,7 @@ public partial class When_delivery_is_interrupted
          numbers[outgoing.TessageId] = number;
          queue.TryReserveSlot().Must().BeTrue();
          tracker.QueuedForBestEffortDelivery(outgoing, Receiver.Id);
-         var place = queue.TakeAPlace(outgoing);
+         var place = queue.EnqueueReservedTevent(outgoing);
          place.Must().NotBeNull();
          queue.Commit(place!).Must().BeTrue();
       }

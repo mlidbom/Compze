@@ -17,28 +17,28 @@ public class Given_a_subscriber_that_reads_a_baseline
       topology.Reads.TryRead(out _).Must().BeFalse();
       await topology.ConnectPublisherAsync();
       (await topology.NextReadAsync()).Must().Be(0);
-      (await topology.OtherRegistration.Task.WaitAsync(BaselineTopology.Patience)).Must().Be(0);
+      (await topology.OtherRegistration.Task.WaitAsync(BaselineTopology.WaitTimeout)).Must().Be(0);
       topology.UnrelatedRegistration.IsCompleted.Must().BeFalse();
       await topology.PublishAsync(1);
       (await topology.NextTeventAsync()).Must().Be(1);
    }
 
    [PCT] public Task a_publication_before_first_contact_that_commits_after_the_first_read_requests_a_second_read() =>
-      CommitAcrossAttachmentAsync(initiallyRemembered: false);
+      CommitAcrossAttachmentAsync(initiallyKnown: false);
 
    [PCT] public Task a_detached_opt_out_peer_that_reattaches_before_commit_reads_the_last_change() =>
-      CommitAcrossAttachmentAsync(initiallyRemembered: true);
+      CommitAcrossAttachmentAsync(initiallyKnown: true);
 
    [PCT] public async Task a_rolled_back_publication_straddling_attachment_leaves_the_baseline_current()
    {
       await using var topology = new BaselineTopology();
       await topology.StartAsync();
-      await Xunit.Assert.ThrowsAsync<RollBackThePublication>(() => topology.Sending.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
+      await Xunit.Assert.ThrowsAsync<PublicationRollbackException>(() => topology.Sending.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
       {
          await work.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new CountedPublication { Number = 1 });
          await topology.ConnectPublisherAsync();
          (await topology.NextReadAsync()).Must().Be(0);
-         throw new RollBackThePublication();
+         throw new PublicationRollbackException();
       }));
       (await topology.ReadPublisherAsync()).Must().Be(0);
       await topology.PublishAsync(2);
@@ -46,13 +46,13 @@ public class Given_a_subscriber_that_reads_a_baseline
       topology.Reads.TryRead(out _).Must().BeFalse();
    }
 
-   sealed class RollBackThePublication : Exception;
+   sealed class PublicationRollbackException : Exception;
 
-   static async Task CommitAcrossAttachmentAsync(bool initiallyRemembered)
+   static async Task CommitAcrossAttachmentAsync(bool initiallyKnown)
    {
       await using var topology = new BaselineTopology();
       await topology.StartAsync();
-      if(initiallyRemembered)
+      if(initiallyKnown)
       {
          await topology.ConnectPublisherAsync();
          (await topology.NextReadAsync()).Must().Be(0);

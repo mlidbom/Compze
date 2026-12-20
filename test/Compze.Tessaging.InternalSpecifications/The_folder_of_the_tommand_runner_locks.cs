@@ -79,7 +79,7 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
       var sql = endpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
       await sql.InitAsync();
       _storeIdOfTheEarlierVersionsGeneration = Guid.NewGuid();
-      var machine = await TommandRunnerLockDomain.MachineIdAsync(CancellationToken.None);
+      var machine = await TommandRunnerLockDomain.FindMachineIdAsync(CancellationToken.None);
       var ownership = new TommandRunnerOwnershipState(_storeIdOfTheEarlierVersionsGeneration, earlierVersionsDomain, Guid.NewGuid(), "an earlier version's process", machine);
       await TransactionScopeBX.ExecuteAsync(() => sql.WriteRunnerOwnershipAsync(ownership, creating: true, CancellationToken.None));
       return host;

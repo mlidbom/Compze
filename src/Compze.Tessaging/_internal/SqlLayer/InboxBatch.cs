@@ -30,7 +30,7 @@ sealed class InboxBatch
    }
 
    ///<summary>Checks the database's set insert against the admission rule, one tessage at a time, before the transaction commits.<br/>
-   /// A refusal must leave both the mark and every row untouched.</summary>
+   /// A rejection must leave both the mark and every row untouched.</summary>
    internal Admission VerifyAdmission(long previousMark, int inserted)
    {
       var mark = previousMark;
@@ -41,19 +41,19 @@ sealed class InboxBatch
          if(row.Position.PredecessorSequenceNumber != mark)
          {
             State.Assert(admitted == 0 && inserted == 0);
-            return new Admission(0, refusedAt: mark);
+            return new Admission(0, rejectedAt: mark);
          }
          mark = row.Position.SequenceNumber;
          admitted++;
       }
 
       State.Assert(inserted == admitted, $"The inbox registered {inserted} of {Rows.Count} tessages from {Sender}, expected {admitted} after position {previousMark}.");
-      return new Admission(admitted, refusedAt: null);
+      return new Admission(admitted, rejectedAt: null);
    }
 
-   internal sealed class Admission(int newTessages, long? refusedAt)
+   internal sealed class Admission(int newTessages, long? rejectedAt)
    {
       internal int NewTessages { get; } = newTessages;
-      internal long? RefusedAt { get; } = refusedAt;
+      internal long? RejectedAt { get; } = rejectedAt;
    }
 }

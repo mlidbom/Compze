@@ -69,7 +69,7 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
       var position = new DeliveryStreamPosition(SenderDeclaration.Id, sequenceNumber: 1, predecessorSequenceNumber: 0);
       var batch = new InboxBatch([(tommand.Id, tommandTypeId, serializedTommand, position)]);
       (await receiversInbox.AdmitAsync(batch)).NewTessages.Must().Be(1);
-      (await receiversInbox.ForgetHandledAsync(tommand.Id, CancellationToken.None)).Must().Be(1);
+      (await receiversInbox.DeleteHandledAsync(tommand.Id, CancellationToken.None)).Must().Be(1);
    }
 
    protected override async Task DisposeAsyncInternal()

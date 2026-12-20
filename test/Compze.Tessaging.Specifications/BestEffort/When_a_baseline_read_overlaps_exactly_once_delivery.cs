@@ -19,7 +19,7 @@ namespace Compze.Tessaging.Specifications.BestEffort;
 
 public class When_a_baseline_read_overlaps_exactly_once_delivery
 {
-   [PCT] public async Task a_lost_admission_reply_and_sender_restart_keep_the_bound_receiver_and_its_commit_order()
+   [PCT] public async Task a_lost_admission_reply_and_sender_restart_preserve_the_bound_receiver_and_its_commit_order()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
@@ -37,7 +37,7 @@ public class When_a_baseline_read_overlaps_exactly_once_delivery
          await using var sending = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
          await sending.StartAsync();
          await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery), relay.Address));
-         await original.BaselineStarted.Task.WaitAsync(BaselineTopology.Patience);
+         await original.BaselineStarted.Task.WaitAsync(BaselineTopology.WaitTimeout);
          var lostReply = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Reply);
          await sending.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new NumberedExactlyOnceTommand(1));
          await lostReply.Arrived;
@@ -70,7 +70,7 @@ public class When_a_baseline_read_overlaps_exactly_once_delivery
    {
       readonly Channel<int> _commits = Channel.CreateUnbounded<int>();
       internal ChannelReader<int> Commits => _commits.Reader;
-      internal Task<int> NextCommitAsync() => Commits.ReadAsync().AsTask().WaitAsync(BaselineTopology.Patience);
+      internal Task<int> NextCommitAsync() => Commits.ReadAsync().AsTask().WaitAsync(BaselineTopology.WaitTimeout);
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) =>
          handle.ForTommand((NumberedExactlyOnceTommand it, IUnitOfWorkResolver _) => RecordOnCommit(it.Number));

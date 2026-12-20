@@ -11,14 +11,14 @@ partial class UnitOfWorkTeventPublisher
    public void PublishAt(IExactlyOnceTevent tevent, DateTimeOffset earliestHandlingTime)
    {
       var scope = UnitOfWorkToScheduleIn(tevent);
-      scope.Resolve<IInbox>().AdmitTommandSentToItself(ScheduledTeventPublication.Of(tevent, earliestHandlingTime.UtcDateTime, scope));
+      scope.Resolve<IInbox>().AdmitSelfSentTommand(ScheduledTeventPublication.Create(tevent, earliestHandlingTime.UtcDateTime, scope));
    }
 
    public Task PublishAtAsync(IExactlyOnceTevent tevent, DateTimeOffset earliestHandlingTime, CancellationToken cancellationToken = default)
    {
       cancellationToken.ThrowIfCancellationRequested();
       var scope = UnitOfWorkToScheduleIn(tevent);
-      return scope.Resolve<IInbox>().AdmitTommandSentToItselfAsync(ScheduledTeventPublication.Of(tevent, earliestHandlingTime.UtcDateTime, scope), cancellationToken);
+      return scope.Resolve<IInbox>().AdmitSelfSentTommandAsync(ScheduledTeventPublication.Create(tevent, earliestHandlingTime.UtcDateTime, scope), cancellationToken);
    }
 
    IUnitOfWorkResolver UnitOfWorkToScheduleIn(IExactlyOnceTevent tevent)

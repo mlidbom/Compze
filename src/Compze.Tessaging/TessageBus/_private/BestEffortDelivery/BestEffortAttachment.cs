@@ -45,7 +45,7 @@ sealed class BestEffortAttachment
    }
 
    internal Task Stopped { get; private set; } = Task.CompletedTask;
-   internal bool TakeRediscoveryRequest() => Interlocked.Exchange(ref _requiresRediscovery, 0) != 0;
+   internal bool ConsumeRediscoveryRequest() => Interlocked.Exchange(ref _requiresRediscovery, 0) != 0;
 
    internal bool ConfirmSubscriber(Guid instance)
    {
@@ -54,7 +54,7 @@ sealed class BestEffortAttachment
       return false;
    }
 
-   internal bool ActivatedSince(long number, Type wrapperType) => _attachment > number && _subscriptions!.SubscribesToTeventsOf(wrapperType);
+   internal bool HasMatchingSubscriptionSince(long number, Type wrapperType) => _attachment > number && _subscriptions!.SubscribesToTeventsOf(wrapperType);
 
    internal void Start(ITaskRunner tasks)
    {
@@ -66,7 +66,7 @@ sealed class BestEffortAttachment
          NotifyDeliveryStartedOrResumed();
          sending = tasks.RunAsync($"Notify subscriber {_peer.Id}", () => SendNoticesAsync(support));
       }
-      if(_handlers.Expects(_peer.Id) && !_handlers.HasConfirmationFrom(_peer.Id, support.InstanceId))
+      if(_handlers.HasHandlersFor(_peer.Id) && !_handlers.HasConfirmationFrom(_peer.Id, support.InstanceId))
          confirming = tasks.RunAsync($"Confirm subscription with publisher {_peer.Id}", () => ConfirmSubscriberAsync(support));
       Stopped = Task.WhenAll(sending, confirming);
    }

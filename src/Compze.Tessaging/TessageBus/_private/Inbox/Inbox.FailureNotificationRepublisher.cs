@@ -13,15 +13,11 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 
 partial class Inbox
 {
-   ///<summary>Publishes again, after each start of the endpoint, that each tessage its inbox holds marked failed was marked<br/>
-   /// failed (<see cref="ITessageMarkedFailed"/>), as the record holds it.</summary>
-   ///<remarks>The endpoint's process may end between a mark's commit and the end of its observers' calls, and a flow waiting<br/>
-   /// to hear of the mark would then wait for ever. The mark is the record, and the start reads it, so no row, column or<br/>
-   /// outbox is added: observers hear of each mark at least once, and must be safe to hear of it again.</remarks>
-   ///<remarks>Runs on a task of its own, off the start's path, and waits for room in the publishing queue rather than drop a<br/>
-   /// mark. Does nothing when nothing observes the endpoint's administration tevents. The endpoint's stop ends it, and waits<br/>
-   /// for it to end, before the administration tevents' dispatch drains.</remarks>
-   sealed class RepublishingOfTheTessagesMarkedFailed : IDisposable
+   ///<summary>Republishes <see cref="ITessageMarkedFailed"/> for each stored failure on startup. A process can exit<br/>
+   /// between recording a failure and notifying observers, so observers must tolerate duplicate notifications.<br/>
+   /// With observers registered, the background task waits for publishing capacity. Shutdown waits for it<br/>
+   /// to finish before draining administration tevents.</summary>
+   sealed class FailureNotificationRepublisher : IDisposable
    {
       const int PageSize = 100;
       const string TaskName = "Republishing the tessages marked failed";
@@ -32,9 +28,9 @@ partial class Inbox
       readonly AdministrationTeventDispatcher _administrationTevents;
       readonly ITaskRunner _taskRunner;
       readonly CancellationTokenSource _stopping = new();
-      readonly IAwaitableThreadShared<NonThreadsafeState> _state = IAwaitableThreadShared.New(new NonThreadsafeState());
+      readonly IAwaitableThreadShared<RepublisherState> _state = IAwaitableThreadShared.New(new RepublisherState());
 
-      internal RepublishingOfTheTessagesMarkedFailed(ITessageStorage storage, ITypeMap typeMap, TessagingSerializer serializer, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner)
+      internal FailureNotificationRepublisher(ITessageStorage storage, ITypeMap typeMap, TessagingSerializer serializer, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner)
       {
          _storage = storage;
          _typeMap = typeMap;
@@ -48,7 +44,7 @@ partial class Inbox
       {
          if(!_administrationTevents.HasObservers) return;
          _state.Update(it => it.IsRunning = true);
-         _taskRunner.Run(TaskName, RepublishThenEndAsync);
+         _taskRunner.Run(TaskName, RunAsync);
       }
 
       ///<summary>Ends the republishing, and waits until it has ended. Does nothing more once it has.</summary>
@@ -58,11 +54,11 @@ partial class Inbox
          await _state.AwaitAsync(it => !it.IsRunning).caf();
       }
 
-      async Task RepublishThenEndAsync()
+      async Task RunAsync()
       {
          try
          {
-            await RepublishEachAsync().caf();
+            await RepublishAllAsync().caf();
          }
          catch(OperationCanceledException) when(_stopping.IsCancellationRequested) {} //The endpoint's stop ended it.
          finally
@@ -72,7 +68,7 @@ partial class Inbox
       }
 
       //Read the same order as the administration pages.
-      async Task RepublishEachAsync()
+      async Task RepublishAllAsync()
       {
          var cursor = FailedTessagesCursor.First;
          while(true)
@@ -91,14 +87,13 @@ partial class Inbox
 
       async Task RepublishAsync(ITessagingSqlLayer.FailedTessage failed) =>
          await _administrationTevents.RepublishTessageMarkedFailedAsync(
-            new FailingTessage(failed.TessageId, failed.SenderEndpointId, failed.TypeId.Type, DeserializedOrNull(failed), failed.FailedTries, failed.FailingTime),
+            new FailingTessage(failed.TessageId, failed.SenderEndpointId, failed.TypeId.Type, TryDeserialize(failed), failed.FailedHandlingAttempts, failed.FailingDuration),
             failed.MarkedFailedUtc,
             new HandlingFailure(failed.ExceptionType, failed.ExceptionMessage, failed.ExceptionStackTrace),
             _stopping.Token).caf();
 
-      ///<summary>The tessage, deserialized, for the form of the tevent typed by it; null when its body can't be deserialized, which<br/>
-      /// is often why its tries failed.</summary>
-      ITessage? DeserializedOrNull(ITessagingSqlLayer.FailedTessage failed)
+      ///<summary>Returns the deserialized tessage for a typed notification or null if deserialization fails.</summary>
+      ITessage? TryDeserialize(ITessagingSqlLayer.FailedTessage failed)
       {
          try
          {
@@ -115,7 +110,7 @@ partial class Inbox
 
       public void Dispose() => _stopping.Dispose();
 
-      class NonThreadsafeState
+      class RepublisherState
       {
          internal bool IsRunning;
       }

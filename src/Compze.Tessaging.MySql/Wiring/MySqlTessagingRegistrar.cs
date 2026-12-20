@@ -25,9 +25,9 @@ public static class MySqlTessagingRegistrar
    public static IComponentRegistrar MySqlTessagingSqlLayer(this IComponentRegistrar registrar) =>
       registrar.MySqlTypeIdInterner()
                .MySqlDatabaseProcessLocks()
-               .NumberingEndpointTables((PooledDomainDatabase database, EndpointId endpoint) => database.NumberOfAnEndpointJoining(endpoint.Value))
-               .CreateTheSchemaManagerAsTheEndpointIsBuilt<MySqlSqlLayerSchemaManager>()
-               .ContributingTheTablesOfTheHostedEndpoint(endpoint => endpoint.MySqlSchemaContribution((EndpointTableSet tables) => MySqlInboxSqlLayer.SchemaCreationSql(tables))
+               .RegisterEndpointTableNumbering((PooledDomainDatabase database, EndpointId endpoint) => database.NumberOfAnEndpointJoining(endpoint.Value))
+               .CreateSchemaManagerOnEndpointBuild<MySqlSqlLayerSchemaManager>()
+               .RegisterHostedEndpointTables(endpoint => endpoint.MySqlSchemaContribution((EndpointTableSet tables) => MySqlInboxSqlLayer.SchemaCreationSql(tables))
                                                                             .MySqlSchemaContribution((EndpointTableSet tables) => MySqlOutboxSqlLayer.SchemaCreationSql(tables))
                                                                             .MySqlSchemaContribution((EndpointTableSet tables) => MySqlPeerRegistrySqlLayer.SchemaCreationSql(tables)))
                .MySqlSchemaContribution(MySqlEndpointCatalogSqlLayer.SchemaCreationSql)

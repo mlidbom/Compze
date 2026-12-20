@@ -18,8 +18,8 @@ public class FailedTessage
       Sender = failed.SenderEndpointId;
       TessageTypeName = failed.TypeId.Type.GetFullNameCompilable();
       Body = failed.SerializedTessage;
-      FailedHandlingAttempts = failed.FailedTries;
-      FailingDuration = failed.FailingTime;
+      FailedHandlingAttempts = failed.FailedHandlingAttempts;
+      FailingDuration = failed.FailingDuration;
       MarkedFailedAt = failed.MarkedFailedUtc;
       LastFailure = new HandlingFailure(failed.ExceptionType, failed.ExceptionMessage, failed.ExceptionStackTrace);
       var type = failed.TypeId.Type;

@@ -41,7 +41,7 @@ partial class TessagingConnection
 
       readonly BestEffortAttachments _attachments;
       BestEffortAttachment? _attachment;
-      internal bool TakeRediscoveryRequest() => _attachment?.TakeRediscoveryRequest() == true;
+      internal bool TakeRediscoveryRequest() => _attachment?.ConsumeRediscoveryRequest() == true;
 
       BestEffortDeliveryStream(TessagingConnection connection, BestEffortTeventQueues queues, BestEffortAttachments attachments)
       {
@@ -56,7 +56,7 @@ partial class TessagingConnection
          //peer met for the first time has its held tevents resolved against its just-learned subscriptions before draining
          //starts. The router recorded the advertisement in the peer registry before this runs (ConnectAsync), which is the
          //ordering the delivery leg's queues-before-registry read relies on.
-         _peerQueue = _queues.ForConnectedPeer(_connection.EndpointInformation);
+         _peerQueue = _queues.GetConnectedPeerQueue(_connection.EndpointInformation);
 
          //Attached here, synchronously, before the loop's thread exists - the router adds this connection and starts its
          //delivery under one hold of its monitor, so by the time anything can route a publish to the peer its queue accepts.
@@ -77,7 +77,7 @@ partial class TessagingConnection
       {
          _attachments.Detach(_connection.EndpointInformation.Id);
          _peerQueue.DetachDrainingStream();
-         if(!_peerQueue.QueueingDeclined) return;
+         if(!_peerQueue.IsOfflineQueueingDisabled) return;
 
          var neverSent = _peerQueue.DequeueAll();
          if(neverSent.Count == 0) return;
@@ -104,7 +104,7 @@ partial class TessagingConnection
 
                if(pending == null)
                {
-                  WaitHandle.WaitAny([_peerQueue.ReadyToTakeSignal, _connection._cancellationSource.Token.WaitHandle]);
+                  WaitHandle.WaitAny([_peerQueue.ReadyToDequeueSignal, _connection._cancellationSource.Token.WaitHandle]);
                   continue;
                }
 
@@ -119,7 +119,7 @@ partial class TessagingConnection
                {
                   //Shutdown cancelled the in-flight send: exit the loop rather than treating it as a delivery failure to drop or pause on.
                   _connection._cancellationSource.Token.ThrowIfCancellationRequested();
-                  if(_peerQueue.QueueingDeclined)
+                  if(_peerQueue.IsOfflineQueueingDisabled)
                      DropTheQueuedStreamWholeForTheNotQueuedForPeer(failedTessage: pending, exception);
                   else
                      DropTheInFlightTessageAndPauseUntilThePeerAnswersAProbe(inFlightAtFailure: pending, exception);

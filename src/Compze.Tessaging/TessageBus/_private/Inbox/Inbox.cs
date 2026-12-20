@@ -50,10 +50,9 @@ static class InboxRegistrar
                   .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointConfiguration configuration, InboxClock clock, EndpointProcessLock processLock)
                                 => new InboxTessageStorage(sqlLayer, configuration.Id, clock, processLock)),
          Singleton.For<HandlerExecutionEngine>()
-                  .CreatedBy((ITessagesInFlightTracker globalStateTracker, TessageHandlerExecutor executor, TessageHandlerMap roster, OrderingPartitioner orderingPartitioner, IScopeFactory scopeFactory, ITessageStorage storage, ITaskRunner taskRunner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointConfiguration configuration, InboxClock clock)
-                                => new HandlerExecutionEngine(globalStateTracker, executor, roster, orderingPartitioner, scopeFactory, storage, taskRunner, retryPolicy, administrationTevents, configuration.Id, clock)),
-         //One registration for both services: a second registration handing out the same instance has the container
-         //dispose it a second time, out of the order the components were created in.
+                  .CreatedBy((ITessagesInFlightTracker globalStateTracker, TessageHandlerExecutor executor, TessageHandlerMap handlerMap, OrderingPartitioner orderingPartitioner, IScopeFactory scopeFactory, ITessageStorage storage, ITaskRunner taskRunner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointConfiguration configuration, InboxClock clock)
+                                => new HandlerExecutionEngine(globalStateTracker, executor, handlerMap, orderingPartitioner, scopeFactory, storage, taskRunner, retryPolicy, administrationTevents, configuration.Id, clock)),
+         //One registration prevents the container from disposing the same instance twice.
          Singleton.For<IInbox, IInboxAdministration>()
                   .CreatedBy((HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner, ITypeMap typeMap, TessagingSerializer serializer, FatalFailures fatalFailures, EndpointConfiguration configuration)
                                 => new Inbox(handlerExecutionEngine, tessageStorage, observationDispatcher, administrationTevents, taskRunner, typeMap, serializer, fatalFailures, configuration))
@@ -65,12 +64,12 @@ static class InboxRegistrar
 
    readonly ITypeMap _typeMap;
    readonly TessagingSerializer _serializer;
-   readonly RegistrationOfArrivingTessages _registrationOfArrivingTessages;
-   readonly RepublishingOfTheTessagesMarkedFailed _republishingOfTheTessagesMarkedFailed;
+   readonly IncomingTessageRegistration _incomingTessageRegistration;
+   readonly FailureNotificationRepublisher _failureNotificationRepublisher;
    readonly RunOnce _disposal = new();
 
    ///<summary>What each unit of work that has yet to complete sends the endpoint itself, by its transaction's local identifier.</summary>
-   readonly IThreadShared<Dictionary<string, AdmissionsOfAUnitOfWork>> _uncommittedUnitsOfWork = IThreadShared.New(new Dictionary<string, AdmissionsOfAUnitOfWork>());
+   readonly IThreadShared<Dictionary<string, UnitOfWorkBatch>> _batchesByTransactionId = IThreadShared.New(new Dictionary<string, UnitOfWorkBatch>());
 
    internal Inbox(HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner, ITypeMap typeMap, TessagingSerializer serializer, FatalFailures fatalFailures, EndpointConfiguration configuration)
    {
@@ -78,8 +77,8 @@ static class InboxRegistrar
       _storage = tessageStorage;
       _typeMap = typeMap;
       _serializer = serializer;
-      _registrationOfArrivingTessages = new RegistrationOfArrivingTessages(tessageStorage, observationDispatcher, handlerExecutionEngine, fatalFailures, configuration);
-      _republishingOfTheTessagesMarkedFailed = new RepublishingOfTheTessagesMarkedFailed(tessageStorage, typeMap, serializer, administrationTevents, taskRunner);
+      _incomingTessageRegistration = new IncomingTessageRegistration(tessageStorage, observationDispatcher, handlerExecutionEngine, fatalFailures, configuration);
+      _failureNotificationRepublisher = new FailureNotificationRepublisher(tessageStorage, typeMap, serializer, administrationTevents, taskRunner);
    }
 
    public async Task OpenAsync(CancellationToken cancellationToken)
@@ -88,114 +87,108 @@ static class InboxRegistrar
       _handlerExecutionEngine.Start();
       await _storage.StartAsync().caf();
       await _handlerExecutionEngine.OpenTommandRunnerAsync(cancellationToken).caf();
-      await ReEnqueueUnHandledTessagesAsync(cancellationToken).caf();
-      _handlerExecutionEngine.StartAdmittingTessagesSentToItself();
+      await RequeueUnhandledTessagesAsync(cancellationToken).caf();
+      _handlerExecutionEngine.OpenSelfSendAdmission();
       this.Log().Info("Opened");
    }
 
    public void StartHandling()
    {
       _handlerExecutionEngine.StartHandling();
-      _republishingOfTheTessagesMarkedFailed.Start();
+      _failureNotificationRepublisher.Start();
       this.Log().Info("Handling");
    }
 
-   //The recovery scan: a hard crash between a tessage's admission and its handler-commit leaves the row UnHandled with no
-   //redelivery coming - the sender was acknowledged at admission - so re-enqueueing such rows at start is what makes the
-   //acknowledged-means-will-be-handled contract hold across crashes. Runs in the endpoint's listening phase, before the
-   //transport server starts serving, so the backlog enters the engine ahead of anything newly arriving and per-pair handling
-   //order survives the crash; the handling claim makes any double-enqueue this could ever race into a clean skip.
-   //Observation is deliberately not re-dispatched: a recovered tessage was already registered once, and the dedup that
-   //shields observers from redeliveries shields them from its re-registration too. A recovered tessage's retries go on from the
-   //failed tries and the failing time its row recorded, so a restart neither resets them nor counts the time the endpoint was down.
-   async Task ReEnqueueUnHandledTessagesAsync(CancellationToken cancellationToken)
+   ///<summary>Recovers admitted tessages whose handling did not commit. The sender can already have an acknowledgement<br/>
+   /// and therefore has no reason to redeliver. Recovery runs before the transport starts serving, so older<br/>
+   /// tessages precede new arrivals. The handling transaction prevents duplicate execution.<br/>
+   /// Observers receive only first registrations. Recovery resumes the stored failed handling attempt count<br/>
+   /// and failing duration, excluding downtime.</summary>
+   async Task RequeueUnhandledTessagesAsync(CancellationToken cancellationToken)
    {
-      var unHandled = await _storage.GetUnHandledTessagesAsync(cancellationToken).caf();
-      if(unHandled.Count == 0) return;
+      var unhandled = await _storage.GetUnhandledTessagesAsync(cancellationToken).caf();
+      if(unhandled.Count == 0) return;
 
-      this.Log().Info($"Recovery scan: re-enqueueing {unHandled.Count} admitted but unhandled tessage(s) for handling.");
-      foreach(var tessage in unHandled)
-         _handlerExecutionEngine.Enqueue(AsTransportTessage(tessage), tessage.SenderEndpointId, HandlingFailuresSoFar.RecordedFor(tessage));
+      this.Log().Info($"Recovery scan: re-enqueueing {unhandled.Count} admitted but unhandled tessage(s) for handling.");
+      foreach(var tessage in unhandled)
+         _handlerExecutionEngine.Enqueue(AsTransportTessage(tessage), tessage.SenderEndpointId, HandlingFailureHistory.FromStoredTessage(tessage));
    }
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken) =>
       await _storage.GetFailedTessagesAsync(query, cancellationToken).caf();
 
-   //The row and the line change in one turn, so that the tessage is never marked failed while the line holds it. Only the
-   //retry that made the row unhandled again enqueues it: a second one finds the line holding it, or the row not marked failed,
-   //and does nothing.
+   ///<summary>Serializes the row update with the ready queue update. Only the retry that changes the row to unhandled<br/>
+   /// enqueues it. Subsequent retries skip a queued tessage or a row no longer marked failed.</summary>
    public async Task RetryAsync(TessageId tessageId, CancellationToken cancellationToken) =>
-      await _handlerExecutionEngine.RetryInTurnAsync(tessageId, async callerOrStopping =>
+      await _handlerExecutionEngine.RetryExclusivelyAsync(tessageId, async linkedCancellation =>
       {
-         if(await _storage.TryMarkForRetryAsync(tessageId, callerOrStopping).caf() is not {} retried) return;
+         if(await _storage.TryMarkForRetryAsync(tessageId, linkedCancellation).caf() is not {} retried) return;
 
          this.Log().Info($"Retrying tessage {tessageId}, which was marked failed.");
-         _handlerExecutionEngine.EnqueueRetried(AsTransportTessage(retried), retried.SenderEndpointId, HandlingFailuresSoFar.RecordedFor(retried));
+         _handlerExecutionEngine.EnqueueRetried(AsTransportTessage(retried), retried.SenderEndpointId, HandlingFailureHistory.FromStoredTessage(retried));
       }, cancellationToken).caf();
 
-   TransportTessage.InComing AsTransportTessage(ITessagingSqlLayer.UnHandledTessage tessage) =>
+   TransportTessage.InComing AsTransportTessage(ITessagingSqlLayer.UnhandledTessage tessage) =>
       new(tessage.SerializedTessage, tessage.TypeId.CanonicalString, tessage.TessageId, _typeMap, _serializer);
 
-   public Task ReceiveAsync(IReadOnlyList<TransportTessage.InComing> tessages) => _registrationOfArrivingTessages.RegisterAsync(tessages);
+   public Task ReceiveAsync(IReadOnlyList<TransportTessage.InComing> tessages) => _incomingTessageRegistration.RegisterAsync(tessages);
 
-   public void AdmitTommandSentToItself(IAtLeastOnceTommand tommand)
+   public void AdmitSelfSentTommand(IAtLeastOnceTommand tommand)
    {
-      var (admission, tessage) = BeginAdmitting(tommand);
-      AdmissionsOfTheAmbientUnitOfWork().Add(admission, tessage);
+      var (admission, tessage) = StartSelfSendAdmission(tommand);
+      GetAmbientUnitOfWorkBatch().Add(admission, tessage);
    }
 
-   public Task AdmitTommandSentToItselfAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken)
+   public Task AdmitSelfSentTommandAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken)
    {
       cancellationToken.ThrowIfCancellationRequested();
-      AdmitTommandSentToItself(tommand);
+      AdmitSelfSentTommand(tommand);
       return Task.CompletedTask;
    }
 
    ///<summary>The admissions of the tommands the ambient unit of work sends the endpoint, which it writes as the unit of work<br/>
    /// prepares to commit.</summary>
-   AdmissionsOfAUnitOfWork AdmissionsOfTheAmbientUnitOfWork()
+   UnitOfWorkBatch GetAmbientUnitOfWorkBatch()
    {
       var unitOfWork = Transaction.Current._assert().NotNull();
       var identifier = unitOfWork.TransactionInformation.LocalIdentifier;
-      var (admissions, isNew) = _uncommittedUnitsOfWork.Locked(units =>
+      var (batch, isNew) = _batchesByTransactionId.Locked(units =>
       {
          if(units.TryGetValue(identifier, out var existing)) return (existing, false);
-         var created = new AdmissionsOfAUnitOfWork(this, identifier);
+         var created = new UnitOfWorkBatch(this, identifier);
          units.Add(identifier, created);
          return (created, true);
       });
-      if(isNew) admissions.EnlistInTheUnitOfWork();
-      return admissions;
+      if(isNew) batch.EnlistInUnitOfWork();
+      return batch;
    }
 
-   ///<summary>Begins admitting <paramref name="tommand"/>, which the endpoint sends itself, in the sender's transaction: its<br/>
-   /// admission, ended however that transaction does, and the tommand as the row that admits it holds it.</summary>
-   (HandlerExecutionEngine.Coordinator.AdmissionOfATessageSentToItself Admission, TransportTessage.InComing Tessage) BeginAdmitting(IAtLeastOnceTommand tommand)
+   ///<summary>Starts admitting a self-sent <paramref name="tommand"/> and serializes it in the sender's transaction.</summary>
+   (HandlerExecutionEngine.Coordinator.SelfSendAdmission Admission, TransportTessage.InComing Tessage) StartSelfSendAdmission(IAtLeastOnceTommand tommand)
    {
       var transaction = Transaction.Current._assert().NotNull();
       this.Log().Debug($"Admitting tommand {tommand.Id} ({tommand.GetType().Name}), sent by the endpoint to itself, to be handled once its sender commits");
 
-      //Begun before the row is written, so the admission ends however the sender's transaction does.
-      var admission = _handlerExecutionEngine.BeginAdmittingATessageSentToItself(WhatItsAdmissionAdmits(tommand), transaction);
+      //Register for completion before writing the row so rollback ends the admission too.
+      var admission = _handlerExecutionEngine.StartSelfSendAdmission(DescribeSelfSentTommand(tommand), transaction);
 
       //The handler gets the tommand as its row holds it, as it would after a restart, never the instance the sender holds.
       return (admission, new TransportTessage.InComing(_serializer.SerializeTessage(tommand), _typeMap.GetId(tommand.GetType()).CanonicalString, tommand.Id, _typeMap, _serializer));
    }
 
-   ///<summary>What the admission of <paramref name="tommand"/> admits, as the endpoint's stop names it while it waits for the<br/>
-   /// admission's sender: the tevent that a scheduled publication publishes, or else the tommand.</summary>
-   string WhatItsAdmissionAdmits(IAtLeastOnceTommand tommand) =>
+   ///<summary>Describes the tommand or scheduled tevent while shutdown waits for its sender transaction.</summary>
+   string DescribeSelfSentTommand(IAtLeastOnceTommand tommand) =>
       tommand is ScheduledTeventPublication publication
          ? $"the tevent {_typeMap.GetId(publication.TeventTypeId).Type.FullName}, scheduled for later publication"
          : $"the tommand {tommand.GetType().FullName}";
 
    public Task CloseTommandRunnerAfterJoiningAsync() => _handlerExecutionEngine.CloseTommandRunnerAfterJoiningAsync();
 
-   public Task StopAdmittingTessagesSentToItselfAsync(Action<IReadOnlyList<string>> reportTheUnitsOfWorkItWaitsFor) => _handlerExecutionEngine.StopAdmittingTessagesSentToItselfAsync(reportTheUnitsOfWorkItWaitsFor);
+   public Task CloseSelfSendAdmissionAsync(Action<IReadOnlyList<string>> reportPendingUnitsOfWork) => _handlerExecutionEngine.CloseSelfSendAdmissionAsync(reportPendingUnitsOfWork);
 
    public async Task DrainAndStopHandlingAsync(CancellationToken cancellationToken)
    {
-      await _republishingOfTheTessagesMarkedFailed.StopAsync().caf();
+      await _failureNotificationRepublisher.StopAsync().caf();
       await _handlerExecutionEngine.DrainAndStopHandlingAsync(cancellationToken).caf();
    }
 
@@ -206,8 +199,8 @@ static class InboxRegistrar
       if(!_disposal.IsFirstCall()) return;
 
       this.Log().Debug("Disposing");
-      await _republishingOfTheTessagesMarkedFailed.StopAsync().caf();
-      _republishingOfTheTessagesMarkedFailed.Dispose();
+      await _failureNotificationRepublisher.StopAsync().caf();
+      _failureNotificationRepublisher.Dispose();
       await _handlerExecutionEngine.DisposeAsync().caf();
    }
 }

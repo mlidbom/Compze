@@ -4,8 +4,8 @@ using Compze.Contracts;
 namespace Compze.Tessaging._internal.SqlLayer;
 
 ///<summary>The endpoint's prefixed table-set: the names of the tables an exactly-once endpoint's durable vertical owns in the<br/>
-/// domain database it joins — its inbox, its outbox and outbox dispatching, and its durable peer memory — each prefixed with<br/>
-/// the endpoint's name, or, in a database a test database pool sets up, with its number there (<see cref="Numbered"/>).<br/>
+/// domain database it joins — its inbox, its outbox and outbox dispatching, and its stored known peers — each prefixed with<br/>
+/// the endpoint's name, or, in a database a test database pool sets up, with its number there (<see cref="FromNumber"/>).<br/>
 /// The prefix is what lets any number of endpoints store side by side in one domain database; the<br/>
 /// domain-level tables (the type-id interner, the tevent store, the document db) are deliberately unprefixed — they are the<br/>
 /// domain's data, shared by every endpoint that joins the database.</summary>
@@ -48,33 +48,33 @@ class EndpointTableSet
 
    ///<summary>The table-set <paramref name="endpoint"/> owns in the domain database it joins. Asserts that the endpoint's<br/>
    /// name is identifier material within the length cap — the storage constraint an exactly-once endpoint's name carries.</summary>
-   public static EndpointTableSet For(EndpointConfiguration endpoint) => Named(endpoint.Name);
+   public static EndpointTableSet FromEndpoint(EndpointConfiguration endpoint) => FromName(endpoint.Name);
 
-   ///<summary>As <see cref="For"/>, for the endpoint named <paramref name="endpointName"/>.</summary>
-   internal static EndpointTableSet Named(string endpointName)
+   ///<summary>As <see cref="FromEndpoint"/>, for the endpoint named <paramref name="endpointName"/>.</summary>
+   internal static EndpointTableSet FromName(string endpointName)
    {
-      AssertTheNameCanPrefixTables(endpointName);
+      AssertValidTablePrefix(endpointName);
       return new EndpointTableSet(endpointName);
    }
 
    ///<summary>The table-set the endpoint named <paramref name="endpointName"/> owns in a domain database a test database pool sets up, prefixed<br/>
    /// with its <paramref name="number"/> among the endpoints that join that database, such as <c>E1</c>, rather than its name: so the<br/>
-   /// endpoints of many tests have tables of the same names, whatever theirs. Asserts the name as <see cref="For"/> does, so that a<br/>
-   /// test accepts no endpoint name that production refuses.</summary>
-   internal static EndpointTableSet Numbered(string endpointName, int number)
+   /// endpoints of many tests have tables of the same names, whatever theirs. Asserts the name as <see cref="FromEndpoint"/> does, so that a<br/>
+   /// test accepts no endpoint name that production rejects.</summary>
+   internal static EndpointTableSet FromNumber(string endpointName, int number)
    {
-      AssertTheNameCanPrefixTables(endpointName);
+      AssertValidTablePrefix(endpointName);
       return new EndpointTableSet($"E{number}");
    }
 
-   static void AssertTheNameCanPrefixTables(string name)
+   static void AssertValidTablePrefix(string name)
    {
-      State.Assert(IsIdentifierMaterial(name),
+      State.Assert(IsValidTablePrefixSyntax(name),
                    $"Endpoint name '{name}' cannot prefix the endpoint's table-set in the domain database it joins: an exactly-once endpoint's name is identifier material — a letter followed by letters, digits, or underscores.");
       State.Assert(name.Length <= MaximumEndpointNameLength,
                    $"Endpoint name '{name}' is {name.Length} characters; the cap is {MaximumEndpointNameLength}, so that every identifier the endpoint's table-set generates fits PostgreSQL's 63-byte identifier limit.");
    }
 
-   static bool IsIdentifierMaterial(string name) =>
+   static bool IsValidTablePrefixSyntax(string name) =>
       name.Length > 0 && char.IsAsciiLetter(name[0]) && name.All(character => char.IsAsciiLetterOrDigit(character) || character == '_');
 }

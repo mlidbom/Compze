@@ -12,7 +12,7 @@ sealed partial class TeventObservationDispatcher
    ///<summary>What one unit of work publishes for the observers: its tevents, in the order published, which take their places in<br/>
    /// the queues of their observers as it prepares to commit, and in the queue of each dynamic observer created while its commit is<br/>
    /// under way, until its transaction has completed.</summary>
-   sealed class ObservationsOfAUnitOfWork : PublicationsInCommitOrder
+   sealed class ObservationsOfAUnitOfWork : CommitOrderedPublications
    {
       readonly TeventObservationDispatcher _dispatcher;
       readonly List<IPublisherTevent<ITevent>> _tevents;
@@ -29,14 +29,14 @@ sealed partial class TeventObservationDispatcher
       internal UnitOfWorkId UnitOfWork { get; }
 
       ///<summary>Adds <paramref name="tevent"/>, published in the unit of work after those before it. Called within the dispatcher's<br/>
-      /// lock of its uncommitted units of work, as <see cref="TakeThePlaces"/> reads them.</summary>
+      /// lock of its uncommitted units of work, as <see cref="EnqueuePendingPublications"/> reads them.</summary>
       internal void Add(IPublisherTevent<ITevent> tevent)
       {
          State.Assert(!_hasTakenItsPlaces, $"The {tevent.Tevent.GetType().FullName} was published in a unit of work that had prepared to commit: its tevents had taken their places among the observations, so this one could be observed only out of order. Publish before the unit of work commits.");
          _tevents.Add(tevent);
       }
 
-      protected override void TakeThePlaces() => _dispatcher._uncommittedUnitsOfWork.Update(it =>
+      protected override void EnqueuePendingPublications() => _dispatcher._uncommittedUnitsOfWork.Update(it =>
       {
          _hasTakenItsPlaces = true;
          TakeThePlacesIn(_dispatcher.AllQueues());
@@ -53,7 +53,7 @@ sealed partial class TeventObservationDispatcher
                _places.Add(place);
       }
 
-      protected override void Committed()
+      protected override void OnTransactionCommitted()
       {
          var places = ThePlacesAsItsCommitEnds();
          try
@@ -80,7 +80,7 @@ sealed partial class TeventObservationDispatcher
          }
       }
 
-      protected override void DidNotCommit()
+      protected override void OnTransactionNotCommitted()
       {
          var places = ThePlacesAsItsCommitEnds();
          try
