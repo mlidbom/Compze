@@ -20,7 +20,7 @@ public abstract class PerformanceTestBase : UniversalTestBase
 
    protected PerformanceTestBase()
    {
-      Host = CurrentTestsEndpointHost.Create(durability: PerformanceTestDatabases.CommitDurability);
+      Host = MatrixEndpointHost.Create(durability: PerformanceTestDatabases.CommitDurability);
       ServerEndpoint = Host.RegisterEndpoint(new BackendEndpointDeclaration());
    }
 
@@ -39,7 +39,7 @@ public abstract class PerformanceTestBase : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await Host.StartAsync().caf();
-      Client = await CurrentTestsTypermediaClient.ConnectToAsync(ServerEndpoint.Address!, registrar => registrar.RequirePerformanceTestTypeMappings()).caf();
+      Client = await MatrixTypermediaClient.ConnectToAsync(ServerEndpoint.Address!, registrar => registrar.RequirePerformanceTestTypeMappings()).caf();
    }
 
    protected override async Task DisposeAsyncInternal()

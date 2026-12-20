@@ -15,7 +15,7 @@ class AdministrationTeventObserver
       _observe = observe;
    }
 
-   internal static AdministrationTeventObserver For<TAdministrationTevent>(Func<TAdministrationTevent, IScopeResolver, Task> observer) where TAdministrationTevent : IAdministrationTevent =>
+   internal static AdministrationTeventObserver Create<TAdministrationTevent>(Func<TAdministrationTevent, IScopeResolver, Task> observer) where TAdministrationTevent : IAdministrationTevent =>
       new(tevent => tevent is TAdministrationTevent, (tevent, scope) => observer((TAdministrationTevent)tevent, scope));
 
    internal bool Observes(IAdministrationTevent tevent) => _observes(tevent);

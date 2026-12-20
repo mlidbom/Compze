@@ -32,7 +32,7 @@ public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_neve
 {
    static readonly WaitTimeout HandlerTimeout = WaitTimeout.Seconds(30);
 
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
    readonly IEndpointHost _publisherHost;
    readonly BestEffortEndpoint _publisherEndpoint;
    IEndpointHost? _subscriberHost;

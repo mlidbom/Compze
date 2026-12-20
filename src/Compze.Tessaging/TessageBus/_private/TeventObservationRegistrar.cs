@@ -34,7 +34,7 @@ sealed class TeventObservationRegistrar : HandlerRegistrar, ITeventObservationRe
 
    TeventObservationRegistrar Add(TeventObserverRegistration observer)
    {
-      AssertUsedOnlyInsideItsCallback();
+      AssertCallbackActive();
       _addObserver(observer);
       return this;
    }

@@ -28,8 +28,8 @@ public class The_typermedia_client_connecting_to_another_process : Given_a_separ
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      _endpointHostProcessAddress = AddressTheEndpointHostProcessAnnounced();
-      _client = CurrentTestsTypermediaClient.Build(registrar => registrar.RequireMappedTypesFromAssemblyContaining<TueryAskedByTheSpecificationProcess>());
+      _endpointHostProcessAddress = AwaitHostProcessAddress();
+      _client = MatrixTypermediaClient.Build(registrar => registrar.RequireMappedTypesFromAssemblyContaining<HostEndpointIdentityTuery>());
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -43,7 +43,7 @@ public class The_typermedia_client_connecting_to_another_process : Given_a_separ
       EveryThreadPoolThreadHeld.Run(() =>
                                 {
                                    _client.Connect(_endpointHostProcessAddress);
-                                   return _client.Navigator.Get(new TueryAskedByTheSpecificationProcess());
+                                   return _client.Navigator.Get(new HostEndpointIdentityTuery());
                                 })
                                .AnsweredBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
    }
@@ -55,7 +55,7 @@ public class The_typermedia_client_connecting_to_another_process : Given_a_separ
       EveryThreadPoolThreadHeld.Run(() =>
                                 {
                                    _client.Connect(byName);
-                                   return _client.Navigator.Get(new TueryAskedByTheSpecificationProcess());
+                                   return _client.Navigator.Get(new HostEndpointIdentityTuery());
                                 })
                                .AnsweredBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
    }

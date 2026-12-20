@@ -20,83 +20,83 @@ namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
 ///<summary>Cancelling the token of a start (<see cref="IEndpoint.StartAsync"/>, <see cref="IEndpointHost.StartAsync"/>) leaves<br/>
 /// no half-started endpoint: the start stops the endpoint, which retracts its address and stops listening, before it ends<br/>
-/// cancelled. The endpoint keeps its process lock until it is disposed, as after any stop. A token cancelled once the start has<br/>
+/// cancelled. The endpoint holds its process lock until it is disposed, as after any stop. A token cancelled once the start has<br/>
 /// completed changes nothing.</summary>
 public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
 {
-   readonly CancellationTokenSource _startsToken = new();
-   PeerWithholdingItsAnswer? _peerWithholdingItsAnswer;
-   readonly EndpointId _peerWithholdingItsAnswersId = new(Guid.NewGuid());
+   readonly CancellationTokenSource _startupCancellation = new();
+   NonRespondingPeer? _nonRespondingPeer;
+   readonly EndpointId _nonRespondingPeerId = new(Guid.NewGuid());
 
    protected override async Task DisposeAsyncInternal()
    {
       await base.DisposeAsyncInternal();
-      if(_peerWithholdingItsAnswer != null) await _peerWithholdingItsAnswer.DisposeAsync();
-      _startsToken.Dispose();
+      if(_nonRespondingPeer != null) await _nonRespondingPeer.DisposeAsync();
+      _startupCancellation.Dispose();
    }
 
-   ///<summary>Lists a peer in the registry that accepts a discoverer's connection and never answers its discovery request: a<br/>
+   ///<summary>Lists a peer in the registry that accepts a discoverer's connection and never responds to its discovery request: a<br/>
    /// discoverer's start waits in initial discovery until it is stopped or its token is cancelled.</summary>
-   void ListAPeerWithholdingItsAnswerInTheRegistry()
+   void AnnounceNonRespondingPeer()
    {
-      _peerWithholdingItsAnswer = PeerWithholdingItsAnswer.ListeningOnTheCurrentTestsTransport();
-      Registry.AnnounceEndpointAddress(_peerWithholdingItsAnswersId, _peerWithholdingItsAnswer.Address);
+      _nonRespondingPeer = NonRespondingPeer.StartListeningOnMatrixTransport();
+      Registry.AnnounceEndpointAddress(_nonRespondingPeerId, _nonRespondingPeer.Address);
    }
 
-   async Task AwaitTheDiscoveryRequestOfAStartAsync()
+   async Task AwaitStartupDiscoveryRequestAsync()
    {
-      using var patience = new CancellationTokenSource(Patience);
-      await _peerWithholdingItsAnswer!.AwaitARequestAsync(patience.Token);
+      using var requestCancellation = new CancellationTokenSource(StartupTimeout);
+      await _nonRespondingPeer!.AwaitRequestAsync(requestCancellation.Token);
    }
 
-   void RetractThePeerWithholdingItsAnswerFromTheRegistry() => Registry.RetractEndpointAddress(_peerWithholdingItsAnswersId, _peerWithholdingItsAnswer!.Address);
+   void RetractNonRespondingPeer() => Registry.RetractEndpointAddress(_nonRespondingPeerId, _nonRespondingPeer!.Address);
 
    public class before_an_exactly_once_endpoint_is_started_with_it : When_the_token_of_a_start_is_cancelled
    {
       ExactlyOnceEndpoint _endpoint = null!;
-      TaskStatus _howTheStartEnded;
+      TaskStatus _startupStatus;
 
       protected override async Task InitializeAsyncInternal()
       {
-         _endpoint = NewDiscoverer();
-         await _startsToken.CancelAsync();
-         _howTheStartEnded = await StatusOnceEndedAsync(_endpoint.StartAsync(_startsToken.Token));
+         _endpoint = CreateDiscoverer();
+         await _startupCancellation.CancelAsync();
+         _startupStatus = await GetStartupStatusAsync(_endpoint.StartAsync(_startupCancellation.Token));
       }
 
-      [PCT] public void the_start_ends_cancelled() => _howTheStartEnded.Must().Be(TaskStatus.Canceled);
+      [PCT] public void the_start_ends_cancelled() => _startupStatus.Must().Be(TaskStatus.Canceled);
 
       [PCT] public void its_Stopped_task_has_run_to_completion() => _endpoint.Stopped.Status.Must().Be(TaskStatus.RanToCompletion);
 
       [PCT] public async Task a_successor_built_from_the_same_declaration_starts() =>
-         await NewDiscoverer().StartAsync().WaitAsync(Patience);
+         await CreateDiscoverer().StartAsync().WaitAsync(StartupTimeout);
    }
 
-   public class while_an_exactly_once_endpoints_start_waits_in_initial_discovery_for_a_peers_answer : When_the_token_of_a_start_is_cancelled
+   public class while_an_exactly_once_endpoints_start_waits_in_initial_discovery_for_a_peers_response : When_the_token_of_a_start_is_cancelled
    {
       ExactlyOnceEndpoint _endpoint = null!;
-      EndpointAddress _addressOfTheEndpoint = null!;
-      IReadOnlyList<EndpointAddress> _addressesAnnouncedWhenTheTokenWasCancelled = [];
-      TaskStatus _howTheStartEnded;
+      EndpointAddress _endpointAddress = null!;
+      IReadOnlyList<EndpointAddress> _announcedAddressesAtCancellation = [];
+      TaskStatus _startupStatus;
 
       protected override async Task InitializeAsyncInternal()
       {
-         ListAPeerWithholdingItsAnswerInTheRegistry();
-         _endpoint = NewDiscoverer();
-         var starting = _endpoint.StartAsync(_startsToken.Token);
-         await AwaitTheDiscoveryRequestOfAStartAsync();
-         _addressOfTheEndpoint = _endpoint.Address!;
-         _addressesAnnouncedWhenTheTokenWasCancelled = AddressesAnnouncedInTheRegistry;
-         await _startsToken.CancelAsync();
-         _howTheStartEnded = await StatusOnceEndedAsync(starting);
+         AnnounceNonRespondingPeer();
+         _endpoint = CreateDiscoverer();
+         var starting = _endpoint.StartAsync(_startupCancellation.Token);
+         await AwaitStartupDiscoveryRequestAsync();
+         _endpointAddress = _endpoint.Address!;
+         _announcedAddressesAtCancellation = AnnouncedAddresses;
+         await _startupCancellation.CancelAsync();
+         _startupStatus = await GetStartupStatusAsync(starting);
       }
 
       [PCT] public void the_start_had_announced_the_endpoints_address_when_the_token_was_cancelled() =>
-         _addressesAnnouncedWhenTheTokenWasCancelled.Must().Satisfy(it => it.Contains(_addressOfTheEndpoint));
+         _announcedAddressesAtCancellation.Must().Satisfy(it => it.Contains(_endpointAddress));
 
-      [PCT] public void the_start_ends_cancelled() => _howTheStartEnded.Must().Be(TaskStatus.Canceled);
+      [PCT] public void the_start_ends_cancelled() => _startupStatus.Must().Be(TaskStatus.Canceled);
 
       [PCT] public void the_endpoints_address_is_retracted_from_the_registry() =>
-         AddressesAnnouncedInTheRegistry.Must().Satisfy(it => !it.Contains(_addressOfTheEndpoint));
+         AnnouncedAddresses.Must().Satisfy(it => !it.Contains(_endpointAddress));
 
       [PCT] public void it_has_no_address() => _endpoint.Address.Must().BeNull();
 
@@ -108,20 +108,20 @@ public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
          (await InvokingAsync(() => _endpoint.StartAsync()).Must().ThrowAsync<InvalidOperationException>())
            .Which.Message.Must().Contain("a stopped endpoint never starts again");
 
-      [PCT] public async Task a_successor_built_from_the_same_declaration_is_refused_since_the_endpoint_keeps_its_process_lock_until_it_is_disposed() =>
-         await InvokingAsync(() => NewDiscoverer().StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
+      [PCT] public async Task a_successor_built_from_the_same_declaration_is_rejected_since_the_endpoint_holds_its_process_lock_until_it_is_disposed() =>
+         await InvokingAsync(() => CreateDiscoverer().StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
 
-      public class and_it_is_then_disposed_and_a_successor_built_from_the_same_declaration_starts : while_an_exactly_once_endpoints_start_waits_in_initial_discovery_for_a_peers_answer
+      public class and_it_is_then_disposed_and_a_successor_built_from_the_same_declaration_starts : while_an_exactly_once_endpoints_start_waits_in_initial_discovery_for_a_peers_response
       {
          ExactlyOnceEndpoint _successor = null!;
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            RetractThePeerWithholdingItsAnswerFromTheRegistry();
+            RetractNonRespondingPeer();
             await _endpoint.DisposeAsync();
-            _successor = NewDiscoverer();
-            await _successor.StartAsync().WaitAsync(Patience);
+            _successor = CreateDiscoverer();
+            await _successor.StartAsync().WaitAsync(StartupTimeout);
          }
 
          [PCT] public void the_successor_runs_because_the_disposal_released_the_process_lock() => _successor.IsRunning.Must().BeTrue();
@@ -134,32 +134,32 @@ public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
 
       protected override async Task InitializeAsyncInternal()
       {
-         _endpoint = NewDiscoverer();
-         await _endpoint.StartAsync(_startsToken.Token).WaitAsync(Patience);
-         await _startsToken.CancelAsync();
+         _endpoint = CreateDiscoverer();
+         await _endpoint.StartAsync(_startupCancellation.Token).WaitAsync(StartupTimeout);
+         await _startupCancellation.CancelAsync();
       }
 
       [PCT] public void the_endpoint_goes_on_running() => _endpoint.IsRunning.Must().BeTrue();
 
       [PCT] public void its_address_stays_announced_in_the_registry() =>
-         AddressesAnnouncedInTheRegistry.Must().Satisfy(it => it.Contains(_endpoint.Address!));
+         AnnouncedAddresses.Must().Satisfy(it => it.Contains(_endpoint.Address!));
 
-      [PCT] public async Task a_successor_built_from_the_same_declaration_is_refused_with_EndpointAlreadyRunningInAnotherProcessException() =>
-         await InvokingAsync(() => NewDiscoverer().StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
+      [PCT] public async Task a_successor_built_from_the_same_declaration_is_rejected_with_EndpointAlreadyRunningInAnotherProcessException() =>
+         await InvokingAsync(() => CreateDiscoverer().StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
    }
 
-   public class while_a_host_starts_an_endpoint_that_has_started_and_one_that_waits_in_initial_discovery_for_a_peers_answer : When_the_token_of_a_start_is_cancelled
+   public class while_a_host_starts_an_endpoint_that_has_started_and_one_that_waits_in_initial_discovery_for_a_peers_response : When_the_token_of_a_start_is_cancelled
    {
       readonly IEndpointHost _host;
       readonly ExactlyOnceEndpoint _started;
       readonly ExactlyOnceEndpoint _waitingInDiscovery;
-      TaskStatus _howTheHostsStartEnded;
+      TaskStatus _hostStartupStatus;
 
-      public while_a_host_starts_an_endpoint_that_has_started_and_one_that_waits_in_initial_discovery_for_a_peers_answer()
+      public while_a_host_starts_an_endpoint_that_has_started_and_one_that_waits_in_initial_discovery_for_a_peers_response()
       {
          _host = EndpointHost.Production.Create(() => RootContainer.CreateCloneContainerBuilder());
-         _started = _host.RegisterEndpoint(new Announcer(), AnnouncersEnvironment);
-         _waitingInDiscovery = _host.RegisterEndpoint(new Discoverer(), DiscoverersEnvironment);
+         _started = _host.RegisterEndpoint(new Announcer(), AnnouncerEnvironment);
+         _waitingInDiscovery = _host.RegisterEndpoint(new Discoverer(), DiscovererEnvironment);
       }
 
       protected override async Task DisposeAsyncInternal()
@@ -170,40 +170,40 @@ public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
 
       protected override async Task InitializeAsyncInternal()
       {
-         ListAPeerWithholdingItsAnswerInTheRegistry();
-         var starting = _host.StartAsync(_startsToken.Token);
-         await AwaitTheDiscoveryRequestOfAStartAsync();
+         AnnounceNonRespondingPeer();
+         var starting = _host.StartAsync(_startupCancellation.Token);
+         await AwaitStartupDiscoveryRequestAsync();
          await _started.PollAwaitAsync(it => it.IsRunning);
-         await _startsToken.CancelAsync();
-         _howTheHostsStartEnded = await StatusOnceEndedAsync(starting);
+         await _startupCancellation.CancelAsync();
+         _hostStartupStatus = await GetStartupStatusAsync(starting);
       }
 
-      [PCT] public void the_hosts_start_ends_cancelled() => _howTheHostsStartEnded.Must().Be(TaskStatus.Canceled);
+      [PCT] public void the_hosts_start_ends_cancelled() => _hostStartupStatus.Must().Be(TaskStatus.Canceled);
 
       [PCT] public void both_endpoints_Stopped_tasks_have_run_to_completion() =>
          new { Started = _started.Stopped.Status, WaitingInDiscovery = _waitingInDiscovery.Stopped.Status }
            .Must().DeepEqual(new { Started = TaskStatus.RanToCompletion, WaitingInDiscovery = TaskStatus.RanToCompletion });
 
-      [PCT] public void the_registry_announces_only_the_peer_withholding_its_answer() =>
-         AddressesAnnouncedInTheRegistry.Must().Satisfy(it => it.Count == 1 && it[0] == _peerWithholdingItsAnswer!.Address);
+      [PCT] public void the_registry_announces_only_the_peer_withholding_its_response() =>
+         AnnouncedAddresses.Must().Satisfy(it => it.Count == 1 && it[0] == _nonRespondingPeer!.Address);
 
-      public class and_the_host_is_then_disposed_and_successors_built_from_both_declarations_start : while_a_host_starts_an_endpoint_that_has_started_and_one_that_waits_in_initial_discovery_for_a_peers_answer
+      public class and_the_host_is_then_disposed_and_successors_built_from_both_declarations_start : while_a_host_starts_an_endpoint_that_has_started_and_one_that_waits_in_initial_discovery_for_a_peers_response
       {
-         ExactlyOnceEndpoint _startedsSuccessor = null!;
-         ExactlyOnceEndpoint _waitingInDiscoverysSuccessor = null!;
+         ExactlyOnceEndpoint _startedEndpointSuccessor = null!;
+         ExactlyOnceEndpoint _discoveringEndpointSuccessor = null!;
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            RetractThePeerWithholdingItsAnswerFromTheRegistry();
+            RetractNonRespondingPeer();
             await _host.DisposeAsync();
-            _startedsSuccessor = NewAnnouncer();
-            _waitingInDiscoverysSuccessor = NewDiscoverer();
-            await Task.WhenAll(_startedsSuccessor.StartAsync(), _waitingInDiscoverysSuccessor.StartAsync()).WaitAsync(Patience);
+            _startedEndpointSuccessor = CreateAnnouncer();
+            _discoveringEndpointSuccessor = CreateDiscoverer();
+            await Task.WhenAll(_startedEndpointSuccessor.StartAsync(), _discoveringEndpointSuccessor.StartAsync()).WaitAsync(StartupTimeout);
          }
 
          [PCT] public void both_successors_run_because_the_hosts_disposal_released_both_process_locks() =>
-            new { StartedsSuccessor = _startedsSuccessor.IsRunning, WaitingInDiscoverysSuccessor = _waitingInDiscoverysSuccessor.IsRunning }
+            new { StartedsSuccessor = _startedEndpointSuccessor.IsRunning, WaitingInDiscoverysSuccessor = _discoveringEndpointSuccessor.IsRunning }
               .Must().DeepEqual(new { StartedsSuccessor = true, WaitingInDiscoverysSuccessor = true });
       }
    }

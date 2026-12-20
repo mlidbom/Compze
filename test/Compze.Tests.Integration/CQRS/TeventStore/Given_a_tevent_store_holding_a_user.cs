@@ -48,7 +48,7 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
    }
 
    ///<summary>Selects a test database pool that gives the database one pooled connection: see <see cref="UnitsOfWork"/>.</summary>
-   static void ConfigureSinglePooledConnection(IComponentRegistrar registrar) => registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase();
+   static void ConfigureSinglePooledConnection(IComponentRegistrar registrar) => registrar.RegisterSingleConnectionMatrixDbPool();
 
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 

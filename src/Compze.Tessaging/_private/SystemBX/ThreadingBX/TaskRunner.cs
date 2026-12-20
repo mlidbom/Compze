@@ -41,7 +41,7 @@ static class TaskRunnerRegistrar
       readonly IThreadShared<List<Thread>> _threads = IThreadShared.New(new List<Thread>());
       readonly IAwaitableThreadShared<HashSet<Task>> _inProgressTasks = IAwaitableThreadShared.New(new HashSet<Task>());
 
-      ///<summary>A task runner of its own, outside any endpoint's container, such as a <see cref="ConnectionListenerOutsideAnyEndpoint"/>'s.<br/>
+      ///<summary>A task runner of its own, outside any endpoint's container, such as a <see cref="StandaloneConnectionListener"/>'s.<br/>
       /// Its creator disposes it.</summary>
       internal TaskRunnerCore(FatalFailures fatalFailures) => _fatalFailures = fatalFailures;
 

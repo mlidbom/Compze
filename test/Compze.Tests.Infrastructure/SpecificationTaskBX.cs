@@ -7,18 +7,18 @@ public static class SpecificationTaskBX
 {
    extension(Task @this)
    {
-      ///<summary>True if this task completes, however it completes, within <paramref name="patience"/>. Never throws what the task completes with.</summary>
-      public async Task<bool> CompletesWithinAsync(TimeSpan patience)
+      ///<summary>True if this task completes, however it completes, within <paramref name="timeout"/>. Never throws what the task completes with.</summary>
+      public async Task<bool> CompletesWithinAsync(TimeSpan timeout)
       {
-         await @this.WaitAsync(patience).caf(ConfigureAwaitOptions.SuppressThrowing);
+         await @this.WaitAsync(timeout).caf(ConfigureAwaitOptions.SuppressThrowing);
          return @this.IsCompleted;
       }
 
-      ///<summary>Awaits this task's completion, however it completes, within <paramref name="patience"/>: a failure or cancellation is an outcome the<br/>
+      ///<summary>Awaits this task's completion, however it completes, within <paramref name="timeout"/>: a failure or cancellation is an outcome the<br/>
       /// specification asserts on afterwards, not one this throws. Throws a <see cref="TimeoutException"/> if the task does not complete in time.</summary>
-      public async Task AwaitCompletionWithinAsync(TimeSpan patience)
+      public async Task AwaitCompletionWithinAsync(TimeSpan timeout)
       {
-         if(!await @this.CompletesWithinAsync(patience).caf()) throw new TimeoutException($"The task did not complete within {patience}.");
+         if(!await @this.CompletesWithinAsync(timeout).caf()) throw new TimeoutException($"The task did not complete within {timeout}.");
       }
    }
 }

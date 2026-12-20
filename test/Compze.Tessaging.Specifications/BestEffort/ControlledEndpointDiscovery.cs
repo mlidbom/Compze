@@ -11,7 +11,7 @@ namespace Compze.Tessaging.Specifications.BestEffort;
 /// advertised peer witnesses whether the discovering endpoint has installed or retired its route.</summary>
 sealed class ControlledEndpointDiscovery : IDisposable
 {
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
    internal InterprocessEndpointRegistry Registry => _registry.Registry;
    Peer[] _advertised = [];
 

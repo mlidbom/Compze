@@ -5,7 +5,7 @@ namespace Compze.Tessaging._private.Transport;
 
 ///<summary>The one transport server through which an endpoint listens: whatever the endpoint speaks — Tessaging, Typermedia, or<br/>
 /// both — is served through this single server, at the endpoint's single <see cref="Address"/>. Each communication style contributes<br/>
-/// its request handling to the server rather than running a server of its own; the server itself answers the infrastructure<br/>
+/// its request handling to the server rather than running a server of its own; the server itself handles the infrastructure<br/>
 /// queries endpoint discovery runs on, which every endpoint serves no matter what it speaks.</summary>
 ///<remarks>One server means one address per endpoint — which is what lets an <see cref="IEndpointRegistry"/> map an<br/>
 /// <see cref="EndpointId"/> to a single address, and lets every capability's discovery bootstrap through it.<br/>

@@ -22,29 +22,27 @@ public sealed class ConversingEndpointIdentity : IEndpointIdentity
    public static EndpointId Id { get; } = new(Guid.Parse("c5b7e0a3-4d19-4f6e-8a02-9e3b1d6f7c84"));
 }
 
-///<summary>The tuery a <see cref="Conversation"/> asks the lab endpoint. It orders its own answer: how large, so that one<br/>
-/// exchange can be made to span many network packets, and after how long, so that the endpoint's machine can be made to<br/>
-/// vanish while the tuery is in flight.</summary>
-public class TueryAskedFromAnotherMachine : Remotable.NonTransactional.Tueries.Tuery<AnswerFromTheLabEndpoint>
+///<summary>Requests a response of a specified size and delay to exercise packet fragmentation<br/>
+/// and connection loss while a tuery is in flight.</summary>
+public class RemoteLabTuery : Remotable.NonTransactional.Tueries.Tuery<LabResponse>
 {
-   public TueryAskedFromAnotherMachine(int answerPayloadCharacters, TimeSpan answerAfter)
+   public RemoteLabTuery(int answerPayloadCharacters, TimeSpan answerAfter)
    {
       AnswerPayloadCharacters = answerPayloadCharacters;
       AnswerAfter = answerAfter;
    }
 
-   ///<summary>How many characters of payload the answer is to carry.</summary>
+   ///<summary>How many characters of payload the response carries.</summary>
    public int AnswerPayloadCharacters { get; private set; }
 
-   ///<summary>How long the lab endpoint is to wait before it answers.</summary>
+   ///<summary>How long the lab endpoint is to wait before it responds.</summary>
    public TimeSpan AnswerAfter { get; private set; }
 }
 
-///<summary>The lab endpoint's answer to <see cref="TueryAskedFromAnotherMachine"/>: proof that the tuery reached the endpoint's<br/>
-/// machine, which the answer names, and the payload the tuery ordered.</summary>
-public class AnswerFromTheLabEndpoint
+///<summary>Identifies the machine that served <see cref="RemoteLabTuery"/> and returns the requested payload.</summary>
+public class LabResponse
 {
-   public AnswerFromTheLabEndpoint(string answeredByMachine, string payload)
+   public LabResponse(string answeredByMachine, string payload)
    {
       AnsweredByMachine = answeredByMachine;
       Payload = payload;
@@ -61,5 +59,5 @@ public class AnswerFromTheLabEndpoint
 class AssemblyTypeMapper : IAssemblyTypeMapper
 {
    public void Map(IAssemblyTypeMappingRegistrar map) =>
-      map.Map<TueryAskedFromAnotherMachine>("69fea2cf-ce17-4e36-a460-275c17f38af1");
+      map.Map<RemoteLabTuery>("69fea2cf-ce17-4e36-a460-275c17f38af1");
 }

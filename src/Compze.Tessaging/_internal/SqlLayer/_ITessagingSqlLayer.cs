@@ -274,8 +274,8 @@ interface ITessagingSqlLayer
       /// Returns the validated inner tevent when the body is a publisher wrapper.</summary>
       internal ITessage DeserializeApplicationTessage(ITypeMap typeMap, TessagingSerializer serializer)
       {
-         var incoming = new TransportTessage.InComing(SerializedTessage, TypeId.CanonicalString, TessageId, typeMap, serializer);
-         incoming.DeserializeTessageAndCacheForNextCall();
+         var incoming = new TransportTessage.Incoming(SerializedTessage, TypeId.CanonicalString, TessageId, typeMap, serializer);
+         incoming.GetOrDeserializeTessage();
          return incoming.DeserializedApplicationTessage._assert().NotNull();
       }
 

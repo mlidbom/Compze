@@ -21,7 +21,7 @@ public class When_an_endpoint_build_fails_after_creating_an_async_only_component
       var disposed = IThreadGate.NewOpen(WaitTimeout.Seconds(10));
       var declaration = new FailingDeclaration(gate, disposed);
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      var failure = Invoking(() => declaration.Build(builder, CurrentTestsBestEffortEnvironment.DeclaringNoTopology()))
+      var failure = Invoking(() => declaration.Build(builder, MatrixBestEffortEnvironment.WithoutTopology()))
                    .Must().Throw<Exception>().Which;
       try
       {

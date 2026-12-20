@@ -12,13 +12,13 @@ static class TessageTypeInspector
 {
    static readonly TessageTypeDesignRule[] TessageTypeDesignRules =
    [
-      new MustBeITessage(),
-      new CannotBeBothTommandAndTevent(),
-      new CannotBeBothTommandAndTuery(),
-      new CannotBeBothTeventAndTuery(),
-      new CannotBeBothRemotableAndStrictlyLocal(),
-      new CannotForbidAndRequireTransactionalSender(),
-      new WrapperTeventInterfaceMustBeGenericAndDeclareTypeParameterAsAsOutParameter()
+      new TessageInterfaceRequirement(),
+      new TommandTeventExclusion(),
+      new TommandTueryExclusion(),
+      new TeventTueryExclusion(),
+      new RemotableStrictlyLocalExclusion(),
+      new TransactionalSenderConflictRule(),
+      new GenericWrapperTeventCovarianceRule()
    ];
 
    static readonly IMonitor Monitor = IMonitor.New();
@@ -31,8 +31,8 @@ static class TessageTypeInspector
       Monitor.Locked(() =>
       {
          if(!type.Is<ITevent>()) throw new Exception($"You can only subscribe to subtypes of {typeof(ITevent).GetFullNameCompilable()}");
-         if(!type.IsInterface) throw new Exception($"{type.GetFullNameCompilable()} is not an interface. You can only subscribe to tevent interfaces because as soon as you subscribe to classes you loose the guarantees of semantic routing since classes do not support multiple inheritance.");
-         AssertTypeIsValidInternal(type);
+         if(!type.IsInterface) throw new Exception($"{type.GetFullNameCompilable()} is not an interface. You can only subscribe to tevent interfaces because as soon as you subscribe to classes you lose the guarantees of semantic routing since classes do not support multiple inheritance.");
+         AssertDesignRules(type);
          Interlocked.Exchange(ref _successfullyInspectedSubscribableTypes, _successfullyInspectedSubscribableTypes.AddToCopy(type));
       });
    }
@@ -46,13 +46,13 @@ static class TessageTypeInspector
       {
          if(_successfullyInspectedTypes.Contains(type)) return;
 
-         AssertTypeIsValidInternal(type);
+         AssertDesignRules(type);
 
          Interlocked.Exchange(ref _successfullyInspectedTypes, _successfullyInspectedTypes.AddToCopy(type));
       });
    }
 
-   static void AssertTypeIsValidInternal(Type type)
+   static void AssertDesignRules(Type type)
    {
       foreach(var rule in TessageTypeDesignRules) rule.AssertFulfilledBy(type);
    }
@@ -65,52 +65,50 @@ static class TessageTypeInspector
    abstract class SimpleTessageTypeDesignRule : TessageTypeDesignRule
    {
       protected abstract bool IsInvalid(Type type);
-      protected abstract string CreateTessage(Type type);
+      protected abstract string GetViolationMessage(Type type);
 
       internal override void AssertFulfilledBy(Type type)
       {
          if(IsInvalid(type))
          {
-            throw new TessageTypeDesignViolationException(CreateTessage(type));
+            throw new TessageTypeDesignViolationException(GetViolationMessage(type));
          }
       }
    }
 
-   class MustBeITessage : SimpleTessageTypeDesignRule
+   class TessageInterfaceRequirement : SimpleTessageTypeDesignRule
    {
       protected override bool IsInvalid(Type type) => !type.Implements<ITessage>();
-      protected override string CreateTessage(Type type) => $"{type.GetFullNameCompilable()} does not implement {typeof(ITessage).GetFullNameCompilable()}";
+      protected override string GetViolationMessage(Type type) => $"{type.GetFullNameCompilable()} does not implement {typeof(ITessage).GetFullNameCompilable()}";
    }
 
    class MutuallyExclusiveInterfaces<TInterface1, TInterface2> : SimpleTessageTypeDesignRule
    {
       protected override bool IsInvalid(Type type) => typeof(TInterface1).IsAssignableFrom(type) && typeof(TInterface2).IsAssignableFrom(type);
-      protected override string CreateTessage(Type type) => $"{type.GetFullNameCompilable()} implements both {typeof(TInterface1).GetFullNameCompilable()} and {typeof(TInterface2).GetFullNameCompilable()}";
+      protected override string GetViolationMessage(Type type) => $"{type.GetFullNameCompilable()} implements both {typeof(TInterface1).GetFullNameCompilable()} and {typeof(TInterface2).GetFullNameCompilable()}";
    }
 
-   class CannotBeBothTommandAndTevent : MutuallyExclusiveInterfaces<ITommand, ITevent>;
+   class TommandTeventExclusion : MutuallyExclusiveInterfaces<ITommand, ITevent>;
 
-   class CannotBeBothTommandAndTuery : MutuallyExclusiveInterfaces<ITommand, ITuery<object>>;
+   class TommandTueryExclusion : MutuallyExclusiveInterfaces<ITommand, ITuery<object>>;
 
-   class CannotBeBothTeventAndTuery : MutuallyExclusiveInterfaces<ITevent, ITuery<object>>;
+   class TeventTueryExclusion : MutuallyExclusiveInterfaces<ITevent, ITuery<object>>;
 
-   class CannotBeBothRemotableAndStrictlyLocal : MutuallyExclusiveInterfaces<IRemotableTessage, IStrictlyLocalTessage>;
+   class RemotableStrictlyLocalExclusion : MutuallyExclusiveInterfaces<IRemotableTessage, IStrictlyLocalTessage>;
 
-   //Todo: This is exclusion is not a fix, it is papering over a design contradiction with a manual if clause while the contradiction still
-   // screams that something is wrong with the types. We will definitely not keep this, what we will do instead is up for debate.
-   //A strictly local tessage is exempt: the prohibition against remote sending from within a transaction is vacuous for a tessage that never travels remotely,
-   //so requiring a transactional sender contradicts nothing. For every other tessage the combination forbids remote sending outright while claiming nothing about locality - a contradiction.
-   class CannotForbidAndRequireTransactionalSender : SimpleTessageTypeDesignRule
+   //Todo: Resolve the contradiction in the transaction markers. The explicit local exemption is temporary.
+   //   A strictly local tessage can require a transactional sender because it can never be sent remotely.
+   class TransactionalSenderConflictRule : SimpleTessageTypeDesignRule
    {
       protected override bool IsInvalid(Type type) => type.Is<IMustBeSentTransactionally>()
                                                    && type.Is<ICannotBeSentRemotelyFromWithinTransaction>()
                                                    && !type.Is<IStrictlyLocalTessage>();
 
-      protected override string CreateTessage(Type type) =>
+      protected override string GetViolationMessage(Type type) =>
          $"{type.GetFullNameCompilable()} implements both {typeof(IMustBeSentTransactionally).GetFullNameCompilable()} and {typeof(ICannotBeSentRemotelyFromWithinTransaction).GetFullNameCompilable()} without implementing {typeof(IStrictlyLocalTessage).GetFullNameCompilable()}. For a tessage that may be sent remotely that is a contradiction: it must be sent from within a transaction, yet may never be sent remotely from within one. Declare the tessage {typeof(IStrictlyLocalTessage).GetFullNameCompilable()} if it never travels remotely, or drop one of the two transactional markers.";
    }
 
-   class WrapperTeventInterfaceMustBeGenericAndDeclareTypeParameterAsAsOutParameter : TessageTypeDesignRule
+   class GenericWrapperTeventCovarianceRule : TessageTypeDesignRule
    {
       internal override void AssertFulfilledBy(Type type)
       {
@@ -119,12 +117,12 @@ static class TessageTypeInspector
             var allInterfaces = type.GetInterfaces().ToList();
             if(type.IsInterface) allInterfaces.Add(type);
 
-            var wrapperInterfacesImplemented = allInterfaces.Where(@interface => @interface.Is<IPublisherTevent<ITevent>>()).ToArray();
-            var nonGeneric = wrapperInterfacesImplemented.FirstOrDefault(@interface => !@interface.IsGenericType);
+            var wrapperInterfaces = allInterfaces.Where(@interface => @interface.Is<IPublisherTevent<ITevent>>()).ToArray();
+            var nonGeneric = wrapperInterfaces.FirstOrDefault(@interface => !@interface.IsGenericType);
             if(nonGeneric != null) throw new TessageTypeDesignViolationException($"{nonGeneric.GetFullNameCompilable()} implements {typeof(IPublisherTevent<>).GetFullNameCompilable()} but is not generic. This means that routing based on the covariance of the wrapping type is impossible and thus semantic routing breaks down.");
 
-            var typeParameterIsNotOut = wrapperInterfacesImplemented.FirstOrDefault(@interface => !@interface.GetGenericTypeDefinition().GetGenericArguments()[0].GenericParameterAttributes.HasFlag(GenericParameterAttributes.Covariant));
-            if(typeParameterIsNotOut != null) throw new TessageTypeDesignViolationException($"{typeParameterIsNotOut.GetFullNameCompilable()} implements {typeof(IPublisherTevent<>).GetFullNameCompilable()} but does not declare the type parameter as covariant(out). If the type parameter is not covariant routing to derived types does not work because they are not assignable to the base interface type");
+            var nonCovariantWrapper = wrapperInterfaces.FirstOrDefault(@interface => !@interface.GetGenericTypeDefinition().GetGenericArguments()[0].GenericParameterAttributes.HasFlag(GenericParameterAttributes.Covariant));
+            if(nonCovariantWrapper != null) throw new TessageTypeDesignViolationException($"{nonCovariantWrapper.GetFullNameCompilable()} implements {typeof(IPublisherTevent<>).GetFullNameCompilable()} but does not declare the type parameter as covariant(out). If the type parameter is not covariant routing to derived types does not work because they are not assignable to the base interface type");
          }
       }
    }

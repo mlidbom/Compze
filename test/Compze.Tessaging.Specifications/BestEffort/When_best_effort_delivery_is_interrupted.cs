@@ -114,7 +114,7 @@ public class When_best_effort_delivery_is_interrupted
       await using var listening = healthy.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
       await listening.StartAsync();
       await using var relay = await DeliveryRelay.StartAsync(topology.Receiving.Address!);
-      await topology.PublisherDiscovery.DiscoverAsync(topology.Sending, new(topology.Receiving, typeof(AddTuery), relay.Address), new(listening, typeof(TueryOnlyTheSecondEndpointHandles)));
+      await topology.PublisherDiscovery.DiscoverAsync(topology.Sending, new(topology.Receiving, typeof(AddTuery), relay.Address), new(listening, typeof(SecondEndpointOnlyTuery)));
       await healthy.FirstBaseline.Task.WaitAsync(BaselineTopology.WaitTimeout);
       (await topology.NextReadAsync()).Must().Be(0);
       var interrupted = relay.Interrupt(Exchange.BestEffortTevent, At.Request);
@@ -128,7 +128,7 @@ public class When_best_effort_delivery_is_interrupted
 
    sealed class HealthySubscriber : BestEffortEndpointDeclaration<HealthySubscriber>, IEndpointIdentity
    {
-      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle.ForTuery((TueryOnlyTheSecondEndpointHandles _) => new TueryAnswer());
+      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle.ForTuery((SecondEndpointOnlyTuery _) => new TueryResult());
       public static string Name => nameof(HealthySubscriber);
       public static EndpointId Id { get; } = new(Guid.Parse("d318edd6-d1a0-4b6c-a6e5-2f92ac931d5c"));
       internal TaskCompletionSource FirstBaseline { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);

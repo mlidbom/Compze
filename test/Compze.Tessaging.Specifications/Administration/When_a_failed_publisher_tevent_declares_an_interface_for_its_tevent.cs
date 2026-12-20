@@ -24,13 +24,13 @@ namespace Compze.Tessaging.Specifications.Administration;
 public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                 ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                                                                 ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                                                                  .Build();
    TestingEndpointHost? _host;
 
    [PCT] public async Task the_typed_tevent_page_and_lookup_all_return_the_concrete_inner_tevent()
    {
-      var (administration, tevent) = await PublishAndAwaitTheFailureAsync();
+      var (administration, tevent) = await PublishAndAwaitFailureAsync();
       var page = await administration.GetAsync(EndpointAdministration.FailedTessagesOf<UnorderedTevent>());
       page.FailedTessages.Single().Tessage.Number.Must().Be(42);
       var byId = await administration.GetAsync(EndpointAdministration.FailedTessageWithId<UnorderedTevent>(tevent.Id));
@@ -39,9 +39,9 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
 
    [PCT] public async Task reopening_without_the_inner_type_mapping_preserves_untyped_reads_and_replay()
    {
-      var (_, tevent) = await PublishAndAwaitTheFailureAsync();
-      await DisposeTheHostAsync();
-      await using var reopened = CurrentTestsEndpointHost.Create(_rootContainer);
+      var (_, tevent) = await PublishAndAwaitFailureAsync();
+      await DisposeHostAsync();
+      await using var reopened = MatrixEndpointHost.Create(_rootContainer);
       var observed = new TaskCompletionSource<ITessageMarkedFailed>(TaskCreationOptions.RunContinuationsAsynchronously);
       var receiver = reopened.RegisterEndpoint(new ReceiverWithoutApplicationTypes(observed));
       await reopened.StartAsync();
@@ -58,9 +58,9 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
       typed.Must().BeExactType<Option<FailedTessage<UnorderedTevent>>.None>();
    }
 
-   async Task<(IAdministrationNavigator Administration, UnorderedTevent Tevent)> PublishAndAwaitTheFailureAsync()
+   async Task<(IAdministrationNavigator Administration, UnorderedTevent Tevent)> PublishAndAwaitFailureAsync()
    {
-      _host = CurrentTestsEndpointHost.Create(_rootContainer);
+      _host = MatrixEndpointHost.Create(_rootContainer);
       var observed = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
       var publisher = _host.RegisterEndpoint(new Publisher());
       var receiver = _host.RegisterEndpoint(new Receiver(observed));
@@ -79,7 +79,7 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
    {
       try
       {
-         if(_host != null) await DisposeTheHostAsync();
+         if(_host != null) await DisposeHostAsync();
       }
       finally
       {
@@ -87,7 +87,7 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
       }
    }
 
-   async Task DisposeTheHostAsync()
+   async Task DisposeHostAsync()
    {
       var host = _host!;
       _host = null;

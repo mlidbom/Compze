@@ -8,24 +8,24 @@ namespace Compze.Tests.Integration.Tessaging.TypeMappings;
 
 ///<summary>A best-effort tevent subscription in this test assembly: an endpoint that requires only the common test type<br/>
 /// mappings doesn't map it.</summary>
-public interface IBestEffortTeventOfTheIntegrationTests : IRemotableTevent;
+public interface IIntegrationBestEffortTevent : IRemotableTevent;
 
 ///<summary>A tevent of a type in this test assembly that is also an <see cref="IMyPriceTevent.Quoted"/>, of the common test<br/>
 /// assembly: what a newer version of a tapi adds, and an endpoint subscribing to <see cref="IMyPriceTevent.Quoted"/><br/>
 /// with only the common test type mappings, like one running the older version, lacks.</summary>
-public class BestEffortTeventOfTheIntegrationTests : IMyPriceTevent.Quoted, IBestEffortTeventOfTheIntegrationTests
+public class IntegrationBestEffortTevent : IMyPriceTevent.Quoted, IIntegrationBestEffortTevent
 {
    public int SequenceNumber { get; set; }
 }
 
 ///<summary>A tuery in this test assembly: a client that requires only the common test type mappings doesn't map it.</summary>
-public class TueryOfTheIntegrationTests : Remotable.NonTransactional.Tueries.Tuery<string>;
+public class IntegrationTuery : Remotable.NonTransactional.Tueries.Tuery<string>;
 
 ///<summary>A tevent interface that no type mapper maps.</summary>
-public interface ITeventInterfaceNoTypeMapperMaps : IRemotableTevent;
+public interface IUnmappedTevent : IRemotableTevent;
 
 ///<summary>A tevent, mapped itself, one of whose supertypes no type mapper maps.</summary>
-public class TeventWithASupertypeNoTypeMapperMaps : ITeventInterfaceNoTypeMapperMaps;
+public class TeventWithUnmappedSupertype : IUnmappedTevent;
 
 ///<summary>A tevent interface with a contravariant type parameter.</summary>
 public interface IContravariantTevent<in TSomething> : IRemotableTevent;

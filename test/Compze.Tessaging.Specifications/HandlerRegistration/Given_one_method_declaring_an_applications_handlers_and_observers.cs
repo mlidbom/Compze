@@ -25,20 +25,20 @@ namespace Compze.Tessaging.Specifications.HandlerRegistration;
 /// observers, unchanged, for a plain container's engine and for an endpoint's.</summary>
 public class Given_one_method_declaring_an_applications_handlers_and_observers : UniversalTestBase
 {
-   const int ThePublishedNumber = 7;
-   const int TheTuerysAnswer = 42;
+   const int PublishedNumber = 7;
+   const int TueryResult = 42;
 
-   readonly List<int> _numbersTheHandlerHandled = [];
+   readonly List<int> _handledNumbers = [];
    readonly IThreadGate _observerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), nameof(_observerGate));
 
-   void DeclareTheApplication(ILocalTessagingEngineBuilder engine) => engine
-      .RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((INumberTevent.Published published) => _numbersTheHandlerHandled.Add(published.Number)))
-      .RegisterTypermediaHandlers(handle => handle.Tueries.ForTuery((TheApplicationsTuery _) => new NumberResource { Value = TheTuerysAnswer }))
+   void RegisterHandlersAndObservers(ILocalTessagingEngineBuilder engine) => engine
+      .RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((INumberTevent.Published published) => _handledNumbers.Add(published.Number)))
+      .RegisterTypermediaHandlers(handle => handle.Tueries.ForTuery((ApplicationTuery _) => new NumberResource { Value = TueryResult }))
       .ObserveTevents(observe => observe.ForTevent((INumberTevent.Published _) => _observerGate.AwaitPassThrough()));
 
-   async Task PublishANumberAndAwaitItsObservationAsync(IRootResolver theApplication)
+   async Task PublishNumberAndAwaitObservationAsync(IRootResolver rootResolver)
    {
-      await theApplication.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberPublished(ThePublishedNumber));
+      await rootResolver.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberPublished(PublishedNumber));
       await _observerGate.AwaitPassedThroughCountEqualToAsync(1);
    }
 
@@ -49,21 +49,21 @@ public class Given_one_method_declaring_an_applications_handlers_and_observers :
       public composed_into_a_plain_container()
       {
          var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-         builder.Registrar.LocalTessagingEngine(DeclareTheApplication);
+         builder.Registrar.LocalTessagingEngine(RegisterHandlersAndObservers);
          _container = builder.Build();
       }
 
-      protected override async Task InitializeAsyncInternal() => await PublishANumberAndAwaitItsObservationAsync(_container.RootResolver);
+      protected override async Task InitializeAsyncInternal() => await PublishNumberAndAwaitObservationAsync(_container.RootResolver);
       protected override async Task DisposeAsyncInternal()
       {
          await _container.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
          await _container.DisposeAsync();
       }
 
-      [PCT] public void its_tevent_handler_handled_the_published_tevent() => _numbersTheHandlerHandled.Must().SequenceEqual([ThePublishedNumber]);
+      [PCT] public void its_tevent_handler_handled_the_published_tevent() => _handledNumbers.Must().SequenceEqual([PublishedNumber]);
       [PCT] public void its_observer_observed_the_published_tevent() => _observerGate.Passed.Must().Be(1);
-      [PCT] public void its_tuery_handler_answers_the_tuery() =>
-         _container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>().Execute(new TheApplicationsTuery()).Value.Must().Be(TheTuerysAnswer);
+      [PCT] public void its_tuery_handler_returns_the_tuery_result() =>
+         _container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>().Execute(new ApplicationTuery()).Value.Must().Be(TueryResult);
    }
 
    public class declared_by_an_endpoint : Given_one_method_declaring_an_applications_handlers_and_observers
@@ -73,33 +73,33 @@ public class Given_one_method_declaring_an_applications_handlers_and_observers :
 
       public declared_by_an_endpoint()
       {
-         _host = CurrentTestsEndpointHost.Create();
-         _endpoint = _host.RegisterEndpoint(new TheApplicationsEndpointDeclaration(this));
+         _host = MatrixEndpointHost.Create();
+         _endpoint = _host.RegisterEndpoint(new ApplicationEndpointDeclaration(this));
       }
 
       protected override async Task InitializeAsyncInternal()
       {
          await _host.StartAsync();
-         await PublishANumberAndAwaitItsObservationAsync(_endpoint.ServiceLocator);
+         await PublishNumberAndAwaitObservationAsync(_endpoint.ServiceLocator);
       }
 
       protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-      [PCT] public void its_tevent_handler_handled_the_published_tevent() => _numbersTheHandlerHandled.Must().SequenceEqual([ThePublishedNumber]);
+      [PCT] public void its_tevent_handler_handled_the_published_tevent() => _handledNumbers.Must().SequenceEqual([PublishedNumber]);
       [PCT] public void its_observer_observed_the_published_tevent() => _observerGate.Passed.Must().Be(1);
-      [PCT] public void its_tuery_handler_answers_the_tuery() =>
-         _endpoint.ServiceLocator.Resolve<IIndependentLocalTypermediaNavigator>().Execute(new TheApplicationsTuery()).Value.Must().Be(TheTuerysAnswer);
+      [PCT] public void its_tuery_handler_returns_the_tuery_result() =>
+         _endpoint.ServiceLocator.Resolve<IIndependentLocalTypermediaNavigator>().Execute(new ApplicationTuery()).Value.Must().Be(TueryResult);
 
-      class TheApplicationsEndpointDeclaration : BestEffortEndpointDeclaration<TheApplicationsEndpointDeclaration>, IEndpointIdentity
+      class ApplicationEndpointDeclaration : BestEffortEndpointDeclaration<ApplicationEndpointDeclaration>, IEndpointIdentity
       {
-         public static string Name => "TheApplication";
+         public static string Name => "Application";
          public static EndpointId Id => new(Guid.Parse("6D1B5E39-0A47-4C8E-9F26-B3E8D7A41C05"));
 
          readonly declared_by_an_endpoint _specification;
 
-         internal TheApplicationsEndpointDeclaration(declared_by_an_endpoint specification) => _specification = specification;
+         internal ApplicationEndpointDeclaration(declared_by_an_endpoint specification) => _specification = specification;
 
-         protected override void Declare(BestEffortEndpointBuilder endpoint) => _specification.DeclareTheApplication(endpoint);
+         protected override void Declare(BestEffortEndpointBuilder endpoint) => _specification.RegisterHandlersAndObservers(endpoint);
       }
    }
 
@@ -115,5 +115,5 @@ public class Given_one_method_declaring_an_applications_handlers_and_observers :
       public int Number { get; } = number;
    }
 
-   sealed class TheApplicationsTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<TheApplicationsTuery, NumberResource>;
+   sealed class ApplicationTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<ApplicationTuery, NumberResource>;
 }

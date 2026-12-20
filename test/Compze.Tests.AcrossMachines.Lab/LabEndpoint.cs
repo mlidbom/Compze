@@ -12,52 +12,50 @@ using Compze.TypeIdentifiers.DependencyInjection;
 
 namespace Compze.Tests.AcrossMachines.Lab;
 
-///<summary>The lab endpoint: a database-less endpoint served over TCP, answering <see cref="TueryAskedFromAnotherMachine"/>.<br/>
-/// It writes its address to a file once it listens, for a pure client to be told. Given the address of the lab's registry<br/>
-/// server, it also participates in the lab registry there (<see cref="LabRegistry"/>), where a conversing endpoint finds it<br/>
-/// without being told anything.</summary>
+///<summary>Serves <see cref="RemoteLabTuery"/> over TCP. Writes its address to a file for direct<br/>
+/// connections and optionally announces it through <see cref="LabRegistry"/>.</summary>
 static class LabEndpoint
 {
-   ///<summary>Hosts the lab endpoint, listening on <paramref name="listenOn"/>, an address of this machine that the machine<br/>
+   ///<summary>Hosts the lab endpoint, listening on <paramref name="listenAddress"/>, an address of this machine that the machine<br/>
    /// conversing with it can connect to, and writes the endpoint's address to <paramref name="addressFile"/> once it listens.<br/>
-   /// With <paramref name="registryServerListensAt"/>, the endpoint participates in the lab registry on the registry server<br/>
-   /// there, which need not be up yet. Serves until the process is told to stop (Ctrl+C) or is killed.</summary>
-   public static async Task ServeAsync(IPAddress listenOn, FileInfo addressFile, IPEndPoint? registryServerListensAt)
+   /// With <paramref name="registryServerAddress"/>, the endpoint participates in the lab registry on the registry server<br/>
+   /// there, which need not be up yet. Serves until the process receives a stop request (Ctrl+C) or is killed.</summary>
+   public static async Task ServeAsync(IPAddress listenAddress, FileInfo addressFile, IPEndPoint? registryServerAddress)
    {
-      await using var registry = registryServerListensAt is null ? null : NetworkEndpointRegistry.Open(LabRegistry.Name, registryServerListensAt);
+      await using var registry = registryServerAddress is null ? null : NetworkEndpointRegistry.Open(LabRegistry.Name, registryServerAddress);
       var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder());
       await using(host)
       {
-         var endpoint = host.RegisterEndpoint(new Declaration(), new Environment(listenOn, registry));
+         var endpoint = host.RegisterEndpoint(new Declaration(), new Environment(listenAddress, registry));
          await host.StartAsync();
 
          await File.WriteAllTextAsync(addressFile.FullName, endpoint.Address!.ToString());
          Console.WriteLine($"The lab endpoint listens at {endpoint.Address} in {System.Environment.MachineName}.");
 
-         await ToldToStop();
+         await AwaitStopRequestAsync();
       }
    }
 
-   static Task ToldToStop()
+   static Task AwaitStopRequestAsync()
    {
-      var toldToStop = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      var stopRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       Console.CancelKeyPress += (_, cancelKeyPress) =>
       {
          cancelKeyPress.Cancel = true; //The process ends by returning from Main, with the endpoint stopped, not by being terminated here.
-         toldToStop.TrySetResult();
+         stopRequested.TrySetResult();
       };
-      return toldToStop.Task;
+      return stopRequested.Task;
    }
 
    class Declaration : BestEffortEndpointDeclaration<LabEndpointIdentity>
    {
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<TueryAskedFromAnotherMachine>();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<RemoteLabTuery>();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery<TueryAskedFromAnotherMachine, AnswerFromTheLabEndpoint>(async (tuery, _) =>
+         .ForTuery<RemoteLabTuery, LabResponse>(async (tuery, _) =>
          {
             await Task.Delay(tuery.AnswerAfter);
-            return new AnswerFromTheLabEndpoint(answeredByMachine: System.Environment.MachineName, payload: new string('x', tuery.AnswerPayloadCharacters));
+            return new LabResponse(answeredByMachine: System.Environment.MachineName, payload: new string('x', tuery.AnswerPayloadCharacters));
          });
    }
 
@@ -65,18 +63,18 @@ static class LabEndpoint
    /// serialization, and participation in the lab registry when the program was given its registry server's address.</summary>
    class Environment : IEndpointEnvironment
    {
-      readonly IPAddress _listenOn;
+      readonly IPAddress _listenAddress;
       readonly NetworkEndpointRegistry? _registry;
 
-      internal Environment(IPAddress listenOn, NetworkEndpointRegistry? registry)
+      internal Environment(IPAddress listenAddress, NetworkEndpointRegistry? registry)
       {
-         _listenOn = listenOn;
+         _listenAddress = listenAddress;
          _registry = registry;
       }
 
       public void Configure(EndpointBuilder endpointBuilder)
       {
-         endpointBuilder.TcpEndpointTransport(_listenOn);
+         endpointBuilder.TcpEndpointTransport(_listenAddress);
          if(_registry != null) endpointBuilder.ParticipateIn(_registry);
       }
 

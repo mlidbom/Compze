@@ -20,7 +20,7 @@ namespace Compze.Tests.Integration.Serialization;
 public class When_an_endpoint_sends_a_union : UniversalTestBase
 {
    readonly TaskCompletionSource<Destination> _received = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
 
    public When_an_endpoint_sends_a_union() => _endpoint = _host.RegisterEndpoint(new Dispatch(_received));
@@ -41,7 +41,7 @@ public class When_an_endpoint_sends_a_union : UniversalTestBase
    {
       await using var client = TypermediaClient.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), configure =>
       {
-         configure.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransportClient())
+         configure.ConfigureTransport(registrar => registrar.RegisterMatrixClientTransport())
                   .DeclareRequiredTypeMappings(registrar => registrar.RequireIntegrationTestTypeMappings());
       });
       await client.ConnectAsync(_endpoint.Address!);

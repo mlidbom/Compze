@@ -27,7 +27,7 @@ public class ReadinessTypes
    public static ReadinessTypes FromAssemblyContaining<TTessage>()
    {
       var assembly = typeof(TTessage).Assembly;
-      var types = assembly.GetTypes().Where(IsARemotableSingleHandlerTessageType).ToList();
+      var types = assembly.GetTypes().Where(IsRemotableSingleHandlerTessageType).ToList();
       State.Assert(types.Count > 0, $"The assembly {assembly.GetName().Name} contains no remotable single-handler tessage types (tueries, typermedia tommands, exactly-once tommands) — awaiting readiness for nothing is a composition error.");
       return new([..types]);
    }
@@ -48,7 +48,7 @@ public class ReadinessTypes
 
       var types = typeof(TTessage).Assembly.GetTypes()
                                   .Where(type => type.Namespace is {} typeNamespace && (typeNamespace == rootNamespace || typeNamespace.StartsWithOrdinal(rootNamespace + ".")))
-                                  .Where(IsARemotableSingleHandlerTessageType)
+                                  .Where(IsRemotableSingleHandlerTessageType)
                                   .ToList();
       State.Assert(types.Count > 0, $"The namespace subtree {rootNamespace} contains no remotable single-handler tessage types (tueries, typermedia tommands, exactly-once tommands) — awaiting readiness for nothing is a composition error.");
       return new([..types]);
@@ -61,12 +61,12 @@ public class ReadinessTypes
    {
       State.Assert(tessageTypes.Length > 0, () => "Awaiting readiness for nothing is a composition error.");
       foreach(var tessageType in tessageTypes)
-         State.Assert(IsARemotableSingleHandlerTessageType(tessageType),
+         State.Assert(IsRemotableSingleHandlerTessageType(tessageType),
                       $"{tessageType.GetFullNameCompilable()} is not a remotable single-handler tessage type. Readiness is awaited on concrete tueries, typermedia tommands, and exactly-once tommands — tevents are multi-subscriber, have no one handler to await, and their delivery is fully served by the peer topology's queue-while-down machinery.");
       return new([..tessageTypes]);
    }
 
-   static bool IsARemotableSingleHandlerTessageType(Type type) =>
+   static bool IsRemotableSingleHandlerTessageType(Type type) =>
       type is { IsClass: true, IsAbstract: false, IsGenericTypeDefinition: false }
       && (type.Is<IExactlyOneReceiverTessage>() && type.Is<IRemotableTessage>());
 }

@@ -26,8 +26,8 @@ public class When_the_interner_cannot_read_its_spelling_table
       const string database = "lookup-without-spellings";
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       //The specification moves a table of the database away from its name, so the database's schema is its own, not one the pool keeps.
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers)
-             .CurrentTestsStandaloneStorage(database).RequireIntegrationTestTypeMappings().DocumentDb();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers)
+             .RegisterMatrixStandaloneStorage(database).RequireIntegrationTestTypeMappings().DocumentDb();
       using IDependencyInjectionContainer container = builder.Build();
       var map = container.RootResolver.Resolve<ITypeMap>();
       var interner = container.RootResolver.Resolve<ITypeIdInterner>();

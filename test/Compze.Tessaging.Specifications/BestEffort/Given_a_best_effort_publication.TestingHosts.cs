@@ -29,7 +29,7 @@ public partial class Given_a_best_effort_publication
       await receiving.StartAsync();
 
       await using var relay = await DeliveryRelay.StartAsync(receiver.Address!);
-      await using var sending = CurrentTestsEndpointHost.Create();
+      await using var sending = MatrixEndpointHost.Create();
       var sender = await StartPublisherAsync(sending, discovery, new ControlledEndpointDiscovery.Peer(receiver, typeof(AddTuery), relay.Address));
       var publisher = sender.ServiceLocator.Resolve<IIndependentTeventPublisher>();
       var acknowledgement = relay.Interrupt(Exchange.BestEffortTevent, At.Reply);
@@ -51,12 +51,12 @@ public partial class Given_a_best_effort_publication
    static async Task PublishBetweenTestingHostsAsync(bool retireConnectionWhileHandling)
    {
       using var discovery = new ControlledEndpointDiscovery();
-      await using var receiving = CurrentTestsEndpointHost.Create();
+      await using var receiving = MatrixEndpointHost.Create();
       var subscriber = new HeldSubscriber();
       var receiver = receiving.RegisterEndpoint(subscriber);
       await receiving.StartAsync();
 
-      await using var sending = CurrentTestsEndpointHost.Create();
+      await using var sending = MatrixEndpointHost.Create();
       var sender = await StartPublisherAsync(sending, discovery, new ControlledEndpointDiscovery.Peer(receiver, typeof(AddTuery)));
       await sender.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new CountedPublication());
       if(retireConnectionWhileHandling)
@@ -71,7 +71,7 @@ public partial class Given_a_best_effort_publication
 
    [PCT] public async Task a_testing_host_waits_for_its_own_subscriber_to_handle_the_tevent()
    {
-      await using var host = CurrentTestsEndpointHost.Create();
+      await using var host = MatrixEndpointHost.Create();
       var sender = host.RegisterEndpoint(new Publisher());
       var subscriber = new HeldSubscriber();
       host.RegisterEndpoint(subscriber);

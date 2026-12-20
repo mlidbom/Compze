@@ -250,8 +250,8 @@ What each of these looks like to a conversation was observed, not only reasoned:
   idle failed one exchange after the peer was back: 6 of 8 tueries in the lab.
 - **A pure client can declare the transport's client side:** `TcpEndpointTransportClient()`, and
   `NamedPipeEndpointTransportClient()` for named pipes. Only the HTTP transport offered that before.
-- **The Tcp leg of the matrix:** `Tcp` in the `Transport` enum, a case in `CurrentTestsEndpointTransport` and in
-  `CurrentTestsEndpointTransportClient`, the `.example` and `.github-ci` combination files, and both matrices
+- **The Tcp leg of the matrix:** `Tcp` in the `Transport` enum, a case in `MatrixTransportRegistrations.RegisterMatrixEndpointTransport` and in
+  `MatrixTransportRegistrations.RegisterMatrixClientTransport`, the `.example` and `.github-ci` combination files, and both matrices
   of `ci.yml`, which at the full cross product makes 60 Linux jobs (from 40) and 24 Windows jobs (from 16). On
   the matrix the transport listens on loopback, with the testing host's `InterprocessEndpointRegistry`
   unchanged: the registry stores address URIs and doesn't care which transport they belong to.
@@ -365,9 +365,10 @@ Besides the address it listens on:
     across machines, whose connect to its registry server had 10 seconds of its own until then.
   - Specified on one machine for both transports: a pure client's connect to an address no peer responds to
     fails with `TessageNotExecutedException` within the five seconds
-    (`When_a_pure_client_connects_to_an_address_where_nothing_answers_the_connect`). Keepalive cannot be
+    (`When_a_pure_client_connects_to_an_address_where_nothing_responds_to_the_connection_attempt`). Keepalive cannot be
     specified on one machine, whose operating system responds to the probes.
-  - Run 2026-11-14 on .NET 10, against a server that accepts and never responds, and an address where no peer responds: both `HttpClient.Timeout` and `ConnectTimeout` end the request in a `TaskCanceledException` whose
+  - Run 2026-11-14 on .NET 10, against a server that accepts and never responds, and an address where no peer responds:
+    both `HttpClient.Timeout` and `ConnectTimeout` end the request in a `TaskCanceledException` whose
     `InnerException` is a `TimeoutException`. Only the messages distinguish the two. A caller's own cancellation
     has no `TimeoutException` inside.
   - Not run: that keepalive ends an HTTP request to a vanished machine. The lab can't serve HTTP: its program

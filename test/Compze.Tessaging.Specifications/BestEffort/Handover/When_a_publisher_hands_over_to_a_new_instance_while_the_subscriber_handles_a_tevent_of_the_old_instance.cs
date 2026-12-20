@@ -36,7 +36,7 @@ public class When_a_publisher_hands_over_to_a_new_instance_while_the_subscriber_
       await newInstance.PublishAsync(2);
       await newInstanceTevent.Arrived;
       newInstanceTevent.Forward();
-      await _topology.Happenings.GiveTheChanceToHappenAsync(Began(2), NewInstanceOvertakingTimeout);
+      await _topology.Happenings.WaitForPossibleOccurrenceAsync(Began(2), NewInstanceOvertakingTimeout);
       _topology.ResumeTeventHandling(1);
       await _topology.Happenings.AwaitAsync(Handled(2));
       await _topology.Happenings.AwaitAsync(StartNotice, times: 2);

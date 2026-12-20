@@ -105,14 +105,14 @@ public abstract class NavigationSpecification<TResult>
       internal override TResult Navigate(IOngoingNavigation navigation)
       {
          var previousResult = _previous.Navigate(navigation);
-         navigation.ThrowIfTheNextStepCannotStart();
+         navigation.ThrowIfStepCannotStart();
          return _select(previousResult);
       }
 
       internal override async Task<TResult> NavigateAsync(IOngoingNavigation navigation)
       {
          var previousResult = await _previous.NavigateAsync(navigation).caf();
-         navigation.ThrowIfTheNextStepCannotStart();
+         navigation.ThrowIfStepCannotStart();
          return _select(previousResult);
       }
    }
@@ -131,14 +131,14 @@ public abstract class NavigationSpecification<TResult>
       internal override TNext Navigate(IOngoingNavigation navigation)
       {
          var previousResult = _previous.Navigate(navigation);
-         navigation.ThrowIfTheNextStepCannotStart();
+         navigation.ThrowIfStepCannotStart();
          return navigation.Get(_nextTuery(previousResult));
       }
 
       internal override async Task<TNext> NavigateAsync(IOngoingNavigation navigation)
       {
          var previousResult = await _previous.NavigateAsync(navigation).caf();
-         navigation.ThrowIfTheNextStepCannotStart();
+         navigation.ThrowIfStepCannotStart();
          var currentTuery = _nextTuery(previousResult);
          return await navigation.GetAsync(currentTuery).caf();
       }
@@ -157,14 +157,14 @@ public abstract class NavigationSpecification<TResult>
       internal override TNext Navigate(IOngoingNavigation navigation)
       {
          var previousResult = _previous.Navigate(navigation);
-         navigation.ThrowIfTheNextStepCannotStart();
+         navigation.ThrowIfStepCannotStart();
          return navigation.Post(_next(previousResult));
       }
 
       internal override async Task<TNext> NavigateAsync(IOngoingNavigation navigation)
       {
          var previousResult = await _previous.NavigateAsync(navigation).caf();
-         navigation.ThrowIfTheNextStepCannotStart();
+         navigation.ThrowIfStepCannotStart();
          var currentTommand = _next(previousResult);
          return await navigation.PostAsync(currentTommand).caf();
       }
@@ -183,14 +183,14 @@ public abstract class NavigationSpecification<TResult>
       internal override void Navigate(IOngoingNavigation navigation)
       {
          var previousResult = _previous.Navigate(navigation);
-         navigation.ThrowIfTheNextStepCannotStart();
+         navigation.ThrowIfStepCannotStart();
          navigation.Post(_next(previousResult));
       }
 
       internal override async Task NavigateAsync(IOngoingNavigation navigation)
       {
          var previousResult = await _previous.NavigateAsync(navigation).caf();
-         navigation.ThrowIfTheNextStepCannotStart();
+         navigation.ThrowIfStepCannotStart();
          var currentTommand = _next(previousResult);
          await navigation.PostAsync(currentTommand).caf();
       }

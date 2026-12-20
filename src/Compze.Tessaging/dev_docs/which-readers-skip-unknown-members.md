@@ -32,7 +32,7 @@ failure still rolls back the batch. The sender's turn covers registration and qu
 so a redelivery cannot overtake the original. Only new admissions enter the queues.
 After a crash the receiver queues unhandled rows before taking new arrivals.
 
-`TransportTessage.InComing` knows the kind from the mapped envelope on first receipt,
+`TransportTessage.Incoming` knows the kind from the mapped envelope on first receipt,
 recovery and administrative retry. Observers and handlers read the same kind of
 value, with the same identity checks. Skipping a member changes no inbox row, order,
 handling transaction or retry policy. Best-effort delivery uses the same reader

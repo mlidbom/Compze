@@ -25,8 +25,8 @@ public partial class When_delivery_is_interrupted
 
    [PCT] public async Task retiring_a_stuck_sender_reports_a_fatal_failure_and_retains_ownership_until_its_send_ends()
    {
-      await using var sendersHost = CurrentTestsEndpointHost.Create();
-      await using var receiversHost = CurrentTestsEndpointHost.Create();
+      await using var sendersHost = MatrixEndpointHost.Create();
+      await using var receiversHost = MatrixEndpointHost.Create();
       var sender = sendersHost.RegisterEndpoint(new Sender());
       var target = receiversHost.RegisterEndpoint(new Receiver());
       await sendersHost.StartAsync();
@@ -42,7 +42,7 @@ public partial class When_delivery_is_interrupted
       connection.StartDelivery();
       var queue = queues.GetOrCreateQueue(Receiver.Id);
       queue.TryReserveSlot().Must().BeTrue();
-      var position = queue.EnqueueReservedTevent(TransportTessage.OutGoing.Create(PublisherTevent.WrapTevent(new SequencedBestEffortTevent()), TessageId.New(), map, serializer));
+      var position = queue.EnqueueReservedTevent(TransportTessage.Outgoing.Create(PublisherTevent.WrapTevent(new SequencedBestEffortTevent()), TessageId.New(), map, serializer));
       position.Must().NotBeNull();
       queue.Commit(position!).Must().BeTrue();
       //The router's fatal-failure reporter is independent of the test hosts that provide the real transport.
@@ -51,7 +51,7 @@ public partial class When_delivery_is_interrupted
       try
       {
          await sending.Task.WaitAsync(TestTimeout);
-         connection.BeginStoppingDelivery();
+         connection.RequestDeliveryStop();
          retiring = connection.RetireAsync(fatal);
          await fatal.FirstReported.WaitAsync(TestTimeout);
          (fatal.Reported.Single() is TimeoutException).Must().BeTrue();
@@ -67,8 +67,8 @@ public partial class When_delivery_is_interrupted
 
    static async Task BestEffortAsync(bool queueForPeer)
    {
-      await using var sendersHost = CurrentTestsEndpointHost.Create();
-      await using var receiversHost = CurrentTestsEndpointHost.Create();
+      await using var sendersHost = MatrixEndpointHost.Create();
+      await using var receiversHost = MatrixEndpointHost.Create();
       var sender = sendersHost.RegisterEndpoint(new Sender());
       var receiver = new Receiver();
       var target = receiversHost.RegisterEndpoint(receiver);
@@ -93,7 +93,7 @@ public partial class When_delivery_is_interrupted
          {
             firstInFlight.SetResult();
             await failFirst.Task.WaitAsync(TestTimeout, token);
-            throw PeerExchangeFailedException.Unanswered(address, new IOException("The in-flight tevent lost its reply."));
+            throw PeerExchangeFailedException.FromMissingReply(address, new IOException("The in-flight tevent lost its reply."));
          }
          await transport.PostAsync(outgoing, address, token);
       });
@@ -139,7 +139,7 @@ public partial class When_delivery_is_interrupted
       void Publish(int number)
       {
          var tevent = PublisherTevent.WrapTevent(new SequencedBestEffortTevent { SequenceNumber = number });
-         var outgoing = TransportTessage.OutGoing.Create(tevent, TessageId.New(), map, serializer);
+         var outgoing = TransportTessage.Outgoing.Create(tevent, TessageId.New(), map, serializer);
          numbers[outgoing.TessageId] = number;
          queue.TryReserveSlot().Must().BeTrue();
          tracker.QueuedForBestEffortDelivery(outgoing, Receiver.Id);
@@ -162,7 +162,7 @@ public partial class When_delivery_is_interrupted
       public async Task<TResult> GetAsync<TResult>(ITuery<TResult> query, EndpointAddress address, CancellationToken cancellationToken = default) where TResult : class
       {
          var queryNumber = Interlocked.Increment(ref _queries);
-         if(queryNumber == 2) throw PeerExchangeFailedException.BeforeSending("The first discovery probe failed.");
+         if(queryNumber == 2) throw PeerExchangeFailedException.FromSendPreparationFailure("The first discovery probe failed.");
          if(queryNumber == 3)
          {
             AwaitingRecovery.SetResult();

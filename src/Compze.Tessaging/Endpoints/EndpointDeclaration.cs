@@ -84,7 +84,7 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
    /// <c>Declare</c> override, then the build.</summary>
    private protected void ConfigureSharedAspects(EndpointBuilder builder)
    {
-      if(HandlerAvailabilityTimeout is {} patience) builder.SetHandlerAvailabilityTimeout(patience);
+      if(HandlerAvailabilityTimeout is {} timeout) builder.SetHandlerAvailabilityTimeout(timeout);
 
       builder.RequirePeers([.. RequiredPeers])
              .DoNotQueueTeventsFor([.. UnqueuedPeers])

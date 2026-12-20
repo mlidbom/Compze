@@ -20,30 +20,27 @@ namespace Compze.Tessaging._internal.Transport.Tcp;
 /// says how soon the operating system then fails the connection, and the read with it.</remarks>
 static class TcpConnection
 {
-   ///<summary>Returns a blocking socket connected to <paramref name="serverListensAt"/>, which the caller owns. Connecting<br/>
-   /// needs no thread-pool thread and gives up when nothing answers within <paramref name="patience"/>, usually<br/>
-   /// <see cref="VanishedMachineDetection.PatienceForTheConnect"/>. The TCP transport's client connects so, and so does<br/>
-   /// Compze.Hosting's registry across machines.</summary>
-   ///<remarks>For a host name, <see cref="TcpConnectByName"/> overlaps blocking connects so one unanswered address cannot<br/>
-   /// keep another from answering. The one <see cref="PoolFreeTimer"/> includes name resolution and all the attempts.</remarks>
-   ///<exception cref="TimeoutException">Nothing answered the connect within the patience: the machine is paused, turned off or<br/>
-   /// cut off from the network, or a firewall drops the connect.</exception>
+   ///<summary>Connects a blocking socket to <paramref name="serverAddress"/> without using a thread pool thread.<br/>
+   /// The caller owns the socket. <paramref name="timeout"/> normally comes from <see cref="VanishedMachineDetection.ConnectionTimeout"/>.</summary>
+   ///<remarks><see cref="TcpHostConnector"/> overlaps connection attempts when resolving a host.<br/>
+   /// A single <see cref="DedicatedThreadTimer"/> covers DNS resolution and all attempts.</remarks>
+   ///<exception cref="TimeoutException">The connection timeout elapsed before a connection could be established.</exception>
    ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
    ///<exception cref="SocketException">The connect failed otherwise, such as when it was refused.</exception>
-   internal static Socket Connect(EndPoint serverListensAt, TimeSpan patience, CancellationToken cancellationToken)
+   internal static Socket Connect(EndPoint serverAddress, TimeSpan timeout, CancellationToken cancellationToken)
    {
-      using var patienceOrCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-      using var timer = PoolFreeTimer.Schedule(patience, patienceOrCancellation.Cancel);
+      using var timeoutOrCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+      using var timer = DedicatedThreadTimer.Schedule(timeout, timeoutOrCancellation.Cancel);
       try
       {
-         patienceOrCancellation.Token.ThrowIfCancellationRequested();
-         if(serverListensAt is DnsEndPoint host) return TcpConnectByName.Connect(host, patienceOrCancellation.Token);
-         return ConnectToAddress(serverListensAt, patienceOrCancellation.Token);
+         timeoutOrCancellation.Token.ThrowIfCancellationRequested();
+         if(serverAddress is DnsEndPoint host) return TcpHostConnector.Connect(host, timeoutOrCancellation.Token);
+         return ConnectToAddress(serverAddress, timeoutOrCancellation.Token);
       }
-      catch(Exception endedEarly) when(endedEarly is SocketException or ObjectDisposedException or OperationCanceledException && patienceOrCancellation.IsCancellationRequested)
+      catch(Exception endedEarly) when(endedEarly is SocketException or ObjectDisposedException or OperationCanceledException && timeoutOrCancellation.IsCancellationRequested)
       {
          cancellationToken.ThrowIfCancellationRequested();
-         throw new TimeoutException($"Nothing responded to a connect to {serverListensAt} within {patience.TotalSeconds:0.#} seconds.", endedEarly);
+         throw new TimeoutException($"Nothing responded to a connect to {serverAddress} within {timeout.TotalSeconds:0.#} seconds.", endedEarly);
       }
    }
 
@@ -88,12 +85,12 @@ static class TcpConnection
 
    ///<summary>The connection over <paramref name="connectedSocket"/>, which the returned stream owns: disposing the<br/>
    /// stream closes the socket.</summary>
-   internal static Stream StreamOver(Socket connectedSocket)
+   internal static Stream CreateNetworkStream(Socket connectedSocket)
    {
       try
       {
          connectedSocket.NoDelay = true;
-         VanishedMachineDetection.TurnKeepaliveOn(connectedSocket);
+         VanishedMachineDetection.EnableKeepalive(connectedSocket);
          return new NetworkStream(connectedSocket, ownsSocket: true);
       }
       catch //Resource cleanup, not handling: no stream came to own the socket, so nothing else will close it.

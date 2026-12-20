@@ -26,17 +26,17 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
-///<summary>An exactly-once endpoint whose tevent store keeps orders, each of whose tevents is an exactly-once tevent, whose orders a<br/>
+///<summary>An exactly-once endpoint whose tevent store persists orders, each of whose tevents is an exactly-once tevent, whose orders a<br/>
 /// strictly local tommand places through the endpoint's <see cref="IIndependentLocalTypermediaNavigator"/>, and whose placed orders a<br/>
 /// composed observer observes. Its stop closes it to every unit of work that would begin publishing or sending through it, and waits<br/>
 /// for those that began before: nothing commits through it once the stop has begun, and what commits before is observed before the<br/>
 /// stop completes, and written before the endpoint gives up its process lock.</summary>
 public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
    readonly IThreadGate _observerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), nameof(_observerGate));
-   readonly IThreadGate _gateAfterPlacingAnOrder = IThreadGate.NewOpen(WaitTimeout.Seconds(30), nameof(_gateAfterPlacingAnOrder));
+   readonly IThreadGate _orderPlacementGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), nameof(_orderPlacementGate));
    IIndependentLocalTypermediaNavigator _navigator = null!;
 
    public Given_an_exactly_once_endpoint_whose_placed_orders_are_observed() => _endpoint = _host.RegisterEndpoint(new OrdersEndpointDeclaration(this));
@@ -50,45 +50,45 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
    protected override async Task DisposeAsyncInternal()
    {
       _observerGate.Open();
-      _gateAfterPlacingAnOrder.Open();
+      _orderPlacementGate.Open();
       await _host.DisposeAsync();
    }
 
-   static string TheEndpointNamed => $"Endpoint '{OrdersEndpointDeclaration.Name}' ({OrdersEndpointDeclaration.Id})";
+   static string EndpointDescription => $"Endpoint '{OrdersEndpointDeclaration.Name}' ({OrdersEndpointDeclaration.Id})";
 
-   Task PlaceAnOrderThroughTheNavigatorAsync(EntityId orderId) => _navigator.ExecuteAsync(new PlaceAnOrder(orderId));
+   Task PlaceOrderThroughNavigatorAsync(EntityId orderId) => _navigator.ExecuteAsync(new PlaceOrderTommand(orderId));
 
-   bool TheOrderIsStored(EntityId orderId) =>
+   bool IsOrderStored(EntityId orderId) =>
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<ITaggregateStoreReader>().TryGet<Order>(orderId, out _));
 
    public class after_it_stops : Given_an_exactly_once_endpoint_whose_placed_orders_are_observed
    {
-      readonly EntityId _orderPlacedThroughTheNavigator = EntityId.New();
-      readonly EntityId _orderPlacedInAUnitOfWorkOfItsOwn = EntityId.New();
-      InvalidOperationException? _refusalOfTheNavigatorsTommand;
-      InvalidOperationException? _refusalOfTheUnitOfWorkOfItsOwn;
+      readonly EntityId _navigatorOrderId = EntityId.New();
+      readonly EntityId _independentOrderId = EntityId.New();
+      InvalidOperationException? _navigatorRejection;
+      InvalidOperationException? _unitOfWorkRejection;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
          await _endpoint.StopAsync();
 
-         try { await PlaceAnOrderThroughTheNavigatorAsync(_orderPlacedThroughTheNavigator); }
-         catch(InvalidOperationException refusal) { _refusalOfTheNavigatorsTommand = refusal; }
+         try { await PlaceOrderThroughNavigatorAsync(_navigatorOrderId); }
+         catch(InvalidOperationException rejection) { _navigatorRejection = rejection; }
 
-         try { _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork => Order.Place(unitOfWork.TaggregateStoreUpdater(), _orderPlacedInAUnitOfWorkOfItsOwn)); }
-         catch(InvalidOperationException refusal) { _refusalOfTheUnitOfWorkOfItsOwn = refusal; }
+         try { _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork => Order.Place(unitOfWork.TaggregateStoreUpdater(), _independentOrderId)); }
+         catch(InvalidOperationException rejection) { _unitOfWorkRejection = rejection; }
       }
 
-      [PCT] public void placing_an_order_through_its_local_navigator_is_refused_naming_the_endpoint() =>
-         _refusalOfTheNavigatorsTommand.Must().NotBeNull().Actual.Message.Must().Contain(TheEndpointNamed);
+      [PCT] public void placing_an_order_through_its_local_navigator_is_rejected_naming_the_endpoint() =>
+         _navigatorRejection.Must().NotBeNull().Actual.Message.Must().Contain(EndpointDescription);
 
-      [PCT] public void placing_an_order_in_a_unit_of_work_of_its_own_is_refused_naming_the_endpoint() =>
-         _refusalOfTheUnitOfWorkOfItsOwn.Must().NotBeNull().Actual.Message.Must().Contain(TheEndpointNamed);
+      [PCT] public void placing_an_order_in_a_unit_of_work_of_its_own_is_rejected_naming_the_endpoint() =>
+         _unitOfWorkRejection.Must().NotBeNull().Actual.Message.Must().Contain(EndpointDescription);
 
       [PCT] public void neither_order_is_stored() =>
-         new { ThroughTheNavigator = TheOrderIsStored(_orderPlacedThroughTheNavigator), InAUnitOfWorkOfItsOwn = TheOrderIsStored(_orderPlacedInAUnitOfWorkOfItsOwn) }
-           .Must().Satisfy(it => !it.ThroughTheNavigator && !it.InAUnitOfWorkOfItsOwn);
+         new { NavigatorOrderStored = IsOrderStored(_navigatorOrderId), IndependentOrderStored = IsOrderStored(_independentOrderId) }
+           .Must().Satisfy(it => !it.NavigatorOrderStored && !it.IndependentOrderStored);
 
       [PCT] public void the_observer_observes_neither_order() => _observerGate.Passed.Must().Be(0);
    }
@@ -98,49 +98,49 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
    public class when_it_stops_while_a_unit_of_work_that_has_placed_an_order_has_not_committed : Given_an_exactly_once_endpoint_whose_placed_orders_are_observed
    {
       readonly EntityId _orderPlaced = EntityId.New();
-      bool _theStopCompletedWhileTheUnitOfWorkWasHeld;
-      Exception? _failureOfTheUnitOfWork;
-      int _observedWhenTheStopCompleted;
+      bool _stopCompletedDuringUnitOfWork;
+      Exception? _unitOfWorkFailure;
+      int _observationCountAtStop;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _gateAfterPlacingAnOrder.Close();
-         var placing = Task.Run(() => PlaceAnOrderThroughTheNavigatorAsync(_orderPlaced));
-         await _gateAfterPlacingAnOrder.AwaitQueueLengthEqualToAsync(1);
+         _orderPlacementGate.Close();
+         var placing = Task.Run(() => PlaceOrderThroughNavigatorAsync(_orderPlaced));
+         await _orderPlacementGate.AwaitQueueLengthEqualToAsync(1);
 
          var stopping = _endpoint.StopAsync();
-         var observedWhenTheStopCompleted = stopping.ContinueWith(_ => _observerGate.Passed, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+         var observationCountAtStop = stopping.ContinueWith(_ => _observerGate.Passed, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
          //Time enough for a stop that didn't wait for the unit of work to complete.
-         _theStopCompletedWhileTheUnitOfWorkWasHeld = await stopping.CompletesWithinAsync(TimeSpan.FromMilliseconds(500));
-         _gateAfterPlacingAnOrder.Open();
+         _stopCompletedDuringUnitOfWork = await stopping.CompletesWithinAsync(TimeSpan.FromMilliseconds(500));
+         _orderPlacementGate.Open();
 
-         _failureOfTheUnitOfWork = await FailureOf(placing);
+         _unitOfWorkFailure = await GetFailureAsync(placing);
          await stopping;
-         _observedWhenTheStopCompleted = await observedWhenTheStopCompleted;
+         _observationCountAtStop = await observationCountAtStop;
       }
 
-      static async Task<Exception?> FailureOf(Task task)
+      static async Task<Exception?> GetFailureAsync(Task task)
       {
          await Task.WhenAny(task);
          return task.Exception?.InnerException;
       }
 
-      [PCT] public void the_stop_does_not_complete_while_the_unit_of_work_is_held() => _theStopCompletedWhileTheUnitOfWorkWasHeld.Must().BeFalse();
+      [PCT] public void the_stop_does_not_complete_while_the_unit_of_work_is_held() => _stopCompletedDuringUnitOfWork.Must().BeFalse();
 
-      [PCT] public void the_unit_of_work_commits_without_failing() => _failureOfTheUnitOfWork.Must().BeNull();
+      [PCT] public void the_unit_of_work_commits_without_failing() => _unitOfWorkFailure.Must().BeNull();
 
-      [PCT] public void the_order_is_stored() => TheOrderIsStored(_orderPlaced).Must().BeTrue();
+      [PCT] public void the_order_is_stored() => IsOrderStored(_orderPlaced).Must().BeTrue();
 
-      [PCT] public void the_observer_has_observed_the_order_when_the_stop_completes() => _observedWhenTheStopCompleted.Must().Be(1);
+      [PCT] public void the_observer_has_observed_the_order_when_the_stop_completes() => _observationCountAtStop.Must().Be(1);
    }
 
    ///<summary>The stop would wait for the unit of work it runs in, which can't end before the stop does.</summary>
    public class when_it_is_stopped_in_a_unit_of_work_that_has_placed_an_order : Given_an_exactly_once_endpoint_whose_placed_orders_are_observed
    {
       readonly EntityId _orderPlaced = EntityId.New();
-      bool _theStopHadFailedWhenItReturned;
-      string _theStopsFailure = "";
+      bool _stopFaultedSynchronously;
+      string _stopFailureMessage = "";
 
       protected override async Task InitializeAsyncInternal()
       {
@@ -149,19 +149,19 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
          {
             Order.Place(unitOfWork.TaggregateStoreUpdater(), _orderPlaced);
             var stopping = _endpoint.StopAsync();
-            _theStopHadFailedWhenItReturned = stopping.IsFaulted;
-            _theStopsFailure = stopping.Exception?.InnerException?.Message ?? "";
+            _stopFaultedSynchronously = stopping.IsFaulted;
+            _stopFailureMessage = stopping.Exception?.InnerException?.Message ?? "";
          });
       }
 
-      [PCT] public void the_stop_has_failed_when_it_returns() => _theStopHadFailedWhenItReturned.Must().BeTrue();
+      [PCT] public void the_stop_has_failed_when_it_returns() => _stopFaultedSynchronously.Must().BeTrue();
 
       [PCT] public void its_failure_says_that_it_could_never_complete_as_it_would_wait_for_the_unit_of_work_it_runs_in() =>
-         _theStopsFailure.Must().Contain($"was called in a unit of work that has published or sent through endpoint '{OrdersEndpointDeclaration.Name}' ({OrdersEndpointDeclaration.Id}), so it could never complete");
+         _stopFailureMessage.Must().Contain($"was called in a unit of work that has published or sent through endpoint '{OrdersEndpointDeclaration.Name}' ({OrdersEndpointDeclaration.Id}), so it could never complete");
 
       [PCT] public void the_endpoint_goes_on_running() => _endpoint.IsRunning.Must().BeTrue();
 
-      [PCT] public void the_order_the_unit_of_work_placed_is_stored() => TheOrderIsStored(_orderPlaced).Must().BeTrue();
+      [PCT] public void the_order_the_unit_of_work_placed_is_stored() => IsOrderStored(_orderPlaced).Must().BeTrue();
    }
 
    ///<summary>The disposal's stop would wait for the unit of work it runs in, which can't end before the disposal does. The endpoint<br/>
@@ -169,8 +169,8 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
    public class when_it_is_disposed_in_a_unit_of_work_that_has_placed_an_order : Given_an_exactly_once_endpoint_whose_placed_orders_are_observed
    {
       readonly EntityId _orderPlaced = EntityId.New();
-      bool _theDisposalHadFailedWhenItReturned;
-      string _theDisposalsFailure = "";
+      bool _disposalFaultedSynchronously;
+      string _disposalFailureMessage = "";
 
       protected override async Task InitializeAsyncInternal()
       {
@@ -179,25 +179,25 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
          {
             Order.Place(unitOfWork.TaggregateStoreUpdater(), _orderPlaced);
             var disposing = _endpoint.DisposeAsync().AsTask();
-            _theDisposalHadFailedWhenItReturned = disposing.IsFaulted;
-            _theDisposalsFailure = disposing.Exception?.InnerException?.Message ?? "";
+            _disposalFaultedSynchronously = disposing.IsFaulted;
+            _disposalFailureMessage = disposing.Exception?.InnerException?.Message ?? "";
          });
       }
 
-      [PCT] public void the_disposal_has_failed_when_it_returns() => _theDisposalHadFailedWhenItReturned.Must().BeTrue();
+      [PCT] public void the_disposal_has_failed_when_it_returns() => _disposalFaultedSynchronously.Must().BeTrue();
 
       [PCT] public void its_failure_says_that_it_could_never_complete_as_it_would_wait_for_the_unit_of_work_it_runs_in() =>
-         _theDisposalsFailure.Must().Contain($"was called in a unit of work that has published or sent through endpoint '{OrdersEndpointDeclaration.Name}' ({OrdersEndpointDeclaration.Id}), so it could never complete");
+         _disposalFailureMessage.Must().Contain($"was called in a unit of work that has published or sent through endpoint '{OrdersEndpointDeclaration.Name}' ({OrdersEndpointDeclaration.Id}), so it could never complete");
 
       [PCT] public void the_endpoint_goes_on_running() => _endpoint.IsRunning.Must().BeTrue();
 
-      [PCT] public void the_order_the_unit_of_work_placed_is_stored() => TheOrderIsStored(_orderPlaced).Must().BeTrue();
+      [PCT] public void the_order_the_unit_of_work_placed_is_stored() => IsOrderStored(_orderPlaced).Must().BeTrue();
    }
 
-   void Place(PlaceAnOrder tommand, IUnitOfWorkResolver unitOfWork)
+   void Place(PlaceOrderTommand tommand, IUnitOfWorkResolver unitOfWork)
    {
       Order.Place(unitOfWork.TaggregateStoreUpdater(), tommand.OrderId);
-      _gateAfterPlacingAnOrder.AwaitPassThrough();
+      _orderPlacementGate.AwaitPassThrough();
    }
 
    void Observe(IOrderTevent.IPlaced _) => _observerGate.AwaitPassThrough();
@@ -213,7 +213,7 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) =>
-         handle.ForTommand<PlaceAnOrder>(_specification.Place);
+         handle.ForTommand<PlaceOrderTommand>(_specification.Place);
 
       protected override void ObserveTevents(ITeventObservationRegistrar observe) =>
          observe.ForTevent<IOrderTevent.IPlaced>((placed, _) => _specification.Observe(placed));
@@ -221,7 +221,7 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.TeventStore(store => store.Taggregate(dependencies => new Order(dependencies)));
    }
 
-   sealed class PlaceAnOrder(EntityId orderId) : StrictlyLocal.Tommands.StrictlyLocalTommand
+   sealed class PlaceOrderTommand(EntityId orderId) : StrictlyLocal.Tommands.StrictlyLocalTommand
    {
       internal EntityId OrderId { get; } = orderId;
    }
@@ -244,7 +244,7 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
 
    public sealed class Order : Taggregate<Order, IOrderTevent, OrderTevent, IOrderTevent<IOrderTevent>, OrderTevent<OrderTevent>>
    {
-      //An order keeps no state, so no tevent has an applier.
+      //An order maintains no state, so no tevent has an applier.
       static readonly TeventRouting<Order, IOrderTevent> Appliers = DeclareAppliers(it => it.IgnoreUnhandled<IOrderTevent>());
 
       protected override TeventRouting TeventAppliers => Appliers;

@@ -26,11 +26,11 @@ public static class TcpEndpointTransportRegistrar
    public static IComponentRegistrar TcpEndpointTransport(this IComponentRegistrar registrar, IPAddress listenAddress)
    {
       //review-naming: TcpEndpointTransport parallels NamedPipeEndpointTransport.
-      TcpAddress.AssertAServerCanListenOn(listenAddress);
+      TcpAddress.AssertValidListenAddress(listenAddress);
 
       return registrar.TcpEndpointTransportClient()
-                      .EndpointInformationQueryTransportIfNotRegistered()
-                      .TcpEndpointTransportServerIfNotRegistered(listenAddress);
+                      .RegisterEndpointInformationQueryTransportIfMissing()
+                      .RegisterTcpEndpointTransportServerIfMissing(listenAddress);
    }
 
    extension(IComponentRegistrar @this)

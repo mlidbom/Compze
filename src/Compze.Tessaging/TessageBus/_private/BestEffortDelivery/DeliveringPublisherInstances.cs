@@ -19,7 +19,7 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 /// before the new one's tevents are handled and its start notices accepted: it handles the one tevent the previous<br/>
 /// instance may still have in flight, or sees the previous instance's connection end, or gives up waiting after<br/>
 /// <see cref="HandoverTimeout"/>. What the previous instance delivers after that is dropped, as best-effort allows.</remarks>
-///<remarks>Which instance is newer is decided by when the instances were created (<see cref="EndpointInstance.StartedAfter"/>),<br/>
+///<remarks>Which instance is newer is decided by when the instances were created (<see cref="EndpointInstance.IsNewerThan"/>),<br/>
 /// never by which of them reached this endpoint first. An older instance becomes the delivering instance again only once the<br/>
 /// delivering instance's connection has ended and nothing of it is being handled, as when a new instance crashed while the old<br/>
 /// one runs on: a handover of its own, whose start-notice handlers this endpoint requests itself, since the old instance sends<br/>
@@ -118,7 +118,7 @@ sealed class DeliveringPublisherInstances : IDisposable
          if(_delivering == null) _delivering = new Instance(instance, sender, requestStartHandlersOnHandover: false);
          else if(_delivering.Is(instance)) _delivering.Sender = sender;
          else if(_previous?.Is(instance) == true) UpdatePreviousInstanceConnection(sender);
-         else if(instance.StartedAfter(_delivering.Identity)) HandOverTo(new Instance(instance, sender, requestStartHandlersOnHandover: false));
+         else if(instance.IsNewerThan(_delivering.Identity)) HandOverTo(new Instance(instance, sender, requestStartHandlersOnHandover: false));
          else if(IsDeliveringInstanceDisconnectedAndIdle)
          {
             _owner.Log().Info($"{_delivering.Identity} delivers no more: its connection has ended. Best-effort tevents of the earlier {instance} are handled again, from now on.");

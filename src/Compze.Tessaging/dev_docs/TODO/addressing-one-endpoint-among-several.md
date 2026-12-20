@@ -16,13 +16,13 @@ them. Cloyt would be the first long-running, everyday use with several instances
 
 ## What exists today
 
-- **A request/response type needs exactly one live route.** `HandlerAvailability.AwaitAddressOfTypermediaHandlerForAsync`
+- **A request/response type needs exactly one live route.** `HandlerAvailability.AwaitTypermediaHandlerAddressAsync`
   waits, for up to the endpoint's handler-availability timeout (`HandlerAvailabilityTimeout`, 30 seconds by default), until
-  `ITessagingRouter.TypermediaRoutesFor(tessageType)` lists exactly one route. With two or more it throws
+  `ITessagingRouter.GetTypermediaRoutes(tessageType)` lists exactly one route. With two or more it throws
   `MultipleHandlersForTypermediaTypeException` once the timeout expires. Routing is by the exact type
   (`TessagingRouter._typermediaHandlerRoutes`).
 - **An exactly-once tommand binds to one receiver,** the live handler or the sole known one
-  (`AwaitBindableReceiverOfAsync`). With several known handlers it throws `MultipleHandlersForTessageTypeException`.
+  (`IHandlerAvailability.AwaitBindableReceiverAsync`). With several known handlers it throws `MultipleHandlersForTessageTypeException`.
 - **Discovery reports to the sender only who an endpoint is and what it serves:** `EndpointInformation` is
   `{Name, Id, HandledTessageTypes}`. It carries nothing that distinguishes two instances of one role, such as a process
   or a workspace.

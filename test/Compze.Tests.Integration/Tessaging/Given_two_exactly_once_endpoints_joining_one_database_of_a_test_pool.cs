@@ -32,11 +32,11 @@ public abstract class Given_two_exactly_once_endpoints_joining_one_database_of_a
    Given_two_exactly_once_endpoints_joining_one_database_of_a_test_pool(TestDatabaseSchemas schemas)
    {
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                              ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer(schemas))
+                              ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(schemas))
                               .Build();
-      _host = CurrentTestsEndpointHost.Create(_rootContainer);
-      _host.RegisterEndpoint(new AlphaDeclaration(), new EnvironmentJoiningANamedDomainDatabase(_host.Environment, DomainDatabaseName));
-      _host.RegisterEndpoint(new BetaDeclaration(), new EnvironmentJoiningANamedDomainDatabase(_host.Environment, DomainDatabaseName));
+      _host = MatrixEndpointHost.Create(_rootContainer);
+      _host.RegisterEndpoint(new AlphaDeclaration(), new NamedDomainDatabaseEnvironment(_host.Environment, DomainDatabaseName));
+      _host.RegisterEndpoint(new BetaDeclaration(), new NamedDomainDatabaseEnvironment(_host.Environment, DomainDatabaseName));
    }
 
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync();
@@ -47,13 +47,13 @@ public abstract class Given_two_exactly_once_endpoints_joining_one_database_of_a
       await _rootContainer.DisposeAsync();
    }
 
-   ///<summary>The names of the inbox tables in the database, in lower case, as PostgreSQL keeps names it was given unquoted.</summary>
-   protected IReadOnlyList<string> NamesOfTheInboxTables()
+   ///<summary>The names of the inbox tables in the database, in lower case, as PostgreSQL stores unquoted identifiers.</summary>
+   protected IReadOnlyList<string> GetInboxTableNames()
    {
-      var inThisDatabasesSchema = TestEnv.SqlLayer.ValueFor(msSql: "TABLE_SCHEMA = SCHEMA_NAME()", pgSql: "table_schema = current_schema()", mySql: "TABLE_SCHEMA = DATABASE()");
+      var schemaPredicate = TestEnv.SqlLayer.ValueFor(msSql: "TABLE_SCHEMA = SCHEMA_NAME()", pgSql: "table_schema = current_schema()", mySql: "TABLE_SCHEMA = DATABASE()");
       using var connection = _rootContainer.RootResolver.Resolve<DbPool.IDbPool>().DatabaseFor(DomainDatabaseName).OpenConnection();
       using var command = connection.CreateCommand();
-      command.CommandText = $"SELECT LOWER(TABLE_NAME) FROM INFORMATION_SCHEMA.TABLES WHERE {inThisDatabasesSchema} AND LOWER(TABLE_NAME) LIKE '%inboxtessages'";
+      command.CommandText = $"SELECT LOWER(TABLE_NAME) FROM INFORMATION_SCHEMA.TABLES WHERE {schemaPredicate} AND LOWER(TABLE_NAME) LIKE '%inboxtessages'";
       using var reader = command.ExecuteReader();
       var names = new List<string>();
       while(reader.Read()) names.Add(reader.GetString(0));
@@ -63,13 +63,13 @@ public abstract class Given_two_exactly_once_endpoints_joining_one_database_of_a
    public class whose_pool_sets_the_schemas_up() : Given_two_exactly_once_endpoints_joining_one_database_of_a_test_pool(TestDatabaseSchemas.SetUpByThePool)
    {
       [PCT] public void the_tables_of_the_endpoint_built_first_are_numbered_1_and_those_of_the_one_built_second_2() =>
-         NamesOfTheInboxTables().Order().Must().SequenceEqual(["e1_inboxtessages", "e2_inboxtessages"]);
+         GetInboxTableNames().Order().Must().SequenceEqual(["e1_inboxtessages", "e2_inboxtessages"]);
    }
 
    public class whose_pool_leaves_the_schemas_to_their_users() : Given_two_exactly_once_endpoints_joining_one_database_of_a_test_pool(TestDatabaseSchemas.CreatedByTheirUsers)
    {
       [PCT] public void each_endpoints_tables_are_named_after_it_as_in_production() =>
-         NamesOfTheInboxTables().Order().Must().SequenceEqual(["alpha_inboxtessages", "beta_inboxtessages"]);
+         GetInboxTableNames().Order().Must().SequenceEqual(["alpha_inboxtessages", "beta_inboxtessages"]);
    }
 
    class AlphaDeclaration : ExactlyOnceEndpointDeclaration<AlphaDeclaration>, IEndpointIdentity

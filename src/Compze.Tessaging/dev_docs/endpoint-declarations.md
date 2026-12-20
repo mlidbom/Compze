@@ -103,7 +103,7 @@ only what its endpoint actually uses:
 | Override | Meaning |
 |---|---|
 | `RequiredPeers` | peers this endpoint requires by id; everything published before a required peer's first contact is held for it |
-| `UnqueuedPeers` | peers this endpoint does not queue tevents for while they are offline |
+| `UnqueuedPeers` | peers this endpoint disables offline queueing for — the per-peer opt-down from queue-while-down |
 | `HandlerAvailabilityTimeout` | how long a send with no live route waits for one to appear before failing loud |
 
 **Registration overrides** — one virtual method per tessage-handler kind, each receiving *the minimal
@@ -165,7 +165,7 @@ An endpoint whose environment differs from its co-hosted neighbors' registers wi
 
 ```csharp
 //The testing host's environment, plus announcing to one more registry:
-class EnvironmentAlsoAnnouncingTo(IEndpointEnvironment environment, IEndpointAddressAnnouncer additionalTarget) : IEndpointEnvironment
+class AdditionalAnnouncerEnvironment(IEndpointEnvironment environment, IEndpointAddressAnnouncer additionalTarget) : IEndpointEnvironment
 {
    public void Configure(EndpointBuilder endpointBuilder)
    {

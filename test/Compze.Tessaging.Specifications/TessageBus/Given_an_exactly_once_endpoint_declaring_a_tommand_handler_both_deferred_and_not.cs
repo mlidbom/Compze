@@ -17,7 +17,7 @@ namespace Compze.Tessaging.Specifications.TessageBus;
 ///<summary>A tommand type has one handler, deferred or not: an endpoint declaring both for <see cref="DeferredStep"/> fails to build.</summary>
 public class Given_an_exactly_once_endpoint_declaring_a_tommand_handler_both_deferred_and_not : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
 
    [PCT] public void registering_the_endpoint_explodes_saying_a_handler_is_already_registered() =>
       Invoking(() => _host.RegisterEndpoint(new TestEndpoint())).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("is already registered");

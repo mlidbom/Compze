@@ -12,7 +12,7 @@ namespace Compze.Tests.Integration.Engine;
 
 ///<summary>The synchronous <c>Execute</c> of the local navigators, <see cref="ILocalTypermediaNavigatorSession"/> and<br/>
 /// <see cref="IIndependentLocalTypermediaNavigator"/>, runs only handlers registered in their synchronous form: waiting for an<br/>
-/// asynchronous one needs a free thread-pool thread, and stalls while the pool is busy. Meeting one registered in its asynchronous<br/>
+/// asynchronous one needs a free thread-pool thread, and stalls while the pool is busy. On encountering a handler registered in its asynchronous<br/>
 /// form, it fails at once, before the handler runs, saying to call <c>ExecuteAsync</c>.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
@@ -43,47 +43,47 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
                    });
          }));
 
-      void ExecuteTheTueryThroughTheNavigatorSession() =>
+      void ExecuteScopedTuery() =>
          Container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(new MyStrictlyLocalGreetingTuery { Name = "World" }));
 
-      void ExecuteTheTommandThroughTheNavigatorSession() =>
+      void ExecuteScopedVoidTommand() =>
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(new MyStrictlyLocalRegisterGreeterTommand { Name = "Greta" }));
 
-      void ExecuteTheTommandWithAResultThroughTheNavigatorSession() =>
+      void ExecuteScopedResultTommand() =>
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(new MyStrictlyLocalRegisterGreeterReturningTotalCountTommand { Name = "Greta" }));
 
       IIndependentLocalTypermediaNavigator IndependentNavigator => Container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>();
 
-      static string RefusalOf(Action synchronousExecution) => Invoking(synchronousExecution).Must().Throw<InvalidOperationException>().Which.Message;
+      static string GetRejectionMessage(Action synchronousExecution) => Invoking(synchronousExecution).Must().Throw<InvalidOperationException>().Which.Message;
 
-      static bool NamesTheTessageAndSaysToCallExecuteAsync<TTessage>(string refusal) =>
-         refusal.Contains(typeof(TTessage).Name, StringComparison.Ordinal) && refusal.Contains(nameof(ILocalTypermediaNavigatorSession.ExecuteAsync), StringComparison.Ordinal);
+      static bool IsTessageRejectionWithAsyncGuidance<TTessage>(string rejection) =>
+         rejection.Contains(typeof(TTessage).Name, StringComparison.Ordinal) && rejection.Contains(nameof(ILocalTypermediaNavigatorSession.ExecuteAsync), StringComparison.Ordinal);
 
       [PCT] public void the_navigator_sessions_synchronous_execution_of_the_tuery_fails_saying_to_call_ExecuteAsync() =>
-         RefusalOf(ExecuteTheTueryThroughTheNavigatorSession).Must().Satisfy(NamesTheTessageAndSaysToCallExecuteAsync<MyStrictlyLocalGreetingTuery>);
+         GetRejectionMessage(ExecuteScopedTuery).Must().Satisfy(IsTessageRejectionWithAsyncGuidance<MyStrictlyLocalGreetingTuery>);
 
       [PCT] public void the_navigator_sessions_synchronous_execution_of_the_tommand_fails_saying_to_call_ExecuteAsync() =>
-         RefusalOf(ExecuteTheTommandThroughTheNavigatorSession).Must().Satisfy(NamesTheTessageAndSaysToCallExecuteAsync<MyStrictlyLocalRegisterGreeterTommand>);
+         GetRejectionMessage(ExecuteScopedVoidTommand).Must().Satisfy(IsTessageRejectionWithAsyncGuidance<MyStrictlyLocalRegisterGreeterTommand>);
 
       [PCT] public void the_navigator_sessions_synchronous_execution_of_the_tommand_with_a_result_fails_saying_to_call_ExecuteAsync() =>
-         RefusalOf(ExecuteTheTommandWithAResultThroughTheNavigatorSession).Must().Satisfy(NamesTheTessageAndSaysToCallExecuteAsync<MyStrictlyLocalRegisterGreeterReturningTotalCountTommand>);
+         GetRejectionMessage(ExecuteScopedResultTommand).Must().Satisfy(IsTessageRejectionWithAsyncGuidance<MyStrictlyLocalRegisterGreeterReturningTotalCountTommand>);
 
       [PCT] public void the_independent_navigators_synchronous_execution_of_the_tuery_fails_saying_to_call_ExecuteAsync() =>
-         RefusalOf(() => IndependentNavigator.Execute(new MyStrictlyLocalGreetingTuery { Name = "World" })).Must().Satisfy(NamesTheTessageAndSaysToCallExecuteAsync<MyStrictlyLocalGreetingTuery>);
+         GetRejectionMessage(() => IndependentNavigator.Execute(new MyStrictlyLocalGreetingTuery { Name = "World" })).Must().Satisfy(IsTessageRejectionWithAsyncGuidance<MyStrictlyLocalGreetingTuery>);
 
       [PCT] public void the_independent_navigators_synchronous_execution_of_the_tommand_fails_saying_to_call_ExecuteAsync() =>
-         RefusalOf(() => IndependentNavigator.Execute(new MyStrictlyLocalRegisterGreeterTommand { Name = "Greta" })).Must().Satisfy(NamesTheTessageAndSaysToCallExecuteAsync<MyStrictlyLocalRegisterGreeterTommand>);
+         GetRejectionMessage(() => IndependentNavigator.Execute(new MyStrictlyLocalRegisterGreeterTommand { Name = "Greta" })).Must().Satisfy(IsTessageRejectionWithAsyncGuidance<MyStrictlyLocalRegisterGreeterTommand>);
 
       [PCT] public void the_independent_navigators_synchronous_execution_of_the_tommand_with_a_result_fails_saying_to_call_ExecuteAsync() =>
-         RefusalOf(() => IndependentNavigator.Execute(new MyStrictlyLocalRegisterGreeterReturningTotalCountTommand { Name = "Greta" })).Must().Satisfy(NamesTheTessageAndSaysToCallExecuteAsync<MyStrictlyLocalRegisterGreeterReturningTotalCountTommand>);
+         GetRejectionMessage(() => IndependentNavigator.Execute(new MyStrictlyLocalRegisterGreeterReturningTotalCountTommand { Name = "Greta" })).Must().Satisfy(IsTessageRejectionWithAsyncGuidance<MyStrictlyLocalRegisterGreeterReturningTotalCountTommand>);
 
-      public class after_each_synchronous_execution_through_the_navigator_session_is_refused : with_strictly_local_tuery_and_tommand_handlers_registered_in_their_asynchronous_forms
+      public class after_each_synchronous_execution_through_the_navigator_session_is_rejected : with_strictly_local_tuery_and_tommand_handlers_registered_in_their_asynchronous_forms
       {
-         public after_each_synchronous_execution_through_the_navigator_session_is_refused()
+         public after_each_synchronous_execution_through_the_navigator_session_is_rejected()
          {
-            Invoking(ExecuteTheTueryThroughTheNavigatorSession).Must().Throw<InvalidOperationException>();
-            Invoking(ExecuteTheTommandThroughTheNavigatorSession).Must().Throw<InvalidOperationException>();
-            Invoking(ExecuteTheTommandWithAResultThroughTheNavigatorSession).Must().Throw<InvalidOperationException>();
+            Invoking(ExecuteScopedTuery).Must().Throw<InvalidOperationException>();
+            Invoking(ExecuteScopedVoidTommand).Must().Throw<InvalidOperationException>();
+            Invoking(ExecuteScopedResultTommand).Must().Throw<InvalidOperationException>();
          }
 
          [PCT] public void no_handler_has_run() => _handlerRuns.Must().Be(0);

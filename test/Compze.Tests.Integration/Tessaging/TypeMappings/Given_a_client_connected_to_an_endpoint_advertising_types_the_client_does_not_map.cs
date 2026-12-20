@@ -29,14 +29,14 @@ public class Given_a_client_connected_to_an_endpoint_advertising_types_the_clien
 
    public Given_a_client_connected_to_an_endpoint_advertising_types_the_client_does_not_map()
    {
-      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.DeclaringNoTopology());
-      _endpoint = _host.RegisterEndpoint(new EndpointServingATueryTheClientDoesNotMap());
+      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithoutTopology());
+      _endpoint = _host.RegisterEndpoint(new ClientUnmappedTueryEndpoint());
    }
 
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireCommonTestTypeMappings());
+      _client = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireCommonTestTypeMappings());
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -47,15 +47,15 @@ public class Given_a_client_connected_to_an_endpoint_advertising_types_the_clien
 
    [PCT] public void the_client_gets_the_result_of_a_tuery_it_maps() => _client.Navigator.Get(new MyTuery()).Must().NotBeNull();
 
-   class EndpointServingATueryTheClientDoesNotMap : BestEffortEndpointDeclaration<EndpointServingATueryTheClientDoesNotMap>, IEndpointIdentity
+   class ClientUnmappedTueryEndpoint : BestEffortEndpointDeclaration<ClientUnmappedTueryEndpoint>, IEndpointIdentity
    {
-      public static string Name => "EndpointServingATueryTheClientDoesNotMap";
+      public static string Name => "ClientUnmappedTueryEndpoint";
       public static EndpointId Id { get; } = new(Guid.Parse("A83C5F07-4E2B-4D61-9B7A-C1E06D3F8B92"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
         .ForTuery((MyTuery _) => new MyTueryResult())
-        .ForTuery((TueryOfTheIntegrationTests _) => "the integration tests' tuery");
+        .ForTuery((IntegrationTuery _) => "the integration tests' tuery");
    }
 }

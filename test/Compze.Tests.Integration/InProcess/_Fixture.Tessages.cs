@@ -69,7 +69,7 @@ class MyStrictlyLocalRegisterGreeterReturningTotalCountTommand : StrictlyLocal.T
 }
 
 ///<summary>A hand-built <see cref="ITaggregateTevent"/>, with no taggregate: for specifying that <see cref="IUnitOfWorkTeventPublisher"/> and<br/>
-/// <see cref="IIndependentTeventPublisher"/> refuse a taggregate's tevent.</summary>
+/// <see cref="IIndependentTeventPublisher"/> reject a taggregate's tevent.</summary>
 class MyTaggregateTevent : ITaggregateTevent
 {
    public int TaggregateVersion => 1;

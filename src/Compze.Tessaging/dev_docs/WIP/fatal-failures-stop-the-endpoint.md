@@ -168,6 +168,6 @@ The original endpoint makes no attempt to infer commit or rollback from an excep
 ## Open
 
 - The swallowed-exceptions review's T11 and T12 are fixed: a failure that ends serving a connection is fatal, unless the
-  connection itself ended (`ConnectionEnded`), and a typermedia tommand's handler is run again only after a deadlock.
+  connection itself ended (`ConnectionErrors.IsDisconnect`), and a typermedia tommand's handler is run again only after a deadlock.
 - A container with the LocalTessagingEngine alone stops its engine on a fatal failure too, since the engine and the
   endpoint share one lifecycle: see [one lifecycle for the engine](../DONE/one-lifecycle-for-the-engine.md).

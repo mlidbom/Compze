@@ -22,7 +22,7 @@ namespace Compze.Tessaging.Specifications.Tapis;
 /// that both work for the endpoints Compze.Tessaging runs: <see cref="GreeterEndpoint"/> and <see cref="GreeterApi"/>.</summary>
 public class Given_a_tapi_that_references_Compze_Tessaging_Abstractions_alone : UniversalTestBase
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+   static readonly TimeSpan DeliveryTimeout = TimeSpan.FromSeconds(30);
 
    [XF] public void its_assembly_references_Compze_Tessaging_Abstractions_and_not_Compze_Tessaging() =>
       typeof(GreeterEndpoint).Assembly.GetReferencedAssemblies().Select(it => it.Name).ToList()
@@ -32,12 +32,12 @@ public class Given_a_tapi_that_references_Compze_Tessaging_Abstractions_alone : 
    {
       readonly TestingEndpointHost _host;
       readonly BestEffortEndpoint _subscriber;
-      readonly TaskCompletionSource _deliveryFromTheGreeterStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-      IRemotableTypermediaNavigator _subscribersNavigator = null!;
+      readonly TaskCompletionSource _greeterDeliveryStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      IRemotableTypermediaNavigator _subscriberNavigator = null!;
 
       public with_an_endpoint_declared_under_its_endpoint_identity_and_another_subscribing_to_its_tevents()
       {
-         _host = CurrentTestsEndpointHost.Create();
+         _host = MatrixEndpointHost.Create();
          _host.RegisterEndpoint(new GreeterEndpointDeclaration());
          _subscriber = _host.RegisterEndpoint(new SubscriberDeclaration(this));
       }
@@ -46,19 +46,19 @@ public class Given_a_tapi_that_references_Compze_Tessaging_Abstractions_alone : 
       {
          await _host.StartAsync();
          await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
-         _subscribersNavigator = _subscriber.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
+         _subscriberNavigator = _subscriber.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
       }
 
       protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-      [PCT] public async Task the_subscriber_hears_that_delivery_started_from_the_endpoint_the_tapis_EndpointId_names() =>
-         await _deliveryFromTheGreeterStarted.Task.WaitAsync(Patience);
+      [PCT] public async Task the_subscriber_is_notified_that_delivery_started_from_the_endpoint_the_tapis_EndpointId_names() =>
+         await _greeterDeliveryStarted.Task.WaitAsync(DeliveryTimeout);
 
       [PCT] public void the_tapis_navigation_specification_navigated_on_the_subscriber_returns_the_text_of_the_greeting_it_navigates_to() =>
-         GreeterApi.GreetingTextFor("Ada").NavigateOn(_subscribersNavigator).Must().Be("Hello, Ada");
+         GreeterApi.GreetingTextFor("Ada").NavigateOn(_subscriberNavigator).Must().Be("Hello, Ada");
 
       [PCT] public async Task the_tapis_navigation_specification_navigated_asynchronously_on_the_subscriber_returns_the_text_of_the_greeting_it_navigates_to() =>
-         (await _subscribersNavigator.NavigateAsync(GreeterApi.GreetingTextFor("Ada"))).Must().Be("Hello, Ada");
+         (await _subscriberNavigator.NavigateAsync(GreeterApi.GreetingTextFor("Ada"))).Must().Be("Hello, Ada");
 
       ///<summary>The endpoint the tapi's <see cref="GreeterEndpoint"/> identifies, declared under it: serves <see cref="GreeterApi"/>.</summary>
       sealed class GreeterEndpointDeclaration : BestEffortEndpointDeclaration<GreeterEndpoint>
@@ -71,13 +71,13 @@ public class Given_a_tapi_that_references_Compze_Tessaging_Abstractions_alone : 
       }
 
       ///<summary>Subscribes to the greeter's <see cref="IGreeterTevent.Greeted"/>, and names the greeter by the tapi's <see cref="EndpointId"/><br/>
-      /// to hear when delivery from it starts.</summary>
+      /// to receive notification when delivery starts.</summary>
       sealed class SubscriberDeclaration : BestEffortEndpointDeclaration<SubscriberDeclaration>, IEndpointIdentity
       {
          readonly with_an_endpoint_declared_under_its_endpoint_identity_and_another_subscribing_to_its_tevents _specification;
          internal SubscriberDeclaration(with_an_endpoint_declared_under_its_endpoint_identity_and_another_subscribing_to_its_tevents specification) => _specification = specification;
 
-         public static string Name => "SubscriberOfTheGreeter";
+         public static string Name => "GreeterSubscriber";
          public static EndpointId Id { get; } = new(Guid.Parse("c2e85b1f-4a07-49d3-8f6e-b19d3a0c7e52"));
 
          protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<GreeterEndpoint>();
@@ -87,7 +87,7 @@ public class Given_a_tapi_that_references_Compze_Tessaging_Abstractions_alone : 
          protected override void Declare(BestEffortEndpointBuilder endpoint) =>
             endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(GreeterEndpoint.Id, (_, _) =>
             {
-               _specification._deliveryFromTheGreeterStarted.TrySetResult();
+               _specification._greeterDeliveryStarted.TrySetResult();
                return Task.CompletedTask;
             });
       }

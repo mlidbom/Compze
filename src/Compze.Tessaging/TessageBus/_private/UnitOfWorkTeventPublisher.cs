@@ -36,19 +36,19 @@ static class UnitOfWorkTeventPublisherRegistrar
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Scoped.For<IUnitOfWorkTeventPublisher, ITaggregateTeventPublisher>()
-                                  .CreatedBy((TessageHandlerExecutor executor, AdmissionOfUnitsOfWork admission, TeventObservationDispatcher observationDispatcher, IComponentSet<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IComponentSet<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, TeventTypeClosures teventTypeClosures, IScopeResolver scopeResolver)
+                                  .CreatedBy((TessageHandlerExecutor executor, UnitOfWorkAdmission admission, TeventObservationDispatcher observationDispatcher, IComponentSet<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IComponentSet<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, TeventTypeClosures teventTypeClosures, IScopeResolver scopeResolver)
                                                 => new UnitOfWorkTeventPublisher(executor, admission, observationDispatcher, exactlyOnceDeliveryLegs, bestEffortDeliveryLegs, teventTypeClosures, scopeResolver)))
                   .Register(TeventTypeClosures.RegisterWith);
 
    readonly TessageHandlerExecutor _executor;
-   readonly AdmissionOfUnitsOfWork _admission;
+   readonly UnitOfWorkAdmission _admission;
    readonly TeventObservationDispatcher _observationDispatcher;
    readonly IExactlyOnceTeventDeliveryLeg? _exactlyOnceDeliveryLeg;
    readonly IBestEffortTeventDeliveryLeg? _bestEffortDeliveryLeg;
    readonly TeventTypeClosures _teventTypeClosures;
    readonly IScopeResolver _scopeResolver;
 
-   UnitOfWorkTeventPublisher(TessageHandlerExecutor executor, AdmissionOfUnitsOfWork admission, TeventObservationDispatcher observationDispatcher, IEnumerable<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IEnumerable<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, TeventTypeClosures teventTypeClosures, IScopeResolver scopeResolver)
+   UnitOfWorkTeventPublisher(TessageHandlerExecutor executor, UnitOfWorkAdmission admission, TeventObservationDispatcher observationDispatcher, IEnumerable<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IEnumerable<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, TeventTypeClosures teventTypeClosures, IScopeResolver scopeResolver)
    {
       _executor = executor;
       _admission = admission;
@@ -69,7 +69,7 @@ static class UnitOfWorkTeventPublisherRegistrar
 
    void PublishOnCallingThread(ITevent tevent)
    {
-      var wrappedTevent = PublisherTevent.Wrapped(tevent); //Routing operates on the publisher-identifying wrapper's type.
+      var wrappedTevent = PublisherTevent.WrapIfNeeded(tevent); //Routing operates on the publisher-identifying wrapper's type.
       var unitOfWork = AdmitPublishingUnitOfWork(wrappedTevent);
       var remoteDelivery = FindRemoteDelivery(wrappedTevent);
       EnqueueForObservationOnCommit(unitOfWork, wrappedTevent);
@@ -80,7 +80,7 @@ static class UnitOfWorkTeventPublisherRegistrar
    public async Task PublishAsync(ITevent tevent, CancellationToken cancellationToken = default)
    {
       TaggregateTeventPublicationGuard.AssertNotTaggregateTevent(tevent);
-      var wrappedTevent = PublisherTevent.Wrapped(tevent); //Routing operates on the publisher-identifying wrapper's type.
+      var wrappedTevent = PublisherTevent.WrapIfNeeded(tevent); //Routing operates on the publisher-identifying wrapper's type.
       var unitOfWork = AdmitPublishingUnitOfWork(wrappedTevent);
       var remoteDelivery = FindRemoteDelivery(wrappedTevent);
       EnqueueForObservationOnCommit(unitOfWork, wrappedTevent);
@@ -89,7 +89,7 @@ static class UnitOfWorkTeventPublisherRegistrar
    }
 
    ///<summary>The caller's unit of work, which <paramref name="wrappedTevent"/> is published within: asserted to exist, and admitted by<br/>
-   /// the engine's <see cref="AdmissionOfUnitsOfWork"/>, which rejects it once the engine's stop has begun.</summary>
+   /// the engine's <see cref="UnitOfWorkAdmission"/>, which rejects it once the engine's stop has begun.</summary>
    IUnitOfWorkResolver AdmitPublishingUnitOfWork(IPublisherTevent<ITevent> wrappedTevent)
    {
       State.Assert(Transaction.Current != null,
@@ -106,7 +106,7 @@ static class UnitOfWorkTeventPublisherRegistrar
    void EnqueueForObservationOnCommit(IUnitOfWorkResolver unitOfWork, IPublisherTevent<ITevent> wrappedTevent)
    {
       TessageInspector.AssertValidToExecuteLocally(wrappedTevent);
-      _observationDispatcher.QueueAtTheCommitOf(unitOfWork, wrappedTevent);
+      _observationDispatcher.EnqueueOnCommit(unitOfWork, wrappedTevent);
    }
 
    ///<summary>The remote delivery the tevent's declared contract selects — resolved and validated before participation dispatches,<br/>
@@ -136,7 +136,7 @@ static class UnitOfWorkTeventPublisherRegistrar
    void AssertValidForRemotePublication(IPublisherTevent<IRemotableTevent> wrappedTevent)
    {
       TessageInspector.AssertValidToSendRemote(wrappedTevent.Tevent);
-      _teventTypeClosures.AssertThisEndpointMapsTheTypeClosureOf(wrappedTevent.GetType());
+      _teventTypeClosures.AssertTypeClosureMapped(wrappedTevent.GetType());
    }
 
    ///<summary>Zero wired legs is the deliberately in-process composition — no subscriber outside this process can exist, so<br/>

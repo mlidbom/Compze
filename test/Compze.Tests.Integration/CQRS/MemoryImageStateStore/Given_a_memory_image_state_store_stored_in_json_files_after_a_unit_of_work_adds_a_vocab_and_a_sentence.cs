@@ -26,7 +26,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// What the store wrote is specified on both. How the paths are read is the same on either, and is specified on an in-memory file system.</summary>
 public abstract class Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence : UniversalTestBase
 {
-   readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-memory-image-state-store-json-files");
+   readonly DirectoryInfo _folder = TestProcessDirectory.GetUnusedSubdirectoryPath("compze-memory-image-state-store-json-files");
    readonly IComponentRegistrar _registrar;
    readonly IDependencyInjectionContainer _container;
 

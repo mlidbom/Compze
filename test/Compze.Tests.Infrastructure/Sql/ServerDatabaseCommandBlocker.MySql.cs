@@ -23,15 +23,15 @@ public sealed partial class ServerDatabaseCommandBlocker
       internal override MySqlConnection Holder { get; } = holder;
 
       readonly string _lock = "compze-spec-" + Guid.NewGuid().ToString("N");
-      internal override int SessionId(DbConnection connection) => ((MySqlConnection)connection).ServerThread;
-      internal override string SqlToTakeTheLock => $"SELECT GET_LOCK('{_lock}', 0)";
+      internal override int GetSessionId(DbConnection connection) => ((MySqlConnection)connection).ServerThread;
+      internal override string TakeLockSql => $"SELECT GET_LOCK('{_lock}', 0)";
 
       //Give back a lock acquired when the blocker is released before cancellation. DO contributes no result set.
-      internal override string SqlToWaitForTheLock => $"DO RELEASE_LOCK(IF(GET_LOCK('{_lock}', -1) = 1, '{_lock}', NULL)); ";
+      internal override string WaitForLockSql => $"DO RELEASE_LOCK(IF(GET_LOCK('{_lock}', -1) = 1, '{_lock}', NULL)); ";
 
       string SelectBlockedSession(int waiter) =>
          $"SELECT id FROM information_schema.processlist WHERE id = {waiter} AND state = 'User lock' AND LOCATE('{_lock}', info) > 0 AND IS_USED_LOCK('{_lock}') = CONNECTION_ID()";
-      internal override string SqlCountingBlockedSessions(int waiter) => $"SELECT COUNT(*) FROM ({SelectBlockedSession(waiter)}) AS blocked";
+      internal override string GetBlockedSessionCountSql(int waiter) => $"SELECT COUNT(*) FROM ({SelectBlockedSession(waiter)}) AS blocked";
 
       internal override async Task DisconnectAsync(int waiter)
       {

@@ -245,7 +245,7 @@ is designed. Both touch what the guarantee rests on, so each would be a study of
 
 Since 0.54.0 the inbox's rejection says the sequence number it last admitted from the sender, its mark, and a sender that
 finds the mark above the predecessor it declared records the stranded tessage at the mark as received
-(`TheReceiverAdmittedAStrandedTessage`). The batch through it:
+(`ExactlyOnceDeliveryStream.HasReceiverAdmittedStrandedTessage`). The batch through it:
 
 - **The receiver reports the same rejection for a batch as for a single tessage.** By construction nothing of it was admitted, so its
   transaction wrote nothing. The inbox reads its mark in the sender's turn, so no admission from the sender has moved it
@@ -260,7 +260,7 @@ finds the mark above the predecessor it declared records the stranded tessage at
   and never delivered, though the receiver has them: the sender can't distinguish them from stranded rows it never delivered.
   The guarantee holds, since stranded rows are never delivered again, but the sender's record of them is wrong. Only the
   receiver knows which it admitted, so a fix needs it to say which of the sender's stranded sequence numbers it holds. A
-  `bug:` comment at `TheReceiverAdmittedAStrandedTessage` says so, and a topic of its own asks Magnus.
+  `bug:` comment at `ExactlyOnceDeliveryStream.HasReceiverAdmittedStrandedTessage` says so, and a topic of its own asks Magnus.
 
 ## Through the writes before the commit (0.53 to 0.55.1)
 

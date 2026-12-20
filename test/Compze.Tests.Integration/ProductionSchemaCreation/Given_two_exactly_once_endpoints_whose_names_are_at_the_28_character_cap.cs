@@ -24,7 +24,7 @@ namespace Compze.Tests.Integration.ProductionSchemaCreation;
 /// are 63 characters long, PostgreSQL's limit, and one short of MySQL's.</summary>
 public class Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create(TestDatabaseSchemas.CreatedByTheirUsers);
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create(TestDatabaseSchemas.CreatedByTheirUsers);
    readonly IThreadGate _secondHandlerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "SecondHandler");
    readonly IThreadGate _firstReplyHandlerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "FirstReplyHandler");
    readonly ExactlyOnceEndpoint _first;

@@ -6,7 +6,7 @@ namespace Compze.Tessaging.Administration;
 public sealed class HandlingFailure
 {
    ///<summary>What <paramref name="exception"/> is as text, as the inbox records a failed handling attempt.</summary>
-   internal static HandlingFailure Of(Exception exception) => new(exception.GetType().GetFullNameCompilable(), exception.Message, exception.StackTrace ?? string.Empty);
+   internal static HandlingFailure FromException(Exception exception) => new(exception.GetType().GetFullNameCompilable(), exception.Message, exception.StackTrace ?? string.Empty);
 
    internal HandlingFailure(string exceptionType, string message, string stackTrace)
    {

@@ -23,25 +23,25 @@ public static class MatrixPersistenceRegistrations
    extension(IComponentRegistrar @this)
    {
       ///<summary>Installs the document db and tevent store layers for a container exercising storage outside an endpoint.</summary>
-      public IComponentRegistrar CurrentTestsStandaloneStorage(string connectionStringName)
+      public IComponentRegistrar RegisterMatrixStandaloneStorage(string connectionStringName)
       {
          var layer = TestEnv.SqlLayer;
-         return layer.RegisterStandaloneLayers(layer.DeclareDatabase(@this.CurrentTestsDbPoolIfNotCloneContainer(), connectionStringName));
+         return layer.RegisterStandaloneLayers(layer.DeclareDatabase(@this.RegisterMatrixDbPoolIfNeeded(), connectionStringName));
       }
 
       ///<summary>Installs the document db and tevent store layers for a container exercising storage outside an endpoint, on a domain database<br/>
       /// declared with its name and its connection string.</summary>
-      public IComponentRegistrar CurrentTestsStandaloneStorage(string databaseName, string connectionString)
+      public IComponentRegistrar RegisterMatrixStandaloneStorage(string databaseName, string connectionString)
       {
          var layer = TestEnv.SqlLayer;
-         return layer.RegisterStandaloneLayers(layer.DeclareDatabase(@this.CurrentTestsDbPoolIfNotCloneContainer(), databaseName, connectionString));
+         return layer.RegisterStandaloneLayers(layer.DeclareDatabase(@this.RegisterMatrixDbPoolIfNeeded(), databaseName, connectionString));
       }
 
       ///<summary>Installs the combined storage and Tessaging layers for an endpoint that declares its own table set.</summary>
-      public IComponentRegistrar CurrentTestsEndpointPersistence(string connectionStringName)
+      public IComponentRegistrar RegisterMatrixEndpointPersistence(string connectionStringName)
       {
          var layer = TestEnv.SqlLayer;
-         return layer.RegisterEndpointLayers(layer.DeclareDatabase(@this.CurrentTestsDbPoolIfNotCloneContainer(), connectionStringName));
+         return layer.RegisterEndpointLayers(layer.DeclareDatabase(@this.RegisterMatrixDbPoolIfNeeded(), connectionStringName));
       }
    }
 

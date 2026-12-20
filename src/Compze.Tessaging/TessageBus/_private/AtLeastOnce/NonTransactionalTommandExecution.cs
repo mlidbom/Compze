@@ -15,11 +15,11 @@ namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
 ///<summary>Runs a claimed tommand in its own scope, joins the invocation, and settles its durable outcome.
 /// A timeout is recorded even if the cancelled delegate still blocks its registration and the endpoint's stop.</summary>
-sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runner, TransportTessage.InComing input,
+sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runner, TransportTessage.Incoming input,
                                               EndpointId sender, NonTransactionalTommandRegistration registration, IAtLeastOnceTommand tommand)
 {
    readonly NonTransactionalTommandRunner _runner = runner;
-   readonly TransportTessage.InComing _input = input;
+   readonly TransportTessage.Incoming _input = input;
    readonly EndpointId _sender = sender;
    readonly IAtLeastOnceTommand _tommand = tommand;
    readonly NonTransactionalTommandRegistration _registration = registration;
@@ -71,9 +71,9 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
 
    async Task<AttemptState> RecordFailureAsync(AttemptState begun, Exception exception, TommandHandlingAttemptLifetime lifetime, bool timedOut)
    {
-      var failure = begun.WithFailure(HandlingFailure.Of(exception), lifetime.Elapsed, lifetime.EndedUtc, timedOut);
+      var failure = begun.WithFailure(HandlingFailure.FromException(exception), lifetime.Elapsed, lifetime.EndedUtc, timedOut);
       await _runner.Journal.RecordFailureAsync(_input.TessageId, begun, failure).caf();
-      _runner.Administration.PublishTessageTryFailed(CreateFailureDescription(failure), exception);
+      _runner.Administration.PublishTessageHandlingAttemptFailed(CreateFailureDescription(failure), exception);
       return failure;
    }
 

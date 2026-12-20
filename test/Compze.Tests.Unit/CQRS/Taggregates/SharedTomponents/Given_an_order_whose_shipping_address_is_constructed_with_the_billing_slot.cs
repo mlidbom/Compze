@@ -27,7 +27,7 @@ public class Given_an_order_whose_shipping_address_is_constructed_with_the_billi
    static IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> CreateOrderHistoryWithShippingStreetChange()
    {
       var order = new OrderTaggregate(ContainerTaggregateDependencies.SystemClockDependencies);
-      var published = new TeventsPublishedBy(order);
+      var published = new PublishedTeventRecorder(order);
       order.PublishCreated();
       order.ShippingAddress.ChangeStreet("1 Harbour Road");
       return published.All;
