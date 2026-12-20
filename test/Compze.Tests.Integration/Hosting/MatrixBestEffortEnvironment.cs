@@ -13,33 +13,33 @@ namespace Compze.Tests.Integration.Hosting;
 /// naming the discovery declaration it never made.</remarks>
 ///<remarks>It deliberately binds no domain database: it hosts the database-less best-effort tier, and an exactly-once
 /// endpoint built in it fails loud at the foundation assert naming the missing domain-database declaration.</remarks>
-class CurrentTestsBestEffortEnvironment : IEndpointEnvironment
+class MatrixBestEffortEnvironment : IEndpointEnvironment
 {
-   readonly Action<EndpointBuilder> _declareItsPlaceInTheTopology;
-   CurrentTestsBestEffortEnvironment(Action<EndpointBuilder> declareItsPlaceInTheTopology) => _declareItsPlaceInTheTopology = declareItsPlaceInTheTopology;
+   readonly Action<EndpointBuilder> _configureTopology;
+   MatrixBestEffortEnvironment(Action<EndpointBuilder> configureTopology) => _configureTopology = configureTopology;
 
    ///<summary>The endpoint neither announces itself nor looks for anyone: it can only serve what reaches it.</summary>
-   internal static CurrentTestsBestEffortEnvironment DeclaringNoTopology() => new(_ => {});
+   internal static MatrixBestEffortEnvironment WithoutTopology() => new(_ => {});
 
    ///<summary>The endpoint finds its peers through <paramref name="registry"/>, without announcing itself to it.</summary>
-   internal static CurrentTestsBestEffortEnvironment DiscoveringEndpointsThrough(IEndpointRegistry registry) => new(it => it.DiscoverEndpointsThrough(registry));
+   internal static MatrixBestEffortEnvironment WithDiscovery(IEndpointRegistry registry) => new(it => it.DiscoverEndpointsThrough(registry));
 
    ///<summary>The endpoint announces where it listens to <paramref name="announcer"/>, without looking for anyone through it.</summary>
-   internal static CurrentTestsBestEffortEnvironment AnnouncingItsAddressTo(IEndpointAddressAnnouncer announcer) => new(it => it.AnnounceAddressTo(announcer));
+   internal static MatrixBestEffortEnvironment WithAnnouncement(IEndpointAddressAnnouncer announcer) => new(it => it.AnnounceAddressTo(announcer));
 
    ///<summary>The endpoint announces where it listens to <paramref name="announcer"/>, and finds its peers through <paramref name="registry"/>,<br/>
    /// another: those who find it there aren't those it finds.</summary>
-   internal static CurrentTestsBestEffortEnvironment AnnouncingItsAddressToAndDiscoveringEndpointsThrough(IEndpointAddressAnnouncer announcer, IEndpointRegistry registry) =>
+   internal static MatrixBestEffortEnvironment WithAnnouncementAndDiscovery(IEndpointAddressAnnouncer announcer, IEndpointRegistry registry) =>
       new(it => it.AnnounceAddressTo(announcer).DiscoverEndpointsThrough(registry));
 
    ///<summary>The endpoint both announces itself to <paramref name="registry"/> and finds its peers through it.</summary>
-   internal static CurrentTestsBestEffortEnvironment ParticipatingIn<TRegistry>(TRegistry registry) where TRegistry : IEndpointRegistry, IEndpointAddressAnnouncer =>
+   internal static MatrixBestEffortEnvironment WithRegistryParticipation<TRegistry>(TRegistry registry) where TRegistry : IEndpointRegistry, IEndpointAddressAnnouncer =>
       new(it => it.ParticipateIn(registry));
 
    public void Configure(EndpointBuilder endpointBuilder)
    {
       endpointBuilder.ConfigureTransport(registrar => registrar.RegisterMatrixEndpointTransport());
-      _declareItsPlaceInTheTopology(endpointBuilder);
+      _configureTopology(endpointBuilder);
    }
 
    public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {} //Deliberately binds none: this environment hosts the database-less tier, and an exactly-once endpoint built in it fails loud at the foundation assert.

@@ -54,7 +54,7 @@ public class When_a_newer_instance_of_a_best_effort_endpoint_starts_in_another_p
       _whatTheOlderInstanceStoppedOn = await _olderProcess.WhatItsEndpointStoppedOnAsync(patience.Token);
       _addressesTheRegistryListsOnceTheOlderInstanceStopped = [.._registry.ServerEndpointAddresses.Select(it => it.Uri.ToString())];
 
-      _askingHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.DiscoveringEndpointsThrough(_registry));
+      _askingHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithDiscovery(_registry));
       var askingEndpoint = _askingHost.RegisterEndpoint(new AskingEndpointDeclaration());
       await _askingHost.StartAsync();
       _whoAnsweredTheAskingEndpoint = askingEndpoint.ServiceLocator.Resolve<IScopeFactory>()

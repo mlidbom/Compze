@@ -64,7 +64,7 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
 
    BestEffortEndpoint BuildParticipatingIn(IBestEffortEndpointDeclaration declaration, IEndpointRegistryAndAnnouncer registry)
    {
-      var endpoint = declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.ParticipatingIn(registry));
+      var endpoint = declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithRegistryParticipation(registry));
       _endpoints.Add(endpoint);
       return endpoint;
    }

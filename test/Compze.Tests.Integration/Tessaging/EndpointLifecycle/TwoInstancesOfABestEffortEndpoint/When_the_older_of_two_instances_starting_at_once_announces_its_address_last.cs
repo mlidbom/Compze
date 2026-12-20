@@ -50,7 +50,7 @@ public class When_the_older_of_two_instances_starting_at_once_announces_its_addr
 
    BestEffortEndpoint BuildParticipatingInTheRegistry(IBestEffortEndpointDeclaration declaration)
    {
-      var endpoint = declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.ParticipatingIn(_registry.Registry));
+      var endpoint = declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithRegistryParticipation(_registry.Registry));
       _endpoints.Add(endpoint);
       return endpoint;
    }

@@ -39,7 +39,7 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
       _root = builder.Build();
       TheFirst = new VocabKeeperInstance(_root, _vocabId, WaitTimeout.Seconds(30), participatesIn: _registry.Registry);
       TheSecond = new VocabKeeperInstance(_root, _vocabId, WaitTimeout.Seconds(30));
-      _thePeer = new VocabReader().Build(_root.CreateCloneContainerBuilder(), CurrentTestsBestEffortEnvironment.DiscoveringEndpointsThrough(_registry.Registry));
+      _thePeer = new VocabReader().Build(_root.CreateCloneContainerBuilder(), MatrixBestEffortEnvironment.WithDiscovery(_registry.Registry));
    }
 
    protected override async Task InitializeAsyncInternal()

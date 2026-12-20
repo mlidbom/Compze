@@ -23,10 +23,10 @@ namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
 public class An_endpoint_listening_over_TCP_whose_clients_reset_connections_waiting_to_be_accepted : UniversalTestBase
 {
-   readonly IEndpointHost _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.DeclaringNoTopology());
+   readonly IEndpointHost _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithoutTopology());
    readonly BestEffortEndpoint _endpoint;
 
-   public An_endpoint_listening_over_TCP_whose_clients_reset_connections_waiting_to_be_accepted() => _endpoint = _host.RegisterEndpoint(new AnsweringEndpointDeclaration());
+   public An_endpoint_listening_over_TCP_whose_clients_reset_connections_waiting_to_be_accepted() => _endpoint = _host.RegisterEndpoint(new RespondingEndpointDeclaration());
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -47,6 +47,6 @@ public class An_endpoint_listening_over_TCP_whose_clients_reset_connections_wait
       BlockedThreadPool.Run(() => ConnectionsResetWhileWaitingToBeAccepted.MakeTo(listensAt));
 
       await using var client = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address, registrar => registrar.RequireIntegrationTestTypeMappings());
-      (await client.Navigator.GetAsync(new GetTheAnswerTuery())).AnsweredBy.Must().Be(AnsweringEndpointDeclaration.Name);
+      (await client.Navigator.GetAsync(new ResponderIdentityTuery())).AnsweredBy.Must().Be(RespondingEndpointDeclaration.Name);
    }
 }

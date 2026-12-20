@@ -31,7 +31,7 @@ public class Given_a_host_whose_endpoints_stop_fails_retracting_its_address : Un
       await base.InitializeAsyncInternal();
       using var registry = new TemporaryEndpointRegistry();
       Host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                            CurrentTestsBestEffortEnvironment.AnnouncingItsAddressTo(registry.Registry));
+                                            MatrixBestEffortEnvironment.WithAnnouncement(registry.Registry));
       FailingEndpoint = Host.RegisterEndpoint(new AnnouncingEndpoint());
       await Host.StartAsync();
    }

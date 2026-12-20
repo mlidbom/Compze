@@ -22,7 +22,7 @@ public class When_a_running_endpoints_registry_becomes_unreadable : UniversalTes
 
    public When_a_running_endpoints_registry_becomes_unreadable()
    {
-      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.ParticipatingIn(_registry.Registry));
+      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithRegistryParticipation(_registry.Registry));
       _endpoint = _host.RegisterEndpoint(new ListeningEndpoint());
    }
 

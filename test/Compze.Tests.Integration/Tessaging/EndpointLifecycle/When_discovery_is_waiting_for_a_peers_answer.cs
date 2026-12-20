@@ -28,7 +28,7 @@ public class When_discovery_is_waiting_for_a_peers_answer
    {
       using var registry = new TemporaryEndpointRegistry();
       await using var endpoint = new Discoverer().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                                         CurrentTestsBestEffortEnvironment.DiscoveringEndpointsThrough(registry.Registry));
+                                                         MatrixBestEffortEnvironment.WithDiscovery(registry.Registry));
       if(!duringStartup) await endpoint.StartAsync();
       using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(15));
       await using var peer = NonRespondingPeer.StartListeningOnMatrixTransport();

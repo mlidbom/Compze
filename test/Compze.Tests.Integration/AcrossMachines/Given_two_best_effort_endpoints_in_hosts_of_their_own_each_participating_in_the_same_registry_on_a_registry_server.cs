@@ -29,44 +29,44 @@ public class Given_two_best_effort_endpoints_in_hosts_of_their_own_each_particip
    const string RegistryName = "the registry both hosts open";
 
    readonly EndpointRegistryServer _server = EndpointRegistryServer.StartListeningAt(new IPEndPoint(IPAddress.Loopback, port: 0));
-   readonly NetworkEndpointRegistry _registryOfTheAskingHost;
-   readonly NetworkEndpointRegistry _registryOfTheAnsweringHost;
-   readonly IEndpointHost _askingHost;
-   readonly IEndpointHost _answeringHost;
-   readonly BestEffortEndpoint _askingEndpoint;
+   readonly NetworkEndpointRegistry _requesterRegistry;
+   readonly NetworkEndpointRegistry _responderRegistry;
+   readonly IEndpointHost _requesterHost;
+   readonly IEndpointHost _responderHost;
+   readonly BestEffortEndpoint _requestingEndpoint;
 
    public Given_two_best_effort_endpoints_in_hosts_of_their_own_each_participating_in_the_same_registry_on_a_registry_server()
    {
-      _registryOfTheAskingHost = NetworkEndpointRegistry.Open(RegistryName, _server.Address);
-      _registryOfTheAnsweringHost = NetworkEndpointRegistry.Open(RegistryName, _server.Address);
+      _requesterRegistry = NetworkEndpointRegistry.Open(RegistryName, _server.Address);
+      _responderRegistry = NetworkEndpointRegistry.Open(RegistryName, _server.Address);
 
-      _askingHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.ParticipatingIn(_registryOfTheAskingHost));
-      _askingEndpoint = _askingHost.RegisterEndpoint(new AskingEndpointDeclaration());
+      _requesterHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithRegistryParticipation(_requesterRegistry));
+      _requestingEndpoint = _requesterHost.RegisterEndpoint(new RequestingEndpointDeclaration());
 
-      _answeringHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.ParticipatingIn(_registryOfTheAnsweringHost));
-      _answeringHost.RegisterEndpoint(new AnsweringEndpointDeclaration());
+      _responderHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithRegistryParticipation(_responderRegistry));
+      _responderHost.RegisterEndpoint(new RespondingEndpointDeclaration());
    }
 
    protected override async Task InitializeAsyncInternal()
    {
-      await _askingHost.StartAsync();
-      await _answeringHost.StartAsync();
+      await _requesterHost.StartAsync();
+      await _responderHost.StartAsync();
    }
 
    protected override async Task DisposeAsyncInternal()
    {
-      await _askingHost.DisposeAsync();
-      await _answeringHost.DisposeAsync();
-      await _registryOfTheAskingHost.DisposeAsync();
-      await _registryOfTheAnsweringHost.DisposeAsync();
+      await _requesterHost.DisposeAsync();
+      await _responderHost.DisposeAsync();
+      await _requesterRegistry.DisposeAsync();
+      await _responderRegistry.DisposeAsync();
       await _server.DisposeAsync();
    }
 
-   [PCT] public void a_tuery_executed_on_one_endpoint_is_answered_by_the_endpoint_in_the_other_host() =>
-      _askingEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new WhoAnswersTuery()))
-                     .AnsweredBy.Must().Be(AnsweringEndpointDeclaration.Name);
+   [PCT] public void the_endpoint_in_the_other_host_responds_to_the_tuery() =>
+      _requestingEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new ResponderIdentityTuery()))
+                     .AnsweredBy.Must().Be(RespondingEndpointDeclaration.Name);
 
-   class AskingEndpointDeclaration : BestEffortEndpointDeclaration<AskingEndpointDeclaration>, IEndpointIdentity
+   class RequestingEndpointDeclaration : BestEffortEndpointDeclaration<RequestingEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "EndpointAskingThroughARegistryServer";
       public static EndpointId Id { get; } = new(Guid.Parse("6B2E8F14-9C37-4D5A-A1E0-73F4C8D25B96"));
@@ -74,7 +74,7 @@ public class Given_two_best_effort_endpoints_in_hosts_of_their_own_each_particip
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
    }
 
-   class AnsweringEndpointDeclaration : BestEffortEndpointDeclaration<AnsweringEndpointDeclaration>, IEndpointIdentity
+   class RespondingEndpointDeclaration : BestEffortEndpointDeclaration<RespondingEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "EndpointAnsweringThroughARegistryServer";
       public static EndpointId Id { get; } = new(Guid.Parse("E47A1D63-5F08-4B92-8C3E-0A9D6B17F452"));
@@ -82,12 +82,12 @@ public class Given_two_best_effort_endpoints_in_hosts_of_their_own_each_particip
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((WhoAnswersTuery _) => new Answer(answeredBy: Name));
+         .ForTuery((ResponderIdentityTuery _) => new ResponderIdentity(answeredBy: Name));
    }
 
-   protected internal class WhoAnswersTuery : Remotable.NonTransactional.Tueries.Tuery<Answer>;
+   protected internal class ResponderIdentityTuery : Remotable.NonTransactional.Tueries.Tuery<ResponderIdentity>;
 
-   protected internal class Answer(string answeredBy)
+   protected internal class ResponderIdentity(string answeredBy)
    {
       public string AnsweredBy { get; private set; } = answeredBy;
    }

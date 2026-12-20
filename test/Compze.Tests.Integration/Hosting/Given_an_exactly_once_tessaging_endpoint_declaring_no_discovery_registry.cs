@@ -24,7 +24,7 @@ namespace Compze.Tests.Integration.Hosting;
 ///<summary>
 /// An exactly-once endpoint whose environment — deliberately — declares no discovery registry: it discovers nothing and
 /// connects to no other endpoint, but it starts, serves, and converses with itself. A tommand the endpoint sends that its own
-/// roster serves executes inline, through the engine's one executor, in the sender's execution — the consistency law:
+/// handler map serves executes inline, through the engine's one executor, in the sender's execution — the consistency law:
 /// in-boundary is immediate and transactional, so the handling is exactly-once by construction (one transaction, no delivery
 /// machinery involved) and its failure fails the sender's execution. The process-manager pattern — handling one tessage sends
 /// a follow-up tommand belonging to the same endpoint — is in-boundary composition, needing no discovery and no wire. The
@@ -38,22 +38,22 @@ public class Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_reg
    readonly IEndpointHost _host;
    readonly IDependencyInjectionContainer _root;
    readonly ExactlyOnceEndpoint _endpoint;
-   readonly IThreadGate _inRosterTommandHandlerGate = IThreadGate.NewOpen(HandlerTimeout, "inRosterTommandHandler");
-   object? _serviceResolvedIntoTheTommandHandler;
+   readonly IThreadGate _localHandlerGate = IThreadGate.NewOpen(HandlerTimeout, "localTommandHandler");
+   object? _resolvedHandlerDependency;
 
    public Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_registry()
    {
       //The test databases on a root that outlives the endpoint, as their packages say: the endpoint's process lock is released after its
       //container's disposal, on a session the pool opened.
       _root = TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded()).Build();
-      _host = EndpointHost.Production.Create(() => _root.CreateCloneContainerBuilder(), new EnvironmentDeclaringNoDiscoveryRegistry());
+      _host = EndpointHost.Production.Create(() => _root.CreateCloneContainerBuilder(), new NoDiscoveryEnvironment());
 
       _endpoint = _host.RegisterEndpoint(new NoDiscoveryRegistryEndpointDeclaration(this));
    }
 
    ///<summary>This specification's point, as an environment: no discovery registry — just the current test's transport and<br/>
    /// the current test's domain-database binding keyed by the endpoint's id.</summary>
-   class EnvironmentDeclaringNoDiscoveryRegistry : IEndpointEnvironment
+   class NoDiscoveryEnvironment : IEndpointEnvironment
    {
       public void Configure(EndpointBuilder endpointBuilder) =>
          endpointBuilder.ConfigureTransport(registrar => registrar.RegisterMatrixEndpointTransport());
@@ -72,16 +72,16 @@ public class Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_reg
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
          .RequireIntegrationTestTypeMappings()
-         ._mutate(it => it.Register(Scoped.For<ServiceResolvedIntoTheTommandHandler>().CreatedBy(() => new ServiceResolvedIntoTheTommandHandler())));
+         ._mutate(it => it.Register(Scoped.For<TommandHandlerDependency>().CreatedBy(() => new TommandHandlerDependency())));
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((TommandTheEndpointSendsItself _) => _specification._inRosterTommandHandlerGate.AwaitPassThroughAsync())
-         .ForTommand((TommandWhoseHandlerResolvesADependency _, ServiceResolvedIntoTheTommandHandler resolved) =>
+         .ForTommand((SelfSentTommand _) => _specification._localHandlerGate.AwaitPassThroughAsync())
+         .ForTommand((DependencyResolvingTommand _, TommandHandlerDependency resolved) =>
           {
-             _specification._serviceResolvedIntoTheTommandHandler = resolved;
+             _specification._resolvedHandlerDependency = resolved;
              return Task.CompletedTask;
           })
-         .ForTommand((TommandWhoseHandlerFails _, IUnitOfWorkResolver _) => Task.FromException(new InRosterTommandHandlerFailure()));
+         .ForTommand((FailingHandlerTommand _, IUnitOfWorkResolver _) => Task.FromException(new LocalTommandHandlerFailure()));
    }
 
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync().caf();
@@ -94,29 +94,29 @@ public class Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_reg
 
    [PCT] public void the_endpoint_starts_and_runs() => _endpoint.IsRunning.Must().BeTrue();
 
-   [PCT] public async Task a_tommand_the_endpoint_sends_that_its_own_roster_serves_has_executed_inline_in_the_senders_unit_of_work_when_the_send_returns()
+   [PCT] public async Task a_tommand_served_by_the_local_handler_map_executes_inline_in_the_senders_unit_of_work_before_send_returns()
    {
-      await _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new TommandTheEndpointSendsItself());
+      await _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new SelfSentTommand());
 
       //No waiting: inline execution is synchronous with the send, so the handler has already run.
-      _inRosterTommandHandlerGate.Passed.Must().Be(1);
+      _localHandlerGate.Passed.Must().Be(1);
    }
 
-   [PCT] public async Task a_failing_in_roster_tommand_handler_fails_the_senders_execution() =>
-      await InvokingAsync(async () => await _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new TommandWhoseHandlerFails()))
-         .Must().ThrowAsync<InRosterTommandHandlerFailure>();
+   [PCT] public async Task a_failing_local_tommand_handler_fails_the_senders_execution() =>
+      await InvokingAsync(async () => await _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new FailingHandlerTommand()))
+         .Must().ThrowAsync<LocalTommandHandlerFailure>();
 
    [PCT] public async Task a_tommand_handler_declared_through_the_with_dependency_overload_receives_its_dependency_resolved()
    {
-      await _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new TommandWhoseHandlerResolvesADependency());
+      await _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new DependencyResolvingTommand());
 
       //No waiting: inline execution is synchronous with the send, so the handler has already run.
-      _serviceResolvedIntoTheTommandHandler.Must().NotBeNull();
+      _resolvedHandlerDependency.Must().NotBeNull();
    }
 
-   protected internal class TommandTheEndpointSendsItself : Remotable.ExactlyOnce.Tommand;
-   protected internal class TommandWhoseHandlerResolvesADependency : Remotable.ExactlyOnce.Tommand;
-   protected internal class TommandWhoseHandlerFails : Remotable.ExactlyOnce.Tommand;
-   class InRosterTommandHandlerFailure : Exception;
-   class ServiceResolvedIntoTheTommandHandler;
+   protected internal class SelfSentTommand : Remotable.ExactlyOnce.Tommand;
+   protected internal class DependencyResolvingTommand : Remotable.ExactlyOnce.Tommand;
+   protected internal class FailingHandlerTommand : Remotable.ExactlyOnce.Tommand;
+   class LocalTommandHandlerFailure : Exception;
+   class TommandHandlerDependency;
 }

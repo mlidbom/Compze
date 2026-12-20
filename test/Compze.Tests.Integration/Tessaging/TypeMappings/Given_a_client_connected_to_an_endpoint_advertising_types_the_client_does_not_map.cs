@@ -29,7 +29,7 @@ public class Given_a_client_connected_to_an_endpoint_advertising_types_the_clien
 
    public Given_a_client_connected_to_an_endpoint_advertising_types_the_client_does_not_map()
    {
-      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.DeclaringNoTopology());
+      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithoutTopology());
       _endpoint = _host.RegisterEndpoint(new EndpointServingATueryTheClientDoesNotMap());
    }
 

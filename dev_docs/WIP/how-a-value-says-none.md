@@ -103,7 +103,7 @@ try {
     <ProjectReference Include="$(CompzeRoot)\src\Compze.Teventive.MemoryImageStateStore\Compze.Teventive.MemoryImageStateStore.csproj" />
     <ProjectReference Include="$(CompzeRoot)\src\Compze.Teventive.TeventStore\Compze.Teventive.TeventStore.csproj" />
     <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
-    <Compile Include="$(CompzeRoot)\test\Compze.Tests.Integration\Hosting\CurrentTestsBestEffortEnvironment.cs" />
+    <Compile Include="$(CompzeRoot)\test\Compze.Tests.Integration\Hosting\MatrixBestEffortEnvironment.cs" />
     <None Include="TestUsingPluggableComponentCombinations" CopyToOutputDirectory="Always" />
     <None Include="$(CompzeRoot)\test\test-common-appsettings.json" Link="appsettings.json" CopyToOutputDirectory="Always" />
   </ItemGroup>
@@ -294,7 +294,7 @@ public class Probes
     [PCT] public async Task Remote()
     {
         var row = $"{TestEnv.Serializer}-{TestEnv.Transport}";
-        await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.DeclaringNoTopology());
+        await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithoutTopology());
         var endpoint = host.RegisterEndpoint(new Endpoint(false));
         await host.StartAsync();
         await using var client = await MatrixTypermediaClient.ConnectToAsync(endpoint.Address!, r => r.RequireMappedTypesFromAssemblyContaining<Mapper>());
@@ -310,7 +310,7 @@ public class Probes
     [PCT] public async Task ValueTypesOverTheWire()
     {
         var row = $"{TestEnv.Serializer}-{TestEnv.Transport}-explicit";
-        await using var host = EndpointHost.Production.Create(()=>TestEnv.DIContainer.CreateTestingContainerBuilder(),CurrentTestsBestEffortEnvironment.DeclaringNoTopology());
+        await using var host = EndpointHost.Production.Create(()=>TestEnv.DIContainer.CreateTestingContainerBuilder(),MatrixBestEffortEnvironment.WithoutTopology());
         var endpoint = host.RegisterEndpoint(new Endpoint(true));
         await host.StartAsync();
         try { await using var client = await MatrixTypermediaClient.ConnectToAsync(endpoint.Address!,r=>r.RequireMappedTypesFromAssemblyContaining<Mapper>()); Log(row,"connect","read","connected"); }

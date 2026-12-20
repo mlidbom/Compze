@@ -16,30 +16,30 @@ public abstract class Given_a_testing_host_with_a_tommand_held_in_its_receiving_
    {
       await base.InitializeAsyncInternal();
       Handler.Close();
-      await SendATommandAsync();
+      await SendTommandAsync();
       await Handler.AwaitQueueLengthEqualToAsync(1);
    }
 
-   Task SendATommandAsync() => BackendEndPoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommandHandledByTheRemoteEndpoint());
+   Task SendTommandAsync() => BackendEndPoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommandHandledByTheRemoteEndpoint());
 
-   public class when_the_specification_awaits_the_endpoints_at_rest : Given_a_testing_host_with_a_tommand_held_in_its_receiving_endpoint
+   public class when_the_specification_awaits_no_tessages_in_flight : Given_a_testing_host_with_a_tommand_held_in_its_receiving_endpoint
    {
-      bool _waitEndedWhileTheTommandWasHeld;
+      bool _waitCompletedWhileBlocked;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
          var wait = Host.AwaitNoTessagesInFlightAsync();
-         _waitEndedWhileTheTommandWasHeld = wait.IsCompleted;
+         _waitCompletedWhileBlocked = wait.IsCompleted;
          Handler.Open();
          await wait;
       }
 
-      [PCT] public void the_wait_does_not_end_while_the_tommand_is_held() => _waitEndedWhileTheTommandWasHeld.Must().BeFalse();
+      [PCT] public void the_wait_does_not_end_while_the_tommand_is_held() => _waitCompletedWhileBlocked.Must().BeFalse();
       [PCT] public void the_tommand_has_been_handled_when_the_wait_ends() => Handler.Passed.Must().Be(1);
    }
 
-   public class when_the_wait_for_the_endpoints_at_rest_times_out : Given_a_testing_host_with_a_tommand_held_in_its_receiving_endpoint
+   public class when_the_wait_for_no_tessages_in_flight_times_out : Given_a_testing_host_with_a_tommand_held_in_its_receiving_endpoint
    {
       Exception _timeout = null!;
 
@@ -49,7 +49,7 @@ public abstract class Given_a_testing_host_with_a_tommand_held_in_its_receiving_
          _timeout = (await InvokingAsync(() => Host.AwaitNoTessagesInFlightAsync(TimeSpan.FromMilliseconds(100))).Must().ThrowAsync<Exception>()).Which;
          Handler.Open();
          await Host.AwaitNoTessagesInFlightAsync();
-         await SendATommandAsync();
+         await SendTommandAsync();
          await Host.AwaitNoTessagesInFlightAsync();
       }
 

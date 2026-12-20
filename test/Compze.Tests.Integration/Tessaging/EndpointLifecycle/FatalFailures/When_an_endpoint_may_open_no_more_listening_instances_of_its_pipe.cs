@@ -28,7 +28,7 @@ public class When_an_endpoint_may_open_no_more_listening_instances_of_its_pipe :
 {
    static readonly TimeSpan StoppingPatience = TimeSpan.FromSeconds(30);
 
-   readonly IEndpointHost _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.DeclaringNoTopology());
+   readonly IEndpointHost _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithoutTopology());
    readonly BestEffortEndpoint _endpoint;
    NamedPipeClientStream? _client;
 

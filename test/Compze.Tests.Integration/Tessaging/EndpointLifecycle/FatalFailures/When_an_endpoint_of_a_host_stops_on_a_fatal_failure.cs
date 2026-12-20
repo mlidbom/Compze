@@ -38,12 +38,12 @@ public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTest
    public When_an_endpoint_of_a_host_stops_on_a_fatal_failure()
    {
       _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                             CurrentTestsBestEffortEnvironment.ParticipatingIn(_registry.Registry));
+                                             MatrixBestEffortEnvironment.WithRegistryParticipation(_registry.Registry));
       _host.RegisterEndpoint(new SubscriberMappingOnlyTheCommonTestTypes());
       _otherEndpointOfTheHost = _host.RegisterEndpoint(new OtherEndpointOfTheHost());
 
       _publishersHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                                       CurrentTestsBestEffortEnvironment.ParticipatingIn(_registry.Registry));
+                                                       MatrixBestEffortEnvironment.WithRegistryParticipation(_registry.Registry));
       _publisher = _publishersHost.RegisterEndpoint(new PublisherMappingTheIntegrationTestTypes());
    }
 

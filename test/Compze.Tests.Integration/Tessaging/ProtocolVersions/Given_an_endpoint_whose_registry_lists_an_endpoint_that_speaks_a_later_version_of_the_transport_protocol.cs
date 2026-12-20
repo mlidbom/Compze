@@ -48,7 +48,7 @@ public class Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_la
       _endpointOfTheLaterVersion = SimulatedNextVersionEndpoint.CreateForMatrixTransport();
       _registry.Registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _endpointOfTheLaterVersion.Address);
       _navigatingEndpoint = new NavigatingEndpoint().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                                           CurrentTestsBestEffortEnvironment.DiscoveringEndpointsThrough(_registry.Registry));
+                                                           MatrixBestEffortEnvironment.WithDiscovery(_registry.Registry));
       await _navigatingEndpoint.StartAsync();
    }
 
@@ -60,7 +60,7 @@ public class Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_la
    }
 
    [PCT] public async Task navigating_a_typermedia_type_that_nothing_it_met_serves_fails_naming_the_endpoint_it_passed_over_the_version_each_of_the_two_speaks_and_which_to_upgrade() =>
-      (await InvokingAsync(() => _navigatingEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new TueryNoEndpointServes()))
+      (await InvokingAsync(() => _navigatingEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new UnhandledTuery()))
             .Must().ThrowAsync<NoHandlerForTypermediaTypeException>())
      .Which.Message.Must().Contain($"The endpoint at {_endpointOfTheLaterVersion.Address.Uri} speaks version {SimulatedNextVersionEndpoint.ProtocolVersion} of Compze's transport protocol and this process speaks version {TestTransportProtocol.Version}.")
      .Contain("Upgrade the Compze packages of this process, which speaks the older version.");

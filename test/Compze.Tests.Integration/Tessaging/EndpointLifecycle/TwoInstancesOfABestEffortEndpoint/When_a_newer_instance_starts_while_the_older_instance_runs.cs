@@ -68,7 +68,7 @@ public class When_a_newer_instance_starts_while_the_older_instance_runs : Univer
 
    BestEffortEndpoint BuildParticipatingIn(IBestEffortEndpointDeclaration declaration, NetworkEndpointRegistry registry)
    {
-      var endpoint = declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.ParticipatingIn(registry));
+      var endpoint = declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithRegistryParticipation(registry));
       _endpoints.Add(endpoint);
       return endpoint;
    }

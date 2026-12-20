@@ -41,10 +41,10 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
    public When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_initial_discovery()
    {
       _subscriber = new SubscriberMappingOnlyTheCommonTestTypes().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                                                         CurrentTestsBestEffortEnvironment.AnnouncingItsAddressToAndDiscoveringEndpointsThrough(_registryTheSubscriberAnnouncesItselfTo.Registry,
+                                                                         MatrixBestEffortEnvironment.WithAnnouncementAndDiscovery(_registryTheSubscriberAnnouncesItselfTo.Registry,
                                                                                                                                                               _registryTheSubscriberDiscoversThrough.Registry));
       _publisher = new PublisherMappingTheIntegrationTestTypes().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                                                       CurrentTestsBestEffortEnvironment.DiscoveringEndpointsThrough(_registryTheSubscriberAnnouncesItselfTo.Registry));
+                                                                       MatrixBestEffortEnvironment.WithDiscovery(_registryTheSubscriberAnnouncesItselfTo.Registry));
    }
 
    class SubscriberMappingOnlyTheCommonTestTypes : BestEffortEndpointDeclaration<SubscriberMappingOnlyTheCommonTestTypes>, IEndpointIdentity

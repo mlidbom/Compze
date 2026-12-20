@@ -38,7 +38,7 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
    public When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map()
    {
       _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                             CurrentTestsBestEffortEnvironment.ParticipatingIn(_registry.Registry));
+                                             MatrixBestEffortEnvironment.WithRegistryParticipation(_registry.Registry));
       _endpoint = _host.RegisterEndpoint(new SubscriberMappingOnlyTheCommonTestTypes());
       _publisher = _host.RegisterEndpoint(new PublisherMappingTheIntegrationTestTypes());
    }
