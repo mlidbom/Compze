@@ -132,7 +132,7 @@ same run, before it (`505fa7e0b`): writing notes with conditions took 75.2 ms an
 the binder doesn't touch, measured within 1.5% of its own before. The profiles had put a quarter to a third of writing in the
 renaming pass: this time they understated it.
 
-`SnapshotSerializationThroughTheStoreBenchmarks`: through the memory image state store's public API, on Compze's in-memory
+`Serialization.MemoryImageStateStoreSnapshotSerializationBenchmarks`: through the memory image state store's public API, on Compze's in-memory
 file system. Each cold load composes a fresh store. At `93810d336`, with every optimization; in brackets, at `5e034076b`, before them.
 
 | | Newtonsoft | System.Text.Json |
@@ -171,7 +171,7 @@ reading UTF-8 directly, with Compze's options:
 **Done for the store's files** (`5e4eba2fe`): `ITaggregateSnapshotSerializer` has `SerializeToUtf8` and `DeserializeFromUtf8` beside its
 text members. System.Text.Json implements them natively; Newtonsoft still uses text, through default implementations that encode and
 decode. The files are written and read as bytes, past a byte order mark another program may have written; the tables store text.
-`SnapshotSerializationThroughTheStoreBenchmarks`, threadripper alone, in the same run, before it (`5eb2b9544`) and after:
+`Serialization.MemoryImageStateStoreSnapshotSerializationBenchmarks`, threadripper alone, in the same run, before it (`5eb2b9544`) and after:
 
 | | Newtonsoft before | after | System.Text.Json before | after |
 |---|---|---|---|---|
