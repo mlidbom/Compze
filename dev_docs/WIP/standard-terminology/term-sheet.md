@@ -13,11 +13,16 @@ Only what is decided is here. A row is added when Magnus has answered its group,
 - **Magnus reviews every public rename himself, in groups of about 10,** one topic for each group, listed on
   [Public renames in Compze: how many, and the groups you would review](cloyt:topic?id=5fe16a46440c420d89d43df5fd185919).
   Groups 1 and 2 are the recurring terms and shapes, which settle many rows of the later groups.
-- **A group's renames are made on the branch when he gives the go for that group.** Nothing is released until he has
-  answered every group.
-- **The public surface goes first,** in one release, with a list of old and new snames that the client fprojs' aigents
-  replay: snames, their doc comments, the pages published on compze.net and exception messages.
-- **Internals and comments follow,** an area at a time. Their snames are not put to Magnus.
+- **A group's renames are made on the branch when he gives the go for that group.**
+- **What is decided is released, a release for every two or three groups he answers,** by his yes of 2026-12-20 on
+  [Release the renames you have decided now, or all at the end?](cloyt:topic?id=79e60309149d44669d1f2c405b0aef1d). The
+  plan before that was one release for every public rename. Each release has a list of old and new snames in the
+  packages' changelogs, which the client fprojs' aigents replay. The first is Compze 0.88.0-alpha: groups 1, 2 and 3,
+  with the reworded pages, doc comments and messages.
+- **The public surface goes first:** snames, their doc comments, the pages published on compze.net and exception
+  messages.
+- **Internals and comments follow,** an area at a time, from a main that has the released public snames. Their snames
+  are not put to Magnus. He calls this pass "the big renaming drive".
 - **No ban list.** The texts aigents copy from are reworded, and a shared skill shows what Magnus wants as
   before-and-after pairs: `standard-snames-and-terms`, in the shared catalog at
   `.claude-shared/skills/standard-snames-and-terms/SKILL.md` since 2026-12-20, on his go on
@@ -207,8 +212,9 @@ calls "the big renaming drive".
 |---|---|---|
 | 1, the recurring terms | [Public renames, group 1: the recurring terms](cloyt:topic?id=c4347ace98614e8da4edec174ef66391) | Decided 2026-12-20. Renamed in the commit "Standard terms in the public API, group 1". Row 2's `OnHandoverRequested` was renamed with group 2 |
 | 2, the recurring shapes | [Public renames, group 2: the recurring shapes](cloyt:topic?id=18f84ea106824c468cb9b413b062d051) | Decided 2026-12-20. Renamed in the commit "Standard shapes in the public API, group 2" |
-| 3, handover between processes | [Public renames, group 3: handover between processes](cloyt:topic?id=52477410c04d4cb9b16b4434179d7123) | Put to Magnus: two parameters and the spelling "handover". Its four snames were decided in group 2 |
-| 4 to 14 | listed on [Public renames in Compze: how many, and the groups you would review](cloyt:topic?id=5fe16a46440c420d89d43df5fd185919) | Not yet put to him: peers, discovery and readiness; retrying an at-least-once tommand; failed tessages and administration; handling order and tevent observation; endpoint registries; the testing host; declaring a memory image state store; its files and tables; taggregates and taggregate stores; tessage type markers; small utilities |
+| 3, handover between processes | [Public renames, group 3: handover between processes](cloyt:topic?id=52477410c04d4cb9b16b4434179d7123) | Decided 2026-12-20: "go". The parameters `timeout` and `successorAnnouncementTimeout`, and the noun spelled "handover". Renamed in the commit "Handover between processes, group 3" |
+| 4, peers, discovery and readiness | [Public renames, group 4: peers, discovery and readiness](cloyt:topic?id=5b7cd4ea60234bc3bef8d840edf033f0) | Put to Magnus, 8 rows |
+| 5 to 14 | listed on [Public renames in Compze: how many, and the groups you would review](cloyt:topic?id=5fe16a46440c420d89d43df5fd185919) | Not yet put to him: retrying an at-least-once tommand; failed tessages and administration; handling order and tevent observation; endpoint registries; the testing host; declaring a memory image state store; its files and tables; taggregates and taggregate stores; tessage type markers; small utilities |
 
 | Group 1's prose | the same topic | Reworded in the published pages, the READMEs, the public types' doc comments and the exception, log and analyzer messages. Not yet: internals, the inbox coordinator's assertions, specifications' own texts, `dev_docs`, the rules |
 
