@@ -17,7 +17,7 @@ public abstract class UserStoryTest : UniversalTestBase
 
    protected UserStoryTest()
    {
-      Host = CurrentTestsEndpointHost.Create();
+      Host = MatrixEndpointHost.Create();
       _endpoint = Host.RegisterEndpoint(new AccountManagementDomainEndpointDeclaration());
       Host.RegisterEndpoint(new AccountManagementStatisticsEndpointDeclaration());
    }
@@ -29,7 +29,7 @@ public abstract class UserStoryTest : UniversalTestBase
       //is the remembered subscribers - first contact is the boundary - so the user stories' immediate acts await the two
       //endpoints having met instead of racing the discovery.
       await Host.AwaitEndpointsHaveDiscoveredEachOtherAsync().caf();
-      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings()).caf();
+      _client = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings()).caf();
    }
 
    protected override async Task DisposeAsyncInternal()
