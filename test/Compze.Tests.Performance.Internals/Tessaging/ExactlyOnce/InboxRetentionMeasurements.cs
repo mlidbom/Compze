@@ -80,9 +80,12 @@ public class InboxRetentionMeasurements : UniversalTestBase
    {
       Write($"Commit durability: {PerformanceTestDatabases.CommitDurability}. The inbox {(InboxDeletesAtOnce ? "deletes each handled tessage at once" : "marks each handled tessage succeeded")}.");
       var measured = await StartAPairAsync();
+      await measured.TruncateAsync();
+      await measured.WriteStorageAsync("emptied, before the tevents");
+      var tessages = Trial ? TessagesOfTheStorageMeasurement : TestEnv.SqlLayer.ValueFor(msSql: TessagesOfTheStorageMeasurement, mySql: 3_000, pgSql: TessagesOfTheStorageMeasurement);
       var stopwatch = Stopwatch.StartNew();
-      await measured.Pair.TransmitAndAwaitTheirHandlingAsync(TessageKind.Tevent, TessagesOfTheStorageMeasurement, unitsOfWorkAtOnce: 10);
-      Write($"{TessagesOfTheStorageMeasurement:N0} tevents, ten units of work at once: {TessagesOfTheStorageMeasurement / stopwatch.Elapsed.TotalSeconds:F0} a second.");
+      await measured.Pair.TransmitAndAwaitTheirHandlingAsync(TessageKind.Tevent, tessages, unitsOfWorkAtOnce: 10);
+      Write($"{tessages:N0} tevents, ten units of work at once: {tessages / stopwatch.Elapsed.TotalSeconds:F0} a second.");
       await measured.WriteStorageAsync("right after");
       await Task.Delay(TimeForTheEnginesBackgroundCleanup);
       await measured.WriteStorageAsync($"{TimeForTheEnginesBackgroundCleanup.TotalSeconds:F0} s after");
@@ -165,6 +168,14 @@ public class InboxRetentionMeasurements : UniversalTestBase
          var stopwatch = Stopwatch.StartNew();
          await Pair.TransmitAndAwaitTheirHandlingAsync(TessageKind.Tevent, TimedTessages, unitsOfWorkAtOnce);
          return TimedTessages / stopwatch.Elapsed.TotalSeconds;
+      }
+
+      ///<summary>Empties the inbox table, its storage too, so that what is measured after starts from nothing: a pooled database<br/>
+      /// keeps the storage of the tables an earlier test grew.</summary>
+      internal async Task TruncateAsync()
+      {
+         await using var session = await Database.OpenASessionOfItsOwnAsync();
+         await ExecuteAsync(session, $"TRUNCATE TABLE {Table}");
       }
 
       internal async Task<int> AverageBodyLengthAsync()

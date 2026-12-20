@@ -30,7 +30,9 @@ class SenderAndReceiver : IAsyncDisposable
    internal IReservedDatabase ReceiversDatabase => _receiversServices.Resolve<IDbPool>().DatabaseFor(ReceiverDeclaration.Id.ToString());
 
    ///<summary>Passed through once by each tessage the Receiver handles.</summary>
-   readonly IThreadGate _handled = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "Handled by the Receiver");
+   //wip: Ten minutes rather than 30 s is scaffolding for the measurements of topic d7ece0419d194b98b7900496cd760cec, whose
+   //   Receivers fall minutes behind on MySQL: revert it once they are done.
+   readonly IThreadGate _handled = IThreadGate.NewOpen(WaitTimeout.Minutes(10), "Handled by the Receiver");
 
    ///<param name="receiversHandlingOrder">The <see cref="HandlingOrder"/> the Receiver's handlers are registered with.</param>
    internal SenderAndReceiver(HandlingOrder receiversHandlingOrder)
