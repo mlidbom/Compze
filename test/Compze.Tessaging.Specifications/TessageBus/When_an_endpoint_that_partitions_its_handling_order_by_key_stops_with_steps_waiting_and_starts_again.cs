@@ -28,7 +28,7 @@ public class When_an_endpoint_that_partitions_its_handling_order_by_key_stops_wi
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
 
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                  ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                                                                  ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                                                                   .Build();
 
    readonly ConcurrentQueue<KeyedStep> _handled = new();
@@ -70,7 +70,7 @@ public class When_an_endpoint_that_partitions_its_handling_order_by_key_stops_wi
 
    async Task StartHostAsync()
    {
-      _host = CurrentTestsEndpointHost.Create(_rootContainer);
+      _host = MatrixEndpointHost.Create(_rootContainer);
       _endpoint = _host.RegisterEndpoint(new TheEndpoint(this));
       await _host.StartAsync();
    }

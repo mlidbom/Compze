@@ -87,7 +87,7 @@ sealed class TheApplicationsEnvironment(InterprocessEndpointRegistry registry) :
 
    public void Configure(EndpointBuilder builder)
    {
-      builder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
+      builder.ConfigureTransport(registrar => registrar.RegisterMatrixEndpointTransport());
       builder.ParticipateIn(_registry);
    }
 

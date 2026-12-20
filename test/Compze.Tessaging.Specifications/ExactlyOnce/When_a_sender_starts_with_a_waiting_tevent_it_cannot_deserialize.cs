@@ -36,7 +36,7 @@ public class When_a_sender_starts_with_a_waiting_tevent_it_cannot_deserialize : 
    protected override async Task InitializeAsyncInternal()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var root = builder.Build();
 
       //The Sender meets the Receiver, so that it remembers it as a subscriber, and publishes once the Receiver is down.

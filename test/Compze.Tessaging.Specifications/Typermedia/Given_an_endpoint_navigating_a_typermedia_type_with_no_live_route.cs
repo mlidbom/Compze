@@ -32,7 +32,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route :
 
    public Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _navigatorEndpoint = _host.RegisterEndpoint(new NavigatorEndpointDeclaration(_clock));
    }
 

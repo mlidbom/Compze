@@ -31,7 +31,7 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
    ///<summary>The key the endpoint's ordering partitioner throws about.</summary>
    const string TheKeyThePartitionerThrowsAbout = "the partitioner throws";
 
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
    readonly ExactlyOnceEndpoint _otherEndpoint;
    readonly ConcurrentQueue<int> _handled = new();

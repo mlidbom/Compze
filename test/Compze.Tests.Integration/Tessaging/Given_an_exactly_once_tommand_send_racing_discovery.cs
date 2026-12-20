@@ -83,9 +83,9 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
       //The root container shares the test's database pool across host generations: the sender endpoint keeps its identity and
       //thereby its database - and with it its durable peer memory - through every rebuild.
       _rootContainer ??= TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                                ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                                 .Build();
-      _host = CurrentTestsEndpointHost.Create(_rootContainer);
+      _host = MatrixEndpointHost.Create(_rootContainer);
       _senderEndpoint = _host.RegisterEndpoint(new SenderEndpointDeclaration());
    }
 

@@ -32,7 +32,7 @@ public class When_a_pure_client_connects_to_an_address_where_nothing_answers_the
       _client = TypermediaClient.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
                                        builder =>
                                        {
-                                          builder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransportClient());
+                                          builder.ConfigureTransport(registrar => registrar.RegisterMatrixClientTransport());
                                        });
 
    protected override async Task DisposeAsyncInternal() => await _client.DisposeAsync();

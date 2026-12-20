@@ -37,7 +37,7 @@ public class When_a_receiver_that_admitted_a_tevent_whose_answer_was_lost_return
    protected override async Task InitializeAsyncInternal()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var root = builder.Build();
       _tevent = new NumberedExactlyOnceTevent(TheTevent);
       _tommand = new NumberedExactlyOnceTommand(TheTommand);

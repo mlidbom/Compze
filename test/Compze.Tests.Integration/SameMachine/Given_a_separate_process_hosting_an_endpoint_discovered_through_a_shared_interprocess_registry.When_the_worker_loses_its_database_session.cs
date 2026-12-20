@@ -22,7 +22,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
    {
       Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.PgSql, "This handover severs PostgreSQL's advisory-lock session.");
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var poolRoot = builder.Build();
       var database = poolRoot.Resolve<DbPool.IDbPool>().DatabaseFor("externally gated tommand worker");
       var sharedDatabase = await database.SharedWithAnotherProcessAsync();
@@ -39,7 +39,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       using var successor = OpenReceiptPipe();
       var successorConnecting = successor.WaitForConnectionAsync(token);
 
-      await using var control = (NpgsqlConnection)await database.OpenASessionOfItsOwnAsync();
+      await using var control = (NpgsqlConnection)await database.OpenIndependentSessionAsync();
       //The previous worker's are the only sessions in this reservation's database that hold a process lock yet.
       int[] severed;
       await using(var sever = control.CreateCommand())

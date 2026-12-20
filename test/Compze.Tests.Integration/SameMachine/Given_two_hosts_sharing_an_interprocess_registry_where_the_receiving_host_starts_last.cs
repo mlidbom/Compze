@@ -35,7 +35,7 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
       //Production hosts, and the shared interprocess registry - not a testing host's own registry - is how the endpoints
       //find each other, exactly as separate processes would. The test databases on a root that outlives the endpoints, as their packages
       //say: an endpoint's process lock is released after its container's disposal, on a session the pool opened.
-      _root = TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer()).Build();
+      _root = TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded()).Build();
       _senderHost = EndpointHost.Production.Create(CreateEndpointContainerBuilder, new EnvironmentParticipatingInTheSharedRegistry(_registry.Registry));
       _senderEndpoint = _senderHost.RegisterEndpoint(new SenderEndpointDeclaration());
 
@@ -54,12 +54,12 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
 
       public void Configure(EndpointBuilder endpointBuilder)
       {
-         endpointBuilder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
+         endpointBuilder.ConfigureTransport(registrar => registrar.RegisterMatrixEndpointTransport());
          endpointBuilder.ParticipateIn(_registry);
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-         endpointBuilder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(connectionStringName: endpointBuilder.Configuration.Id.ToString()));
+         endpointBuilder.ConfigurePersistence(registrar => registrar.RegisterMatrixEndpointPersistence(connectionStringName: endpointBuilder.Configuration.Id.ToString()));
    }
 
    class SenderEndpointDeclaration : ExactlyOnceEndpointDeclaration<SenderEndpointDeclaration>, IEndpointIdentity

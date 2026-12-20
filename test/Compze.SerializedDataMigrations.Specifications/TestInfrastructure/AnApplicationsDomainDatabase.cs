@@ -51,7 +51,7 @@ public abstract class AnApplicationsDomainDatabase : UniversalTestBase
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       //The builds compose the database differently, and use it one after another: the pool leaves the schema to them, as production does.
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers);
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers);
       _root = builder.Build();
    }
 
@@ -178,7 +178,7 @@ public abstract class AnApplicationsDomainDatabase : UniversalTestBase
    ///<summary>The snapshot the book's row stores, as another program reads it.</summary>
    protected string TheStoredSnapshot()
    {
-      using var session = TheDatabaseAsAnotherProgramReachesIt.OpenASessionOfItsOwn();
+      using var session = TheDatabaseAsAnotherProgramReachesIt.OpenIndependentSession();
       using var command = session.CreateCommand();
       command.CommandText = "SELECT Snapshot FROM MemoryImageStateStoreTaggregate";
       return (string)command.ExecuteScalar()!;
@@ -192,7 +192,7 @@ public abstract class AnApplicationsDomainDatabase : UniversalTestBase
 
    IReadOnlyList<string> TheValuesStoredIn(string query)
    {
-      using var session = TheDatabaseAsAnotherProgramReachesIt.OpenASessionOfItsOwn();
+      using var session = TheDatabaseAsAnotherProgramReachesIt.OpenIndependentSession();
       using var command = session.CreateCommand();
       command.CommandText = query;
       using var reader = command.ExecuteReader();

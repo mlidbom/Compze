@@ -26,7 +26,7 @@ namespace Compze.Tests.Integration.WithOneConnectionPerDatabase;
 
 ///<summary>An application whose domain database holds a tevent store keeping users, a document db and a memory image state store keeping<br/>
 /// vocabs in its tables, on a test database pool that gives the database one pooled connection<br/>
-/// (<see cref="MatrixDbPoolRegistrations.CurrentTestsDbPoolWithOneConnectionPerDatabase"/>), and leaves its schema to the stores, as<br/>
+/// (<see cref="MatrixDbPoolRegistrations.RegisterSingleConnectionMatrixDbPool"/>), and leaves its schema to the stores, as<br/>
 /// production does. Each start of the application is a container of its own on the database, one after the other.</summary>
 ///<remarks>A unit of work holds its transaction's connection until it completes. One that needed another connection meanwhile would wait<br/>
 /// for it until the driver's connection timeout, and fail: under load, with any number of connections, it waits for a connection that<br/>
@@ -61,9 +61,9 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.Register(Scoped.For<AsyncOnly>().CreatedBy(() => new AsyncOnly()));
-      builder.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()
+      builder.Registrar.RegisterSingleConnectionMatrixDbPool()
              .RequireIntegrationTestTypeMappings()
-             .CurrentTestsStandaloneStorage(DomainDatabase)
+             .RegisterMatrixStandaloneStorage(DomainDatabase)
              .CurrentTestsMemoryImageStateStoresSqlLayer()
              .DocumentDb()
              .TeventStore(store => store.Taggregate(dependencies => new User(dependencies)))

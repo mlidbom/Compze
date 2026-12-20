@@ -7,10 +7,9 @@ using Compze.Tests.Infrastructure.Net;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
-///<summary>A peer at an address of the current test's transport that accepts one connection and reads the request on it,<br/>
-/// but never answers: such as an endpoint that hangs. What a caller does while it waits for the answer, such as giving up the<br/>
-/// wait, is what a specification observes.</summary>
-public sealed class PeerWithholdingItsAnswer : IAsyncDisposable
+///<summary>Accepts one connection and starts reading the request without responding.<br/>
+/// A specification can observe how callers handle a stalled peer.</summary>
+public sealed class NonRespondingPeer : IAsyncDisposable
 {
    readonly NamedPipeServerStream? _pipe;
    readonly TcpListener? _listener;
@@ -19,7 +18,7 @@ public sealed class PeerWithholdingItsAnswer : IAsyncDisposable
    ///<summary>Where the peer listens, in the form an endpoint registry announces and a client connects to.</summary>
    public EndpointAddress Address { get; }
 
-   PeerWithholdingItsAnswer(NamedPipeServerStream? pipe, TcpListener? listener, EndpointAddress address)
+   NonRespondingPeer(NamedPipeServerStream? pipe, TcpListener? listener, EndpointAddress address)
    {
       _pipe = pipe;
       _listener = listener;
@@ -27,23 +26,23 @@ public sealed class PeerWithholdingItsAnswer : IAsyncDisposable
    }
 
    ///<summary>Starts listening at an address of the current test's transport: a named pipe, or a port on the loopback address.</summary>
-   public static PeerWithholdingItsAnswer ListeningOnTheCurrentTestsTransport()
+   public static NonRespondingPeer StartListeningOnMatrixTransport()
    {
       if(TestEnv.Transport == Transport.NamedPipes)
       {
-         var pipeName = TheTransportProtocol.AUniquePipeName();
-         return new PeerWithholdingItsAnswer(new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous),
+         var pipeName = TestTransportProtocol.CreateUniquePipeName();
+         return new NonRespondingPeer(new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous),
                                              null,
                                              new EndpointAddress(new Uri($"compze.pipe://localhost/{pipeName}")));
       }
 
       var listener = EphemeralPortTcpListener.StartOnLoopback();
-      return new PeerWithholdingItsAnswer(null, listener, new EndpointAddress(new Uri($"compze.tcp://{listener.LocalEndpoint}/")));
+      return new NonRespondingPeer(null, listener, new EndpointAddress(new Uri($"compze.tcp://{listener.LocalEndpoint}/")));
    }
 
    ///<summary>Completes once a caller has connected and the first byte of its request has arrived: from then on the caller<br/>
-   /// waits for an answer that never comes.</summary>
-   public async Task AwaitARequestAsync(CancellationToken cancellationToken)
+   /// waits for a response that never arrives.</summary>
+   public async Task AwaitRequestAsync(CancellationToken cancellationToken)
    {
       Stream stream;
       if(_pipe != null)

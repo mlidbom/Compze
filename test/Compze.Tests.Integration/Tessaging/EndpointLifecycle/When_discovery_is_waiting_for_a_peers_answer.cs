@@ -31,10 +31,10 @@ public class When_discovery_is_waiting_for_a_peers_answer
                                                          CurrentTestsBestEffortEnvironment.DiscoveringEndpointsThrough(registry.Registry));
       if(!duringStartup) await endpoint.StartAsync();
       using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-      await using var peer = PeerWithholdingItsAnswer.ListeningOnTheCurrentTestsTransport();
+      await using var peer = NonRespondingPeer.StartListeningOnMatrixTransport();
       registry.Registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), peer.Address);
       var starting = duringStartup ? endpoint.StartAsync() : null;
-      await peer.AwaitARequestAsync(patience.Token);
+      await peer.AwaitRequestAsync(patience.Token);
 
       await endpoint.StopAsync(new CancellationToken(canceled: duringStartup)).WaitAsync(patience.Token);
       if(starting != null) await InvokingAsync(() => starting).Must().ThrowAsync<OperationCanceledException>();

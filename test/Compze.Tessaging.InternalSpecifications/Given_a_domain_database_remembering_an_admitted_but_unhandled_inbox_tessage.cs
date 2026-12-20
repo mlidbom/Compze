@@ -34,7 +34,7 @@ public class Given_a_domain_database_remembering_an_admitted_but_unhandled_inbox
 
    public Given_a_domain_database_remembering_an_admitted_but_unhandled_inbox_tessage()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _rebornEndpoint = _host.RegisterEndpoint(new RebornEndpointDeclaration(this));
    }
 

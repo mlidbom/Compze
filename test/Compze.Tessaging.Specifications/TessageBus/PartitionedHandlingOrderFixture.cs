@@ -35,7 +35,7 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
    readonly FakeTimeProvider _clock = new(new DateTimeOffset(2031, 1, 1, 0, 0, 0, TimeSpan.Zero));
 
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                  ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                                                                  ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                                                                   .Build();
 
    TestingEndpointHost? _host;
@@ -147,7 +147,7 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
 
    async Task StartTheEndpointAsync()
    {
-      _host = CurrentTestsEndpointHost.Create(_rootContainer);
+      _host = MatrixEndpointHost.Create(_rootContainer);
       _endpoint = _host.RegisterEndpoint(new TheEndpoint(this));
       await _host.StartAsync();
    }

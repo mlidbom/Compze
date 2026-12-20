@@ -24,7 +24,7 @@ namespace Compze.Tessaging.Specifications.Administration;
 public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                 ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                                                                 ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                                                                  .Build();
    TestingEndpointHost? _host;
 
@@ -41,7 +41,7 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
    {
       var (_, tevent) = await PublishAndAwaitFailureAsync();
       await DisposeHostAsync();
-      await using var reopened = CurrentTestsEndpointHost.Create(_rootContainer);
+      await using var reopened = MatrixEndpointHost.Create(_rootContainer);
       var observed = new TaskCompletionSource<ITessageMarkedFailed>(TaskCreationOptions.RunContinuationsAsynchronously);
       var receiver = reopened.RegisterEndpoint(new ReceiverWithoutApplicationTypes(observed));
       await reopened.StartAsync();
@@ -60,7 +60,7 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
 
    async Task<(IAdministrationNavigator Administration, TeventWhoseHandlersAllGiveUpTheirPlace Tevent)> PublishAndAwaitFailureAsync()
    {
-      _host = CurrentTestsEndpointHost.Create(_rootContainer);
+      _host = MatrixEndpointHost.Create(_rootContainer);
       var observed = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
       var publisher = _host.RegisterEndpoint(new Publisher());
       var receiver = _host.RegisterEndpoint(new Receiver(observed));

@@ -22,7 +22,7 @@ public class When_a_baseline_read_overlaps_exactly_once_delivery
    [PCT] public async Task a_lost_admission_reply_and_sender_restart_preserve_the_bound_receiver_and_its_commit_order()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var root = builder.Build();
       var original = new OriginalReceiver();
       var replacement = new OtherReceiver();

@@ -24,7 +24,7 @@ public class Given_a_best_effort_endpoint : UniversalTestBase
 
    public Given_a_best_effort_endpoint()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new Declaration());
    }
 

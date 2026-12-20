@@ -159,13 +159,13 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    {
       _teventDatabaseReservation ??= TeventDatabaseReservation();
       var builder = _teventDatabaseReservation.CreateCloneContainerBuilder();
-      builder.Registrar.CurrentTestsStandaloneStorage(TeventDatabase).TeventStore(store => store.Taggregate(dependencies => new Delivery(dependencies))).LocalTessagingEngine(_ => {});
+      builder.Registrar.RegisterMatrixStandaloneStorage(TeventDatabase).TeventStore(store => store.Taggregate(dependencies => new Delivery(dependencies))).LocalTessagingEngine(_ => {});
       return builder.Build();
 
       static IDependencyInjectionContainer TeventDatabaseReservation()
       {
          var reservationBuilder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-         reservationBuilder.Registrar.CurrentTestsDbPoolIfNotCloneContainer().RequireIntegrationTestTypeMappings();
+         reservationBuilder.Registrar.RegisterMatrixDbPoolIfNeeded().RequireIntegrationTestTypeMappings();
          return reservationBuilder.Build();
       }
    }

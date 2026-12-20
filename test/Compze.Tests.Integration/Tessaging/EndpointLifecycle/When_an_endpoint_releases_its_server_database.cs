@@ -32,7 +32,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
 
       await using var endpointRoot = _database.BuildEndpointRoot();
       _database.Create();
-      await using(var firstHost = CurrentTestsEndpointHost.Create(endpointRoot))
+      await using(var firstHost = MatrixEndpointHost.Create(endpointRoot))
       {
          var firstEndpoint = firstHost.RegisterEndpoint(new EndpointDeclaration());
          await firstHost.StartAsync();
@@ -42,7 +42,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       }
 
       _database.Create();
-      await using var nextHost = CurrentTestsEndpointHost.Create(endpointRoot);
+      await using var nextHost = MatrixEndpointHost.Create(endpointRoot);
       var nextEndpoint = nextHost.RegisterEndpoint(new EndpointDeclaration());
       await nextHost.StartAsync();
       InternTypeAndReadItBack(nextEndpoint).Must().Be(typeof(CQRS.UserRegistered));
@@ -85,9 +85,9 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       internal ServerDatabase()
       {
          var poolBuilder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-         poolBuilder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(AdministrationReservation);
+         poolBuilder.Registrar.RegisterMatrixDbPoolIfNeeded(AdministrationReservation);
          _pool = poolBuilder.Build();
-         _administrator = _pool.Resolve<IDbPool>().DatabaseFor("database administration").OpenASessionOfItsOwn();
+         _administrator = _pool.Resolve<IDbPool>().DatabaseFor("database administration").OpenIndependentSession();
          _connectionString = WithTheDefaultsOfAnApplicationsConnections(_administrator switch
          {
             SqlConnection sqlServer => new SqlConnectionStringBuilder(sqlServer.ConnectionString) { InitialCatalog = _name, UserID = _name, Password = _password, IntegratedSecurity = false },

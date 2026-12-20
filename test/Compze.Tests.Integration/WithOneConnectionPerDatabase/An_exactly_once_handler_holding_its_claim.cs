@@ -27,7 +27,7 @@ using Compze.UnitOfWork;
 namespace Compze.Tests.Integration.WithOneConnectionPerDatabase;
 
 ///<summary>Two exactly-once endpoints of one process joined to one domain database, on a test database pool that gives the database one<br/>
-/// pooled connection (<see cref="MatrixDbPoolRegistrations.CurrentTestsDbPoolWithOneConnectionPerDatabase"/>), which both endpoints share,<br/>
+/// pooled connection (<see cref="MatrixDbPoolRegistrations.RegisterSingleConnectionMatrixDbPool"/>), which both endpoints share,<br/>
 /// as endpoints of one process joined to one database share its pool. The keeper's handler of a <see cref="Keep"/> tommand saves a dog in<br/>
 /// its document db, adds a user to its tevent store and a vocab to its memory image state store, kept in the database's tables, and<br/>
 /// publishes a <see cref="IKeeperTevent.Kept"/>, whose handler in the other endpoint, the sender of the tommand, saves a dog of its own.</summary>
@@ -41,7 +41,7 @@ public class An_exactly_once_handler_holding_its_claim : UniversalTestBase
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
-      ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
+      ._mutate(it => it.Registrar.RegisterSingleConnectionMatrixDbPool()).Build();
    readonly TestingEndpointHost _host;
    readonly ExactlyOnceEndpoint _keeper;
    readonly ExactlyOnceEndpoint _sender;
@@ -52,9 +52,9 @@ public class An_exactly_once_handler_holding_its_claim : UniversalTestBase
 
    protected An_exactly_once_handler_holding_its_claim()
    {
-      _host = CurrentTestsEndpointHost.Create(_root);
+      _host = MatrixEndpointHost.Create(_root);
       _keeper = _host.RegisterEndpoint(new Keeper(this), new JoiningTheDomainDatabaseWithTheMemoryImagesTables(_host.Environment));
-      _sender = _host.RegisterEndpoint(new Sender(this), new EnvironmentJoiningANamedDomainDatabase(_host.Environment, DomainDatabase));
+      _sender = _host.RegisterEndpoint(new Sender(this), new NamedDomainDatabaseEnvironment(_host.Environment, DomainDatabase));
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -174,6 +174,6 @@ public class An_exactly_once_handler_holding_its_claim : UniversalTestBase
       public void Configure(EndpointBuilder builder) => _hostsEnvironment.Configure(builder);
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder builder) =>
-         builder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(DomainDatabase).CurrentTestsMemoryImageStateStoresSqlLayer());
+         builder.ConfigurePersistence(registrar => registrar.RegisterMatrixEndpointPersistence(DomainDatabase).CurrentTestsMemoryImageStateStoresSqlLayer());
    }
 }

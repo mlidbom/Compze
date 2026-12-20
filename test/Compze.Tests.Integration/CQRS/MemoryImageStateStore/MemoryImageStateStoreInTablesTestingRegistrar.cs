@@ -14,7 +14,7 @@ static class MemoryImageStateStoreInTablesTestingRegistrar
 {
    internal static IComponentRegistrar CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(this IComponentRegistrar registrar, string connectionStringName)
    {
-      registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      registrar.RegisterMatrixDbPoolIfNeeded();
       return TestEnv.SqlLayer.DeclareDatabase(registrar, connectionStringName).CurrentTestsMemoryImageStateStoresSqlLayer();
    }
 

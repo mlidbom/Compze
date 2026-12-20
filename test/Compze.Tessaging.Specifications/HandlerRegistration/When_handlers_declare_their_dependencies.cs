@@ -195,7 +195,7 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
 
    async Task VerifyHandlersAsync(int dependencyCount, HandlerEndpoint declaration)
    {
-      await using(var host = CurrentTestsEndpointHost.Create())
+      await using(var host = MatrixEndpointHost.Create())
       {
          var endpoint = host.RegisterEndpoint(declaration);
          await host.StartAsync();

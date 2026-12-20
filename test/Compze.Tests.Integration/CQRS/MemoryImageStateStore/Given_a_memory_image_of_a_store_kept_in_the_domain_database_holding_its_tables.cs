@@ -54,7 +54,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       _composition = BuildTheComposition(waitingForAnotherMemoryImageToReleaseTheStorage);
       TheFirst = _composition.CloneAndBuild();
       if(captureTheFirstLockConnection)
-         _firstLockConnection = ConnectionOfADatabaseCommand.During(AddTheVocab, command =>
+         _firstLockConnection = DatabaseCommandConnectionCapture.Capture(AddTheVocab, command =>
             command.Parameters.Contains("LockName") && Equals(command.Parameters["LockName"].Value, "Compze.Teventive.MemoryImageStateStore"));
       else AddTheVocab();
       TheSecond = _composition.CloneAndBuild();
@@ -97,7 +97,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
    protected static string TheHolderAsItRecordsItself => $"held for the memory image state store with its storage in the domain database's tables, by process {Environment.ProcessId} (";
 
    ///<summary>The domain database the tables are in, and its server, as a connection to it names them.</summary>
-   protected string TheDomainDatabase => _composition.Resolve<IDbPool>().DatabaseFor(DomainDatabase).NameOnItsServer();
+   protected string TheDomainDatabase => _composition.Resolve<IDbPool>().DatabaseFor(DomainDatabase).GetDatabaseDescription();
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -127,7 +127,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
    public class when_the_database_session_holding_the_tables_ends() : Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables(WaitTimeout.Seconds(10), captureTheFirstLockConnection: true)
    {
       void EndTheLockSession() =>
-         ServerDatabaseSessions.EndTheSessionOf(_composition.Resolve<IDbPool>().DatabaseFor(DomainDatabase), _firstLockConnection!);
+         ServerDatabaseSessions.EndSession(_composition.Resolve<IDbPool>().DatabaseFor(DomainDatabase), _firstLockConnection!);
 
       protected override async Task DisposeAsyncInternal()
       {

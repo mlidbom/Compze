@@ -70,7 +70,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
    static IDependencyInjectionContainer BuildTheComposition(TestDatabaseSchemas schemas, Action<MemoryImageStateStoreBuilder> declareTheStore)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(schemas);
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded(schemas);
       builder.Registrar.RequireIntegrationTestTypeMappings();
       builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
       builder.Registrar.MemoryImageStateStore(declareTheStore);

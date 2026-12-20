@@ -102,3 +102,24 @@ The **published tevent recorder** observes the taggregate's tevent stream in pub
 | `EveryThreadPoolThreadHeld.CallOnAThreadOfItsOwn` | `BlockedThreadPool.DedicatedThreadCall` |
 | `Threading.EveryThreadPoolThreadHeld` | `Threading.BlockedThreadPool` |
 | `XUnit.ExplicitTestInAChildProcess` | `XUnit.ExplicitTestProcess` |
+
+## Database and transport fixtures
+
+The **matrix** selects a transport, a database pool, persistence and a container. A **nonresponding peer** accepts a request without replying.
+An **independent session** has no connection pooling or automatic enlistment. The **process lock sessions** use the existing application string.
+The fixtures capture command connections, inject failures and observe retries without changing any SQL text.
+
+| Before | After |
+|---|---|
+| `Sql.ConnectionOfADatabaseCommand` | `Sql.DatabaseCommandConnectionCapture` |
+| `Sql.ReservedDatabasesOfEachSqlLayer` | `Sql.ReservedDatabaseExtensions` |
+| `Matrix.CurrentTestsConnectionFailingEndpoint` | `Matrix.MatrixConnectionFailingEndpoint` |
+| `Matrix.CurrentTestsEndpointHost` | `Matrix.MatrixEndpointHost` |
+| `Matrix.CurrentTestsTypermediaClient` | `Matrix.MatrixTypermediaClient` |
+| `Matrix.EnvironmentJoiningANamedDomainDatabase` | `Matrix.NamedDomainDatabaseEnvironment` |
+| `Matrix.PeerWithholdingItsAnswer` | `Matrix.NonRespondingPeer` |
+| `SimulatedEndpointOfALaterProtocolVersion.OnANamedPipe` | `SimulatedNextVersionEndpoint.NamedPipeEndpoint` |
+| `SimulatedEndpointOfALaterProtocolVersion.ListeningOnASocket` | `SimulatedNextVersionEndpoint.SocketEndpoint` |
+| `SimulatedEndpointOfALaterProtocolVersion.OnTcp` | `SimulatedNextVersionEndpoint.TcpEndpoint` |
+| `Matrix.SimulatedEndpointOfALaterProtocolVersion` | `Matrix.SimulatedNextVersionEndpoint` |
+| `Matrix.TheTransportProtocol` | `Matrix.TestTransportProtocol` |

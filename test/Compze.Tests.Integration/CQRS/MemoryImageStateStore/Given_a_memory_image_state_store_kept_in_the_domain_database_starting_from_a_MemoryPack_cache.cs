@@ -68,7 +68,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
    /// column of its first row, if any.</summary>
    protected object? OnTheDatabase(string sql, params (string Name, object Value)[] parameters)
    {
-      using var session = ReservedDatabase.OpenASessionOfItsOwn();
+      using var session = ReservedDatabase.OpenIndependentSession();
       using var command = session.CreateCommand();
       command.CommandText = sql;
       foreach(var (name, value) in parameters)

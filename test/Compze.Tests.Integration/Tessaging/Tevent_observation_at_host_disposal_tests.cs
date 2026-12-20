@@ -35,7 +35,7 @@ public class Tevent_observation_at_host_disposal_tests : UniversalTestBase
 
    void CreateHostWithAnEndpointObserving(Action<IMyGreetingTevent.Requested> observer)
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new ObservingEndpointDeclaration(observer));
    }
 

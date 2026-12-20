@@ -22,7 +22,7 @@ public abstract class EndpointStartSpecification : UniversalTestBase
    readonly List<ExactlyOnceEndpoint> _endpoints = [];
 
    protected IDependencyInjectionContainer RootContainer { get; } = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                           ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                                                                           ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                                                                            .Build();
 
    protected InterprocessEndpointRegistry Registry => _registry.Registry;
@@ -74,12 +74,12 @@ public abstract class EndpointStartSpecification : UniversalTestBase
 
       public void Configure(EndpointBuilder endpointBuilder)
       {
-         endpointBuilder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
+         endpointBuilder.ConfigureTransport(registrar => registrar.RegisterMatrixEndpointTransport());
          _declareItsPlaceInTheTopology(endpointBuilder);
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-         endpointBuilder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(endpointBuilder.Configuration.Id.ToString()));
+         endpointBuilder.ConfigurePersistence(registrar => registrar.RegisterMatrixEndpointPersistence(endpointBuilder.Configuration.Id.ToString()));
    }
 
    protected sealed class Discoverer : ExactlyOnceEndpointDeclaration<Discoverer>, IEndpointIdentity

@@ -33,7 +33,7 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
    {
       _registry = new TemporaryEndpointRegistry(_clock);
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       _root = builder.Build();
       TheFirst = new VocabKeeperInstance(_root, _vocabId, WaitTimeout.Seconds(30), participatesIn: _registry.Registry);
       TheSecond = new VocabKeeperInstance(_root, _vocabId, WaitTimeout.Seconds(30), participatesIn: _registry.Registry);

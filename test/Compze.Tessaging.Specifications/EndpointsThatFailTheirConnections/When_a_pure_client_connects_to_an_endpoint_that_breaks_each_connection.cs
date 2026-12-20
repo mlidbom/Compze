@@ -18,7 +18,7 @@ public abstract class When_a_pure_client_connects_to_an_endpoint_that_breaks_eac
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
-   readonly TypermediaClient _client = CurrentTestsTypermediaClient.Build(registrar => registrar.RequireTessagingSpecificationTypeMappings());
+   readonly TypermediaClient _client = MatrixTypermediaClient.Build(registrar => registrar.RequireTessagingSpecificationTypeMappings());
    private protected IConnectionFailingEndpoint Endpoint { get; private set; } = null!;
    private protected Exception FailureOfTheConnect { get; private set; } = null!;
 
@@ -30,7 +30,7 @@ public abstract class When_a_pure_client_connects_to_an_endpoint_that_breaks_eac
 
    protected override async Task InitializeAsyncInternal()
    {
-      Endpoint = CurrentTestsConnectionFailingEndpoint.Listening(ConnectionFailure.ImmediateDisconnect, onClientConnected: AsEachClientConnects);
+      Endpoint = MatrixConnectionFailingEndpoint.StartListening(ConnectionFailure.ImmediateDisconnect, onClientConnected: AsEachClientConnects);
       FailureOfTheConnect = (await InvokingAsync(() => _client.ConnectAsync(Endpoint.Address).WaitAsync(Patience)).Must().ThrowAsync<Exception>()).Which;
       AsTheConnectFails();
    }

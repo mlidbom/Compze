@@ -20,7 +20,7 @@ public class When_awaiting_readiness_is_cancelled_while_no_endpoint_serves_the_a
    static readonly TimeSpan PatienceFarLongerThanTheSpecification = TimeSpan.FromMinutes(5);
    static readonly TimeSpan Promptly = TimeSpan.FromSeconds(10);
 
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _awaitingEndpoint;
    Task _cancelledWait = Task.CompletedTask;
 

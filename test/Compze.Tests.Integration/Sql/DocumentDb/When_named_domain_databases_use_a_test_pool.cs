@@ -21,7 +21,7 @@ public class When_named_domain_databases_use_a_test_pool
    static IDependencyInjectionContainer CreateRoot()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TimeSpan.FromMinutes(30))
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded(TimeSpan.FromMinutes(30))
              .RequireCommonTestTypeMappings();
       return builder.Build();
    }
@@ -29,7 +29,7 @@ public class When_named_domain_databases_use_a_test_pool
    static IDependencyInjectionContainer OpenDatabase(IDependencyInjectionContainer root, string reservationName)
    {
       var builder = root.CreateCloneContainerBuilder();
-      builder.Registrar.CurrentTestsStandaloneStorage(reservationName).DocumentDb();
+      builder.Registrar.RegisterMatrixStandaloneStorage(reservationName).DocumentDb();
       return builder.Build();
    }
 
@@ -43,7 +43,7 @@ public class When_named_domain_databases_use_a_test_pool
    static IDependencyInjectionContainer OpenDatabaseDeclaredWithAConnectionStringThatReachesNoServer(IDependencyInjectionContainer root, string databaseName)
    {
       var builder = root.CreateCloneContainerBuilder();
-      builder.Registrar.CurrentTestsStandaloneStorage(databaseName, AConnectionStringThatReachesNoServer()).DocumentDb();
+      builder.Registrar.RegisterMatrixStandaloneStorage(databaseName, AConnectionStringThatReachesNoServer()).DocumentDb();
       return builder.Build();
    }
 

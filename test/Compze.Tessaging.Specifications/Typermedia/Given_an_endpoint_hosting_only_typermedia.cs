@@ -26,11 +26,11 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
 
    public Given_an_endpoint_hosting_only_typermedia()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new TypermediaOnlyEndpointDeclaration());
       _client = TypermediaClient.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), builder =>
       {
-         builder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransportClient())
+         builder.ConfigureTransport(registrar => registrar.RegisterMatrixClientTransport())
                 .DeclareRequiredTypeMappings(registrar => registrar.RequireTessagingSpecificationTypeMappings());
       });
    }

@@ -7,9 +7,8 @@ using Compze.Tests.Infrastructure.XUnit;
 namespace Compze.Tests.Infrastructure.Matrix;
 
 ///<summary>A pure client in its own container using the active matrix case's client transport.</summary>
-public static class CurrentTestsTypermediaClient
+public static class MatrixTypermediaClient
 {
-   //review-naming: CurrentTestsTypermediaClient connects the production client for one matrix case.
    public static async Task<TypermediaClient> ConnectToAsync(EndpointAddress endpointAddress, Action<IComponentRegistrar> declareRequiredTypeMappings)
    {
       var client = Build(declareRequiredTypeMappings);

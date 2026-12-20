@@ -24,7 +24,7 @@ public class Given_a_started_exactly_once_tessaging_endpoint_with_an_interproces
 
    public Given_a_started_exactly_once_tessaging_endpoint_with_an_interprocess_registry_announcer()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new AnnouncingEndpointDeclaration(), new EnvironmentAlsoAnnouncingTo(_host.Environment, _registry.Registry));
    }
 

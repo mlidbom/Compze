@@ -33,8 +33,8 @@ public partial class When_delivery_is_interrupted
 
    static async Task InterruptAsync(At boundary)
    {
-      await using var sendersHost = CurrentTestsEndpointHost.Create();
-      await using var receiversHost = CurrentTestsEndpointHost.Create();
+      await using var sendersHost = MatrixEndpointHost.Create();
+      await using var receiversHost = MatrixEndpointHost.Create();
       var sender = sendersHost.RegisterEndpoint(new Sender());
       var receiver = new Receiver();
       var target = receiversHost.RegisterEndpoint(receiver);

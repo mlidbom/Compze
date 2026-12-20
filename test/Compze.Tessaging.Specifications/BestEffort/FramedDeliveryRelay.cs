@@ -21,7 +21,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
    {
       if(FramedConnectionWire.IsSpokenOverANamedPipeInTheCurrentTest)
       {
-         _pipe = TheTransportProtocol.AUniquePipeName();
+         _pipe = TestTransportProtocol.CreateUniquePipeName();
          Address = new(new Uri($"compze.pipe://localhost/{_pipe}"));
       }
       else

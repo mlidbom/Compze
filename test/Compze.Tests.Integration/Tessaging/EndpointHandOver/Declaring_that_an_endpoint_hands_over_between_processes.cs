@@ -21,7 +21,7 @@ public class Declaring_that_an_endpoint_hands_over_between_processes : Universal
    public Declaring_that_an_endpoint_hands_over_between_processes()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       _root = builder.Build();
    }
 

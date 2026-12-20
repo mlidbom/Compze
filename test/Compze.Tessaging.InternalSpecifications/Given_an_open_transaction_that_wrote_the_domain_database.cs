@@ -36,7 +36,7 @@ public class Given_an_open_transaction_that_wrote_the_domain_database : Universa
 
    public Given_an_open_transaction_that_wrote_the_domain_database()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new RecordingEndpointDeclaration());
    }
 

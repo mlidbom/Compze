@@ -45,7 +45,7 @@ public class Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_reg
    {
       //The test databases on a root that outlives the endpoint, as their packages say: the endpoint's process lock is released after its
       //container's disposal, on a session the pool opened.
-      _root = TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer()).Build();
+      _root = TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded()).Build();
       _host = EndpointHost.Production.Create(() => _root.CreateCloneContainerBuilder(), new EnvironmentDeclaringNoDiscoveryRegistry());
 
       _endpoint = _host.RegisterEndpoint(new NoDiscoveryRegistryEndpointDeclaration(this));
@@ -56,10 +56,10 @@ public class Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_reg
    class EnvironmentDeclaringNoDiscoveryRegistry : IEndpointEnvironment
    {
       public void Configure(EndpointBuilder endpointBuilder) =>
-         endpointBuilder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
+         endpointBuilder.ConfigureTransport(registrar => registrar.RegisterMatrixEndpointTransport());
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-         endpointBuilder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(connectionStringName: endpointBuilder.Configuration.Id.ToString()));
+         endpointBuilder.ConfigurePersistence(registrar => registrar.RegisterMatrixEndpointPersistence(connectionStringName: endpointBuilder.Configuration.Id.ToString()));
    }
 
    class NoDiscoveryRegistryEndpointDeclaration : ExactlyOnceEndpointDeclaration<NoDiscoveryRegistryEndpointDeclaration>, IEndpointIdentity

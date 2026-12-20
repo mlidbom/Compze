@@ -37,7 +37,7 @@ public class Given_a_domain_database_remembering_an_inbox_tessage_retried_until_
 
    public Given_a_domain_database_remembering_an_inbox_tessage_retried_until_its_retry_policy_gave_up()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _restartedEndpoint = _host.RegisterEndpoint(new RestartedEndpointDeclaration(this));
    }
 

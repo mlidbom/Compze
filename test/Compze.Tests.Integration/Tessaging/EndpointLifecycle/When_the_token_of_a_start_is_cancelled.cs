@@ -25,7 +25,7 @@ namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
 {
    readonly CancellationTokenSource _startsToken = new();
-   PeerWithholdingItsAnswer? _peerWithholdingItsAnswer;
+   NonRespondingPeer? _peerWithholdingItsAnswer;
    readonly EndpointId _peerWithholdingItsAnswersId = new(Guid.NewGuid());
 
    protected override async Task DisposeAsyncInternal()
@@ -39,14 +39,14 @@ public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
    /// discoverer's start waits in initial discovery until it is stopped or its token is cancelled.</summary>
    void ListAPeerWithholdingItsAnswerInTheRegistry()
    {
-      _peerWithholdingItsAnswer = PeerWithholdingItsAnswer.ListeningOnTheCurrentTestsTransport();
+      _peerWithholdingItsAnswer = NonRespondingPeer.StartListeningOnMatrixTransport();
       Registry.AnnounceEndpointAddress(_peerWithholdingItsAnswersId, _peerWithholdingItsAnswer.Address);
    }
 
    async Task AwaitTheDiscoveryRequestOfAStartAsync()
    {
       using var patience = new CancellationTokenSource(Patience);
-      await _peerWithholdingItsAnswer!.AwaitARequestAsync(patience.Token);
+      await _peerWithholdingItsAnswer!.AwaitRequestAsync(patience.Token);
    }
 
    void RetractThePeerWithholdingItsAnswerFromTheRegistry() => Registry.RetractEndpointAddress(_peerWithholdingItsAnswersId, _peerWithholdingItsAnswer!.Address);

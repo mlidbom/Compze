@@ -297,7 +297,7 @@ public class Probes
         await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.DeclaringNoTopology());
         var endpoint = host.RegisterEndpoint(new Endpoint(false));
         await host.StartAsync();
-        await using var client = await CurrentTestsTypermediaClient.ConnectToAsync(endpoint.Address!, r => r.RequireMappedTypesFromAssemblyContaining<Mapper>());
+        await using var client = await MatrixTypermediaClient.ConnectToAsync(endpoint.Address!, r => r.RequireMappedTypesFromAssemblyContaining<Mapper>());
         foreach (bool exists in new[] {true,false})
         {
             Run(row, $"nullable/{exists}", () => client.Navigator.Get(new Ask<Session?>(exists))?.Label ?? "null");
@@ -313,7 +313,7 @@ public class Probes
         await using var host = EndpointHost.Production.Create(()=>TestEnv.DIContainer.CreateTestingContainerBuilder(),CurrentTestsBestEffortEnvironment.DeclaringNoTopology());
         var endpoint = host.RegisterEndpoint(new Endpoint(true));
         await host.StartAsync();
-        try { await using var client = await CurrentTestsTypermediaClient.ConnectToAsync(endpoint.Address!,r=>r.RequireMappedTypesFromAssemblyContaining<Mapper>()); Log(row,"connect","read","connected"); }
+        try { await using var client = await MatrixTypermediaClient.ConnectToAsync(endpoint.Address!,r=>r.RequireMappedTypesFromAssemblyContaining<Mapper>()); Log(row,"connect","read","connected"); }
         catch(Exception ex) { Log(row,"connect","exception",ex.ToString()); }
         var assembly = typeof(Compze.Tessaging.Endpoints.Endpoint).Assembly;
         var transport = endpoint.ServiceLocator.Resolve(assembly.GetType("Compze.Tessaging._private.Transport.IEndpointTransportClient",true)!);

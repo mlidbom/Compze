@@ -39,7 +39,7 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
    {
       var builder = _root.CreateCloneContainerBuilder();
       builder.Registrar.Register(Singleton.For<ITypeMap>().Instance(MergedDocumentMappings.Build(placedMapping)))
-             .CurrentTestsStandaloneStorage("orders").DocumentDb();
+             .RegisterMatrixStandaloneStorage("orders").DocumentDb();
       return builder.Build();
    }
 

@@ -26,7 +26,7 @@ public abstract class When_a_typermedia_call_arrives_saying_how_long_remained_un
    const byte Success = 1;
    const byte ExpiredBeforeExecution = 4;
 
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly CancellationTokenSource _patience = new(TimeSpan.FromSeconds(15));
    readonly TaskCompletionSource<RemoteCallDeadline> _theDeadlineTheHandlerSaw = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly long _millisecondsTheCallSaysRemained;

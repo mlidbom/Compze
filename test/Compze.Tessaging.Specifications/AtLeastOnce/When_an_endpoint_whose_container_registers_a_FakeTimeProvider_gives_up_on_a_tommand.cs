@@ -25,14 +25,14 @@ public class When_an_endpoint_whose_container_registers_a_FakeTimeProvider_gives
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
    readonly FakeTimeProvider _clock = new(new DateTimeOffset(2041, 1, 1, 0, 0, 0, TimeSpan.Zero));
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
-      ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
+      ._mutate(it => it.Registrar.RegisterSingleConnectionMatrixDbPool()).Build();
    readonly TaskCompletionSource<IGivingUpContext> _givingUp = new(TaskCreationOptions.RunContinuationsAsynchronously);
    TestingEndpointHost? _host;
    IGivingUpContext _givingUpContext = null!;
 
    protected override async Task InitializeAsyncInternal()
    {
-      _host = CurrentTestsEndpointHost.Create(_root);
+      _host = MatrixEndpointHost.Create(_root);
       var worker = _host.RegisterEndpoint(new Worker(this));
       await _host.StartAsync();
       await worker.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new OutsideStep(1));

@@ -39,7 +39,7 @@ public abstract class Given_an_exactly_once_endpoint_publishing_a_tevent_when_cl
    protected override async Task InitializeAsyncInternal()
    {
       _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                     ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                     ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                      .Build();
       await StartTheHostAsync();
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
@@ -55,7 +55,7 @@ public abstract class Given_an_exactly_once_endpoint_publishing_a_tevent_when_cl
    ///<summary>Starts a new host with both endpoints: the publisher's work when claimed publishes the tevent of its next start.</summary>
    protected async Task StartTheHostAsync()
    {
-      _host = CurrentTestsEndpointHost.Create(_root);
+      _host = MatrixEndpointHost.Create(_root);
       _host.RegisterEndpoint(new Publisher(++_startsOfThePublisher));
       _host.RegisterEndpoint(new Subscriber(this));
       await _host.StartAsync();

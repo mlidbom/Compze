@@ -26,7 +26,7 @@ namespace Compze.Tessaging.Specifications.TestingHost;
 ///</summary>
 public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent_its_publisher_publishes : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly BestEffortEndpoint _publisher;
    readonly BestEffortEndpoint _subscriber;
    bool _hostIsDisposed;

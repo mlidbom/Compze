@@ -31,7 +31,7 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
 
    readonly TemporaryEndpointRegistry _registryTheSubscriberAnnouncesItselfTo = new();
    readonly TemporaryEndpointRegistry _registryTheSubscriberDiscoversThrough = new();
-   readonly PeerWithholdingItsAnswer _peerWithholdingItsAnswer = PeerWithholdingItsAnswer.ListeningOnTheCurrentTestsTransport();
+   readonly NonRespondingPeer _peerWithholdingItsAnswer = NonRespondingPeer.StartListeningOnMatrixTransport();
    readonly BestEffortEndpoint _subscriber;
    readonly BestEffortEndpoint _publisher;
 
@@ -71,7 +71,7 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
       _registryTheSubscriberDiscoversThrough.Registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _peerWithholdingItsAnswer.Address);
       await _publisher.StartAsync();
       var starting = _subscriber.StartAsync();
-      using(var patience = new CancellationTokenSource(Patience)) await _peerWithholdingItsAnswer.AwaitARequestAsync(patience.Token);
+      using(var patience = new CancellationTokenSource(Patience)) await _peerWithholdingItsAnswer.AwaitRequestAsync(patience.Token);
       await PublishUntilEndedAsync(starting);
       _whatTheStartThrew = (await InvokingAsync(() => starting).Must().ThrowAsync<Exception>()).Which;
       _theSubscribersStoppedTaskWhenTheStartThrew = _subscriber.Stopped.Status;

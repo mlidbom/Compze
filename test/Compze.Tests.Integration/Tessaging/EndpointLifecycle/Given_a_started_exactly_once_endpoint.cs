@@ -29,9 +29,9 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
       //One root container for every host the specifications create: the database pool lives in it, so an endpoint with the
       //same identity on a second host joins the same domain database - the one the process lock is held in.
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                              ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                              ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                               .Build();
-      _host = CurrentTestsEndpointHost.Create(_rootContainer);
+      _host = MatrixEndpointHost.Create(_rootContainer);
       _endpoint = _host.RegisterEndpoint(new StoppedEndpointDeclaration());
    }
 
@@ -108,7 +108,7 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
 
          public and_an_endpoint_with_the_same_identity_then_starts_on_another_host()
          {
-            _otherHost = CurrentTestsEndpointHost.Create(_rootContainer);
+            _otherHost = MatrixEndpointHost.Create(_rootContainer);
             _otherHost.RegisterEndpoint(new StoppedEndpointDeclaration());
          }
 
@@ -135,7 +135,7 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
 
          public and_is_then_disposed_and_an_endpoint_with_the_same_identity_then_starts_on_another_host()
          {
-            _otherHost = CurrentTestsEndpointHost.Create(_rootContainer);
+            _otherHost = MatrixEndpointHost.Create(_rootContainer);
             _endpointOnTheOtherHost = _otherHost.RegisterEndpoint(new StoppedEndpointDeclaration());
          }
 

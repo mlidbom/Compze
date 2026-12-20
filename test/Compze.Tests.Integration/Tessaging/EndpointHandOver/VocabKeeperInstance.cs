@@ -117,11 +117,11 @@ sealed class VocabKeeperInstance : IAsyncDisposable
 
       public void Configure(EndpointBuilder builder)
       {
-         builder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
+         builder.ConfigureTransport(registrar => registrar.RegisterMatrixEndpointTransport());
          if(_participatesIn is {} registry) builder.ParticipateIn(registry);
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder builder) =>
-         builder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(builder.Configuration.Id.ToString()).CurrentTestsMemoryImageStateStoresSqlLayer());
+         builder.ConfigurePersistence(registrar => registrar.RegisterMatrixEndpointPersistence(builder.Configuration.Id.ToString()).CurrentTestsMemoryImageStateStoresSqlLayer());
    }
 }

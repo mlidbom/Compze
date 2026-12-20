@@ -18,14 +18,14 @@ public class When_a_tuery_handler_outlives_forced_stop
    [PCT] public async Task disposal_keeps_the_lock_for_the_live_handler_then_releases_the_container_without_a_retry()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var root = builder.Build();
-      await using var host = CurrentTestsEndpointHost.Create(root);
+      await using var host = MatrixEndpointHost.Create(root);
       var declaration = new Receiver();
       var endpoint = host.RegisterEndpoint(declaration);
       await host.StartAsync();
       var component = endpoint.ServiceLocator.Resolve<DisposalRecorder>();
-      await using var client = await CurrentTestsTypermediaClient.ConnectToAsync(endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
+      await using var client = await MatrixTypermediaClient.ConnectToAsync(endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
       var call = client.Navigator.GetAsync(new TheAnswerTuery());
       var patience = TimeSpan.FromSeconds(15);
       await declaration.Entered.Task.WaitAsync(patience);
@@ -44,7 +44,7 @@ public class When_a_tuery_handler_outlives_forced_stop
          await InvokingAsync(() => loopback.GetAsync(new TheAnswerTuery())).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
          (await InvokingAsync(() => endpoint.DisposeAsync().AsTask()).Must().ThrowAsync<TimeoutException>()).Which.Must().Be(failure);
          component.DisposedOnThreadPool.Task.IsCompleted.Must().BeFalse();
-         await using var contender = CurrentTestsEndpointHost.Create(root);
+         await using var contender = MatrixEndpointHost.Create(root);
          var competingEndpoint = contender.RegisterEndpoint(new Receiver());
          await InvokingAsync(() => competingEndpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
       }
@@ -54,7 +54,7 @@ public class When_a_tuery_handler_outlives_forced_stop
       (await InvokingAsync(() => endpoint.Stopped.WaitAsync(patience)).Must().ThrowAsync<TimeoutException>()).Which.Must().Be(failure);
       (await component.DisposedOnThreadPool.Task.WaitAsync(patience)).Must().BeTrue();
       await endpoint.DisposeAsync();
-      await using var successor = CurrentTestsEndpointHost.Create(root);
+      await using var successor = MatrixEndpointHost.Create(root);
       successor.RegisterEndpoint(new Receiver());
       await successor.StartAsync();
    }
@@ -62,10 +62,10 @@ public class When_a_tuery_handler_outlives_forced_stop
    [PCT] public async Task a_host_whose_disposal_timed_out_releases_its_endpoint_then_its_root_without_a_retry()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       builder.Registrar.Register(Singleton.For<RootComponent>().DelegateToParentServiceLocatorWhenCloning().CreatedBy(() => new RootComponent()));
-      await using var host = TestingEndpointHost.Create(builder, registrar => registrar.CurrentTestsEndpointTransport(),
-                                                        it => it.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(it.Configuration.Id.ToString())));
+      await using var host = TestingEndpointHost.Create(builder, registrar => registrar.RegisterMatrixEndpointTransport(),
+                                                        it => it.ConfigurePersistence(registrar => registrar.RegisterMatrixEndpointPersistence(it.Configuration.Id.ToString())));
       var declaration = new Receiver();
       var endpoint = host.RegisterEndpoint(declaration);
       await host.StartAsync();
@@ -93,7 +93,7 @@ public class When_a_tuery_handler_outlives_forced_stop
 
    [PCT] public async Task later_disposals_join_the_release_and_report_its_failure_instead_of_the_timeout()
    {
-      await using var host = CurrentTestsEndpointHost.Create();
+      await using var host = MatrixEndpointHost.Create();
       var declaration = new Receiver();
       var endpoint = host.RegisterEndpoint(declaration);
       await host.StartAsync();

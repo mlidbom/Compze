@@ -28,7 +28,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_inbox_runs_20_tries_a
    ///<summary>How many tries in a row an inbox makes of a failing tessage's handling before it has the tessage wait to be tried again.</summary>
    const int TriesBeforeTheFirstWait = 3;
 
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
    readonly ConcurrentQueue<int> _handled = new();
    readonly ConcurrentDictionary<int, int> _triesOfEachStep = new();

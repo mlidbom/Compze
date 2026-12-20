@@ -37,7 +37,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
    TaskCompletionSource<ITessageMarkedFailed> _firstMark = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource<DateTimeOffset> _noticeForAnyObserver = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                 ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                                                                 ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                                                                  .Build();
    TestingEndpointHost? _host;
    Type _expectedFailure = typeof(IntentionalHandlerFailureException);
@@ -49,7 +49,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
    {
       _firstMark = new(TaskCreationOptions.RunContinuationsAsynchronously);
       _observedMarks.Update(it => it.Clear());
-      _host = CurrentTestsEndpointHost.Create(_rootContainer);
+      _host = MatrixEndpointHost.Create(_rootContainer);
       _endpoint = _host.RegisterEndpoint(new Declaration(this, queueCapacity));
       await _host.StartAsync();
    }
@@ -128,7 +128,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
 
       _clock.SetUtcNow(FirstMark.AddYears(1));
       _observer.Close();
-      await using var restarted = CurrentTestsEndpointHost.Create(_rootContainer);
+      await using var restarted = MatrixEndpointHost.Create(_rootContainer);
       restarted.RegisterEndpoint(new Declaration(this, queueCapacity: 1));
       try
       {
@@ -162,7 +162,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
    [PCT] public async Task an_unstarted_reader_finds_a_new_type_marked_by_the_running_owner_after_its_first_read()
    {
       await StartAsync();
-      await using var otherHost = CurrentTestsEndpointHost.Create(_rootContainer);
+      await using var otherHost = MatrixEndpointHost.Create(_rootContainer);
       var otherEndpoint = otherHost.RegisterEndpoint(new Declaration(this, queueCapacity: null));
       var reader = otherEndpoint.ServiceLocator.Resolve<ITessagingAdministration>().Navigator;
       var tuery = EndpointAdministration.FailedTessagesOf<IExactlyOnceTommand>();

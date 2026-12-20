@@ -25,7 +25,7 @@ public class Given_an_endpoint_serving_non_transactional_typermedia_tommands : U
    const string TheFailingHandlersMessage = "4C1E9B27 the handler failed outside the database";
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
 
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    BestEffortEndpoint _endpoint = null!;
 
    OutsideWorld TheOutsideWorld { get; } = new();
@@ -36,7 +36,7 @@ public class Given_an_endpoint_serving_non_transactional_typermedia_tommands : U
    {
       _endpoint = _host.RegisterEndpoint(new ServingEndpoint(TheOutsideWorld));
       await _host.StartAsync();
-      RemoteCaller = await CurrentTestsTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
+      RemoteCaller = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
       NavigatorOfTheServingEndpoint = _endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
    }
 

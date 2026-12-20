@@ -22,7 +22,7 @@ public class When_an_exactly_once_endpoint_whose_own_container_holds_the_test_da
 
    public When_an_exactly_once_endpoint_whose_own_container_holds_the_test_databases_is_disposed()
    {
-      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer()),
+      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded()),
                                              new CurrentTestsEnvironment());
       _host.RegisterEndpoint(new EndpointHoldingTheTestDatabases());
    }
@@ -38,11 +38,11 @@ public class When_an_exactly_once_endpoint_whose_own_container_holds_the_test_da
    {
       public void Configure(EndpointBuilder endpointBuilder)
       {
-         endpointBuilder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
+         endpointBuilder.ConfigureTransport(registrar => registrar.RegisterMatrixEndpointTransport());
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-         endpointBuilder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(endpointBuilder.Configuration.Id.ToString()));
+         endpointBuilder.ConfigurePersistence(registrar => registrar.RegisterMatrixEndpointPersistence(endpointBuilder.Configuration.Id.ToString()));
    }
 
    protected override async Task InitializeAsyncInternal()

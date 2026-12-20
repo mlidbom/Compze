@@ -250,8 +250,8 @@ What each of these looks like to a conversation was observed, not only reasoned:
   idle failed one exchange after the peer was back: 6 of 8 tueries in the lab.
 - **A pure client can declare the transport's client side:** `TcpEndpointTransportClient()`, and
   `NamedPipeEndpointTransportClient()` for named pipes. Only the HTTP transport offered that before.
-- **The Tcp leg of the matrix:** `Tcp` in the `Transport` enum, a case in `CurrentTestsEndpointTransport` and in
-  `CurrentTestsEndpointTransportClient`, the `.example` and `.github-ci` combination files, and both matrices
+- **The Tcp leg of the matrix:** `Tcp` in the `Transport` enum, a case in `MatrixTransportRegistrations.RegisterMatrixEndpointTransport` and in
+  `MatrixTransportRegistrations.RegisterMatrixClientTransport`, the `.example` and `.github-ci` combination files, and both matrices
   of `ci.yml`, which at the full cross product makes 60 Linux jobs (from 40) and 24 Windows jobs (from 16). On
   the matrix the transport listens on loopback, with the testing host's `InterprocessEndpointRegistry`
   unchanged: the registry stores address URIs and doesn't care which transport they belong to.

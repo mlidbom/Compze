@@ -38,7 +38,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_only_a_remembered_do
 
    public Given_an_endpoint_navigating_a_typermedia_type_only_a_remembered_down_peer_serves()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _navigatorEndpoint = _host.RegisterEndpoint(new NavigatorEndpointDeclaration());
    }
 

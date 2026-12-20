@@ -33,7 +33,7 @@ namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 /// stop completes, and written before the endpoint gives up its process lock.</summary>
 public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
    readonly IThreadGate _observerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), nameof(_observerGate));
    readonly IThreadGate _gateAfterPlacingAnOrder = IThreadGate.NewOpen(WaitTimeout.Seconds(30), nameof(_gateAfterPlacingAnOrder));

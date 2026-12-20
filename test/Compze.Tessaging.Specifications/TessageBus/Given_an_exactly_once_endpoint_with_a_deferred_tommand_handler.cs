@@ -42,7 +42,7 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
 
    protected Given_an_exactly_once_endpoint_with_a_deferred_tommand_handler() =>
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                              ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                              ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                               .Build();
 
    ///<summary>Passed through once by each try of a step's handling, failed or not.</summary>
@@ -80,7 +80,7 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
    ///<summary>Builds a host of the endpoint over its database, without starting it.</summary>
    protected void BuildHost()
    {
-      _host = CurrentTestsEndpointHost.Create(_rootContainer);
+      _host = MatrixEndpointHost.Create(_rootContainer);
       _endpoint = _host.RegisterEndpoint(new TheEndpoint(this));
       if(AnotherEndpointRuns) _otherEndpoint = _host.RegisterEndpoint(new TheOtherEndpoint());
    }

@@ -21,7 +21,7 @@ namespace Compze.Tests.Integration.Tessaging.ProtocolVersions;
 
 ///<summary>An endpoint discovers its peers through a registry that lists an endpoint of the transport protocol's next<br/>
 /// version, where the endpoint itself speaks the current one. The next is one that no Compze speaks yet, so that endpoint is<br/>
-/// simulated (<see cref="SimulatedEndpointOfALaterProtocolVersion"/>).</summary>
+/// simulated (<see cref="SimulatedNextVersionEndpoint"/>).</summary>
 ///<remarks>The endpoint cannot ask such a peer what it serves, so it passes it over. Whatever the peer serves is then<br/>
 /// missing, and a call that waits for a handler of it ends as one for a type that nothing serves. What that failure<br/>
 /// says is the only place where whoever deploys the two is told why.</remarks>
@@ -29,7 +29,7 @@ public class Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_la
 {
    readonly TemporaryEndpointRegistry _registry = new();
 
-   SimulatedEndpointOfALaterProtocolVersion _endpointOfTheLaterVersion = null!;
+   SimulatedNextVersionEndpoint _endpointOfTheLaterVersion = null!;
    BestEffortEndpoint _navigatingEndpoint = null!;
 
    sealed class NavigatingEndpoint : BestEffortEndpointDeclaration<NavigatingEndpoint>, IEndpointIdentity
@@ -45,7 +45,7 @@ public class Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_la
 
    protected override async Task InitializeAsyncInternal()
    {
-      _endpointOfTheLaterVersion = SimulatedEndpointOfALaterProtocolVersion.OnTheCurrentTestsTransport();
+      _endpointOfTheLaterVersion = SimulatedNextVersionEndpoint.CreateForMatrixTransport();
       _registry.Registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _endpointOfTheLaterVersion.Address);
       _navigatingEndpoint = new NavigatingEndpoint().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
                                                            CurrentTestsBestEffortEnvironment.DiscoveringEndpointsThrough(_registry.Registry));
@@ -62,6 +62,6 @@ public class Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_la
    [PCT] public async Task navigating_a_typermedia_type_that_nothing_it_met_serves_fails_naming_the_endpoint_it_passed_over_the_version_each_of_the_two_speaks_and_which_to_upgrade() =>
       (await InvokingAsync(() => _navigatingEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new TueryNoEndpointServes()))
             .Must().ThrowAsync<NoHandlerForTypermediaTypeException>())
-     .Which.Message.Must().Contain($"The endpoint at {_endpointOfTheLaterVersion.Address.Uri} speaks version {SimulatedEndpointOfALaterProtocolVersion.VersionItSpeaks} of Compze's transport protocol and this process speaks version {TheTransportProtocol.Version}.")
+     .Which.Message.Must().Contain($"The endpoint at {_endpointOfTheLaterVersion.Address.Uri} speaks version {SimulatedNextVersionEndpoint.ProtocolVersion} of Compze's transport protocol and this process speaks version {TestTransportProtocol.Version}.")
      .Contain("Upgrade the Compze packages of this process, which speaks the older version.");
 }

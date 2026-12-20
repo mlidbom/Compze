@@ -32,7 +32,7 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
 
    protected Given_an_endpoint_observing_best_effort_tevents_from_other_endpoints_and_an_endpoint_publishing_them()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _publishingEndpoint = _host.RegisterEndpoint(new PublishingEndpointDeclaration());
       _observingEndpoint = _host.RegisterEndpoint(new ObservingEndpointDeclaration());
    }

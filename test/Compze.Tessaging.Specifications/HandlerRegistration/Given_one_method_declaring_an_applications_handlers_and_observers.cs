@@ -73,7 +73,7 @@ public class Given_one_method_declaring_an_applications_handlers_and_observers :
 
       public declared_by_an_endpoint()
       {
-         _host = CurrentTestsEndpointHost.Create();
+         _host = MatrixEndpointHost.Create();
          _endpoint = _host.RegisterEndpoint(new TheApplicationsEndpointDeclaration(this));
       }
 

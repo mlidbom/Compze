@@ -28,7 +28,7 @@ public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoin
    /// ends fails as late, not as answered.</summary>
    static readonly TimeSpan PatienceForTheCallToEnd = TimeSpan.FromSeconds(30);
 
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly BestEffortEndpoint _endpoint;
    readonly CancellationTokenSource _callersCancellation = new();
    private protected IRemotableTypermediaNavigator Navigator { get; private set; } = null!;

@@ -34,9 +34,9 @@ public abstract class Given_two_hosts_each_starting_an_endpoint_with_the_same_na
       //One root container shared by both hosts: the database pool lives in it, so both endpoints' declarations resolve the
       //endpoint id's connection string to the one domain database the lock is contested in - the host-rebuild idiom's setup.
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                              ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                              ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                               .Build();
-      _firstHost = CurrentTestsEndpointHost.Create(_rootContainer);
+      _firstHost = MatrixEndpointHost.Create(_rootContainer);
       _runningEndpoint = RegisterTheContestedEndpointWith(_firstHost);
    }
 
@@ -68,7 +68,7 @@ public abstract class Given_two_hosts_each_starting_an_endpoint_with_the_same_na
 
       public when_the_second_host_starts()
       {
-         _secondHost = CurrentTestsEndpointHost.Create(_rootContainer);
+         _secondHost = MatrixEndpointHost.Create(_rootContainer);
          RegisterTheContestedEndpointWith(_secondHost);
       }
 
@@ -86,7 +86,7 @@ public abstract class Given_two_hosts_each_starting_an_endpoint_with_the_same_na
       }
 
       ///<summary>The domain database the endpoints share, and its server, as a connection to it names them.</summary>
-      string TheDomainDatabase => _rootContainer.Resolve<IDbPool>().DatabaseFor(ContestedEndpointDeclaration.Id.ToString()).NameOnItsServer();
+      string TheDomainDatabase => _rootContainer.Resolve<IDbPool>().DatabaseFor(ContestedEndpointDeclaration.Id.ToString()).GetDatabaseDescription();
 
       [PCT] public void its_start_fails_with_an_EndpointAlreadyRunningInAnotherProcessException() =>
          _refusal.Must().BeAssignableTo<EndpointAlreadyRunningInAnotherProcessException>();

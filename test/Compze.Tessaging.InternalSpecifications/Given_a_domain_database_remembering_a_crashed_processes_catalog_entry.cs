@@ -25,7 +25,7 @@ public class Given_a_domain_database_remembering_a_crashed_processes_catalog_ent
 
    public Given_a_domain_database_remembering_a_crashed_processes_catalog_entry()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _rebornEndpoint = _host.RegisterEndpoint(new RebornEndpointDeclaration());
    }
 

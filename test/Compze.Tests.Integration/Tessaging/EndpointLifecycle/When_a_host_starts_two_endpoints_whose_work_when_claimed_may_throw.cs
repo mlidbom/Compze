@@ -16,7 +16,7 @@ namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 /// of the failures, whose message names each endpoint that failed to start, with its failure's type and message.</summary>
 public abstract class When_a_host_starts_two_endpoints_whose_work_when_claimed_may_throw : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    private protected AggregateException WhatTheStartThrew = null!;
 
    private protected When_a_host_starts_two_endpoints_whose_work_when_claimed_may_throw(bool theFirstsWorkThrows, bool theSecondsWorkThrows)

@@ -53,7 +53,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
 
       //The test databases on a root that outlives the endpoint, as their packages say: the endpoint's process lock is released after its
       //container's disposal, on a session the pool opened.
-      _root = TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer(ParentDatabaseReservation)).Build();
+      _root = TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(ParentDatabaseReservation)).Build();
       _specificationHost = EndpointHost.Production.Create(() => _root.CreateCloneContainerBuilder(), new EnvironmentParticipatingInTheSharedRegistry(_registry));
       _specificationEndpoint = _specificationHost.RegisterEndpoint(new SpecificationEndpointDeclaration(this));
    }
@@ -67,12 +67,12 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
 
       public void Configure(EndpointBuilder endpointBuilder)
       {
-         endpointBuilder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
+         endpointBuilder.ConfigureTransport(registrar => registrar.RegisterMatrixEndpointTransport());
          endpointBuilder.ParticipateIn(_registry);
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-         endpointBuilder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(connectionStringName: endpointBuilder.Configuration.Id.ToString()));
+         endpointBuilder.ConfigurePersistence(registrar => registrar.RegisterMatrixEndpointPersistence(connectionStringName: endpointBuilder.Configuration.Id.ToString()));
    }
 
    class SpecificationEndpointDeclaration : ExactlyOnceEndpointDeclaration<SpecificationEndpointDeclaration>, IEndpointIdentity

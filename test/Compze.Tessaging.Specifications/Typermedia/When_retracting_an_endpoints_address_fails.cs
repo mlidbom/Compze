@@ -16,7 +16,7 @@ public class When_retracting_an_endpoints_address_fails
 {
    [PCT] public async Task the_failed_stop_refuses_loopback_before_the_container_is_disposed()
    {
-      await using var host = CurrentTestsEndpointHost.Create();
+      await using var host = MatrixEndpointHost.Create();
       Receiver declaration;
       BestEffortEndpoint endpoint;
       using(var registry = new TemporaryEndpointRegistry())

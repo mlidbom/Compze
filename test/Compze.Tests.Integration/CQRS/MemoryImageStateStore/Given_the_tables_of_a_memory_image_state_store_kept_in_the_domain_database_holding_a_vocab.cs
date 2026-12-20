@@ -268,7 +268,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
          _refusal.Message.Must().Contain(HolderNamed("the memory image state store with its storage in the domain database's tables"));
 
       [PCT] public void the_batchs_refusal_names_the_domain_database_holding_the_tables_and_its_server_as_a_connection_to_it_names_them() =>
-         _refusal.Message.Must().Contain($"with its storage in the tables of the domain database {TheDatabase.NameOnItsServer()} is held by another, which the batch for {Purpose} waited");
+         _refusal.Message.Must().Contain($"with its storage in the tables of the domain database {TheDatabase.GetDatabaseDescription()} is held by another, which the batch for {Purpose} waited");
 
       [PCT] public void the_batch_doesnt_run() => _theBatchRan.Must().BeFalse();
 
@@ -305,9 +305,9 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         var lockSession = ConnectionOfADatabaseCommand.During(() => _ = ReaderOf(_theMemoryImage).Get<StoredVocab>(VocabId),
+         var lockSession = DatabaseCommandConnectionCapture.Capture(() => _ = ReaderOf(_theMemoryImage).Get<StoredVocab>(VocabId),
                                                                command => command.Parameters.Contains("LockName") && Equals(command.Parameters["LockName"].Value, TheTablesLock));
-         ServerDatabaseSessions.EndTheSessionOf(TheDatabase, lockSession);
+         ServerDatabaseSessions.EndSession(TheDatabase, lockSession);
          await Tables.RunWithTablesLockedAsync(Purpose, WaitTimeout.Seconds(10), (_, _) =>
          {
             _theMemoryImagesUnitOfWorkFailure = Invoking(() => InUnitOfWorkOf(_theMemoryImage, store => store.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat")))

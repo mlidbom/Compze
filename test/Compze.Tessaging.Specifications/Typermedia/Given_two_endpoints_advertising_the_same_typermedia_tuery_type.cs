@@ -28,7 +28,7 @@ public class Given_two_endpoints_advertising_the_same_typermedia_tuery_type : Un
 
    public Given_two_endpoints_advertising_the_same_typermedia_tuery_type()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _firstEndpoint = _host.RegisterEndpoint(new FirstHandlerEndpointDeclaration());
       _secondEndpoint = _host.RegisterEndpoint(new SecondHandlerEndpointDeclaration());
    }
@@ -59,7 +59,7 @@ public class Given_two_endpoints_advertising_the_same_typermedia_tuery_type : Un
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
-      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_firstEndpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings()).caf();
+      _client = await MatrixTypermediaClient.ConnectToAsync(_firstEndpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings()).caf();
       await _client.ConnectAsync(_secondEndpoint.Address!).caf();
    }
 

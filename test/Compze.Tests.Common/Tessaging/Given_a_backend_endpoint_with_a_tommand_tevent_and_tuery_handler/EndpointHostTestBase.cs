@@ -99,12 +99,12 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
 
    static IContainerBuilder CreateRootBuilder() =>
       TestEnv.DIContainer.CreateTestingContainerBuilder()
-             ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer());
+             ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded());
 
    void CreateHostAndRegisterBackendEndpoint()
    {
       _rootContainer ??= CreateRootBuilder().Build();
-      Host = CurrentTestsEndpointHost.Create(_rootContainer);
+      Host = MatrixEndpointHost.Create(_rootContainer);
       BackendEndPoint = Host.RegisterEndpoint(new BackendEndpointDeclaration(this));
    }
 
@@ -167,7 +167,7 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
       //assertions, instant binds within the deliberately short handler-availability patience - so the mutual first contact is
       //awaited explicitly instead of racing the reconciliation.
       await Host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
-      Client = await CurrentTestsTypermediaClient.ConnectToAsync(BackendEndPoint.Address!, registrar => registrar.RequireCommonTestTypeMappings());
+      Client = await MatrixTypermediaClient.ConnectToAsync(BackendEndPoint.Address!, registrar => registrar.RequireCommonTestTypeMappings());
    }
 
    protected void CloseGates() => AllGates.ForEach(gate => gate.Close());

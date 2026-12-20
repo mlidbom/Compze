@@ -19,7 +19,7 @@ public partial class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in_
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         ServerDatabaseSessions.EndTheSessionsOfTheProcessLocksOn(TheDomainDatabase);
+         ServerDatabaseSessions.EndProcessLockSessions(TheDomainDatabase);
       }
 
       ///<summary>Before the first's keepalives find the sessions ended: the release of each lock is what finds it.</summary>

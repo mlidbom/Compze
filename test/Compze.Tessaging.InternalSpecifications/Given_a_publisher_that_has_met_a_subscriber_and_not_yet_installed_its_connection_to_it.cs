@@ -45,7 +45,7 @@ public class Given_a_publisher_that_has_met_a_subscriber_and_not_yet_installed_i
 
    protected Given_a_publisher_that_has_met_a_subscriber_and_not_yet_installed_its_connection_to_it()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _publisher = _host.RegisterEndpoint(new Publisher(this));
       _subscriber = _host.RegisterEndpoint(new Subscriber(this));
    }

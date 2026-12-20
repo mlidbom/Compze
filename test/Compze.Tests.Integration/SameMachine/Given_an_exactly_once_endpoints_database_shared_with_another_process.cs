@@ -33,7 +33,7 @@ public class Given_an_exactly_once_endpoints_database_shared_with_another_proces
    ///<summary>The root of each host that runs the endpoint in this process: its pool reserves the endpoint's database, whose tables each<br/>
    /// process that runs the endpoint creates, as production's endpoints do.</summary>
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                  ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers))
+                                                                  ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers))
                                                                   .Build();
 
    ///<summary>The endpoint's database: the testing host reserves it by the endpoint's id.</summary>
@@ -102,7 +102,7 @@ public class Given_an_exactly_once_endpoints_database_shared_with_another_proces
 
       public after_releasing_the_endpoints_process_lock_failed_as_it_stopped()
       {
-         _host = CurrentTestsEndpointHost.Create(_rootContainer);
+         _host = MatrixEndpointHost.Create(_rootContainer);
          _host.RegisterEndpoint(new TheEndpointInThisProcess());
       }
 
@@ -110,7 +110,7 @@ public class Given_an_exactly_once_endpoints_database_shared_with_another_proces
       protected override async Task InitializeAsyncInternal()
       {
          await _host.StartAsync();
-         using var failedRelease = InjectedDatabaseCommandFailure.OfTheNextCommand(TheEndpointsDatabase, ReleasesAProcessLock);
+         using var failedRelease = InjectedDatabaseCommandFailure.FailNextCommand(TheEndpointsDatabase, ReleasesAProcessLock);
          _stopFailure = (await InvokingAsync(async () => await _host.DisposeAsync()).Must().ThrowAsync<Exception>()).Which;
       }
 

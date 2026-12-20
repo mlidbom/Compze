@@ -40,7 +40,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
 
    static async Task ExerciseAsync(LostAcknowledgement lost)
    {
-      await using var host = CurrentTestsEndpointHost.Create();
+      await using var host = MatrixEndpointHost.Create();
       var head = new MyExactlyOnceTommandWhoseHandlerKeepsFailing();
       var tail = new MyExactlyOnceTommandWhoseHandlerKeepsFailing();
       var declaration = new Receiver(head.Id, lost == LostAcknowledgement.Handling);

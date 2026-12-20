@@ -29,7 +29,7 @@ public class The_typermedia_client_connecting_to_another_process : Given_a_separ
    {
       await base.InitializeAsyncInternal();
       _endpointHostProcessAddress = AddressTheEndpointHostProcessAnnounced();
-      _client = CurrentTestsTypermediaClient.Build(registrar => registrar.RequireMappedTypesFromAssemblyContaining<TueryAskedByTheSpecificationProcess>());
+      _client = MatrixTypermediaClient.Build(registrar => registrar.RequireMappedTypesFromAssemblyContaining<TueryAskedByTheSpecificationProcess>());
    }
 
    protected override async Task DisposeAsyncInternal()

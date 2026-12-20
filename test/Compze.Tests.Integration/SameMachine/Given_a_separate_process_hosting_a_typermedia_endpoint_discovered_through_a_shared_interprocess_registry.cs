@@ -59,7 +59,7 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
 
       public void Configure(EndpointBuilder endpointBuilder)
       {
-         endpointBuilder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
+         endpointBuilder.ConfigureTransport(registrar => registrar.RegisterMatrixEndpointTransport());
          endpointBuilder.DiscoverEndpointsThrough(_registry);
       }
 
