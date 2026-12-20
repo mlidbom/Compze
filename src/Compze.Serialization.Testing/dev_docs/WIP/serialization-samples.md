@@ -125,10 +125,9 @@ longer read a sample stored before it. Step 5,
 [Data migrations step 5: serialization samples say which versions they were stored at](cloyt:topic?id=9c2581f71c754d9c838bfb447b953042),
 in the pow [data-migrations-samples-and-page](pow:5f099d8e1aa1d25cf10c5892a3b3e705):
 
-- **A sample's file records the versions it was stored at,** `SerializedDataVersions`: those the storing build declares, of
-  the assemblies `ITypeMapCE.AssembliesOfItsTypes` gives, which is what a domain database records too. Left out at
-  version 0 of every assembly, so that every sample stored before, and those of a consumer that declares no version, are
-  unchanged.
+- **A sample's file records the versions it was stored at.** Like a domain database, it records the versions declared by
+  the assemblies in `ITypeMap.Assemblies`, including an assembly whose mapper maps no types. When every assembly is at
+  version 0, the file omits `Compze.SerializedData.SerializedDataVersions` so existing samples stay unchanged.
 - **A sample is read as a migration reads a stored value:** with each store's serializer at the sample's versions, its
   `At(versions, typeMap)`, and written with the store's own serializer. It is compared through `IStoredJson.At` at the
   sample's versions, so that a renamed member under its new name is no loss. The stores' migrators, step 4, use the same

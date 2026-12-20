@@ -43,6 +43,9 @@ public abstract class When_a_host_starts_two_endpoints_whose_work_when_claimed_m
 
    public class and_the_work_of_both_throws() : When_a_host_starts_two_endpoints_whose_work_when_claimed_may_throw(theFirstsWorkThrows: true, theSecondsWorkThrows: true)
    {
+      [PCT] public async Task disposing_the_host_after_both_outboxes_started_throws_nothing() =>
+         ((await _host.DisposeReturningWhatItThrowsAsync())?.ToString()).Must().BeNull();
+
       [PCT] public void the_start_throws_an_AggregateException_holding_the_IOException_of_each() =>
          WhatTheStartThrew.InnerExceptions.Select(it => it.Message).Must().Satisfy(it => it.Order().SequenceEqual(new[] { TheFirst.Failure, TheSecond.Failure }.Order()));
 

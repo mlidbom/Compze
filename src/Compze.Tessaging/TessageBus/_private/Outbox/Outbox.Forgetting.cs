@@ -119,6 +119,7 @@ partial class Outbox
 
       public void Dispose()
       {
+         State.Assert(_loop is null or { IsCompleted: true });
          _wake.Dispose();
          _stopping.Dispose();
       }

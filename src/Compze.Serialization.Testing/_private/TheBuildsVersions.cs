@@ -1,19 +1,19 @@
 using System.Reflection;
-using Compze.Internals.Serialization;
 using Compze.SerializedData;
 using Compze.TypeIdentifiers;
 
 namespace Compze.Serialization.Testing._private;
 
-///<summary>The serialized data versions the build declares, with <see cref="SerializedDataVersionAttribute"/>, of the assemblies a type map has<br/>
-/// types of: those a domain database records the versions of, and a sample is stored at. And the versions of stored data the build reads.</summary>
+///<summary>The serialized data versions declared by the assemblies in <see cref="ITypeMap.Assemblies"/>.<br/>
+/// A sample records the same versions as a domain database. <see cref="SerializedDataVersionAttribute"/> determines<br/>
+/// which versions of stored data this build can read.</summary>
 sealed class TheBuildsVersions
 {
    readonly IReadOnlyList<Assembly> _assemblies;
 
    internal TheBuildsVersions(ITypeMap typeMap)
    {
-      _assemblies = [..typeMap.AssembliesOfItsTypes().OrderBy(it => it.GetName().Name, StringComparer.Ordinal)];
+      _assemblies = [..typeMap.Assemblies.OrderBy(it => it.GetName().Name, StringComparer.Ordinal)];
       Versions = SerializedDataVersions.FromAssemblies(_assemblies);
    }
 

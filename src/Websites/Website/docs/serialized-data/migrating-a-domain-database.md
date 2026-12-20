@@ -9,13 +9,13 @@ declares, and records those versions in the database. The application runs it fr
 
 ## The versions a database is at
 
-A domain database records the version of each assembly that declares one, of the assemblies that its containers' type
-maps have types of:
+A domain database records the version of each assembly in its containers' type maps that declares one. This includes
+an assembly whose type mapper maps no types.
 
 1. **The database has no version of the assembly, and nothing is stored in it:** the build's version is recorded as the
    application first uses the database. A new database is at the build's versions.
-2. **The database has no version of the assembly, but has stored data:** the data was stored before versions were
-   recorded, and is at version 0.
+2. **The database has no version of the assembly, but has stored data.** The migration reads the assembly's data
+   as version 0. Check that assumption before migrating.
 3. **The database has a version of the assembly:** the build must declare exactly that version, even when nothing is
    stored.
 
@@ -31,9 +31,17 @@ A container rejects a database that isn't at its build's versions, as it first u
   migration.
 - **Marked as being migrated,** after a migration that failed: see [When a migration fails](#when-a-migration-fails).
 
-So **run the migration program at every deploy, the first included:** a database that has stored data from before its
-application declared a version is at version 0. On a database that is at the build's versions, the migration does
-nothing.
+**Run the migration program at every deploy, the first included.** On a database that is at the build's versions,
+the migration does nothing.
+
+## Before migrating data with no recorded version
+
+An assembly can declare a serialized data version even when its mapper maps no types. For example, its values may
+only occur as members of other types. Earlier builds could store those values without recording the assembly's version.
+
+**Reading newer data as version 0 can silently change values.** If the database has no recorded version for such an
+assembly, verify which version the stored values use. When the data is newer than version 0, record its actual source
+version in the database before running the migration. If you cannot establish the version, stop before migrating.
 
 ## The migration program
 
@@ -47,9 +55,10 @@ Its container declares:
   Compze.DocumentDb.PostgreSql. Compze's packages for SQL Server and MySQL have the same, starting with `MsSql` and
   `MySql`. The migration leaves a store that its container doesn't declare as it was, and what that store has stored
   then fails to read.
-- **The type mappings of every type that is stored,** with `RequireMappedTypesFromAssemblyContaining<T>()` for each
-  assembly. The endpoints that share a domain database may each store types that the others don't map: the migration
-  program maps them all.
+- **The assemblies that the application's containers declare to their type maps,** including those whose mappers
+  map no types but whose versions the database records. Use `TypeMappingRegistrar.RequireMappedTypesFromAssemblyContaining<T>()`
+  for each assembly with a [type mapper](~/docs/type-ids.md#the-type-mapper). Endpoints that share a domain database
+  may each store types that the others don't map. The migration program maps them all.
 
 It declares no endpoint and no store: Tessaging's SQL layer migrates the inboxes and outboxes of every endpoint of the
 database, and each store's SQL layer every row of the store's tables.
@@ -65,8 +74,9 @@ At every deploy of the application, the first included:
 
 1. **Stop the application:** every endpoint, and every other program that uses the database.
 2. **Take a backup of the database.**
-3. **Run the new build's migration program.**
-4. **Start the new build.**
+3. **Check any [data with no recorded version](#before-migrating-data-with-no-recorded-version).**
+4. **Run the new build's migration program.**
+5. **Start the new build.**
 
 ## What a migration rejects
 

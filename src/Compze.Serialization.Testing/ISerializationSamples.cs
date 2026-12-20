@@ -30,8 +30,8 @@ public interface ISerializationSamples
    /// value listed of each.</param>
    ///<param name="declareTypes">Declares, as your endpoint declares them, the assemblies of the types the samples hold with a type id: a<br/>
    /// tevent, a tessage, a document, a value behind an interface, and a taggregate class whose snapshots are known by its type id. Compze's<br/>
-   /// own are declared for you. A consumer whose samples hold no type of its own with a type id, such as one whose snapshots are all<br/>
-   /// listed by a name, leaves it out.</param>
+   /// own are declared for you. Also declare each assembly whose serialized data version the samples need to record, even when its<br/>
+   /// mapper maps no types. Omit <paramref name="declareTypes"/> when the samples need neither your type ids nor your versions.</param>
    ///<param name="specificationFile">Leave it out: the compiler gives the path of the calling source file.</param>
    static ISerializationSamples In(string folder,
                                    IEnumerable<Assembly> assembliesOfTheStoredClasses,
@@ -78,8 +78,8 @@ public interface ISerializationSamples
    /// the store, holds every member the sample holds with a value, with an equal value. Member order, formatting, members the sample<br/>
    /// doesn't hold or holds as null, members only today's build writes and members the type names as removed with<br/>
    /// <see cref="Compze.Internals.Serialization.RemovedMembersAttribute"/> make no difference.</remarks>
-   ///<remarks>A sample is read at the serialized data versions it was stored at: those that the build that stored it declared with<br/>
-   /// <see cref="Compze.SerializedData.SerializedDataVersionAttribute"/>, of the assemblies the type map has types of, which its file records.<br/>
+   ///<remarks>A sample is read at the serialized data versions its file records. These are the versions the assemblies in<br/>
+   /// <see cref="ITypeMap.Assemblies"/> declared with <see cref="Compze.SerializedData.SerializedDataVersionAttribute"/> when the sample was stored.<br/>
    /// A member renamed or removed in a later version, as Compze.SerializedData's declarations say, is read as it was stored then, and is no<br/>
    /// loss. A sample whose file records no versions was stored at version 0 of every assembly. A sample stored at a version of an assembly<br/>
    /// below its <see cref="Compze.SerializedData.SerializedDataVersionAttribute.MinimumSupportedVersion"/>, or above the version the build<br/>

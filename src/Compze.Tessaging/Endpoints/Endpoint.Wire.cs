@@ -74,6 +74,7 @@ public abstract partial class Endpoint
             await stop.PhaseAsync("stopping subscription notification handlers", () => endpoint.ServiceLocator.Resolve<SubscriptionNotificationHandlers>().StopAsync()).caf();
             await stop.PhaseAsync("draining admitted remote executions", handlers.AwaitRemoteExecutionsAsync).caf();
             await stop.PhaseAsync("stopping outgoing delivery streams", () => endpoint.StopSendingAsync(stop.ReportPhase)).caf();
+            await stop.PhaseAsync("stopping its outbox", endpoint.StopOutboxAsync).caf();
             await stop.PhaseAsync("stopping its transport", endpoint.StopListeningAsync).caf();
             await stop.PhaseAsync("draining its inbox", () => endpoint.DrainTheInboxAsync(stop.CancelledWhenForced)).caf();
             await stop.PhaseAsync("draining administration tevents", () => endpoint.ServiceLocator.Resolve<AdministrationTeventDispatcher>().StopAsync()).caf();
