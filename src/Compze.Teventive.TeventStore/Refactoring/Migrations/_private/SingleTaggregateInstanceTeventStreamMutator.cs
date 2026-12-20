@@ -124,7 +124,7 @@ class SingleTaggregateInstanceTeventStreamMutator : ISingleTaggregateInstanceTev
          var wrappedTevent = wrappedTevents[teventIndex];
          for(var migratorIndex = 0; migratorIndex < migrators.Length; migratorIndex++)
          {
-            migrators[migratorIndex].MigrateTevent(wrappedTevent, AssertMigrationsAreIdempotentTeventModifier.Instance);
+            migrators[migratorIndex].MigrateTevent(wrappedTevent, MigrationIdempotenceValidator.Instance);
          }
       }
    }

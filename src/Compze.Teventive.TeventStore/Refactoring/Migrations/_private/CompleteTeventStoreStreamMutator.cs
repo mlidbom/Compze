@@ -10,10 +10,10 @@ namespace Compze.Teventive.TeventStore.Refactoring.Migrations._private;
 abstract class CompleteTeventStoreStreamMutator
 {
    public static ICompleteTeventStreamMutator Create(IReadOnlyList<ITeventMigration> teventMigrationFactories) => teventMigrationFactories.Any()
-                                                                                                                  ? new RealMutator(teventMigrationFactories)
-                                                                                                                  : new OnlySerializeVersionsMutator();
+                                                                                                                  ? new TeventMigrationMutator(teventMigrationFactories)
+                                                                                                                  : new TaggregateVersionAssigner();
 
-   class OnlySerializeVersionsMutator : ICompleteTeventStreamMutator
+   class TaggregateVersionAssigner : ICompleteTeventStreamMutator
    {
       readonly Dictionary<EntityId, int> _taggregateVersions = new();
 
@@ -29,7 +29,7 @@ abstract class CompleteTeventStoreStreamMutator
       }
    }
 
-   class RealMutator(IReadOnlyList<ITeventMigration> teventMigrationFactories) : ICompleteTeventStreamMutator
+   class TeventMigrationMutator(IReadOnlyList<ITeventMigration> teventMigrationFactories) : ICompleteTeventStreamMutator
    {
       readonly IReadOnlyList<ITeventMigration> _teventMigrationFactories = teventMigrationFactories;
       readonly Dictionary<EntityId, ISingleTaggregateInstanceTeventStreamMutator> _taggregateMutatorsCache = new();

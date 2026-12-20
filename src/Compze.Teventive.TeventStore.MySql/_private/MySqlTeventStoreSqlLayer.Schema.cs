@@ -6,7 +6,7 @@ partial class MySqlTeventStoreSqlLayer
 {
    const string MySqlGuidType = "CHAR(36)";
 
-   ///<summary>The table of the taggregates' locks, a row for each taggregate ever got for update: see <see cref="TakeTheTaggregatesLock"/>.</summary>
+   ///<summary>The table of the taggregates' locks, a row for each taggregate ever got for update: see <see cref="TakeTaggregateLock"/>.</summary>
    const string TaggregateLockTableName = "TaggregateLock";
 
    public const string SchemaCreationSql = $"""
@@ -59,5 +59,5 @@ partial class MySqlTeventStoreSqlLayer
 
                                               """;
 
-   public void SetupSchemaIfDatabaseUnInitialized() => _schemaManager.EnsureSchemaInitialized();
+   public void EnsureSchemaInitialized() => _schemaManager.EnsureSchemaInitialized();
 }

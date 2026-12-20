@@ -18,7 +18,7 @@ partial class PgSqlTeventStoreSqlLayer
 
    ///<summary>Inserts <paramref name="tevents"/>, each with an INSERT of its own, and an UPDATE of its own when it has no read order yet.</summary>
    ///<remarks>One statement per command: Npgsql 9 sends the second and later statements of a synchronous command, and flushes the whole<br/>
-   /// command, from the thread pool, while the calling thread waits for the answer. With every pool thread busy, as under many units of<br/>
+   /// command, from the thread pool, while the calling thread waits for the server's response. With every pool thread busy, as under many units of<br/>
    /// work at once, the server receives nothing until the pool adds a thread.</remarks>
    public void InsertSingleTaggregateTevents(IReadOnlyList<TeventDataRow> tevents)
    {
@@ -39,7 +39,7 @@ partial class PgSqlTeventStoreSqlLayer
                throw new TeventDuplicateKeyException(e);
             }
 
-            if(data.StorageInformation.ReadOrder == null) TakeItsInsertionOrderAsItsReadOrder(connection, data.TeventId);
+            if(data.StorageInformation.ReadOrder == null) SetReadOrderToInsertionOrder(connection, data.TeventId);
          }
       });
    }
@@ -69,7 +69,7 @@ partial class PgSqlTeventStoreSqlLayer
                            .ExecuteNonQuery());
 
    ///<summary>Replaces the temporary read order of the tevent <paramref name="teventId"/>, just inserted, with its insertion order.</summary>
-   static void TakeItsInsertionOrderAsItsReadOrder(ICompzeNpgsqlConnection connection, TessageId teventId) =>
+   static void SetReadOrderToInsertionOrder(ICompzeNpgsqlConnection connection, TessageId teventId) =>
       connection.UseCommand(
          command => command.SetCommandText(
                                $"""
@@ -100,16 +100,16 @@ partial class PgSqlTeventStoreSqlLayer
          command.ExecuteNonQuery();
       });
 
-   public TeventNeighborhood LoadTeventNeighborHood(TessageId teventId)
+   public TeventNeighborhood LoadTeventNeighborhood(TessageId teventId)
    {
-      const string lockHintToMinimizeRiskOfDeadlocksByTakingUpdateLockOnInitialRead = "";
+      const string initialReadUpdateLockHint = "";
 
       const string selectStatement = $"""
 
                              SELECT  cast({Tevent.ReadOrder} as varchar) as CharEffectiveOrder,        
                                      (select cast({Tevent.ReadOrder} as varchar) as CharEffectiveOrder from {Tevent.TableName} e1 where e1.{Tevent.ReadOrder} < {Tevent.TableName}.{Tevent.ReadOrder} order by {Tevent.ReadOrder} desc limit 1) PreviousReadOrder,
                                      (select cast({Tevent.ReadOrder} as varchar) as CharEffectiveOrder from {Tevent.TableName} e1 where e1.{Tevent.ReadOrder} > {Tevent.TableName}.{Tevent.ReadOrder} order by {Tevent.ReadOrder} limit 1) NextReadOrder
-                             FROM    {Tevent.TableName} {lockHintToMinimizeRiskOfDeadlocksByTakingUpdateLockOnInitialRead} 
+                             FROM    {Tevent.TableName} {initialReadUpdateLockHint} 
                              where {Tevent.TeventId} = @{Tevent.TeventId}
                              {WriteLockHint}
                              """;

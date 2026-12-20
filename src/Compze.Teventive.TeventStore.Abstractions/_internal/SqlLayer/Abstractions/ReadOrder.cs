@@ -39,7 +39,7 @@ readonly struct ReadOrder : IComparable<ReadOrder>, IEquatable<ReadOrder>
       _fractionPart = fractionPart;
    }
 
-   public SqlDecimal ToSqlDecimal() => ToCorrectIntegerAndFractionDigits(SqlDecimal.Parse(ToString()));
+   public SqlDecimal ToSqlDecimal() => ConvertToReadOrderPrecisionAndScale(SqlDecimal.Parse(ToString()));
 
    internal ReadOrder NextIntegerOrder => new(_integerPart + 1, 0);
 
@@ -79,8 +79,8 @@ readonly struct ReadOrder : IComparable<ReadOrder>, IEquatable<ReadOrder>
       if(increment < 1)
          throw new ArgumentException("Range too small to fit tevents.");
 
-      var offSetsFromStartRange = 1.Through(numberOfTevents).Select(index => rangeStart._fractionPart + index * increment).ToArray();
-      var result = offSetsFromStartRange.Select(offset =>
+      var fractionalOffsets = 1.Through(numberOfTevents).Select(index => rangeStart._fractionPart + index * increment).ToArray();
+      var result = fractionalOffsets.Select(offset =>
       {
          if(offset < MaxOffset) //We are still between the range start and the next integer Order value
          {
@@ -98,7 +98,7 @@ readonly struct ReadOrder : IComparable<ReadOrder>, IEquatable<ReadOrder>
                    ._assert(it => it.Distinct().Count() == numberOfTevents); //Each ReadOrder is unique
    }
 
-   static SqlDecimal ToCorrectIntegerAndFractionDigits(SqlDecimal value) => SqlDecimal.ConvertToPrecScale(value, TotalDigits, FractionDigits);
+   static SqlDecimal ConvertToReadOrderPrecisionAndScale(SqlDecimal value) => SqlDecimal.ConvertToPrecScale(value, TotalDigits, FractionDigits);
 
    public bool Equals(ReadOrder other) => _integerPart.Equals(other._integerPart) && _fractionPart.Equals(other._fractionPart);
    public override bool Equals(object? obj) => obj is ReadOrder other && Equals(other);

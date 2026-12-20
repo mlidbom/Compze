@@ -18,7 +18,7 @@ partial class TeventStore
    ///<remarks>At <see cref="IsolationLevel.ReadCommitted"/>, the read of the history after the taggregate's lock sees every tevent committed<br/>
    /// before it began. At a higher level, such as <see cref="TransactionScope"/>'s default <see cref="IsolationLevel.Serializable"/>, a<br/>
    /// PostgreSQL transaction reads the database as it was when its first statement began, before it waited for the lock, which PostgreSQL's<br/>
-   /// tevent store refuses.</remarks>
+   /// tevent store rejects.</remarks>
    static readonly TransactionOptions MigrationTransactionOptions = new() { IsolationLevel = IsolationLevel.ReadCommitted, Timeout = 10.Minutes() };
 
    public void PersistMigrations()
@@ -32,7 +32,7 @@ partial class TeventStore
       var logInterval = 1.Minutes();
       var lastLogTime = DateTime.UtcNow;
 
-      const int deadlockRetriesToMake = 5;
+      const int maxDeadlockRetries = 5;
       var exceptions = new List<(EntityId TaggregateId,Exception Exception)>();
 
       var taggregateIdsInCreationOrder = StreamTaggregateIdsInCreationOrder().ToList();
@@ -50,11 +50,11 @@ partial class TeventStore
                   //performance: Look at ways to avoid taking a lock for a long time as we do now. This might be a problem in production.
                   using var transaction = new TransactionScope(TransactionScopeOption.Required, MigrationTransactionOptions);
 
-                  var original = HydrateTevents(_sqlLayer.GetTaggregateHistoryForUpdate(taggregateId, startAfterInsertedVersion: 0, CancellationToken.None));
+                  var original = HydrateTevents(_sqlLayer.GetTaggregateHistoryForUpdate(taggregateId, afterInsertedVersion: 0, CancellationToken.None));
 
                   var highestSeenVersion = original.Max(tevent => tevent.StorageInformation.InsertedVersion) + 1;
 
-                  var updatedTaggregatesBeforeMigrationOfThisTaggregate = updatedTaggregates;
+                  var priorUpdatedTaggregateCount = updatedTaggregates;
 
                   var refactorings = new List<List<TeventDataRow>>();
 
@@ -76,7 +76,7 @@ partial class TeventStore
                                                                           teventAsJson: _serializer.Serialize(it.NewWrappedTevent)))
                                         .ToList());
 
-                        updatedTaggregates = updatedTaggregatesBeforeMigrationOfThisTaggregate + 1;
+                        updatedTaggregates = priorUpdatedTaggregateCount + 1;
                         newTeventCount += newTevents.Count;
                      });
 
@@ -86,7 +86,7 @@ partial class TeventStore
 
                      FixManualVersions(original, inMemoryMigratedHistory, refactorings);
 
-                     var loadedTaggregateHistory = ReadTheHistoryOf(taggregateId).WrappedTevents;
+                     var loadedTaggregateHistory = ReadHistory(taggregateId).WrappedTevents;
                      TaggregateHistoryValidator.ValidateHistory(taggregateId, loadedTaggregateHistory);
                      AssertHistoriesAreIdentical(inMemoryMigratedHistory, loadedTaggregateHistory);
                   }
@@ -95,9 +95,9 @@ partial class TeventStore
                   succeeded = true;
                   transaction.Complete();
                }
-               catch(Exception e) when(_sqlLayer.IsDeadlockVictim(e) && ++retries <= deadlockRetriesToMake)
+               catch(Exception e) when(_sqlLayer.IsDeadlockVictim(e) && ++retries <= maxDeadlockRetries)
                {
-                  Log.Warning(e, $"Failed to persist migrations for taggregate: {taggregateId}. The database chose its transaction as a deadlock's victim, so running retry {retries} out of {deadlockRetriesToMake}");
+                  Log.Warning(e, $"Failed to persist migrations for taggregate: {taggregateId}. The database chose its transaction as a deadlock's victim, so running retry {retries} out of {maxDeadlockRetries}");
                }
             }
          }
@@ -187,7 +187,7 @@ partial class TeventStore
 
    void InsertAfterTevent(TessageId teventId, TeventDataRow[] insertAfterGroup)
    {
-      var teventToInsertAfter = _sqlLayer.LoadTeventNeighborHood(teventId);
+      var teventToInsertAfter = _sqlLayer.LoadTeventNeighborhood(teventId);
 
       SetManualReadOrders(newTevents: insertAfterGroup,
                           rangeStart: teventToInsertAfter.EffectiveReadOrder,
@@ -198,7 +198,7 @@ partial class TeventStore
 
    void InsertBeforeTevent(TessageId teventId, TeventDataRow[] insertBefore)
    {
-      var teventToInsertBefore = _sqlLayer.LoadTeventNeighborHood(teventId);
+      var teventToInsertBefore = _sqlLayer.LoadTeventNeighborhood(teventId);
 
       SetManualReadOrders(newTevents: insertBefore,
                           rangeStart: teventToInsertBefore.PreviousTeventReadOrder,
@@ -209,12 +209,12 @@ partial class TeventStore
 
    void ReplaceTevent(TessageId teventId, TeventDataRow[] replacementTevents)
    {
-      var neighborHood = _sqlLayer.LoadTeventNeighborHood(teventId);
+      var neighborHood = _sqlLayer.LoadTeventNeighborhood(teventId);
 
       //We are not making maximally efficient use of the space here. Since the replaced tevent is no longer in use we should theoretically be able to start the range at the previous tevents position.
       //To make this possible without a collision on the unique index the replaced tevents read order would need to be moved out of the way somehow. Negating it seems easy but actually introduces risk of collisions.
       //Replacing an tevent that had previously replaced another tevent would be likely to result in trying to save the same negative (removed) read order again.
-      //Fixing this seems rather non-trivial, so for now we keep the read orders of replaced tevents in place and accept that we do not use the space optimally.
+      //Fixing this seems rather non-trivial, so for now we preserve the read orders of replaced tevents in place and accept that we do not use the space optimally.
       //Removing the unique constraint would work, but would make us more vulnerable to data corruption issues.
       SetManualReadOrders(newTevents: replacementTevents,
                           rangeStart: neighborHood.EffectiveReadOrder,

@@ -4,10 +4,10 @@ using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
 
 namespace Compze.Teventive.TeventStore.Refactoring.Migrations._private;
 
-class AssertMigrationsAreIdempotentTeventModifier : ITeventModifier, IStaticInstancePropertySingleton<ITeventModifier>
+class MigrationIdempotenceValidator : ITeventModifier, IStaticInstancePropertySingleton<ITeventModifier>
 {
-   public static ITeventModifier Instance { get; } = new AssertMigrationsAreIdempotentTeventModifier();
-   AssertMigrationsAreIdempotentTeventModifier() { }
+   public static ITeventModifier Instance { get; } = new MigrationIdempotenceValidator();
+   MigrationIdempotenceValidator() { }
 
    public void Replace(params ITaggregateTevent<ITaggregateTeventWithIdentity>[] wrappedTevents) => throw new NonIdempotentMigrationDetectedException();
 
