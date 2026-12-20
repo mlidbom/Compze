@@ -67,24 +67,13 @@ sealed class MySqlEndpointTessagesMigrator : ISerializedDataStoreMigrator
 
    ///<summary>Rewrites the <paramref name="bodyColumn"/> of each row of <paramref name="table"/>, an inbox's or an outbox's, as<br/>
    /// <paramref name="rewrite"/> rewrites a tessage's body, given its id and its interned type id: in batches, in the order of the rows' keys.</summary>
-   static async Task RewriteEachTessageAsync(ISerializedDataMigration migration, string table, string bodyColumn, Func<Guid, int, string, string> rewrite, CancellationToken cancellationToken)
-   {
-      long after = 0;
-      var aBatchWasFull = true;
-      while(aBatchWasFull)
-         await migration.ExecuteBatchAsync(async session =>
-         {
-            var rows = await session.ReadRowsAsync(command => ((MySqlCommand)command).SetCommandText($"SELECT {Inbox.GeneratedId}, {Inbox.TessageId}, {Inbox.TypeId}, {bodyColumn} FROM {table} WHERE {Inbox.GeneratedId} > @after ORDER BY {Inbox.GeneratedId} LIMIT {EndpointTessagesMigration.RowsPerBatch}")
-                                                                                      .AddParameter("after", after),
-                                                   reader => (Key: reader.GetInt64(0), TessageId: reader.GetGuid(1), TypeId: reader.GetInt32(2), Body: reader.GetString(3)),
-                                                   cancellationToken).caf();
-            foreach(var row in rows)
-               await session.UseCommandAsync(command => ((MySqlCommand)command).SetCommandText($"UPDATE {table} SET {bodyColumn} = @body WHERE {Inbox.GeneratedId} = @key")
-                                                                               .AddMediumTextParameter("body", rewrite(row.TessageId, row.TypeId, row.Body))
-                                                                               .AddParameter("key", row.Key)
-                                                                               .ExecuteNonQueryAsync(cancellationToken)).caf();
-            aBatchWasFull = rows.Count == EndpointTessagesMigration.RowsPerBatch;
-            if(rows.Count > 0) after = rows[^1].Key;
-         }, cancellationToken).caf();
-   }
+   static Task RewriteEachTessageAsync(ISerializedDataMigration migration, string table, string bodyColumn, Func<Guid, int, string, string> rewrite, CancellationToken cancellationToken) =>
+      migration.RewriteInBatchesAsync(prepareRead: (command, after, batchSize) => ((MySqlCommand)command).SetCommandText($"SELECT {Inbox.GeneratedId}, {Inbox.TessageId}, {Inbox.TypeId}, {bodyColumn} FROM {table} WHERE {Inbox.GeneratedId} > @after ORDER BY {Inbox.GeneratedId} LIMIT {batchSize}")
+                                                                                                .AddParameter("after", after ?? 0),
+                                      readRow: reader => (Key: reader.GetInt64(0), TessageId: reader.GetGuid(1), TypeId: reader.GetInt32(2), Body: reader.GetString(3)),
+                                      keyOf: row => row.Key,
+                                      prepareUpdate: (command, row) => ((MySqlCommand)command).SetCommandText($"UPDATE {table} SET {bodyColumn} = @body WHERE {Inbox.GeneratedId} = @key")
+                                                                                     .AddMediumTextParameter("body", rewrite(row.TessageId, row.TypeId, row.Body))
+                                                                                     .AddParameter("key", row.Key),
+                                      cancellationToken: cancellationToken);
 }

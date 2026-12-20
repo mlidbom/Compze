@@ -26,31 +26,23 @@ sealed class MsSqlMemoryImageStateStoreMigrator : ISerializedDataStoreMigrator
                                                                  cancellationToken).caf()),
                                   cancellationToken);
 
-   public async Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
+   public Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
    {
       var rewriting = _tables.RewritingFrom(migration.From, migration.VerifyRewrittenValue);
-      Guid? after = null;
-      var aBatchWasFull = true;
-      while(aBatchWasFull)
-         await migration.ExecuteBatchAsync(async session =>
-         {
-            var rows = await session.ReadRowsAsync(command => TheReadOfTheRowsAfter((SqlCommand)command, after),
-                                                   reader => (Id: reader.GetGuid(0), TypeId: reader.GetString(1), Snapshot: reader.GetString(2)),
-                                                   cancellationToken).caf();
-            foreach(var row in rows)
-               await session.UseCommandAsync(command => ((SqlCommand)command).SetCommandText($"UPDATE {Schema.TaggregateTable} SET {Schema.Snapshot} = @snapshot WHERE {Schema.Id} = @id")
-                                                                               .AddNVarcharMaxParameter("snapshot", rewriting.Rewrite(row.Id, row.TypeId, row.Snapshot))
-                                                                               .AddParameter("id", row.Id)
-                                                                               .ExecuteNonQueryAsync(cancellationToken)).caf();
-            aBatchWasFull = rows.Count == TaggregateTablesMigration.RowsPerBatch;
-            if(rows.Count > 0) after = rows[^1].Id;
-         }, cancellationToken).caf();
+      return migration.RewriteInBatchesAsync(prepareRead: (command, after, batchSize) => TheReadOfTheRowsAfter((SqlCommand)command, after, batchSize),
+                                             readRow: reader => (Id: reader.GetGuid(0), TypeId: reader.GetString(1), Snapshot: reader.GetString(2)),
+                                             keyOf: row => row.Id,
+                                             prepareUpdate: (command, row) => ((SqlCommand)command).SetCommandText($"UPDATE {Schema.TaggregateTable} SET {Schema.Snapshot} = @snapshot WHERE {Schema.Id} = @id")
+                                                                                            .AddNVarcharMaxParameter("snapshot", rewriting.Rewrite(row.Id, row.TypeId, row.Snapshot))
+                                                                                            .AddParameter("id", row.Id),
+                                             cancellationToken: cancellationToken);
    }
 
-   ///<summary>Sets <paramref name="command"/> up to read the next batch of rows: those after <paramref name="after"/>, or from the first when it is null.</summary>
-   static void TheReadOfTheRowsAfter(SqlCommand command, Guid? after)
+   ///<summary>Sets <paramref name="command"/> up to read the next <paramref name="batchSize"/> rows: those after <paramref name="after"/>, or from<br/>
+   /// the first when it is null.</summary>
+   static void TheReadOfTheRowsAfter(SqlCommand command, Guid? after, int batchSize)
    {
-      command.SetCommandText($"SELECT TOP ({TaggregateTablesMigration.RowsPerBatch}) {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot} FROM {Schema.TaggregateTable} {(after is null ? "" : $"WHERE {Schema.Id} > @after")} ORDER BY {Schema.Id}");
+      command.SetCommandText($"SELECT TOP ({batchSize}) {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot} FROM {Schema.TaggregateTable} {(after is null ? "" : $"WHERE {Schema.Id} > @after")} ORDER BY {Schema.Id}");
       if(after is {} key) command.AddParameter("after", key);
    }
 }

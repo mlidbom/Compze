@@ -31,34 +31,25 @@ sealed class MsSqlDocumentDbMigrator : ISerializedDataStoreMigrator
                                                                  cancellationToken).caf()),
                                   cancellationToken);
 
-   public async Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
+   public Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
    {
       var rewriting = _documents.RewritingFrom(migration.From, migration.VerifyRewrittenValue);
-      (string Id, int TypeId)? after = null;
-      var aBatchWasFull = true;
-      while(aBatchWasFull)
-         await migration.ExecuteBatchAsync(async session =>
-         {
-            var rows = await session.ReadRowsAsync(command => TheReadOfTheRowsAfter((SqlCommand)command, after),
-                                                   reader => (Id: reader.GetString(0), TypeId: reader.GetInt32(1), Value: reader.GetString(2)),
-                                                   cancellationToken).caf();
-            foreach(var row in rows)
-               await session.UseCommandAsync(command => ((SqlCommand)command).SetCommandText($"UPDATE {Document.TableName} SET {Document.Value} = @value WHERE {Document.Id} = @id AND {Document.ValueTypeId} = @typeId")
-                                                                               .AddNVarcharMaxParameter("value", rewriting.Rewrite(row.Id, row.TypeId, row.Value))
-                                                                               .AddNVarcharParameter("id", 500, row.Id)
-                                                                               .AddParameter("typeId", row.TypeId)
-                                                                               .ExecuteNonQueryAsync(cancellationToken)).caf();
-            aBatchWasFull = rows.Count == DocumentTableMigration.RowsPerBatch;
-            if(rows.Count > 0) after = (rows[^1].Id, rows[^1].TypeId);
-         }, cancellationToken).caf();
+      return migration.RewriteInBatchesAsync(prepareRead: (command, after, batchSize) => TheReadOfTheRowsAfter((SqlCommand)command, after, batchSize),
+                                             readRow: reader => (Id: reader.GetString(0), TypeId: reader.GetInt32(1), Value: reader.GetString(2)),
+                                             keyOf: row => (row.Id, row.TypeId),
+                                             prepareUpdate: (command, row) => ((SqlCommand)command).SetCommandText($"UPDATE {Document.TableName} SET {Document.Value} = @value WHERE {Document.Id} = @id AND {Document.ValueTypeId} = @typeId")
+                                                                                            .AddNVarcharMaxParameter("value", rewriting.Rewrite(row.Id, row.TypeId, row.Value))
+                                                                                            .AddNVarcharParameter("id", 500, row.Id)
+                                                                                            .AddParameter("typeId", row.TypeId),
+                                             cancellationToken: cancellationToken);
    }
 
-   ///<summary>Sets <paramref name="command"/> up to read the next batch of rows: those after the key <paramref name="after"/>, or from the first<br/>
-   /// when it is null.</summary>
-   static void TheReadOfTheRowsAfter(SqlCommand command, (string Id, int TypeId)? after)
+   ///<summary>Sets <paramref name="command"/> up to read the next <paramref name="batchSize"/> rows: those after the key <paramref name="after"/>, or<br/>
+   /// from the first when it is null.</summary>
+   static void TheReadOfTheRowsAfter(SqlCommand command, (string Id, int TypeId)? after, int batchSize)
    {
       command.SetCommandText($"""
-                              SELECT TOP ({DocumentTableMigration.RowsPerBatch}) {Document.Id}, {Document.ValueTypeId}, {Document.Value} FROM {Document.TableName}
+                              SELECT TOP ({batchSize}) {Document.Id}, {Document.ValueTypeId}, {Document.Value} FROM {Document.TableName}
                               {(after is null ? "" : $"WHERE {Document.Id} > @afterId OR ({Document.Id} = @afterId AND {Document.ValueTypeId} > @afterTypeId)")}
                               ORDER BY {Document.Id}, {Document.ValueTypeId}
                               """);

@@ -23,15 +23,8 @@ namespace Compze.Tessaging._internal.SqlLayer;
 /// the delivery streams.</remarks>
 sealed class EndpointTessagesMigration
 {
-   //todo:compze: ISerializedDataMigration has each store's migrator write its own loop over a table's rows in batches by its key, in each
-   //   database engine's migrator of each store. A method of it that runs those batches, given how to read the rows after a key, would
-   //   leave each migrator only its SQL. Once it lands, replace the loops in the three migrators of the inboxes and outboxes.
-
    ///<summary>The store, as the messages of a migration name it.</summary>
    internal const string StoreName = "the inboxes and outboxes of the domain database's endpoints";
-
-   ///<summary>How many rows a batch of a migration rewrites at most: see <c>ISerializedDataMigration.ExecuteBatchAsync</c>.</summary>
-   internal const int RowsPerBatch = 1000;
 
    const string Purpose = "migrating the serialized data of the domain database";
 

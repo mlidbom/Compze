@@ -19,15 +19,8 @@ namespace Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 /// of its snapshot as it writes it, and the cache reads again a row whose hash differs from the one it stored.</remarks>
 sealed class TaggregateTablesMigration
 {
-   //todo:compze: ISerializedDataMigration has each store's migrator write its own loop over a table's rows in batches by its key, in each
-   //   database engine's migrator of each store. A method of it that runs those batches, given how to read the rows after a key, would
-   //   leave each migrator only its SQL. Once it lands, replace the loops in the three migrators of the store.
-
    ///<summary>The store, as the messages of a migration name it.</summary>
    internal const string StoreName = "the memory image state store";
-
-   ///<summary>How many rows a batch of a migration rewrites at most: see <c>ISerializedDataMigration.ExecuteBatchAsync</c>.</summary>
-   internal const int RowsPerBatch = 1000;
 
    const string Purpose = "migrating the serialized data of the domain database";
 

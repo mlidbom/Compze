@@ -32,29 +32,20 @@ sealed class MsSqlTeventStoreMigrator : ISerializedDataStoreMigrator
                                                                  cancellationToken).caf()),
                                   cancellationToken);
 
-   public async Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
+   public Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
    {
       var rewriting = _tevents.RewritingFrom(migration.From, migration.VerifyRewrittenValue);
-      long after = 0;
-      var aBatchWasFull = true;
-      while(aBatchWasFull)
-         await migration.ExecuteBatchAsync(async session =>
-         {
-            var rows = await session.ReadRowsAsync(command => ((SqlCommand)command).SetCommandText($"""
-                                                                                                      SELECT TOP ({TeventTableMigration.RowsPerBatch}) {Tevent.InsertionOrder}, {Tevent.TeventId}, {Tevent.TeventType}, {Tevent.Tevent} FROM {Tevent.TableName}
-                                                                                                      WHERE {Tevent.InsertionOrder} > @after AND {TeventTableMigration.ARowTheStoreReads}
-                                                                                                      ORDER BY {Tevent.InsertionOrder}
-                                                                                                      """)
-                                                                                      .AddParameter("after", after),
-                                                   reader => (Key: reader.GetInt64(0), TeventId: reader.GetGuid(1), TypeId: reader.GetInt32(2), Tevent: reader.GetString(3)),
-                                                   cancellationToken).caf();
-            foreach(var row in rows)
-               await session.UseCommandAsync(command => ((SqlCommand)command).SetCommandText($"UPDATE {Tevent.TableName} SET {Tevent.Tevent} = @tevent WHERE {Tevent.InsertionOrder} = @key")
-                                                                               .AddNVarcharMaxParameter("tevent", rewriting.Rewrite(row.TeventId, row.TypeId, row.Tevent))
-                                                                               .AddParameter("key", row.Key)
-                                                                               .ExecuteNonQueryAsync(cancellationToken)).caf();
-            aBatchWasFull = rows.Count == TeventTableMigration.RowsPerBatch;
-            if(rows.Count > 0) after = rows[^1].Key;
-         }, cancellationToken).caf();
+      return migration.RewriteInBatchesAsync(prepareRead: (command, after, batchSize) => ((SqlCommand)command).SetCommandText($"""
+                                                                                                                       SELECT TOP ({batchSize}) {Tevent.InsertionOrder}, {Tevent.TeventId}, {Tevent.TeventType}, {Tevent.Tevent} FROM {Tevent.TableName}
+                                                                                                                       WHERE {Tevent.InsertionOrder} > @after AND {TeventTableMigration.ARowTheStoreReads}
+                                                                                                                       ORDER BY {Tevent.InsertionOrder}
+                                                                                                                       """)
+                                                                                                       .AddParameter("after", after ?? 0),
+                                             readRow: reader => (Key: reader.GetInt64(0), TeventId: reader.GetGuid(1), TypeId: reader.GetInt32(2), Tevent: reader.GetString(3)),
+                                             keyOf: row => row.Key,
+                                             prepareUpdate: (command, row) => ((SqlCommand)command).SetCommandText($"UPDATE {Tevent.TableName} SET {Tevent.Tevent} = @tevent WHERE {Tevent.InsertionOrder} = @key")
+                                                                                            .AddNVarcharMaxParameter("tevent", rewriting.Rewrite(row.TeventId, row.TypeId, row.Tevent))
+                                                                                            .AddParameter("key", row.Key),
+                                             cancellationToken: cancellationToken);
    }
 }
