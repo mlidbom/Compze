@@ -32,13 +32,13 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
   listed in advance. It writes each value through a `JsonNode`, a cost not measured.
 - `DomainTypesAsTheyAre`: non-public default constructors, private setters, get-only auto-properties, read-only fields.
 - `DefaultsForConstructorParametersNoPropertyHolds`: a constructor parameter no property matches gets its default, as Newtonsoft
-  gives it. Without it, System.Text.Json refuses the documented tevent pattern
+  gives it. Without it, System.Text.Json rejects the documented tevent pattern
   `Registered(TaggregateId userId, string email) : UserTevent(userId)`.
 - `HonourIgnoreDataMember` and `HonourSerializationCallbacks`: the BCL attributes Newtonsoft honours, `[IgnoreDataMember]` and
   `[OnSerializing]` with the rest. System.Text.Json honours its own `[JsonIgnore]` by itself.
 - `CompzesJsonSerializerOptions`: indented, public fields, named floating point literals, and `EntityIdJsonConverter` for
   every id type, a consumer's own included.
-- `EscapingOnlyWhatNewtonsoftEscapes`: text escaped only where Newtonsoft escapes it. System.Text.Json's most lenient encoder
+- `EscapingOnlyWhatJsonRequiresAndLineBreaks`: text escaped only where Newtonsoft escapes it. System.Text.Json's most lenient encoder
   still escapes space separators such as U+3000, and every character outside the Basic Multilingual Plane, such as rarer
   kanji. `When_serializing_text` specifies it, for both serializers.
 
@@ -60,14 +60,14 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
   words, "Compze will NEVER write a collection declared as an interface without `$type`"):** every one is written with its
   `$type`, which needs its item types mapped. A list the compiler makes for a collection expression, recognized exactly
   (`CollectionExpressionLists`), is written as the `List<T>` of its items. A collection stored with no `$type` reads back as a
-  `List<T>`, `HashSet<T>` or `Dictionary<,>`. The type map refuses every other compiler-made type, and .NET's non-public ones
+  `List<T>`, `HashSet<T>` or `Dictionary<,>`. The type map rejects every other compiler-made type, and .NET's non-public ones
   such as LINQ's iterators, so a computed property returning a LINQ query fails when written.
 - **Collections behind the BCL's collection interfaces, again (2026-12-09, topic fbe8bf8b0cd94b06b792f804cdf2ea06, Magnus's
   "Yes" to treating a collection as System.Text.Json does "only if the underlying collection is one of the built in ones, or a
   collection expression"):** one that reads back as a value of its very type is written with no `$type`, so its item types
   need no mapping: the `List<T>`, `HashSet<T>` or `Dictionary<,>` the interface reads back as, a collection expression's list
   holding items of the declared item type, and `Array.Empty<T>()`, which the compiler makes for `[]`. Every other collection
-  keeps its `$type`, a collection expression of a type derived from the declared item type included. Newtonsoft was dropped
+  retains its `$type`, a collection expression of a type derived from the declared item type included. Newtonsoft was dropped
   before this, so only System.Text.Json has the rule.
 - **Behind an interface or an abstract class (2026-12-01, topic 9):** a collection is written as `{"$type": …, "$values": […]}`,
   Newtonsoft's form, by both serializers. A value whose own converter writes it as a single value fails when written, on both:
@@ -77,7 +77,7 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
   problem then an exception in testing"):** a stored member the type doesn't have fails the read, naming it, unless the type
   names it with `[RemovedMembers]`. So a member stored in another letter case fails on System.Text.Json, which matches names
   case-sensitively, and Newtonsoft, which matches them case-insensitively when no exact match is found, reads it. Before,
-  System.Text.Json skipped it: JAStudio's try loaded a camelCase note file with every property skipped, caught only by its id's
+  System.Text.Json skipped it: JAStudio's trial loaded a camelCase note file with every property skipped, caught only by its id's
   assertion.
 
 ## What else the spike changed
@@ -96,7 +96,7 @@ within a run.
 
 `SnapshotSerializerAloneBenchmarks`: the serializers alone, through `ITaggregateSnapshotSerializer`. Warm, and reading every note once
 with a serializer composed for the iteration, as in a cold load of the store; notes read through constructor parameters, and the
-reading of notes kept in private members. At `e48344824`, with every optimization below.
+reading of notes stored in private members. At `e48344824`, with every optimization below.
 
 | | Newtonsoft | System.Text.Json | System.Text.Json is |
 |---|---|---|---|
@@ -112,7 +112,7 @@ reading of notes kept in private members. At `e48344824`, with every optimizatio
 **System.Text.Json's own polymorphism for interfaces** (`e48344824`): a value declared as an interface or an abstract class went
 through `PolymorphismOfInterfacesAndAbstractClasses`, which wrote it through a `JsonNode` tree copied into a second `JsonObject` to put
 `$type` first. Now `PolymorphismThroughTheTypeMap` gives every declared type whose value types `TypesTheTypeMapLists` lists System.Text.
-Json's own polymorphism; the converter keeps those a mapped generic type definition's constructed types may be, such as the tevent
+Json's own polymorphism; the converter still handles those a mapped generic type definition's constructed types may be, such as the tevent
 interfaces wrapper tevents implement. In the same run, before it (`8785a37ce`), notes with conditions:
 
 | System.Text.Json, 3 conditions | Before | After |
@@ -132,8 +132,8 @@ same run, before it (`505fa7e0b`): writing notes with conditions took 75.2 ms an
 the binder doesn't touch, measured within 1.5% of its own before. The profiles had put a quarter to a third of writing in the
 renaming pass: this time they understated it.
 
-`SnapshotSerializationThroughTheStoreBenchmarks`: through the memory image state store's public API, on Compze's file system in
-memory. Each cold load composes a fresh store. At `93810d336`, with every optimization; in brackets, at `5e034076b`, before them.
+`SnapshotSerializationThroughTheStoreBenchmarks`: through the memory image state store's public API, on Compze's in-memory
+file system. Each cold load composes a fresh store. At `93810d336`, with every optimization; in brackets, at `5e034076b`, before them.
 
 | | Newtonsoft | System.Text.Json |
 |---|---|---|
@@ -169,8 +169,8 @@ reading UTF-8 directly, with Compze's options:
 15–30% less time and 40–58% less memory; reading through text is a lower bound, as the store reads through a `StreamReader`.
 
 **Done for the store's files** (`5e4eba2fe`): `ITaggregateSnapshotSerializer` has `SerializeToUtf8` and `DeserializeFromUtf8` beside its
-text members. System.Text.Json implements them natively; Newtonsoft keeps text, through default implementations that encode and
-decode. The files are written and read as bytes, past a byte order mark another program may have written; the tables keep text.
+text members. System.Text.Json implements them natively; Newtonsoft still uses text, through default implementations that encode and
+decode. The files are written and read as bytes, past a byte order mark another program may have written; the tables store text.
 `SnapshotSerializationThroughTheStoreBenchmarks`, threadripper alone, in the same run, before it (`5eb2b9544`) and after:
 
 | | Newtonsoft before | after | System.Text.Json before | after |
@@ -196,14 +196,14 @@ exactly-once tiers persist the body as text in the inbox and the outbox, so they
 - **Fixed:** the encoder's search, character by character (vectorized, about 5% of a write), and values declared as an
   interface read through a `JsonNode` (now straight from the reader: that read 18% faster, half the memory).
 - **System.Text.Json, fixed since:** the interface converter's writing through a `JsonNode`, by System.Text.Json's own polymorphism
-  wherever the type map lists the types (above). The converter still writes so for the declared types it keeps.
+  wherever the type map lists the types (above). The converter still writes so for the declared types it still handles.
 - **System.Text.Json, left:** converting between .NET strings and UTF-8 both ways, which the string-based serializer interfaces
   impose: their passing UTF-8 bytes would end it, as files are bytes anyway. Contracts are built once per container.
 - **Newtonsoft, fixed:** Compze's renaming pass, a regex over every text and `Type.GetType` for every `$type`, by the serialization
   binder above.
 
 **Private members** (`Shape` `PrivateMembers` in `SnapshotSerializerAloneBenchmarks`: notes read through non-public default
-constructors, private setters and the fields behind get-only auto-properties, as domain types often keep state). `DomainTypesAsTheyAre`
+constructors, private setters and the fields behind get-only auto-properties, as domain types often hold state). `DomainTypesAsTheyAre`
 called each private setter and non-public constructor through reflection; delegates compiled from expression trees now call them
 (`be4b826a`). Threadripper alone, before and after in one run:
 

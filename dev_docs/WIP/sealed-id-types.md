@@ -15,7 +15,7 @@ increments it is built in. Branch `sealed-ids`, from main `5cab34908`.
   already is its `TessageId`. And the hierarchy made the generic hierarchies of tentities, taggregates and tevents
   "HELL" to work with (Magnus).
 - **Equality is broken today:** ids are equal when one type is assignable to the other, so with JAStudio's ids
-  `VocabId(g) == NoteId(g) == KanjiId(g)`, yet `VocabId(g) != KanjiId(g)`, and a `HashSet` answers by insertion order.
+  `VocabId(g) == NoteId(g) == KanjiId(g)`, yet `VocabId(g) != KanjiId(g)`, and the result of a `HashSet` lookup depends on insertion order.
 - **Consumers aren't advised to write id types of their own.** They use Compze's.
 
 ## The design calls
@@ -67,7 +67,7 @@ An entity nested in a taggregate, or in a tomponent, or in a query model, has an
 where on the entity's tevents its id is, which the consumer declares, as a property of its own name on its tevent
 interface (`AddressId` on `IUserTevent.IAddress`). A property Compze declared, such as an `ITentityTevent.TentityId`,
 can't replace them: a tevent of an entity nested in another entity carries both entities' ids, and is a tevent of both.
-Whether the getter/setter should become two functions the entity declares, as its `refactor:` comment asks, is a
+Whether the getter/setter should become two functions the entity declares, as its `refactor:` comment suggests, is a
 question of its own, outside this effort.
 
 `TKey` of `ITaggregateIndex<TTaggregate, TKey>` is no id type: it is whatever key the consumer files taggregates by.
@@ -82,7 +82,7 @@ goes: the specifications of the three ids' serialization cover them.
 
 ### 5. What only the inheritance needed goes
 
-- **The type mappings of `TentityId` and `TaggregateId`** go with the types, but their GUIDs keep reading: see 6.
+- **The type mappings of `TentityId` and `TaggregateId`** go with the types, but their GUIDs remain readable: see 6.
 - **`RequireMappedTypesFromAssemblyContaining<TentityId>()`** in the three Newtonsoft serializers stays, as
   `RequireMappedTypesFromAssemblyContaining<EntityId>()`: an id is never written with a `$type` any more, but what was
   written with one must still read, and the retired GUIDs are Compze.Abstractions' mappings.
@@ -107,11 +107,11 @@ the member declared: a `TaggregateId` in a member declared `EntityId` or `Tentit
   A retired GUID collides with a mapped one as two mapped ones do. It is general: merging two mapped types into one is a
   refactoring the type map should make as free as renaming one.
 - **Compze.Abstractions maps `EntityId`** to a GUID of its own, `ba8578e1-f907-4470-ba0e-9c7606996581`, and retires the
-  GUIDs of `TentityId` and `TaggregateId` to it. `TessageId` keeps its mapping, so a `TessageId` held in a member now
+  GUIDs of `TentityId` and `TaggregateId` to it. `TessageId` retains its mapping, so a `TessageId` held in a member now
   declared `TessageId` still reads.
 - **The formats don't change:** Newtonsoft writes an id as `{"Value": "…"}` and System.Text.Json as the `Guid`'s string,
   as before. Changing Newtonsoft's would need a reader of both forms, for no gain this effort needs.
-- **A consumer's own id types** were never mapped, so no stored `$type` names one: Compze's serializer refuses to write
+- **A consumer's own id types** were never mapped, so no stored `$type` names one: Compze's serializer rejects writing
   an unmapped type's `$type`. JAStudio maps none of `NoteId`, `VocabId`, `KanjiId` and `SentenceId`. What it stored of
   them reads as `EntityId` once it declares its members as `EntityId`.
 - **The migration reader of `harmonize-serialization-migration`,** `ReadingOnceWhatAnEarlierSerializerWrote`, reads
@@ -122,19 +122,19 @@ the member declared: a `TaggregateId` in a member declared `EntityId` or `Tentit
 
 ### 7. Public names
 
-`EntityId`, `TessageId` and `EndpointId` keep their names. New: `ReadRetiredTypeAs<T>` on
+`EntityId`, `TessageId` and `EndpointId` retain their snames. New: `ReadRetiredTypeAs<T>` on
 `IAssemblyTypeMappingRegistrar`, marked `review-naming:`.
 
 ## What it costs consumers
 
 - **JAStudio:** `NoteId`, `VocabId`, `KanjiId` and `SentenceId` become `EntityId`. It loses the cross-type equality,
-  which was the broken part, and the static type that told a vocab's id from a kanji's. `VocabId.Shared`, its interning
+  which was the broken part, and the static type that distinguished a vocab's id from a kanji's. `VocabId.Shared`, its interning
   of a vocab's ids, has to find another home. Its stored data reads unchanged (6).
 - **Cloyt:** replaces `TaggregateId` with `EntityId`.
 - **An entity nested in a taggregate** has an `EntityId` where it had a `Guid` or another struct: the type arguments
   lose the id type, and the tevents' id properties become `EntityId`s. A stored tevent wrote a `Guid` id as a string,
   and an `EntityId` reads only from `{"Value": "…"}`, so a tevent store holding tevents of nested entities can't read
-  them after the change. Compze is greenfield, and JAStudio's and Cloyt's nested entities are kept in memory
+  them after the change. Compze is greenfield, and JAStudio's and Cloyt's nested entities are stored in memory
   image state stores. I'll check what they hold before that increment, and report it if it matters.
 
 ## Increments
@@ -156,7 +156,7 @@ Each builds with no warnings, passes the whole suite on threadripper, and is com
 - **1, `06e83c525`:** `ReadRetiredTypeAs<T>` as designed. The registrar checks that `T` is mapped in the same declaration; the
   builder checks a retired GUID against every mapped one, in either order.
 - **2:** a rename to a placeholder name, by Royder, then a text replacement of the placeholder: so that the type was replaced
-  and the properties named `TaggregateId`, such as `ITaggregateTevent.TaggregateId`, kept their names. Id equality is
+  and the properties named `TaggregateId`, such as `ITaggregateTevent.TaggregateId`, retained their snames. Id equality is
   by exact type from this increment on, a step early, so that no specification sees `EntityId(g) == TessageId(g)`.
   What only the inheritance needed went with it: `ITaggregate` and `Taggregate` re-declared `Id` as a `TaggregateId`. The
   sample's `AccountId`, and its validation attribute that checked that an `AccountId` is an id, are gone.
@@ -177,7 +177,7 @@ Each builds with no warnings, passes the whole suite on threadripper, and is com
 
 ### Found while building 4: Cloyt numbers its topics by their nested entity id
 
-Cloyt's `TopicList` keeps its topics as nested entities whose id is the topic's number, an `int`
+Cloyt's `TopicList` represents its topics as nested entities whose id is the topic's number, an `int`
 (`IGetSetTaggregateEntityTeventEntityId<int, Topic, …>`, `TheTopicNumbered(int)`), and its rows restore each topic by that
 number. Under the decision a topic needs an `EntityId` of its own, with its number a property of the topic, and its
 stored rows a `Guid` for each topic, which they don't hold: Cloyt derives or adds one when it takes the release.
