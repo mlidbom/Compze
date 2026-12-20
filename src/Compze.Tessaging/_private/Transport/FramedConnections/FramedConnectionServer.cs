@@ -11,10 +11,10 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 /// client instance. A reconnect shares the same execution window as work on the old connection until that work<br/>
 /// actually ends, and supersedes the old connection when the server still holds it.</summary>
 ///<remarks>Each connection is served by a task of the endpoint's <see cref="ITaskRunner"/>, so a failure that ends serving it,<br/>
-/// other than the stop, the connection's own end (<see cref="ConnectionEnded"/>) and a malformed frame, is the endpoint's fatal<br/>
+/// other than the stop, the connection's own end (<see cref="ConnectionErrors"/>) and a malformed frame, is the endpoint's fatal<br/>
 /// failure (<see cref="FatalFailures"/>): the endpoint stops on it, rather than go on with the failure seen by no one. The<br/>
 /// server's own close of a connection is one of its ends, whatever exception it makes a read or a write fail with<br/>
-/// (<see cref="ServerEndOfAConnection"/>).</remarks>
+/// (<see cref="ServerConnectionStream"/>).</remarks>
 sealed class FramedConnectionServer : IAsyncDisposable
 {
    readonly IConnectionListener _listener;
@@ -40,7 +40,7 @@ sealed class FramedConnectionServer : IAsyncDisposable
    public Task StartAsync()
    {
       State.Assert(!_listening);
-      _listener.StartListening(ServeUntilDoneThenDispose);
+      _listener.StartListening(StartConnectionHandler);
       _listening = true;
       this.Log().Info($"Transport server listening at {Address.Uri}");
       return Task.CompletedTask;
@@ -58,8 +58,8 @@ sealed class FramedConnectionServer : IAsyncDisposable
       await _cancellationSource.CancelAsync().caf();
 
       await _listener.StopListeningAsync().caf();
-      //The listener hands over no further connection, so there can be no new readers. A reader hands outstanding reply bytes
-      //to its connection's bounded write tail before signalling. Neither an endpoint resource nor stop waits on them.
+      //No new reader can start. Readers signal completion after passing outstanding replies to the connection's
+      //bounded write queue. Shutdown does not wait for those writes.
       await Task.WhenAll(_monitor.Locked(() => _connectionReaders.ToArray())).caf();
 
       this.Log().Info($"Transport server at {Address.Uri} stopped");
@@ -72,38 +72,38 @@ sealed class FramedConnectionServer : IAsyncDisposable
       _cancellationSource.Dispose();
    }
 
-   void ServeUntilDoneThenDispose(Stream accepted)
+   void StartConnectionHandler(Stream accepted)
    {
-      var readToEnd = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-      _monitor.Locked(() => _connectionReaders.Add(readToEnd.Task));
-      _taskRunner.Run($"Serving a connection at {Address.Uri}", () => ServeConnectionThenDisposeAsync(accepted, readToEnd));
+      var readerCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      _monitor.Locked(() => _connectionReaders.Add(readerCompletion.Task));
+      _taskRunner.Run($"Serving a connection at {Address.Uri}", () => ServeAndDisposeConnectionAsync(accepted, readerCompletion));
    }
 
-   async Task ServeConnectionThenDisposeAsync(Stream accepted, TaskCompletionSource readToEnd)
+   async Task ServeAndDisposeConnectionAsync(Stream accepted, TaskCompletionSource readerCompletion)
    {
-      var connection = new ServerEndOfAConnection(accepted);
-      try { await ServeConnectionAsync(connection, readToEnd).caf(); }
+      var connection = new ServerConnectionStream(accepted);
+      try { await ServeConnectionAsync(connection, readerCompletion).caf(); }
       finally
       {
          try { await connection.DisposeAsync().caf(); }
          finally
          {
-            readToEnd.TrySetResult();
-            _monitor.Locked(() => _connectionReaders.Remove(readToEnd.Task));
+            readerCompletion.TrySetResult();
+            _monitor.Locked(() => _connectionReaders.Remove(readerCompletion.Task));
          }
       }
    }
 
-   async Task ServeConnectionAsync(ServerEndOfAConnection connection, TaskCompletionSource readToEnd)
+   async Task ServeConnectionAsync(ServerConnectionStream connection, TaskCompletionSource readerCompletion)
    {
       try
       {
          using var abort = _handlers.ForcedStop.Register(connection.Dispose);
          var token = _cancellationSource.Token;
-         var clientsVersion = await ExchangeFraming.ReadPeersVersionAsync(connection, token).caf();
-         if(clientsVersion != ExchangeFraming.Version)
+         var clientProtocolVersion = await ExchangeFraming.ReadPeerProtocolVersionAsync(connection, token).caf();
+         if(clientProtocolVersion != ExchangeFraming.Version)
          {
-            await RefuseClientOfAnotherVersionAsync(clientsVersion, connection, token).caf();
+            await RejectIncompatibleClientAsync(clientProtocolVersion, connection, token).caf();
             return;
          }
          var introduction = await ExchangeFraming.ReadClientIntroductionAsync(connection, token).caf();
@@ -115,7 +115,7 @@ sealed class FramedConnectionServer : IAsyncDisposable
          });
          try
          {
-            await ServerConnection.ServeAsync(connection, peer, introduction.ConnectionNumber, _handlers, readToEnd, token).caf();
+            await ServerConnection.ServeAsync(connection, peer, introduction.ConnectionNumber, _handlers, readerCompletion, token).caf();
          }
          finally
          {
@@ -132,14 +132,13 @@ sealed class FramedConnectionServer : IAsyncDisposable
          this.Log().Warning(malformed, "Closed a connection with an invalid protocol frame.");
       }
       catch(OperationCanceledException) when(_cancellationSource.IsCancellationRequested) {} //Stopping interrupts in-flight conversations through our own cancellation token.
-      catch(IOException ended) when(ConnectionEnded.Explains(ended)) {} //The server closed the connection, or the client closed its end or vanished mid-conversation. The client side is the one that observes and handles the failure.
+      catch(IOException ended) when(ConnectionErrors.IsDisconnect(ended)) {} //The server closed the connection, or the client closed its end or vanished mid-conversation. The client side is the one that observes and handles the failure.
    }
 
-   ///<summary>Logs that a client of another version of the protocol was refused, for whoever deploys the two, and tells the<br/>
-   /// client which version this endpoint speaks, so that the client can say the same to its caller.</summary>
-   async Task RefuseClientOfAnotherVersionAsync(byte clientsVersion, Stream connection, CancellationToken token)
+   ///<summary>Logs the protocol version mismatch and sends the endpoint's version to the client.</summary>
+   async Task RejectIncompatibleClientAsync(byte clientProtocolVersion, Stream connection, CancellationToken token)
    {
-      this.Log().Warning($"Rejected the connection of a client that speaks version {clientsVersion} of Compze's transport protocol: the endpoint listening at {Address.Uri} speaks version {ExchangeFraming.Version}. {ProtocolVersionDifference.GetUpgradeGuidance(localProtocolVersion: ExchangeFraming.Version, peerProtocolVersion: clientsVersion, peerProcessDescription: "the client's process")}");
-      await ExchangeFraming.RefuseClientOfAnotherVersionAsync(connection, token).caf();
+      this.Log().Warning($"Rejected the connection of a client that speaks version {clientProtocolVersion} of Compze's transport protocol: the endpoint listening at {Address.Uri} speaks version {ExchangeFraming.Version}. {ProtocolVersionDifference.GetUpgradeGuidance(localProtocolVersion: ExchangeFraming.Version, peerProtocolVersion: clientProtocolVersion, peerProcessDescription: "the client's process")}");
+      await ExchangeFraming.RejectIncompatibleClientAsync(connection, token).caf();
    }
 }

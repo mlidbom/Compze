@@ -24,50 +24,50 @@ class FramedConnectionEndpointTransportClient : IEndpointTransportClient, IAsync
    public async Task<string> SendAsync(TransportRequest request, EndpointAddress address, CancellationToken cancellationToken = default)
    {
       cancellationToken.ThrowIfCancellationRequested();
-      var connection = ConnectionTo(address);
+      var connection = GetConnection(address);
       var response = await connection.ExchangeAsync(request, cancellationToken).caf();
-      if(response == null && ReplacementFor(connection, address, cancellationToken) is {} replacement)
+      if(response == null && FindReplacementConnection(connection, address, cancellationToken) is {} replacement)
       {
          connection = replacement;
          response = await replacement.ExchangeAsync(request, cancellationToken).caf();
       }
-      return ResultOf(response, connection, request, address, cancellationToken);
+      return GetResult(response, connection, request, address, cancellationToken);
    }
 
    public string Send(TransportRequest request, EndpointAddress address, CancellationToken cancellationToken = default)
    {
       cancellationToken.ThrowIfCancellationRequested();
-      var connection = ConnectionTo(address);
-      var response = connection.ExchangeOnThisThread(request, cancellationToken);
-      if(response == null && ReplacementFor(connection, address, cancellationToken) is {} replacement)
+      var connection = GetConnection(address);
+      var response = connection.ExchangeSynchronously(request, cancellationToken);
+      if(response == null && FindReplacementConnection(connection, address, cancellationToken) is {} replacement)
       {
          connection = replacement;
-         response = replacement.ExchangeOnThisThread(request, cancellationToken);
+         response = replacement.ExchangeSynchronously(request, cancellationToken);
       }
-      return ResultOf(response, connection, request, address, cancellationToken);
+      return GetResult(response, connection, request, address, cancellationToken);
    }
 
-   ClientConnection ConnectionTo(EndpointAddress address) => _monitor.Locked(() => ConnectionFor(address));
+   ClientConnection GetConnection(EndpointAddress address) => _monitor.Locked(() => GetOrCreateConnection(address));
 
    ///<summary>A new connection to <paramref name="address"/> for a request that <paramref name="connection"/> certainly never<br/>
    /// wrote, or null when a new one could not work where <paramref name="connection"/> ended.</summary>
-   ClientConnection? ReplacementFor(ClientConnection connection, EndpointAddress address, CancellationToken cancellationToken)
+   ClientConnection? FindReplacementConnection(ClientConnection connection, EndpointAddress address, CancellationToken cancellationToken)
    {
       if(!connection.CanReconnect) return null;
       cancellationToken.ThrowIfCancellationRequested();
-      return _monitor.Locked(() => ConnectionFor(address, connection));
+      return _monitor.Locked(() => GetOrCreateConnection(address, connection));
    }
 
    ///<summary>The result <paramref name="response"/> carries, or, when there is none because <paramref name="connection"/> never<br/>
    /// wrote the request, the failure before sending.</summary>
-   static string ResultOf(TransportResponse? response, ClientConnection connection, TransportRequest request, EndpointAddress address, CancellationToken cancellationToken)
+   static string GetResult(TransportResponse? response, ClientConnection connection, TransportRequest request, EndpointAddress address, CancellationToken cancellationToken)
    {
       if(response != null) return response.GetResult(request, address.ToString());
       cancellationToken.ThrowIfCancellationRequested();
-      throw connection.BeforeSendingFailure();
+      throw connection.CreatePreSendFailure();
    }
 
-   ClientConnection ConnectionFor(EndpointAddress address, ClientConnection? retiredConnection = null)
+   ClientConnection GetOrCreateConnection(EndpointAddress address, ClientConnection? retiredConnection = null)
    {
       if(_disposed) throw PeerExchangeFailedException.FromSendPreparationFailure($"Cannot send to {address} after the transport client was disposed.");
       if(_connections.TryGetValue(address, out var existing) && existing != retiredConnection) return existing;

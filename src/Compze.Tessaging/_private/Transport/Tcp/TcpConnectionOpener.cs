@@ -8,7 +8,7 @@ namespace Compze.Tessaging._private.Transport.Tcp;
 
 ///<summary>The TCP transport's <see cref="IConnectionOpener"/>: connects a socket to the server listening at a<br/>
 /// <see cref="TcpAddress"/>, and sets the connection up as <see cref="TcpConnection"/> describes.</summary>
-///<remarks>Throws <see cref="NoServerAtTheAddressException"/> if the TCP connection is refused or the server<br/>
+///<remarks>Throws <see cref="NoServerAtAddressException"/> if the TCP connection is refused or the server<br/>
 /// fails to respond within <see cref="VanishedMachineDetection.ConnectionTimeout"/>.</remarks>
 ///<remarks>The connect is a blocking one, so that nothing ever uses the socket asynchronously (see <see cref="IConnectionOpener"/>):<br/>
 /// <see cref="TcpConnection.Connect"/>.</remarks>
@@ -27,11 +27,11 @@ sealed class TcpConnectionOpener : IConnectionOpener
       }
       catch(SocketException exception) when(exception.SocketErrorCode == SocketError.ConnectionRefused)
       {
-         throw new NoServerAtTheAddressException($"Nothing listens at {address}: the connection was refused.", exception);
+         throw new NoServerAtAddressException($"Nothing listens at {address}: the connection was refused.", exception);
       }
       catch(TimeoutException timeout)
       {
-         throw new NoServerAtTheAddressException($"Nothing responded at {address} within {VanishedMachineDetection.ConnectionTimeout.TotalSeconds:0} seconds.", timeout);
+         throw new NoServerAtAddressException($"Nothing responded at {address} within {VanishedMachineDetection.ConnectionTimeout.TotalSeconds:0} seconds.", timeout);
       }
    }
 }

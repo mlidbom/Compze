@@ -8,7 +8,7 @@ namespace Compze.Tessaging._private.Transport.NamedPipes;
 ///<summary>The named-pipe transport's <see cref="IConnectionOpener"/>: connects a pipe to the server listening at a<br/>
 /// <see cref="NamedPipeAddress"/>. The pipe is created <see cref="PipeOptions.CurrentUserOnly"/>, so it only connects to a<br/>
 /// server running as the same user.</summary>
-///<remarks>It looks for the pipe before each wait to connect, and throws a <see cref="NoServerAtTheAddressException"/><br/>
+///<remarks>It looks for the pipe before each wait to connect, and throws a <see cref="NoServerAtAddressException"/><br/>
 /// when there is none: a server publishes its address only once its pipe exists, so a missing pipe is a server that is<br/>
 /// gone. While the pipe exists it goes on trying to connect, in short waits, until it is cancelled.</remarks>
 ///<remarks>A pipe's name says which version of the protocol its server speaks. To a pipe of another version it does<br/>
@@ -33,7 +33,7 @@ sealed class NamedPipeConnectionOpener : IConnectionOpener
       {
          while(true)
          {
-            if(!NamedPipeAddress.Exists(pipeName)) throw new NoServerAtTheAddressException($"No version {ExchangeFraming.Version} pipe at {address}.");
+            if(!NamedPipeAddress.Exists(pipeName)) throw new NoServerAtAddressException($"No version {ExchangeFraming.Version} pipe at {address}.");
             try
             {
                pipe.Connect(ConnectionAttemptTimeoutMilliseconds);

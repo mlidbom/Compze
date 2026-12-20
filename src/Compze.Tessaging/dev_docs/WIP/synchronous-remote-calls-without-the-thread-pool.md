@@ -56,7 +56,7 @@ the result and classifying a failure, is factored out, so that the two members d
 | `ITessagingRouter` | `TryAwaitConnectionsOrPeerMemorySatisfyingAsync` | `TryAwaitConnectionsOrPeerMemorySatisfying`, `IAwaitableMonitor.TryAwait` on the same monitor |
 | `ITypermediaTransport` | `PostAsync`, `GetAsync` | `Post`, `Get` |
 | `IEndpointTransportClient` | `SendAsync` | `Send`: `FramedConnectionEndpointTransportClient` and `HttpEndpointTransportClient` |
-| `ClientConnection` | `ExchangeAsync` | `ExchangeOnThisThread` |
+| `ClientConnection` | `ExchangeAsync` | `ExchangeSynchronously` |
 
 A pure client's connect got the same, on 2026-12-04 (topic `2170db22a9a5477bb7c9b4ceeb41ee65`), so that synchronous code that
 must connect before it navigates, such as the DbPool service's client inside a synchronous reservation, needs no pool thread
@@ -231,7 +231,7 @@ Each built with 0 warnings and passed, and each is a commit of its own:
 2. `Transport.DedicatedThreadTimer`, with `RemoteCallLifetime` on it.
 3. `ClientConnection` on its two threads with blocking I/O, one queue for both kinds of caller, the transports' blocking
    open, and `OverlappedPipeStream`: the existing suite green, asynchronous callers unchanged.
-4. The synchronous path from the navigator to `ClientConnection.ExchangeOnThisThread`, with its specifications, red
+4. The synchronous path from the navigator to `ClientConnection.ExchangeSynchronously`, with its specifications, red
    before and green after on named pipes and TCP.
 5. HTTP, as decided.
 6. The CI-symptom specification, the harness reading the host's console on threads of its own, documents and changelog.

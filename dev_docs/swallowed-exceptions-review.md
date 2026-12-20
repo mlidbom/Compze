@@ -53,7 +53,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
 
 - **T11, what remained:** the listener loops were already fatal (601ff0e43). Each connection is now served by a task of the
   endpoint's task runner, so a failure that ends serving it is fatal. An `IOException` ends a conversation quietly only when
-  `ConnectionEnded` explains it by its code. The codes come from an instrument on the catches over the Tessaging
+  `ConnectionErrors.IsDisconnect` recognizes its error code. The codes come from an instrument on the catches over the Tessaging
   specifications on both transports, and from what the operating systems document for a dead connection. The server's
   `OperationCanceledException` catch (T13) stays unfiltered: the instrument saw a pipe read cancelled by the server closing
   the connection itself, without the stop's token.

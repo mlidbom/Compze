@@ -349,8 +349,8 @@ be told from a peer that is not there by the versions before it.
   digits, which is read as version 1.
 - **A framed connection, over TCP or a pipe: the preface.** A preface is `CPZE` and one byte, the version. A client
   says its preface first. An endpoint answers with its own, also to a client whose version it does not speak
-  (`ExchangeFraming.RefuseClientOfAnotherVersionAsync`), and a client reads the endpoint's version from that
-  answer (`ExchangeFraming.ReadPeersVersionAsync`).
+  (`ExchangeFraming.RejectIncompatibleClientAsync`), and a client reads the endpoint's version from that
+  response (`ExchangeFraming.ReadPeerProtocolVersionAsync`).
   - The endpoint reads while it answers, and until the client closes the connection, for two seconds at most. A
     client says all its first words before it reads, and the endpoint does not know how many they are in another
     version. Over a pipe they reach the endpoint only as it reads them, so an endpoint that answered first waited

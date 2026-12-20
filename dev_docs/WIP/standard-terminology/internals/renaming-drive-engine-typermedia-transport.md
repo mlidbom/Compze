@@ -88,3 +88,15 @@ The **remote call budget** comes from the caller's deadline or the remaining mil
 A **connection timeout** covers DNS and connection attempts. TCP **connection refused** retains the socket term.
 **Keepalive** uses an idle time, interval and retry count. Named pipes retain the unversioned and versioned prefixes,
 URI scheme, connection attempt timeout and cancellation retry interval.
+
+## Framed connections
+
+| Before | After | Meaning |
+|---|---|---|
+| `FramedConnections.ConnectionEnded` | `FramedConnections.ConnectionErrors` | Distinguishes disconnects from unexpected failures. |
+| `FramedConnections.ServerEndOfAConnection` | `FramedConnections.ServerConnectionStream` | Records when the server closed its end. |
+| `FramedConnections.ConnectionClosedByTheServerException` | `FramedConnections.ServerClosedConnectionException` | I/O interrupted by the server closing its connection. |
+| `FramedConnections.NoServerAtTheAddressException` | `FramedConnections.NoServerAtAddressException` | No server available at the requested address. |
+
+The **preface prefix** and **protocol version** precede the introduction. The **open and negotiate timeout**
+bounds the client's wait. The **rejected client close timeout** bounds the server's wait after a version mismatch.
