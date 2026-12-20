@@ -24,8 +24,8 @@ public static class MsSqlMemoryImageStateStoreRegistrar
                .MsSqlSchemaContribution(Layer.SchemaCreationSql)
                .Register(Singleton.For<IMemoryImageStateStoreSqlLayer>()
                                   .CreatedBy((IMsSqlConnectionPool connectionPool, MsSqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks) => new Layer(connectionPool, schemaManager, processLocks)))
-               .TaggregateTablesOverTheSqlLayer()
-               .TaggregateTablesMigrationOverTheSqlLayer()
+               .RegisterTaggregateTables()
+               .RegisterTaggregateTablesMigration()
                .SerializedDataStore(Singleton.ForSet<ISerializedDataStoreMigrator>()
                                              .CreatedBy((TaggregateTablesMigration tables) => new MsSqlMemoryImageStateStoreMigrator(tables)));
 }

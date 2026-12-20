@@ -29,12 +29,12 @@ sealed class DocumentTableMigration
       _serializer = new DocumentDbSerializer(typeMap);
    }
 
-   ///<summary>Returns at once a hold of nothing: the document db has no lock of its own. See <see cref="DocumentTableMigration"/>.</summary>
-   internal static Task<IAsyncDisposable> TakeExclusiveUseAsync() => Task.FromResult<IAsyncDisposable>(new NothingHeld());
+   ///<summary>Completes immediately because the document db has no lock of its own. See <see cref="DocumentTableMigration"/>.</summary>
+   internal static Task<IAsyncDisposable> TakeExclusiveUseAsync() => Task.FromResult<IAsyncDisposable>(new NoOpStoreLock());
 
    ///<summary>Fails if the type map has no type of one of <paramref name="storedTypes"/>, the types of the stored documents, with a message that<br/>
    /// names each such type.</summary>
-   internal void AssertTheTypesOfTheDocumentsAreMapped(IReadOnlyCollection<StoredDocumentType> storedTypes)
+   internal void AssertStoredDocumentTypesMapped(IReadOnlyCollection<StoredDocumentType> storedTypes)
    {
       var unmapped = storedTypes.Where(it => !_interner.TryGetTypeId(it.InternedId, out _)).ToList();
       if(unmapped.Count > 0)
@@ -46,7 +46,7 @@ sealed class DocumentTableMigration
 
    ///<summary>The rewriting of the stored documents, which <paramref name="from"/> are the versions of, for a migration that verifies each with<br/>
    /// <paramref name="verifyRewrittenValue"/>: <c>ISerializedDataMigration.VerifyRewrittenValue</c>.</summary>
-   internal DocumentRewriting RewritingFrom(SerializedDataVersions from, VerifyRewrittenValue verifyRewrittenValue) => new(this, from, verifyRewrittenValue);
+   internal DocumentRewriter CreateDocumentRewriter(SerializedDataVersions from, VerifyRewrittenValue verifyRewrittenValue) => new(this, from, verifyRewrittenValue);
 
    ///<summary>The verification a migration makes of each value it rewrites: it compares <paramref name="rewritten"/> with<br/>
    /// <paramref name="stored"/>, a value of <paramref name="declaredType"/>, member by member, as <paramref name="asRead"/> reads the stored value,<br/>
@@ -66,19 +66,19 @@ sealed class DocumentTableMigration
       internal string? LastKnownName { get; }
    }
 
-   ///<summary>Rewrites the stored documents it is given: see <see cref="RewritingFrom"/>.</summary>
-   internal sealed class DocumentRewriting
+   ///<summary>Rewrites the stored documents it is given: see <see cref="DocumentTableMigration.CreateDocumentRewriter"/>.</summary>
+   internal sealed class DocumentRewriter
    {
       readonly DocumentTableMigration _migration;
       readonly DocumentDbSerializer _asStored;
       readonly IStoredJson _asRead;
       readonly VerifyRewrittenValue _verify;
 
-      internal DocumentRewriting(DocumentTableMigration migration, SerializedDataVersions from, VerifyRewrittenValue verify)
+      internal DocumentRewriter(DocumentTableMigration migration, SerializedDataVersions from, VerifyRewrittenValue verify)
       {
          _migration = migration;
          _asStored = DocumentDbSerializer.At(from, migration._typeMap);
-         _asRead = IStoredJson.At(from, migration._typeMap, Option.IsAnAbsenceOfAValue);
+         _asRead = IStoredJson.At(from, migration._typeMap, Option.IsNoneType);
          _verify = verify;
       }
 
@@ -86,7 +86,7 @@ sealed class DocumentTableMigration
       /// writes it, of <paramref name="stored"/>, as its row stores it: verified to have lost nothing of it.</summary>
       internal string Rewrite(string key, int internedTypeId, string stored)
       {
-         var type = TypeOf(internedTypeId);
+         var type = GetDocumentType(internedTypeId);
          var description = $"the document {key} of the type {type.FullName} in the document db";
          var document = _asStored.Deserialize(type, stored) ?? throw new InvalidOperationException($"The row of {description} stores null.");
          var rewritten = _migration._serializer.Serialize(document);
@@ -94,14 +94,14 @@ sealed class DocumentTableMigration
          return rewritten;
       }
 
-      Type TypeOf(int internedTypeId) =>
+      Type GetDocumentType(int internedTypeId) =>
          _migration._interner.TryGetTypeId(internedTypeId, out var typeId)
             ? typeId.Type
             : throw new InvalidOperationException($"The type interned as {internedTypeId} is not mapped: the migration checks that every stored type is, before it rewrites anything.");
    }
 
-   ///<summary>The hold of no lock, whose disposal releases nothing.</summary>
-   sealed class NothingHeld : IAsyncDisposable
+   ///<summary>Represents a completed acquisition when no lock is required.</summary>
+   sealed class NoOpStoreLock : IAsyncDisposable
    {
       public ValueTask DisposeAsync() => ValueTask.CompletedTask;
    }

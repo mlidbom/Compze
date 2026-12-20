@@ -89,16 +89,16 @@ public class QueryModelGeneratingQueryModelReader : IVersioningQueryModelReader
                .Single();
       }
 
-      return VersionedGeneratorsForDocumentType<TDocument>()
+      return GetVersionedGeneratorsForDocumentType<TDocument>()
             .Select(generator => generator.TryGenerate(key, version))
             .Single();
    }
 
    bool HandlesDocumentType<TDocument>(bool requireVersioningSupport) => requireVersioningSupport
-                                                                            ? VersionedGeneratorsForDocumentType<TDocument>().Any()
+                                                                            ? GetVersionedGeneratorsForDocumentType<TDocument>().Any()
                                                                             : GetGeneratorsForDocumentType<TDocument>().Any();
 
-   IEnumerable<IVersioningQueryModelGenerator<TDocument>> VersionedGeneratorsForDocumentType<TDocument>() => _documentGenerators.OfType<IVersioningQueryModelGenerator<TDocument>>().ToList();
+   IEnumerable<IVersioningQueryModelGenerator<TDocument>> GetVersionedGeneratorsForDocumentType<TDocument>() => _documentGenerators.OfType<IVersioningQueryModelGenerator<TDocument>>().ToList();
 
    IEnumerable<IQueryModelGenerator<TDocument>> GetGeneratorsForDocumentType<TDocument>() => _documentGenerators.OfType<IQueryModelGenerator<TDocument>>().ToList();
 }

@@ -13,7 +13,7 @@ namespace Compze.Teventive.Specifications.TestInfrastructure;
 /// </summary>
 static class TeventiveConsumerProjects
 {
-   static readonly ReferencedPackages CompzeTeventiveAndTessagingAbstractions =
+   static readonly ReferencedPackages TeventiveAndTessagingReferences =
       new([typeof(ITevent).Assembly, typeof(EntityId).Assembly, typeof(ITaggregateTevent).Assembly],
           analyzerAssemblies: [AnalyzerAssembly.BesideTheSpecifications("Compze.Teventive.Analyzers.dll"),
                                AnalyzerAssembly.BesideTheSpecifications("Compze.Tessaging.Abstractions.Analyzers.dll")],
@@ -23,6 +23,6 @@ static class TeventiveConsumerProjects
    {
       /// <summary>The project of the files <paramref name="files"/>, each by its name, such as <c>IUserTevent.cs</c>, in the folder <c>Tevents</c>.</summary>
       internal static ConsumerProject With(params (string Name, string Code)[] files) =>
-         new(CompzeTeventiveAndTessagingAbstractions, [..files.Select(it => new ConsumerFile($"Tevents/{it.Name}", it.Code))]);
+         new(TeventiveAndTessagingReferences, [..files.Select(it => new ConsumerFile($"Tevents/{it.Name}", it.Code))]);
    }
 }

@@ -12,14 +12,14 @@ static class StoredShape
    const string TypeIdPropertyName = "$type";
 
    ///<summary>The shape of <paramref name="json"/>: a line for each path.</summary>
-   internal static string Of(string json)
+   internal static string FromJson(string json)
    {
       var paths = new SortedSet<string>(StringComparer.Ordinal);
-      CollectThePathsIn(JsonNode.Parse(json), "", paths);
+      CollectPaths(JsonNode.Parse(json), "", paths);
       return string.Join("\n", paths);
    }
 
-   static void CollectThePathsIn(JsonNode? json, string path, SortedSet<string> paths)
+   static void CollectPaths(JsonNode? json, string path, SortedSet<string> paths)
    {
       switch(json)
       {
@@ -35,12 +35,12 @@ static class StoredShape
 
                var memberPath = $"{path}/{member}";
                paths.Add(memberPath);
-               CollectThePathsIn(value, memberPath, paths);
+               CollectPaths(value, memberPath, paths);
             }
 
             break;
          case JsonArray items:
-            foreach(var item in items) CollectThePathsIn(item, $"{path}[]", paths);
+            foreach(var item in items) CollectPaths(item, $"{path}[]", paths);
             break;
       }
    }

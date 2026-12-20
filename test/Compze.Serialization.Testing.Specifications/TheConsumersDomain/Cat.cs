@@ -7,7 +7,7 @@ namespace Compze.Serialization.Testing.Specifications.TheConsumersDomain;
 
 #pragma warning disable CA1812 //Built by Compze, through reflection, never by the specifications.
 
-///<summary>An animal, a taggregate whose tevents the tevent store keeps: published wrapped in an <see cref="AnimalTevent{T}"/>, unless a<br/>
+///<summary>An animal, a taggregate whose tevents the tevent store persists: published wrapped in an <see cref="AnimalTevent{T}"/>, unless a<br/>
 /// class derived from it wraps them in a wrapper of its own.</summary>
 abstract class Animal : Taggregate<Animal, IAnimalTevent, AnimalTevent, IAnimalTevent<IAnimalTevent>, AnimalTevent<AnimalTevent>>
 {
@@ -24,7 +24,7 @@ abstract class Animal : Taggregate<Animal, IAnimalTevent, AnimalTevent, IAnimalT
    protected void RestoreName(string name) => Name = name;
 }
 
-///<summary>A cat: an <see cref="Animal"/> that wraps its tevents in a <see cref="CatTevent{T}"/>, and that a memory image state store keeps<br/>
+///<summary>A cat: an <see cref="Animal"/> that wraps its tevents in a <see cref="CatTevent{T}"/>, and that a memory image state store persists<br/>
 /// as a <see cref="CatSnapshot"/>.</summary>
 sealed class Cat : Animal, ISnapshotable<Cat, CatSnapshot>
 {

@@ -11,15 +11,15 @@ using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private;
 
-///<summary>The taggregates a memory image state store holds as committed: read only instances that any thread reads without a lock, and the<br/>
-/// indexes that file them. Whatever changes them installs under one lock: a load, and a unit of work's commit.</summary>
+///<summary>The committed, read-only taggregates and their indexes. Readers can access them without a lock.<br/>
+/// Loads and commits install their changes under the same lock.</summary>
 sealed class CommittedTaggregates
 {
    readonly IReadOnlyList<ITaggregateIndexMaintenance> _indexes;
    readonly LoadingThreads _loadingThreads;
-   readonly IMonitor _installingMonitor = IMonitor.New();
-   volatile Thread? _threadInAConsistentRead;
-   bool _installingACommit;
+   readonly IMonitor _commitInstallationMonitor = IMonitor.New();
+   volatile Thread? _consistentReadThread;
+   bool _isInstallingCommit;
 
    //Replaced whole by a load, so that a reader sees either what was committed before it or what it loaded.
    volatile ConcurrentDictionary<EntityId, ITaggregate> _instances = new();
@@ -30,16 +30,16 @@ sealed class CommittedTaggregates
       _loadingThreads = loadingThreads;
    }
 
-   internal bool ThisThreadIsInAConsistentRead => _threadInAConsistentRead == Thread.CurrentThread;
+   internal bool IsCurrentThreadInConsistentRead => _consistentReadThread == Thread.CurrentThread;
 
    internal TResult ConsistentRead<TResult>(Func<TResult> read)
    {
-      if(ThisThreadIsInAConsistentRead) return read();
-      using var locked = _installingMonitor.TakeLock();
-      State.Assert(!_installingACommit, () => "An index key's equality or hash code cannot call ConsistentRead during installation of the commit that is filing it.");
-      _threadInAConsistentRead = Thread.CurrentThread;
+      if(IsCurrentThreadInConsistentRead) return read();
+      using var locked = _commitInstallationMonitor.TakeLock();
+      State.Assert(!_isInstallingCommit, () => "An index key's equality or hash code cannot call ConsistentRead during installation of the commit that is filing it.");
+      _consistentReadThread = Thread.CurrentThread;
       try { return read(); }
-      finally { _threadInAConsistentRead = null; }
+      finally { _consistentReadThread = null; }
    }
 
    internal static void AssertSynchronousCallback<TResult>(Func<TResult> read)
@@ -53,56 +53,55 @@ sealed class CommittedTaggregates
       }
    }
 
-   internal ITaggregate? InstanceOf(EntityId id) => _instances.GetValueOrDefault(id);
+   internal ITaggregate? FindInstance(EntityId id) => _instances.GetValueOrDefault(id);
 
-   ///<summary>The committed instances by id, as they are now. Enumerated, it doesn't copy, nor take every lock of the dictionary, as its<br/>
-   /// <c>Values</c> would; a load that replaces them meanwhile doesn't change what an enumeration begun before it gives.</summary>
+   ///<summary>Committed instances by id. Enumerating this dictionary avoids the copy and locks required by <c>Values</c>.<br/>
+   /// A concurrent load replaces the dictionary without changing an enumeration already in progress.</summary>
    internal IReadOnlyDictionary<EntityId, ITaggregate> Instances => _instances;
 
-   ///<summary>Replaces everything with <paramref name="loaded"/>, what a load restored. The indexes file exactly them.</summary>
+   ///<summary>Replaces the committed instances and their indexes with those built from <paramref name="loaded"/>.</summary>
    internal void ReplaceWith(IReadOnlyList<ITaggregate> loaded)
    {
       var instances = new ConcurrentDictionary<EntityId, ITaggregate>(loaded.Select(it => KeyValuePair.Create(it.Id, it)));
       foreach(var taggregate in instances.Values) MakeReadOnly(taggregate);
-      var indexReplacements = IndexReplacementsFiling(loaded);
-      _installingMonitor.Locked(() =>
+      var indexReplacements = BuildIndexReplacements(loaded);
+      _commitInstallationMonitor.Locked(() =>
       {
          foreach(var indexReplacement in indexReplacements) indexReplacement.Install();
          _instances = instances;
       });
    }
 
-   ///<summary>A replacement of each index, filing exactly <paramref name="loaded"/>, built on the loading threads: they take the keys of many<br/>
-   /// taggregates at once, each one's for every index, then file the replacements, many at once. A load of taggregates that fit in one batch<br/>
-   /// does both on the thread that loads alone.</summary>
-   IReadOnlyList<IIndexReplacement> IndexReplacementsFiling(IReadOnlyList<ITaggregate> loaded)
+   ///<summary>Builds replacement indexes for <paramref name="loaded"/>. The loading threads first extract all index keys<br/>
+   /// for each taggregate, then build each index on one thread. A single batch needs only the loading thread.</summary>
+   IReadOnlyList<IIndexReplacement> BuildIndexReplacements(IReadOnlyList<ITaggregate> loaded)
    {
-      var replacements = _indexes.Select(it => it.BeginReplacement(loaded)).ToList();
-      _loadingThreads.Each([..Enumerable.Range(0, loaded.Count)], LoadingThreads.TaggregatesPerBatch, position =>
+      var replacements = _indexes.Select(it => it.CreateReplacement(loaded)).ToList();
+      _loadingThreads.ForEach([..Enumerable.Range(0, loaded.Count)], LoadingThreads.TaggregatesPerBatch, position =>
       {
-         foreach(var replacement in replacements) replacement.TakeTheKeysOf(position);
+         foreach(var replacement in replacements) replacement.ExtractKeys(position);
       });
-      _loadingThreads.Each(replacements, LoadingThreads.IndexesPerBatchInALoadOf(loaded.Count), it => it.FileEachTaggregateUnderItsKeys());
+      _loadingThreads.ForEach(replacements, LoadingThreads.GetIndexesPerBatch(loaded.Count), it => it.BuildLookupByKey());
       return replacements;
    }
 
    ///<summary>Installs a unit of work's commit: each of <paramref name="changed"/> in its new state, or removed for a deleted one, and<br/>
    /// <paramref name="indexChanges"/>, which its prepare computed.</summary>
    ///<remarks>Unconditionally: the unit of work holds each taggregate's lock, so its commit is the newest of each.</remarks>
-   internal void InstallACommit(IReadOnlyList<(EntityId Id, ITaggregate? NewState)> changed, IReadOnlyList<IPreparedIndexChange> indexChanges)
+   internal void InstallCommit(IReadOnlyList<(EntityId Id, ITaggregate? NewState)> changed, IReadOnlyList<IPreparedIndexChange> indexChanges)
    {
-      using var locked = TakeLockToInstallIrrevocableCommit();
-      _installingACommit = true;
+      using var locked = TakeIrrevocableCommitLock();
+      _isInstallingCommit = true;
       try
       {
          foreach(var (id, newState) in changed) Install(id, newState);
          foreach(var indexChange in indexChanges) indexChange.Apply();
-      } finally { _installingACommit = false; }
+      } finally { _isInstallingCommit = false; }
    }
 
-   ILock TakeLockToInstallIrrevocableCommit()
+   ILock TakeIrrevocableCommitLock()
    {
-      try { return _installingMonitor.TakeLock(); }
+      try { return _commitInstallationMonitor.TakeLock(); }
       catch(TakeLockTimeoutException timeout)
       {
          Environment.FailFast("The memory image state store timed out installing an irrevocable commit. The process stops because the memory image is behind the committed state.", timeout);

@@ -23,7 +23,7 @@ public class When_a_stored_document_has_an_unknown_member
       }
 
       using var reader = DocumentRoundTrip.Documents(root);
-      Invoking(() => reader.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<Older.Run>(key)))
+      Invoking(() => reader.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<Older.Run>(key)))
         .Must().Throw<Exception>().Which.Message.Must().Contain("""[RemovedMembers("Worker")]""");
    }
 }

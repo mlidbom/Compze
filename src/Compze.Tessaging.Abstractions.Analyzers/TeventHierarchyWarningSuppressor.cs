@@ -26,50 +26,50 @@ public sealed class TeventHierarchyWarningSuppressor : DiagnosticSuppressor
    const string VisibleNestedType = "CA1034";
 
    //review-naming: CompzeTeventive1001, 1002 and 1004, the ids of the suppressions, which a consumer sees beside each warning they
-   //   suppress, in the build's log and in the IDE. Released in Compze.Teventive 0.21.0-alpha, and kept as they moved here.
-   static readonly SuppressionDescriptor ALevelMayDropTheI = new(
+   //   suppress, in the build's log and in the IDE. Released in Compze.Teventive 0.21.0-alpha, and retained when moved here.
+   static readonly SuppressionDescriptor OptionalInterfacePrefix = new(
       "CompzeTeventive1001",
       InterfaceNameWithoutI,
       "A level of a tevent hierarchy may drop the I from its name: read from the root down, IUserTevent.Profile.Renamed says what it is.");
 
-   static readonly SuppressionDescriptor ALevelIsNestedInALevelItIs = new(
+   static readonly SuppressionDescriptor NestedTeventInterface = new(
       "CompzeTeventive1002",
       VisibleNestedType,
       "Each level of a tevent hierarchy is nested in a level it is, so that the hierarchy shows in one place every tevent of it.");
 
-   static readonly SuppressionDescriptor ATeventClassIsNestedAsTheLevelItImplements = new(
+   static readonly SuppressionDescriptor NestedTeventClass = new(
       "CompzeTeventive1004",
       VisibleNestedType,
       "Tevent classes mirror the levels of their tevent hierarchy: each is nested in the tevent class it derives from.");
 
    /// <inheritdoc/>
    public override ImmutableArray<SuppressionDescriptor> SupportedSuppressions { get; } =
-      [ALevelMayDropTheI, ALevelIsNestedInALevelItIs, ATeventClassIsNestedAsTheLevelItImplements];
+      [OptionalInterfacePrefix, NestedTeventInterface, NestedTeventClass];
 
    /// <inheritdoc/>
    public override void ReportSuppressions(SuppressionAnalysisContext context)
    {
-      if(TeventHierarchies.Of(context.Compilation) is not {} hierarchies) return;
+      if(TeventHierarchies.FromCompilation(context.Compilation) is not {} hierarchies) return;
 
       foreach(var warning in context.ReportedDiagnostics)
       {
-         if(TheTypeDeclaredAt(warning, context) is not {} type) continue;
+         if(FindDeclaredType(warning, context) is not {} type) continue;
 
-         if(SuppressionOf(warning, type, hierarchies) is {} suppression) context.ReportSuppression(Suppression.Create(suppression, warning));
+         if(FindSuppression(warning, type, hierarchies) is {} suppression) context.ReportSuppression(Suppression.Create(suppression, warning));
       }
    }
 
-   static SuppressionDescriptor? SuppressionOf(Diagnostic warning, INamedTypeSymbol type, TeventHierarchies hierarchies) => warning.Id switch
+   static SuppressionDescriptor? FindSuppression(Diagnostic warning, INamedTypeSymbol type, TeventHierarchies hierarchies) => warning.Id switch
    {
-      InterfaceNameWithoutI when hierarchies.IsALevel(type) => ALevelMayDropTheI,
-      VisibleNestedType when hierarchies.IsALevel(type) => ALevelIsNestedInALevelItIs,
-      VisibleNestedType when IsATeventClassNestedInTheTeventClassItDerivesFrom(type, hierarchies) => ATeventClassIsNestedAsTheLevelItImplements,
+      InterfaceNameWithoutI when hierarchies.IsHierarchyLevel(type) => OptionalInterfacePrefix,
+      VisibleNestedType when hierarchies.IsHierarchyLevel(type) => NestedTeventInterface,
+      VisibleNestedType when IsNestedInBaseTeventClass(type, hierarchies) => NestedTeventClass,
       _ => null
    };
 
-   static bool IsATeventClassNestedInTheTeventClassItDerivesFrom(INamedTypeSymbol type, TeventHierarchies hierarchies) =>
+   static bool IsNestedInBaseTeventClass(INamedTypeSymbol type, TeventHierarchies hierarchies) =>
       type.ContainingType is {} teventClass
-      && hierarchies.IsATeventClass(teventClass)
+      && hierarchies.IsTeventClass(teventClass)
       && DerivesFrom(type, teventClass);
 
    static bool DerivesFrom(INamedTypeSymbol type, INamedTypeSymbol baseClass)
@@ -82,7 +82,7 @@ public sealed class TeventHierarchyWarningSuppressor : DiagnosticSuppressor
    }
 
    /// <summary>The type whose declaration <paramref name="warning"/> is reported at, its name: null for a warning about anything else, such as a type parameter.</summary>
-   static INamedTypeSymbol? TheTypeDeclaredAt(Diagnostic warning, SuppressionAnalysisContext context)
+   static INamedTypeSymbol? FindDeclaredType(Diagnostic warning, SuppressionAnalysisContext context)
    {
       if(warning.Location.SourceTree is not {} tree) return null;
       var node = tree.GetRoot(context.CancellationToken).FindNode(warning.Location.SourceSpan, getInnermostNodeForTie: true);

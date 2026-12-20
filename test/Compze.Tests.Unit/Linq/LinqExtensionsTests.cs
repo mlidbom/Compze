@@ -25,8 +25,8 @@ public class LinqExtensionsTests : UniversalTestBase
    [XF]
    public void ChoppingFollowedBySelectManyShouldEqualOriginalSequence()
    {
-      var oneThroughAHundred = 1.Through(10003).ChopIntoSizesOf(10).SelectMany(me => me);
-      oneThroughAHundred.Must().SequenceEqual(1.Through(10003));
+      var numbersFromOneToHundred = 1.Through(10003).ChopIntoSizesOf(10).SelectMany(me => me);
+      numbersFromOneToHundred.Must().SequenceEqual(1.Through(10003));
    }
 
    [XF]

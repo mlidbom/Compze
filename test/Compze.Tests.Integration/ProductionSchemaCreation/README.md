@@ -13,7 +13,7 @@ database. An exactly-once endpoint's own tables are named after it. These specif
 
 Others elsewhere create schemas as production does too:
 
-- `The_schema_creation_of_an_empty_domain_database` and `The_memory_image_state_store_kept_in_tables.on_an_empty_domain_database`,
+- `The_schema_creation_of_an_empty_domain_database` and `The_memory_image_state_store_stored_in_tables.on_an_empty_domain_database`,
   a database's first use while every thread-pool thread is held, in `WithEveryThreadPoolThreadHeld`, where their policy keeps them.
 - `Given_two_exactly_once_endpoints_joined_to_one_domain_database`, whose endpoints join a database from hosts started at
   different times.

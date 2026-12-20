@@ -3,7 +3,7 @@ using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 
-///<summary>The hash of a row's snapshot: SHA-256 of its text, which the database computes and keeps in the row whenever the snapshot is<br/>
+///<summary>The hash of a row's snapshot: SHA-256 of its text, which the database computes and stores in the row whenever the snapshot is<br/>
 /// written, whatever writes it, the store, a restored backup or a change by hand. The same for the same snapshot, and another for any other,<br/>
 /// so a load cache that stamps each snapshot with it can't hold a row's snapshot stale.</summary>
 sealed class SnapshotHash
@@ -18,6 +18,6 @@ sealed class SnapshotHash
       _bytes = bytes;
    }
 
-   ///<summary>The stamp a load cache keeps of the row (<see cref="CachedSnapshot.Stamp"/>): the hash itself.</summary>
-   internal byte[] AsALoadCacheStamp() => _bytes;
+   ///<summary>The stamp a load cache stores for the row (<see cref="CachedSnapshot.Stamp"/>): the hash itself.</summary>
+   internal byte[] ToLoadCacheStamp() => _bytes;
 }

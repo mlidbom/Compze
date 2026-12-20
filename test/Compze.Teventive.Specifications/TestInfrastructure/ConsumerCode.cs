@@ -8,7 +8,7 @@ static class ConsumerCode
    /// each level nested in the level it extends, some of them without the <c>I</c>; the tevent classes that mirror it; its wrapper<br/>
    /// tevent; and the taggregate, publishing its tevents.
    /// </summary>
-   public const string AUser = """
+   public const string UserSource = """
                                public interface IUserTevent : ITaggregateTevent
                                {
                                   interface PropertyUpdated : IUserTevent
@@ -82,7 +82,7 @@ static class ConsumerCode
    /// An <c>Animal</c> taggregate, and a <c>Cat</c> that inherits it, with the standard structure of their tevents: the cat's own<br/>
    /// tevents rooted in <c>ICatTevent</c>, which extends the animal's root, <c>IAnimalTevent</c>, and each taggregate's wrapper tevent.
    /// </summary>
-   public const string AnAnimalAndACatInheritingIt = """
+   public const string AnimalAndDerivedCatSource = """
                                                      public interface IAnimalTevent : ITaggregateTevent
                                                      {
                                                         interface Born : IAnimalTevent, ITaggregateCreatedTevent;

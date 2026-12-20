@@ -29,24 +29,24 @@ public class When_the_interner_cannot_read_its_spelling_table
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers)
              .CurrentTestsStandaloneStorage(database).RequireIntegrationTestTypeMappings().DocumentDb();
       using IDependencyInjectionContainer container = builder.Build();
-      var map = container.Resolve<ITypeMap>();
-      var interner = container.Resolve<ITypeIdInterner>();
+      var map = container.RootResolver.Resolve<ITypeMap>();
+      var interner = container.RootResolver.Resolve<ITypeIdInterner>();
       var known = map.GetId(typeof(CQRS.UserRegistered));
       var stored = interner.GetOrInternId(known);
 
       var occupied = Guid.NewGuid();
       container.ExecuteUnitOfWork(scope => scope.Resolve<IDocumentDbUpdater>().Save(occupied, "stored by another type"));
 
-      MoveTheSpellingTableAwayFromItsName(container.Resolve<DbPool.IDbPool>().DatabaseFor(database));
+      MoveTheSpellingTableAwayFromItsName(container.RootResolver.Resolve<DbPool.IDbPool>().DatabaseFor(database));
 
-      var cold = TypeIdInterner.For(container.Resolve<ITypeIdInternerPersistence>(), map);
+      var cold = TypeIdInterner.For(container.RootResolver.Resolve<ITypeIdInternerPersistence>(), map);
       cold.LoadedInternedIdsOf(known).Count.Must().Be(0);
       interner.LoadedInternedIdsOf(map.GetId(typeof(Version))).Count.Must().Be(0);
       interner.LoadedInternedIdsOf(known).Single().Must().Be(stored);
       interner.InternedIdsOf(known).Single().Must().Be(stored);
       interner.GetOrInternId(known).Must().Be(stored);
       interner.GetTypeId(stored).Must().Be(known);
-      container.ExecuteInIsolatedScope(scope =>
+      container.ScopeFactory.ExecuteInIsolatedScope(scope =>
       {
          var documents = scope.Resolve<IDocumentDb>();
          foreach(var key in new[] { Guid.NewGuid(), occupied })

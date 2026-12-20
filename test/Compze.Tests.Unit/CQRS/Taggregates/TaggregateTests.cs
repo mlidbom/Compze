@@ -20,7 +20,7 @@ public class TaggregateTests : UniversalTestBase
    [XF]
    public void VersionIncreasesWithEachAppliedTevent()
    {
-      var user = new User(ContainerTaggregateDependencies.WithTheSystemClock);
+      var user = new User(ContainerTaggregateDependencies.SystemClockDependencies);
       user.Version.Must().Be(0);
 
       user.Register("email", "password", EntityId.New());
@@ -36,7 +36,7 @@ public class TaggregateTests : UniversalTestBase
    [XF]
    public void When_Raising_tevent_that_triggers_another_tevent_both_tevents_are_outputted_on_the_observable_only_after_the_triggered_tevent_and_in_the_raised_order()
    {
-      var taggregate = new CascadingTeventsTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
+      var taggregate = new CascadingTeventsTaggregate(ContainerTaggregateDependencies.SystemClockDependencies);
       var receivedTevents = new List<ITaggregateTevent>();
       using(((ITaggregate)taggregate).TeventStream.Subscribe(wrappedTevent =>
             {

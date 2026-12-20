@@ -17,7 +17,7 @@ public class DocumentDbPerformanceTests : DocumentDbTestsBase
 
    [PCT] public void Saves_XX_documents_in_100_milliseconds()
    {
-      Container.ExecuteInIsolatedScope(scope =>
+      Container.ScopeFactory.ExecuteInIsolatedScope(scope =>
       {
          var updater = scope.DocumentDbUpdater();
 

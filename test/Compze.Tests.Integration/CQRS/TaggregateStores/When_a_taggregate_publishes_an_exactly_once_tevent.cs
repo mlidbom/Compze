@@ -24,7 +24,7 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.CQRS.TaggregateStores;
 
-///<summary>An exactly-once endpoint whose tevent store keeps orders, each of whose tevents is an exactly-once tevent, with a participation<br/>
+///<summary>An exactly-once endpoint whose tevent store persists orders, each of whose tevents is an exactly-once tevent, with a participation<br/>
 /// handler of them. A taggregate publishes its tevents synchronously, as it raises them, so the publish runs only participation handlers<br/>
 /// registered in their synchronous form, and writes the tevent's outbox rows with synchronous commands.</summary>
 public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : UniversalTestBase
@@ -40,19 +40,19 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
    ///<summary>Registers the participation handler of the orders' tevents.</summary>
-   protected abstract void RegisterTheParticipationHandler(IExactlyOnceTeventHandlerRegistrar handle);
+   protected abstract void RegisterParticipationHandler(IExactlyOnceTeventHandlerRegistrar handle);
 
-   protected void PlaceAnOrder() =>
+   protected void PlaceOrder() =>
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork => Order.Place(unitOfWork.TaggregateStoreUpdater(), EntityId.New()));
 
    public class with_a_participation_handler_registered_in_its_synchronous_form : When_a_taggregate_publishes_an_exactly_once_tevent
    {
-      protected override void RegisterTheParticipationHandler(IExactlyOnceTeventHandlerRegistrar handle) =>
+      protected override void RegisterParticipationHandler(IExactlyOnceTeventHandlerRegistrar handle) =>
          handle.ForTevent((IOrderTevent.IPlaced _) => HandlerRuns++);
 
-      [PCT] public void scheduling_the_orders_tevent_is_refused_before_any_handler_runs()
+      [PCT] public void scheduling_the_orders_tevent_is_rejected_before_any_handler_runs()
       {
-#pragma warning disable CompzeTeventive0007 // The specification publishes the order's tevent from outside the order on purpose: that is what it specifies the publisher refuses.
+#pragma warning disable CompzeTeventive0007 // The specification publishes the order's tevent from outside the order on purpose: that is what it specifies the publisher rejects.
          Invoking(() => _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(scope =>
             scope.Resolve<IUnitOfWorkTeventPublisher>().PublishAt(new OrderTevent.Placed(EntityId.New()), DateTime.UtcNow)))
 #pragma warning restore CompzeTeventive0007
@@ -65,7 +65,7 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            PlaceAnOrder();
+            PlaceOrder();
          }
 
          [PCT] public void the_handler_has_run_once() => HandlerRuns.Must().Be(1);
@@ -74,7 +74,7 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
 
    public class with_a_synchronous_participation_handler_getting_the_order_for_update : When_a_taggregate_publishes_an_exactly_once_tevent
    {
-      protected override void RegisterTheParticipationHandler(IExactlyOnceTeventHandlerRegistrar handle) =>
+      protected override void RegisterParticipationHandler(IExactlyOnceTeventHandlerRegistrar handle) =>
          handle.ForTevent((IOrderTevent.IPlaced placed, IUnitOfWorkResolver unitOfWork) =>
          {
             var updater = unitOfWork.TaggregateStoreUpdater();
@@ -87,16 +87,16 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
             HandlerRuns++;
          });
 
-      [PCT] public void both_asynchronous_gets_are_refused_at_the_call_and_the_synchronous_get_returns_the_order()
+      [PCT] public void both_asynchronous_gets_are_rejected_at_the_call_and_the_synchronous_get_returns_the_order()
       {
-         PlaceAnOrder();
+         PlaceOrder();
          HandlerRuns.Must().Be(1);
       }
    }
 
    public class with_a_participation_handler_registered_in_its_asynchronous_form : When_a_taggregate_publishes_an_exactly_once_tevent
    {
-      protected override void RegisterTheParticipationHandler(IExactlyOnceTeventHandlerRegistrar handle) =>
+      protected override void RegisterParticipationHandler(IExactlyOnceTeventHandlerRegistrar handle) =>
          handle.ForTevent(async (IOrderTevent.IPlaced _) =>
          {
             HandlerRuns++;
@@ -104,7 +104,7 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
          });
 
       [PCT] public void placing_an_order_fails_naming_the_handlers_subscription_and_saying_a_taggregates_handlers_are_registered_in_their_synchronous_form() =>
-         Invoking(PlaceAnOrder).Must().Throw<InvalidOperationException>().Which.Message
+         Invoking(PlaceOrder).Must().Throw<InvalidOperationException>().Which.Message
                                .Must().Satisfy(it => it.Contains(nameof(IOrderTevent.IPlaced), StringComparison.Ordinal)
                                                   && it.Contains("A taggregate publishes its tevents synchronously", StringComparison.Ordinal));
 
@@ -113,7 +113,7 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            Invoking(PlaceAnOrder).Must().Throw<InvalidOperationException>();
+            Invoking(PlaceOrder).Must().Throw<InvalidOperationException>();
          }
 
          [PCT] public void the_handler_has_not_run() => HandlerRuns.Must().Be(0);
@@ -130,7 +130,7 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
-      protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => _specification.RegisterTheParticipationHandler(handle);
+      protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => _specification.RegisterParticipationHandler(handle);
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.TeventStore(store => store.Taggregate(dependencies => new Order(dependencies)));
    }
@@ -153,7 +153,7 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
 
    public sealed class Order : Taggregate<Order, IOrderTevent, OrderTevent, IOrderTevent<IOrderTevent>, OrderTevent<OrderTevent>>
    {
-      //An order keeps no state, so no tevent has an applier.
+      //An order has no state, so no tevent has an applier.
       static readonly TeventRouting<Order, IOrderTevent> Appliers = DeclareAppliers(it => it.IgnoreUnhandled<IOrderTevent>());
 
       protected override TeventRouting TeventAppliers => Appliers;

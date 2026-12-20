@@ -73,18 +73,18 @@ partial class MsSqlTeventStoreSqlLayer
 
    }
 
-   public TeventNeighborhood LoadTeventNeighborHood(TessageId teventId)
+   public TeventNeighborhood LoadTeventNeighborhood(TessageId teventId)
    {
 
 
-      const string lockHintToMinimizeRiskOfDeadlocksByTakingUpdateLockOnInitialRead = "With(UPDLOCK, READCOMMITTED, ROWLOCK)";
+      const string initialReadUpdateLockHint = "With(UPDLOCK, READCOMMITTED, ROWLOCK)";
 
       const string selectStatement = $"""
 
                              SELECT  {Tevent.ReadOrder},        
                                      (select top 1 {Tevent.ReadOrder} from {Tevent.TableName} e1 where e1.{Tevent.ReadOrder} < {Tevent.TableName}.{Tevent.ReadOrder} order by {Tevent.ReadOrder} desc) PreviousReadOrder,
                                      (select top 1 {Tevent.ReadOrder} from {Tevent.TableName} e1 where e1.{Tevent.ReadOrder} > {Tevent.TableName}.{Tevent.ReadOrder} order by {Tevent.ReadOrder}) NextReadOrder
-                             FROM    {Tevent.TableName} {lockHintToMinimizeRiskOfDeadlocksByTakingUpdateLockOnInitialRead} 
+                             FROM    {Tevent.TableName} {initialReadUpdateLockHint} 
                              where {Tevent.TeventId} = @{Tevent.TeventId}
                              """;
 

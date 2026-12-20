@@ -21,7 +21,7 @@ sealed class MySqlDocumentDbMigrator : ISerializedDataStoreMigrator
    public Task<IAsyncDisposable> TakeExclusiveUseAsync(CancellationToken cancellationToken) => DocumentTableMigration.TakeExclusiveUseAsync();
 
    public Task VerifyStoredTypesAreMappedAsync(ISerializedDataMigration migration, CancellationToken cancellationToken) =>
-      migration.ExecuteBatchAsync(async session => _documents.AssertTheTypesOfTheDocumentsAreMapped(
+      migration.ExecuteBatchAsync(async session => _documents.AssertStoredDocumentTypesMapped(
                                      await session.ReadRowsAsync(command => command.SetCommandText($"""
                                                                                                    SELECT d.{Document.ValueTypeId}, MAX(n.{InternedTypes.CurrentName})
                                                                                                    FROM {Document.TableName} d LEFT JOIN {InternedTypes.TableName} n ON n.{InternedTypes.Id} = d.{Document.ValueTypeId}
@@ -33,12 +33,12 @@ sealed class MySqlDocumentDbMigrator : ISerializedDataStoreMigrator
 
    public Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
    {
-      var rewriting = _documents.RewritingFrom(migration.From, migration.VerifyRewrittenValue);
-      return migration.RewriteInBatchesAsync(prepareRead: (command, after, batchSize) => TheReadOfTheRowsAfter((MySqlCommand)command, after, batchSize),
+      var rewriter = _documents.CreateDocumentRewriter(migration.From, migration.VerifyRewrittenValue);
+      return migration.RewriteInBatchesAsync(prepareRead: (command, after, batchSize) => PrepareNextBatch((MySqlCommand)command, after, batchSize),
                                              readRow: reader => (Id: reader.GetString(0), TypeId: reader.GetInt32(1), Value: reader.GetString(2)),
                                              keyOf: row => (row.Id, row.TypeId),
                                              prepareUpdate: (command, row) => ((MySqlCommand)command).SetCommandText($"UPDATE {Document.TableName} SET {Document.Value} = @value WHERE {Document.Id} = @id AND {Document.ValueTypeId} = @typeId")
-                                                                                            .AddMediumTextParameter("value", rewriting.Rewrite(row.Id, row.TypeId, row.Value))
+                                                                                            .AddMediumTextParameter("value", rewriter.Rewrite(row.Id, row.TypeId, row.Value))
                                                                                             .AddVarcharParameter("id", 500, row.Id)
                                                                                             .AddParameter("typeId", row.TypeId),
                                              cancellationToken: cancellationToken);
@@ -46,7 +46,7 @@ sealed class MySqlDocumentDbMigrator : ISerializedDataStoreMigrator
 
    ///<summary>Sets <paramref name="command"/> up to read the next <paramref name="batchSize"/> rows: those after the key <paramref name="after"/>, or<br/>
    /// from the first when it is null.</summary>
-   static void TheReadOfTheRowsAfter(MySqlCommand command, (string Id, int TypeId)? after, int batchSize)
+   static void PrepareNextBatch(MySqlCommand command, (string Id, int TypeId)? after, int batchSize)
    {
       command.SetCommandText($"""
                               SELECT {Document.Id}, {Document.ValueTypeId}, {Document.Value} FROM {Document.TableName}

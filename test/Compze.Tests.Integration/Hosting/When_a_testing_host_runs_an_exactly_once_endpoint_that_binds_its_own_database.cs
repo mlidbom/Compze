@@ -38,7 +38,7 @@ public class When_a_testing_host_runs_an_exactly_once_endpoint_that_binds_its_ow
 
    protected override async Task InitializeAsyncInternal()
    {
-      var theEndpointsDatabase = await _rootContainer.Resolve<IDbPool>().DatabaseFor(EndpointHostProcessEndpointIdentity.Id.ToString()).SharedWithAnotherProcessAsync();
+      var theEndpointsDatabase = await _rootContainer.RootResolver.Resolve<IDbPool>().DatabaseFor(EndpointHostProcessEndpointIdentity.Id.ToString()).SharedWithAnotherProcessAsync();
       _testProcess = EndpointHostProcessHandle.StartStandingInForATestProcessHostingAnEndpointThatBindsItsOwnDatabase(_itsTempFolder.Directory, _theFolderOfTheAccountRunningIt.Directory,
                                                                                                                        theEndpointsDatabase);
       using var patience = new CancellationTokenSource(Patience);

@@ -6,11 +6,11 @@ namespace Compze.Teventive.MemoryImageStateStore;
 ///<summary>The JSON files of a memory image state store composed with<br/>
 /// <see cref="MemoryImageStateStoreBuilder.StoreInJsonFiles"/>:<br/>
 /// the path and text of each taggregate's file. Resolved from the container when the store is stored<br/>
-/// in JSON files, on the disk or on a file system in memory.</summary>
+/// in JSON files, on the disk or on an in-memory file system.</summary>
 ///<remarks>The files are the consumer's artifact as much as the store's: JSON, so that they can be read, diffed and tracked in version<br/>
 /// control. This is how code around them, such as a view of what version control lists as changed, finds its way between files and<br/>
 /// taggregates without knowing the layout.<br/>
-/// Paths are full paths, as strings, since the files on a file system in memory aren't on the disk, and are compared ignoring case,<br/>
+/// Paths are full paths, as strings, since the files on an in-memory file system aren't on the disk, and are compared ignoring case,<br/>
 /// as on Windows, as the store compares them.</remarks>
 public interface ITaggregateJsonFiles
 {

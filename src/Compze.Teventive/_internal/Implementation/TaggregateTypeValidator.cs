@@ -17,9 +17,9 @@ namespace Compze.Teventive._internal.Implementation;
    readonly ITypeMap _typeMap;
    TaggregateTypeValidator(ITypeMap typeMap) => _typeMap = typeMap;
 
-   public void AssertIsValid<TTaggregate>() => ValidatorFor<TTaggregate>.AssertValid(_typeMap);
+   public void AssertIsValid<TTaggregate>() => TypeValidator<TTaggregate>.AssertValid(_typeMap);
 
-   static class ValidatorFor<TTaggregate>
+   static class TypeValidator<TTaggregate>
    {
       // ReSharper disable once StaticMemberInGenericType (This is exactly the effect we are after...)
       static bool _validated;
@@ -43,8 +43,8 @@ namespace Compze.Teventive._internal.Implementation;
 
          var teventTypesToInspect = new List<Type> {detectedTeventType, detectedTeventImplementationType};
 
-         teventTypesToInspect.AddRange(GetAllInheritingClassesOrInterfaces(detectedTeventImplementationType));
-         teventTypesToInspect.AddRange(GetAllInheritingClassesOrInterfaces(detectedTeventType));
+         teventTypesToInspect.AddRange(GetAssignableTypesInAssembly(detectedTeventImplementationType));
+         teventTypesToInspect.AddRange(GetAssignableTypesInAssembly(detectedTeventType));
 
          teventTypesToInspect = teventTypesToInspect.Distinct().ToList();
 
@@ -53,7 +53,7 @@ namespace Compze.Teventive._internal.Implementation;
          foreach(var teventType in teventTypesToInspect) TessageTypeInspector.AssertValid(teventType);
       }
 
-      static IReadOnlyList<Type> GetAllInheritingClassesOrInterfaces(Type type) => type.Assembly.GetTypes()
+      static IReadOnlyList<Type> GetAssignableTypesInAssembly(Type type) => type.Assembly.GetTypes()
                                                                                        .Where(type.IsAssignableFrom)
                                                                                        .ToList();
    }

@@ -7,10 +7,10 @@ namespace Compze.Teventive.Specifications.In_a_consumers_build;
 public class A_tevent_class
 {
    [XF] public async Task that_declares_one_tevent_interface_extending_that_of_the_class_it_derives_from_gets_none() =>
-      (await ConsumerBuild.TeventStructureWarningsCompiling(ConsumerCode.AUser)).Must().BeEmpty();
+      (await ConsumerBuild.GetTeventStructureWarningsAsync(ConsumerCode.UserSource)).Must().BeEmpty();
 
    [XF] public async Task that_declares_two_tevent_interfaces_gets_CompzeTeventive0011_at_its_name() =>
-      (await ConsumerBuild.TeventStructureWarningsCompiling("""
+      (await ConsumerBuild.GetTeventStructureWarningsAsync("""
                                                             public interface IUserTevent : ITaggregateTevent
                                                             {
                                                                interface PropertyUpdated : IUserTevent
@@ -28,7 +28,7 @@ public class A_tevent_class
      .Must().SequenceEqual(["CompzeTeventive0011 at Registered"]);
 
    [XF] public async Task that_declares_its_tevent_interface_and_one_of_Compzes_gets_CompzeTeventive0011_at_its_name() =>
-      (await ConsumerBuild.TeventStructureWarningsCompiling("""
+      (await ConsumerBuild.GetTeventStructureWarningsAsync("""
                                                             public interface IUserTevent : ITaggregateTevent
                                                             {
                                                                interface Registered : IUserTevent;
@@ -42,13 +42,13 @@ public class A_tevent_class
      .Must().SequenceEqual(["CompzeTeventive0011 at Registered"]);
 
    [XF] public async Task that_declares_no_tevent_interface_gets_CompzeTeventive0011_at_its_name() =>
-      (await ConsumerBuild.TeventStructureWarningsCompiling(ConsumerCode.AUser + """
+      (await ConsumerBuild.GetTeventStructureWarningsAsync(ConsumerCode.UserSource + """
                                                                                  public class RenamedByAnAdministrator(string name) : UserTevent.Profile.Renamed(name);
                                                                                  """))
      .Must().SequenceEqual(["CompzeTeventive0011 at RenamedByAnAdministrator"]);
 
    [XF] public async Task whose_tevent_interface_does_not_extend_that_of_the_class_it_derives_from_gets_CompzeTeventive0012_at_its_name() =>
-      (await ConsumerBuild.TeventStructureWarningsCompiling(ConsumerCode.AUser + """
+      (await ConsumerBuild.GetTeventStructureWarningsAsync(ConsumerCode.UserSource + """
                                                                                  public class ChangedEmailInTheProfile(string email) : UserTevent.Profile, IUserTevent.IChangedEmail
                                                                                  {
                                                                                     public string NewEmail { get; } = email;
@@ -57,7 +57,7 @@ public class A_tevent_class
      .Must().SequenceEqual(["CompzeTeventive0012 at ChangedEmailInTheProfile"]);
 
    [XF] public async Task whose_tevent_interface_extends_that_of_the_class_it_derives_from_through_another_level_gets_none() =>
-      (await ConsumerBuild.TeventStructureWarningsCompiling("""
+      (await ConsumerBuild.GetTeventStructureWarningsAsync("""
                                                             public interface IAccountTevent : ITaggregateTevent
                                                             {
                                                                interface Created : IAccountTevent, ITaggregateCreatedTevent;
@@ -71,7 +71,7 @@ public class A_tevent_class
                                                             """))
      .Must().BeEmpty();
 
-   const string ARenamedTeventClassDeclaringNoTeventInterface = """
+   const string RenamedClassWithoutTeventInterface = """
                                                                 public interface IUserTevent : ITaggregateTevent
                                                                 {
                                                                    interface Registered : IUserTevent;
@@ -92,13 +92,13 @@ public class A_tevent_class
                                                                 """;
 
    [XF] public async Task deriving_from_a_class_that_declares_no_tevent_interface_whose_tevent_interface_extends_that_of_the_nearest_class_above_that_declares_one_gets_none() =>
-      (await ConsumerBuild.TeventStructureWarningsCompiling(ARenamedTeventClassDeclaringNoTeventInterface + """
+      (await ConsumerBuild.GetTeventStructureWarningsAsync(RenamedClassWithoutTeventInterface + """
                                                                                                           public class RenamedByAnAdministrator : RenamedWithAReason, IUserTevent.Renamed.ByAnAdministrator;
                                                                                                           """))
      .Must().SequenceEqual(["CompzeTeventive0011 at RenamedWithAReason"]);
 
    [XF] public async Task deriving_from_a_class_that_declares_no_tevent_interface_whose_tevent_interface_does_not_extend_that_of_the_nearest_class_above_that_declares_one_gets_CompzeTeventive0012_at_its_name() =>
-      (await ConsumerBuild.TeventStructureWarningsCompiling(ARenamedTeventClassDeclaringNoTeventInterface + """
+      (await ConsumerBuild.GetTeventStructureWarningsAsync(RenamedClassWithoutTeventInterface + """
                                                                                                           public class RegisteredAgain : RenamedWithAReason, IUserTevent.Registered;
                                                                                                           """))
      .Must().SequenceEqual(["CompzeTeventive0011 at RenamedWithAReason", "CompzeTeventive0012 at RegisteredAgain"]);

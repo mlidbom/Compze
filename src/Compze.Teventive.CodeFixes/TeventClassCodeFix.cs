@@ -21,20 +21,20 @@ namespace Compze.Teventive.CodeFixes;
 public sealed class TeventClassCodeFix : CodeFixProvider
 {
    /// <inheritdoc/>
-   public override ImmutableArray<string> FixableDiagnosticIds { get; } = [TeventClassCoverageAnalyzer.HasNoTeventClassId];
+   public override ImmutableArray<string> FixableDiagnosticIds { get; } = [TeventClassCoverageAnalyzer.MissingTeventClassId];
 
    /// <inheritdoc/>
-   public override FixAllProvider GetFixAllProvider() => new TeventClassesForEveryInterfaceWithout();
+   public override FixAllProvider GetFixAllProvider() => new MissingTeventClassesFixAllProvider();
 
    /// <inheritdoc/>
    public override async Task RegisterCodeFixesAsync(CodeFixContext context)
    {
       foreach(var diagnostic in context.Diagnostics)
       {
-         if(await TheTeventClassesToAdd.ForAsync(context.Document.Project, diagnostic, context.CancellationToken).ConfigureAwait(false) is not {} classes) continue;
-         context.RegisterCodeFix(CodeAction.Create($"Add the tevent class '{classes.TheClassOfTheInterface}'",
-                                                   cancellation => TheTeventClassesToAdd.AddToAsync(context.Document.Project, [diagnostic], cancellation),
-                                                   equivalenceKey: TeventClassCoverageAnalyzer.HasNoTeventClassId),
+         if(await TeventClassAddition.CreateAsync(context.Document.Project, diagnostic, context.CancellationToken).ConfigureAwait(false) is not {} classes) continue;
+         context.RegisterCodeFix(CodeAction.Create($"Add the tevent class '{classes.TargetClassName}'",
+                                                   cancellation => TeventClassAddition.AddToAsync(context.Document.Project, [diagnostic], cancellation),
+                                                   equivalenceKey: TeventClassCoverageAnalyzer.MissingTeventClassId),
                                  diagnostic);
       }
    }

@@ -24,8 +24,8 @@ public static class PgSqlMemoryImageStateStoreRegistrar
                .PgSqlSchemaContribution(Layer.SchemaCreationStatements)
                .Register(Singleton.For<IMemoryImageStateStoreSqlLayer>()
                                   .CreatedBy((IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks) => new Layer(connectionPool, schemaManager, processLocks)))
-               .TaggregateTablesOverTheSqlLayer()
-               .TaggregateTablesMigrationOverTheSqlLayer()
+               .RegisterTaggregateTables()
+               .RegisterTaggregateTablesMigration()
                .SerializedDataStore(Singleton.ForSet<ISerializedDataStoreMigrator>()
                                              .CreatedBy((TaggregateTablesMigration tables) => new PgSqlMemoryImageStateStoreMigrator(tables)));
 }
