@@ -4,7 +4,7 @@ using MemoryPack;
 namespace Compze.Teventive.MemoryImageStateStore.MemoryPack._private;
 
 #pragma warning disable CA1812 // MemoryPack instantiates each closed formatter by reflection after RegisterGenericType.
-///<summary>Writes an <see cref="ImmutableValueEqualityList{T}"/> in a snapshot as a list, so a snapshot can keep its value equality<br/>
+///<summary>Writes an <see cref="ImmutableValueEqualityList{T}"/> in a snapshot as a list, so a snapshot can preserve its value equality<br/>
 /// even though MemoryPack has no formatter of its own for this type.</summary>
 ///<remarks>A null collection header stands for <see langword="null"/>. Otherwise the count precedes the items in order, each<br/>
 /// written and read by MemoryPack's formatter for <typeparamref name="T"/>. The list computes its hash code anew when read.</remarks>

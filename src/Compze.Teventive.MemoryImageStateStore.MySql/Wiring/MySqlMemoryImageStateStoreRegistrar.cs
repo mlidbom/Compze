@@ -24,8 +24,8 @@ public static class MySqlMemoryImageStateStoreRegistrar
                .MySqlSchemaContribution(Layer.SchemaCreationSql)
                .Register(Singleton.For<IMemoryImageStateStoreSqlLayer>()
                                   .CreatedBy((IMySqlConnectionPool connectionPool, MySqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks) => new Layer(connectionPool, schemaManager, processLocks)))
-               .TaggregateTablesOverTheSqlLayer()
-               .TaggregateTablesMigrationOverTheSqlLayer()
+               .RegisterTaggregateTables()
+               .RegisterTaggregateTablesMigration()
                .SerializedDataStore(Singleton.ForSet<ISerializedDataStoreMigrator>()
                                              .CreatedBy((TaggregateTablesMigration tables) => new MySqlMemoryImageStateStoreMigrator(tables)));
 }

@@ -371,7 +371,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// the container created it, stops first, as it must before its container is disposed.</summary>
    static async Task DisposeAfterFailedBuildAsync(IDependencyInjectionContainer container)
    {
-      var reporter = container.Resolve<IBackgroundExceptionReporter>();
+      var reporter = container.RootResolver.Resolve<IBackgroundExceptionReporter>();
       var cleanup = StopEngineAndDisposeContainerAsync(container);
       await cleanup.caf(ConfigureAwaitOptions.SuppressThrowing);
       if(cleanup.Exception is {} failure) reporter.ReportException(failure.InnerExceptions.Single());
@@ -380,7 +380,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 
    static async Task StopEngineAndDisposeContainerAsync(IDependencyInjectionContainer container)
    {
-      if(container.Resolve<TheEngineOfTheContainer>().IfCreated is {} engine)
+      if(container.RootResolver.Resolve<TheEngineOfTheContainer>().IfCreated is {} engine)
          await engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.Disposal, CancellationToken.None).caf(ConfigureAwaitOptions.SuppressThrowing);
       await container.DisposeAsync().caf();
    }

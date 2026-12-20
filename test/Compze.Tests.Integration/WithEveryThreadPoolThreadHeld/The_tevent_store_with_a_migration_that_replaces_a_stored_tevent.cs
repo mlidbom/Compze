@@ -39,8 +39,8 @@ public class The_tevent_store_with_a_migration_that_replaces_a_stored_tevent : T
    [PCT] public void a_synchronous_persisting_of_the_migrations_stores_the_E5_in_place_of_the_E1() =>
       BlockedThreadPool.Run(() =>
       {
-         _container.ExecuteInIsolatedScope(scope => scope.TeventStore().PersistMigrations());
-         return _container.ExecuteInIsolatedScope(scope => scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
+         _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().PersistMigrations());
+         return _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
                                                                  .Select(it => it.Tevent.GetType().Name)
                                                                  .ToList());
       }).Must().SequenceEqual([nameof(Ec1), nameof(E5)]);

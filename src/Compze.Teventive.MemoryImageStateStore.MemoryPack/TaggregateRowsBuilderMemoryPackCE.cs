@@ -22,6 +22,6 @@ public static class TaggregateRowsBuilderMemoryPackCE
       /// The database computes each row's hash whenever the row is written, whatever writes it, so a restored backup or a row changed by hand<br/>
       /// is read, never taken stale from the cache: see<br/>
       /// <see cref="MemoryImageStateStoreBuilder.StoreInDomainDatabase"/>.</remarks>
-      public TaggregateRowsBuilder UseMemoryPackCache(DirectoryInfo folder) => @this.StartFrom(new MemoryPackLoadCacheFormat(), folder);
+      public TaggregateRowsBuilder UseMemoryPackCache(DirectoryInfo folder) => @this.UseLoadCache(new MemoryPackLoadCacheFormat(), folder);
    }
 }

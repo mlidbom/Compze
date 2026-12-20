@@ -4,6 +4,18 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.91.0-alpha
+
+- The error for conflicting peer declarations now identifies both `EndpointBuilder.RequirePeers` and
+  `EndpointBuilder.DoNotQueueTeventsFor` and explains why required peers need tevents queued until discovery.
+- **Breaking change. Compze now requires Compze.DependencyInjection 0.71.0-alpha.** Rebuild consumers against the new
+  version. Resolve components and sets through `container.RootResolver` or `scope.Resolver`. Use
+  `container.ScopeFactory.BeginScope()` and `container.ScopeFactory.ExecuteInIsolatedScope(...)` to start scopes.
+  Pass the corresponding property wherever code expects `Abstractions.IRootResolver` or `Abstractions.IScopeFactory`.
+  See the [Compze.DependencyInjection changelog](https://github.com/mlidbom/Compze.DependencyInjection/blob/Compze.DependencyInjection/v0.71.0-alpha/src/Compze.DependencyInjection/CHANGELOG.md#0710-alpha).
+- Inbox rejection diagnostics now identify `Inbox.TessageRejectedAwaitingPredecessorException` or
+  `Inbox.TessageRejectedAfterFailedRegistrationException`. Delivery outcomes and retry behavior are unchanged.
+
 ## 0.90.0-alpha
 
 - **Renamed for standard terms, with no change in behavior.** Replace each sname on the left with the one on the right:

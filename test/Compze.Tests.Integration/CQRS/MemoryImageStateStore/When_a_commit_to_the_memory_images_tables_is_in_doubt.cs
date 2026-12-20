@@ -13,87 +13,87 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_memory_image_state_store_kept_in_the_domain_database
+public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_memory_image_state_store_stored_in_the_domain_database
 {
    const string CommittedQuestion = "the question whose acknowledgement was lost";
 
    [PCT] public async Task the_first_index_lookup_recovers_the_committed_question_and_a_later_change_preserves_it()
    {
-      AddTheVocab();
-      LoseTheAcknowledgementOfTheChange(() => {});
-      QuestionInTheDatabase().Must().Be(CommittedQuestion);
+      AddVocab();
+      ChangeQuestionWithLostCommitAcknowledgment(() => {});
+      ReadStoredQuestion().Must().Be(CommittedQuestion);
 
-      IdsOfTheVocabsWithTheQuestion(TheMemoryImage, CommittedQuestion).Must().SequenceEqual([VocabId]);
-      InUnitOfWorkOf(TheMemoryImage, updater => updater.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("a later meaning"));
-      var reloaded = ReaderOf(await TheNextMemoryImageAsync()).Get<StoredVocab>(VocabId);
+      GetVocabIdsByQuestion(MemoryImage, CommittedQuestion).Must().SequenceEqual([VocabId]);
+      RunInUnitOfWork(MemoryImage, updater => updater.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("a later meaning"));
+      var reloaded = GetReader(await RestartMemoryImageAsync()).Get<StoredVocab>(VocabId);
       new { reloaded.Question, reloaded.Meaning }.Must().Be(new { Question = CommittedQuestion, Meaning = "a later meaning" });
    }
 
    [PCT] public void a_rewrite_as_the_first_use_recovers_the_database_change_before_writing_every_row()
    {
-      AddTheVocab();
-      LoseTheAcknowledgementOfTheChange(() => {});
-      TheStoreOf(TheMemoryImage).WriteAllToStorage();
-      QuestionInTheDatabase().Must().Be(CommittedQuestion);
+      AddVocab();
+      ChangeQuestionWithLostCommitAcknowledgment(() => {});
+      GetStore(MemoryImage).WriteAllToStorage();
+      ReadStoredQuestion().Must().Be(CommittedQuestion);
    }
 
-   [PCT] public void a_failed_recovery_refuses_the_read_and_the_next_use_retries()
+   [PCT] public void a_failed_recovery_rejects_the_read_and_the_next_use_retries()
    {
-      AddTheVocab();
-      LoseTheAcknowledgementOfTheChange(() => {});
+      AddVocab();
+      ChangeQuestionWithLostCommitAcknowledgment(() => {});
       using(InjectedDatabaseCommandFailure.FailNextCommand(ReservedDatabase, sql => sql.Contains("FROM MemoryImageStateStoreTaggregate", StringComparison.Ordinal)))
-         Invoking(() => ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId)).Must().Throw<DbException>().Which.Message.Must().Contain(InjectedDatabaseCommandFailure.MissingTable);
+         Invoking(() => GetReader(MemoryImage).Get<StoredVocab>(VocabId)).Must().Throw<DbException>().Which.Message.Must().Contain(InjectedDatabaseCommandFailure.MissingTable);
 
-      ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId).Question.Must().Be(CommittedQuestion);
+      GetReader(MemoryImage).Get<StoredVocab>(VocabId).Question.Must().Be(CommittedQuestion);
    }
 
-   [PCT] public async Task a_writer_already_waiting_for_the_taggregate_is_refused_when_the_lock_is_released()
+   [PCT] public async Task a_writer_already_waiting_for_the_taggregate_is_rejected_when_the_lock_is_released()
    {
-      AddTheVocab();
-      using var holdsTheVocab = new ManualResetEventSlim();
-      using var mayCommit = new ManualResetEventSlim();
-      var writing = Task.RunOnDedicatedThreadAsync(() => LoseTheAcknowledgementOfTheChange(() =>
+      AddVocab();
+      using var vocabLockAcquired = new ManualResetEventSlim();
+      using var commitPermission = new ManualResetEventSlim();
+      var writing = Task.RunOnDedicatedThreadAsync(() => ChangeQuestionWithLostCommitAcknowledgment(() =>
       {
-         holdsTheVocab.Set();
-         if(!mayCommit.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException("The second unit of work did not reach the locked vocab.");
+         vocabLockAcquired.Set();
+         if(!commitPermission.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException("The second unit of work did not reach the locked vocab.");
       }));
       try
       {
-         await holdsTheVocab.AwaitUnlessItsSetterFails(writing);
-         await InvokingAsync(() => TheMemoryImage.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
+         await vocabLockAcquired.AwaitSignalOrPropagateFailureAsync(writing);
+         await InvokingAsync(() => MemoryImage.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
          {
             var waiting = unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdateAsync<StoredVocab>(VocabId);
             waiting.IsCompleted.Must().BeFalse();
-            mayCommit.Set();
-            var refusal = await InvokingAsync(async () => await waiting).Must().ThrowAsync<InvalidOperationException>();
-            refusal.Which.Message.Must().Contain("in doubt");
+            commitPermission.Set();
+            var rejection = await InvokingAsync(async () => await waiting).Must().ThrowAsync<InvalidOperationException>();
+            rejection.Which.Message.Must().Contain("in doubt");
             //This unit of work still holds the gate. An ordinary reader may not serve the old question either.
-            Invoking(() => ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId)).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("in doubt");
+            Invoking(() => GetReader(MemoryImage).Get<StoredVocab>(VocabId)).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("in doubt");
          })).Must().ThrowAsync<TransactionAbortedException>();
       }
       finally
       {
-         mayCommit.Set();
+         commitPermission.Set();
          await writing;
       }
-      ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId).Question.Must().Be(CommittedQuestion);
+      GetReader(MemoryImage).Get<StoredVocab>(VocabId).Question.Must().Be(CommittedQuestion);
    }
 
-   void AddTheVocab()
+   void AddVocab()
    {
       Xunit.Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.MySql, "This specification interrupts MySqlConnector's commit acknowledgement.");
-      InUnitOfWorkOf(TheMemoryImage, updater => StoredVocab.Create(updater, VocabId, "original"));
+      RunInUnitOfWork(MemoryImage, updater => StoredVocab.Create(updater, VocabId, "original"));
    }
 
    ///<summary>Changes the vocab's question in a unit of work whose commit's acknowledgement is lost: see <see cref="LostCommitAcknowledgement"/>.</summary>
-   void LoseTheAcknowledgementOfTheChange(Action whileHoldingTheVocab) =>
-      LostCommitAcknowledgement.Of(() => InUnitOfWorkOf(TheMemoryImage, updater =>
+   void ChangeQuestionWithLostCommitAcknowledgment(Action onVocabLocked) =>
+      LostCommitAcknowledgement.Simulate(() => RunInUnitOfWork(MemoryImage, updater =>
       {
          updater.GetForUpdate<StoredVocab>(VocabId).ChangeQuestion(CommittedQuestion);
-         whileHoldingTheVocab();
+         onVocabLocked();
       }));
 
-   string QuestionInTheDatabase()
+   string ReadStoredQuestion()
    {
       using var connection = ReservedDatabase.OpenIndependentSession();
       using var command = connection.CreateCommand();

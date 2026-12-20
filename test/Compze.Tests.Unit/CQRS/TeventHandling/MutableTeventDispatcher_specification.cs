@@ -106,7 +106,7 @@ public static class MutableTeventDispatcher_specification
 
          [XF] public void it_does_not_handle_a_tevent_without_a_handler() => _dispatcher.Handles(new UnHandledUserTevent()).Must().BeFalse();
 
-         [XF] public void dispatching_a_tevent_without_a_handler_throws_even_after_asking_whether_it_handles_it()
+         [XF] public void dispatching_a_tevent_without_a_handler_throws_even_after_checking_for_handlers()
          {
             _dispatcher.Handles(new UnHandledUserTevent());
             _dispatcher.Invoking(it => it.Dispatch(new UnHandledUserTevent())).Must().Throw<TeventUnhandledException>();

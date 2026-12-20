@@ -46,7 +46,7 @@ class CatTaggregate : AnimalTaggregate, ISnapshotable<CatTaggregate, AnimalSnaps
    ///<summary>A new cat, in no store, whose birth is registered.</summary>
    public static CatTaggregate Born()
    {
-      var cat = new CatTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
+      var cat = new CatTaggregate(ContainerTaggregateDependencies.SystemClockDependencies);
       cat.RegisterBirth();
       return cat;
    }

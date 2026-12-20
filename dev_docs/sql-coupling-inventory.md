@@ -154,7 +154,7 @@ A copy in Compze.Sql would split the record in two. The unit of work would still
 part as durable participants, and .NET refuses a second one rather than make the transaction distributed. But the refusal
 would be .NET's own, "Implicit distributed transactions have not been enabled", or Compze.Sql's
 `DurableResourceAlreadyInTheTransactionException`, neither naming the files or the declaration; the specifications in
-`Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files.cs` would fail.
+`Given_a_tevent_store_and_a_memory_image_state_store_stored_in_files.cs` would fail.
 
 **Decided: the registry is dropped.** Magnus, on its topic, 2026-12-19: "The only thing it adds is a better error? If so I
 say we drop it for now. Not worth an fproj". The files can still name themselves and the opt-out when they take part

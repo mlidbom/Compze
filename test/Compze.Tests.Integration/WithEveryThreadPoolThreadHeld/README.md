@@ -33,7 +33,7 @@ servers. “passes” means on both operating systems. SQLite covers SQLite in m
 | `The_document_db`, on a connection an asynchronous unit of work has used | the same | passes | passes | passes | passes |
 | `The_schema_creation_of_an_empty_domain_database` | the first unit of work, adding to the tevent store | passes | passes | passes | passes |
 | | the first unit of work, saving to the document db | passes | passes since 2026-12-03; stalled before | passes | passes |
-| `The_memory_image_state_store_kept_in_tables` | first load, creating the tables; first load and first read of the next memory image, taking the tables' lock | passes | passes | passes | passes |
+| `The_memory_image_state_store_stored_in_tables` | first load, creating the tables; first load and first read of the next memory image, taking the tables' lock | passes | passes | passes | passes |
 | | get, bulk read, index lookup, add, get for update and change, delete, load again, write every taggregate anew | passes | passes | passes | passes |
 | | refuse synchronous disposal of the memory image | — | covered | covered | covered |
 | `The_interner` | intern a type, creating the tables; link a new spelling; get a type by its id; intern it again | passes | passes | passes | passes |

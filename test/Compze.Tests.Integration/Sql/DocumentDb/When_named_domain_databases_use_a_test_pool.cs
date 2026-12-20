@@ -55,7 +55,7 @@ public class When_named_domain_databases_use_a_test_pool
          writer.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(user));
 
       using var reader = OpenDatabase(root, "first");
-      reader.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<User>(user.Id)).Email.Must().Be(user.Email);
+      reader.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<User>(user.Id)).Email.Must().Be(user.Email);
    }
 
    [PCT] public void sibling_clones_read_the_same_document_only_when_they_declare_the_same_database()
@@ -66,9 +66,9 @@ public class When_named_domain_databases_use_a_test_pool
          writer.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(user));
 
       using var reader = OpenDatabase(root, "first");
-      reader.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<User>(user.Id)).Email.Must().Be(user.Email);
+      reader.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<User>(user.Id)).Email.Must().Be(user.Email);
       using var other = OpenDatabase(root, "second");
-      other.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().TryGet<User>(user.Id, out _)).Must().BeFalse();
+      other.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().TryGet<User>(user.Id, out _)).Must().BeFalse();
    }
 
    [PCT] public void selecting_a_test_pool_after_a_named_database_declaration_fails_during_registration()
@@ -98,7 +98,7 @@ public class When_named_domain_databases_use_a_test_pool
       Action read = () =>
       {
          using var database = builder.Build();
-         database.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<User>(Guid.NewGuid()));
+         database.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<User>(Guid.NewGuid()));
       };
       read.Must().Throw<Exception>().Which.ToString().Must().Contain("This test pool supplies");
    }

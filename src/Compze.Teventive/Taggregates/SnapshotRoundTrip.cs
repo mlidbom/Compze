@@ -31,6 +31,6 @@ public static class SnapshotRoundTrip
       where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot>
    {
       var dependencies = ((ITaggregateStoreInternals)taggregate).Dependencies;
-      return TaggregateStateComparison.DifferencesBetween(taggregate, SnapshotableTaggregateClass.For(() => createEmpty(dependencies)).CopyOf(taggregate));
+      return TaggregateStateComparison.GetDifferences(taggregate, SnapshotableTaggregateClass.FromFactory(() => createEmpty(dependencies)).CreateCopy(taggregate));
    }
 }

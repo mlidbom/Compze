@@ -20,7 +20,7 @@ sealed class PgSqlMemoryImageStateStoreMigrator : ISerializedDataStoreMigrator
    public Task<IAsyncDisposable> TakeExclusiveUseAsync(CancellationToken cancellationToken) => _tables.TakeExclusiveUseAsync();
 
    public Task VerifyStoredTypesAreMappedAsync(ISerializedDataMigration migration, CancellationToken cancellationToken) =>
-      migration.ExecuteBatchAsync(async session => _tables.AssertTheClassesOfTheRowsAreMapped(
+      migration.ExecuteBatchAsync(async session => _tables.AssertStoredClassesMapped(
                                      await session.ReadRowsAsync(command => command.SetCommandText($"SELECT DISTINCT {Schema.TypeId} FROM {Schema.TaggregateTable}"),
                                                                  reader => reader.GetString(0),
                                                                  cancellationToken).caf()),
@@ -28,19 +28,19 @@ sealed class PgSqlMemoryImageStateStoreMigrator : ISerializedDataStoreMigrator
 
    public Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
    {
-      var rewriting = _tables.RewritingFrom(migration.From, migration.VerifyRewrittenValue);
-      return migration.RewriteInBatchesAsync(prepareRead: (command, after, batchSize) => TheReadOfTheRowsAfter((NpgsqlCommand)command, after, batchSize),
+      var rowRewriter = _tables.CreateRowRewriter(migration.From, migration.VerifyRewrittenValue);
+      return migration.RewriteInBatchesAsync(prepareRead: (command, after, batchSize) => PrepareReadNextBatch((NpgsqlCommand)command, after, batchSize),
                                              readRow: reader => (Id: reader.GetGuid(0), TypeId: reader.GetString(1), Snapshot: reader.GetString(2)),
                                              keyOf: row => row.Id,
                                              prepareUpdate: (command, row) => ((NpgsqlCommand)command).SetCommandText($"UPDATE {Schema.TaggregateTable} SET {Schema.Snapshot} = @snapshot WHERE {Schema.Id} = @id")
-                                                                                            .AddMediumTextParameter("snapshot", rewriting.Rewrite(row.Id, row.TypeId, row.Snapshot))
+                                                                                            .AddMediumTextParameter("snapshot", rowRewriter.Rewrite(row.Id, row.TypeId, row.Snapshot))
                                                                                             .AddParameter("id", row.Id),
                                              cancellationToken: cancellationToken);
    }
 
    ///<summary>Sets <paramref name="command"/> up to read the next <paramref name="batchSize"/> rows: those after <paramref name="after"/>, or from<br/>
    /// the first when it is null.</summary>
-   static void TheReadOfTheRowsAfter(NpgsqlCommand command, Guid? after, int batchSize)
+   static void PrepareReadNextBatch(NpgsqlCommand command, Guid? after, int batchSize)
    {
       command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot} FROM {Schema.TaggregateTable} {(after is null ? "" : $"WHERE {Schema.Id} > @after")} ORDER BY {Schema.Id} LIMIT {batchSize}");
       if(after is {} key) command.AddParameter("after", key);

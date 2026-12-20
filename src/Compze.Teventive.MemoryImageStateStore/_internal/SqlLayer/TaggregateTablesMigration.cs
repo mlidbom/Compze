@@ -38,18 +38,18 @@ sealed class TaggregateTablesMigration
    ///<summary>Takes the tables' lock, as a memory image does as it first loads them, and returns the hold, whose disposal releases it. Takes it<br/>
    /// at once, or fails, naming who holds it: a memory image that runs, or a batch that holds the tables.</summary>
    ///<remarks>Taking it advances the tables' ownership generation, so that a memory image whose session holding them died writes them no more.<br/>
-   /// Should the migration's own session holding the lock die, a memory image that starts meanwhile is refused all the same: the domain<br/>
+   /// Should the migration's own session holding the lock die, a memory image that starts meanwhile is still rejected: the domain<br/>
    /// database is marked as being migrated, and no container uses a marked database.</remarks>
    internal async Task<IAsyncDisposable> TakeExclusiveUseAsync() =>
-      _sqlLayer.TryTakeTablesLock(Purpose, WaitTimeout.Zero, onLostWhileHeld: _ => {}, onGenerationTaken: _ => {})
+      _sqlLayer.TryTakeTablesLock(Purpose, WaitTimeout.Zero, onLockLost: _ => {}, onOwnershipAcquired: _ => {})
    ?? throw new InvalidOperationException(
-         $"The memory image state store stored in the tables of the domain database {await _sqlLayer.TheDatabaseAsync().caf()} is in use, so the migration of the "
-       + $"database's serialized data rewrote nothing: its lock is held {StorageHeldByAnother.AsRecorded(await _sqlLayer.TablesLockHolderAsync().caf())}. "
+         $"The memory image state store with its storage in the tables of the domain database {await _sqlLayer.GetDatabaseDescriptionAsync().caf()} is in use, so the migration of the "
+       + $"database's serialized data rewrote nothing: its lock is held {StorageLockDiagnostics.GetHolderDescription(await _sqlLayer.FindTablesLockHolderAsync().caf())}. "
        + "Stop every process that uses the database, and run the migration again.");
 
    ///<summary>Fails if the type map has no type of one of <paramref name="storedTypeIds"/>, the <see cref="IMemoryImageStateStoreSqlLayer.TableSchemaStrings.TypeId"/>s<br/>
    /// of the taggregate classes the rows hold, with a message that names those it has none of.</summary>
-   internal void AssertTheClassesOfTheRowsAreMapped(IReadOnlyCollection<string> storedTypeIds)
+   internal void AssertStoredClassesMapped(IReadOnlyCollection<string> storedTypeIds)
    {
       var unmapped = storedTypeIds.Where(typeId => !_typeMap.TryGetId(typeId, out _)).ToList();
       if(unmapped.Count > 0)
@@ -60,15 +60,15 @@ sealed class TaggregateTablesMigration
 
    ///<summary>The rewriting of the rows' snapshots, which <paramref name="from"/> are the versions of, for a migration that verifies each with<br/>
    /// <paramref name="verifyRewrittenValue"/>: <c>ISerializedDataMigration.VerifyRewrittenValue</c>.</summary>
-   internal RowRewriting RewritingFrom(SerializedDataVersions from, VerifyRewrittenValue verifyRewrittenValue) => new(this, from, verifyRewrittenValue);
+   internal RowRewriter CreateRowRewriter(SerializedDataVersions from, VerifyRewrittenValue verifyRewrittenValue) => new(this, from, verifyRewrittenValue);
 
    ///<summary>The verification a migration makes of each value it rewrites: it compares <paramref name="rewritten"/> with<br/>
    /// <paramref name="stored"/>, a value of <paramref name="declaredType"/>, member by member, as <paramref name="asRead"/> reads the stored value,<br/>
    /// and fails for a member whose value was lost, naming the value by <paramref name="description"/>.</summary>
    internal delegate void VerifyRewrittenValue(string description, Type declaredType, string stored, string rewritten, IStoredJson asRead);
 
-   ///<summary>Rewrites the snapshot of each row it is given: see <see cref="RewritingFrom"/>.</summary>
-   internal sealed class RowRewriting
+   ///<summary>Rewrites the snapshot of each row it is given: see <see cref="TaggregateTablesMigration.CreateRowRewriter"/>.</summary>
+   internal sealed class RowRewriter
    {
       readonly TaggregateTablesMigration _tables;
       readonly TaggregateSnapshotSerializer _asStored;
@@ -76,11 +76,11 @@ sealed class TaggregateTablesMigration
       readonly VerifyRewrittenValue _verify;
       readonly Dictionary<string, Type> _snapshotTypeByTypeId = new(StringComparer.Ordinal);
 
-      internal RowRewriting(TaggregateTablesMigration tables, SerializedDataVersions from, VerifyRewrittenValue verify)
+      internal RowRewriter(TaggregateTablesMigration tables, SerializedDataVersions from, VerifyRewrittenValue verify)
       {
          _tables = tables;
          _asStored = TaggregateSnapshotSerializer.At(from, tables._typeMap);
-         _asRead = IStoredJson.At(from, tables._typeMap, Option.IsAnAbsenceOfAValue);
+         _asRead = IStoredJson.At(from, tables._typeMap, Option.IsNoneType);
          _verify = verify;
       }
 
@@ -88,7 +88,7 @@ sealed class TaggregateTablesMigration
       /// it, of <paramref name="snapshot"/>, as its row stores it: verified to have lost nothing of it.</summary>
       internal string Rewrite(Guid id, string typeId, string snapshot)
       {
-         var snapshotType = SnapshotTypeOf(typeId);
+         var snapshotType = GetSnapshotType(typeId);
          var read = _asStored.Deserialize(snapshotType, snapshot);
          State.Assert(read is not null, $"The row of the taggregate {id} stores the snapshot null.");
          var rewritten = _tables._serializer.Serialize(read!, snapshotType);
@@ -98,13 +98,13 @@ sealed class TaggregateTablesMigration
 
       ///<summary>The snapshot type of the taggregate class whose TypeId is <paramref name="typeId"/>: the TSnapshot of its<br/>
       /// <see cref="ISnapshotable{TSelf,TSnapshot}"/>.</summary>
-      Type SnapshotTypeOf(string typeId)
+      Type GetSnapshotType(string typeId)
       {
          if(!_snapshotTypeByTypeId.TryGetValue(typeId, out var snapshotType))
-            _snapshotTypeByTypeId.Add(typeId, snapshotType = SnapshotTypeOf(_tables._typeMap.GetId(typeId).Type));
+            _snapshotTypeByTypeId.Add(typeId, snapshotType = GetDeclaredSnapshotType(_tables._typeMap.GetId(typeId).Type));
          return snapshotType;
 
-         static Type SnapshotTypeOf(Type taggregateClass) =>
+         static Type GetDeclaredSnapshotType(Type taggregateClass) =>
             taggregateClass.GetInterfaces().SingleOrDefault(it => it.IsGenericType && it.GetGenericTypeDefinition() == typeof(ISnapshotable<,>) && it.GenericTypeArguments[0] == taggregateClass)
                           ?.GenericTypeArguments[1]
          ?? throw new InvalidOperationException($"The memory image state store has rows of {taggregateClass.FullName}, which is no {typeof(ISnapshotable<,>).Name}<{taggregateClass.Name}, TSnapshot>: a store persists only such classes.");

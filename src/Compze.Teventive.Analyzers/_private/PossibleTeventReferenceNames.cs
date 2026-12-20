@@ -8,7 +8,7 @@ namespace Compze.Teventive.Analyzers._private;
 /// <summary>Identifiers worth binding: a nested interface's own sname, or a using alias that could stand for it.</summary>
 static class PossibleTeventReferenceNames
 {
-   internal static HashSet<string> In(Compilation compilation, CancellationToken cancellation)
+   internal static HashSet<string> GetNames(Compilation compilation, CancellationToken cancellation)
    {
       var names = new HashSet<string>(StringComparer.Ordinal);
       for(var submission = compilation; submission is not null; submission = submission.ScriptCompilationInfo?.PreviousScriptCompilation)

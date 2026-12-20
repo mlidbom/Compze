@@ -14,16 +14,16 @@ namespace Compze.Teventive.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TeventPublishingAnalyzer : DiagnosticAnalyzer
 {
-   static readonly DiagnosticDescriptor IsPublishedFromOutsideItsTaggregate = TeventStructureRule.Warning(
+   static readonly DiagnosticDescriptor ExternalTaggregateTeventPublication = TeventStructureRule.Warning(
       "CompzeTeventive0007",
       "A taggregate's tevent is published from outside the taggregate",
       "A value of '{0}', a taggregate's tevent, is published here through '{1}', outside the taggregate. Only the taggregate publishes its tevents, with its own Publish: that sets the taggregate's id, its version and the time on the tevent, applies the tevent to the taggregate, and has the taggregate store persist it. Published from anywhere else, it would change no taggregate, and notify every subscriber of something that never happened to one, so '{1}' rejects it with an ArgumentException. Have the taggregate publish it: get the taggregate for update in a unit of work, and call its method that publishes the tevent. If what happened is no change to that taggregate, it is a tevent of whatever publishes it: root it in a tevent hierarchy of its own.");
 
    /// <summary>The metadata names of Tessaging's interfaces whose methods publish tevents.</summary>
-   static readonly ImmutableArray<string> TheTeventPublishers = ["Compze.Tessaging.TessageBus.IUnitOfWorkTeventPublisher", "Compze.Tessaging.TessageBus.IIndependentTeventPublisher"];
+   static readonly ImmutableArray<string> TeventPublisherTypes = ["Compze.Tessaging.TessageBus.IUnitOfWorkTeventPublisher", "Compze.Tessaging.TessageBus.IIndependentTeventPublisher"];
 
    /// <inheritdoc/>
-   public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [IsPublishedFromOutsideItsTaggregate];
+   public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [ExternalTaggregateTeventPublication];
 
    /// <inheritdoc/>
    public override void Initialize(AnalysisContext context)
@@ -32,8 +32,8 @@ public sealed class TeventPublishingAnalyzer : DiagnosticAnalyzer
       context.EnableConcurrentExecution();
       context.RegisterCompilationStartAction(compilation =>
       {
-         if(TaggregateTevents.Of(compilation.Compilation) is not {} tevents) return;
-         var publishers = TheTeventPublishers.Select(compilation.Compilation.GetTypeByMetadataName)
+         if(TaggregateTevents.FromCompilation(compilation.Compilation) is not {} tevents) return;
+         var publishers = TeventPublisherTypes.Select(compilation.Compilation.GetTypeByMetadataName)
                          .OfType<INamedTypeSymbol>()
                          .ToImmutableArray();
          compilation.RegisterOperationAction(invocation => CheckPublisher(invocation, tevents, publishers), OperationKind.Invocation);
@@ -58,7 +58,7 @@ public sealed class TeventPublishingAnalyzer : DiagnosticAnalyzer
       if(!SymbolEqualityComparer.Default.Equals(creation.Type, resultType)) return;
       foreach(var argument in creation.Arguments)
       {
-         var items = WithoutImplicitConversions(argument.Value) switch
+         var items = UnwrapImplicitConversions(argument.Value) switch
          {
             IArrayCreationOperation { Initializer: {} initializer } => initializer.ElementValues,
             ICollectionExpressionOperation collection => collection.Elements,
@@ -70,13 +70,13 @@ public sealed class TeventPublishingAnalyzer : DiagnosticAnalyzer
 
    static void ReportIfTaggregateTevent(OperationAnalysisContext context, TaggregateTevents tevents, IOperation published, INamedTypeSymbol publisher)
    {
-      var publishedType = WithoutImplicitConversions(published).Type;
-      if(!tevents.IsATaggregatesTevent(publishedType)) return;
+      var publishedType = UnwrapImplicitConversions(published).Type;
+      if(!tevents.IsTaggregateTevent(publishedType)) return;
 
-      context.ReportDiagnostic(Diagnostic.Create(IsPublishedFromOutsideItsTaggregate, published.Syntax.GetLocation(), Display.Of(publishedType!), Display.Of(publisher)));
+      context.ReportDiagnostic(Diagnostic.Create(ExternalTaggregateTeventPublication, published.Syntax.GetLocation(), Display.Format(publishedType!), Display.Format(publisher)));
    }
 
-   static IOperation WithoutImplicitConversions(IOperation value)
+   static IOperation UnwrapImplicitConversions(IOperation value)
    {
       while(value is IConversionOperation { IsImplicit: true } conversion) value = conversion.Operand;
       return value;

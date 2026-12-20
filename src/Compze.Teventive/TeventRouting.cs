@@ -25,36 +25,36 @@ public abstract class TeventRouting
    internal abstract void Dispatch(object instance, IPublisherTevent<ITevent> wrapped);
 
    ///<summary>The class this routing is declared for.</summary>
-   private protected abstract Type DeclaredFor { get; }
+   private protected abstract Type DeclaringType { get; }
 
    ///<summary>Whether a tevent dispatched in a wrapper of <paramref name="wrapperTeventType"/> matches any route. Resolves nothing it would cache, so a<br/>
    /// later dispatch of a tevent that may not go unhandled still throws.</summary>
    internal abstract bool HasRoutesFor(Type wrapperTeventType);
 
    ///<summary>Whether this routing routes the tevents of <paramref name="partTevent"/> to a part, a component or an entity collection.</summary>
-   private protected abstract bool RoutesToAPartWhoseTeventsAre(Type partTevent);
+   private protected abstract bool HasPartRoute(Type partTevent);
 
    ///<summary>Asserts that <paramref name="appliers"/>, the routing <paramref name="teventive"/>'s class gives as its <c>TeventAppliers</c>, is<br/>
    /// declared, for its own exact class: a class that declares none would apply no tevent, and one that inherits its base class's routing<br/>
    /// would lose its own appliers. Checked when it is constructed.</summary>
-   internal static void AssertDeclaresItsTeventAppliers(object teventive, TeventRouting? appliers)
+   internal static void AssertTeventAppliersDeclared(object teventive, TeventRouting? appliers)
    {
       State.Assert(appliers is not null,
                    $"{teventive.GetType().FullName} declares no tevent appliers: its TeventAppliers returns none. Declare them with its base class's DeclareAppliers, store them in a static field, and return them from the class's override: protected override TeventRouting TeventAppliers => Appliers;");
-      appliers.AssertDeclaredForTheClassOf(teventive);
+      appliers.AssertMatchingDeclaringType(teventive);
    }
 
    ///<summary>Asserts that this routing, of <paramref name="parent"/>'s class, routes <typeparamref name="TPartTevent"/>s to a part, as it must to reach<br/>
    /// <paramref name="part"/>: a part whose entry its parent's routing forgot would silently never apply a tevent. Checked when the part is constructed.</summary>
-   internal void AssertRoutesToAPart<TPartTevent>(object parent, object part) where TPartTevent : ITevent =>
-      State.Assert(RoutesToAPartWhoseTeventsAre(typeof(TPartTevent)),
+   internal void AssertPartRoute<TPartTevent>(object parent, object part) where TPartTevent : ITevent =>
+      State.Assert(HasPartRoute(typeof(TPartTevent)),
                    $"A {part.GetType().FullName} is constructed as a part of a {parent.GetType().FullName}, whose tevent routing routes no {typeof(TPartTevent).FullName} to a part. Enter the part in the routing: Component(...) for a component, Entities(...) for an entity collection.");
 
    ///<summary>Asserts that this routing, which <paramref name="teventive"/>'s class gives, is declared for its exact class: a class that inherits<br/>
    /// a routing it doesn't declare for itself has forgotten its own, and would lose its appliers.</summary>
-   internal void AssertDeclaredForTheClassOf(object teventive) =>
-      State.Assert(DeclaredFor == teventive.GetType(),
-                   $"{teventive.GetType().FullName} uses the tevent routing declared for {DeclaredFor.FullName}. Every class declares its own: extend its base class's with {nameof(TeventRouting<,>.Extend)}, store it in a static field, and return it from the class's own override of TeventAppliers, or of TeventHandlers for tevent handlers.");
+   internal void AssertMatchingDeclaringType(object teventive) =>
+      State.Assert(DeclaringType == teventive.GetType(),
+                   $"{teventive.GetType().FullName} uses the tevent routing declared for {DeclaringType.FullName}. Every class declares its own: extend its base class's with {nameof(TeventRouting<,>.Extend)}, store it in a static field, and return it from the class's own override of TeventAppliers, or of TeventHandlers for tevent handlers.");
 }
 
 ///<summary>The tevent routing of the class <typeparamref name="TInstance"/>, whose tevents are <typeparamref name="TTevent"/>s. See <see cref="TeventRouting"/>.</summary>
@@ -62,18 +62,18 @@ public sealed class TeventRouting<TInstance, TTevent> : TeventRouting where TIns
 {
    readonly IReadOnlyList<TeventRoute> _routes;
    readonly bool _routesTeventHandlers;
-   readonly IReadOnlyList<Type> _wrapperTypesThatMayGoUnhandled;
+   readonly IReadOnlyList<Type> _ignoredUnhandledWrapperTypes;
 
    ///<summary>The routes each wrapper tevent type matches, resolved the first time a tevent in a wrapper of that type is dispatched to any instance of the class.</summary>
    readonly ConcurrentDictionary<Type, TeventRoute[]> _routesByWrapperTeventType = new();
 
-   private protected override Type DeclaredFor => typeof(TInstance);
+   private protected override Type DeclaringType => typeof(TInstance);
 
-   TeventRouting(IReadOnlyList<TeventRoute> routes, bool routesTeventHandlers, IReadOnlyList<Type> wrapperTypesThatMayGoUnhandled)
+   TeventRouting(IReadOnlyList<TeventRoute> routes, bool routesTeventHandlers, IReadOnlyList<Type> ignoredUnhandledWrapperTypes)
    {
       _routes = routes;
       _routesTeventHandlers = routesTeventHandlers;
-      _wrapperTypesThatMayGoUnhandled = wrapperTypesThatMayGoUnhandled;
+      _ignoredUnhandledWrapperTypes = ignoredUnhandledWrapperTypes;
    }
 
    ///<summary>Declares the tevent appliers of <typeparamref name="TInstance"/>: every tevent dispatched to an instance must reach at least one of them.<br/>
@@ -93,36 +93,36 @@ public sealed class TeventRouting<TInstance, TTevent> : TeventRouting where TIns
    {
       Argument.Assert(typeof(TSubclass).BaseType == typeof(TInstance),
                       $"The tevent routing of {typeof(TSubclass).FullName} extends that of {typeof(TInstance).FullName}, which isn't its base class: {typeof(TSubclass).BaseType?.FullName} is. Extend the routing of the direct base class, so that no class's routes are skipped; every class declares its own.");
-      return TeventRouting<TSubclass, TTevent>.Declare(declare, _routesTeventHandlers, inherited: _routes, inheritedMayGoUnhandled: _wrapperTypesThatMayGoUnhandled);
+      return TeventRouting<TSubclass, TTevent>.Declare(declare, _routesTeventHandlers, inherited: _routes, inheritedIgnoredUnhandledWrapperTypes: _ignoredUnhandledWrapperTypes);
    }
 
-   static TeventRouting<TInstance, TTevent> Declare(Action<Declaration> declare, bool routesTeventHandlers, IReadOnlyList<TeventRoute> inherited, IReadOnlyList<Type>? inheritedMayGoUnhandled = null)
+   static TeventRouting<TInstance, TTevent> Declare(Action<Declaration> declare, bool routesTeventHandlers, IReadOnlyList<TeventRoute> inherited, IReadOnlyList<Type>? inheritedIgnoredUnhandledWrapperTypes = null)
    {
       var declaration = new Declaration(routesTeventHandlers);
       declare(declaration);
-      return new TeventRouting<TInstance, TTevent>([..inherited, ..declaration.TeventRoutes], routesTeventHandlers, [..inheritedMayGoUnhandled ?? [], ..declaration.WrapperTypesThatMayGoUnhandled]);
+      return new TeventRouting<TInstance, TTevent>([..inherited, ..declaration.TeventRoutes], routesTeventHandlers, [..inheritedIgnoredUnhandledWrapperTypes ?? [], ..declaration.IgnoredUnhandledWrapperTypes]);
    }
 
    internal override bool HasRoutesFor(Type wrapperTeventType) =>
       _routesByWrapperTeventType.TryGetValue(wrapperTeventType, out var resolved) ? resolved.Length > 0 : _routes.Any(route => route.Matches(wrapperTeventType));
 
-   private protected override bool RoutesToAPartWhoseTeventsAre(Type partTevent) => _routes.Any(route => route.PartTevent == partTevent);
+   private protected override bool HasPartRoute(Type partTevent) => _routes.Any(route => route.PartTevent == partTevent);
 
    internal override void Dispatch(object instance, IPublisherTevent<ITevent> wrapped)
    {
       var wrapperTeventType = wrapped.GetType();
-      if(!_routesByWrapperTeventType.TryGetValue(wrapperTeventType, out var routes)) routes = _routesByWrapperTeventType.GetOrAdd(wrapperTeventType, ResolveTeventRoutesFor); //TryGetValue first: passing the method group allocates a delegate on every call.
+      if(!_routesByWrapperTeventType.TryGetValue(wrapperTeventType, out var routes)) routes = _routesByWrapperTeventType.GetOrAdd(wrapperTeventType, ResolveTeventRoutes); //TryGetValue first: passing the method group allocates a delegate on every call.
       for(var index = 0; index < routes.Length; index++) routes[index].Deliver(instance, wrapped);
    }
 
-   TeventRoute[] ResolveTeventRoutesFor(Type wrapperTeventType)
+   TeventRoute[] ResolveTeventRoutes(Type wrapperTeventType)
    {
       var matching = _routes.Where(route => route.Matches(wrapperTeventType)).ToArray();
-      if(matching.Length == 0 && !MayGoUnhandled(wrapperTeventType)) throw new TeventUnhandledException(typeof(TInstance), wrapperTeventType);
+      if(matching.Length == 0 && !CanIgnoreUnhandled(wrapperTeventType)) throw new TeventUnhandledException(typeof(TInstance), wrapperTeventType);
       return matching;
    }
 
-   bool MayGoUnhandled(Type wrapperTeventType) => _routesTeventHandlers || _wrapperTypesThatMayGoUnhandled.Any(it => it.IsAssignableFrom(wrapperTeventType));
+   bool CanIgnoreUnhandled(Type wrapperTeventType) => _routesTeventHandlers || _ignoredUnhandledWrapperTypes.Any(it => it.IsAssignableFrom(wrapperTeventType));
 
    ///<summary>What a class's routing is declared through: its appliers or tevent handlers, and the routes to the components it owns.</summary>
    ///<remarks>A tevent reaches every route it matches, one after another, in the order they were declared: a base class's routes first,<br/>
@@ -132,7 +132,7 @@ public sealed class TeventRouting<TInstance, TTevent> : TeventRouting where TIns
    {
       readonly bool _routesTeventHandlers;
       internal List<TeventRoute> TeventRoutes { get; } = [];
-      internal List<Type> WrapperTypesThatMayGoUnhandled { get; } = [];
+      internal List<Type> IgnoredUnhandledWrapperTypes { get; } = [];
 
       internal Declaration(bool routesTeventHandlers) => _routesTeventHandlers = routesTeventHandlers;
 
@@ -143,7 +143,7 @@ public sealed class TeventRouting<TInstance, TTevent> : TeventRouting where TIns
       public Declaration For<THandledTevent>(Action<TInstance, THandledTevent> handler) where THandledTevent : TTevent
       {
          TessageTypeInspector.AssertValidForSubscription(typeof(THandledTevent));
-         AssertHoldsNoState(handler);
+         AssertStateless(handler);
          TeventRoutes.Add(new TeventRoute(typeof(IPublisherTevent<THandledTevent>), (instance, wrapped) => handler((TInstance)instance, ((IPublisherTevent<THandledTevent>)wrapped).Tevent)));
          return this;
       }
@@ -171,7 +171,7 @@ public sealed class TeventRouting<TInstance, TTevent> : TeventRouting where TIns
 
 #pragma warning disable CS0618 // This is just the type of infrastructure code the member is for
          TeventRoutes.Add(new TeventRoute(typeof(IPublisherTevent<TAdoptingWrapperTevent>),
-                                          (instance, wrapped) => slot.TomponentOf((TInstance)instance).ApplyAdoptedTeventInternal((IPublisherTevent<TTomponentTevent>)wrapped.Tevent)));
+                                          (instance, wrapped) => slot.GetTomponent((TInstance)instance).ApplyAdoptedTeventInternal((IPublisherTevent<TTomponentTevent>)wrapped.Tevent)));
 #pragma warning restore CS0618
          return this;
       }
@@ -179,7 +179,7 @@ public sealed class TeventRouting<TInstance, TTevent> : TeventRouting where TIns
       Declaration Part<TPartTevent>(Func<TInstance, ITeventRoutedPart<TPartTevent>> part) where TPartTevent : ITevent
       {
          AssertRoutesTeventAppliers();
-         AssertHoldsNoState(part);
+         AssertStateless(part);
 #pragma warning disable CS0618 // This is just the type of infrastructure code the member is for
          TeventRoutes.Add(new TeventRoute(typeof(IPublisherTevent<TPartTevent>), (instance, wrapped) => part((TInstance)instance).DispatchInternal(wrapped), partTevent: typeof(TPartTevent)));
 #pragma warning restore CS0618
@@ -189,7 +189,7 @@ public sealed class TeventRouting<TInstance, TTevent> : TeventRouting where TIns
       ///<summary>Lets tevents assignable to <typeparamref name="TIgnoredTevent"/> reach no applier.</summary>
       public Declaration IgnoreUnhandled<TIgnoredTevent>() where TIgnoredTevent : TTevent
       {
-         WrapperTypesThatMayGoUnhandled.Add(typeof(IPublisherTevent<TIgnoredTevent>));
+         IgnoredUnhandledWrapperTypes.Add(typeof(IPublisherTevent<TIgnoredTevent>));
          return this;
       }
 
@@ -197,7 +197,7 @@ public sealed class TeventRouting<TInstance, TTevent> : TeventRouting where TIns
       void AssertRoutesTeventAppliers() =>
          Argument.Assert(!_routesTeventHandlers, $"The tevent handlers of {typeof(TInstance)} route to a part. A taggregate's tevent handlers are declared on the taggregate itself: its components, entities and shared tomponents have tevent appliers only.");
 
-      static void AssertHoldsNoState(Delegate handler) =>
+      static void AssertStateless(Delegate handler) =>
          Argument.Assert(handler.Target is null || handler.Target.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Length == 0,
                          $"A handler in the tevent routing of {typeof(TInstance)} holds state: it captures this, or a local. The routing is shared by every instance, so a handler must reach the instance through its first parameter. Declare the lambda static.");
    }

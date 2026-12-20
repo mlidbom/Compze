@@ -10,10 +10,10 @@ using static Compze.Contracts.Contract;
 namespace Compze.Teventive.TeventStore._private;
 
 ///<summary>The tevent store's part of one unit of work: the taggregates it got for update, each built from its history once for the<br/>
-/// unit of work, and those it created or added. Each tevent they publish is written to the tevent store as its taggregate hands it out, inside the unit of<br/>
+/// unit of work, and those it created or added. Each tevent they publish is written to the tevent store at publication, inside the unit of<br/>
 /// work's transaction, and then dispatched. The database commits or rolls back the writes with the transaction, so this session has<br/>
 /// nothing to prepare or commit itself. A taggregate that publishes an <see cref="ITaggregateDeletedTevent"/> is deleted: its history,<br/>
-/// which ends with that tevent, is kept, and the unit of work no longer finds it.</summary>
+/// which ends with that tevent, is retained, and the unit of work no longer finds it.</summary>
 sealed class TeventStoreSession : ITaggregateStoreSession
 {
    readonly TaggregateTeventStore _store;
@@ -34,37 +34,37 @@ sealed class TeventStoreSession : ITaggregateStoreSession
    ///<summary>Whether this unit of work holds the taggregate <paramref name="id"/>, and if so its instance, or null when it is deleted.</summary>
    internal bool TryGetHeld(EntityId id, out ITaggregate? held)
    {
-      var holds = _heldTaggregates.TryGetValue(id, out held);
+      var isHeld = _heldTaggregates.TryGetValue(id, out held);
       if(_deletedTaggregates.Contains(id)) held = null;
-      return holds;
+      return isHeld;
    }
 
    public TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate
    {
-      if(TryGetHeld(id, out var held)) return TaggregateLookup<TTaggregate>.ForTheInstanceHeld(id, held);
+      if(TryGetHeld(id, out var held)) return TaggregateLookup<TTaggregate>.FromHeldInstance(id, held);
 
       //Read with the database's update lock, which the transaction holds until it completes.
-      return HoldTheInstanceFrom<TTaggregate>(id, _store.TeventStore.GetTaggregateHistoryForUpdate(id, cancellationToken));
+      return RestoreAndHoldInstance<TTaggregate>(id, _store.TeventStore.GetTaggregateHistoryForUpdate(id, cancellationToken));
    }
 
    public async Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate
    {
-      if(TryGetHeld(id, out var held)) return TaggregateLookup<TTaggregate>.ForTheInstanceHeld(id, held);
+      if(TryGetHeld(id, out var held)) return TaggregateLookup<TTaggregate>.FromHeldInstance(id, held);
 
-      //Read with the database's update lock, as in LookupForUpdate, waiting for it holding no thread.
+      //Read with the database's update lock, as in LookupForUpdate, without blocking a thread while waiting for it.
       var history = await _store.TeventStore.GetTaggregateHistoryForUpdateAsync(id, _unitOfWork.Calls, cancellationToken).caf();
-      return _unitOfWork.Calls.InSynchronousCallback(() => HoldTheInstanceFrom<TTaggregate>(id, history));
+      return _unitOfWork.Calls.InSynchronousCallback(() => RestoreAndHoldInstance<TTaggregate>(id, history));
    }
 
    ///<summary>The taggregate <paramref name="id"/> built from <paramref name="history"/>, which this unit of work now holds, if the<br/>
    /// history is that of a <typeparamref name="TTaggregate"/>, not empty and not ended by a deletion.</summary>
-   TaggregateLookup<TTaggregate> HoldTheInstanceFrom<TTaggregate>(EntityId id, IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate
+   TaggregateLookup<TTaggregate> RestoreAndHoldInstance<TTaggregate>(EntityId id, IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate
    {
-      var lookup = _store.InstanceFrom<TTaggregate>(id, history);
+      var lookup = _store.RestoreInstance<TTaggregate>(id, history);
       if(lookup.TaggregateOrNull is {} taggregate)
       {
          Hold(id, taggregate);
-         FollowTheTeventStreamOf(taggregate);
+         SubscribeToTeventStream(taggregate);
       }
 
       return lookup;
@@ -72,7 +72,7 @@ sealed class TeventStoreSession : ITaggregateStoreSession
 
    public TTaggregate Create<TTaggregate>() where TTaggregate : class, ITaggregate
    {
-      var taggregate = _store.NewInstance<TTaggregate>();
+      var taggregate = _store.CreateInstance<TTaggregate>();
       _createdTaggregates.Add(taggregate);
       ((ITaggregateStoreInternals)taggregate).UnitOfWork = _unitOfWork;
       var isHeld = false;
@@ -80,22 +80,22 @@ sealed class TeventStoreSession : ITaggregateStoreSession
       {
          //Held by its id, which its first tevent gave it, before that tevent is written and dispatched, so that a handler that gets it
          //meanwhile gets this instance.
-         if(!isHeld) HoldTheCreated(taggregate);
+         if(!isHeld) HoldCreatedTaggregate(taggregate);
          isHeld = true;
-         WriteAndDispatch([WithIdentity(tevent)]);
+         WriteAndDispatch([RequireTeventIdentity(tevent)]);
       }));
       return taggregate;
    }
 
-   void HoldTheCreated(ITaggregate taggregate)
+   void HoldCreatedTaggregate(ITaggregate taggregate)
    {
       State.Assert(!_heldTaggregates.ContainsKey(taggregate.Id), $"Taggregate {taggregate.Id} is already in this unit of work.");
       _heldTaggregates.Add(taggregate.Id, taggregate);
    }
 
-   ///<summary>Writes and dispatches each tevent <paramref name="taggregate"/> publishes from now on, as it hands it out.</summary>
-   void FollowTheTeventStreamOf(ITaggregate taggregate) =>
-      _teventStreamSubscriptions.Add(taggregate.TeventStream.Subscribe(tevent => WriteAndDispatch([WithIdentity(tevent)])));
+   ///<summary>Writes and dispatches each tevent <paramref name="taggregate"/> publishes after subscription.</summary>
+   void SubscribeToTeventStream(ITaggregate taggregate) =>
+      _teventStreamSubscriptions.Add(taggregate.TeventStream.Subscribe(tevent => WriteAndDispatch([RequireTeventIdentity(tevent)])));
 
    void Hold(EntityId id, ITaggregate taggregate)
    {
@@ -113,15 +113,15 @@ sealed class TeventStoreSession : ITaggregateStoreSession
       }
    }
 
-   ///<summary>A tevent a kept taggregate published, as the store keeps it: with the identity its type promises.</summary>
-   ///<remarks>The store keeps only classes whose tevents have identity, so the cast can't fail while that holds.</remarks>
-   static ITaggregateTevent<ITaggregateTeventWithIdentity> WithIdentity(ITaggregateTevent<ITaggregateTevent> publishedTevent) =>
+   ///<summary>A published tevent with the identity required for persistence.</summary>
+   ///<remarks>The store persists only classes whose tevents have identity, so the cast can't fail while that holds.</remarks>
+   static ITaggregateTevent<ITaggregateTeventWithIdentity> RequireTeventIdentity(ITaggregateTevent<ITaggregateTevent> publishedTevent) =>
       publishedTevent as ITaggregateTevent<ITaggregateTeventWithIdentity>
    ?? throw new InvalidOperationException($"{publishedTevent.Tevent.GetType().FullName} has no identity, so a tevent store can't store it. A taggregate persisted in a tevent store publishes tevents implementing {nameof(ITaggregateTeventWithIdentity)}.");
 
-   public void AssertNoPublishHasFailed()
+   public void AssertNoPublicationFailures()
    {
-      var failed = _heldTaggregates.Values.Concat(_createdTaggregates).FirstOrDefault(it => ((ITaggregateStoreInternals)it).APublishHasFailed);
+      var failed = _heldTaggregates.Values.Concat(_createdTaggregates).FirstOrDefault(it => ((ITaggregateStoreInternals)it).HasPublicationFailure);
       State.Assert(failed == null, $"A publish failed on {failed!.GetType().Name} {failed.Id} in this unit of work, so its state can't be trusted. The unit of work rolls back.");
    }
 

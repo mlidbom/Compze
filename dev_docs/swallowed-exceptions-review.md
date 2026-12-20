@@ -483,14 +483,14 @@ So Magnus can see these were checked. Each either surfaces the failure or is fil
   `DatabaseTransactionAsTheDecision.Dispose`, filtered by the connection's state (SQLite back in autocommit mode).
 - **Cleanup, then rethrow:**
   - Tessaging: `NamedPipeClientConnectionPool` (`:95`, `:134`) and `BestEffortTeventDeliveryLeg.ReserveASlotOnEverySubscribersQueue`.
-  - Teventive: `StorageLock.PreparingAWrite`, `TaggregateFileStorage.Write` and `Taggregate.Publish`.
+  - Teventive: `StorageLock.PrepareWrite`, `TaggregateFileStorage.Write` and `Taggregate.Publish`.
   - Threading: `IAwaitableMutex.AwaitableMutex` (`:109`, `:121`), `MonitorCE` (`:109`) and `RunOnce`.
   - Sql: `DbConnectionPool.OpenConnection`/`OpenConnectionAsync`, `SqliteTransactionAsTheDecision.BeginWithTheGateTaken`
     and `DatabaseTransactionAsTheDecision.TakePartInTheAmbientTransaction`.
   - DbPool: the MsSql and PgSql reset's pool clearing.
   - Logging: `LevelLoggerExtensions.ExecutionTime*`.
 - **Wrapped with context, then rethrown:** `TessagesInFlightTracker.AwaitNoTessagesInFlightAsync`,
-  `TaggregateFileStorage.Load` and `TaggregateFileStorage.OpenLoadCache`, `TaggregateTableStorage.SnapshotIn`, `ExpressionUtil`,
+  `TaggregateFileStorage.Load` and `TaggregateFileStorage.OpenLoadCache`, `TaggregateTableStorage.RestoreSnapshot`, `ExpressionUtil`,
   `MatrixCombination.NameToEnum`, `TransactionScopeCE.CompleteAndDispose`, `IThreadGate`'s timeouts, and
   `CompzeMsSqlConnection.Open`, which turns `NotSupportedException` into `DurableResourceAlreadyInTheTransactionException`.
 - **Filtered by error code:**

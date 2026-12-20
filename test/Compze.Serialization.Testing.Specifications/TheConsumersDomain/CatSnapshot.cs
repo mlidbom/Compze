@@ -5,7 +5,7 @@ using JetBrains.Annotations;
 
 namespace Compze.Serialization.Testing.Specifications.TheConsumersDomain;
 
-///<summary>A <see cref="Cat"/>'s whole state, as a memory image state store keeps it. It no longer has the colour it once stored, keeps<br/>
+///<summary>A <see cref="Cat"/>'s whole state, as a memory image state store persists it. It no longer has the colour it once stored, retains<br/>
 /// <see cref="LivesLeft"/> under the name it had when it was stored, and computes <see cref="NameLength"/>, which it once stored.</summary>
 [RemovedMembers("Colour"), UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] //Its members are read and written by Compze's serializer.
 sealed class CatSnapshot(EntityId id, string name, string? nickname, Option<string> collar, IReadOnlyList<Toy> toys, Toy? favourite, int livesLeft)

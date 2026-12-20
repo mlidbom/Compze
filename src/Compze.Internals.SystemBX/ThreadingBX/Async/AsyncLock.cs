@@ -25,35 +25,35 @@ public interface IAsyncLock
    void SetTimeToWaitForStackTrace(WaitTimeout timeToWaitForStackTrace);
 
 
-#pragma warning disable CA1001 // The semaphore holds nothing to dispose: SemaphoreSlim allocates only its AvailableWaitHandle, which this never asks for. See IAsyncLock's remarks.
+#pragma warning disable CA1001 // The semaphore holds nothing to dispose: SemaphoreSlim allocates only its AvailableWaitHandle, which this never accesses. See IAsyncLock's remarks.
    internal sealed class AsyncLock : IAsyncLock
 #pragma warning restore CA1001
    {
       readonly SemaphoreSlim _semaphore = new(1, 1);
       ///<summary>The hold this flow took, or inherited from the flow it was started on. A flow carries the hold rather than a<br/>
       /// count of entrances: work started while the lock was held inherits it, and once the hold has ended it lets no one in.</summary>
-      readonly AsyncLocal<Hold?> _holdOfThisFlow = new();
+      readonly AsyncLocal<Hold?> _currentFlowHold = new();
       readonly AsyncLockTimeouts _timeouts;
 
       internal AsyncLock(LockTimeout timeout) => _timeouts = new AsyncLockTimeouts(timeout);
 
-      public void SetTimeToWaitForStackTrace(WaitTimeout timeToWaitForStackTrace) => _timeouts.SetTimeToWaitForStackTrace(timeToWaitForStackTrace);
+      public void SetTimeToWaitForStackTrace(WaitTimeout timeToWaitForStackTrace) => _timeouts.SetStackTraceFetchTimeout(timeToWaitForStackTrace);
 
       public async Task<Unit> LockedAsync(Func<Task> lockedAction, CancellationToken cancellationToken = default) => await LockedAsync(lockedAction.ToAsyncFunc(), cancellationToken).caf();
 
       public async Task<TReturn> LockedAsync<TReturn>(Func<Task<TReturn>> lockedAction, CancellationToken cancellationToken = default)
       {
          cancellationToken.ThrowIfCancellationRequested();
-         var hold = _holdOfThisFlow.Value;
-         if(hold?.TryEnterAgain() != true)
+         var hold = _currentFlowHold.Value;
+         if(hold?.TryReenter() != true)
          {
             if(!await _semaphore.WaitAsync(_timeouts.Timeout, cancellationToken).caf())
             {
-               throw _timeouts.TimedOut();
+               throw _timeouts.CreateTimeoutException();
             }
 
             hold = new Hold();
-            _holdOfThisFlow.Value = hold; //An async method's changes to its flow don't reach its caller's.
+            _currentFlowHold.Value = hold; //An async method's changes to its flow don't reach its caller's.
          }
 
          try
@@ -71,17 +71,17 @@ public interface IAsyncLock
       public TReturn Locked<TReturn>(Func<TReturn> lockedAction, CancellationToken cancellationToken = default)
       {
          cancellationToken.ThrowIfCancellationRequested();
-         var holdBefore = _holdOfThisFlow.Value;
-         var hold = holdBefore;
-         if(hold?.TryEnterAgain() != true)
+         var previousHold = _currentFlowHold.Value;
+         var hold = previousHold;
+         if(hold?.TryReenter() != true)
          {
             if(!_semaphore.Wait(_timeouts.Timeout, cancellationToken))
             {
-               throw _timeouts.TimedOut();
+               throw _timeouts.CreateTimeoutException();
             }
 
             hold = new Hold();
-            _holdOfThisFlow.Value = hold;
+            _currentFlowHold.Value = hold;
          }
 
          try
@@ -91,7 +91,7 @@ public interface IAsyncLock
          finally
          {
             Exit(hold);
-            _holdOfThisFlow.Value = holdBefore; //A synchronous method changes its caller's flow: this leaves it as it was.
+            _currentFlowHold.Value = previousHold; //A synchronous method changes its caller's flow: this leaves it as it was.
          }
       }
 
@@ -99,7 +99,7 @@ public interface IAsyncLock
       {
          if(hold.Leave())
          {
-            _timeouts.TheHolderReleases();
+            _timeouts.OnLockRelease();
             _semaphore.Release();
          }
       }
@@ -110,7 +110,7 @@ public interface IAsyncLock
          int _entrances = 1;
 
          ///<summary>Enters the hold again, unless it has ended. An ended hold stays ended.</summary>
-         internal bool TryEnterAgain()
+         internal bool TryReenter()
          {
             var entrances = Volatile.Read(ref _entrances);
             while(entrances > 0)

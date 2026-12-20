@@ -30,7 +30,7 @@ public class The_interner : UniversalTestBase
 
    static ITypeMap MappedDeployment() => new TypeMapBuilder().MapTypesFromAssemblyContaining<AssemblyTypeMapper>().Build();
 
-   ITypeIdInterner InternerOver(ITypeMap typeMap) => TypeIdInterner.For(_container.Resolve<ITypeIdInternerPersistence>(), typeMap);
+   ITypeIdInterner InternerOver(ITypeMap typeMap) => TypeIdInterner.For(_container.RootResolver.Resolve<ITypeIdInternerPersistence>(), typeMap);
 
    static TypeId IdOf(ITypeMap map) => map.GetId(typeof(CQRS.UserRegistered));
 

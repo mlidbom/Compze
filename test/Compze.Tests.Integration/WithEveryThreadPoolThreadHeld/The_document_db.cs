@@ -43,13 +43,13 @@ public class The_document_db : UniversalTestBase
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    string NameOfTheDogASynchronousReadGets() =>
-      BlockedThreadPool.Run(() => _container.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<Dog>(_dog.Id).Name));
+      BlockedThreadPool.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<Dog>(_dog.Id).Name));
 
    IReadOnlyList<string> NamesOfTheDogsASynchronousBulkReadGets() =>
-      BlockedThreadPool.Run(() => _container.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAll<Dog>().Select(it => it.Name).ToList()));
+      BlockedThreadPool.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAll<Dog>().Select(it => it.Name).ToList()));
 
    IReadOnlyList<string> NamesOfTheDogsASynchronousReadOfTheirIdsGets() =>
-      BlockedThreadPool.Run(() => _container.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().GetAll<Dog>([_dog.Id]).Select(it => it.Name).ToList()));
+      BlockedThreadPool.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().GetAll<Dog>([_dog.Id]).Select(it => it.Name).ToList()));
 
    string NameOfTheNewDogASynchronousUnitOfWorkSavesAndGets() =>
       BlockedThreadPool.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
@@ -71,7 +71,7 @@ public class The_document_db : UniversalTestBase
       BlockedThreadPool.Run(() =>
       {
          _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.DocumentDbUpdater().Delete<Dog>(_dog.Id));
-         return _container.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAllIds<Dog>().ToList());
+         return _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAllIds<Dog>().ToList());
       });
 
    ///<summary>Every call to the database so far was synchronous: the dog's save and the user's registration.</summary>

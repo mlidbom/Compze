@@ -19,42 +19,42 @@ sealed class RootClass
    internal string BaseClass { get; }
 
    /// <summary>Whether it has a constructor that takes the taggregate's id: the class it derives from has one.</summary>
-   internal bool TakesTheTaggregatesId { get; }
+   internal bool HasTaggregateIdParameter { get; }
 
    /// <summary>The name of that constructor's parameter, such as <c>userId</c> for <c>UserTevent</c>.</summary>
-   internal string TheTaggregatesIdParameter { get; }
+   internal string TaggregateIdParameterName { get; }
 
-   RootClass(INamedTypeSymbol @interface, string baseClass, bool takesTheTaggregatesId)
+   RootClass(INamedTypeSymbol @interface, string baseClass, bool hasTaggregateIdParameter)
    {
       Interface = @interface;
-      Name = TeventClassShape.TheClassNameOf(@interface);
-      Accessibility = TeventClassShape.TheAccessibilityOf(@interface);
+      Name = TeventClassShape.GetClassName(@interface);
+      Accessibility = TeventClassShape.GetAccessibility(@interface);
       BaseClass = baseClass;
-      TakesTheTaggregatesId = takesTheTaggregatesId;
+      HasTaggregateIdParameter = hasTaggregateIdParameter;
       var taggregate = Name.EndsWith("Tevent", StringComparison.Ordinal) && Name.Length > "Tevent".Length ? Name.Substring(0, Name.Length - "Tevent".Length) : "Taggregate";
-      TheTaggregatesIdParameter = TeventClassShape.TheParameterNameOf($"{taggregate}Id");
+      TaggregateIdParameterName = TeventClassShape.GetParameterName($"{taggregate}Id");
    }
 
    /// <summary>The class to add for <paramref name="root"/>, or null where the class it derives from can't be found.</summary>
-   internal static RootClass? For(INamedTypeSymbol root, TaggregateTevents tevents, Compilation compilation, Spelling spelling)
+   internal static RootClass? FromInterface(INamedTypeSymbol root, TaggregateTevents tevents, Compilation compilation, Spelling spelling)
    {
-      if(root.Interfaces.Any(it => it.Name == "ITaggregateTeventWithIdentity" && tevents.IsCompzes(it))) return new RootClass(root, "TaggregateTeventWithIdentity", takesTheTaggregatesId: true);
-      if(root.Interfaces.Any(it => tevents.IsWhatOnlyARootDirectlyExtends(it))) return new RootClass(root, "TaggregateTevent", takesTheTaggregatesId: true);
+      if(root.Interfaces.Any(it => it.Name == "ITaggregateTeventWithIdentity" && tevents.IsCompzeSymbol(it))) return new RootClass(root, "TaggregateTeventWithIdentity", hasTaggregateIdParameter: true);
+      if(root.Interfaces.Any(it => tevents.IsRootOnlyBaseInterface(it))) return new RootClass(root, "TaggregateTevent", hasTaggregateIdParameter: true);
 
-      var inheritedRoot = root.Interfaces.FirstOrDefault(tevents.IsARoot);
-      if(inheritedRoot is null || new TeventClassesOfTheAssembly(inheritedRoot.ContainingAssembly).TheClassDeclaring(inheritedRoot) is not {} inheritedRootsClass) return null;
-      var takesTheTaggregatesId = inheritedRootsClass.InstanceConstructors.Any(it => it.Parameters.Length == 1 && it.Parameters[0].Type.Name == "EntityId" && IsCallableFromADerivedClassIn(compilation, it));
-      return new RootClass(root, spelling.Of(inheritedRootsClass), takesTheTaggregatesId);
+      var inheritedRoot = root.Interfaces.FirstOrDefault(tevents.IsRoot);
+      if(inheritedRoot is null || new AssemblyTeventClasses(inheritedRoot.ContainingAssembly).FindDeclaringClass(inheritedRoot) is not {} baseRootClass) return null;
+      var hasTaggregateIdConstructor = baseRootClass.InstanceConstructors.Any(it => it.Parameters.Length == 1 && it.Parameters[0].Type.Name == "EntityId" && IsAccessibleToDerivedClass(compilation, it));
+      return new RootClass(root, spelling.FormatType(baseRootClass), hasTaggregateIdConstructor);
    }
 
-   static bool IsCallableFromADerivedClassIn(Compilation compilation, IMethodSymbol constructor) =>
+   static bool IsAccessibleToDerivedClass(Compilation compilation, IMethodSymbol constructor) =>
       constructor.DeclaredAccessibility is Microsoft.CodeAnalysis.Accessibility.Public or Microsoft.CodeAnalysis.Accessibility.Protected or Microsoft.CodeAnalysis.Accessibility.ProtectedOrInternal
       || constructor.DeclaredAccessibility is Microsoft.CodeAnalysis.Accessibility.Internal or Microsoft.CodeAnalysis.Accessibility.ProtectedAndInternal
       && SymbolEqualityComparer.Default.Equals(constructor.ContainingAssembly, compilation.Assembly);
 
    /// <summary>Its constructors, as a class nested in it calls them.</summary>
    internal IReadOnlyList<BaseConstructor> Constructors =>
-      TakesTheTaggregatesId
-         ? [new BaseConstructor([], false), new BaseConstructor([new ConstructorParameter("EntityId", TheTaggregatesIdParameter)], true)]
+      HasTaggregateIdParameter
+         ? [new BaseConstructor([], false), new BaseConstructor([new ConstructorParameter("EntityId", TaggregateIdParameterName)], true)]
          : [new BaseConstructor([], false)];
 }

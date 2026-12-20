@@ -21,11 +21,11 @@ sealed class MsSqlTeventStoreMigrator : ISerializedDataStoreMigrator
    public Task<IAsyncDisposable> TakeExclusiveUseAsync(CancellationToken cancellationToken) => TeventTableMigration.TakeExclusiveUseAsync();
 
    public Task VerifyStoredTypesAreMappedAsync(ISerializedDataMigration migration, CancellationToken cancellationToken) =>
-      migration.ExecuteBatchAsync(async session => _tevents.AssertTheTypesOfTheTeventsAreMapped(
+      migration.ExecuteBatchAsync(async session => _tevents.AssertStoredTeventTypesMapped(
                                      await session.ReadRowsAsync(command => command.SetCommandText($"""
                                                                                                    SELECT t.{Tevent.TeventType}, MAX(n.{InternedTypes.CurrentName})
                                                                                                    FROM {Tevent.TableName} t LEFT JOIN {InternedTypes.TableName} n ON n.{InternedTypes.Id} = t.{Tevent.TeventType}
-                                                                                                   WHERE {TeventTableMigration.ARowTheStoreReads}
+                                                                                                   WHERE {TeventTableMigration.EffectiveTeventFilter}
                                                                                                    GROUP BY t.{Tevent.TeventType}
                                                                                                    """),
                                                                  reader => new TeventTableMigration.StoredTeventType(reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetString(1)),
@@ -34,17 +34,17 @@ sealed class MsSqlTeventStoreMigrator : ISerializedDataStoreMigrator
 
    public Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
    {
-      var rewriting = _tevents.RewritingFrom(migration.From, migration.VerifyRewrittenValue);
+      var rewriter = _tevents.CreateTeventRewriter(migration.From, migration.VerifyRewrittenValue);
       return migration.RewriteInBatchesAsync(prepareRead: (command, after, batchSize) => ((SqlCommand)command).SetCommandText($"""
                                                                                                                        SELECT TOP ({batchSize}) {Tevent.InsertionOrder}, {Tevent.TeventId}, {Tevent.TeventType}, {Tevent.Tevent} FROM {Tevent.TableName}
-                                                                                                                       WHERE {Tevent.InsertionOrder} > @after AND {TeventTableMigration.ARowTheStoreReads}
+                                                                                                                       WHERE {Tevent.InsertionOrder} > @after AND {TeventTableMigration.EffectiveTeventFilter}
                                                                                                                        ORDER BY {Tevent.InsertionOrder}
                                                                                                                        """)
                                                                                                        .AddParameter("after", after ?? 0),
                                              readRow: reader => (Key: reader.GetInt64(0), TeventId: reader.GetGuid(1), TypeId: reader.GetInt32(2), Tevent: reader.GetString(3)),
                                              keyOf: row => row.Key,
                                              prepareUpdate: (command, row) => ((SqlCommand)command).SetCommandText($"UPDATE {Tevent.TableName} SET {Tevent.Tevent} = @tevent WHERE {Tevent.InsertionOrder} = @key")
-                                                                                            .AddNVarcharMaxParameter("tevent", rewriting.Rewrite(row.TeventId, row.TypeId, row.Tevent))
+                                                                                            .AddNVarcharMaxParameter("tevent", rewriter.Rewrite(row.TeventId, row.TypeId, row.Tevent))
                                                                                             .AddParameter("key", row.Key),
                                              cancellationToken: cancellationToken);
    }

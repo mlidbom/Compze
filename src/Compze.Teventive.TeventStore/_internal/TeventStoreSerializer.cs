@@ -12,24 +12,24 @@ using Compze.TypeIdentifiers.DependencyInjection;
 
 namespace Compze.Teventive.TeventStore._internal;
 
-///<summary>The tevent store's serializer: what it writes of each tevent it stores, wrapped as its taggregate publishes it, and reads back.</summary>
+///<summary>The tevent store's serializer: what it writes of each tevent it persists, wrapped as its taggregate publishes it, and reads back.</summary>
 sealed class TeventStoreSerializer
 {
    readonly ICompzeSerializer _serializer;
 
    internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar)
-      => RequireTheTypeMappingsItNeeds(registrar)
+      => RequireTeventTypeMappings(registrar)
         .Register(Singleton.For<TeventStoreSerializer>()
                            .CreatedBy((ITypeMap typeMap) => new TeventStoreSerializer(typeMap)));
 
    ///<summary>Requires of the container's type map the mappings of the assemblies whose types every stored tevent's serialization may hold.</summary>
-   internal static IComponentRegistrar RequireTheTypeMappingsItNeeds(IComponentRegistrar registrar)
+   internal static IComponentRegistrar RequireTeventTypeMappings(IComponentRegistrar registrar)
       => registrar
         .RequireMappedTypesFromAssemblyContaining<EntityId>()
         .RequireMappedTypesFromAssemblyContaining<IExactlyOnceTevent>()
         .RequireMappedTypesFromAssemblyContaining<ITaggregateTevent>();
 
-   internal TeventStoreSerializer(ITypeMap typeMap) : this(ICompzeSerializer.For(typeMap, IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql)) {}
+   internal TeventStoreSerializer(ITypeMap typeMap) : this(ICompzeSerializer.For(typeMap, IgnoreTaggregateTeventPropertiesStoredInSqlColumns)) {}
 
    TeventStoreSerializer(ICompzeSerializer serializer) => _serializer = serializer;
 
@@ -37,7 +37,7 @@ sealed class TeventStoreSerializer
    /// versions, as a migration reads what was stored before a change declared in a later version, leaving out what the store's columns<br/>
    /// hold, as this store's own serializer does. See <see cref="ICompzeSerializer.At"/>.</summary>
    internal static TeventStoreSerializer At(SerializedDataVersions versions, ITypeMap typeMap) =>
-      new(ICompzeSerializer.At(versions, typeMap, IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql));
+      new(ICompzeSerializer.At(versions, typeMap, IgnoreTaggregateTeventPropertiesStoredInSqlColumns));
 
    ///<summary>Serializes the whole wrapped tevent - the <see cref="ITaggregateTevent{TTeventInterface}"/> wrapper with its inner tevent inside - as one object graph.</summary>
    internal string Serialize(ITaggregateTevent<ITaggregateTeventWithIdentity> wrappedTevent) => _serializer.Serialize(wrappedTevent);
@@ -45,9 +45,9 @@ sealed class TeventStoreSerializer
    ///<summary>Deserializes a wrapped tevent: <paramref name="wrapperTeventType"/> is the closed wrapper type the tevent was persisted under.</summary>
    internal ITaggregateTevent<ITaggregateTeventWithIdentity> Deserialize(Type wrapperTeventType, string json) => (ITaggregateTevent<ITaggregateTeventWithIdentity>)_serializer.Deserialize(wrapperTeventType, json)!;
 
-   ///<summary>Leaves out what <see cref="TaggregateTevent"/> and <see cref="TaggregateTeventWithIdentity"/> declare: the tevent store stores it<br/>
+   ///<summary>Leaves out what <see cref="TaggregateTevent"/> and <see cref="TaggregateTeventWithIdentity"/> declare: the tevent store persists it<br/>
    /// in columns of its own, and sets it on each tevent it reads.</summary>
-   static void IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql(JsonTypeInfo typeInfo)
+   static void IgnoreTaggregateTeventPropertiesStoredInSqlColumns(JsonTypeInfo typeInfo)
    {
       if(typeInfo.Kind != JsonTypeInfoKind.Object) return;
 

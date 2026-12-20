@@ -160,8 +160,8 @@ sealed class EndpointTessagesMigration
       {
          _migration = migration;
          _asStored = TessagingSerializer.At(from, migration._typeMap);
-         _asRead = IStoredJson.At(from, migration._typeMap, Option.IsAnAbsenceOfAValue);
-         _asReadSkippingUnknownMembers = IStoredJson.SkippingUnknownMembersAt(from, migration._typeMap, Option.IsAnAbsenceOfAValue);
+         _asRead = IStoredJson.At(from, migration._typeMap, Option.IsNoneType);
+         _asReadSkippingUnknownMembers = IStoredJson.SkippingUnknownMembersAt(from, migration._typeMap, Option.IsNoneType);
          _verify = verify;
       }
 

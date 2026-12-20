@@ -14,7 +14,7 @@ sealed class TaggregateStoreCalls
    bool _inUse;
    Thread? _synchronousCaller;
    bool _transactionEnded;
-   readonly List<Action> _toDoWhenIdle = [];
+   readonly List<Action> _idleCallbacks = [];
 
    ///<summary>Enters a synchronous call. The outer call already holds the unit of work when its callback calls back into the store.</summary>
    internal IDisposable? BeginSynchronous()
@@ -42,7 +42,7 @@ sealed class TaggregateStoreCalls
 
    ///<summary>Reserves the unit of work across the awaits of its asynchronous prepare, which, as <see cref="BeginPrepare"/>, requires every<br/>
    /// outstanding store call to have returned: or null when its transaction has ended, as when it rolled back, so that nothing is to be prepared.</summary>
-   internal IDisposable? TryBeginPreparingAsynchronously()
+   internal IDisposable? TryBeginAsynchronousPrepare()
    {
       using var locked = _monitor.TakeLock();
       return _transactionEnded ? null : BeginOutermost(null);
@@ -58,15 +58,15 @@ sealed class TaggregateStoreCalls
 
    void EndOutermost()
    {
-      List<Action> toDo;
+      List<Action> idleCallbacks;
       using(_monitor.TakeLock())
       {
          _inUse = false;
          _synchronousCaller = null;
-         toDo = [.._toDoWhenIdle];
-         _toDoWhenIdle.Clear();
+         idleCallbacks = [.._idleCallbacks];
+         _idleCallbacks.Clear();
       }
-      toDo.ForEach(it => it());
+      idleCallbacks.ForEach(it => it());
    }
 
    ///<summary>Runs a synchronous part of the current asynchronous get that can invoke consumer code, such as a snapshot
@@ -94,18 +94,18 @@ sealed class TaggregateStoreCalls
    internal void CompleteWhenIdle(Action completeSessions)
    {
       using(_monitor.TakeLock()) _transactionEnded = true;
-      WhenIdle(completeSessions);
+      OnIdle(completeSessions);
    }
 
    ///<summary>Runs <paramref name="action"/> once no store call is under way: now, or as the call under way ends, after what was to be done<br/>
    /// before it. The transaction can end while a call is under way on another thread, such as the asynchronous prepare, when it rolls back.</summary>
-   internal void WhenIdle(Action action)
+   internal void OnIdle(Action action)
    {
       using(_monitor.TakeLock())
       {
          if(_inUse)
          {
-            _toDoWhenIdle.Add(action);
+            _idleCallbacks.Add(action);
             return;
          }
       }

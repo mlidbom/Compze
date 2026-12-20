@@ -27,7 +27,7 @@ public static partial class Composite_taggregate_specification
       public After_constructing_root_taggregate_with_name_root_and_slaving_a_tuery_model_to_the_taggregates_tevents()
       {
          _taggregateId = EntityId.New();
-         _taggregate = new CompositeTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
+         _taggregate = new CompositeTaggregate(ContainerTaggregateDependencies.SystemClockDependencies);
          _queryModel = new RootQueryModel();
          ((ITaggregate<ICompositeTaggregateTevent>)_taggregate).TeventStream.Subscribe(_queryModel.ApplyTevent);
          _taggregate.PublishCreated("root", _taggregateId);

@@ -16,24 +16,24 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.Clock;
 /// which sets the end of a lease's term by the time it reads now, a term after it.</summary>
 public class A_taggregate_whose_containers_clock_is_a_FakeTimeProvider : UniversalTestBase
 {
-   static readonly DateTimeOffset AWholeSecond = new(2031, 1, 1, 0, 0, 0, TimeSpan.Zero);
+   static readonly DateTimeOffset StartOfSecond = new(2031, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-   ///<summary>Seven ticks, 700 nanoseconds, past <see cref="AWholeSecond"/>: less than a microsecond, which the time a taggregate reads<br/>
+   ///<summary>Seven ticks, 700 nanoseconds, past <see cref="StartOfSecond"/>: less than a microsecond, which the time a taggregate reads<br/>
    /// leaves out.</summary>
-   static readonly DateTimeOffset Start = AWholeSecond.AddTicks(7);
+   static readonly DateTimeOffset Start = StartOfSecond.AddTicks(7);
 
    static readonly TimeSpan Term = TimeSpan.FromDays(30);
-   static readonly TimeSpan ADay = TimeSpan.FromDays(1);
+   static readonly TimeSpan OneDay = TimeSpan.FromDays(1);
    readonly FakeTimeProvider _clock = new(Start);
    readonly Lease _lease;
 
-   public A_taggregate_whose_containers_clock_is_a_FakeTimeProvider() => _lease = new Lease(ContainerTaggregateDependencies.WithTheClock(_clock));
+   public A_taggregate_whose_containers_clock_is_a_FakeTimeProvider() => _lease = new Lease(ContainerTaggregateDependencies.FromClock(_clock));
 
    public class that_grants_a_lease : A_taggregate_whose_containers_clock_is_a_FakeTimeProvider
    {
       public that_grants_a_lease() => _lease.Grant(EntityId.New(), Term);
 
-      [XF] public void the_lease_expires_a_term_after_the_clocks_time_cut_to_whole_microseconds() => _lease.ExpiresAt.Must().Be(AWholeSecond + Term);
+      [XF] public void the_lease_expires_a_term_after_the_clocks_time_cut_to_whole_microseconds() => _lease.ExpiresAt.Must().Be(StartOfSecond + Term);
 
       [XF] public void the_lease_expires_a_term_after_the_time_stamp_of_the_tevent_that_started_its_term() => _lease.ExpiresAt.Must().Be(_lease.TermStartedAt + Term);
 
@@ -41,11 +41,11 @@ public class A_taggregate_whose_containers_clock_is_a_FakeTimeProvider : Univers
       {
          public and_renews_it_after_the_clock_moves_a_day()
          {
-            _clock.Advance(ADay);
+            _clock.Advance(OneDay);
             _lease.Renew(Term);
          }
 
-         [XF] public void the_lease_expires_a_term_after_the_moved_time_cut_to_whole_microseconds() => _lease.ExpiresAt.Must().Be(AWholeSecond + ADay + Term);
+         [XF] public void the_lease_expires_a_term_after_the_moved_time_cut_to_whole_microseconds() => _lease.ExpiresAt.Must().Be(StartOfSecond + OneDay + Term);
 
          [XF] public void the_lease_expires_a_term_after_the_time_stamp_of_the_tevent_that_started_its_new_term() => _lease.ExpiresAt.Must().Be(_lease.TermStartedAt + Term);
       }

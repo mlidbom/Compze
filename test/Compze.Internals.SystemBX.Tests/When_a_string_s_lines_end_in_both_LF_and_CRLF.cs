@@ -3,7 +3,7 @@ namespace Compze.Internals.SystemBX.Tests;
 /// <summary>
 /// The line helpers split a string at every line ending, whichever the string has, and end the lines they return in<br/>
 /// <see cref="Environment.NewLine"/>. A raw string literal holds the line endings of the source file it was compiled from,<br/>
-/// so a package built on Linux and run on Windows hands them text whose lines end in LF.
+/// so a package built on Linux and run on Windows supplies text whose lines end in LF.
 /// </summary>
 public class When_a_string_s_lines_end_in_both_LF_and_CRLF
 {

@@ -103,7 +103,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
    /// which the specification's pool shares, and the process's own pool joins: the same one for every process, as a replacement takes over<br/>
    /// what the process it replaces left behind.</summary>
    Task<DbPool.SharedReservation> TheEndpointHostProcessesDatabaseAsync() =>
-      _root.Resolve<DbPool.IDbPool>().DatabaseFor("endpoint host process").SharedWithAnotherProcessAsync();
+      _root.RootResolver.Resolve<DbPool.IDbPool>().DatabaseFor("endpoint host process").SharedWithAnotherProcessAsync();
 
    protected override async Task DisposeAsyncInternal()
    {

@@ -31,7 +31,7 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
 
       new class CollectionManager(IParent parent) : Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter>.CollectionManager(parent)
       {
-         protected override bool Removes(TEntityTevent tevent) => tevent is TEntityRemovedTevent;
+         protected override bool IsRemovalTevent(TEntityTevent tevent) => tevent is TEntityRemovedTevent;
       }
    }
 }

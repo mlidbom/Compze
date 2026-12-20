@@ -171,7 +171,7 @@ group, with its new sname for Magnus to see, marked as following from this decis
 `FileSystemInMemory.NonThreadSafeFiles.RestartMachine`. `EndpointProcessLock.HandsOverBetweenProcesses`, a boolean of
 another meaning, waits for the internals pass.
 
-**A fact named by a renamed member follows at once:** `GetPath_a_class_the_store_does_not_keep_throws_naming_the_class`.
+**A fact named by a renamed member follows at once:** `GetPath_a_class_the_store_does_not_persist_throws_naming_the_class`.
 
 **History stays as written:** the records of the finished taggregate store spike, in
 `dev_docs/taggregate-improvements`, say the snames decided then.
@@ -247,7 +247,7 @@ in one release of Compze.TypeIdentifiers, 0.72.0-alpha. They are not part of thi
 snames on [More of them](cloyt:topic?id=b00957b4fedb4cc38c0f70113199bb2c) too: "Those names are all approved. Go :)".
 
 **Released, 2026-12-20:** Compze.TypeIdentifiers 0.72.0-alpha has all five. Compze takes it since 0.87.0-alpha, where
-`TheBuildsVersions.cs` of Compze.Serialization.Testing reads `ITypeMap.Assemblies`. Compze.Infrastructure's main has
+`BuildDataVersions.cs` of Compze.Serialization.Testing reads `ITypeMap.Assemblies`. Compze.Infrastructure's main has
 none of the old snames left in its source.
 
 | Today | After |

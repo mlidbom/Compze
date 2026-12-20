@@ -23,7 +23,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Serialization.When_a_document_holds_bytes_behind_sequence_interfaces.Document>("2bef6a75-c9ca-467a-abbf-f3aa8dee6f0a")
          .Map<Serialization.Delivery>("214df222-f520-42bb-bf0f-94d57cc7a724")
          .Map<Serialization.Novel>("8c15b623-a7af-4799-8951-df451a9c0374")
-         .MapOpenGeneric(typeof(Serialization.Crate<>), Serialization.Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database.CrateTypeGuid)
+         .MapOpenGeneric(typeof(Serialization.Crate<>), Serialization.Given_a_memory_image_state_store_persisting_shelves_in_the_domain_database.CrateTypeGuid)
          .Map<Serialization.When_an_endpoint_sends_a_union.RouteDelivery>("61bfadff-bbb2-4664-8143-0428f31ae19a")
          .Map<Serialization.When_an_endpoint_sends_a_union.ConfirmRoute>("53cea834-2eb8-47d1-82fe-e1eba4b4592d")
          .Map<Serialization.When_an_endpoint_sends_a_union.ConfirmedRoute>("1959f0cf-a122-4ed1-aa25-b839bd35c004")

@@ -22,9 +22,9 @@ public class Given_a_tevent_store_whose_participation_handler_changes_a_new_user
 {
    readonly IDependencyInjectionContainer _container;
    readonly EntityId _userId = EntityId.New();
-   readonly List<string> _receivedByTheHandlers = [];
+   readonly List<string> _handlerDeliveries = [];
    readonly User _userRegistered;
-   User? _userTheHandlerGot;
+   User? _userResolvedByHandler;
 
    public Given_a_tevent_store_whose_participation_handler_changes_a_new_user_as_it_is_registered()
    {
@@ -32,10 +32,10 @@ public class Given_a_tevent_store_whose_participation_handler_changes_a_new_user
                                                              composeEngine: engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
                                                                 .ForTevent((IUserTevent.Registered it, ITaggregateStoreUpdater taggregates) =>
                                                                  {
-                                                                    _userTheHandlerGot = taggregates.GetForUpdate<User>(it.TaggregateId);
-                                                                    _userTheHandlerGot.ChangeEmail("changed@example.com");
+                                                                    _userResolvedByHandler = taggregates.GetForUpdate<User>(it.TaggregateId);
+                                                                    _userResolvedByHandler.ChangeEmail("changed@example.com");
                                                                  })
-                                                                .ForTevent((IUserTevent it) => _receivedByTheHandlers.Add(it.GetType().Name))),
+                                                                .ForTevent((IUserTevent it) => _handlerDeliveries.Add(it.GetType().Name))),
                                                              declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)));
 
       _userRegistered = _container.ExecuteUnitOfWork(unitOfWork => User.Register(unitOfWork.TaggregateStoreUpdater(), "registered@example.com", "password", _userId));
@@ -43,10 +43,10 @@ public class Given_a_tevent_store_whose_participation_handler_changes_a_new_user
 
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
-   [PCT] public void the_handler_got_the_very_user_being_registered() => _userTheHandlerGot.Must().ReferenceEqual(_userRegistered);
+   [PCT] public void the_handler_got_the_very_user_being_registered() => _userResolvedByHandler.Must().ReferenceEqual(_userRegistered);
 
    [PCT] public void the_handlers_received_its_tevents_once_each_in_the_order_published() =>
-      _receivedByTheHandlers.Must().SequenceEqual([nameof(UserRegistered), nameof(UserChangedEmail)]);
+      _handlerDeliveries.Must().SequenceEqual([nameof(UserRegistered), nameof(UserChangedEmail)]);
 
    [PCT] public void the_user_loaded_afterwards_has_the_email_the_handler_gave_it() =>
       _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<User>(_userId).Email).Must().Be("changed@example.com");

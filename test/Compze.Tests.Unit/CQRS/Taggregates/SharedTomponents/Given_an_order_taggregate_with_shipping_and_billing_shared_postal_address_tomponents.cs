@@ -10,11 +10,11 @@ using Compze.xUnitBDD;
 namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponents;
 
 ///<summary>Shared tomponents through one taggregate: an order owns TWO <see cref="PostalAddress"/> members whose inner tevent types are identical,<br/>
-/// so ONLY each slot's adopting wrapper tevent (<see cref="IShippingAddressTevent{T}"/> vs <see cref="IBillingAddressTevent{T}"/>) tells them apart -<br/>
+/// so ONLY each slot's adopting wrapper tevent (<see cref="IShippingAddressTevent{T}"/> vs <see cref="IBillingAddressTevent{T}"/>) distinguishes them -<br/>
 /// for routing tevents back to the right member, for what history records, and for what subscribers can subscribe to.</summary>
 public class Given_an_order_taggregate_with_shipping_and_billing_shared_postal_address_tomponents
 {
-   readonly OrderTaggregate _order = new(ContainerTaggregateDependencies.WithTheSystemClock);
+   readonly OrderTaggregate _order = new(ContainerTaggregateDependencies.SystemClockDependencies);
    readonly PublishedTeventRecorder _published;
 
    public Given_an_order_taggregate_with_shipping_and_billing_shared_postal_address_tomponents()

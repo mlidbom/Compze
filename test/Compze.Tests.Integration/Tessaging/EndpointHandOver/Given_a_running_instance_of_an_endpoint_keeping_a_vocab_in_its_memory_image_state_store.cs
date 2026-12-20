@@ -54,7 +54,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
    }
 
    ///<summary>The endpoint's domain database, which every instance joins.</summary>
-   private protected IReservedDatabase TheDomainDatabase => _root.Resolve<IDbPool>().DatabaseFor(VocabKeeper.Id.ToString());
+   private protected IReservedDatabase TheDomainDatabase => _root.RootResolver.Resolve<IDbPool>().DatabaseFor(VocabKeeper.Id.ToString());
 
    protected override async Task InitializeAsyncInternal()
    {
