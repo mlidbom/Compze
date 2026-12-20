@@ -50,7 +50,7 @@ follow the [term sheet](../term-sheet.md).
 
 - A **handling attempt** runs under a **handling attempt timeout**. A registration limits concurrent handling attempts.
 - A **permanent failure** cannot be resolved by retrying the same input on the same deployment.
-- The stored spellings in `AtLeastOnce.AttemptState`, `TommandRunnerOwnership.Ownership` and the lock files are unchanged.
+- The SQL columns for `AtLeastOnce.AttemptState` and `AtLeastOnce.TommandRunnerOwnershipState` and the lock files retain their stored spellings.
   The serialized specification property `OutsideStep.NoEndpointCanDeserializeIt` also retains its spelling.
 
 ## Inbox and handling order

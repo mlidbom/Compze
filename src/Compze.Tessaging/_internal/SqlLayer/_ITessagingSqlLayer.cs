@@ -417,6 +417,27 @@ interface ITessagingSqlLayer
       public const string FailingTimeMilliseconds = "FailingTimeMilliseconds"; //Not nameof so that code refactoring does not break storage
       public const string MarkedFailedUtc = "MarkedFailedUtc"; //Not nameof so that code refactoring does not break storage
       public const string FailedWrappedTeventTypeId = "FailedWrappedTeventTypeId"; //Not nameof so that code refactoring does not break storage
+
+      //review-naming: the six columns of an at-least-once tommand's attempt, proposed on the topic "Tommand attempts: columns instead of JSON".
+      public const string AttemptNumber = "AttemptNumber"; //Not nameof so that code refactoring does not break storage
+      public const string AttemptGeneration = "AttemptGeneration"; //Not nameof so that code refactoring does not break storage
+      public const string AttemptPhase = "AttemptPhase"; //Not nameof so that code refactoring does not break storage
+      public const string RetryDueUtc = "RetryDueUtc"; //Not nameof so that code refactoring does not break storage
+      public const string LastFailureUtc = "LastFailureUtc"; //Not nameof so that code refactoring does not break storage
+      public const string LastFailureWasTimeout = "LastFailureWasTimeout"; //Not nameof so that code refactoring does not break storage
+   }
+
+   ///<summary>The columns of the endpoint's one row of <see cref="EndpointTableSet.TommandRunnerOwnership"/>, which store its<br/>
+   /// <see cref="TessageBus._internal.AtLeastOnce.TommandRunnerOwnershipState"/>.</summary>
+   public static class TommandRunnerOwnershipSchemaStrings
+   {
+      ///<summary>The key of the table's one row, which is always 1.</summary>
+      public const string Slot = "Slot"; //Not nameof so that code refactoring does not break storage
+      public const string StoreId = "StoreId"; //Not nameof so that code refactoring does not break storage
+      public const string LockDomainId = "LockDomainId"; //Not nameof so that code refactoring does not break storage
+      public const string Generation = "Generation"; //Not nameof so that code refactoring does not break storage
+      public const string Location = "Location"; //Not nameof so that code refactoring does not break storage
+      public const string MachineId = "MachineId"; //Not nameof so that code refactoring does not break storage
    }
 
    ///<summary>The inbox's per-sender admission high-water marks: one row per sender peer, holding the sequence number of the<br/>

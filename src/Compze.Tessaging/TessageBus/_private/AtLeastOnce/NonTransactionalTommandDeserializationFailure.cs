@@ -4,6 +4,7 @@ using Compze.Tessaging.Administration;
 using Compze.Tessaging.Administration._private.Tevents;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageBus.AtLeastOnce;
+using Compze.Tessaging.TessageBus._internal.AtLeastOnce;
 using Compze.Tessaging.TessageBus._private.TessageHandling;
 using Compze.Tessaging._private.Transport;
 using Outcome = Compze.Tessaging.TessageBus._private.AtLeastOnce.NonTransactionalTommandRunner.Outcome;
@@ -36,7 +37,7 @@ sealed class NonTransactionalTommandDeserializationFailure
    /// was still pending at restart.</summary>
    internal async Task<Outcome> SettleAsync(AttemptState claimed, CancellationToken stopping)
    {
-      var failed = claimed.Stage == Phase.AwaitingPolicy ? claimed : await RecordFailedHandlingAttemptAsync(claimed).caf();
+      var failed = claimed.Phase == Phase.AwaitingPolicy ? claimed : await RecordFailedHandlingAttemptAsync(claimed).caf();
       stopping.ThrowIfCancellationRequested();
       return _registration.GivesUpOnPermanentFailure
                 ? await MarkFailedAsync(failed).caf()
@@ -62,10 +63,11 @@ sealed class NonTransactionalTommandDeserializationFailure
 
    async Task<Outcome> ScheduleRetryAsync(AttemptState failed)
    {
-      var retry = failed.RetryAfter(HandlingRetrySchedule.DelayAfter(failed.FailedTries));
+      var retry = failed.RetryAfter(HandlingRetrySchedule.DelayAfter(failed.FailedHandlingAttempts));
       await _runner.Journal.RetryAsync(_input.TessageId, failed, retry).caf();
-      return new Outcome(retry.DueUtc);
+      this.Log().Warning(_deserializationException, $"Tommand {_input.TessageId}, sent by endpoint {_sender}, can't be deserialized. It is retried at {retry.RetryDueUtc:O}: {failed.FailedHandlingAttempts} handling attempts of it have failed.");
+      return new Outcome(retry.RetryDueUtc);
    }
 
-   FailingTessage CreateFailureDescription(AttemptState failed) => new(_input.TessageId, _sender, _input.TessageTypeId.Type, applicationTessage: null, failed.FailedTries, failed.FailingTime);
+   FailingTessage CreateFailureDescription(AttemptState failed) => new(_input.TessageId, _sender, _input.TessageTypeId.Type, applicationTessage: null, failed.FailedHandlingAttempts, failed.FailingTime);
 }

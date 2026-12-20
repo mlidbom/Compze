@@ -4,6 +4,12 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.89.0-alpha
+
+- **An at-least-once tommand's failed handling attempts are logged, as a transactional handler's are:** a warning with
+  the exception for each failed attempt that is retried, and an error when the retry policy gives up and the tommand is
+  marked failed. Only a timeout was logged before.
+
 ## 0.88.0-alpha
 
 - **Renamed for standard terms, with no change in behavior.** Replace each sname on the left with the one on the right:

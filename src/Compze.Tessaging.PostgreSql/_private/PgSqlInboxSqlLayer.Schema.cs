@@ -1,6 +1,7 @@
 using Compze.Tessaging._internal.SqlLayer;
 using Tessage = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;
 using Admissions = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxDeliveryStreamAdmissionsSchemaStrings;
+using Runner = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.TommandRunnerOwnershipSchemaStrings;
 
 namespace Compze.Tessaging.PostgreSql._private;
 
@@ -10,8 +11,17 @@ partial class PgSqlInboxSqlLayer
 
    public static IReadOnlyList<string> SchemaCreationStatements(EndpointTableSet tables) =>
    [
-      $"CREATE TABLE IF NOT EXISTS {tables.TommandRunner} (RunnerKey int PRIMARY KEY, StateData text NOT NULL)",
-      $"CREATE TABLE IF NOT EXISTS {tables.TommandAttempts} (TommandId uuid PRIMARY KEY, StateData text NOT NULL)",
+      $"""
+       CREATE TABLE IF NOT EXISTS {tables.TommandRunnerOwnership}
+       (
+           {Runner.Slot}         int             NOT NULL PRIMARY KEY CHECK ({Runner.Slot} = 1),
+           {Runner.StoreId}      {PgSqlGuidType} NOT NULL,
+           {Runner.LockDomainId} {PgSqlGuidType} NULL,
+           {Runner.Generation}   {PgSqlGuidType} NULL,
+           {Runner.Location}     text            NULL,
+           {Runner.MachineId}    text            NULL
+       )
+       """,
       $"""
        CREATE TABLE IF NOT EXISTS {tables.InboxTessages}
        (
@@ -29,6 +39,12 @@ partial class PgSqlInboxSqlLayer
            {Tessage.FailingTimeMilliseconds}      bigint                              NOT NULL  DEFAULT 0,
            {Tessage.FailedWrappedTeventTypeId}    int                                 NULL,
            {Tessage.MarkedFailedUtc}              timestamptz                         NULL,
+           {Tessage.AttemptNumber}                int                                 NULL,
+           {Tessage.AttemptGeneration}            {PgSqlGuidType}                     NULL,
+           {Tessage.AttemptPhase}                 smallint                            NULL,
+           {Tessage.RetryDueUtc}                  timestamptz                         NULL,
+           {Tessage.LastFailureUtc}               timestamptz                         NULL,
+           {Tessage.LastFailureWasTimeout}       boolean                             NULL,
 
 
            PRIMARY KEY ( {Tessage.GeneratedId} ),
