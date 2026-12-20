@@ -100,7 +100,7 @@ public class KeyedStep : Remotable.ExactlyOnce.Tommand, INumberedTessage
    public bool NoEndpointCanDeserializeIt
    {
       get => _noEndpointCanDeserializeIt;
-      set => _noEndpointCanDeserializeIt = value ? throw IntentionalDeserializationFailureException.OfATommandNoEndpointCanDeserialize() : value;
+      set => _noEndpointCanDeserializeIt = value ? throw IntentionalDeserializationFailureException.CreateForUndeserializableTommand() : value;
    }
 }
 

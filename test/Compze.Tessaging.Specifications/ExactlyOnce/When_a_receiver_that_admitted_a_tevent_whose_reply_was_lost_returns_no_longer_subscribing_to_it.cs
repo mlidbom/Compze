@@ -18,18 +18,18 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>A receiver admits a tevent, and the answer that tells the Sender so is lost. The receiver comes back, redeployed, no<br/>
+///<summary>A receiver admits a tevent, and the acknowledgement to the Sender is lost. The receiver comes back, redeployed, no<br/>
 /// longer subscribing to the tevent's type, so the Sender strands the tevent, without having recorded that the receiver admitted<br/>
 /// it. Then the Sender sends the receiver a tommand. Its first delivery declares the last tessage before the tevent as its<br/>
-/// predecessor, since a stranded tessage is never delivered, and the receiver, whose last admitted is the tevent, refuses it.</summary>
-public class When_a_receiver_that_admitted_a_tevent_whose_answer_was_lost_returns_no_longer_subscribing_to_it : UniversalTestBase
+/// predecessor, since a stranded tessage is never delivered, and the receiver, whose last admitted is the tevent, rejects it.</summary>
+public class When_a_receiver_that_admitted_a_tevent_whose_reply_was_lost_returns_no_longer_subscribing_to_it : UniversalTestBase
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
-   const int TheTevent = 1;
-   const int TheTommand = 2;
+   static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
+   const int PublishedTeventNumber = 1;
+   const int SentTommandNumber = 2;
 
-   int _handledBeforeTheRedeploy;
-   readonly List<int> _handledAfterTheRedeploy = [];
+   int _handledBeforeRedeployment;
+   readonly List<int> _handledAfterRedeployment = [];
    IReadOnlyList<DeliveryRelay.ExactlyOnceDelivery> _deliveries = [];
    NumberedExactlyOnceTevent _tevent = null!;
    NumberedExactlyOnceTommand _tommand = null!;
@@ -39,11 +39,11 @@ public class When_a_receiver_that_admitted_a_tevent_whose_answer_was_lost_return
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       await using var root = builder.Build();
-      _tevent = new NumberedExactlyOnceTevent(TheTevent);
-      _tommand = new NumberedExactlyOnceTommand(TheTommand);
+      _tevent = new NumberedExactlyOnceTevent(PublishedTeventNumber);
+      _tommand = new NumberedExactlyOnceTommand(SentTommandNumber);
 
-      var beforeTheRedeploy = new TheReceiverBeforeItsRedeploy();
-      var receiving = beforeTheRedeploy.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
+      var originalReceiver = new SubscribedReceiver();
+      var receiving = originalReceiver.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
       await receiving.StartAsync();
       await using var relay = await DeliveryRelay.StartAsync(receiving.Address!);
 
@@ -52,16 +52,16 @@ public class When_a_receiver_that_admitted_a_tevent_whose_answer_was_lost_return
          await using var sending = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
          await sending.StartAsync();
          await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery), relay.Address));
-         var lostAnswer = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Reply);
+         var lostReply = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Reply);
          await sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(_tevent);
-         await lostAnswer.Arrived;
-         _handledBeforeTheRedeploy = await beforeTheRedeploy.NextCommitAsync();
+         await lostReply.Arrived;
+         _handledBeforeRedeployment = await originalReceiver.NextCommitAsync();
          await sending.StopAsync();
-         lostAnswer.Drop();
+         lostReply.Drop();
       }
       await receiving.DisposeAsync();
 
-      var redeployed = new TheReceiverRedeployedNoLongerSubscribingToTheTevent();
+      var redeployed = new UnsubscribedReceiver();
       await using var redeployedReceiving = redeployed.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
       await redeployedReceiving.StartAsync();
       relay.Destination = redeployedReceiving.Address!;
@@ -71,24 +71,24 @@ public class When_a_receiver_that_admitted_a_tevent_whose_answer_was_lost_return
       await restarted.StartAsync();
       await restartedDiscovery.DiscoverAsync(restarted, new ControlledEndpointDiscovery.Peer(redeployedReceiving, typeof(AddTuery), relay.Address));
       await restarted.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(_tommand);
-      _handledAfterTheRedeploy.Add(await redeployed.NextCommitAsync());
+      _handledAfterRedeployment.Add(await redeployed.NextCommitAsync());
       await restarted.StopAsync();
-      while(redeployed.Commits.TryRead(out var handled)) _handledAfterTheRedeploy.Add(handled);
+      while(redeployed.Commits.TryRead(out var handled)) _handledAfterRedeployment.Add(handled);
       _deliveries = relay.ExactlyOnceDeliveries;
    }
 
-   DeliveryRelay.ExactlyOnceDelivery TheTeventsDelivery => _deliveries.Single(it => it.TessageId == _tevent.Id.Value);
-   IReadOnlyList<DeliveryRelay.ExactlyOnceDelivery> TheTommandsDeliveries => [.._deliveries.Where(it => it.TessageId == _tommand.Id.Value)];
+   DeliveryRelay.ExactlyOnceDelivery TeventDelivery => _deliveries.Single(it => it.TessageId == _tevent.Id.Value);
+   IReadOnlyList<DeliveryRelay.ExactlyOnceDelivery> TommandDeliveries => [.._deliveries.Where(it => it.TessageId == _tommand.Id.Value)];
 
-   [PCT] public void the_receiver_handled_the_tevent_before_its_redeploy() => _handledBeforeTheRedeploy.Must().Be(TheTevent);
+   [PCT] public void the_receiver_handled_the_tevent_before_its_redeploy() => _handledBeforeRedeployment.Must().Be(PublishedTeventNumber);
 
    [PCT] public void the_tommands_first_delivery_declared_the_tessage_before_the_tevent_as_its_predecessor() =>
-      TheTommandsDeliveries[0].DeclaredPredecessor.Must().Be(TheTeventsDelivery.DeclaredPredecessor);
+      TommandDeliveries[0].DeclaredPredecessor.Must().Be(TeventDelivery.DeclaredPredecessor);
 
    [PCT] public void the_tommands_last_delivery_declared_the_tevent_as_its_predecessor() =>
-      TheTommandsDeliveries[^1].DeclaredPredecessor.Must().Be(TheTeventsDelivery.SequenceNumber);
+      TommandDeliveries[^1].DeclaredPredecessor.Must().Be(TeventDelivery.SequenceNumber);
 
-   [PCT] public void the_redeployed_receiver_handled_the_tommand_and_nothing_else() => _handledAfterTheRedeploy.Must().SequenceEqual([TheTommand]);
+   [PCT] public void the_redeployed_receiver_handled_the_tommand_and_nothing_else() => _handledAfterRedeployment.Must().SequenceEqual([SentTommandNumber]);
 
    sealed class Sender : ExactlyOnceEndpointDeclaration<Sender>, IEndpointIdentity
    {
@@ -98,14 +98,14 @@ public class When_a_receiver_that_admitted_a_tevent_whose_answer_was_lost_return
    }
 
    ///<summary>The receiver as each of its deployments declares it: the same endpoint, of the same name and identity.</summary>
-   abstract class TheReceiver<TIdentity> : ExactlyOnceEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
+   abstract class ReceiverDeclaration<TIdentity> : ExactlyOnceEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
    {
-      protected static string TheName => "RedeployedReceiver";
-      protected static EndpointId TheId { get; } = new(Guid.Parse("b9e0f7a8-2b0c-4a8e-8f35-6a1d2c9e4b13"));
+      protected static string ReceiverName => "RedeployedReceiver";
+      protected static EndpointId ReceiverId { get; } = new(Guid.Parse("b9e0f7a8-2b0c-4a8e-8f35-6a1d2c9e4b13"));
 
       readonly Channel<int> _commits = Channel.CreateUnbounded<int>();
       internal ChannelReader<int> Commits => _commits.Reader;
-      internal Task<int> NextCommitAsync() => Commits.ReadAsync().AsTask().WaitAsync(Patience);
+      internal Task<int> NextCommitAsync() => Commits.ReadAsync().AsTask().WaitAsync(TestTimeout);
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle.ForTuery((AddTuery it) => new NumberResource { Value = it.Left + it.Right });
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) =>
@@ -113,17 +113,17 @@ public class When_a_receiver_that_admitted_a_tevent_whose_answer_was_lost_return
       protected void RecordOnCommit(int number) => Transaction.Current!.OnCommittedSuccessfully(() => _commits.Writer.TryWrite(number));
    }
 
-   sealed class TheReceiverBeforeItsRedeploy : TheReceiver<TheReceiverBeforeItsRedeploy>, IEndpointIdentity
+   sealed class SubscribedReceiver : ReceiverDeclaration<SubscribedReceiver>, IEndpointIdentity
    {
-      public static string Name => TheName;
-      public static EndpointId Id => TheId;
+      public static string Name => ReceiverName;
+      public static EndpointId Id => ReceiverId;
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) =>
          handle.ForTevent((INumberTevent.Published it, IUnitOfWorkResolver _) => RecordOnCommit(it.Number));
    }
 
-   sealed class TheReceiverRedeployedNoLongerSubscribingToTheTevent : TheReceiver<TheReceiverRedeployedNoLongerSubscribingToTheTevent>, IEndpointIdentity
+   sealed class UnsubscribedReceiver : ReceiverDeclaration<UnsubscribedReceiver>, IEndpointIdentity
    {
-      public static string Name => TheName;
-      public static EndpointId Id => TheId;
+      public static string Name => ReceiverName;
+      public static EndpointId Id => ReceiverId;
    }
 }

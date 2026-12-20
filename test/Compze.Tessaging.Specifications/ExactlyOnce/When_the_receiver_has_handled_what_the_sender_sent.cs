@@ -12,34 +12,32 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>What the endpoints keep of the exactly-once tessages a Sender sent and its Receiver handled: the Receiver's inbox keeps<br/>
-/// nothing of a handled tessage, and the Sender's outbox keeps, of what the Receiver has received, only the last tessage, which the<br/>
-/// next tessage's declared predecessor may be. So their storage holds what is still owed, and doesn't grow with what is done.<br/>
-/// The outbox forgets in passes a second apart, which the endpoints' clock is advanced past.</summary>
+///<summary>The inbox deletes handled tessages. Outbox cleanup retains the last received tessage as the possible<br/>
+/// predecessor of the next delivery. The specification advances the clock past the interval between cleanup passes.</summary>
 public class When_the_receiver_has_handled_what_the_sender_sent() : ExactlyOnceSenderAndReceiverSpecification(RetryPolicy.GiveUpAfter(TimeSpan.Zero), new RunningFakeTimeProvider())
 {
-   static readonly TimeSpan TheOutboxsTimeBetweenItsPassesOfForgetting = TimeSpan.FromSeconds(1);
+   static readonly TimeSpan OutboxCleanupInterval = TimeSpan.FromSeconds(1);
 
    protected override async Task InitializeAsyncInternal()
    {
       await StartHostAsync();
       await SendAsync(1);
-      await PublishInOneUnitOfWorkAsync(new NumberedExactlyOnceTevent(1), new NumberedExactlyOnceTevent(2));
-      await SendInOneUnitOfWorkAsync(2, 3);
+      await PublishInUnitOfWorkAsync(new NumberedExactlyOnceTevent(1), new NumberedExactlyOnceTevent(2));
+      await SendInUnitOfWorkAsync(2, 3);
       await HandledGate.AwaitPassedThroughCountEqualToAsync(3, timeout: WaitTimeout.Seconds(15));
       await HandledTeventsGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
    }
 
-   [PCT] public async Task the_receivers_inbox_keeps_no_row() =>
+   [PCT] public async Task the_receivers_inbox_stores_no_row() =>
       await this.PollAwaitAsync(_ => ReceiversDatabase.RowsInTheTableWhoseNameEndsWith("InboxTessages") == 0);
 
-   [PCT] public async Task the_senders_outbox_keeps_one_dispatching_row() =>
-      await TheEndpointsClock.AdvanceUntilCompletedAsync(this.PollAwaitAsync(_ => SendersDatabase.RowsInTheTableWhoseNameEndsWith("OutboxTessageDispatching") == 1),
-                                                         TheOutboxsTimeBetweenItsPassesOfForgetting);
+   [PCT] public async Task the_senders_outbox_stores_one_dispatching_row() =>
+      await EndpointClock.AdvanceUntilCompletedAsync(this.PollAwaitAsync(_ => SendersDatabase.RowsInTheTableWhoseNameEndsWith("OutboxTessageDispatching") == 1),
+                                                         OutboxCleanupInterval);
 
-   [PCT] public async Task the_senders_outbox_keeps_one_tessage() =>
-      await TheEndpointsClock.AdvanceUntilCompletedAsync(this.PollAwaitAsync(_ => SendersDatabase.RowsInTheTableWhoseNameEndsWith("OutboxTessages") == 1),
-                                                         TheOutboxsTimeBetweenItsPassesOfForgetting);
+   [PCT] public async Task the_senders_outbox_stores_one_tessage() =>
+      await EndpointClock.AdvanceUntilCompletedAsync(this.PollAwaitAsync(_ => SendersDatabase.RowsInTheTableWhoseNameEndsWith("OutboxTessages") == 1),
+                                                         OutboxCleanupInterval);
 
    public class and_then_the_receiver_publishes_a_tevent_the_sender_does_not_subscribe_to : When_the_receiver_has_handled_what_the_sender_sent
    {

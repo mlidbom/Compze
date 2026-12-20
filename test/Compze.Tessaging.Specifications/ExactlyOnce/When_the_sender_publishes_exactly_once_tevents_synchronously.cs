@@ -14,11 +14,11 @@ public class When_the_sender_publishes_exactly_once_tevents_synchronously() : Ex
    protected override async Task InitializeAsyncInternal()
    {
       await StartHostAsync();
-      PublishInOneUnitOfWork(new NumberedExactlyOnceTevent(1), new NumberedExactlyOnceTevent(2), new NumberedExactlyOnceTevent(3));
-      PublishInOneUnitOfWork(new NumberedExactlyOnceTevent(4));
-      PublishInOneUnitOfWork(new NumberedExactlyOnceTevent(5));
+      PublishInUnitOfWork(new NumberedExactlyOnceTevent(1), new NumberedExactlyOnceTevent(2), new NumberedExactlyOnceTevent(3));
+      PublishInUnitOfWork(new NumberedExactlyOnceTevent(4));
+      PublishInUnitOfWork(new NumberedExactlyOnceTevent(5));
       await HandledTeventsGate.AwaitPassedThroughCountEqualToAsync(5, timeout: WaitTimeout.Seconds(30));
-      //Disposed once at rest, so that a tevent delivered again is seen if it is handled again.
+      //Disposed once no tessages are in flight, so that a tevent delivered again is seen if it is handled again.
       await DisposeHostAsync();
    }
 

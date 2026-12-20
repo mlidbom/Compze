@@ -30,7 +30,7 @@ public class When_an_administration_call_held_by_the_database_server_is_cancelle
 
    [PCT] public async Task a_cancelled_page_read_ends_while_the_server_still_holds_it_and_a_later_read_lists_the_tessage_marked_failed()
    {
-      var mark = await FailTheFirstTommandAsync();
+      var mark = await FailFirstTommandAsync();
       using var cancellation = new CancellationTokenSource();
       await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(ReceiversDatabase, sql => sql.ContainsOrdinal("@PageSize") && sql.ContainsOrdinal("MarkedFailedUtc")))
       {
@@ -39,13 +39,13 @@ public class When_an_administration_call_held_by_the_database_server_is_cancelle
          await cancellation.CancelAsync();
          await InvokingAsync(() => reading.WaitAsync(Patience)).Must().ThrowAsync<OperationCanceledException>();
       }
-      (await FailedTessagesOfAsync(ReceiversAdministration)).FailedTessages.Single().Id.Must().Be(mark.Id);
+      (await GetFailedTessagesAsync(ReceiversAdministration)).FailedTessages.Single().Id.Must().Be(mark.Id);
       await DisposeHostOnceTheReceiverMarkedTheFirstTommandFailedWithTheFailureOfItsOneTryAsync();
    }
 
    [PCT] public async Task a_cancelled_retry_leaves_the_mark_as_it_was_and_a_later_retry_has_the_tommand_handled_once()
    {
-      var mark = await FailTheFirstTommandAsync();
+      var mark = await FailFirstTommandAsync();
       using var cancellation = new CancellationTokenSource();
       await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(ReceiversDatabase, sql => sql.ContainsOrdinal("FailedWrappedTeventTypeId = NULL")))
       {
@@ -54,7 +54,7 @@ public class When_an_administration_call_held_by_the_database_server_is_cancelle
          await cancellation.CancelAsync();
          await InvokingAsync(() => retrying.WaitAsync(Patience)).Must().ThrowAsync<OperationCanceledException>();
       }
-      var remaining = (await FailedTessagesOfAsync(ReceiversAdministration)).FailedTessages.Single();
+      var remaining = (await GetFailedTessagesAsync(ReceiversAdministration)).FailedTessages.Single();
       new { remaining.Id, remaining.MarkedFailedAt, remaining.FailedHandlingAttempts }.Must().DeepEqual(new { mark.Id, mark.MarkedFailedAt, FailedHandlingAttempts = 1 });
 
       await ReceiversAdministration.ThisEndpoint.PostAsync(remaining.Retry._assert().NotNull());
@@ -67,7 +67,7 @@ public class When_an_administration_call_held_by_the_database_server_is_cancelle
    /// host, which then reports no failure.</summary>
    async Task DisposeHostOnceTheReceiverMarkedTheFirstTommandFailedWithTheFailureOfItsOneTryAsync()
    {
-      (await MessageOfTheFailureTheReceiverMarksATommandFailedWithAsync()).Must().Be("Intentional failure of try 1 of tommand 1");
+      (await GetTommandFailureMessageAsync()).Must().Be("Intentional failure of handling attempt 1 of tommand 1");
       (await DisposeHostAsync()).Must().BeNull();
    }
 }

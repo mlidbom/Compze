@@ -99,7 +99,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
       [PCT] public void whose_failure_is_the_deserializations() =>
          _failedStep.LastFailure.ExceptionType.Must().Be(typeof(IntentionalDeserializationFailureException).GetFullNameCompilable());
       [PCT] public void the_endpoint_marks_it_failed_with_the_failure_of_its_deserialization() =>
-         _recordedFailureMessage.Must().Be(IntentionalDeserializationFailureException.OfATommandNoEndpointCanDeserialize().Message);
+         _recordedFailureMessage.Must().Be(IntentionalDeserializationFailureException.CreateForUndeserializableTommand().Message);
       [PCT] public void the_endpoints_observer_of_every_administration_tevent_observes_a_failed_handling_attempt_and_then_a_mark() =>
          ObservedAdministrationTeventKinds.Must().SequenceEqual([nameof(ITessageHandlingAttemptFailed), nameof(ITessageMarkedFailed)]);
       [PCT] public void OnGivingUp_does_not_run_as_there_is_no_step_to_pass_to_it() => OnGivingUpRan.Must().BeFalse();
