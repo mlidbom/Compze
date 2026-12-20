@@ -4,6 +4,12 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.96.0-alpha
+
+- **Breaking change for compiled consumers: `PublisherTeventCE` is `PublisherTeventMI`.** Rebuild against this version. Code
+  that calls `SelectTevents()` as a member needs no change. `MI` marks a mixin: extension members that are part of the
+  main API of a type of ours.
+
 ## 0.95.0-alpha
 
 - **Requires Compze.TypeIdentifiers at 0.73.0-alpha, a breaking release of its.** An assembly that declares its type

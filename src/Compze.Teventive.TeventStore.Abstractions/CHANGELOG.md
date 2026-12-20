@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.TeventStore.Abstractions will be documen
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.96.0-alpha
+
+- **Breaking change for compiled consumers: `TeventStoreExtensions` is `TeventStoreMI`.** Rebuild against this version.
+  Code that calls `StreamTaggregateIdsInCreationOrder<TTaggregateTevent>()` as a member needs no change.
+
 ## 0.95.0-alpha
 
 - **Requires Compze.TypeIdentifiers at 0.73.0-alpha, a breaking release of its.** An assembly that declares its type

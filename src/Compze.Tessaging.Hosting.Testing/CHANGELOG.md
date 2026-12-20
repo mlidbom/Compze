@@ -4,6 +4,12 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.96.0-alpha
+
+- **Breaking change for compiled consumers: `EndpointBuilderCE` is `EndpointBuilderTestingExtensions`, and `EndpointCE` is
+  `EndpointTestingExtensions`.** Rebuild against this version. Code that calls `LimitAdministrationTeventQueuesTo` and
+  `SimulateDowntimeAsync` as members needs no change.
+
 ## 0.95.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

@@ -4,6 +4,18 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.96.0-alpha
+
+- **Breaking change for compiled consumers: `ITaggregateReferenceCE` is `ITaggregateReferenceMI`, and `TeventSubscriberCE`
+  is `TeventSubscriberMI`.** Rebuild against this version. Code that calls `CurrentOrNone`, `SelectExisting`,
+  `BeforeHandlers` and `AfterHandlers` as members needs no change. `MI` marks a mixin: extension members that are part of
+  the main API of a type of ours.
+- **Requires Compze.UnitOfWork and Compze.Internals.UnitOfWork at 0.80.0-alpha.** The public API of Compze.UnitOfWork is
+  unchanged. Code that calls the participation extensions of Compze.Internals.UnitOfWork renames its calls:
+  `IUnitOfWorkResolver.JoinAmbientTransaction`, `IUnitOfWorkResolver.FindManaging`, `UnitOfWorkId.Current`, which is a
+  property now, and `UnitOfWorkId.TryReportPostCommitFailure`.
+  See the [Compze.Internals.UnitOfWork changelog](https://github.com/mlidbom/Compze.Infrastructure/blob/Compze.Internals.UnitOfWork/v0.80.0-alpha/src/Compze.Internals.UnitOfWork/CHANGELOG.md#0800-alpha).
+
 ## 0.95.0-alpha
 
 - **Requires Compze.TypeIdentifiers at 0.73.0-alpha, a breaking release of its.** An assembly that declares its type
