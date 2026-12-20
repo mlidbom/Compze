@@ -30,7 +30,7 @@ prefixed with the endpoint's name:
 | Table | Holds |
 |---|---|
 | `«Name»_InboxTessages` | Admitted tessages still owed handling, and those marked failed: identity, delivery stream position, body, handling status. The unit of work that handles a tessage deletes its row |
-| `«Name»_TommandRunner` | The right to run the endpoint's tommands that act outside the database: the generation of the runner that holds it, which fences its database transitions |
+| `«Name»_TommandRunnerOwnership` | The right to run the endpoint's tommands that act outside the database, in one row: the store's id, and the generation of the runner that holds it, which fences its database transitions |
 | `«Name»_TommandAttempts` | The recovery state of each admitted tommand that acts outside the database: its tries, its recorded failures and the deadline of a delayed retry |
 | `«Name»_InboxDeliveryStreamAdmissions` | Per-sender admission high-water marks: the inbox admits a tessage exactly when the pair's mark equals its declared predecessor |
 | `«Name»_OutboxTessages` | Sent tessages that a receiver's dispatching row still refers to. A tessage bound to no receiver, such as a tevent no peer subscribes to, has no row |

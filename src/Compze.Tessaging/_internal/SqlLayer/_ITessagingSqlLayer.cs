@@ -419,6 +419,19 @@ interface ITessagingSqlLayer
       public const string FailedWrappedTeventTypeId = "FailedWrappedTeventTypeId"; //Not nameof so that code refactoring does not break storage
    }
 
+   ///<summary>The columns of the endpoint's one row of <see cref="EndpointTableSet.TommandRunnerOwnership"/>, which store its<br/>
+   /// <see cref="TessageBus._internal.AtLeastOnce.TommandRunnerOwnershipState"/>.</summary>
+   public static class TommandRunnerOwnershipSchemaStrings
+   {
+      ///<summary>The key of the table's one row, which is always 1.</summary>
+      public const string Slot = "Slot"; //Not nameof so that code refactoring does not break storage
+      public const string StoreId = "StoreId"; //Not nameof so that code refactoring does not break storage
+      public const string LockDomainId = "LockDomainId"; //Not nameof so that code refactoring does not break storage
+      public const string Generation = "Generation"; //Not nameof so that code refactoring does not break storage
+      public const string Location = "Location"; //Not nameof so that code refactoring does not break storage
+      public const string MachineId = "MachineId"; //Not nameof so that code refactoring does not break storage
+   }
+
    ///<summary>The inbox's per-sender admission high-water marks: one row per sender peer, holding the sequence number of the<br/>
    /// last tessage admitted from that pair's delivery stream. The inbox admits a tessage exactly when the mark equals<br/>
    /// the tessage's declared predecessor (see <see cref="DeliveryStreamPosition"/>), first contact starting from a declared<br/>
