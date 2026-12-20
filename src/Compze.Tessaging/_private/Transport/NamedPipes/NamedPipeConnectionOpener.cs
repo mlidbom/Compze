@@ -25,7 +25,7 @@ sealed class NamedPipeConnectionOpener : IConnectionOpener
    {
       var pipeName = NamedPipeAddress.PipeNameFrom(address);
       if(NamedPipeAddress.VersionSpokenByTheServerOf(pipeName) is {} serversVersion && serversVersion != ExchangeFraming.Version)
-         throw new ProtocolVersionMismatchException(thisProcessSpeaks: ExchangeFraming.Version, theEndpointSpeaks: serversVersion);
+         throw new ProtocolVersionMismatchException(localProtocolVersion: ExchangeFraming.Version, endpointProtocolVersion: serversVersion);
 
       var options = OperatingSystem.IsWindows() ? PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly : PipeOptions.CurrentUserOnly;
       var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, options);

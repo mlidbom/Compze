@@ -89,7 +89,7 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
          var tessage = _serializer.DeserializeTessage(_typeMap.GetId(request.PayloadTypeIdString).Type, request.Body);
          return tessage is T expected ? expected : throw new InvalidDataException($"The payload of {request.Kind} must implement {typeof(T).Name}.");
       }
-      catch(Exception failure) { throw new TypermediaRequestRefused(failure); }
+      catch(Exception failure) { throw new TypermediaRequestRejectedException(failure); }
    }
 
    string PrepareResult(object result, Type resultType)
@@ -98,7 +98,7 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
       {
          return _serializer.SerializeResult(result, resultType);
       }
-      catch(Exception failure) { throw new TypermediaHandlerFailure(failure, retryHandler: false); }
+      catch(Exception failure) { throw new TypermediaHandlerFailureException(failure, isRetryable: false); }
    }
 #pragma warning restore CA1031
 }

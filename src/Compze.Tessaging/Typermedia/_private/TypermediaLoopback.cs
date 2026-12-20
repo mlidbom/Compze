@@ -41,10 +41,10 @@ class TypermediaLoopback
    }
 
    public async Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, RemoteCallLifetime call) where TResult : class
-      => _requests.ResultFrom<TResult>(await ExecuteAsync(TransportRequestKind.TypermediaTuery, tuery, call).caf());
+      => _requests.DeserializeResult<TResult>(await ExecuteAsync(TransportRequestKind.TypermediaTuery, tuery, call).caf());
 
    public async Task<TResult> PostAsync<TResult>(IRemotableTypermediaTommand<TResult> tommand, RemoteCallLifetime call) where TResult : class
-      => _requests.ResultFrom<TResult>(await ExecuteAsync(TransportRequestKind.TypermediaTommandWithResult, tommand, call).caf());
+      => _requests.DeserializeResult<TResult>(await ExecuteAsync(TransportRequestKind.TypermediaTommandWithResult, tommand, call).caf());
 
    public async Task PostAsync(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
       => await ExecuteAsync(TransportRequestKind.TypermediaVoidTommand, tommand, call).caf();
@@ -52,13 +52,13 @@ class TypermediaLoopback
    public TResult Get<TResult>(IRemotableTuery<TResult> tuery, RemoteCallLifetime call) where TResult : class
    {
       SynchronousCall.Get.AssertSynchronousHandler(tuery.GetType(), _handlerMap.GetRegisteredTueryHandler(tuery.GetType()).IsSynchronous);
-      return _requests.ResultFrom<TResult>(Execute(TransportRequestKind.TypermediaTuery, tuery, call));
+      return _requests.DeserializeResult<TResult>(Execute(TransportRequestKind.TypermediaTuery, tuery, call));
    }
 
    public TResult Post<TResult>(IRemotableTypermediaTommand<TResult> tommand, RemoteCallLifetime call) where TResult : class
    {
       SynchronousCall.Post.AssertSynchronousHandler(tommand.GetType(), _handlerMap.IsTypermediaTommandHandlerWithResultSynchronous(tommand.GetType()));
-      return _requests.ResultFrom<TResult>(Execute(TransportRequestKind.TypermediaTommandWithResult, tommand, call));
+      return _requests.DeserializeResult<TResult>(Execute(TransportRequestKind.TypermediaTommandWithResult, tommand, call));
    }
 
    public void Post(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
@@ -70,39 +70,39 @@ class TypermediaLoopback
    ///<summary>Executes <paramref name="tessage"/> on the calling thread, as <see cref="ExecuteAsync"/> does on the thread pool.</summary>
    string Execute(TransportRequestKind kind, ITypermediaTessage tessage, RemoteCallLifetime call)
    {
-      var request = RequestFor(kind, tessage, call);
+      var request = CreateRequest(kind, tessage, call);
       var caller = call.Token;
       var forcedStop = _requestHandlers.ForcedStop;
       var response = _requestHandlers.DispatchLoopback(request, _typermediaRequestHandlers.ExecuteSynchronously, caller);
-      //A call that ended early ends as the asynchronous call does when its wait for the answer is cancelled, after it was submitted.
+      //A call that ended early ends as the asynchronous call does when its wait for the response is cancelled, after it was submitted.
       if(response.Outcome != TransportOutcome.Success)
       {
          if(caller.IsCancellationRequested) throw new RemoteCallCanceledException(true, caller);
          if(forcedStop.IsCancellationRequested) throw new TessageOutcomeUnknownException("The endpoint forced stop after the loopback call was submitted.");
       }
-      return ResultOf(response, request);
+      return GetEncodedResult(response, request);
    }
 
    async Task<string> ExecuteAsync(TransportRequestKind kind, ITypermediaTessage tessage, RemoteCallLifetime call)
    {
-      var request = RequestFor(kind, tessage, call);
+      var request = CreateRequest(kind, tessage, call);
       var caller = call.Token;
       var forcedStop = _requestHandlers.ForcedStop;
-      var answer = ServeAsync();
+      var responseTask = ServeAsync();
       try
       {
-         return await AwaitAnswerAsync(answer, caller, forcedStop).caf();
+         return await AwaitResponseAsync(responseTask, caller, forcedStop).caf();
       }
       catch(OperationCanceledException) when(caller.IsCancellationRequested)
       {
-         //The call was submitted to the same admission gate as a wire call. Keep observing the endpoint-owned
+         //The call was submitted to the same admission gate as a wire call. Continue observing the endpoint-owned
          //execution if the caller abandons it while the handler is still running.
-         _ = ObserveCompletionAsync(answer);
+         _ = ObserveCompletionAsync(responseTask);
          throw new RemoteCallCanceledException(true, caller);
       }
       catch(OperationCanceledException) when(forcedStop.IsCancellationRequested)
       {
-         _ = ObserveCompletionAsync(answer);
+         _ = ObserveCompletionAsync(responseTask);
          throw new TessageOutcomeUnknownException("The endpoint forced stop after the loopback call was submitted.");
       }
 
@@ -114,22 +114,22 @@ class TypermediaLoopback
             response = received;
             return Task.CompletedTask;
          }, caller).caf();
-         return ResultOf(response, request);
+         return GetEncodedResult(response, request);
       }
    }
 
-   ///<summary>The request that carries <paramref name="tessage"/>, refused before it is dispatched when <paramref name="call"/> has<br/>
+   ///<summary>The request that carries <paramref name="tessage"/>, rejected before it is dispatched when <paramref name="call"/> has<br/>
    /// already ended.</summary>
-   TransportRequest RequestFor(TransportRequestKind kind, ITypermediaTessage tessage, RemoteCallLifetime call)
+   TransportRequest CreateRequest(TransportRequestKind kind, ITypermediaTessage tessage, RemoteCallLifetime call)
    {
-      var request = _requests.RequestFor(kind, tessage, call.Budget);
+      var request = _requests.CreateRequest(kind, tessage, call.Budget);
       call.Token.ThrowIfCancellationRequested();
       return request;
    }
 
-   ///<summary>The result <paramref name="response"/> answers, as a remote caller gets it: its reply encoded as the wire encodes it,<br/>
+   ///<summary>The result returned by <paramref name="response"/>, as a remote caller gets it: its reply encoded as the wire encodes it,<br/>
    /// or the exception a remote caller gets.</summary>
-   static string ResultOf(TransportResponse response, TransportRequest request)
+   static string GetEncodedResult(TransportResponse response, TransportRequest request)
    {
       var encoded = response.Encode(reply =>
       {
@@ -141,10 +141,10 @@ class TypermediaLoopback
       catch(PeerExchangeFailedException failure) { throw failure.CallerException; }
    }
 
-   static async Task<string> AwaitAnswerAsync(Task<string> answer, CancellationToken caller, CancellationToken forcedStop)
+   static async Task<string> AwaitResponseAsync(Task<string> responseTask, CancellationToken caller, CancellationToken forcedStop)
    {
       using var wait = CancellationTokenSource.CreateLinkedTokenSource(caller, forcedStop);
-      return await answer.WaitAsync(wait.Token).caf();
+      return await responseTask.WaitAsync(wait.Token).caf();
    }
 
    static async Task ObserveCompletionAsync(Task completed) => await completed.caf(ConfigureAwaitOptions.SuppressThrowing);

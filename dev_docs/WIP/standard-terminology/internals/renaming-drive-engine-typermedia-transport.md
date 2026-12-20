@@ -43,3 +43,14 @@ A **handover timeout** applies after the stop phases. **Unreported stop failures
 
 A **pending commit** has entered preparation. Its batch receives one **queue position** per matching observer,
 including dynamic observers added during commit. The **queue drain timeout** applies independently to each queue.
+
+## Typermedia
+
+| Before | After | Meaning |
+|---|---|---|
+| `_private.TypermediaRequestRefused` | `_private.TypermediaRequestRejectedException` | Deserialization or handler lookup failed before execution. |
+| `_private.TypermediaHandlerFailure` | `_private.TypermediaHandlerFailureException` | Failure in the handler or during result preparation. |
+
+An endpoint waits for a **single handler address** within the **handler availability timeout**.
+A client checks its explicit connections immediately. **Upgrade guidance** identifies the process with the older
+protocol version. A **deadlock retry** starts a new unit of work. The transport reports the underlying exception.

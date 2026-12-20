@@ -31,5 +31,5 @@ sealed class OngoingNavigation : IOngoingNavigation
    public Task<TResult> PostAsync<TResult>(IRemotableTypermediaTommand<TResult> tommand) where TResult : class => _navigator.PostAsync(tommand, _cancellationToken, _budget.Deadline);
    public Task PostAsync(IRemotableTypermediaTommand tommand) => _navigator.PostAsync(tommand, _cancellationToken, _budget.Deadline);
 
-   public void ThrowIfTheNextStepCannotStart() => _budget.ThrowIfCannotStart(_cancellationToken);
+   public void ThrowIfStepCannotStart() => _budget.ThrowIfCannotStart(_cancellationToken);
 }

@@ -162,9 +162,9 @@ sealed class TransportRequestHandlerMap : IDisposable
    {
       switch(exception)
       {
-         case TypermediaRequestRefused refusal:
+         case TypermediaRequestRejectedException refusal:
             return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, refusal.InnerException!);
-         case TypermediaHandlerFailure failure:
+         case TypermediaHandlerFailureException failure:
             return TransportResponse.Failure(TransportOutcome.HandlerFailed, failure.InnerException!);
          case TessageRejectedAwaitingPredecessorException refusal:
             return TransportResponse.RefusedAwaitingItsPredecessor(refusal.GetType().FullName!, refusal.ToString(), refusal.LastAdmittedSequenceNumber);

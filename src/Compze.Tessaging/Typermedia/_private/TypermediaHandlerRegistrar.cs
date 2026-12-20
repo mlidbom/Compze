@@ -28,7 +28,7 @@ sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRe
    ITypermediaTommandHandlerRegistrar RegisterVoidTommandHandler<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler) where TTommand : ITommand
    {
       AssertCallbackActive();
-      AssertTommandIsANavigatedKind<TTommand>();
+      AssertTransactionalTypermediaTommand<TTommand>();
       _registrations.AddVoidTommandHandler(handler);
       return this;
    }
@@ -42,7 +42,7 @@ sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRe
    ITypermediaTommandHandlerRegistrar RegisterTommandHandlerWithResult<TTommand, TResult>(TessageHandlerWithResult<TTommand, IUnitOfWorkResolver, TResult> handler) where TTommand : ITommand<TResult> where TResult : class
    {
       AssertCallbackActive();
-      AssertTommandIsANavigatedKind<TTommand>();
+      AssertTransactionalTypermediaTommand<TTommand>();
       _registrations.AddTommandHandlerWithResult(handler);
       return this;
    }
@@ -51,7 +51,7 @@ sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRe
       RegisterNonTransactionalVoidTommandHandler(TessageHandler<TTommand, IScopeResolver>.Asynchronous(handler));
 
    public INonTransactionalTypermediaTommandHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IScopeResolver, CancellationToken> handler) where TTommand : INonTransactionalTypermediaTommand =>
-      RegisterNonTransactionalVoidTommandHandler(TessageHandler<TTommand, IScopeResolver>.Synchronous((tommand, scope) => handler(tommand, scope, TokenOfTheCallServedIn(scope))));
+      RegisterNonTransactionalVoidTommandHandler(TessageHandler<TTommand, IScopeResolver>.Synchronous((tommand, scope) => handler(tommand, scope, GetRemoteCallToken(scope))));
 
    INonTransactionalTypermediaTommandHandlerRegistrar RegisterNonTransactionalVoidTommandHandler<TTommand>(TessageHandler<TTommand, IScopeResolver> handler) where TTommand : INonTransactionalTypermediaTommand
    {
@@ -64,7 +64,7 @@ sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRe
       RegisterNonTransactionalTommandHandlerWithResult(TessageHandlerWithResult<TTommand, IScopeResolver, TResult>.Asynchronous(handler));
 
    public INonTransactionalTypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IScopeResolver, CancellationToken, TResult> handler) where TTommand : INonTransactionalTypermediaTommand<TResult> where TResult : class =>
-      RegisterNonTransactionalTommandHandlerWithResult(TessageHandlerWithResult<TTommand, IScopeResolver, TResult>.Synchronous((tommand, scope) => handler(tommand, scope, TokenOfTheCallServedIn(scope))));
+      RegisterNonTransactionalTommandHandlerWithResult(TessageHandlerWithResult<TTommand, IScopeResolver, TResult>.Synchronous((tommand, scope) => handler(tommand, scope, GetRemoteCallToken(scope))));
 
    INonTransactionalTypermediaTommandHandlerRegistrar RegisterNonTransactionalTommandHandlerWithResult<TTommand, TResult>(TessageHandlerWithResult<TTommand, IScopeResolver, TResult> handler) where TTommand : INonTransactionalTypermediaTommand<TResult> where TResult : class
    {
@@ -75,7 +75,7 @@ sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRe
 
    ///<summary>The token of the call a synchronous handler serves, which its scope's <see cref="IRemoteTypermediaCall"/> gives: a<br/>
    /// synchronous handler is run with no token of its own.</summary>
-   static CancellationToken TokenOfTheCallServedIn(IScopeResolver scope) => scope.Resolve<IRemoteTypermediaCall>().CancellationToken;
+   static CancellationToken GetRemoteCallToken(IScopeResolver scope) => scope.Resolve<IRemoteTypermediaCall>().CancellationToken;
 
    public ITueryHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, CancellationToken, Task<TResult>> handler) where TTuery : ITuery<TResult> where TResult : class =>
       RegisterTueryHandler(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(handler));
@@ -90,7 +90,7 @@ sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRe
       return this;
    }
 
-   static void AssertTommandIsANavigatedKind<TTommand>() where TTommand : ITommand
+   static void AssertTransactionalTypermediaTommand<TTommand>() where TTommand : ITommand
    {
       State.Assert(!typeof(TTommand).Is<IAtLeastOnceTommand>(),
                    $"{typeof(TTommand).FullName} is a TessageBus tommand: it is sent through the bus, not navigated, so its handler is the bus's. Register it through {nameof(ILocalTessagingEngineBuilder.RegisterTessageBusHandlers)}.");

@@ -86,8 +86,8 @@ partial class HandlerAvailability : IHandlerAvailability
 
       internal Exception PatienceExhausted() =>
          _liveRoutes.Count == 0
-            ? NoHandlerForTypermediaTypeException.BecausePatienceIsExhausted(_tessageType, _availability._patience.Duration, _availability._peerRegistry.HandlerIdsFor(_tessageType), _endpointsPassedOver)
-            : MultipleHandlersForTypermediaTypeException.BecausePatienceIsExhausted(_tessageType, _availability._patience.Duration, [.._liveRoutes.Select(route => route.HandlerEndpointId)]);
+            ? NoHandlerForTypermediaTypeException.FromHandlerAvailabilityTimeout(_tessageType, _availability._patience.Duration, _availability._peerRegistry.HandlerIdsFor(_tessageType), _endpointsPassedOver)
+            : MultipleHandlersForTypermediaTypeException.FromHandlerAvailabilityTimeout(_tessageType, _availability._patience.Duration, [.._liveRoutes.Select(route => route.HandlerEndpointId)]);
    }
 
    public EndpointId AwaitBindableReceiverOf(Type tommandType, CancellationToken cancellationToken)

@@ -40,26 +40,26 @@ class TypermediaTransport : ITypermediaTransport
    }
 
    public async Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, EndpointAddress address, RemoteCallLifetime call) where TResult : class
-      => _requests.ResultFrom<TResult>(await SendAsync(TransportRequestKind.TypermediaTuery, tuery, address, call).caf());
+      => _requests.DeserializeResult<TResult>(await SendAsync(TransportRequestKind.TypermediaTuery, tuery, address, call).caf());
 
    public async Task<TResult> PostAsync<TResult>(IRemotableTypermediaTommand<TResult> command, EndpointAddress address, RemoteCallLifetime call) where TResult : class
-      => _requests.ResultFrom<TResult>(await SendAsync(TransportRequestKind.TypermediaTommandWithResult, command, address, call).caf());
+      => _requests.DeserializeResult<TResult>(await SendAsync(TransportRequestKind.TypermediaTommandWithResult, command, address, call).caf());
 
    public async Task PostAsync(IRemotableTypermediaTommand command, EndpointAddress address, RemoteCallLifetime call)
       => await SendAsync(TransportRequestKind.TypermediaVoidTommand, command, address, call).caf();
 
    public TResult Get<TResult>(IRemotableTuery<TResult> tuery, EndpointAddress address, RemoteCallLifetime call) where TResult : class
-      => _requests.ResultFrom<TResult>(Send(TransportRequestKind.TypermediaTuery, tuery, address, call));
+      => _requests.DeserializeResult<TResult>(Send(TransportRequestKind.TypermediaTuery, tuery, address, call));
 
    public TResult Post<TResult>(IRemotableTypermediaTommand<TResult> command, EndpointAddress address, RemoteCallLifetime call) where TResult : class
-      => _requests.ResultFrom<TResult>(Send(TransportRequestKind.TypermediaTommandWithResult, command, address, call));
+      => _requests.DeserializeResult<TResult>(Send(TransportRequestKind.TypermediaTommandWithResult, command, address, call));
 
    public void Post(IRemotableTypermediaTommand command, EndpointAddress address, RemoteCallLifetime call)
       => Send(TransportRequestKind.TypermediaVoidTommand, command, address, call);
 
    async Task<string> SendAsync(TransportRequestKind kind, ITypermediaTessage tessage, EndpointAddress address, RemoteCallLifetime call)
    {
-      var request = _requests.RequestFor(kind, tessage, call.Budget);
+      var request = _requests.CreateRequest(kind, tessage, call.Budget);
       try
       {
          return await _transportClient.SendAsync(request, address, call.Token).caf();
@@ -72,7 +72,7 @@ class TypermediaTransport : ITypermediaTransport
 
    string Send(TransportRequestKind kind, ITypermediaTessage tessage, EndpointAddress address, RemoteCallLifetime call)
    {
-      var request = _requests.RequestFor(kind, tessage, call.Budget);
+      var request = _requests.CreateRequest(kind, tessage, call.Budget);
       try
       {
          return _transportClient.Send(request, address, call.Token);
