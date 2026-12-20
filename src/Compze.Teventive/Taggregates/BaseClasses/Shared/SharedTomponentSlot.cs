@@ -25,8 +25,7 @@ public readonly ref struct BoundSharedTomponentSlot<TTomponentTevent>
 /// It holds what is the same for every owner of the class: the adopting wrapper tevent that tevents of the shared tomponent in this slot are published in,<br/>
 /// and how to get that shared tomponent from an owner.</summary>
 ///<remarks>With the slot in a static field, a shared tomponent holds its owner and its slot, and its owner holds nothing for the slot.<br/>
-/// See dev_docs/taggregate-improvements.</remarks>
-///<remarks>The class's <see cref="TeventRouting"/> enters the slot with <see cref="TeventRouting{TInstance,TTevent}.Declaration.SharedTomponent{TOwnerTevent,TOwnerTeventImplementation,TTomponentTevent,TAdoptingWrapperTevent}"/>.<br/>
+/// The class's <see cref="TeventRouting"/> enters the slot with <see cref="TeventRouting{TInstance,TTevent}.Declaration.SharedTomponent{TOwnerTevent,TOwnerTeventImplementation,TTomponentTevent,TAdoptingWrapperTevent}"/>.<br/>
 /// Declare the slots in a nested static class, such as <c>Slots</c>: the runtime initializes a class's static fields before the first<br/>
 /// read of any of them, so the routing may be declared above or below the slots. Declared beside the routing in the owner's class<br/>
 /// itself, a slot must be above it, since static fields are initialized in the order written.</remarks>

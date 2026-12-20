@@ -55,7 +55,7 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
    ITaggregateReference<TTaggregate>[] GetReferencesWithUnitOfWorkChanges(ITaggregateReference<TTaggregate>[] committed, TKey key, MemoryImageStateStoreSession session)
    {
       //performance: Recomputes the keys of every copy the unit of work holds at each lookup, so a lookup costs in proportion
-      //   to the copies held: 54 to 58 µs with 1,000. Cache each copy's keys, recomputed only when it publishes (the-taggregate-store.md).
+      //   to the copies held: 54 to 58 µs with 1,000. Cache each copy's keys, recomputed only when it publishes.
       return [..committed.Where(it => !session.HasHeldTaggregate(it.Id)),
                 ..session.GetHeldInstances<TTaggregate>().Where(it => _getKeys(it).Contains(key)).Select(it => _store.GetReference<TTaggregate>(it.Id))];
    }

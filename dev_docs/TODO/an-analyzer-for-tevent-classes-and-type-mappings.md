@@ -4,9 +4,6 @@ Decided by Magnus, 2026-11-16: "I think that is the best available solution. Rec
 will do." The type mappings were added the same day: "that analyzer is also on the todo list. I assume it goes together
 with the other one." Not yet started. When is not decided: proposed as an effort of its own, after the taggregate store.
 
-The design, and the alternatives weighed on the way to it, are in
-`dev_docs/taggregate-improvements/shared/generating-tevent-classes.md`.
-
 ## The problem
 
 - **A tevent is an interface, and an implementation class that mirrors it mechanically,** nested as the interfaces are.
