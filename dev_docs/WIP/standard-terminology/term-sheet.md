@@ -129,8 +129,37 @@ already says "attempt": the table `TommandAttempts` and the column `LastAttemptT
 
 ## Shapes
 
-Put to Magnus on [Public renames, group 2: the recurring shapes](cloyt:topic?id=18f84ea106824c468cb9b413b062d051).
-Not decided yet.
+Decided 2026-12-20 on [Public renames, group 2: the recurring shapes](cloyt:topic?id=18f84ea106824c468cb9b413b062d051):
+"Go on all these."
+
+| Shape | Decided | The snames he saw, after |
+|---|---|---|
+| An article or a possessive inside a sname: a, an, the, its, their | **Dropped.** Where that leaves a clause, the sname is rebuilt as a noun or a verb | `IEndpoint.HandOverToSuccessorAsync`, `MemoryImageStateStoreBuilder.StoreInDomainDatabase`, `IFileSystemInMemory.RestartMachine`, `TestingEndpointHost.EnvironmentWithoutEndpointRegistry` |
+| A builder's option as a participle or in the third person | **An imperative verb,** as `EndpointBuilder.RegisterComponents` and .NET's `UseSqlServer` | `ExactlyOnceEndpointBuilder.EnableProcessHandover`, `MemoryImageStateStoreBuilder.StoreInJsonFiles`, `MemoryImageStateStoreBuilder.LoadOnThreads`, `TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase` |
+| A callback registered with `When…` | **`On…`** | `ExactlyOnceEndpointBuilder.OnClaimed`, `ExactlyOnceEndpointBuilder.OnHandoverRequested` |
+| A method that returns something, with a noun phrase or a clause for a sname | **A verb:** `Get…`, or `Find…` when it may find nothing | `InterprocessEndpointRegistry.GetAddressAsync`, `ITaggregateJsonFiles.GetPath`, `ITaggregateJsonFiles.FindTaggregate`, `ITaggregateStoreBulkReader.GetAllReferences` |
+
+What the shapes leave alone, decided with them:
+
+- **A resource's tueries stay nouns,** such as `EndpointAdministration.FailedTessagesOf`: each is a link that a navigator
+  follows, not a call that fetches.
+- **Factory methods named `From…`** stay, such as `OrderingPartitionId.FromGuid`.
+- **`ForTevent`, `ForTommand` and `ForTuery`** on the registrars stay.
+- **`TeventStoreTestingExtensions.ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize`**
+  stays: its length is its warning.
+
+Only the fourteen snames in the table are renamed with this group. Every other sname of these shapes comes in its own
+group, with its new sname for Magnus to see, marked as following from this decision. Parameters come in the groups too.
+
+**An internal member that a renamed member forwards to under the same sname follows at once:**
+`ITaggregateStore.GetAllReferences`, `FilesOfAClass.FindTaggregate`, `TaggregateJsonFiles.GetPath`,
+`FileSystemInMemory.NonThreadSafeFiles.RestartMachine`. `EndpointProcessLock.HandsOverBetweenProcesses`, a boolean of
+another meaning, waits for the internals pass.
+
+**A fact named by a renamed member follows at once:** `GetPath_a_class_the_store_does_not_keep_throws_naming_the_class`.
+
+**History stays as written:** the records of the finished taggregate store spike, in
+`dev_docs/taggregate-improvements`, say the snames decided then.
 
 ## Stored spellings
 
@@ -139,8 +168,11 @@ Not decided yet.
   registry's files:
   [Stored spellings 1: column spellings become literals, so that a C# rename cannot rename a column](cloyt:topic?id=bada80d7fdfa4bc0be71b33ddd51c227).
   Renaming such a constant no longer changes what is stored. Its literal is never changed with it.
-- **Put to Magnus, not decided:** a specification of Compze's tables and columns and of the JSON it writes for itself,
+- **Not part of this pow, 2026-12-20:** a specification of Compze's tables and columns and of the JSON it writes for
+  itself,
   [Stored spellings 2: a specification that fails when a build changes what Compze stores for itself](cloyt:topic?id=da895802deb3419b8cd32d689bc72da8).
+  Magnus asked whether the pow needs it. It doesn't: it is a finding made along the way, tagged `separate-finding`, and
+  is done only if he says go there. A topic for a finding that the pow doesn't need gets that tag when it is opened.
 - **Put to Magnus, not decided:** what a JSON key does when its property is renamed,
   [Stored spellings 3: what happens to a JSON key when its property is renamed](cloyt:topic?id=469203e6c1a64c4c96015952be256468).
   Until he answers, a serialized property is not renamed: `AttemptState.FailedTries`, stored in the `TommandAttempts`
@@ -155,9 +187,10 @@ Not decided yet.
 
 | Group | Topic | State |
 |---|---|---|
-| 1, the recurring terms | [Public renames, group 1: the recurring terms](cloyt:topic?id=c4347ace98614e8da4edec174ef66391) | Decided 2026-12-20. Renamed in the commit "Standard terms in the public API, group 1". Row 2's `OnHandoverRequested` waits for group 2 |
-| 2, the recurring shapes | [Public renames, group 2: the recurring shapes](cloyt:topic?id=18f84ea106824c468cb9b413b062d051) | Put to Magnus |
-| 3 to 14 | listed on [Public renames in Compze: how many, and the groups you would review](cloyt:topic?id=5fe16a46440c420d89d43df5fd185919) | Not yet put to him: handover between processes; peers, discovery and readiness; retrying an at-least-once tommand; failed tessages and administration; handling order and tevent observation; endpoint registries; the testing host; declaring a memory image state store; its files and tables; taggregates and taggregate stores; tessage type markers; small utilities |
+| 1, the recurring terms | [Public renames, group 1: the recurring terms](cloyt:topic?id=c4347ace98614e8da4edec174ef66391) | Decided 2026-12-20. Renamed in the commit "Standard terms in the public API, group 1". Row 2's `OnHandoverRequested` was renamed with group 2 |
+| 2, the recurring shapes | [Public renames, group 2: the recurring shapes](cloyt:topic?id=18f84ea106824c468cb9b413b062d051) | Decided 2026-12-20. Renamed in the commit "Standard shapes in the public API, group 2" |
+| 3, handover between processes | [Public renames, group 3: handover between processes](cloyt:topic?id=52477410c04d4cb9b16b4434179d7123) | Put to Magnus: two parameters and the spelling "handover". Its four snames were decided in group 2 |
+| 4 to 14 | listed on [Public renames in Compze: how many, and the groups you would review](cloyt:topic?id=5fe16a46440c420d89d43df5fd185919) | Not yet put to him: peers, discovery and readiness; retrying an at-least-once tommand; failed tessages and administration; handling order and tevent observation; endpoint registries; the testing host; declaring a memory image state store; its files and tables; taggregates and taggregate stores; tessage type markers; small utilities |
 
 | Group 1's prose | the same topic | Reworded in the published pages, the READMEs, the public types' doc comments and the exception, log and analyzer messages. Not yet: internals, the inbox coordinator's assertions, specifications' own texts, `dev_docs`, the rules |
 

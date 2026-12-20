@@ -40,6 +40,41 @@ stays as it is. Every pair below is from Compze or Cloyt: the "before" was in th
 | `HandledIn`, `AnsweredFrom`, for what carries out a tommand or a tuery | `Execute` |
 | `WhyItCannotBeATag` | `GetValidationError` |
 
+**A method that returns something is `Get…`, or `Find…` when it may find nothing.**
+
+| Before | After |
+|---|---|
+| `InterprocessEndpointRegistry.AddressOfAsync` | `GetAddressAsync` |
+| `ITaggregateJsonFiles.PathOf` | `GetPath` |
+| `ITaggregateJsonFiles.TaggregateWhoseFileIs` | `FindTaggregate` |
+| `ITaggregateStoreBulkReader.ReferencesToAll` | `GetAllReferences` |
+
+**A builder's option is an imperative verb,** as .NET's builders have: `UseSqlServer`, `AddLogging`.
+
+| Before | After |
+|---|---|
+| `ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses` | `EnableProcessHandover` |
+| `MemoryImageStateStoreBuilder.StoredInJsonFiles` | `StoreInJsonFiles` |
+| `MemoryImageStateStoreBuilder.LoadingOnThreads` | `LoadOnThreads` |
+| `TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase` | `AllowNonAtomicCommitsWithDatabase` |
+
+**A callback is registered with `On…`.**
+
+| Before | After |
+|---|---|
+| `ExactlyOnceEndpointBuilder.WhenClaimed` | `OnClaimed` |
+| `ExactlyOnceEndpointBuilder.WhenAskedToHandOver` | `OnHandoverRequested` |
+
+**No article and no possessive in a sname:** a, an, the, its, their. Where dropping it leaves a clause, the sname is
+rebuilt as a noun or a verb.
+
+| Before | After |
+|---|---|
+| `IEndpoint.HandOverToASuccessorAsync` | `HandOverToSuccessorAsync` |
+| `MemoryImageStateStoreBuilder.StoredInTheDomainDatabase` | `StoreInDomainDatabase` |
+| `IFileSystemInMemory.RestartTheMachine` | `RestartMachine` |
+| `TestingEndpointHost.EnvironmentWithoutItsEndpointRegistry` | `EnvironmentWithoutEndpointRegistry` |
+
 **A property, a field or a parameter is a noun.**
 
 | Before | After |
@@ -127,6 +162,11 @@ In a sentence:
 - **A short "For" or "Of" where the compound would mislead:** `QuestionForTheUser`, not `UserQuestion`. The user: "I'm
   not a fan of absolute bans, sometimes it can be clearer."
 - **A tevent's nesting,** which reads as a sentence: `IAigentTevent.Running.Began.Resumed`.
+- **The tueries of a typermedia resource, which are nouns:** each is a link that a navigator follows, not a call that
+  fetches. `EndpointAdministration.FailedTessagesOf`, `FailedTessagesPage.Next`.
+- **`ForTevent`, `ForTommand` and `ForTuery` on the registrars,** which read as "register a handler for".
+- **A sname whose length is its warning:**
+  `TeventStoreTestingExtensions.ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize`.
 - **`When_…` specification classes and their facts,** which are sentences.
 - **The words of a vendor's format or protocol:** "connection refused" is TCP's.
 
