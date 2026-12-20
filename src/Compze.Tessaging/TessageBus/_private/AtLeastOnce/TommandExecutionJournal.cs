@@ -17,10 +17,10 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
    readonly TommandRunnerOwnership _ownership = ownership;
    readonly IScopeFactory _scopes = scopes;
    readonly TessagingSerializer _serializer = serializer;
-   internal sealed class Claim(AttemptState state, int? previousWithoutOutcome)
+   internal sealed class Claim(AttemptState state, int? previousAttemptWithoutOutcome)
    {
       internal AttemptState State { get; } = state;
-      internal int? PreviousWithoutOutcome { get; } = previousWithoutOutcome;
+      internal int? PreviousAttemptWithoutOutcome { get; } = previousAttemptWithoutOutcome;
    }
 
    internal async Task<Claim?> ClaimAsync(TessageId id, DateTime now, CancellationToken stopping)
@@ -61,10 +61,10 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
 
    internal Task CompleteAsync(TransportTessage.InComing input, AttemptState expected, TommandHandlerResult result, DateTime? markedFailedUtc)
    {
-      var outputs = new TommandResultToCommit(result, _serializer);
+      var outputs = new PendingTommandResult(result, _serializer);
       return TransitionAsync(input.TessageId, expected, null, async scope =>
       {
-         await outputs.DeliverWithinAsync(scope).caf();
+         await outputs.DeliverAsync(scope).caf();
          var count = markedFailedUtc is {} utc
             ? await _sql.MarkAsFailedAsync(input.TessageId, input.TessageTypeId, null, utc, CancellationToken.None).caf()
             : await _sql.ForgetHandledAsync(input.TessageId, CancellationToken.None).caf();

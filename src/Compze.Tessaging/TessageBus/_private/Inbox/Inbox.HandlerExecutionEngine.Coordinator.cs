@@ -336,7 +336,7 @@ partial class Inbox
                                    it.Step.Began("waiting for its turn in the inbox's line, its ordering partition back online");
                                    _globalStateTracker.EnqueuedForHandling(it.TransportTessage, _endpointId, it.Step);
                                 });
-               _triesOfEachNonTransactionalRegistration = nonTransactionalRegistrations.ToDictionary(it => it, it => new TriesOfAKind(it.MaximumConcurrentTries));
+               _triesOfEachNonTransactionalRegistration = nonTransactionalRegistrations.ToDictionary(it => it, it => new TriesOfAKind(it.MaximumConcurrentHandlingAttempts));
                _mayBeTriedNow = MayBeTriedNow;
             }
 

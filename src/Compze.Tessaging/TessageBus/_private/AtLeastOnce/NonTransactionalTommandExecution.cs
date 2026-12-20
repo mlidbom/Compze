@@ -13,7 +13,7 @@ using Outcome = Compze.Tessaging.TessageBus._private.AtLeastOnce.NonTransactiona
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
 ///<summary>Runs a claimed tommand in its own scope, joins the invocation, and settles its durable outcome.
-/// A timeout is recorded even if the cancelled delegate still holds up its registration and the endpoint's stop.</summary>
+/// A timeout is recorded even if the cancelled delegate still blocks its registration and the endpoint's stop.</summary>
 sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runner, TransportTessage.InComing input,
                                               EndpointId sender, NonTransactionalTommandRegistration registration, IAtLeastOnceTommand tommand)
 {
@@ -23,27 +23,27 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
    readonly IAtLeastOnceTommand _tommand = tommand;
    readonly NonTransactionalTommandRegistration _registration = registration;
 
-   internal async Task<Outcome> RunClaimedTryAsync(TommandExecutionJournal.Claim claim, CancellationToken stopping)
+   internal async Task<Outcome> RunClaimedHandlingAttemptAsync(TommandExecutionJournal.Claim claim, CancellationToken stopping)
    {
       stopping.ThrowIfCancellationRequested();
       var tommand = _tommand;
       var scope = _runner.Scopes.BeginScope();
       await using var _ = scope.caf();
-      var lifetime = new TommandTryLifetime(_runner.Clock, _registration.CancelTryAfter, stopping);
+      var lifetime = new TommandHandlingAttemptLifetime(_runner.Clock, _registration.HandlingAttemptTimeout, stopping);
       try
       {
          var id = new TommandHandlingAttemptId(tommand.Id, claim.State.Number);
-         var previous = claim.PreviousWithoutOutcome is {} number ? new TommandHandlingAttemptId(tommand.Id, number) : null;
-         scope.Resolver.Resolve<TommandAttemptScope>().Begin(new TommandHandlingAttempt(id, previous,
+         var previous = claim.PreviousAttemptWithoutOutcome is {} number ? new TommandHandlingAttemptId(tommand.Id, number) : null;
+         scope.Resolver.Resolve<TommandAttemptScope>().Start(new TommandHandlingAttempt(id, previous,
             scope.Resolver.Resolve<TommandAttemptRecorder>(), lifetime.Token));
          var invocation = _registration.InvokeAsync(tommand, scope.Resolver, lifetime);
          var end = await lifetime.Ended.caf();
-         if(end == TommandTryLifetime.End.TimedOut)
+         if(end == TommandHandlingAttemptLifetime.End.TimedOut)
             return await SettleTimeoutAsync(claim.State, invocation, lifetime, stopping).caf();
 
          await ((Task)invocation).caf(ConfigureAwaitOptions.SuppressThrowing);
-         if(end == TommandTryLifetime.End.Stopped) throw new OperationCanceledException(stopping);
-         if(end == TommandTryLifetime.End.Returned && !invocation.IsCompletedSuccessfully)
+         if(end == TommandHandlingAttemptLifetime.End.Stopped) throw new OperationCanceledException(stopping);
+         if(end == TommandHandlingAttemptLifetime.End.Returned && !invocation.IsCompletedSuccessfully)
          {
             var exception = invocation.Exception?.InnerException ?? (Exception)new TaskCanceledException(invocation);
             var failure = await RecordFailureAsync(claim.State, exception, lifetime, timedOut: false).caf();
@@ -58,9 +58,9 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       finally { await lifetime.DisposeAsync().caf(); }
    }
 
-   async Task<Outcome> SettleTimeoutAsync(AttemptState begun, Task invocation, TommandTryLifetime lifetime, CancellationToken stopping)
+   async Task<Outcome> SettleTimeoutAsync(AttemptState begun, Task invocation, TommandHandlingAttemptLifetime lifetime, CancellationToken stopping)
    {
-      var timeout = new TimeoutException($"Attempt {begun.Number} of tommand {_input.TessageId} exceeded {_registration.CancelTryAfter}. The endpoint is joining the cancelled handler before any new attempt.");
+      var timeout = new TimeoutException($"Attempt {begun.Number} of tommand {_input.TessageId} exceeded {_registration.HandlingAttemptTimeout}. The endpoint is joining the cancelled handler before any new attempt.");
       this.Log().Warning(timeout, timeout.Message);
       AttemptState failure;
       try { failure = await RecordFailureAsync(begun, timeout, lifetime, timedOut: true).caf(); }
@@ -68,11 +68,11 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       return await DecideAfterFailureAsync(failure, timeout, stopping).caf();
    }
 
-   async Task<AttemptState> RecordFailureAsync(AttemptState begun, Exception exception, TommandTryLifetime lifetime, bool timedOut)
+   async Task<AttemptState> RecordFailureAsync(AttemptState begun, Exception exception, TommandHandlingAttemptLifetime lifetime, bool timedOut)
    {
       var failure = begun.Failed(HandlingFailure.Of(exception), lifetime.Elapsed, lifetime.EndedUtc, timedOut);
       await _runner.Journal.RecordFailureAsync(_input.TessageId, begun, failure).caf();
-      _runner.Administration.PublishTessageTryFailed(Description(failure), exception);
+      _runner.Administration.PublishTessageTryFailed(CreateFailureDescription(failure), exception);
       return failure;
    }
 
@@ -93,9 +93,9 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       var result = _registration.OnGivingUp(tommand, new GivingUpContext(lastFailure, _runner.Clock.TimeProvider))._assert().NotNull();
       var utc = _runner.Clock.UtcNowToStore;
       await _runner.Journal.CompleteAsync(_input, failure, result, utc).caf();
-      _runner.Administration.PublishTessageMarkedFailed(Description(failure), utc, lastFailure);
+      _runner.Administration.PublishTessageMarkedFailed(CreateFailureDescription(failure), utc, lastFailure);
       return new Outcome(terminalFailure: originalException ?? new InvalidOperationException(lastFailure.ToString()));
    }
 
-   FailingTessage Description(AttemptState failed) => new(_input.TessageId, _sender, _input.TessageTypeId.Type, _tommand, failed.FailedTries, failed.FailingTime);
+   FailingTessage CreateFailureDescription(AttemptState failed) => new(_input.TessageId, _sender, _input.TessageTypeId.Type, _tommand, failed.FailedTries, failed.FailingTime);
 }

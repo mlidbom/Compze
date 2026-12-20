@@ -17,9 +17,9 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.AtLeastOnce;
 
-///<summary>Two tries finish their outside work while a third holds one connection in a local handler of its result.<br/>
+///<summary>Two handling attempts finish their outside work while a third holds one connection in a local handler of its result.<br/>
 /// Both must be able to commit on the remaining connection.</summary>
-public class When_three_tries_share_two_database_connections : UniversalTestBase
+public class When_three_handling_attempts_share_two_database_connections : UniversalTestBase
 {
    const int HeldInCompletion = 3;
    readonly IThreadGate _outsideWork = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
@@ -70,9 +70,9 @@ public class When_three_tries_share_two_database_connections : UniversalTestBase
       scope.OnCommittedSuccessfully(() => _committed.Update(it => it.Add(result.Number)));
    }
 
-   sealed class Worker(When_three_tries_share_two_database_connections specification) : ExactlyOnceEndpointDeclaration<Worker>, IEndpointIdentity
+   sealed class Worker(When_three_handling_attempts_share_two_database_connections specification) : ExactlyOnceEndpointDeclaration<Worker>, IEndpointIdentity
    {
-      readonly When_three_tries_share_two_database_connections _specification = specification;
+      readonly When_three_handling_attempts_share_two_database_connections _specification = specification;
       public static string Name => "ConcurrentCompletions";
       public static EndpointId Id { get; } = new(Guid.Parse("b1674821-9290-4ae6-89c3-437b06ba0f99"));
 

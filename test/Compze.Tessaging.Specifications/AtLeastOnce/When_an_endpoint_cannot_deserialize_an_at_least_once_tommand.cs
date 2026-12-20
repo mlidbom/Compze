@@ -23,11 +23,11 @@ using Compze.Underscore;
 
 namespace Compze.Tessaging.Specifications.AtLeastOnce;
 
-///<summary>An endpoint with a nontransactional handler of <see cref="OutsideStep"/> is sent a step it can't deserialize. No try can<br/>
-/// mend a body it can't read.</summary>
+///<summary>An endpoint receives an <see cref="OutsideStep"/> it cannot deserialize. Retrying with the same<br/>
+/// deployment cannot resolve the failure.</summary>
 public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tommand : UniversalTestBase
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+   static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
       ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
    readonly Channel<int> _handled = Channel.CreateUnbounded<int>();
@@ -39,7 +39,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
 
    protected TestingEndpointHost Host { get; private set; } = null!;
    protected ExactlyOnceEndpoint Worker { get; private set; } = null!;
-   protected OutsideStep TheStepItCannotDeserialize { get; } = OutsideStep.WhichNoEndpointCanDeserialize(1);
+   protected OutsideStep UndeserializableStep { get; } = OutsideStep.CreateUndeserializable(1);
 
    ///<summary>The retry policy of the endpoint's handler of <see cref="OutsideStep"/>.</summary>
    protected abstract RetryPolicy RetryPolicy { get; }
@@ -49,7 +49,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
 
    ///<summary>The kind of each administration tevent the endpoint's observer of every administration tevent observed, in order:<br/>
    /// <c>ITessageHandlingAttemptFailed</c>, <c>ITessageMarkedFailed</c>, or else the tevent's class.</summary>
-   protected IReadOnlyList<string> KindsOfTheAdministrationTeventsObserved =>
+   protected IReadOnlyList<string> ObservedAdministrationTeventKinds =>
       [.._administrationTevents.Select(it => it switch
       {
          ITessageHandlingAttemptFailed => nameof(ITessageHandlingAttemptFailed),
@@ -57,17 +57,17 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
          _ => it.GetType().Name
       })];
 
-   protected async Task StartAndSendTheStepItCannotDeserializeAsync()
+   protected async Task StartAndSendUndeserializableStepAsync()
    {
       Host = CurrentTestsEndpointHost.Create(_root);
       Worker = Host.RegisterEndpoint(new WorkerDeclaration(this));
       await Host.StartAsync();
-      await SendAsync(TheStepItCannotDeserialize);
+      await SendAsync(UndeserializableStep);
    }
 
    protected async Task SendAsync(OutsideStep step) => await Worker.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(step);
 
-   protected Task<int> NextStepHandledAsync() => _handled.Reader.ReadAsync().AsTask().WaitAsync(Patience);
+   protected Task<int> NextStepHandledAsync() => _handled.Reader.ReadAsync().AsTask().WaitAsync(TestTimeout);
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -75,54 +75,53 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
       finally { await _root.DisposeAsync(); }
    }
 
-   ///<summary>The handler's retry policy gives up after five minutes: the endpoint marks the step failed at its first try all the<br/>
-   /// same, and handles a step sent after.</summary>
+   ///<summary>The retry policy gives up after five minutes. Deserialization fails permanently, so the endpoint marks the<br/>
+   /// step failed on the first handling attempt and handles the next step.</summary>
    public class whose_retry_policy_gives_up_after_five_minutes : When_an_endpoint_cannot_deserialize_an_at_least_once_tommand
    {
       protected override RetryPolicy RetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.FromMinutes(5));
 
-      FailedTessage _theFailedStep = null!;
-      string _messageOfTheFailureItWasMarkedFailedWith = null!;
-      int _theStepHandledAfter;
+      FailedTessage _failedStep = null!;
+      string _recordedFailureMessage = null!;
+      int _nextHandledStep;
 
       protected override async Task InitializeAsyncInternal()
       {
-         await StartAndSendTheStepItCannotDeserializeAsync();
-         _messageOfTheFailureItWasMarkedFailedWith = (await Host.AwaitHandlingFailureOfAsync<OutsideStep>(Patience)).Exception.Message;
-         _theFailedStep = (await Worker.ServiceLocator.Resolve<ITessagingAdministration>().ThisEndpoint.GetAsync(EndpointAdministration.FailedTessages)).FailedTessages.Single();
+         await StartAndSendUndeserializableStepAsync();
+         _recordedFailureMessage = (await Host.AwaitHandlingFailureOfAsync<OutsideStep>(TestTimeout)).Exception.Message;
+         _failedStep = (await Worker.ServiceLocator.Resolve<ITessagingAdministration>().ThisEndpoint.GetAsync(EndpointAdministration.FailedTessages)).FailedTessages.Single();
          await SendAsync(new OutsideStep(2));
-         _theStepHandledAfter = await NextStepHandledAsync();
+         _nextHandledStep = await NextStepHandledAsync();
       }
 
-      [PCT] public void the_endpoint_lists_the_step_failed() => _theFailedStep.Id.Must().Be(TheStepItCannotDeserialize.Id);
-      [PCT] public void after_one_failed_try() => _theFailedStep.FailedHandlingAttempts.Must().Be(1);
+      [PCT] public void the_endpoint_lists_the_step_failed() => _failedStep.Id.Must().Be(UndeserializableStep.Id);
+      [PCT] public void after_one_failed_handling_attempt() => _failedStep.FailedHandlingAttempts.Must().Be(1);
       [PCT] public void whose_failure_is_the_deserializations() =>
-         _theFailedStep.LastFailure.ExceptionType.Must().Be(typeof(IntentionalDeserializationFailureException).GetFullNameCompilable());
+         _failedStep.LastFailure.ExceptionType.Must().Be(typeof(IntentionalDeserializationFailureException).GetFullNameCompilable());
       [PCT] public void the_endpoint_marks_it_failed_with_the_failure_of_its_deserialization() =>
-         _messageOfTheFailureItWasMarkedFailedWith.Must().Be(IntentionalDeserializationFailureException.OfATommandNoEndpointCanDeserialize().Message);
-      [PCT] public void the_endpoints_observer_of_every_administration_tevent_observes_a_failed_try_and_then_a_mark() =>
-         KindsOfTheAdministrationTeventsObserved.Must().SequenceEqual([nameof(ITessageHandlingAttemptFailed), nameof(ITessageMarkedFailed)]);
-      [PCT] public void OnGivingUp_does_not_run_as_there_is_no_step_to_hand_it() => OnGivingUpRan.Must().BeFalse();
-      [PCT] public void the_endpoint_handles_a_step_sent_after() => _theStepHandledAfter.Must().Be(2);
+         _recordedFailureMessage.Must().Be(IntentionalDeserializationFailureException.OfATommandNoEndpointCanDeserialize().Message);
+      [PCT] public void the_endpoints_observer_of_every_administration_tevent_observes_a_failed_handling_attempt_and_then_a_mark() =>
+         ObservedAdministrationTeventKinds.Must().SequenceEqual([nameof(ITessageHandlingAttemptFailed), nameof(ITessageMarkedFailed)]);
+      [PCT] public void OnGivingUp_does_not_run_as_there_is_no_step_to_pass_to_it() => OnGivingUpRan.Must().BeFalse();
+      [PCT] public void the_endpoint_handles_a_step_sent_after() => _nextHandledStep.Must().Be(2);
    }
 
-   ///<summary>The handler's retry policy is <see cref="RetryPolicy.RetryForever"/>: the endpoint tries the step again, for a<br/>
-   /// deployment that can read it to handle it.</summary>
+   ///<summary>With <see cref="RetryPolicy.RetryForever"/> the endpoint retries until a deployment can read the step.</summary>
    public class whose_retry_policy_retries_forever : When_an_endpoint_cannot_deserialize_an_at_least_once_tommand
    {
       protected override RetryPolicy RetryPolicy => RetryPolicy.RetryForever;
 
-      IReadOnlyList<string> _kindsOfTheAdministrationTeventsObserved = [];
+      IReadOnlyList<string> _observedAdministrationTeventKinds = [];
 
       protected override async Task InitializeAsyncInternal()
       {
-         await StartAndSendTheStepItCannotDeserializeAsync();
+         await StartAndSendUndeserializableStepAsync();
          await AdministrationTeventsGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(30));
-         _kindsOfTheAdministrationTeventsObserved = KindsOfTheAdministrationTeventsObserved;
+         _observedAdministrationTeventKinds = ObservedAdministrationTeventKinds;
       }
 
-      [PCT] public void the_endpoint_tries_it_again_rather_than_marking_it_failed() =>
-         _kindsOfTheAdministrationTeventsObserved.Must().SequenceEqual([nameof(ITessageHandlingAttemptFailed), nameof(ITessageHandlingAttemptFailed)]);
+      [PCT] public void the_endpoint_retries_it_without_marking_it_failed() =>
+         _observedAdministrationTeventKinds.Must().SequenceEqual([nameof(ITessageHandlingAttemptFailed), nameof(ITessageHandlingAttemptFailed)]);
    }
 
    TommandHandlerResult Handle(OutsideStep step)
@@ -131,7 +130,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
       return new TommandHandlerResult();
    }
 
-   TommandHandlerResult RecordThatOnGivingUpRan(OutsideStep _, IGivingUpContext __)
+   TommandHandlerResult RecordOnGivingUpInvocation(OutsideStep _, IGivingUpContext __)
    {
       _onGivingUpRan = true;
       return new TommandHandlerResult();
@@ -157,7 +156,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
          registrar.ForTommand(_specification.Handle, new TommandExecutionPolicy<OutsideStep>
          {
             CancelHandlingAttemptAfter = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = _specification.RetryPolicy,
-            OnGivingUp = _specification.RecordThatOnGivingUpRan
+            OnGivingUp = _specification.RecordOnGivingUpInvocation
          });
 
       protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) => observe

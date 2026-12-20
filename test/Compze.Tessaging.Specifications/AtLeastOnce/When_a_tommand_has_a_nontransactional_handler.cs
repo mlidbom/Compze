@@ -26,23 +26,23 @@ namespace Compze.Tessaging.Specifications.AtLeastOnce;
 
 public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+   static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
    static readonly DateTime Start = new(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc);
    readonly FakeTimeProvider _clock = new(Start);
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
       ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
-   readonly ConcurrentQueue<(int Step, int Try, int? Previous)> _tries = new();
+   readonly ConcurrentQueue<(int Step, int Try, int? Previous)> _handlingAttempts = new();
    readonly ConcurrentQueue<int> _remoteResults = new();
    readonly ConcurrentQueue<int> _beginsRecords = new();
    readonly ConcurrentDictionary<int, TaskCompletionSource> _seen = new();
    readonly TaskCompletionSource _release = NewSignal();
-   readonly TaskCompletionSource _tryFailed = NewSignal();
+   readonly TaskCompletionSource _handlingAttemptFailed = NewSignal();
    readonly TaskCompletionSource _syncRan = NewSignal();
    readonly TaskCompletionSource _attemptCancelled = NewSignal();
    bool _syncRanOnPool;
    bool _loseCompletionReply;
    bool _gateOutsideWork;
-   bool _failFirstTry;
+   bool _failFirstHandlingAttempt;
    bool _waitForStop;
    bool _ignoreTimeoutUntilReleased;
    TestingEndpointHost? _host;
@@ -70,9 +70,9 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
    }
 
    Task Send(IAtLeastOnceTommand tommand) => _sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(tommand);
-   Task Await(int signal) => Seen(signal).Task.WaitAsync(Patience);
+   Task Await(int signal) => Seen(signal).Task.WaitAsync(TestTimeout);
 
-   [PCT] public async Task two_gated_tries_commit_independent_records_on_one_connection_while_other_registrations_and_ordinary_work_progress()
+   [PCT] public async Task two_gated_handling_attempts_commit_independent_records_on_one_connection_while_other_registrations_and_ordinary_work_progress()
    {
       _gateOutsideWork = true;
       await Send(new OutsideStep(1));
@@ -83,8 +83,8 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
       await Send(new NumberedExactlyOnceTommand(10));
       await Await(10);
       await Send(new SynchronousOutsideStep());
-      await _syncRan.Task.WaitAsync(Patience);
-      _tries.Select(it => it.Step).Order().ToArray().Must().SequenceEqual([1, 2]);
+      await _syncRan.Task.WaitAsync(TestTimeout);
+      _handlingAttempts.Select(it => it.Step).Order().ToArray().Must().SequenceEqual([1, 2]);
       _beginsRecords.Order().ToArray().Must().SequenceEqual([1, 2]);
       _syncRanOnPool.Must().BeFalse();
       _release.TrySetResult();
@@ -94,33 +94,33 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
       _remoteResults.Order().ToArray().Must().SequenceEqual([1, 2, 3]);
    }
 
-   [PCT] public async Task a_durable_retry_waits_for_the_failed_trys_deadline_across_a_restart_and_commits_one_result()
+   [PCT] public async Task a_durable_retry_waits_for_the_failed_handling_attempts_deadline_across_a_restart_and_commits_one_result()
    {
-      _failFirstTry = true;
+      _failFirstHandlingAttempt = true;
       await Send(new OutsideStep(4));
-      await _tryFailed.Task.WaitAsync(Patience);
+      await _handlingAttemptFailed.Task.WaitAsync(TestTimeout);
       //The policy decision may still be committing. The next process can finish it from the recorded failure.
       await _host!.DisposeWithoutAwaitingTessagesInFlightAsync();
       await StartHostAsync();
       _clock.SetUtcNow(Start.AddMinutes(1).AddTicks(-10));
       await Send(new NumberedExactlyOnceTommand(10));
       await Await(10);
-      _tries.ToArray().Must().SequenceEqual([(4, 1, (int?)null)]);
+      _handlingAttempts.ToArray().Must().SequenceEqual([(4, 1, (int?)null)]);
       _clock.SetUtcNow(Start.AddMinutes(1));
       await Await(4);
-      _tries.ToArray().Must().SequenceEqual([(4, 1, (int?)null), (4, 2, (int?)null)]);
+      _handlingAttempts.ToArray().Must().SequenceEqual([(4, 1, (int?)null), (4, 2, (int?)null)]);
       _remoteResults.ToArray().Must().SequenceEqual([4]);
    }
 
-   [PCT] public async Task an_endpoint_stop_preserves_the_unfinished_try_and_a_new_process_gets_its_full_time_without_a_failed_try()
+   [PCT] public async Task an_endpoint_stop_preserves_the_unfinished_handling_attempt_and_a_new_process_gets_its_full_time_without_a_failed_attempt()
    {
       _waitForStop = true;
       await Send(new OutsideStep(5));
       await Await(-5);
       _clock.SetUtcNow(Start.AddMinutes(2).AddSeconds(-1));
       var stopping = _worker.StopAsync();
-      await _attemptCancelled.Task.WaitAsync(Patience);
-      _clock.SetUtcNow(Start.AddDays(1)); //The old try is still in cancellation cleanup.
+      await _attemptCancelled.Task.WaitAsync(TestTimeout);
+      _clock.SetUtcNow(Start.AddDays(1)); //The previous handling attempt is still in cancellation cleanup.
       _release.TrySetResult();
       await stopping;
       await _host!.DisposeWithoutAwaitingTessagesInFlightAsync();
@@ -128,8 +128,8 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
       _waitForStop = false;
       await StartHostAsync();
       await Await(5);
-      _tries.ToArray().Must().SequenceEqual([(5, 1, (int?)null), (5, 2, (int?)1)]);
-      _tryFailed.Task.IsCompleted.Must().BeFalse();
+      _handlingAttempts.ToArray().Must().SequenceEqual([(5, 1, (int?)null), (5, 2, (int?)1)]);
+      _handlingAttemptFailed.Task.IsCompleted.Must().BeFalse();
    }
 
    [PCT] public async Task losing_the_completion_reply_after_commit_neither_runs_the_outside_step_again_nor_duplicates_its_result()
@@ -138,18 +138,18 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
       await _worker.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new OutsideStep(7));
       await Await(7);
       await _host!.DisposeAsync();
-      _tries.ToArray().Must().SequenceEqual([(7, 1, (int?)null)]);
+      _handlingAttempts.ToArray().Must().SequenceEqual([(7, 1, (int?)null)]);
       _remoteResults.ToArray().Must().SequenceEqual([7]);
    }
 
-   [PCT] public async Task timeout_cancels_the_try_and_its_late_success_is_discarded_after_it_returns()
+   [PCT] public async Task timeout_cancels_the_handling_attempt_and_its_late_success_is_discarded_after_it_returns()
    {
       _ignoreTimeoutUntilReleased = true;
       await Send(new OutsideStep(6));
       await Await(-6);
       _clock.SetUtcNow(Start.AddMinutes(2));
-      await _attemptCancelled.Task.WaitAsync(Patience);
-      await _tryFailed.Task.WaitAsync(Patience);
+      await _attemptCancelled.Task.WaitAsync(TestTimeout);
+      await _handlingAttemptFailed.Task.WaitAsync(TestTimeout);
       _remoteResults.ToArray().Must().BeEmpty();
       _release.TrySetResult();
       await Await(106);
@@ -163,20 +163,20 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
    internal async Task<TommandHandlerResult> RunAsync(OutsideStep step, ITommandHandlingAttempt attempt)
    {
       Transaction.Current.Must().BeNull();
-      _tries.Enqueue((step.Number, attempt.Id.Number, attempt.PreviousAttemptWithoutOutcome?.Number));
+      _handlingAttempts.Enqueue((step.Number, attempt.Id.Number, attempt.PreviousAttemptWithoutOutcome?.Number));
       await attempt.RecordAtOnceAsync(new RecordBeginning(step.Number));
       using var cancel = attempt.CancellationToken.Register(() => _attemptCancelled.TrySetResult());
       if(_waitForStop)
       {
          try { await Task.Delay(Timeout.InfiniteTimeSpan, attempt.CancellationToken); }
-         finally { await _release.Task.WaitAsync(Patience); }
+         finally { await _release.Task.WaitAsync(TestTimeout); }
       }
-      if(_gateOutsideWork || _ignoreTimeoutUntilReleased) await _release.Task.WaitAsync(Patience);
-      if(_failFirstTry && attempt.Id.Number == 1) throw new InvalidOperationException("The first try failed.");
+      if(_gateOutsideWork || _ignoreTimeoutUntilReleased) await _release.Task.WaitAsync(TestTimeout);
+      if(_failFirstHandlingAttempt && attempt.Id.Number == 1) throw new InvalidOperationException("The first handling attempt failed.");
       return new TommandHandlerResult(new NumberedExactlyOnceTevent(step.Number));
    }
 
-   internal TommandHandlerResult RunOnTheCallingThread(SynchronousOutsideStep step)
+   internal TommandHandlerResult RunOnCallingThread(SynchronousOutsideStep step)
    {
       Transaction.Current.Must().BeNull();
       _syncRanOnPool = Thread.CurrentThread.IsThreadPoolThread;
@@ -184,7 +184,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
       return new TommandHandlerResult();
    }
 
-   sealed class LoseCompletionReplyOnDisposal : IDisposable
+   sealed class CompletionReplyLossOnDisposal : IDisposable
    {
       public void Dispose() => throw new IOException("The handling scope lost its reply after committing.");
    }
@@ -206,13 +206,13 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
       public static EndpointId Id { get; } = new(Guid.Parse("09f7d8f6-6cb2-4775-a87c-cb751ba9e3f2"));
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(scenario._clock));
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings()
-         .Register(Scoped.For<LoseCompletionReplyOnDisposal>().CreatedBy(() => new LoseCompletionReplyOnDisposal()));
+         .Register(Scoped.For<CompletionReplyLossOnDisposal>().CreatedBy(() => new CompletionReplyLossOnDisposal()));
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
          registrar.ForTommand<OutsideStep, ITommandHandlingAttempt>(scenario.RunAsync, new TommandExecutionPolicy<OutsideStep>
          {
             CancelHandlingAttemptAfter = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 2, RetryPolicy = new RetryOnce(),
             OnGivingUp = (step, _) => new TommandHandlerResult(new NumberedExactlyOnceTevent(step.Number + 100))
-         }).ForTommand<SynchronousOutsideStep>(scenario.RunOnTheCallingThread, new TommandExecutionPolicy<SynchronousOutsideStep>
+         }).ForTommand<SynchronousOutsideStep>(scenario.RunOnCallingThread, new TommandExecutionPolicy<SynchronousOutsideStep>
          {
             CancelHandlingAttemptAfter = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
          });
@@ -224,7 +224,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar registrar) =>
          registrar.ForTevent((INumberTevent.Published result, IUnitOfWorkResolver scope) =>
          {
-            if(scenario._loseCompletionReply && result.Number == 7) _ = scope.Resolve<LoseCompletionReplyOnDisposal>();
+            if(scenario._loseCompletionReply && result.Number == 7) _ = scope.Resolve<CompletionReplyLossOnDisposal>();
          });
 
       protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar registrar) =>
@@ -232,7 +232,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
             publisher.PublishAsync(new NumberedExactlyOnceTevent(-record.Number)));
 
       protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar registrar) =>
-         registrar.ForTevent((ITessageHandlingAttemptFailed _, IScopeResolver _) => { scenario._tryFailed.TrySetResult(); return Task.CompletedTask; });
+         registrar.ForTevent((ITessageHandlingAttemptFailed _, IScopeResolver _) => { scenario._handlingAttemptFailed.TrySetResult(); return Task.CompletedTask; });
    }
 
    sealed class Sender(When_a_tommand_has_a_nontransactional_handler scenario) : ExactlyOnceEndpointDeclaration<Sender>, IEndpointIdentity

@@ -35,3 +35,20 @@ follow the [term sheet](../term-sheet.md).
 - With **offline queueing disabled**, a peer receives tevents only while its delivery stream is attached.
 - A **handover timeout** limits the wait for the previous publisher instance's final tevent.
   A **reply** from a subscriber confirms receipt. A tuery returns a **result**.
+
+## At-least-once tommands
+
+| Before | After | Meaning |
+|---|---|---|
+| `AtLeastOnce.TommandTryLifetime` | `AtLeastOnce.TommandHandlingAttemptLifetime` | Times one invocation and determines whether completion, timeout or endpoint stop occurred first. |
+| `AtLeastOnce.NonTransactionalTommandItCannotDeserialize` | `AtLeastOnce.NonTransactionalTommandDeserializationFailure` | Records a failed handling attempt and marks the tommand failed or schedules a retry. |
+| `AtLeastOnce.TommandResultToCommit` | `AtLeastOnce.PendingTommandResult` | Preserves the original payloads across completion retries. |
+| `AtLeastOnce.TommandRunnerLockDomainOfEarlierVersions` | `AtLeastOnce.LegacyTommandRunnerLockDomain` | Reads the lock domain used before 0.40.0-alpha. |
+| `AtLeastOnce.When_three_tries_share_two_database_connections` | `AtLeastOnce.When_three_handling_attempts_share_two_database_connections` | Two handling attempts finish while a third holds a connection. |
+| `When_a_tommand_has_a_nontransactional_handler.LoseCompletionReplyOnDisposal` | `When_a_tommand_has_a_nontransactional_handler.CompletionReplyLossOnDisposal` | Simulates losing the reply to a committed result. |
+| `When_running_a_bound_tommand_method.LoseCommitReply` | `When_running_a_bound_tommand_method.CommitReplyLoss` | Simulates losing a commit reply. |
+
+- A **handling attempt** runs under a **handling attempt timeout**. A registration limits concurrent handling attempts.
+- A **permanent failure** cannot be resolved by retrying the same input on the same deployment.
+- The stored spellings in `AtLeastOnce.AttemptState`, `TommandRunnerOwnership.Ownership` and the lock files are unchanged.
+  The serialized specification property `OutsideStep.NoEndpointCanDeserializeIt` also retains its spelling.
