@@ -44,7 +44,7 @@ identifier byte limit, the strictest of the three backends) minus 35 (the longes
 generate beyond the name: `IX_«name»_OutboxTessages_Unique_TessageId`, and PostgreSQL's auto-named
 `«name»_InboxDeliveryStreamAdmissions_pkey`) — the derivation is documented in
 `EndpointTableSet`'s remarks, and whoever adds a longer generated identifier re-derives it. A
-non-conforming name fails loud at composition (`EndpointTableSet.For`), never sanitized silently: a
+non-conforming name fails loud at composition (`EndpointTableSet.AssertValidTablePrefix`), never sanitized silently: a
 silently altered name would silently re-home the endpoint's storage.
 
 Creating an endpoint needs nothing beyond the `CREATE TABLE` rights the framework's startup

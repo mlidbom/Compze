@@ -43,7 +43,7 @@ receiver. A typermedia caller receives a rejection in the response to its call.
 
 `ScheduledTeventPublication` is a private tommand in the publisher's inbox. When due,
 the publisher reads the tevent inside it and publishes it anew. Skipping there would
-erase data from the publication. Likewise `TommandResultToCommit` needs every member
+erase data from the publication. Likewise `AtLeastOnce.PendingTommandResult` needs every member
 when it restores a handler's outputs after rollback. Both use the strict reader.
 
 When a taggregate both stores and publishes a tevent, the tevent store reads its own

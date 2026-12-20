@@ -415,7 +415,7 @@ Per rung:
   tessages of an offline ordering partition outside the queue in their original order. While held, they aren't in
   flight and no other tessage waits for them. When the partition comes back online, they rejoin the end of the queue.
 - **The handling transaction's timeout: a handler's registration may choose it.** Every unit of work's
-  transaction times out after `TransactionScopeCe.DefaultTimeout`, 45 seconds, a backstop for a wedged thread.
+  transaction times out after `TransactionScopeBX.DefaultTimeout`, 45 seconds, a backstop for a wedged thread.
   Every handler verb the inbox serves takes a `transactionTimeout`, which the inbox's unit of work for the
   handling gets instead: the longest of a tevent's handlers', the default counting for one that chose none. A
   timeout above `TransactionManager.MaximumTimeout`, which .NET would silently shorten, explodes at
