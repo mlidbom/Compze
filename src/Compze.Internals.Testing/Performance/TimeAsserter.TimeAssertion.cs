@@ -15,23 +15,23 @@ public static partial class TimeAsserter
       readonly TimeSpan? _maxAverage;
       readonly TimeSpan? _maxTotal;
       readonly string _description;
-      readonly uint _maxTries;
-      int _tries;
+      readonly uint _maxAttempts;
+      int _attempts;
 
-      TimeAssertion(int iterations, TimeSpan? maxAverage, TimeSpan? maxTotal, string description, uint maxTries)
+      TimeAssertion(int iterations, TimeSpan? maxAverage, TimeSpan? maxTotal, string description, uint maxAttempts)
       {
          _iterations = iterations;
          _maxAverage = maxAverage;
          _maxTotal = maxTotal;
          _description = description;
-         _maxTries = maxTries;
+         _maxAttempts = maxAttempts;
       }
 
       ///<summary>The assertion, with its limits adjusted for the machine, or dropped when performance tests run as stress tests only, once the start of<br/>
       /// the scenario is logged.</summary>
-      internal static TimeAssertion Start(int iterations, TimeSpan? maxAverage, TimeSpan? maxTotal, string description, uint maxTries)
+      internal static TimeAssertion Start(int iterations, TimeSpan? maxAverage, TimeSpan? maxTotal, string description, uint maxAttempts)
       {
-         Contract.Argument.Assert(maxTries > 0);
+         Contract.Argument.Assert(maxAttempts > 0);
          TestEnv.Performance.LogPerformanceTestConfiguration();
 
          Log.Info($"""
@@ -39,24 +39,24 @@ public static partial class TimeAsserter
                   ############################## "{description}" {iterations:### ### ###} {iterations.Pluralize("iteration")} starting
                   """);
 
-         return new TimeAssertion(iterations, LimitOnThisMachine(maxAverage), LimitOnThisMachine(maxTotal), description, Math.Min(MaxTriesLimit, maxTries));
+         return new TimeAssertion(iterations, GetMachineAdjustedLimit(maxAverage), GetMachineAdjustedLimit(maxTotal), description, Math.Min(MaxAttemptLimit, maxAttempts));
 
-         static TimeSpan? LimitOnThisMachine(TimeSpan? limit) => TestEnv.Performance.StressTestOnly ? null : TestEnv.Performance.AdjustForMachineSlowness(limit);
+         static TimeSpan? GetMachineAdjustedLimit(TimeSpan? limit) => TestEnv.Performance.StressTestOnly ? null : TestEnv.Performance.AdjustForMachineSlowness(limit);
       }
 
       ///<summary>True if the timings of the scenario's next attempt, <paramref name="executionSummary"/>, stay within the limits, which it then logs: false<br/>
       /// if they don't, and another attempt is due. Throws if they don't on the last attempt.</summary>
-      internal bool KeptWithinTheLimits(StopwatchBX.TimedExecutionSummary executionSummary)
+      internal bool IsWithinLimits(StopwatchBX.TimedExecutionSummary executionSummary)
       {
-         _tries++;
-         if(HowTheTimingsExceededTheLimits(executionSummary) is {} howTheyExceededThem)
+         _attempts++;
+         if(FindLimitViolation(executionSummary) is {} limitViolation)
          {
-            if(_tries >= _maxTries)
-               throw new TimingsExceededTheLimitsException($"""
+            if(_attempts >= _maxAttempts)
+               throw new TimingLimitExceededException($"""
                                                             {_description}:
-                                                            {howTheyExceededThem.Indent()}
+                                                            {limitViolation.Indent()}
                                                             """);
-            Log.Warning($"Attempt: {_tries} {howTheyExceededThem}");
+            Log.Warning($"Attempt: {_attempts} {limitViolation}");
             return false;
          }
 
@@ -70,15 +70,15 @@ public static partial class TimeAsserter
 
       ///<summary>How long to wait before the next attempt, after an attempt that exceeded the limits: exponentially longer each time, starting with 10<br/>
       /// milliseconds, up to half a second.</summary>
-      internal TimeSpan PauseBeforeTheNextTry()
+      internal TimeSpan GetRetryDelay()
       {
-         var pause = Math.Min(Math.Pow(2, _tries), 50) * 10.Milliseconds();
-         Log.Warning($"Waiting {pause.FormatReadable()} before attempt {_tries + 1}");
+         var pause = Math.Min(Math.Pow(2, _attempts), 50) * 10.Milliseconds();
+         Log.Warning($"Waiting {pause.FormatReadable()} before attempt {_attempts + 1}");
          return pause;
       }
 
       ///<summary>Null if <paramref name="executionSummary"/> stays within the limits.</summary>
-      string? HowTheTimingsExceededTheLimits(StopwatchBX.TimedExecutionSummary executionSummary)
+      string? FindLimitViolation(StopwatchBX.TimedExecutionSummary executionSummary)
       {
          if(_maxTotal.HasValue && executionSummary.Total > _maxTotal.Value)
             return $"Total:{executionSummary.Total.FormatReadable()} {Percent(executionSummary.Total, _maxTotal.Value)} of maxTotal: {_maxTotal.FormatReadable()}";
@@ -123,6 +123,6 @@ public static partial class TimeAsserter
 
       static string Percent(TimeSpan percent, TimeSpan of) => $"{(int)(percent.TotalMilliseconds / of.TotalMilliseconds * 100)}%";
 
-      class TimingsExceededTheLimitsException(string message) : Exception(message);
+      class TimingLimitExceededException(string message) : Exception(message);
    }
 }

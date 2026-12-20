@@ -74,7 +74,7 @@ public static class StopwatchBX
       maxDegreeOfParallelism = Math.Min(maxDegreeOfParallelism, iterations);
 
       //Profiling shows that the max time for this line to execute is quite high. So it should be improving consistency of measurements significantly as compared to taking the hit during timing.
-      ThreadPoolBX.TryToEnsureSufficientIdleThreadsToRunTasksConcurrently(maxDegreeOfParallelism);
+      ThreadPoolBX.WarmUpThreadPool(maxDegreeOfParallelism);
 
       var total = TimeExecution(
          () => Parallel.For(fromInclusive: 0,
@@ -96,7 +96,7 @@ public static class StopwatchBX
       var individual = new ConcurrentStack<TimeSpan>();
 
       //Profiling shows that the max time for this line to execute is quite high. So it should be improving consistency of measurements significantly as compared to taking the hit during timing.
-      ThreadPoolBX.TryToEnsureSufficientIdleThreadsToRunTasksConcurrently(maxDegreeOfParallelism);
+      ThreadPoolBX.WarmUpThreadPool(maxDegreeOfParallelism);
 
       var total = TimeExecution(
          () => Parallel.For(fromInclusive: 0,

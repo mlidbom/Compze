@@ -2,25 +2,25 @@ namespace Compze.Internals.SystemBX._private;
 
 ///<summary>The run of failures of work done over and over that is under way, known by the failure it reported last: none while the<br/>
 /// rounds succeed. Two failures are the same when they are of the same type, with the same message.</summary>
-sealed class RunOfFailures
+sealed class FailureRun
 {
-   (Type Type, string Message)? _reportedLast;
+   (Type Type, string Message)? _lastReportedFailure;
 
    ///<summary>Takes <paramref name="failure"/> into the run: whether it is to be reported, as it begins the run or differs from the<br/>
    /// failure reported last.</summary>
-   internal bool Takes(Exception failure)
+   internal bool TryRecordFailure(Exception failure)
    {
       var failed = (failure.GetType(), failure.Message);
-      if(_reportedLast == failed) return false;
-      _reportedLast = failed;
+      if(_lastReportedFailure == failed) return false;
+      _lastReportedFailure = failed;
       return true;
    }
 
    ///<summary>Ends the run: whether one was under way.</summary>
-   internal bool Ends()
+   internal bool TryEndRun()
    {
-      var wasUnderWay = _reportedLast is not null;
-      _reportedLast = null;
-      return wasUnderWay;
+      var hadFailures = _lastReportedFailure is not null;
+      _lastReportedFailure = null;
+      return hadFailures;
    }
 }

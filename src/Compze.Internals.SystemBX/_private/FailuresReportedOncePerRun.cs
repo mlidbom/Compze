@@ -4,23 +4,23 @@ namespace Compze.Internals.SystemBX._private;
 
 sealed class FailuresReportedOncePerRun : IFailuresReportedOncePerRun
 {
-   readonly IThreadShared<RunOfFailures> _run = IThreadShared.New(new RunOfFailures());
-   readonly Action<Exception> _reportAFailure;
-   readonly Action? _reportTheRecovery;
+   readonly IThreadShared<FailureRun> _run = IThreadShared.New(new FailureRun());
+   readonly Action<Exception> _reportFailure;
+   readonly Action? _reportRecovery;
 
-   internal FailuresReportedOncePerRun(Action<Exception> reportAFailure, Action? reportTheRecovery)
+   internal FailuresReportedOncePerRun(Action<Exception> reportFailure, Action? reportRecovery)
    {
-      _reportAFailure = reportAFailure;
-      _reportTheRecovery = reportTheRecovery;
+      _reportFailure = reportFailure;
+      _reportRecovery = reportRecovery;
    }
 
    public void Report(Exception failure)
    {
-      if(_run.Locked(it => it.Takes(failure))) _reportAFailure(failure);
+      if(_run.Locked(it => it.TryRecordFailure(failure))) _reportFailure(failure);
    }
 
    public void ARoundSucceeded()
    {
-      if(_run.Locked(it => it.Ends())) _reportTheRecovery?.Invoke();
+      if(_run.Locked(it => it.TryEndRun())) _reportRecovery?.Invoke();
    }
 }

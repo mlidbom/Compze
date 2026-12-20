@@ -19,17 +19,17 @@ public static partial class TimeSpanBX
    public static string FormatReadable(this TimeSpan time)
    {
       if(time >= OneMillisecond)
-         return $"{time.ToStringInvariant(WholeSecondsFormat())}.{FractionOfASecondInGroupsOfThreeDigits()}";
+         return $"{time.ToStringInvariant(GetWholeSecondsFormat())}.{FormatGroupedFractionalSeconds()}";
 
       return time >= OneMicrosecond
                 ? $"{time.TotalMicroseconds.ToStringInvariant()} microseconds"
                 : $"{time.TotalNanoseconds.ToStringInvariant()} nanoseconds";
 
-      string WholeSecondsFormat() => time.Days > 0 ? @"d\.hh\:mm\:ss"
+      string GetWholeSecondsFormat() => time.Days > 0 ? @"d\.hh\:mm\:ss"
                                      : time >= OneMinute ? @"hh\:mm\:ss"
                                      : "ss";
 
-      string FractionOfASecondInGroupsOfThreeDigits()
+      string FormatGroupedFractionalSeconds()
       {
          var sevenDigitFraction = time.ToStringInvariant("fffffff");
          return $"{sevenDigitFraction[..3]}_{sevenDigitFraction[3..6]}_{sevenDigitFraction[6..]}";

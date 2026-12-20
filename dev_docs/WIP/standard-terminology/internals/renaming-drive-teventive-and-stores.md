@@ -141,3 +141,17 @@ A **document key mutation** appends result queries and reads the affected row co
 | `DocumentTableMigration.DocumentRewriting` | `DocumentTableMigration.DocumentRewriter` |
 | `DocumentTableMigration.NothingHeld` | `DocumentTableMigration.NoOpStoreLock` |
 | `_private.EnlistInAmbientTransactionUsageGuard` | `_private.AmbientTransactionEnlistmentGuard` |
+
+## SystemBX and testing
+
+- Each execution flow has a **current hold**. On **lock release**, exceptions awaiting the lock holder's
+  stack trace receive it. A **stack trace fetch timeout** bounds the wait.
+- A **failure run** records distinct consecutive failures until recovery. The callbacks **report failure**
+  and **report recovery**.
+- A performance test runs **attempts under a process lock**. A **machine-adjusted limit** determines
+  success. A **retry delay** separates attempts. The lock file path remains unchanged.
+
+| Previous type | Current type |
+|---|---|
+| `_private.RunOfFailures` | `_private.FailureRun` |
+| `TimeAssertion.TimingsExceededTheLimitsException` | `TimeAssertion.TimingLimitExceededException` |
