@@ -17,8 +17,8 @@ sealed class TaggregateStoreReader : ITaggregateStoreBulkReader
    public bool TryGet<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate =>
       Lookup<TTaggregate>(id).TryGetTaggregate(out taggregate);
 
-   public ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
-      _routing.GetStore(typeof(TTaggregate)).Reference<TTaggregate>(id);
+   public ITaggregateReference<TTaggregate> GetReference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
+      _routing.GetStore(typeof(TTaggregate)).GetReference<TTaggregate>(id);
 
    public IReadOnlyCollection<ITaggregateReference<TTaggregate>> GetAllReferences<TTaggregate>() where TTaggregate : class, ITaggregate =>
       _routing.GetStore(typeof(TTaggregate)).GetAllReferences<TTaggregate>();

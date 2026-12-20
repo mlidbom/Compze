@@ -37,20 +37,20 @@ class BestEffortTeventDirectDispatcher
       _endpointId = endpointId;
    }
 
-   public async Task DispatchAsync(TransportTessage.InComing transportTessage, CancellationToken endpointForcedStop)
+   public async Task DispatchAsync(TransportTessage.Incoming transportTessage, CancellationToken endpointForcedStop)
    {
       this.Log().Debug($"Direct-dispatching {transportTessage.TessageTypeEnum} tessage {transportTessage.TessageId}");
       var wrappedTevent = PrepareForDispatch(transportTessage);
       await ExecuteHandlersAsync(wrappedTevent, endpointForcedStop).caf();
    }
 
-   IPublisherTevent<ITevent> PrepareForDispatch(TransportTessage.InComing transportTessage)
+   IPublisherTevent<ITevent> PrepareForDispatch(TransportTessage.Incoming transportTessage)
    {
       try
       {
          //todo: review: Why would we need to call wrapped here? We should never have anything unwrapped on the protocol, right?
          //The whole wrapped tevent travels the wire, so a received tevent arrives already wrapped; Wrapped normalizes and passes it through unchanged.
-         var wrappedTevent = PublisherTevent.Wrapped((ITevent)transportTessage.DeserializeTessageAndCacheForNextCall());
+         var wrappedTevent = PublisherTevent.WrapIfNeeded((ITevent)transportTessage.GetOrDeserializeTessage());
          //An arriving best-effort tevent is already a committed fact on its publisher: it queues for this endpoint's observers on
          //arrival, before the transactional handling below - dispatched off-thread, per-observer FIFO.
          _observationDispatcher.QueueForObservers(wrappedTevent);

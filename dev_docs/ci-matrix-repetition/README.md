@@ -106,7 +106,7 @@ Linux the Release job, SqliteMemory:Newtonsoft:AspNetCore, comes first of all.
   on its class: 231 of the 240 test classes with `[PCT]` tests are of a single class of tests.
 - **The test infrastructure records what each case exercises,** where the component is used rather than where it is
   read: a pool database reserved or a domain database declared, a transport registered or started, or the test reading
-  `TestEnv.SqlLayer` or `TestEnv.Transport` itself. `CurrentTestsEndpointHost.Create` reads all four components today;
+  `TestEnv.SqlLayer` or `TestEnv.Transport` itself. `MatrixEndpointHost.Create` reads all four components today;
   it would hand them on without counting them as exercised.
 - **A case that exercises a component its declaration leaves out fails,** naming the component and the declaration to
   add. So a declaration can't drop coverage silently: it fails on the first run, locally or in CI. Declaring too much
@@ -251,7 +251,7 @@ Asked on the topic, 2026-12-05: should the tests that exercise only the transpor
 
 - **Why they do:** `[PCT]` is the only attribute the test infrastructure takes components from, and it takes all four.
   `TestEnv.SqlLayer`, `TestEnv.DIContainer`, `TestEnv.Serializer` and `TestEnv.Transport` are `PCTAttribute`'s dimension
-  values by position, and `CurrentTestsEndpointHost.Create` reads all four whenever a test creates a testing host,
+  values by position, and `MatrixEndpointHost.Create` reads all four whenever a test creates a testing host,
   registering the persistence layer's DbPool whether its endpoints use a database or not. A test that needs a container
   or a transport had no other attribute to use.
 - **An attribute of their own instead,** such as one of DI container, serializer and transport, made with xUnitMatrix, is

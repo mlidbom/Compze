@@ -100,7 +100,7 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
    /// <see cref="FirstDeliveryCommitGateStorage"/>.</summary>
    async Task OpenReceiverInboxAsync()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       var resolver = _host.RegisterEndpoint(ReceivingEndpoint).ServiceLocator;
       _typeMap = resolver.Resolve<ITypeMap>();
       _serializer = resolver.Resolve<TessagingSerializer>();
@@ -119,8 +119,8 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
    ///<summary>Delivers <paramref name="tessage"/> to the inbox as the transport does: acknowledged on admission.</summary>
    Task DeliverAsync(ITessage tessage, TessageId id, long sequenceNumber)
    {
-      var travelling = TransportTessage.OutGoing.Create(tessage, id, _typeMap, _serializer);
-      return _inbox!.ReceiveAsync([new TransportTessage.InComing(travelling.Body, travelling.Type.CanonicalString, id, _typeMap, _serializer,
+      var travelling = TransportTessage.Outgoing.Create(tessage, id, _typeMap, _serializer);
+      return _inbox!.ReceiveAsync([new TransportTessage.Incoming(travelling.Body, travelling.Type.CanonicalString, id, _typeMap, _serializer,
                                                                  new DeliveryStreamPosition(_sender, sequenceNumber, predecessorSequenceNumber: sequenceNumber - 1))]);
    }
 
@@ -171,7 +171,7 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
          _gate = gate;
       }
 
-      public async Task<InboxBatch.Admission> SaveIncomingTessagesAsync(IReadOnlyList<TransportTessage.InComing> tessages)
+      public async Task<InboxBatch.Admission> SaveIncomingTessagesAsync(IReadOnlyList<TransportTessage.Incoming> tessages)
       {
          if(tessages[0].TessageId != _held || Interlocked.Increment(ref _heldTessageDeliveryCount) != 1) return await _inner.SaveIncomingTessagesAsync(tessages);
 
@@ -189,13 +189,13 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       }
 
       public Task StartAsync() => _inner.StartAsync();
-      public void SaveSelfSentTessage(TransportTessage.InComing tessage) => _inner.SaveSelfSentTessage(tessage);
-      public Task SaveSelfSentTessageAsync(TransportTessage.InComing tessage) => _inner.SaveSelfSentTessageAsync(tessage);
-      public Task<bool> TryClaimForHandlingAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.TryClaimForHandlingAsync(tessage, cancellationToken);
+      public void SaveSelfSentTessage(TransportTessage.Incoming tessage) => _inner.SaveSelfSentTessage(tessage);
+      public Task SaveSelfSentTessageAsync(TransportTessage.Incoming tessage) => _inner.SaveSelfSentTessageAsync(tessage);
+      public Task<bool> TryClaimForHandlingAsync(TransportTessage.Incoming tessage, CancellationToken cancellationToken) => _inner.TryClaimForHandlingAsync(tessage, cancellationToken);
       public Task<IReadOnlyList<ITessagingSqlLayer.UnhandledTessage>> GetUnhandledTessagesAsync(CancellationToken cancellationToken) => _inner.GetUnhandledTessagesAsync(cancellationToken);
-      public Task DeleteHandledAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.DeleteHandledAsync(tessage, cancellationToken);
-      public Task<bool> TryRecordFailedHandlingAttemptAsync(TransportTessage.InComing tessage, Administration.HandlingFailure failure, TimeSpan failingDuration, CancellationToken cancellationToken) => _inner.TryRecordFailedHandlingAttemptAsync(tessage, failure, failingDuration, cancellationToken);
-      public Task<DateTime> MarkAsFailedAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.MarkAsFailedAsync(tessage, cancellationToken);
+      public Task DeleteHandledAsync(TransportTessage.Incoming tessage, CancellationToken cancellationToken) => _inner.DeleteHandledAsync(tessage, cancellationToken);
+      public Task<bool> TryRecordFailedHandlingAttemptAsync(TransportTessage.Incoming tessage, Administration.HandlingFailure failure, TimeSpan failingDuration, CancellationToken cancellationToken) => _inner.TryRecordFailedHandlingAttemptAsync(tessage, failure, failingDuration, cancellationToken);
+      public Task<DateTime> MarkAsFailedAsync(TransportTessage.Incoming tessage, CancellationToken cancellationToken) => _inner.MarkAsFailedAsync(tessage, cancellationToken);
       public Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken) => _inner.GetFailedTessagesAsync(query, cancellationToken);
       public Task<ITessagingSqlLayer.UnhandledTessage?> TryMarkForRetryAsync(TessageId tessageId, CancellationToken cancellationToken) => _inner.TryMarkForRetryAsync(tessageId, cancellationToken);
    }

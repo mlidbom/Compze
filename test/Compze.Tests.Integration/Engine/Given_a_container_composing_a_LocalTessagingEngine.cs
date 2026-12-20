@@ -62,33 +62,33 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       _container = builder.Build();
    }
 
-   bool _theContextDisposedTheContainer;
+   bool _containerDisposedByContext;
 
    ///<summary>Disposes the container synchronously, for a context that specifies its disposal: the context's own disposal then leaves it be.</summary>
-   protected void DisposeTheContainerSynchronously()
+   protected void DisposeContainerSynchronously()
    {
-      _theContextDisposedTheContainer = true;
+      _containerDisposedByContext = true;
       Container.Dispose();
    }
 
    ///<summary>Disposes the container asynchronously, for a context that specifies its disposal: the context's own disposal then leaves it be.</summary>
-   protected async Task DisposeTheContainerAsync()
+   protected async Task DisposeContainerAsync()
    {
-      _theContextDisposedTheContainer = true;
+      _containerDisposedByContext = true;
       await Container.DisposeAsync();
    }
 
    ///<summary>Stops the engine, then disposes the container, as an application does, unless the context disposed it.</summary>
    protected override async Task DisposeAsyncInternal()
    {
-      if(_container != null && !_theContextDisposedTheContainer) await _container.StopTheEngineAndDisposeAsync();
+      if(_container != null && !_containerDisposedByContext) await _container.StopEngineAndDisposeAsync();
    }
 
    public class after_publishing_an_unwrapped_tevent_through_the_unit_of_work_tevent_publisher : Given_a_container_composing_a_LocalTessagingEngine
    {
-      readonly List<IMyGreetingTevent.Requested> _receivedBySubscriberToTheTeventsBaseInterface = [];
-      readonly List<IPublisherTevent<IMyGreetingTevent.Requested>> _receivedBySubscriberToTheWrapperOfTheTeventsBaseInterface = [];
-      readonly List<IMyWeatherTevent.Changed> _receivedBySubscriberToAnUnrelatedTeventInterface = [];
+      readonly List<IMyGreetingTevent.Requested> _baseInterfaceDeliveries = [];
+      readonly List<IPublisherTevent<IMyGreetingTevent.Requested>> _wrappedBaseInterfaceDeliveries = [];
+      readonly List<IMyWeatherTevent.Changed> _unrelatedInterfaceDeliveries = [];
       readonly MySpecialGreetingRequestedTevent _publishedTevent = new();
       readonly int _publishingThreadId;
       int _handlingThreadId;
@@ -98,39 +98,39 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
          ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
             .ForTevent((IMyGreetingTevent.Requested tevent) =>
              {
-                _receivedBySubscriberToTheTeventsBaseInterface.Add(tevent);
+                _baseInterfaceDeliveries.Add(tevent);
                 _handlingThreadId = Environment.CurrentManagedThreadId;
              })
-            .ForTevent((IPublisherTevent<IMyGreetingTevent.Requested> wrappedTevent) => _receivedBySubscriberToTheWrapperOfTheTeventsBaseInterface.Add(wrappedTevent))
-            .ForTevent((IMyWeatherTevent.Changed tevent) => _receivedBySubscriberToAnUnrelatedTeventInterface.Add(tevent))));
+            .ForTevent((IPublisherTevent<IMyGreetingTevent.Requested> wrappedTevent) => _wrappedBaseInterfaceDeliveries.Add(wrappedTevent))
+            .ForTevent((IMyWeatherTevent.Changed tevent) => _unrelatedInterfaceDeliveries.Add(tevent))));
 
          _publishingThreadId = Environment.CurrentManagedThreadId;
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(_publishedTevent));
       }
 
-      [PCT] public void the_subscriber_to_a_base_interface_of_the_published_tevents_type_receives_the_published_tevent() => _receivedBySubscriberToTheTeventsBaseInterface.Single().Must().ReferenceEqual(_publishedTevent);
-      [PCT] public void the_subscriber_to_the_wrapper_of_that_base_interface_receives_the_auto_created_wrapper_wrapping_the_published_tevent() => _receivedBySubscriberToTheWrapperOfTheTeventsBaseInterface.Single().Tevent.Must().ReferenceEqual(_publishedTevent);
+      [PCT] public void the_subscriber_to_a_base_interface_of_the_published_tevents_type_receives_the_published_tevent() => _baseInterfaceDeliveries.Single().Must().ReferenceEqual(_publishedTevent);
+      [PCT] public void the_subscriber_to_the_wrapper_of_that_base_interface_receives_the_auto_created_wrapper_wrapping_the_published_tevent() => _wrappedBaseInterfaceDeliveries.Single().Tevent.Must().ReferenceEqual(_publishedTevent);
       [PCT] public void the_subscriber_runs_synchronously_on_the_publishing_thread() => _handlingThreadId.Must().Be(_publishingThreadId);
-      [PCT] public void the_subscriber_to_an_unrelated_tevent_interface_receives_nothing() => _receivedBySubscriberToAnUnrelatedTeventInterface.Must().BeEmpty();
+      [PCT] public void the_subscriber_to_an_unrelated_tevent_interface_receives_nothing() => _unrelatedInterfaceDeliveries.Must().BeEmpty();
    }
 
    public class after_publishing_a_tevent_that_handlers_of_its_type_its_base_type_and_that_base_types_wrapper_were_registered_for_in_alternation : Given_a_container_composing_a_LocalTessagingEngine
    {
-      readonly List<string> _handlersInTheOrderTheyRan = [];
+      readonly List<string> _handlerInvocationOrder = [];
 
       public after_publishing_a_tevent_that_handlers_of_its_type_its_base_type_and_that_base_types_wrapper_were_registered_for_in_alternation()
       {
          ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
-            .ForTevent((IMyGreetingTevent.Requested _) => _handlersInTheOrderTheyRan.Add("first, for the base type"))
-            .ForTevent((IMyGreetingTevent.SpeciallyRequested _) => _handlersInTheOrderTheyRan.Add("second, for the tevent's type"))
-            .ForTevent((IPublisherTevent<IMyGreetingTevent.Requested> _) => _handlersInTheOrderTheyRan.Add("third, for the base type's wrapper"))
-            .ForTevent((IMyGreetingTevent.Requested _) => _handlersInTheOrderTheyRan.Add("fourth, for the base type again"))));
+            .ForTevent((IMyGreetingTevent.Requested _) => _handlerInvocationOrder.Add("first, for the base type"))
+            .ForTevent((IMyGreetingTevent.SpeciallyRequested _) => _handlerInvocationOrder.Add("second, for the tevent's type"))
+            .ForTevent((IPublisherTevent<IMyGreetingTevent.Requested> _) => _handlerInvocationOrder.Add("third, for the base type's wrapper"))
+            .ForTevent((IMyGreetingTevent.Requested _) => _handlerInvocationOrder.Add("fourth, for the base type again"))));
 
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent()));
       }
 
       [PCT] public void every_handler_runs_in_the_order_it_was_registered() =>
-         _handlersInTheOrderTheyRan.Must().SequenceEqual(["first, for the base type", "second, for the tevent's type", "third, for the base type's wrapper", "fourth, for the base type again"]);
+         _handlerInvocationOrder.Must().SequenceEqual(["first, for the base type", "second, for the tevent's type", "third, for the base type's wrapper", "fourth, for the base type again"]);
    }
 
    public class when_best_effort_and_exactly_once_subscriptions_are_registered_in_alternation : Given_a_container_composing_a_LocalTessagingEngine
@@ -163,8 +163,8 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
 
    public class after_a_taggregate_of_a_memory_image_state_store_publishes_a_tevent : Given_a_container_composing_a_LocalTessagingEngine
    {
-      readonly List<IStoredVocabTevent> _receivedBySubscriberToTheTaggregatesTeventInterface = [];
-      readonly List<IStoredVocabTevent<IStoredVocabTevent>> _receivedBySubscriberToTheTaggregatesWrapperTeventInterface = [];
+      readonly List<IStoredVocabTevent> _taggregateInterfaceDeliveries = [];
+      readonly List<IStoredVocabTevent<IStoredVocabTevent>> _wrappedTaggregateInterfaceDeliveries = [];
 
       public after_a_taggregate_of_a_memory_image_state_store_publishes_a_tevent()
       {
@@ -172,17 +172,17 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
          ComposeContainerWithEngine(components => components.RequireIntegrationTestTypeMappings()
                                                             .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))),
                                     engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
-                                       .ForTevent((IStoredVocabTevent tevent) => _receivedBySubscriberToTheTaggregatesTeventInterface.Add(tevent))
-                                       .ForTevent((IStoredVocabTevent<IStoredVocabTevent> wrappedTevent) => _receivedBySubscriberToTheTaggregatesWrapperTeventInterface.Add(wrappedTevent))));
+                                       .ForTevent((IStoredVocabTevent tevent) => _taggregateInterfaceDeliveries.Add(tevent))
+                                       .ForTevent((IStoredVocabTevent<IStoredVocabTevent> wrappedTevent) => _wrappedTaggregateInterfaceDeliveries.Add(wrappedTevent))));
 
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => StoredVocab.Create(unitOfWork.TaggregateStoreUpdater(), EntityId.New(), "taberu"));
       }
 
       [PCT] public void the_subscriber_to_the_taggregates_tevent_interface_receives_the_tevent_the_taggregate_published() =>
-         _receivedBySubscriberToTheTaggregatesTeventInterface.Single().Must().Satisfy(it => it is IStoredVocabTevent.Created { Question: "taberu" });
+         _taggregateInterfaceDeliveries.Single().Must().Satisfy(it => it is IStoredVocabTevent.Created { Question: "taberu" });
 
       [PCT] public void the_subscriber_to_the_taggregates_wrapper_tevent_interface_receives_the_wrapper_of_that_same_tevent() =>
-         _receivedBySubscriberToTheTaggregatesWrapperTeventInterface.Single().Tevent.Must().ReferenceEqual(_receivedBySubscriberToTheTaggregatesTeventInterface.Single());
+         _wrappedTaggregateInterfaceDeliveries.Single().Tevent.Must().ReferenceEqual(_taggregateInterfaceDeliveries.Single());
    }
 
    public class after_publishing_a_tevent_inside_a_transaction_that_rolls_back : Given_a_container_composing_a_LocalTessagingEngine
@@ -215,11 +215,11 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       readonly List<IMyGreetingTevent.Requested> _observedTevents = [];
       readonly IThreadGate _observerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(10), nameof(_observerGate));
       readonly MySpecialGreetingRequestedTevent _publishedTevent = new();
-      bool _observedOnThePublishingThreadWhileItPublished;
+      bool _observedInlineDuringPublication;
 
       ///<summary>True on the publishing thread for exactly as long as it publishes. Comparing thread ids instead would mistake the<br/>
       /// thread pool reusing the publishing thread, once it is done publishing, for the observer running on it.</summary>
-      [ThreadStatic] static bool _isPublishingOnThisThread;
+      [ThreadStatic] static bool _isPublishingOnCurrentThread;
 
       public after_publishing_a_tevent_that_an_observer_observes()
       {
@@ -227,25 +227,25 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
             .ObserveTevents(observe => observe.ForTevent((IMyGreetingTevent.Requested tevent) =>
              {
                 _observedTevents.Add(tevent);
-                _observedOnThePublishingThreadWhileItPublished = _isPublishingOnThisThread;
+                _observedInlineDuringPublication = _isPublishingOnCurrentThread;
                 _observerGate.AwaitPassThrough();
              })));
 
-         _isPublishingOnThisThread = true;
+         _isPublishingOnCurrentThread = true;
          try
          {
             Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(_publishedTevent));
          }
          finally
          {
-            _isPublishingOnThisThread = false;
+            _isPublishingOnCurrentThread = false;
          }
       }
 
       protected override async Task InitializeAsyncInternal() => await _observerGate.AwaitPassedThroughCountEqualToAsync(1);
 
       [PCT] public void the_observer_observes_the_committed_tevent() => _observedTevents.Single().Must().ReferenceEqual(_publishedTevent);
-      [PCT] public void the_observer_runs_off_the_publishing_thread() => _observedOnThePublishingThreadWhileItPublished.Must().BeFalse();
+      [PCT] public void the_observer_runs_off_the_publishing_thread() => _observedInlineDuringPublication.Must().BeFalse();
    }
 
    public class after_publishing_five_numbered_tevents_in_five_consecutive_units_of_work : Given_a_container_composing_a_LocalTessagingEngine
@@ -308,7 +308,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
    public class after_stopping_the_engine_while_an_async_observer_still_has_published_tevents_to_observe : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly ConcurrentQueue<int> _observedSequenceNumbers = [];
-      int[] _observedWhenTheStopCompleted = [];
+      int[] _observationsAtStopCompletion = [];
 
       public after_stopping_the_engine_while_an_async_observer_still_has_published_tevents_to_observe()
       {
@@ -329,11 +329,11 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       protected override async Task InitializeAsyncInternal()
       {
          await Container.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
-         _observedWhenTheStopCompleted = [.._observedSequenceNumbers];
+         _observationsAtStopCompletion = [.._observedSequenceNumbers];
       }
 
       [PCT] public void every_tevent_published_before_the_stop_has_been_observed_when_the_stop_completes() =>
-         _observedWhenTheStopCompleted.Must().SequenceEqual([1, 2, 3, 4, 5]);
+         _observationsAtStopCompletion.Must().SequenceEqual([1, 2, 3, 4, 5]);
 
       [PCT] public void publishing_afterwards_throws_stating_that_the_engine_has_stopped() =>
          Invoking(() => Container.RootResolver.Resolve<IIndependentTeventPublisher>().Publish(new MyNumberedTevent(6)))
@@ -344,8 +344,8 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
    public class after_awaiting_no_tessages_in_flight_while_an_async_observer_still_has_published_tevents_to_observe : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly ConcurrentQueue<int> _observedSequenceNumbers = [];
-      int[] _observedWhenTheWaitCompleted = [];
-      int[] _observedWhenASecondWaitCompleted = [];
+      int[] _observationsAtWaitCompletion = [];
+      int[] _observationsAtSecondWaitCompletion = [];
 
       public after_awaiting_no_tessages_in_flight_while_an_async_observer_still_has_published_tevents_to_observe()
       {
@@ -363,27 +363,27 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       {
          var engine = Container.RootResolver.Resolve<ILocalTessagingEngine>();
          await engine.AwaitNoTessagesInFlightAsync();
-         _observedWhenTheWaitCompleted = [.._observedSequenceNumbers];
+         _observationsAtWaitCompletion = [.._observedSequenceNumbers];
 
          Publish(new MyNumberedTevent(6));
          await engine.AwaitNoTessagesInFlightAsync();
-         _observedWhenASecondWaitCompleted = [.._observedSequenceNumbers];
+         _observationsAtSecondWaitCompletion = [.._observedSequenceNumbers];
       }
 
       void Publish(MyNumberedTevent tevent) => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(tevent));
 
       [PCT] public void every_tevent_published_before_the_wait_has_been_observed_when_the_wait_completes() =>
-         _observedWhenTheWaitCompleted.Must().SequenceEqual([1, 2, 3, 4, 5]);
+         _observationsAtWaitCompletion.Must().SequenceEqual([1, 2, 3, 4, 5]);
 
       [PCT] public void the_engine_goes_on_running_so_a_tevent_published_afterwards_is_observed_too() =>
-         _observedWhenASecondWaitCompleted.Must().SequenceEqual([1, 2, 3, 4, 5, 6]);
+         _observationsAtSecondWaitCompletion.Must().SequenceEqual([1, 2, 3, 4, 5, 6]);
    }
 
    ///<summary>The observers' work is done once the engine has stopped, so a synchronous disposal waits for nothing and disposes every<br/>
    /// component on the thread that disposes the container.</summary>
    public class after_stopping_the_engine_while_an_async_observer_still_has_published_tevents_to_observe_and_then_disposing_the_container_synchronously : Given_a_container_composing_a_LocalTessagingEngine
    {
-      readonly DisposalThreadRecorder _componentCreatedBeforeTheEngine;
+      readonly DisposalThreadRecorder _preEngineComponent;
       int _disposingThreadId;
 
       public after_stopping_the_engine_while_an_async_observer_still_has_published_tevents_to_observe_and_then_disposing_the_container_synchronously()
@@ -392,7 +392,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
                                     engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberTevent.Published _) => await Task.Delay(TimeSpan.FromMilliseconds(50)))));
 
          //Created before the engine's components, so the container disposes it after them.
-         _componentCreatedBeforeTheEngine = Container.RootResolver.Resolve<DisposalThreadRecorder>();
+         _preEngineComponent = Container.RootResolver.Resolve<DisposalThreadRecorder>();
          for(var sequenceNumber = 1; sequenceNumber <= 5; sequenceNumber++)
          {
             var publishedTevent = new MyNumberedTevent(sequenceNumber);
@@ -404,11 +404,11 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       {
          await Container.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
          _disposingThreadId = Environment.CurrentManagedThreadId;
-         DisposeTheContainerSynchronously();
+         DisposeContainerSynchronously();
       }
 
       [PCT] public void the_container_disposes_a_component_created_before_the_engine_on_the_thread_that_disposes_the_container() =>
-         _componentCreatedBeforeTheEngine.DisposedOnThreadId.Must().Be(_disposingThreadId);
+         _preEngineComponent.DisposedOnThreadId.Must().Be(_disposingThreadId);
 
       class DisposalThreadRecorder : IDisposable
       {
@@ -459,28 +459,28 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       [PCT] public void the_subscriber_receives_the_published_tevent() => _receivedBySubscriber.Single().Must().ReferenceEqual(_publishedTevent);
    }
 
-   ///<summary>Composes a subscriber to every taggregate's tevent, to specify that a publisher refuses one before any subscriber receives it.</summary>
+   ///<summary>Composes a subscriber to every taggregate's tevent, to specify that a publisher rejects one before any subscriber receives it.</summary>
    public abstract class a_tevent_publisher : Given_a_container_composing_a_LocalTessagingEngine
    {
-      readonly List<ITaggregateTevent> _receivedBySubscriberToEveryTaggregatesTevent = [];
+      readonly List<ITaggregateTevent> _receivedTaggregateTevents = [];
 
       protected a_tevent_publisher() => ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
-         .ForTevent((ITaggregateTevent tevent) => _receivedBySubscriberToEveryTaggregatesTevent.Add(tevent))));
+         .ForTevent((ITaggregateTevent tevent) => _receivedTaggregateTevents.Add(tevent))));
 
-      private protected static MyTaggregateTevent ATaggregatesTevent() => new();
+      private protected static MyTaggregateTevent CreateTaggregateTevent() => new();
 
-      private protected static TaggregateTevent<MyTaggregateTevent> ATaggregatesTeventInItsWrapperTevent() => new(new MyTaggregateTevent());
+      private protected static TaggregateTevent<MyTaggregateTevent> CreateWrappedTaggregateTevent() => new(new MyTaggregateTevent());
 
-      private protected void AssertRefusesItBeforeAnySubscriberReceivesIt(Action publish)
+      private protected void AssertRejectionBeforeDelivery(Action publish)
       {
          Invoking(publish).Must().Throw<ArgumentException>().Which.Message.Must().Contain("is a taggregate tevent, which only its taggregate publishes");
-         _receivedBySubscriberToEveryTaggregatesTevent.Must().BeEmpty();
+         _receivedTaggregateTevents.Must().BeEmpty();
       }
 
-      private protected async Task AssertRefusesItBeforeAnySubscriberReceivesItAsync(Func<Task> publish)
+      private protected async Task AssertRejectionBeforeDeliveryAsync(Func<Task> publish)
       {
          (await InvokingAsync(publish).Must().ThrowAsync<ArgumentException>()).Which.Message.Must().Contain("is a taggregate tevent, which only its taggregate publishes");
-         _receivedBySubscriberToEveryTaggregatesTevent.Must().BeEmpty();
+         _receivedTaggregateTevents.Must().BeEmpty();
       }
    }
 
@@ -497,18 +497,18 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
                 .Must().Throw<Exception>()
                 .Which.Message.Must().Contain("ambient transaction");
 
-#pragma warning disable CompzeTeventive0007 // These specifications publish a taggregate's tevent from outside any taggregate on purpose: that is what they specify the publisher refuses.
-      [PCT] public void Publish_refuses_a_taggregates_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
-         AssertRefusesItBeforeAnySubscriberReceivesIt(() => Publisher.Publish(ATaggregatesTevent()));
+#pragma warning disable CompzeTeventive0007 // These specifications publish a taggregate's tevent from outside any taggregate on purpose: that is what they specify the publisher rejects.
+      [PCT] public void Publish_rejects_a_taggregates_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
+         AssertRejectionBeforeDelivery(() => Publisher.Publish(CreateTaggregateTevent()));
 
-      [PCT] public void Publish_refuses_a_taggregates_tevent_in_its_wrapper_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
-         AssertRefusesItBeforeAnySubscriberReceivesIt(() => Publisher.Publish(ATaggregatesTeventInItsWrapperTevent()));
+      [PCT] public void Publish_rejects_a_taggregates_tevent_in_its_wrapper_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
+         AssertRejectionBeforeDelivery(() => Publisher.Publish(CreateWrappedTaggregateTevent()));
 
-      [PCT] public Task PublishAsync_refuses_a_taggregates_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
-         AssertRefusesItBeforeAnySubscriberReceivesItAsync(() => Publisher.PublishAsync(ATaggregatesTevent()));
+      [PCT] public Task PublishAsync_rejects_a_taggregates_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
+         AssertRejectionBeforeDeliveryAsync(() => Publisher.PublishAsync(CreateTaggregateTevent()));
 
-      [PCT] public Task PublishAsync_refuses_a_taggregates_tevent_in_its_wrapper_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
-         AssertRefusesItBeforeAnySubscriberReceivesItAsync(() => Publisher.PublishAsync(ATaggregatesTeventInItsWrapperTevent()));
+      [PCT] public Task PublishAsync_rejects_a_taggregates_tevent_in_its_wrapper_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
+         AssertRejectionBeforeDeliveryAsync(() => Publisher.PublishAsync(CreateWrappedTaggregateTevent()));
 #pragma warning restore CompzeTeventive0007
    }
 
@@ -520,24 +520,24 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
                           .Must().Throw<Exception>()
                           .Which.Message.Must().Contain("ambient transaction"));
 
-#pragma warning disable CompzeTeventive0007 // These specifications publish a taggregate's tevent from outside any taggregate on purpose: that is what they specify the publisher refuses.
-      [PCT] public void Publish_refuses_a_taggregates_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
-         AssertRefusesItBeforeAnySubscriberReceivesIt(() => InAUnitOfWork(publisher => publisher.Publish(ATaggregatesTevent())));
+#pragma warning disable CompzeTeventive0007 // These specifications publish a taggregate's tevent from outside any taggregate on purpose: that is what they specify the publisher rejects.
+      [PCT] public void Publish_rejects_a_taggregates_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
+         AssertRejectionBeforeDelivery(() => PublishInUnitOfWork(publisher => publisher.Publish(CreateTaggregateTevent())));
 
-      [PCT] public void Publish_refuses_a_taggregates_tevent_in_its_wrapper_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
-         AssertRefusesItBeforeAnySubscriberReceivesIt(() => InAUnitOfWork(publisher => publisher.Publish(ATaggregatesTeventInItsWrapperTevent())));
+      [PCT] public void Publish_rejects_a_taggregates_tevent_in_its_wrapper_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
+         AssertRejectionBeforeDelivery(() => PublishInUnitOfWork(publisher => publisher.Publish(CreateWrappedTaggregateTevent())));
 
-      [PCT] public Task PublishAsync_refuses_a_taggregates_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
-         AssertRefusesItBeforeAnySubscriberReceivesItAsync(() => InAUnitOfWorkAsync(publisher => publisher.PublishAsync(ATaggregatesTevent())));
+      [PCT] public Task PublishAsync_rejects_a_taggregates_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
+         AssertRejectionBeforeDeliveryAsync(() => PublishInUnitOfWorkAsync(publisher => publisher.PublishAsync(CreateTaggregateTevent())));
 
-      [PCT] public Task PublishAsync_refuses_a_taggregates_tevent_in_its_wrapper_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
-         AssertRefusesItBeforeAnySubscriberReceivesItAsync(() => InAUnitOfWorkAsync(publisher => publisher.PublishAsync(ATaggregatesTeventInItsWrapperTevent())));
+      [PCT] public Task PublishAsync_rejects_a_taggregates_tevent_in_its_wrapper_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
+         AssertRejectionBeforeDeliveryAsync(() => PublishInUnitOfWorkAsync(publisher => publisher.PublishAsync(CreateWrappedTaggregateTevent())));
 #pragma warning restore CompzeTeventive0007
 
-      void InAUnitOfWork(Action<IUnitOfWorkTeventPublisher> publish) =>
+      void PublishInUnitOfWork(Action<IUnitOfWorkTeventPublisher> publish) =>
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => publish(unitOfWork.Resolve<IUnitOfWorkTeventPublisher>()));
 
-      Task InAUnitOfWorkAsync(Func<IUnitOfWorkTeventPublisher, Task> publish) =>
+      Task PublishInUnitOfWorkAsync(Func<IUnitOfWorkTeventPublisher, Task> publish) =>
          Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await publish(unitOfWork.Resolve<IUnitOfWorkTeventPublisher>()));
    }
 
@@ -555,7 +555,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
 
    public class when_a_registration_callback_throws : Given_a_container_composing_a_LocalTessagingEngine
    {
-      [PCT] public void its_registrar_refuses_further_registration_even_before_the_engine_is_built() =>
+      [PCT] public void its_registrar_rejects_further_registration_even_before_the_engine_is_built() =>
          ComposeContainerWithEngine(engine =>
          {
             IBestEffortTeventHandlerRegistrar escaped = null!;

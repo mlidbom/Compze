@@ -27,9 +27,9 @@ namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle.FatalFailures;
 /// fatal failure (<see cref="IEndpoint.Stopped"/>): the endpoint stops on its own, at once.</summary>
 public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : UniversalTestBase
 {
-   static readonly TimeSpan StoppingPatience = TimeSpan.FromSeconds(30);
+   static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(30);
 
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
 
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _endpoint;
@@ -38,14 +38,14 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
    public When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map()
    {
       _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                             CurrentTestsBestEffortEnvironment.ParticipatingIn(_registry.Registry));
-      _endpoint = _host.RegisterEndpoint(new SubscriberMappingOnlyTheCommonTestTypes());
-      _publisher = _host.RegisterEndpoint(new PublisherMappingTheIntegrationTestTypes());
+                                             MatrixBestEffortEnvironment.WithRegistryParticipation(_registry.Registry));
+      _endpoint = _host.RegisterEndpoint(new CommonTypesOnlySubscriber());
+      _publisher = _host.RegisterEndpoint(new IntegrationTypesPublisher());
    }
 
-   class SubscriberMappingOnlyTheCommonTestTypes : BestEffortEndpointDeclaration<SubscriberMappingOnlyTheCommonTestTypes>, IEndpointIdentity
+   class CommonTypesOnlySubscriber : BestEffortEndpointDeclaration<CommonTypesOnlySubscriber>, IEndpointIdentity
    {
-      public static string Name => "SubscriberMappingOnlyTheCommonTestTypes";
+      public static string Name => "CommonTypesOnlySubscriber";
       public static EndpointId Id { get; } = new(Guid.Parse("5B9E2C71-3D48-4F06-A1E7-C86D04F2B935"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireCommonTestTypeMappings();
@@ -54,9 +54,9 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
          .ForTevent((IMyPriceTevent.Quoted _) => {});
    }
 
-   class PublisherMappingTheIntegrationTestTypes : BestEffortEndpointDeclaration<PublisherMappingTheIntegrationTestTypes>, IEndpointIdentity
+   class IntegrationTypesPublisher : BestEffortEndpointDeclaration<IntegrationTypesPublisher>, IEndpointIdentity
    {
-      public static string Name => "PublisherMappingTheIntegrationTestTypes";
+      public static string Name => "IntegrationTypesPublisher";
       public static EndpointId Id { get; } = new(Guid.Parse("E2A7F04C-91B6-4D3A-8C5F-17B3E69D20A4"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
@@ -67,19 +67,19 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
       //Started one by one rather than through the host, which would stop the publisher too when the endpoint stops.
       await _endpoint.StartAsync();
       await _publisher.StartAsync();
-      //A best-effort tevent published before the publisher has met the subscriber reaches no one, so the publisher publishes
+      //A best-effort tevent published before the publisher has discovered the subscriber reaches no one, so the publisher publishes
       //until one arrives.
-      var publishingDeadline = DateTime.UtcNow + StoppingPatience;
+      var publishingDeadline = DateTime.UtcNow + StopTimeout;
       while(!_endpoint.Stopped.IsCompleted && DateTime.UtcNow < publishingDeadline)
       {
          _publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
-            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new BestEffortTeventOfTheIntegrationTests()));
+            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new IntegrationBestEffortTevent()));
          await Task.Delay(TimeSpan.FromMilliseconds(100));
       }
-      _whatDisposingTheEndpointThrew = await _endpoint.DisposeReturningWhatItThrowsAsync();
+      _endpointDisposalException = await _endpoint.DisposeAndCaptureFailureAsync();
    }
 
-   Exception? _whatDisposingTheEndpointThrew;
+   Exception? _endpointDisposalException;
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -91,7 +91,7 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
 
    [PCT] public void its_Stopped_task_has_faulted() => _endpoint.Stopped.Status.Must().Be(TaskStatus.Faulted);
 
-   [PCT] public void disposing_the_endpoint_does_not_throw_the_failure_its_Stopped_task_reported() => (_whatDisposingTheEndpointThrew?.ToString()).Must().BeNull();
+   [PCT] public void disposing_the_endpoint_does_not_throw_the_failure_its_Stopped_task_reported() => (_endpointDisposalException?.ToString()).Must().BeNull();
 
    [PCT] public void the_fault_says_it_has_no_type_mapping_for_the_tevents_type() =>
       _endpoint.Stopped.Exception!.Flatten().InnerExceptions.Select(it => it.Message)
@@ -99,7 +99,7 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
 
    [PCT] public void the_fault_names_the_tevents_type_and_the_assembly_it_is_declared_in() =>
       _endpoint.Stopped.Exception!.Flatten().InnerExceptions.Select(it => it.Message)
-               .Must().Satisfy(messages => messages.Any(message => message.Contains(typeof(BestEffortTeventOfTheIntegrationTests).FullName!, StringComparison.Ordinal)
+               .Must().Satisfy(messages => messages.Any(message => message.Contains(typeof(IntegrationBestEffortTevent).FullName!, StringComparison.Ordinal)
                                                                   && message.Contains("Compze.Tests.Integration ", StringComparison.Ordinal)));
 
    [PCT] public void the_publisher_is_still_running() => _publisher.IsRunning.Must().BeTrue();

@@ -30,7 +30,7 @@ public class Publishing_a_tevent_to_other_endpoints : UniversalTestBase
 
    public Publishing_a_tevent_to_other_endpoints()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new PublishingEndpoint());
    }
 
@@ -44,8 +44,8 @@ public class Publishing_a_tevent_to_other_endpoints : UniversalTestBase
    [PCT] public void succeeds_for_a_tevent_whose_type_closure_the_endpoint_maps() => Publish(new MyBestEffortTevent());
 
    [PCT] public void throws_for_a_tevent_with_a_supertype_the_endpoint_does_not_map_naming_that_supertype_and_its_assembly() =>
-      Invoking(() => Publish(new TeventWithASupertypeNoTypeMapperMaps())).Must().Throw<InvalidOperationException>()
-                                                                          .Which.Message.Must().Contain($"no type mapping for {typeof(ITeventInterfaceNoTypeMapperMaps).FullName}, from the assembly Compze.Tests.Integration");
+      Invoking(() => Publish(new TeventWithUnmappedSupertype())).Must().Throw<InvalidOperationException>()
+                                                                          .Which.Message.Must().Contain($"no type mapping for {typeof(IUnmappedTevent).FullName}, from the assembly Compze.Tests.Integration");
 
    [PCT] public void throws_for_a_tevent_whose_type_closure_has_a_contravariant_type_parameter() =>
       Invoking(() => Publish(new ContravariantTevent())).Must().Throw<InvalidOperationException>()

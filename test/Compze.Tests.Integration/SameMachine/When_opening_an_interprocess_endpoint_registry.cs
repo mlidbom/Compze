@@ -7,8 +7,7 @@ using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Tests.Integration.SameMachine;
 
-///<summary>A registry's name is part of its file's name, so a name that isn't a file name is refused rather than made into one that another<br/>
-/// name could also become.</summary>
+///<summary>Rejects invalid registry file names. Substituting characters could map two distinct registries to one file.</summary>
 public class When_opening_an_interprocess_endpoint_registry : UniversalTestBase
 {
    readonly TemporaryDirectory _directory = new();

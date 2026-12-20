@@ -29,7 +29,7 @@ public class When_an_endpoint_serving_over_TCP_closes_a_superseded_connection_as
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(15);
 
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly Server _server = new();
    readonly Guid _clientInstance = Guid.NewGuid();
    BestEffortEndpoint _endpoint = null!;

@@ -12,7 +12,7 @@ class TessageRejectedAwaitingPredecessorException : TessageRejectedByInboxExcept
    ///<summary>The sequence number of the last tessage the inbox admitted from the sender's delivery stream, at rejection.</summary>
    internal long LastAdmittedSequenceNumber { get; }
 
-   internal TessageRejectedAwaitingPredecessorException(TransportTessage.InComing tessage, long lastAdmittedSequenceNumber)
+   internal TessageRejectedAwaitingPredecessorException(TransportTessage.Incoming tessage, long lastAdmittedSequenceNumber)
       : base($"The inbox rejected tessage {tessage.TessageId} at {tessage.DeliveryStreamPosition._assert().NotNull()}: " +
              $"its predecessor in the stream has not been admitted yet: the last admitted is {lastAdmittedSequenceNumber}. The sender's sequence-ordered retry will redeliver the stream in order.") =>
       LastAdmittedSequenceNumber = lastAdmittedSequenceNumber;

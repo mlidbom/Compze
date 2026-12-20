@@ -5,20 +5,19 @@ function C-Get-AssemblyUses {
     Lists every type and member one Compze sproj's compiled assembly uses of others, and whether each is internal to the assembly that declares it
 
     .DESCRIPTION
-    For planning a split of Compze, this shows what crosses an InternalsVisibleTo grant, and so what a grant could be
-    removed for; what a package would have to copy, or another make public, before it can move to another repository;
-    and whether a step of such work left behind any use it set out to remove.
+    When planning a split, use this report to find callers that depend on InternalsVisibleTo. Check which grants
+    you can remove and which types or members would need to move or become public. After each change, run the
+    report again to check for remaining references.
 
     For each assembly of the Consumer sprojs, it lists each type and member the assembly references in the assemblies of
     the Provider sprojs, with the member's signature, and whether the declaration is visible outside its assembly:
     public, or protected in a public type, which needs no InternalsVisibleTo grant. A type referenced with none of its
     members gets one line of its own.
 
-    It reads the compiled assemblies' metadata. It matches overloads by signature,
-    and a member referenced through a derived type is looked up in its base types in the same assembly. It reads the
-    assemblies of the latest Debug build, and builds the solution first, unless NoBuild. Properties show as their get_
-    and set_ methods, events as their add_ and remove_ methods, and extension blocks as the static methods the compiler
-    makes of them.
+    The command reads metadata from the latest Debug build, building the solution first unless you pass -NoBuild.
+    It matches overloads by signature. For a member referenced through a derived type, it searches the base types
+    in the same assembly. The report lists property and event accessors (get_, set_, add_ and remove_) and the
+    static methods the compiler generates for extension blocks.
 
     The work is done by Internals/AssemblyUses.cs, run with dotnet run --file.
 

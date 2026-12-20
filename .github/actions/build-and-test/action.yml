@@ -165,7 +165,7 @@ runs:
         # --blame-hang turns a hung test run from a silent multi-hour burn into a fast, diagnosable failure. When a test
         # produces no result within the timeout, vstest dumps every thread of the test host and kills it, so this step FAILS
         # with the stacks on disk - rather than hanging until the job's timeout-minutes backstop kills the runner and takes
-        # the evidence with it. Without it a hang report identifies only the assembly stopped reporting, which is where the
+        # the evidence with it. Without it we can identify only the assembly that stopped reporting, which is where the
         # 2026-07-24 Sqlite:LightInject:Newtonsoft:NamedPipes hang left us: 107 minutes, one named assembly, no stacks.
         # The timeout is deliberately far above anything real - the whole solution runs in about three minutes and its
         # slowest single assembly executes in under a second - so it can only fire on a genuine hang, never a slow runner.

@@ -14,11 +14,11 @@ public class When_publishing_an_exactly_once_tevent_while_another_unit_of_work_t
 {
    [PCT] public async Task the_publication_is_not_held_up_and_both_reach_the_observers_and_the_remote_handlers()
    {
-      await BackendEndPoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async first =>
+      await BackendEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async first =>
       {
          await first.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyExactlyOnceTevent());
          using var separateTransaction = new TransactionScope(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled);
-         await BackendEndPoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MyExactlyOnceTevent()).WaitAsync(TimeSpan.FromSeconds(10));
+         await BackendEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MyExactlyOnceTevent()).WaitAsync(TimeSpan.FromSeconds(10));
       });
 
       await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));

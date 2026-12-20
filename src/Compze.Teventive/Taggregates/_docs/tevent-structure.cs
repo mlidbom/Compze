@@ -3,7 +3,7 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive.Taggregates.Tevents;
 
-#pragma warning disable // Documentation example code: each region shows code that breaks the structure of a taggregate's tevents, or keeps to it.
+#pragma warning disable // Documentation example code: each region shows a valid or invalid structure for a taggregate's tevents.
 // ReSharper disable UnusedType.Global
 // ReSharper disable UnusedMember.Global
 
@@ -41,7 +41,7 @@ namespace Website.Teventive.Taggregates.TeventStructure
    }
    #endregion
 
-   namespace TwoRoots
+   namespace MultipleTeventRoots
    {
       #region CompzeTeventive0009
       interface IAccountTevent : ITaggregateTevent
@@ -66,14 +66,14 @@ namespace Website.Teventive.Taggregates.TeventStructure
       }
    }
 
-   namespace ExtendingALevelFromOutside
+   namespace UnnestedDerivedTeventInterface
    {
       #region CompzeTeventive0001
-      interface IRenamedByAnAdministrator : IUserTevent.IProfile.IRenamed;
+      interface IRenamedByAdministrator : IUserTevent.IProfile.IRenamed;
       #endregion
    }
 
-   namespace ANestedTeventInterfaceThatDoesNotImplementWhatItIsNestedIn
+   namespace NestedTeventInterfaceNotImplementingParent
    {
       #region CompzeTeventive0002
       interface IAccountTevent : ITaggregateTevent
@@ -89,7 +89,7 @@ namespace Website.Teventive.Taggregates.TeventStructure
       #endregion
    }
 
-   namespace ANestedTeventInterfaceThatImplementsWhatItIsNestedIn
+   namespace NestedTeventInterfaceImplementingParent
    {
       #region CompzeTeventive0002-fixed
       interface IAccountTevent : ITaggregateTevent
@@ -105,7 +105,7 @@ namespace Website.Teventive.Taggregates.TeventStructure
       #endregion
    }
 
-   namespace AFlatHierarchy
+   namespace FlatTeventHierarchy
    {
       #region CompzeTeventive0010
       interface IAccountTevent : ITaggregateTevent;
@@ -113,7 +113,7 @@ namespace Website.Teventive.Taggregates.TeventStructure
       #endregion
    }
 
-   namespace ExtendingAnotherTaggregatesHierarchy
+   namespace UnrelatedTaggregateTeventInheritance
    {
       #region CompzeTeventive0003
       interface IAccountTevent : ITaggregateTevent
@@ -123,20 +123,20 @@ namespace Website.Teventive.Taggregates.TeventStructure
       #endregion
    }
 
-   namespace ATeventOfNoTeventClass
+   namespace TeventOutsideClassHierarchy
    {
       #region CompzeTeventive0004
-      class RenamedForATest(string name) : TaggregateTevent, IUserTevent.IProfile.IRenamed
+      class RenamedTestDouble(string name) : TaggregateTevent, IUserTevent.IProfile.IRenamed
       {
          public string Name { get; } = name;
       }
       #endregion
    }
 
-   namespace NotExactlyOneTeventInterface
+   namespace InvalidTeventInterfaceCount
    {
       #region CompzeTeventive0011
-      class RenamedByAnAdministrator(string name) : UserTevent.Profile.Renamed(name);
+      class RenamedByAdministrator(string name) : UserTevent.Profile.Renamed(name);
 
       class RegisteredAndRenamed(EntityId userId, string name) : UserTevent.Registered(userId), IUserTevent.IRegistered, IUserTevent.IProfile.IRenamed
       {
@@ -145,14 +145,14 @@ namespace Website.Teventive.Taggregates.TeventStructure
       #endregion
    }
 
-   namespace ATeventInterfaceThatDoesNotExtendTheBaseClasses
+   namespace IncompatibleBaseTeventInterface
    {
       #region CompzeTeventive0012
       class Registered : UserTevent.Profile, IUserTevent.IRegistered;
       #endregion
    }
 
-   namespace ATeventInterfaceWithNoClass
+   namespace MissingTeventClass
    {
       #region CompzeTeventive0015
       interface IOrderTevent : ITaggregateTevent
@@ -175,7 +175,7 @@ namespace Website.Teventive.Taggregates.TeventStructure
       #endregion
    }
 
-   namespace ATeventInterfaceWithTheClassTheCodeFixAdds
+   namespace GeneratedTeventClass
    {
       interface IOrderTevent : ITaggregateTevent
       {
@@ -203,7 +203,7 @@ namespace Website.Teventive.Taggregates.TeventStructure
       #endregion
    }
 
-   namespace APropertyThatIsNotReadBack
+   namespace NonDeserializableProperty
    {
       #region CompzeTeventive0016
       class RenamedOnce(string newName) : UserTevent.Profile, IUserTevent.IProfile.IRenamed
@@ -220,7 +220,7 @@ namespace Website.Teventive.Taggregates.TeventStructure
       #endregion
    }
 
-   namespace PublishingFromOutside
+   namespace ExternalTaggregateTeventPublication
    {
       class Renaming
       {
@@ -233,7 +233,7 @@ namespace Website.Teventive.Taggregates.TeventStructure
       }
    }
 
-   namespace ATeventOfItsOwn
+   namespace IndependentTeventHierarchy
    {
       #region a-tevent-of-its-own
       interface IAdministrationTevent : ITevent

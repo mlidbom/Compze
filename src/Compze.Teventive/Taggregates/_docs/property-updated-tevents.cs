@@ -9,7 +9,7 @@ using static System.Console;
 
 namespace Website.Teventive.Taggregates
 {
-   namespace NoCollision
+   namespace UserTeventsWithoutEmail
    {
       #region IUserCreated
       interface IUserTevent : ITaggregateTevent
@@ -20,7 +20,7 @@ namespace Website.Teventive.Taggregates
       #endregion
    }
 
-   namespace NoCollision1
+   namespace SeparateEmailProperties
    {
       #region IUserEmailTeventsNaive
       interface IUserTevent : ITaggregateTevent
@@ -38,7 +38,7 @@ namespace Website.Teventive.Taggregates
       #endregion
    }
 
-   namespace NoCollision2
+   namespace SharedEmailProperty
    {
       #region IUserEmailTeventsWorking
       interface IUserTevent : ITaggregateTevent
@@ -58,7 +58,7 @@ namespace Website.Teventive.Taggregates
 
       class Examples
       {
-         public void IllustrateTeventListening()
+         public void RegisterEmailUpdateHandler()
          {
             IBestEffortTeventHandlerRegistrar registrar = null!;
 

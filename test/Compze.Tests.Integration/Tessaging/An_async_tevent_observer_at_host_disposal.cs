@@ -34,14 +34,14 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
    //TestingEndpointHost.DisposeAsync is idempotent, so the specifications that dispose the host themselves are not disturbed by this second call.
    protected override async Task DisposeAsyncInternal() => await Host.DisposeAsync();
 
-   private protected async Task StartAHostWithAnEndpointObservingAsync(Func<IMyGreetingTevent.Requested, Task> observer)
+   private protected async Task StartHostWithObservingEndpointAsync(Func<IMyGreetingTevent.Requested, Task> observer)
    {
-      Host = CurrentTestsEndpointHost.Create();
+      Host = MatrixEndpointHost.Create();
       _endpoint = Host.RegisterEndpoint(new AsyncObservingEndpointDeclaration(observer));
       await Host.StartAsync();
    }
 
-   private protected void PublishAnObservedTevent() =>
+   private protected void PublishObservedTevent() =>
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
          unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent()));
 
@@ -68,22 +68,22 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
       {
          var observing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
          var navigate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-         await StartAHostWithAnEndpointObservingAsync(async _ =>
+         await StartHostWithObservingEndpointAsync(async _ =>
          {
             observing.TrySetResult();
             await navigate.Task;
             await _endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new MyTuery());
          });
-         PublishAnObservedTevent();
-         using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-         await observing.Task.WaitAsync(patience.Token);
+         PublishObservedTevent();
+         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+         await observing.Task.WaitAsync(timeout.Token);
          var stopping = _endpoint.StopAsync();
          try
          {
-            while(_endpoint.Address != null) await Task.Delay(TimeSpan.FromMilliseconds(10), patience.Token);
+            while(_endpoint.Address != null) await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
          }
          finally { navigate.TrySetResult(); }
-         await stopping.WaitAsync(patience.Token);
+         await stopping.WaitAsync(timeout.Token);
          var navigator = _endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
          await InvokingAsync(() => navigator.GetAsync(new MyTuery())).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
       }
@@ -92,22 +92,22 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
    public class that_awaits_a_closed_gate_when_the_host_disposes : An_async_tevent_observer_at_host_disposal
    {
       readonly IThreadGate _observerGate = IThreadGate.NewClosed(WaitTimeout.Seconds(10), nameof(_observerGate));
-      bool _disposalCompletedWhileTheObserverAwaitedTheGate;
+      bool _disposalCompletedBeforeObserverRelease;
 
       protected override async Task InitializeAsyncInternal()
       {
-         await StartAHostWithAnEndpointObservingAsync(_ => _observerGate.AwaitPassThroughAsync());
-         PublishAnObservedTevent();
+         await StartHostWithObservingEndpointAsync(_ => _observerGate.AwaitPassThroughAsync());
+         PublishObservedTevent();
 
          var disposal = Host.DisposeAsync().AsTask();
          await _observerGate.AwaitQueueLengthEqualToAsync(1);
          //Time enough for a disposal that did not wait for the observation to complete.
-         _disposalCompletedWhileTheObserverAwaitedTheGate = await disposal.CompletesWithinAsync(TimeSpan.FromMilliseconds(500));
+         _disposalCompletedBeforeObserverRelease = await disposal.CompletesWithinAsync(TimeSpan.FromMilliseconds(500));
          _observerGate.Open();
          await disposal;
       }
 
-      [PCT] public void the_disposal_does_not_complete_while_the_observer_awaits() => _disposalCompletedWhileTheObserverAwaitedTheGate.Must().BeFalse();
+      [PCT] public void the_disposal_does_not_complete_while_the_observer_awaits() => _disposalCompletedBeforeObserverRelease.Must().BeFalse();
       [PCT] public void the_observation_completes_before_the_disposal_does() => _observerGate.Passed.Must().Be(1);
    }
 
@@ -119,12 +119,12 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
       protected override async Task InitializeAsyncInternal() =>
          await CompzeLogger.SuppressLoggingWhileRunningAsync(async () =>
          {
-            await StartAHostWithAnEndpointObservingAsync(async _ =>
+            await StartHostWithObservingEndpointAsync(async _ =>
             {
                await Task.Yield();
                throw _observerException;
             });
-            PublishAnObservedTevent();
+            PublishObservedTevent();
 
             try
             {

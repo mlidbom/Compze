@@ -12,7 +12,7 @@ namespace Compze.Tessaging._private.Transport.NamedPipes;
 /// such a handle one operation at a time, and a read waiting for the server's next reply would hold up every write. So the<br/>
 /// pipe is opened overlapped, which allows both at once. But <see cref="PipeStream.Read(byte[], int, int)"/> on an overlapped pipe<br/>
 /// waits for asynchronous I/O whose completion is handled on the thread pool. <see cref="RandomAccess"/>'s reads and writes,<br/>
-/// on an overlapped handle, issue the I/O and wait on an event that the operating system sets, and they keep the completion<br/>
+/// on an overlapped handle, issue the I/O and wait on an event that the operating system sets, and they prevent the completion<br/>
 /// from reaching the pool, so they need no pool thread.</remarks>
 ///<remarks>Disposing it from another thread ends a read or write under way, as disposing a socket does: it cancels the pipe's<br/>
 /// pending I/O, with the Windows function <c>CancelIoEx</c>, and closes the pipe once every read and write has ended, so that no<br/>
@@ -21,12 +21,12 @@ namespace Compze.Tessaging._private.Transport.NamedPipes;
 [SupportedOSPlatform("windows")]
 sealed partial class OverlappedPipeStream : Stream
 {
-   static readonly WaitTimeout PatienceBetweenCancels = WaitTimeout.Milliseconds(1);
+   static readonly WaitTimeout CancellationRetryInterval = WaitTimeout.Milliseconds(1);
 
    readonly NamedPipeClientStream _pipe;
    readonly SafeFileHandle _handle;
    readonly IAwaitableMonitor _monitor = IAwaitableMonitor.New();
-   int _readsAndWritesUnderWay;
+   int _pendingOperations;
    bool _disposed;
 
    internal OverlappedPipeStream(NamedPipeClientStream connectedPipe)
@@ -37,39 +37,39 @@ sealed partial class OverlappedPipeStream : Stream
 
    public override int Read(Span<byte> buffer)
    {
-      Begin();
+      StartOperation();
       try { return RandomAccess.Read(_handle, buffer, fileOffset: 0); }
-      catch(Exception cancelled) when(IsCancellationByDisposing(cancelled)) { throw ClosedDuringAReadOrAWrite(cancelled); }
-      finally { End(); }
+      catch(Exception cancelled) when(IsDisposalCancellation(cancelled)) { throw CreatePipeClosedException(cancelled); }
+      finally { EndOperation(); }
    }
 
    public override void Write(ReadOnlySpan<byte> buffer)
    {
-      Begin();
+      StartOperation();
       try { RandomAccess.Write(_handle, buffer, fileOffset: 0); }
-      catch(Exception cancelled) when(IsCancellationByDisposing(cancelled)) { throw ClosedDuringAReadOrAWrite(cancelled); }
-      finally { End(); }
+      catch(Exception cancelled) when(IsDisposalCancellation(cancelled)) { throw CreatePipeClosedException(cancelled); }
+      finally { EndOperation(); }
    }
 
-   void Begin() => _monitor.Update(() =>
+   void StartOperation() => _monitor.Update(() =>
    {
       ObjectDisposedException.ThrowIf(_disposed, this);
-      _readsAndWritesUnderWay++;
+      _pendingOperations++;
    });
 
-   void End() => _monitor.Update(() => { _readsAndWritesUnderWay--; });
+   void EndOperation() => _monitor.Update(() => { _pendingOperations--; });
 
    ///<summary>Cancelled I/O fails with <c>ERROR_OPERATION_ABORTED</c>, which .NET throws as an <see cref="OperationCanceledException"/>,<br/>
    /// or, cancelled as it completed, with another I/O error.</summary>
-   bool IsCancellationByDisposing(Exception failure) => failure is OperationCanceledException or IOException && _monitor.Read(() => _disposed);
+   bool IsDisposalCancellation(Exception failure) => failure is OperationCanceledException or IOException && _monitor.Read(() => _disposed);
 
-   static IOException ClosedDuringAReadOrAWrite(Exception cancelled) => new("The pipe was closed during a read or a write.", cancelled);
+   static IOException CreatePipeClosedException(Exception cancelled) => new("The pipe was closed during a read or a write.", cancelled);
 
    protected override void Dispose(bool disposing)
    {
-      if(disposing && IsTheFirstDispose())
+      if(disposing && TryMarkDisposed())
       {
-         while(!_monitor.TryAwait(() => _readsAndWritesUnderWay == 0, waitTimeout: PatienceBetweenCancels))
+         while(!_monitor.TryAwait(() => _pendingOperations == 0, waitTimeout: CancellationRetryInterval))
             CancelIoEx(_handle, IntPtr.Zero);
          _handle.Dispose();
          _pipe.Dispose();
@@ -77,7 +77,7 @@ sealed partial class OverlappedPipeStream : Stream
       base.Dispose(disposing);
    }
 
-   bool IsTheFirstDispose() => _monitor.Update(() =>
+   bool TryMarkDisposed() => _monitor.Update(() =>
    {
       if(_disposed) return false;
       _disposed = true;

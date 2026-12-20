@@ -7,7 +7,7 @@ using Compze.Tessaging.Endpoints._private;
 
 namespace Compze.Tessaging._private.Transport.Advertisement;
 
-///<summary>The answer to endpoint discovery: who the endpoint is and its one advertisement — every remotable tessage type it<br/>
+///<summary>The endpoint discovery response: who the endpoint is and its one advertisement — every remotable tessage type it<br/>
 /// serves, of every kind (tevent subscriptions, tommands, tueries, typermedia tommands), as canonical type-id strings.<br/>
 /// A plain wire shape serialized by the fixed <see cref="EndpointInformationQuerySerializer"/> format.</summary>
 class EndpointInformation
@@ -27,7 +27,7 @@ class EndpointInformation
    internal bool HasSameAdvertisedIdentityAs(EndpointInformation serving) =>
       Id == serving.Id && SubscriptionNotifications?.InstanceId == serving.SubscriptionNotifications?.InstanceId;
 
-   ///<summary>The instance of the endpoint that answered discovery with this advertisement. Every endpoint that speaks this<br/>
+   ///<summary>The instance of the endpoint that responded to discovery with this advertisement. Every endpoint that speaks this<br/>
    /// process's transport protocol version advertises it.</summary>
    internal EndpointInstance Instance => new(Id, SubscriptionNotifications._assert().NotNull().InstanceId);
    public string Name { get; private set; }

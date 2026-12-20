@@ -41,7 +41,7 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
    {
       AddVocab();
       ChangeQuestionWithLostCommitAcknowledgment(() => {});
-      using(InjectedDatabaseCommandFailure.OfTheNextCommand(ReservedDatabase, sql => sql.Contains("FROM MemoryImageStateStoreTaggregate", StringComparison.Ordinal)))
+      using(InjectedDatabaseCommandFailure.FailNextCommand(ReservedDatabase, sql => sql.Contains("FROM MemoryImageStateStoreTaggregate", StringComparison.Ordinal)))
          Invoking(() => GetReader(MemoryImage).Get<StoredVocab>(VocabId)).Must().Throw<DbException>().Which.Message.Must().Contain(InjectedDatabaseCommandFailure.MissingTable);
 
       GetReader(MemoryImage).Get<StoredVocab>(VocabId).Question.Must().Be(CommittedQuestion);
@@ -95,7 +95,7 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
 
    string ReadStoredQuestion()
    {
-      using var connection = ReservedDatabase.OpenASessionOfItsOwn();
+      using var connection = ReservedDatabase.OpenIndependentSession();
       using var command = connection.CreateCommand();
       command.CommandText = "SELECT JSON_UNQUOTE(JSON_EXTRACT(Snapshot, '$.Question')) FROM MemoryImageStateStoreTaggregate";
       return (string)command.ExecuteScalar()!;

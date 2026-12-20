@@ -35,23 +35,23 @@ class TransportMessagePoster : ITransportMessagePoster
       _instance = instance;
    }
 
-   public async Task PostAsync(TransportTessage.OutGoing bestEffortTevent, EndpointAddress endPointAddress, CancellationToken cancellationToken)
+   public async Task PostAsync(TransportTessage.Outgoing bestEffortTevent, EndpointAddress endPointAddress, CancellationToken cancellationToken)
    {
       Argument.Assert(bestEffortTevent.TessageTypeEnum == TransportTessageType.BestEffortTevent);
       await _transportClient.SendAsync(new TransportRequest(TransportRequestKind.BestEffortTevent, bestEffortTevent.TessageId, bestEffortTevent.Type, bestEffortTevent.Body, publisher: _instance),
                                        endPointAddress, cancellationToken).caf();
    }
 
-   public async Task PostAsync(IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)> exactlyOnceTessages, EndpointAddress endPointAddress, CancellationToken cancellationToken) =>
-      await _transportClient.SendAsync(new TransportRequest([..exactlyOnceTessages.Select(it => AsTheRequestCarriesIt(it.Tessage, it.PredecessorSequenceNumber))]), endPointAddress, cancellationToken).caf();
+   public async Task PostAsync(IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)> exactlyOnceTessages, EndpointAddress endPointAddress, CancellationToken cancellationToken) =>
+      await _transportClient.SendAsync(new TransportRequest([..exactlyOnceTessages.Select(it => CreateExactlyOnceTessage(it.Tessage, it.PredecessorSequenceNumber))]), endPointAddress, cancellationToken).caf();
 
    ///<summary>The exactly-once tessage <paramref name="tessage"/> with its <see cref="DeliveryStreamPosition"/>: this endpoint is the<br/>
    /// stream's sender, the outbox's numbering assigned the sequence number, and the delivery stream the predecessor it declares,<br/>
    /// <paramref name="predecessorSequenceNumber"/>.</summary>
-   TransportRequest.ExactlyOnceTessage AsTheRequestCarriesIt(TransportTessage.OutGoing tessage, long predecessorSequenceNumber)
+   TransportRequest.ExactlyOnceTessage CreateExactlyOnceTessage(TransportTessage.Outgoing tessage, long predecessorSequenceNumber)
    {
       Argument.Assert(tessage.TessageTypeEnum != TransportTessageType.BestEffortTevent);
-      return new TransportRequest.ExactlyOnceTessage(tessage.TessageId, tessage.Type.CanonicalString, TransportRequest.NameOf(tessage.Type.Type), tessage.Body,
+      return new TransportRequest.ExactlyOnceTessage(tessage.TessageId, tessage.Type.CanonicalString, TransportRequest.GetPayloadTypeDescription(tessage.Type.Type), tessage.Body,
                                                      new DeliveryStreamPosition(_instance.Endpoint, tessage.DeliveryStreamSequenceNumber._assert().NotNull().Value, predecessorSequenceNumber));
    }
 }

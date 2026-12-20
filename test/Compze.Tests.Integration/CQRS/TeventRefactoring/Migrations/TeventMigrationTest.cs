@@ -316,7 +316,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       }
       finally
       {
-         await Task.WhenAll(toDispose.Select(it => it.StopTheEngineAndDisposeAsync()));
+         await Task.WhenAll(toDispose.Select(it => it.StopEngineAndDisposeAsync()));
       }
    }
 
@@ -391,7 +391,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       }
       finally
       {
-         await Task.WhenAll(toDispose.Select(it => it.StopTheEngineAndDisposeAsync()));
+         await Task.WhenAll(toDispose.Select(it => it.StopEngineAndDisposeAsync()));
       }
    }
 
@@ -424,17 +424,17 @@ public class TeventMigrationTest : TeventMigrationTestBase
          var expected = TestTaggregate.FromTevents(dependencies, id, EnumerableBX.OfTypes<Ec1, E5, E2>()).History;
          AssertStreamsAreIdenticalExceptForEventIds(expected: expected, migratedHistory: taggregate.History, descriptionOfHistory: "migrated history");
 
-         var completeTeventHistory = container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()).Tevents().ToList();
+         var completeTeventHistory = container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()).SelectTevents().ToList();
          AssertStreamsAreIdenticalExceptForEventIds(expected: expected, migratedHistory: completeTeventHistory, descriptionOfHistory: "streamed persisted history");
 
          toDispose.Add(container = container.CloneAndBuild());
 
-         completeTeventHistory = [.. container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()).Tevents()];
+         completeTeventHistory = [.. container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()).SelectTevents()];
          AssertStreamsAreIdenticalExceptForEventIds(expected: expected, migratedHistory: completeTeventHistory, descriptionOfHistory: "streamed persisted history");
       }
       finally
       {
-         await Task.WhenAll(toDispose.Select(it => it.StopTheEngineAndDisposeAsync()));
+         await Task.WhenAll(toDispose.Select(it => it.StopEngineAndDisposeAsync()));
       }
    }
 
@@ -476,7 +476,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       }
       finally
       {
-         await Task.WhenAll(toDispose.Select(it => it.StopTheEngineAndDisposeAsync()));
+         await Task.WhenAll(toDispose.Select(it => it.StopEngineAndDisposeAsync()));
       }
    }
 
@@ -518,7 +518,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       }
       finally
       {
-         await Task.WhenAll(toDispose.Select(it => it.StopTheEngineAndDisposeAsync()));
+         await Task.WhenAll(toDispose.Select(it => it.StopEngineAndDisposeAsync()));
       }
    }
 
@@ -556,14 +556,14 @@ public class TeventMigrationTest : TeventMigrationTestBase
 
          otherProcessContainer.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).Publish(new E3()));
 
-         var firstProcessHistory = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().GetTaggregateHistory(id).Tevents().ToList());
-         var secondProcessHistory = otherProcessContainer.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().GetTaggregateHistory(id).Tevents().ToList());
+         var firstProcessHistory = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().GetTaggregateHistory(id).SelectTevents().ToList());
+         var secondProcessHistory = otherProcessContainer.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().GetTaggregateHistory(id).SelectTevents().ToList());
 
          AssertStreamsAreIdenticalExceptForEventIds(firstProcessHistory, secondProcessHistory, "Both process histories should be identical");
       }
       finally
       {
-         await Task.WhenAll(otherProcessContainer.StopTheEngineAsync(), container.StopTheEngineAsync());
+         await Task.WhenAll(otherProcessContainer.StopEngineAsync(), container.StopEngineAsync());
       }
    }
 }

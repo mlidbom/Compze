@@ -29,7 +29,7 @@ static class PreparedWriteDisposal
          var shutdown = stopEngineAndDispose();
          var endedBeforeCommit = shutdown.IsCompleted;
          prepared.Open();
-         await shutdown.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the engine stopping and its container disposing after commit");
+         await shutdown.WaitWithTimeoutDumpAsync(TimeSpan.FromSeconds(10), "the engine stopping and its container disposing after commit");
          return endedBeforeCommit;
       }
       finally
@@ -64,7 +64,7 @@ static class PreparedWriteDisposal
       {
          prepared.Open();
          await Task.WhenAll(AssertUnobservableTeventReportedAsync(writer), disposal)
-                   .WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the prepared write and the disposal waiting for it");
+                   .WaitWithTimeoutDumpAsync(TimeSpan.FromSeconds(10), "the prepared write and the disposal waiting for it");
       }
    }
 

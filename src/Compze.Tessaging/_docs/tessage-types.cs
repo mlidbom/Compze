@@ -35,7 +35,7 @@ static class RoutingByTypeExample
       await container.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
    }
 
-   static void InATest()
+   static void AssertTessageTypeDesignRules()
    {
       #region checking_the_vocabulary
       TessageTypeDesignRules.AssertFulfilledByAllTessageTypesIn(typeof(IAccountTevent).Assembly);

@@ -24,7 +24,7 @@ namespace Compze.Tests.Integration.ProductionSchemaCreation;
 /// are 63 characters long, PostgreSQL's limit, and one short of MySQL's.</summary>
 public class Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create(TestDatabaseSchemas.CreatedByTheirUsers);
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create(TestDatabaseSchemas.CreatedByTheirUsers);
    readonly IThreadGate _secondHandlerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "SecondHandler");
    readonly IThreadGate _firstReplyHandlerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "FirstReplyHandler");
    readonly ExactlyOnceEndpoint _first;
@@ -42,14 +42,14 @@ public class Given_two_exactly_once_endpoints_whose_names_are_at_the_28_characte
 
    [PCT] public async Task a_tommand_the_first_sends_the_second_is_handled_there_and_the_reply_comes_back()
    {
-      await _first.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new TommandToTheSecond());
+      await _first.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new SecondEndpointTommand());
       await _secondHandlerGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
 
-      await _second.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new ReplyToTheFirst());
+      await _second.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new FirstEndpointReplyTommand());
       await _firstReplyHandlerGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 
-   ///<summary>Handles <see cref="ReplyToTheFirst"/>.</summary>
+   ///<summary>Handles <see cref="FirstEndpointReplyTommand"/>.</summary>
    class FirstEndpointDeclaration : ExactlyOnceEndpointDeclaration<FirstEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "EndpointWhoseNameIsAtTheCap1";
@@ -61,10 +61,10 @@ public class Given_two_exactly_once_endpoints_whose_names_are_at_the_28_characte
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((ReplyToTheFirst _) => _replyHandlerGate.AwaitPassThroughAsync());
+         .ForTommand((FirstEndpointReplyTommand _) => _replyHandlerGate.AwaitPassThroughAsync());
    }
 
-   ///<summary>Handles <see cref="TommandToTheSecond"/>.</summary>
+   ///<summary>Handles <see cref="SecondEndpointTommand"/>.</summary>
    class SecondEndpointDeclaration : ExactlyOnceEndpointDeclaration<SecondEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "EndpointWhoseNameIsAtTheCap2";
@@ -76,10 +76,10 @@ public class Given_two_exactly_once_endpoints_whose_names_are_at_the_28_characte
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((TommandToTheSecond _) => _handlerGate.AwaitPassThroughAsync());
+         .ForTommand((SecondEndpointTommand _) => _handlerGate.AwaitPassThroughAsync());
    }
 
-   public class TommandToTheSecond : Remotable.ExactlyOnce.Tommand;
+   public class SecondEndpointTommand : Remotable.ExactlyOnce.Tommand;
 
-   public class ReplyToTheFirst : Remotable.ExactlyOnce.Tommand;
+   public class FirstEndpointReplyTommand : Remotable.ExactlyOnce.Tommand;
 }

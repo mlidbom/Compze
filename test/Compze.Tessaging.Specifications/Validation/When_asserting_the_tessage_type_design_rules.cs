@@ -21,21 +21,21 @@ public class When_asserting_the_tessage_type_design_rules
    [XF] public void a_concrete_result_bearing_strictly_local_tommand_fulfills_the_rules() =>
       TessageTypeDesignRules.AssertFulfilledBy(typeof(ResultBearingStrictlyLocalTommand));
 
-   [XF] public void a_type_that_is_both_a_tommand_and_a_tevent_is_refused_naming_both_kinds()
+   [XF] public void a_type_that_is_both_a_tommand_and_a_tevent_is_rejected_naming_both_kinds()
    {
-      var refusal = Invoking(() => TessageTypeDesignRules.AssertFulfilledBy(typeof(ITessageThatIsBothATommandAndATevent)))
+      var rejection = Invoking(() => TessageTypeDesignRules.AssertFulfilledBy(typeof(ITommandTevent)))
                    .Must().Throw<Exception>().Which.Message;
-      refusal.Must().Contain(nameof(ITessageThatIsBothATommandAndATevent));
-      refusal.Must().Contain(nameof(ITommand));
-      refusal.Must().Contain(nameof(ITevent));
+      rejection.Must().Contain(nameof(ITommandTevent));
+      rejection.Must().Contain(nameof(ITommand));
+      rejection.Must().Contain(nameof(ITevent));
    }
 
-   [XF] public void a_tessage_that_must_be_sent_transactionally_yet_is_typermedia_is_refused_pointing_at_the_strictly_local_escape()
+   [XF] public void a_tessage_that_must_be_sent_transactionally_yet_is_typermedia_is_rejected_pointing_at_the_strictly_local_escape()
    {
-      var refusal = Invoking(() => TessageTypeDesignRules.AssertFulfilledBy(typeof(TessageThatMustBeSentTransactionallyYetIsTypermedia)))
+      var rejection = Invoking(() => TessageTypeDesignRules.AssertFulfilledBy(typeof(TransactionRequiredTypermediaTessage)))
                    .Must().Throw<Exception>().Which.Message;
-      refusal.Must().Contain(nameof(TessageThatMustBeSentTransactionallyYetIsTypermedia));
-      refusal.Must().Contain(nameof(IStrictlyLocalTessage));
+      rejection.Must().Contain(nameof(TransactionRequiredTypermediaTessage));
+      rejection.Must().Contain(nameof(IStrictlyLocalTessage));
    }
 
    public class sweeping_the_assemblies_declaring_a_tessage_vocabulary : When_asserting_the_tessage_type_design_rules
@@ -48,8 +48,8 @@ public class When_asserting_the_tessage_type_design_rules
 
       [XF] public void every_violating_type_is_reported_in_the_one_failure()
       {
-         _sweepFailure.Must().Contain(nameof(ITessageThatIsBothATommandAndATevent));
-         _sweepFailure.Must().Contain(nameof(TessageThatMustBeSentTransactionallyYetIsTypermedia));
+         _sweepFailure.Must().Contain(nameof(ITommandTevent));
+         _sweepFailure.Must().Contain(nameof(TransactionRequiredTypermediaTessage));
       }
 
       [XF] public void types_fulfilling_the_rules_are_not_reported() =>
@@ -57,13 +57,13 @@ public class When_asserting_the_tessage_type_design_rules
    }
 }
 
-///<summary>A concrete tommand of the result-bearing strictly local kind — the kind the rules once refused wholesale, now the
+///<summary>A concrete tommand of the result-bearing strictly local kind — the kind the rules once rejected wholesale, now the
 /// exemption's pin: strictly local, so requiring a transactional sender contradicts nothing.</summary>
 class ResultBearingStrictlyLocalTommand : StrictlyLocal.Tommands.StrictlyLocalTommand<string>;
 
 ///<summary>Deliberately ill-designed: a tessage cannot be both an instruction to act and a statement that something happened.</summary>
-interface ITessageThatIsBothATommandAndATevent : ITommand, ITevent;
+interface ITommandTevent : ITommand, ITevent;
 
 ///<summary>Deliberately ill-designed: a typermedia tessage may never be sent remotely from within a transaction, so requiring a
 /// transactional sender without declaring the tessage strictly local is a contradiction.</summary>
-class TessageThatMustBeSentTransactionallyYetIsTypermedia : ITypermediaTessage, IMustBeSentTransactionally;
+class TransactionRequiredTypermediaTessage : ITypermediaTessage, IMustBeSentTransactionally;

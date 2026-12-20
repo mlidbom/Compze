@@ -126,7 +126,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
                   ["TryGetForUpdate of the id of no vocab"] = StartSynchronousUpdateWait(taggregates => taggregates.TryGetForUpdate(_idOfNoVocab, out StoredVocab? _, token)),
                   ["TryGetForUpdateAsync of the id of no vocab"] = StartAsynchronousUpdateWait(taggregates => taggregates.TryGetForUpdateAsync<StoredVocab>(_idOfNoVocab, token))
                };
-               await ReservedDatabase.AwaitSessionsWaitingForALockAsync(TeventStoreWaiterCount, CompletionTimeout);
+               await ReservedDatabase.AwaitLockWaitersAsync(TeventStoreWaiterCount, CompletionTimeout);
                _completedWaitsBeforeCancellation = [..waits.Where(it => it.Value.IsCompleted).Select(it => it.Key)];
                await cancellation.CancelAsync();
                _waitOutcomes = (await Task.WhenAll(waits.Select(async it => (Wait: it.Key, Outcome: await GetCompletionOutcomeAsync(it.Value, token)))))
@@ -180,7 +180,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
                   }
                   catch(OperationCanceledException) {} //What this specifies: a unit of work that goes on after its get for update was cancelled.
                }));
-               await ReservedDatabase.AwaitSessionsWaitingForALockAsync(1, CompletionTimeout);
+               await ReservedDatabase.AwaitLockWaitersAsync(1, CompletionTimeout);
                await cancellation.CancelAsync();
                //The specifications read how it ended.
                await _unitOfWork.WaitAsync(CompletionTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);

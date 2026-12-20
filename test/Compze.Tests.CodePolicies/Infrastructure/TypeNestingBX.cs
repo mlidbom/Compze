@@ -7,12 +7,12 @@ static class TypeNestingBX
    {
       ///<summary>This type and every type nested in it, at any depth: the types the compiler generates for its lambdas, local functions and<br/>
       /// async methods among them, which hold the code written in its members.</summary>
-      public IEnumerable<Type> AndTheTypesNestedInIt()
+      public IEnumerable<Type> GetSelfAndNestedTypes()
       {
          var outermostType = @this;
-         return outermostType.Assembly.GetTypes().Where(type => IsTheTypeOrNestedIn(type, outermostType));
+         return outermostType.Assembly.GetTypes().Where(type => IsSameOrNestedType(type, outermostType));
       }
    }
 
-   static bool IsTheTypeOrNestedIn(Type type, Type outermostType) => type == outermostType || (type.DeclaringType is {} declaringType && IsTheTypeOrNestedIn(declaringType, outermostType));
+   static bool IsSameOrNestedType(Type type, Type outermostType) => type == outermostType || (type.DeclaringType is {} declaringType && IsSameOrNestedType(declaringType, outermostType));
 }

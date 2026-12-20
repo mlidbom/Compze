@@ -28,7 +28,7 @@ namespace Compze.Tessaging.InternalSpecifications;
 public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
 {
    const int ManyEndpoints = 10;
-   readonly DirectoryInfo _folder = TestProcessDirectory.Subdirectory("TommandRunnerLockFolders").CreateSubdirectory(Guid.NewGuid().ToString("N"));
+   readonly DirectoryInfo _folder = TestProcessDirectory.GetOrCreateSubdirectory("TommandRunnerLockFolders").CreateSubdirectory(Guid.NewGuid().ToString("N"));
    readonly List<TestingEndpointHost> _hosts = [];
    Guid _legacyGenerationStoreId;
 
@@ -73,7 +73,7 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
    {
       var earlierVersionsDomain = Guid.NewGuid();
       await File.WriteAllTextAsync(Path.Combine(_folder.FullName, "lock-domain.id"), earlierVersionsDomain.ToString("D"));
-      var host = CurrentTestsEndpointHost.Create();
+      var host = MatrixEndpointHost.Create();
       _hosts.Add(host);
       var endpoint = host.RegisterEndpoint(new Worker(_folder));
       var sql = endpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
@@ -87,7 +87,7 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
 
    async Task<TestingEndpointHost> StartWorkerAsync()
    {
-      var host = CurrentTestsEndpointHost.Create();
+      var host = MatrixEndpointHost.Create();
       _hosts.Add(host);
       host.RegisterEndpoint(new Worker(_folder));
       await host.StartAsync();

@@ -12,15 +12,15 @@ namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 /// runs, which ends when what creating it returned is disposed. It pairs the wrapper routing key its subscription translates to<br/>
 /// with the observing delegate. The engine's <see cref="TeventObservationDispatcher"/> builds one FIFO dispatch queue for each,<br/>
 /// so each observer sees its observed tevents in order while never blocking, or being blocked by, another observer.</summary>
-///<remarks>An observer observes either each tevent alone (<see cref="EachTevent"/>) or the tevents of each committed unit of work<br/>
-/// as one list (<see cref="EachUnitOfWork"/>). What one call to the observer gets is an <i>observation</i>: a list of wrapped<br/>
-/// tevents, which holds one tevent for an observer of each tevent.</remarks>
+///<remarks>An observation is the list of wrapped tevents passed to one observer call. A <see cref="PerTevent"/><br/>
+/// registration receives one observation per matching tevent. A <see cref="PerUnitOfWork"/> registration receives<br/>
+/// one observation per committed unit of work with matching tevents, in publication order.</remarks>
 abstract partial class TeventObserverRegistration
 {
    TeventObserverRegistration(Type subscribedTeventType)
    {
       SubscribedTeventType = subscribedTeventType;
-      SubscribedWrapperType = PublisherTevent.WrapperTypeMatchingAllWrappingsOf(subscribedTeventType);
+      SubscribedWrapperType = PublisherTevent.GetWrapperInterfaceType(subscribedTeventType);
    }
 
    ///<summary>An observer called once for each tevent compatible with <typeparamref name="TTevent"/>. A subscription to a wrapper<br/>
@@ -28,7 +28,7 @@ abstract partial class TeventObserverRegistration
    internal static TeventObserverRegistration ForEachTevent<TTevent>(Func<TTevent, IScopeResolver, Task> observer) where TTevent : ITevent
    {
       TessageInspector.AssertValidForSubscription<TTevent>();
-      return new EachTevent(typeof(TTevent), (wrappedTevent, scope) => observer(AsSubscribed<TTevent>(wrappedTevent), scope));
+      return new PerTevent(typeof(TTevent), (wrappedTevent, scope) => observer(GetSubscribedTevent<TTevent>(wrappedTevent), scope));
    }
 
    ///<summary>An observer called once for each committed unit of work that published tevents compatible with<br/>
@@ -36,7 +36,7 @@ abstract partial class TeventObserverRegistration
    internal static TeventObserverRegistration ForTeventsPerUnitOfWork<TTevent>(Func<IReadOnlyList<TTevent>, IScopeResolver, Task> observer) where TTevent : ITevent
    {
       TessageInspector.AssertValidForSubscription<TTevent>();
-      return new EachUnitOfWork(typeof(TTevent), (wrappedTevents, scope) => observer([..wrappedTevents.Select(AsSubscribed<TTevent>)], scope));
+      return new PerUnitOfWork(typeof(TTevent), (wrappedTevents, scope) => observer([..wrappedTevents.Select(GetSubscribedTevent<TTevent>)], scope));
    }
 
    ///<summary>The tevent type the subscription names. A composed observer's joins the types the endpoint advertises to its<br/>
@@ -49,24 +49,24 @@ abstract partial class TeventObserverRegistration
 
    ///<summary>Whether this observer's subscription matches <paramref name="wrapperTeventType"/>: tevent compatibility through the<br/>
    /// type hierarchy, the same rule participation routing uses.</summary>
-   internal bool Observes(Type wrapperTeventType) => SubscribedWrapperType.IsAssignableFrom(wrapperTeventType);
+   internal bool IsMatchingWrapperType(Type wrapperTeventType) => SubscribedWrapperType.IsAssignableFrom(wrapperTeventType);
 
    ///<summary>Whether every tevent this observer observes is compatible with <paramref name="teventType"/>, such as a tevent type<br/>
    /// an endpoint subscribed to for its dynamic observers: its subscription is to that type or to one compatible with it.</summary>
-   internal bool ObservesOnlyTeventsCompatibleWith(Type teventType) =>
-      PublisherTevent.WrapperTypeMatchingAllWrappingsOf(teventType).IsAssignableFrom(SubscribedWrapperType);
+   internal bool IsSubscriptionCoveredBy(Type teventType) =>
+      PublisherTevent.GetWrapperInterfaceType(teventType).IsAssignableFrom(SubscribedWrapperType);
 
    ///<summary>The observations that <paramref name="committedTevents"/>, the tevents one unit of work committed, in publish order,<br/>
    /// give this observer.</summary>
-   internal abstract IEnumerable<IReadOnlyList<IPublisherTevent<ITevent>>> ObservationsOf(IReadOnlyList<IPublisherTevent<ITevent>> committedTevents);
+   internal abstract IEnumerable<IReadOnlyList<IPublisherTevent<ITevent>>> GetObservations(IReadOnlyList<IPublisherTevent<ITevent>> committedTevents);
 
    ///<summary>Calls the observer with <paramref name="observation"/>, in <paramref name="scope"/>, the fresh scope of the call.</summary>
    internal abstract Task ObserveAsync(IReadOnlyList<IPublisherTevent<ITevent>> observation, IScopeResolver scope);
 
    ///<summary>The tevents of <paramref name="committedTevents"/> this observer's subscription matches, in publish order.</summary>
-   IEnumerable<IPublisherTevent<ITevent>> ObservedOf(IReadOnlyList<IPublisherTevent<ITevent>> committedTevents) =>
-      committedTevents.Where(it => Observes(it.GetType()));
+   IEnumerable<IPublisherTevent<ITevent>> GetMatchingTevents(IReadOnlyList<IPublisherTevent<ITevent>> committedTevents) =>
+      committedTevents.Where(it => IsMatchingWrapperType(it.GetType()));
 
-   static TTevent AsSubscribed<TTevent>(IPublisherTevent<ITevent> wrappedTevent) where TTevent : ITevent =>
+   static TTevent GetSubscribedTevent<TTevent>(IPublisherTevent<ITevent> wrappedTevent) where TTevent : ITevent =>
       typeof(TTevent).Is<IPublisherTevent<ITevent>>() ? (TTevent)wrappedTevent : (TTevent)wrappedTevent.Tevent;
 }

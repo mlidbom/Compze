@@ -9,7 +9,7 @@ namespace Compze.Tessaging._private.Transport;
 
 static class TransportTessage
 {
-   public class InComing
+   public class Incoming
    {
       internal readonly TessageId TessageId;
       readonly TessagingSerializer _serializer;
@@ -27,7 +27,7 @@ static class TransportTessage
 
       ITessage? _tessage;
 
-      ///<summary>The validated application tessage, unwrapped for an exactly-once tevent, if it has been deserialized (<see cref="DeserializeTessageAndCacheForNextCall"/>): null until then,<br/>
+      ///<summary>The validated application tessage, unwrapped for an exactly-once tevent, if it has been deserialized (<see cref="GetOrDeserializeTessage"/>): null until then,<br/>
       /// and for good when its body can't be deserialized.</summary>
       internal ITessage? DeserializedApplicationTessage => _wrappedTevent ?? _tessage;
 
@@ -35,11 +35,11 @@ static class TransportTessage
       /// still use the type the wrapper declares, even when the body itself could not be read.</summary>
       internal TypeId? WrappedTeventTypeId => _wrappedTevent is {} tevent && _typeMap.TryGetId(tevent.GetType(), out var id) ? id : null;
 
-      internal ITessage DeserializeTessageAndCacheForNextCall()
+      internal ITessage GetOrDeserializeTessage()
       {
          if(_tessage == null)
          {
-            var deserialized = Deserialized();
+            var deserialized = DeserializeTessage();
             if(deserialized is IPublisherTevent<IExactlyOnceTevent> wrapper) _wrappedTevent = wrapper.Tevent;
             _tessage = deserialized;
          }
@@ -47,26 +47,24 @@ static class TransportTessage
          return _tessage;
       }
 
-      ///<summary>Deserializes the tessage and keeps it, for its handlers (<see cref="DeserializeTessageAndCacheForNextCall"/>): what<br/>
-      /// that fails with, or null if it didn't.</summary>
-      internal Exception? TheFailureToDeserializeAndKeepIt() => TheFailureToRead(() => DeserializeTessageAndCacheForNextCall());
+      ///<summary>Returns the failure from <see cref="GetOrDeserializeTessage"/> or null if the tessage is cached successfully.</summary>
+      internal Exception? DeserializeAndCacheOrReturnFailure() => ReadOrReturnFailure(() => GetOrDeserializeTessage());
 
-      ///<summary>Reads the application tessage, unwrapped for an exactly-once tevent, from the body without keeping it, unless it was<br/>
-      /// kept already: for one question about it, such as the inbox's ordering partitioner's, about a tessage that may wait long<br/>
-      /// before it is handled. False when the body can't be read.</summary>
-      internal bool TryReadApplicationTessageWithoutKeepingIt([NotNullWhen(true)] out ITessage? applicationTessage)
+      ///<summary>Returns the application tessage, unwrapping exactly-once tevents. Reuses an existing cached value<br/>
+      /// without caching a new one. The ordering partitioner can inspect a tessage long before handling starts.<br/>
+      /// Returns false if deserialization fails.</summary>
+      internal bool TryReadApplicationTessageWithoutCaching([NotNullWhen(true)] out ITessage? applicationTessage)
       {
          var read = DeserializedApplicationTessage;
-         if(read == null && TheFailureToRead(() => read = ApplicationTessageOf(Deserialized())) != null) read = null;
+         if(read == null && ReadOrReturnFailure(() => read = GetApplicationTessage(DeserializeTessage())) != null) read = null;
          applicationTessage = read;
          return read != null;
       }
 
-      static ITessage ApplicationTessageOf(ITessage deserialized) => deserialized is IPublisherTevent<IExactlyOnceTevent> wrapper ? wrapper.Tevent : deserialized;
+      static ITessage GetApplicationTessage(ITessage deserialized) => deserialized is IPublisherTevent<IExactlyOnceTevent> wrapper ? wrapper.Tevent : deserialized;
 
-      ///<summary>What reading the tessage from its body with <paramref name="read"/> fails with, or null if it didn't: a body this<br/>
-      /// endpoint can't read, as after a deployment that changed the tessage's class, which no try of its handling can mend.</summary>
-      static Exception? TheFailureToRead(Action read)
+      ///<summary>Returns a deserialization failure or null on success. A handling retry cannot fix an unreadable body.</summary>
+      static Exception? ReadOrReturnFailure(Action read)
       {
          try
          {
@@ -81,7 +79,7 @@ static class TransportTessage
          }
       }
 
-      ITessage Deserialized()
+      ITessage DeserializeTessage()
       {
          var deserialized = TessageTypeEnum is TransportTessageType.ExactlyOnceTevent or TransportTessageType.BestEffortTevent
                                ? _serializer.DeserializeReceivedTevent(_tessageType, Body)
@@ -92,7 +90,7 @@ static class TransportTessage
          return deserialized;
       }
 
-      internal InComing(string body, string persistedTypeString, TessageId tessageId, ITypeMap typeMap, TessagingSerializer serializer, DeliveryStreamPosition? deliveryStreamPosition = null)
+      internal Incoming(string body, string persistedTypeString, TessageId tessageId, ITypeMap typeMap, TessagingSerializer serializer, DeliveryStreamPosition? deliveryStreamPosition = null)
       {
          _serializer = serializer;
          _typeMap = typeMap;
@@ -106,7 +104,7 @@ static class TransportTessage
    }
 
    ///<summary>A tessage as the wire carries it: its id, its type and its serialized body.</summary>
-   public class OutGoing
+   public class Outgoing
    {
       internal readonly TessageId TessageId;
 
@@ -119,13 +117,13 @@ static class TransportTessage
       /// carries to the receiver's inbox. Null on the best-effort tier, which has no delivery stream sequence.</summary>
       internal readonly long? DeliveryStreamSequenceNumber;
 
-      internal static OutGoing Create(ITessage tessage, TessageId dedupId, ITypeMap typeMap, TessagingSerializer serializer)
+      internal static Outgoing Create(ITessage tessage, TessageId dedupId, ITypeMap typeMap, TessagingSerializer serializer)
       {
          var body = serializer.SerializeTessage(tessage);
-         return new OutGoing(typeMap.GetId(tessage.GetType()), body, dedupId);
+         return new Outgoing(typeMap.GetId(tessage.GetType()), body, dedupId);
       }
 
-      internal OutGoing(TypeId typeId, string body, TessageId tessageId, long? deliveryStreamSequenceNumber = null)
+      internal Outgoing(TypeId typeId, string body, TessageId tessageId, long? deliveryStreamSequenceNumber = null)
       {
          Type = typeId;
          TessageId = tessageId;

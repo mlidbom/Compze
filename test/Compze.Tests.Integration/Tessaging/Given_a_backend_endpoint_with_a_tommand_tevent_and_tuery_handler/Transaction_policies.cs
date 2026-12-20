@@ -14,8 +14,8 @@ public class Transaction_policies : EndpointHostTestBase
    {
       await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommand());
 
-      await MyExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
-      var transaction = MyExactlyOnceTommandHandlerThreadGate.PassedThrough.Single().Transaction;
+      await BackendExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
+      var transaction = BackendExactlyOnceTommandHandlerThreadGate.PassedThrough.Single().Transaction;
       transaction.Must().NotBeNull()
                  .Actual.IsolationLevel
                  .Must().Be(IsolationLevel.ReadCommitted);

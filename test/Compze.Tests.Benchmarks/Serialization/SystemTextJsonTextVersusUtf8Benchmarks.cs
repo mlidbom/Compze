@@ -37,25 +37,25 @@ public class SystemTextJsonTextVersusUtf8Benchmarks
    byte[][] _files = [];
 
    [GlobalSetup]
-   public void ComposeTheOptionsAndWriteTheFiles()
+   public void CreateOptionsAndSerializeNotes()
    {
       IContainerBuilder builder = new MicrosoftContainerBuilder();
       builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>();
       _container = builder.Build();
-      _options = CompzesOptionsFor(_container.RootResolver.Resolve<ITypeMap>());
+      _options = GetCompzeSerializerOptions(_container.RootResolver.Resolve<ITypeMap>());
 
-      _snapshots = [..Enumerable.Range(0, Notes).Select(index => new NoteSnapshot(EntityId.New(), NoteContents.ShapedLikeJAStudios(index, ConditionsPerNote)))];
+      _snapshots = [..Enumerable.Range(0, Notes).Select(index => new NoteSnapshot(EntityId.New(), NoteContents.CreateJAStudioStyleContent(index, ConditionsPerNote)))];
       _files = [.._snapshots.Select(snapshot => JsonSerializer.SerializeToUtf8Bytes(snapshot, _options))];
       for(var index = 0; index < Notes; index++)
          State.Assert(Utf8WithoutByteOrderMark.GetBytes(JsonSerializer.Serialize(_snapshots[index], _options)).AsSpan().SequenceEqual(_files[index]),
                       () => "Writing a note as text and then as UTF-8 doesn't give the bytes writing it as UTF-8 does.");
    }
 
-   [GlobalCleanup] public void DisposeTheContainer() => _container.Dispose();
+   [GlobalCleanup] public void DisposeContainer() => _container.Dispose();
 
    ///<summary>As the store writes a file today: the serializer's text, then encoded as UTF-8.</summary>
    [Benchmark]
-   public int WriteEveryNoteAsTextThenUtf8()
+   public int WriteAllNotesAsTextThenUtf8()
    {
       var bytes = 0;
       foreach(var snapshot in _snapshots) bytes += Utf8WithoutByteOrderMark.GetBytes(JsonSerializer.Serialize(snapshot, _options)).Length;
@@ -63,7 +63,7 @@ public class SystemTextJsonTextVersusUtf8Benchmarks
    }
 
    [Benchmark]
-   public int WriteEveryNoteAsUtf8()
+   public int WriteAllNotesAsUtf8()
    {
       var bytes = 0;
       foreach(var snapshot in _snapshots) bytes += JsonSerializer.SerializeToUtf8Bytes(snapshot, _options).Length;
@@ -72,7 +72,7 @@ public class SystemTextJsonTextVersusUtf8Benchmarks
 
    ///<summary>As the store reads a file today: decoded to text, which the serializer reads.</summary>
    [Benchmark]
-   public int ReadEveryNoteFromUtf8ThroughText()
+   public int ReadAllNotesFromUtf8ViaText()
    {
       var read = 0;
       foreach(var file in _files)
@@ -81,7 +81,7 @@ public class SystemTextJsonTextVersusUtf8Benchmarks
    }
 
    [Benchmark]
-   public int ReadEveryNoteFromUtf8()
+   public int ReadAllNotesFromUtf8()
    {
       var read = 0;
       foreach(var file in _files)
@@ -89,7 +89,7 @@ public class SystemTextJsonTextVersusUtf8Benchmarks
       return read;
    }
 
-   static JsonSerializerOptions CompzesOptionsFor(ITypeMap typeMap) =>
+   static JsonSerializerOptions GetCompzeSerializerOptions(ITypeMap typeMap) =>
       (JsonSerializerOptions)Type.GetType("Compze.Internals.Serialization._private.CompzesJsonSerializerOptions, Compze.Internals.Serialization", throwOnError: true)!
                                  .GetMethod("For", BindingFlags.Static | BindingFlags.NonPublic)!
                                  .Invoke(null, [typeMap, Array.Empty<Action<JsonTypeInfo>>()])!;

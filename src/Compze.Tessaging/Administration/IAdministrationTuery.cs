@@ -8,5 +8,5 @@ namespace Compze.Tessaging.Administration;
 public interface IAdministrationTuery<TResult> where TResult : class
 {
    ///<summary>What the administered endpoint returns for the tuery.</summary>
-   internal Task<TResult> AnswerAsync(EndpointUnderAdministration endpoint, CancellationToken cancellationToken);
+   internal Task<TResult> ExecuteAsync(EndpointUnderAdministration endpoint, CancellationToken cancellationToken);
 }

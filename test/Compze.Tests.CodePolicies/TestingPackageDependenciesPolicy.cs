@@ -14,10 +14,10 @@ public static class TestingPackageDependenciesPolicy
         .Must().SequenceEqual(Array.Empty<string>());
 
    const string DbPoolPrefix = "Compze.DbPool.";
-   static readonly string[] DbPoolPackagesThatAreNoProviders = ["Compze.DbPool.Service", "Compze.DbPool.ServiceClient"];
+   static readonly string[] NonProviderDbPoolPackages = ["Compze.DbPool.Service", "Compze.DbPool.ServiceClient"];
 
-   static bool IsADbPoolProvider(string package) =>
-      package.StartsWith(DbPoolPrefix, StringComparison.OrdinalIgnoreCase) && !DbPoolPackagesThatAreNoProviders.Contains(package, StringComparer.OrdinalIgnoreCase);
+   static bool IsDbPoolProvider(string package) =>
+      package.StartsWith(DbPoolPrefix, StringComparison.OrdinalIgnoreCase) && !NonProviderDbPoolPackages.Contains(package, StringComparer.OrdinalIgnoreCase);
    ///<summary>The prefixes of the SQL packages, each followed by an engine, such as <c>PostgreSql</c>, or by <c>Common</c>, which is no engine's.</summary>
    static readonly string[] SqlPrefixes = ["Compze.Sql.", "Compze.Internals.Sql."];
    static readonly string[] HostingTestingPackages = ["Compze.Hosting.Testing", "Compze.Tessaging.Hosting.Testing"];
@@ -35,15 +35,15 @@ public static class TestingPackageDependenciesPolicy
    };
 
    static bool IsConcreteProvider(string package) =>
-      SqlEngineOf(package) is not null
+      FindSqlEngine(package) is not null
       || (package.StartsWith("Compze.DependencyInjection.", StringComparison.OrdinalIgnoreCase)
        && !package.Equals("Compze.DependencyInjection.Extensions.Hosting", StringComparison.OrdinalIgnoreCase))
       || package.StartsWith("Compze.Tessaging.Transport.", StringComparison.OrdinalIgnoreCase)
       || OtherImplementations.Contains(package);
 
-   static string? SqlEngineOf(string package)
+   static string? FindSqlEngine(string package)
    {
-      if(IsADbPoolProvider(package)) return package[DbPoolPrefix.Length..];
+      if(IsDbPoolProvider(package)) return package[DbPoolPrefix.Length..];
       foreach(var prefix in SqlPrefixes)
          if(package.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !package.Equals(prefix + "Common", StringComparison.OrdinalIgnoreCase))
             return package[prefix.Length..];
@@ -56,7 +56,7 @@ public static class TestingPackageDependenciesPolicy
       var pending = new Queue<(string Package, string Path)>();
       pending.Enqueue((root, root));
       while(pending.TryDequeue(out var current))
-      foreach(var dependency in DirectDependencies.Of(current.Package).Order(StringComparer.Ordinal))
+      foreach(var dependency in DirectDependencies.GetFor(current.Package).Order(StringComparer.Ordinal))
       {
          if(!visited.Add(dependency)) continue;
          var path = $"{current.Path} -> {dependency}";

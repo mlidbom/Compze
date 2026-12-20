@@ -18,16 +18,16 @@ namespace Compze.Tests.Integration.Sql.DocumentDb;
 
 ///<summary>The document db over a type-id interner that can't read its spelling table: a document of a type the interner can't look up<br/>
 /// reads as missing, and can be written. Compze.Internals.TypeIdentifiers.Interning.Specifications, in mlidbom/Compze.TypeIdentifiers, specify<br/>
-/// the interner's own answers then.</summary>
+/// the interner's lookup results in this case.</summary>
 public class When_the_interner_cannot_read_its_spelling_table
 {
    [PCT] public void a_document_of_a_type_it_cannot_look_up_reads_as_missing_and_can_be_written()
    {
       const string database = "lookup-without-spellings";
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      //The specification moves a table of the database away from its name, so the database's schema is its own, not one the pool keeps.
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers)
-             .CurrentTestsStandaloneStorage(database).RequireIntegrationTestTypeMappings().DocumentDb();
+      //The specification moves a table, so it creates its own schema instead of using one maintained by the pool.
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers)
+             .RegisterMatrixStandaloneStorage(database).RequireIntegrationTestTypeMappings().DocumentDb();
       using IDependencyInjectionContainer container = builder.Build();
       var map = container.RootResolver.Resolve<ITypeMap>();
       var interner = container.RootResolver.Resolve<ITypeIdInterner>();
@@ -37,7 +37,7 @@ public class When_the_interner_cannot_read_its_spelling_table
       var occupied = Guid.NewGuid();
       container.ScopeFactory.ExecuteUnitOfWork(scope => scope.Resolve<IDocumentDbUpdater>().Save(occupied, "stored by another type"));
 
-      MoveTheSpellingTableAwayFromItsName(container.RootResolver.Resolve<DbPool.IDbPool>().DatabaseFor(database));
+      MakeSpellingTableUnavailable(container.RootResolver.Resolve<DbPool.IDbPool>().DatabaseFor(database));
 
       var cold = TypeIdInterner.For(container.RootResolver.Resolve<ITypeIdInternerPersistence>(), map);
       cold.LoadedInternedIdsOf(known).Count.Must().Be(0);
@@ -60,7 +60,7 @@ public class When_the_interner_cannot_read_its_spelling_table
               .Which.Message.Must().Satisfy(it => it.Contains(TypeIdsTableSchema.Strings.TableName, StringComparison.OrdinalIgnoreCase));
    }
 
-   static void MoveTheSpellingTableAwayFromItsName(DbPool.IReservedDatabase database)
+   static void MakeSpellingTableUnavailable(DbPool.IReservedDatabase database)
    {
       using var connection = database.OpenConnection();
       using var command = connection.CreateCommand();

@@ -37,7 +37,7 @@ using Compze.UnitOfWork;
 namespace Compze.SerializedDataMigrations.Specifications.TestInfrastructure;
 
 ///<summary>The domain database of an application, of the current test's persistence layer, which the containers of the application's<br/>
-/// builds of version 0 and of version 1 use, one after another, as its deployments do (<see cref="TheBuilds"/>): its memory images, its<br/>
+/// builds of version 0 and of version 1 use, one after another, as its deployments do (<see cref="ApplicationBuilds"/>): its memory images, its<br/>
 /// tevent stores and document dbs, its endpoints, and the program that migrates the database's serialized data.</summary>
 public abstract class ApplicationDomainDatabase : UniversalTestBase
 {
@@ -51,7 +51,7 @@ public abstract class ApplicationDomainDatabase : UniversalTestBase
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       //The builds compose the database differently, and use it one after another: the pool leaves the schema to them, as production does.
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers);
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers);
       _root = builder.Build();
    }
 
@@ -70,20 +70,20 @@ public abstract class ApplicationDomainDatabase : UniversalTestBase
    protected IContainerBuilder CreateContainerBuilder(int version, ITypeMap? typeMap = null)
    {
       var builder = _root.CreateCloneContainerBuilder();
-      builder.Registrar.Register(Singleton.For<ITypeMap>().Instance(typeMap ?? TheBuilds.TypeMapOf(version)));
+      builder.Registrar.Register(Singleton.For<ITypeMap>().Instance(typeMap ?? ApplicationBuilds.CreateTypeMap(version)));
       if(version == 0) builder.Registrar.OverrideSerializedDataVersionOfAssemblyContaining<Receipt>(version: 0);
       return builder;
    }
 
    ///<summary>Builds the container <paramref name="builder"/> composes, which the specification disposes.</summary>
-   protected IDependencyInjectionContainer Built(IContainerBuilder builder)
+   protected IDependencyInjectionContainer BuildContainer(IContainerBuilder builder)
    {
       var container = builder.Build();
       _containers.Add(container);
       return container;
    }
 
-   ///<summary>The memory image of a start of the build of <paramref name="version"/>: a container whose memory image state store stores the<br/>
+   ///<summary>The memory image of a start of the build of <paramref name="version"/>: a container whose memory image state store persists the<br/>
    /// build's receipt book in the domain database's tables, starting from a MemoryPack load cache in <paramref name="loadCache"/>, if given.</summary>
    protected IDependencyInjectionContainer CreateMemoryImage(int version, DirectoryInfo? loadCache = null)
    {
@@ -101,7 +101,7 @@ public abstract class ApplicationDomainDatabase : UniversalTestBase
       return memoryImage;
    }
 
-   ///<summary>A container of the build of <paramref name="version"/>, 0 or 1, whose tevent store stores the build's receipt book, as its tevents,<br/>
+   ///<summary>A container of the build of <paramref name="version"/>, 0 or 1, whose tevent store persists the build's receipt book, as its tevents,<br/>
    /// and whose document db stores receipts, in the domain database. Its tevent store runs the tevent migrations <paramref name="migrations"/><br/>
    /// gives at each use, if given.</summary>
    protected IDependencyInjectionContainer CreateTeventStoreAndDocumentDb(int version, Func<IReadOnlyList<ITeventMigration>>? migrations = null)
@@ -148,13 +148,13 @@ public abstract class ApplicationDomainDatabase : UniversalTestBase
    ///<summary>The migrator of the application's migration program, of the build of version 1: its container declares the domain database, the<br/>
    /// SQL layers of the stores the application's builds use, and the build's type map, as the program declares them.</summary>
    ///<param name="typeMap">The program's type map: the build's, unless given.</param>
-   ///<param name="alsoDeclaring">What the program's container declares besides.</param>
-   protected ISerializedDataMigrator CreateMigrator(ITypeMap? typeMap = null, Action<IComponentRegistrar>? alsoDeclaring = null)
+   ///<param name="configureServices">What the program's container declares besides.</param>
+   protected ISerializedDataMigrator CreateMigrator(ITypeMap? typeMap = null, Action<IComponentRegistrar>? configureServices = null)
    {
-      var builder = CreateContainerBuilder(TheBuilds.Version1, typeMap);
+      var builder = CreateContainerBuilder(ApplicationBuilds.Version1, typeMap);
       ConfigureDomainDatabase(builder.Registrar).ConfigureTessagingSqlLayer().ConfigureMemoryImageSqlLayer();
-      alsoDeclaring?.Invoke(builder.Registrar);
-      return Built(builder).RootResolver.Resolve<ISerializedDataMigrator>();
+      configureServices?.Invoke(builder.Registrar);
+      return BuildContainer(builder).RootResolver.Resolve<ISerializedDataMigrator>();
    }
 
    ///<summary>The <see cref="InvalidOperationException"/> by which <paramref name="action"/> rejects the request, as a container rejects a<br/>
@@ -178,7 +178,7 @@ public abstract class ApplicationDomainDatabase : UniversalTestBase
    ///<summary>The snapshot the book's row stores, as another program reads it.</summary>
    protected string GetStoredSnapshot()
    {
-      using var session = ExternalDatabase.OpenASessionOfItsOwn();
+      using var session = ExternalDatabase.OpenIndependentSession();
       using var command = session.CreateCommand();
       command.CommandText = "SELECT Snapshot FROM MemoryImageStateStoreTaggregate";
       return (string)command.ExecuteScalar()!;
@@ -192,7 +192,7 @@ public abstract class ApplicationDomainDatabase : UniversalTestBase
 
    IReadOnlyList<string> ReadStoredValues(string query)
    {
-      using var session = ExternalDatabase.OpenASessionOfItsOwn();
+      using var session = ExternalDatabase.OpenIndependentSession();
       using var command = session.CreateCommand();
       command.CommandText = query;
       using var reader = command.ExecuteReader();
@@ -213,7 +213,7 @@ public abstract class ApplicationDomainDatabase : UniversalTestBase
 }
 
 ///<summary>The SQL layers of the current test's persistence layer, for the domain database a container declares already.</summary>
-static class CurrentTestsSqlLayers
+static class MatrixSqlLayers
 {
    extension(IComponentRegistrar @this)
    {

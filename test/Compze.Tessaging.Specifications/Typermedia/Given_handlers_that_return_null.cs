@@ -16,7 +16,7 @@ namespace Compze.Tessaging.Specifications.Typermedia;
 
 public class Given_handlers_that_return_null : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly BestEffortEndpoint _endpoint;
    TypermediaClient _client = null!;
 
@@ -25,7 +25,7 @@ public class Given_handlers_that_return_null : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
+      _client = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -36,7 +36,7 @@ public class Given_handlers_that_return_null : UniversalTestBase
 
    sealed class LocalTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<LocalTuery, Lookup>;
    sealed class LocalTommand : StrictlyLocal.Tommands.StrictlyLocalTommand<Lookup>;
-   sealed class SelfCreatingTuery : IRemotableCreateMyOwnResultTuery<Lookup>
+   sealed class SelfCreatingTuery : IRemotableResultCreatingTuery<Lookup>
    {
       public Lookup CreateResult() => null!;
    }

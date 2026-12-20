@@ -67,7 +67,7 @@ serialization errors retain their own diagnostics.
   request write and response read the same remaining budget. A shorter route or connect patience
   still wins its own phase. Use monotonic elapsed time for local waits. User-supplied synchronous serialization or
   projection code can only be checked at its boundaries.
-- **At the router.** Pass the token into `TryAwaitConnectionsOrPeerMemorySatisfyingAsync`. If handler-availability
+- **At the router.** Pass the token into `ITessagingRouter.TryAwaitRoutingConditionAsync`. If handler-availability
   patience expires first, preserve the precise no-handler or multiple-handlers exception.
   `TypermediaClient.Navigator` still reports either routing error immediately. A caller repeating a refused post
   resolves the route again. An explicit-address client can call `ConnectAsync` for the successor with the same
@@ -98,7 +98,7 @@ serialization errors retain their own diagnostics.
 - **Loopback.** Use the same execution context, reply classification and result copying with a separate admission gate in
   `TypermediaLoopback`. Give the caller a cancellable wait on endpoint-owned execution, including a handler that
   blocks before returning its task. Keep that execution and its scope tracked to actual completion after
-  abandonment. `ICreateMyOwnResultTuery.CreateResult()` checks the budget before its caller-local fast path. It
+  abandonment. `IResultCreatingTuery.CreateResult()` checks the budget before its caller-local fast path. It
   invokes no endpoint handler. Strictly-local navigation and this endpoint's administration API have their own
   contracts.
 
@@ -159,7 +159,7 @@ body retain their meanings. Consumer types still go through Compze's serializer.
 | 2 `HandlerFailed` | Receiver certifies handler failure | 500, exception type and detail |
 | 3 `StoppingBeforeExecution` | Admission was closed | 503, empty |
 | 4 `ExpiredBeforeExecution` | Receiver rejected an expired call before admission | 408, empty |
-| 5 `RefusedBeforeExecution` | Other positive refusal, including an inbox awaiting the declared predecessor | 409, reason and detail |
+| 5 `RejectedBeforeExecution` | Explicit rejection before execution | 409, reason and detail |
 | 6 `OutcomeUnknown` | Receiver cannot certify a terminal result, including an interrupted admitted call | 500, reason and detail |
 
 **Named pipes.** Magnus approved the topic 64 design on 2026-12-02. Its frame assigns an exchange id to
@@ -257,7 +257,7 @@ outcome escaping any of the four today can stop the endpoint.
 |---|---|
 | `TessagingRouter.ReconcileConnectionsAsync` (line 167) | A failed discovery exchange or incompatible peer leaves the address unconnected. Retry on reconciliation. A local storage failure recording a valid advertisement still takes the fatal path, as does meeting another instance of this endpoint that is newer, or of an exactly-once endpoint: see [when two instances of an endpoint meet](../when-two-instances-of-an-endpoint-meet.md). |
 | `BestEffortDeliveryStream.SendLoop` (109) | Apply the declared drop policy, including a stopping refusal. |
-| `BestEffortDeliveryStream.DropTheInFlightTessageAndPauseUntilThePeerAnswersAProbe` (167) | Any unsuccessful probe keeps the stream paused. A locally cancelled connection exits. |
+| `BestEffortDeliveryStream.DropInFlightTessageAndPauseUntilProbeSucceeds` (167) | Any unsuccessful probe keeps the stream paused. A locally cancelled connection exits. |
 | `ExactlyOnceDeliveryStream.TrySend` (164) | Any unsuccessful exchange retains the durable head. A locally cancelled connection exits. Sender storage, bookkeeping and invariants are outside the exchange classification. |
 
 The streams and discovery share physical connections with typermedia. Their transport cancellation tokens end
@@ -367,7 +367,7 @@ encoding cause.
 Prepare each pipe request before claiming its id. Prepare a typermedia tommand's result before commit. The
 receiver can then certify rollback if preparing the result fails. Preserve an existing failure's outcome if only
 its diagnostic is unencodable. A failure encoding an unexpected success payload after that boundary is unknown.
-An unmapped type id, an unreadable typermedia body or a missing roster registration is a pre-execution refusal. An invoked handler that reports a missing nested
+An unmapped type id, an unreadable typermedia body or a missing handler map registration is a pre-execution rejection. An invoked handler that reports a missing nested
 handler has executed and fails without a receiver-side retry. A definitely unwritten call can move to one shared
 replacement connection under its original budget. The per-peer capacity gate is a semaphore. The delivery streams
 continue to own the order of their tessages.

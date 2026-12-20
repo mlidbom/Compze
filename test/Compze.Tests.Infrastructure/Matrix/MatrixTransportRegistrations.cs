@@ -14,11 +14,11 @@ public static class MatrixTransportRegistrations
    extension(IComponentRegistrar @this)
    {
       ///<summary>Composes the active row's endpoint client and server.</summary>
-      public IComponentRegistrar CurrentTestsEndpointTransport() =>
+      public IComponentRegistrar RegisterMatrixEndpointTransport() =>
          TestEnv.Transport.RegisterEndpointTransport(@this);
 
       ///<summary>Composes only the active row's client transport.</summary>
-      public IComponentRegistrar CurrentTestsEndpointTransportClient() =>
+      public IComponentRegistrar RegisterMatrixClientTransport() =>
          TestEnv.Transport.RegisterClientTransport(@this);
    }
 

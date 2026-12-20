@@ -42,7 +42,7 @@ public class Given_a_memory_image_state_store_persisting_shelves_in_the_domain_d
    /// if any.</summary>
    object? ExecuteScalar(string sql, params (string Name, object Value)[] parameters)
    {
-      using var session = ReservedDatabase.OpenASessionOfItsOwn();
+      using var session = ReservedDatabase.OpenIndependentSession();
       using var command = session.CreateCommand();
       command.CommandText = sql;
       foreach(var (name, value) in parameters)

@@ -52,7 +52,7 @@ tessage kinds, the consistency law, the engine — is
 2. **An endpoint** — an engine given identity and a wire. There are exactly two endpoint types, differing
    only in what crossing the endpoint boundary guarantees: `BestEffortEndpoint` (no database; per-peer
    best-effort tevent queues) and `ExactlyOnceEndpoint` (everything the best-effort endpoint has, plus the
-   durable vertical: inbox, outbox, durable peer memory, and the tommand senders). **Both serve all
+   durable vertical: inbox, outbox, durable peer registry, and the tommand senders). **Both serve all
    four tessage kinds, unconditionally.**
 3. **The pure client** — `TypermediaClient`: a navigator and a transport client with no server, for an
    external application navigating endpoints' typermedia at explicitly known addresses.
@@ -100,7 +100,7 @@ class AccountManagementEndpointDeclaration : ExactlyOnceEndpointDeclaration<Acco
 class ProductionEnvironment : IEndpointEnvironment
 {
    public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
-      .TcpEndpointTransport(listenOn: IPAddress.Loopback)
+      .TcpEndpointTransport(listenAddress: IPAddress.Loopback)
       .ParticipateIn(registry);
 
    public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
@@ -121,7 +121,7 @@ exactly-once tier — the actual domain database. Building runs one template (`B
 configures first, the declaration's scalar aspects and registration overrides follow, and the tier's general
 `Declare` override receives the full `EndpointBuilder` (its tier subtype) last — store integrations (a
 tevent store's `HandleTaggregate`, a document db's `HandleDocumentType`) plug in there, handler contributors
-like any other. The build closes the roster: the builder exists only inside the build, and any attempt to
+like any other. The build closes the handler map: the builder exists only inside the build, and any attempt to
 declare afterward explodes. The named environment declarations come from the implementation packages, each
 filling the one parameter it names: the transport protocol (`NamedPipeEndpointTransport()` /
 `TcpEndpointTransport(listenAddress)`), and the domain
@@ -137,7 +137,7 @@ stops an endpoint not yet stopped, then disposes its container, then releases th
 whose components are bound to one thread stops first, so the container's disposal begins on the thread it
 disposes from. A stopped endpoint never starts again. The per-endpoint ordering is
 what makes "an announced address is always one that is actually listening" true in every process topology,
-and the mirror keeps an address from being advertised after the endpoint goes deaf. There is deliberately
+and the mirror prevents advertising an address after the endpoint stops listening. There is deliberately
 **no ordering between endpoints** — a host starting several starts them in parallel, each running its own
 phases — because any cross-endpoint ordering could only ever hold inside one process: whether endpoints have
 discovered each other is topology convergence, identical for co-hosted and separated endpoints, covered by
@@ -145,7 +145,7 @@ readiness, waiting sends, queue-while-down, and `RequirePeers` (below).
 
 What each phase does inside an endpoint: the exactly-once tier claims its process lock in the domain
 database's endpoint catalog (the first act — whether this process may run the endpoint at all is decided
-before anything else touches the database), peer memory loads, the durable vertical initializes, and the
+before anything else touches the database), the peer registry loads known peers, the durable vertical initializes, and the
 one transport server starts in the listening phase; the address is announced to every
 declared `IEndpointAddressAnnouncer` in the announcing phase; and in the sending phase the router converges
 on the registry's membership — minus the endpoint's own announced address: routes lead only to *other*
@@ -154,8 +154,8 @@ the listening phase initialized.
 
 An endpoint runs **one transport server** with one address, serving every remotable capability it speaks —
 which is what lets an endpoint registry map an `EndpointId` to a single address, and it is where the
-endpoint answers the one discovery question (its name, its `EndpointId`, and its advertisement — the
-roster's one projection, covering every tessage kind). The endpoint's `Address` is null until it is
+endpoint responds to discovery requests with its endpoint information (its name, its `EndpointId`, and its advertisement — the
+handler map's one projection, covering every tessage kind). The endpoint's `Address` is null until it is
 listening.
 
 ## Readiness and waiting sends — discovery stops being the application's race to lose
@@ -165,14 +165,11 @@ endpoints, other processes still starting, a peer restarting mid-day — has bee
 convergence. Two composing mechanisms make that nobody's race to lose (see
 [peers](../../Compze.Tessaging/dev_docs/peers.md)):
 
-- **Waiting sends** — implicit, per-call: a send whose type has no live, unambiguous route right now waits,
-  bounded by the endpoint's **handler-availability patience** (a flat 30 seconds unless the declaration
-  declares otherwise — `EndpointBuilder.HandlerAvailabilityTimeout`), for the world to become right — a
-  first contact, a known peer's return, an ambiguity resolving — then proceeds normally. Only exhausted
-  patience fails loud, and the failure tells known-but-down (naming the remembered peer) from never-seen
-  (naming the probable deployment error).
-- **Readiness** — explicit: `IEndpoint.AwaitReadinessAsync(ReadinessTypes, cancellationToken?, patience?)` completes when the
-  endpoint can reach a handler for every named type — its own roster serves it, an exactly-once tommand
+- **Waiting sends** wait for a single handler. The handler-availability timeout defaults to 30 seconds
+  and can be set with `EndpointBuilder.SetHandlerAvailabilityTimeout`. Timeout diagnostics distinguish
+  an offline handler from one the endpoint has never discovered and identify conflicting handlers.
+- **Readiness** — explicit: `IEndpoint.AwaitReadinessAsync(ReadinessTypes, cancellationToken?, timeout?)` completes when the
+  endpoint can reach a handler for every named type — its own handler map serves it, an exactly-once tommand
   type has a bindable receiver, or a request/response type has exactly one live route: precisely the
   availability a send would not have to wait for. Awaited on a started endpoint, typically at startup
   before opening traffic, it front-loads the discovery wait a waiting send would otherwise make the first
@@ -190,7 +187,7 @@ endpoints join one domain database (the whole story:
 [storage](../../Compze.Tessaging/dev_docs/storage.md)):
 
 - **Each endpoint owns a prefixed table-set** (`EndpointTableSet`): its inbox, its outbox and outbox
-  dispatching, and its durable peer memory, each table prefixed with the endpoint's name
+  dispatching, and its durable peer registry, each table prefixed with the endpoint's name
   (`Backend_InboxTessages`). The prefix is what makes an exactly-once endpoint's name identifier material —
   a letter followed by letters, digits, or underscores, at most 28 characters — asserted loud at
   build, never sanitized silently.
@@ -199,7 +196,7 @@ endpoints join one domain database (the whole story:
 - **One shared table per domain database: the endpoint catalog** — each endpoint's name, `EndpointId`
   and creation time. It enforces name uniqueness (a name only ever belongs to one
   endpoint; an id never silently re-keys itself under a new name — renaming means decommissioning the old
-  storage) and the one-process-per-endpoint rule, and it tells administration which endpoints inhabit the
+  storage) and the one-process-per-endpoint rule, and it shows administration which endpoints inhabit the
   database.
 - **The process lock** is exclusivity a live holder holds — a session-scoped database lock on a dedicated
   held connection, one of the domain database's process locks, whose holder records itself as it takes it — claimed as the
@@ -211,7 +208,7 @@ endpoints join one domain database (the whole story:
   live holder look dead. The lock is released last in the endpoint's disposal, after its container's disposal, and only
   if its stop closed the engine to units of work that would begin publishing or sending, joined those that began
   before, and drained the observers: once nothing in the process publishes or sends to the domain database, nor holds
-  what the container held, such as a memory image state store's tables. A stopped endpoint keeps the lock until it is
+  what the container held, such as a memory image state store's tables. A stopped endpoint holds the lock until it is
   disposed, so a host that starts an endpoint anew in the same process disposes the old instance first.
 
 Because endpoints start in parallel under the host, several endpoints' first boot against one fresh domain
@@ -241,7 +238,7 @@ builder.Registrar.LocalTessagingEngine(engine => engine
 var container = builder.Build();
 ```
 
-The declaration block is the one and only way anything gets into the engine: the roster closes when the
+The declaration block is the one and only way anything gets into the engine: the handler map closes when the
 engine is built, and the same declaration block is the surface everywhere — a plain container, a best-effort
 endpoint, an exactly-once endpoint — so an application's handler declarations run unchanged under any
 composition.
@@ -256,7 +253,7 @@ Three things to know:
   when none is registered; an application whose tevent store needs domain mappings registers its own first.
 - **Wanting guaranteed tommand delivery does not make an endpoint "in-process".** A Tessaging tommand's type
   declares its cross-boundary delivery contract — exactly-once, transactional, asynchronous. Within the
-  boundary the consistency law applies instead: a tommand whose handler is in the endpoint's own roster
+  boundary the consistency law applies instead: a tommand whose handler is in the endpoint's own handler map
   executes inline, in the sender's execution — exactly-once by construction, one transaction, no delivery
   machinery involved. An application that wants the guarantees within a single process is a distributed
   endpoint that happens to be alone in its host.
@@ -271,7 +268,7 @@ co-hosted neighbors' — an extra announcement target, a shared domain database 
 environment (`RegisterEndpoint(declaration, environment)`), usually a decorating `IEndpointEnvironment`
 wrapping the host's. Declaring no registry means the endpoint
 discovers nothing and only serves: it connects to no other endpoint, and a tommand it sends that
-its own roster serves executes inline, in the sender's execution — nothing self-addressed ever crosses the
+its own handler map serves executes inline, in the sender's execution — nothing self-addressed ever crosses the
 wire, so no discovery is needed for an endpoint's conversation with itself. For processes on one
 machine the registry is the `InterprocessEndpointRegistry`, which is also the announcer, so an endpoint
 declares both sides at once with `ParticipateIn(registry)` — endpoints announce their freshly generated

@@ -15,11 +15,11 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponents;
 public class Given_an_order_taggregate_with_shipping_and_billing_shared_postal_address_tomponents
 {
    readonly OrderTaggregate _order = new(ContainerTaggregateDependencies.SystemClockDependencies);
-   readonly TeventsPublishedBy _published;
+   readonly PublishedTeventRecorder _published;
 
    public Given_an_order_taggregate_with_shipping_and_billing_shared_postal_address_tomponents()
    {
-      _published = new TeventsPublishedBy(_order);
+      _published = new PublishedTeventRecorder(_order);
       _order.PublishCreated();
    }
 

@@ -22,7 +22,7 @@ public class When_a_document_holds_a_type_converted_to_and_from_text
    [PCT] public void dictionary_keys_and_values_read_back_from_the_converters_text() =>
       StoreAndRead(new Document { Links = { [Second] = First } }, read => read.Links[Second].Must().Be(First));
 
-   [PCT] public void writing_it_behind_object_is_refused_because_its_text_has_no_room_for_its_type_id() =>
+   [PCT] public void writing_it_behind_object_is_rejected_because_its_text_has_no_room_for_its_type_id() =>
       Invoking(() => Store(new Document { Untyped = First })).Must().Throw<Exception>().Which.ToString()
          .Must().Contain("written as a single value").Contain(typeof(RowId).FullName!);
 

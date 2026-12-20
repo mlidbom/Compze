@@ -45,7 +45,7 @@ public class Tevent_observation_tests : EndpointHostTestBase
 
    [PCT] public async Task Observer_on_a_remote_endpoint_fires_when_a_best_effort_tevent_arrives()
    {
-      PublishBestEffortTeventOnTheBackendInATransaction(sequenceNumber: 1);
+      PublishBackendBestEffortTeventInTransaction(sequenceNumber: 1);
 
       await MyBestEffortTeventRemoteObserverThreadGate.AwaitPassedThroughCountEqualToAsync(1);
    }

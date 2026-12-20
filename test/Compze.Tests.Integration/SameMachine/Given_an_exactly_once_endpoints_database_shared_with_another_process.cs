@@ -22,27 +22,27 @@ using EndpointHostProcessProgram = Compze.Tests.SameMachine.EndpointHostProcess.
 namespace Compze.Tests.Integration.SameMachine;
 
 ///<summary>An exactly-once endpoint runs in one process at a time, which its process lock in its domain database enforces: once the process<br/>
-/// that ran it has let go of the lock, however it did, another process starts the endpoint on the same database. The lock is never left<br/>
-/// held by a database session that the process keeps in a driver pool to use again, where no other process could take it.</summary>
+/// that ran it has released the lock, however it did, another process starts the endpoint on the same database. The lock is never left<br/>
+/// held by a database session that the process retains in a driver pool to use again, where no other process could take it.</summary>
 public class Given_an_exactly_once_endpoints_database_shared_with_another_process : UniversalTestBase
 {
-   static readonly TimeSpan PatienceWithAStart = TimeSpan.FromSeconds(60);
+   static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(60);
 
    readonly TemporaryDirectory _workDirectory = new();
 
    ///<summary>The root of each host that runs the endpoint in this process: its pool reserves the endpoint's database, whose tables each<br/>
    /// process that runs the endpoint creates, as production's endpoints do.</summary>
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                  ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers))
+                                                                  ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers))
                                                                   .Build();
 
    ///<summary>The endpoint's database: the testing host reserves it by the endpoint's id.</summary>
-   IReservedDatabase TheEndpointsDatabase => _rootContainer.RootResolver.Resolve<IDbPool>().DatabaseFor(EndpointHostProcessEndpointIdentity.Id.ToString());
+   IReservedDatabase EndpointDatabase => _rootContainer.RootResolver.Resolve<IDbPool>().DatabaseFor(EndpointHostProcessEndpointIdentity.Id.ToString());
 
    ///<summary>The endpoint that the endpoint host process runs, as this process runs it: no handlers, as it runs here only to hold its lock.</summary>
-   class TheEndpointInThisProcess : ExactlyOnceEndpointDeclaration<EndpointHostProcessEndpointIdentity>
+   class LocalEndpoint : ExactlyOnceEndpointDeclaration<EndpointHostProcessEndpointIdentity>
    {
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<TommandSentToTheEndpointHostProcess>();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<HostProcessTommand>();
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -58,14 +58,14 @@ public class Given_an_exactly_once_endpoints_database_shared_with_another_proces
    }
 
    ///<summary>Starts the endpoint in an endpoint host process on the endpoint's database: dispose it to kill the process.</summary>
-   async Task<EndpointHostProcessHandle> TheEndpointStartedInAnotherProcessAsync()
+   async Task<EndpointHostProcessHandle> StartRemoteEndpointAsync()
    {
       var process = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceTessagingComposition,
-                                                    sharedDatabase: await TheEndpointsDatabase.SharedWithAnotherProcessAsync());
+                                                    sharedDatabase: await EndpointDatabase.SharedWithAnotherProcessAsync());
       try
       {
-         using var patience = new CancellationTokenSource(PatienceWithAStart);
-         await process.AddressOfItsStartedEndpointAsync(patience.Token);
+         using var startupCancellation = new CancellationTokenSource(StartupTimeout);
+         await process.AwaitEndpointAddressAsync(startupCancellation.Token);
          return process;
       }
       catch
@@ -77,9 +77,9 @@ public class Given_an_exactly_once_endpoints_database_shared_with_another_proces
 
    ///<summary>What another process that starts the endpoint writes, once its endpoint has started: it fails to start it, and this throws,<br/>
    /// with what it wrote, if a session of this process still holds the endpoint's process lock.</summary>
-   async Task<string> WhatAnotherProcessStartingTheEndpointWritesAsync()
+   async Task<string> GetRemoteStartupOutputAsync()
    {
-      await using var process = await TheEndpointStartedInAnotherProcessAsync();
+      await using var process = await StartRemoteEndpointAsync();
       return process.ConsoleOutput;
    }
 
@@ -87,12 +87,12 @@ public class Given_an_exactly_once_endpoints_database_shared_with_another_proces
    {
       protected override async Task InitializeAsyncInternal()
       {
-         var dying = await TheEndpointStartedInAnotherProcessAsync();
+         var dying = await StartRemoteEndpointAsync();
          await dying.DisposeAsync(); //Kills it.
       }
 
       [PCT] public async Task another_process_starts_the_endpoint() =>
-         (await WhatAnotherProcessStartingTheEndpointWritesAsync()).Must().Contain(EndpointHostProcessProgram.EndpointStartedAt);
+         (await GetRemoteStartupOutputAsync()).Must().Contain(EndpointHostProcessProgram.EndpointStartedAt);
    }
 
    public class after_releasing_the_endpoints_process_lock_failed_as_it_stopped : Given_an_exactly_once_endpoints_database_shared_with_another_process
@@ -102,15 +102,15 @@ public class Given_an_exactly_once_endpoints_database_shared_with_another_proces
 
       public after_releasing_the_endpoints_process_lock_failed_as_it_stopped()
       {
-         _host = CurrentTestsEndpointHost.Create(_rootContainer);
-         _host.RegisterEndpoint(new TheEndpointInThisProcess());
+         _host = MatrixEndpointHost.Create(_rootContainer);
+         _host.RegisterEndpoint(new LocalEndpoint());
       }
 
       ///<summary>Disposes the host running the endpoint, which stops it, with the release of its process lock failing.</summary>
       protected override async Task InitializeAsyncInternal()
       {
          await _host.StartAsync();
-         using var failedRelease = InjectedDatabaseCommandFailure.OfTheNextCommand(TheEndpointsDatabase, ReleasesAProcessLock);
+         using var failedRelease = InjectedDatabaseCommandFailure.FailNextCommand(EndpointDatabase, IsProcessLockRelease);
          _stopFailure = (await InvokingAsync(async () => await _host.DisposeAsync()).Must().ThrowAsync<Exception>()).Which;
       }
 
@@ -128,11 +128,11 @@ public class Given_an_exactly_once_endpoints_database_shared_with_another_proces
       }
 
       ///<summary>Whether <paramref name="sql"/> is the release of a process lock, on any of the servers.</summary>
-      static bool ReleasesAProcessLock(string sql) =>
+      static bool IsProcessLockRelease(string sql) =>
          sql.ContainsOrdinal("pg_advisory_unlock(@LockKey)") || sql.ContainsOrdinal("RELEASE_LOCK(@LockName)") || sql.ContainsOrdinal("sp_releaseapplock @Resource = @LockResource");
 
       [PCT] public void the_stop_fails_with_what_failed_the_release() => _stopFailure.ToString().Must().Contain(InjectedDatabaseCommandFailure.MissingTable);
       [PCT] public async Task another_process_starts_the_endpoint() =>
-         (await WhatAnotherProcessStartingTheEndpointWritesAsync()).Must().Contain(EndpointHostProcessProgram.EndpointStartedAt);
+         (await GetRemoteStartupOutputAsync()).Must().Contain(EndpointHostProcessProgram.EndpointStartedAt);
    }
 }

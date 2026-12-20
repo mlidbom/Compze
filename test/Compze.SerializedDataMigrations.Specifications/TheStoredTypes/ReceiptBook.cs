@@ -13,7 +13,7 @@ namespace Compze.SerializedDataMigrations.Specifications.TheStoredTypes;
 
 #pragma warning disable CA1812 //Built by a memory image state store, through reflection, never by the specifications.
 
-///<summary>A book of <see cref="Receipt"/>s, as the build of version 1 has it: a taggregate that a memory image state store stores as a<br/>
+///<summary>A book of <see cref="Receipt"/>s, as the build of version 1 has it: a taggregate that a memory image state store persists as a<br/>
 /// <see cref="ReceiptBookSnapshot"/>, and the tevent store as its tevents.</summary>
 sealed class ReceiptBook : Taggregate<ReceiptBook, IReceiptBookTevent, ReceiptBookTevent, IReceiptBookTevent<IReceiptBookTevent>, ReceiptBookTevent<ReceiptBookTevent>>,
                            ISnapshotable<ReceiptBook, ReceiptBookSnapshot>
@@ -47,22 +47,22 @@ sealed class ReceiptBook : Taggregate<ReceiptBook, IReceiptBookTevent, ReceiptBo
    }
 }
 
-///<summary>A <see cref="ReceiptBook"/>'s whole state, as a memory image state store stores it.</summary>
+///<summary>A <see cref="ReceiptBook"/>'s whole state, as a memory image state store persists it.</summary>
 [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] //Its members are read and written by Compze's serializer.
 [MemoryPackable]
 sealed partial class ReceiptBookSnapshot(EntityId id, IReadOnlyList<Receipt> receipts)
 {
-   static readonly ConcurrentDictionary<Guid, int> TimesReadFromJsonByBook = new();
+   static readonly ConcurrentDictionary<Guid, int> JsonReadCountsByBook = new();
 
    [MemoryPackAllowSerialize] public EntityId Id { get; } = id;
    public IReadOnlyList<Receipt> Receipts { get; } = receipts;
 
-   ///<summary>How many times the snapshot of the book <paramref name="book"/> was read from its JSON since <see cref="ForgetTheReadsOf"/> last forgot them.</summary>
-   internal static int TimesReadFromJson(EntityId book) => TimesReadFromJsonByBook.GetValueOrDefault(book.Value);
+   ///<summary>How many times the snapshot of the book <paramref name="book"/> was read from its JSON since the last call to <see cref="ResetJsonReadCount"/>.</summary>
+   internal static int GetJsonReadCount(EntityId book) => JsonReadCountsByBook.GetValueOrDefault(book.Value);
 
-   internal static void ForgetTheReadsOf(EntityId book) => TimesReadFromJsonByBook.TryRemove(book.Value, out _);
+   internal static void ResetJsonReadCount(EntityId book) => JsonReadCountsByBook.TryRemove(book.Value, out _);
 
-   [OnDeserialized] void CountTheRead(StreamingContext _) => TimesReadFromJsonByBook.AddOrUpdate(Id.Value, 1, (_, times) => times + 1);
+   [OnDeserialized] void RecordJsonRead(StreamingContext _) => JsonReadCountsByBook.AddOrUpdate(Id.Value, 1, (_, times) => times + 1);
 }
 
 ///<summary>A <see cref="ReceiptBook"/> as the build of version 0 had it, which stored its receipts as <see cref="ReceiptAsOfVersion0"/>s, and<br/>
@@ -92,7 +92,7 @@ sealed class ReceiptBookAsOfVersion0 : Taggregate<ReceiptBookAsOfVersion0, IRece
 
    ///<summary>A new book, <paramref name="id"/>, as an earlier build created it: one that notes each of <paramref name="receipts"/> in a<br/>
    /// <see cref="ReceiptBookTevent.ReceiptNoted"/>, which the book holds no receipt for.</summary>
-   public static void CreateNotingTheReceipts(ITaggregateStoreUpdater taggregates, EntityId id, IEnumerable<Receipt> receipts)
+   public static void CreateWithNotedReceipts(ITaggregateStoreUpdater taggregates, EntityId id, IEnumerable<Receipt> receipts)
    {
       var book = taggregates.Create<ReceiptBookAsOfVersion0>();
       book.Publish(new ReceiptBookTevent.Created(id));
@@ -108,7 +108,7 @@ sealed class ReceiptBookAsOfVersion0 : Taggregate<ReceiptBookAsOfVersion0, IRece
    }
 }
 
-///<summary>A <see cref="ReceiptBookAsOfVersion0"/>'s whole state, as a memory image state store stores it.</summary>
+///<summary>A <see cref="ReceiptBookAsOfVersion0"/>'s whole state, as a memory image state store persists it.</summary>
 [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] //Its members are read and written by Compze's serializer.
 [MemoryPackable]
 sealed partial class ReceiptBookSnapshotAsOfVersion0(EntityId id, IReadOnlyList<ReceiptAsOfVersion0> receipts)

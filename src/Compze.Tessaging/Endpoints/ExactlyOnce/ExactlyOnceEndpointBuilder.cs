@@ -28,19 +28,19 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
 {
    Action<IComponentRegistrar>? _registerDomainDatabase;
    ExactlyOnce.RetryPolicy? _retryPolicy;
-   DirectoryInfo? _folderOfTheTommandRunnerLocks;
-   DirectoryInfo? _folderOfTheTommandRunnerLocksOfTests;
-   WaitTimeout? _handOverWaitingAtMost;
-   Func<IAtLeastOnceTessage, OrderingPartitionId?>? _orderingPartitionOf;
-   readonly List<Func<IRootResolver, CancellationToken, Task>> _workWhenClaimed = [];
-   readonly List<Func<IRootResolver, CancellationToken, Task>> _workWhenAskedToHandOver = [];
+   DirectoryInfo? _tommandRunnerLockFolder;
+   DirectoryInfo? _testTommandRunnerLockFolder;
+   WaitTimeout? _handoverTimeout;
+   Func<IAtLeastOnceTessage, OrderingPartitionId?>? _partitioner;
+   readonly List<Func<IRootResolver, CancellationToken, Task>> _claimCallbacks = [];
+   readonly List<Func<IRootResolver, CancellationToken, Task>> _handoverRequestCallbacks = [];
 
    ///<summary>Has a testing host store the endpoint's tommand runner locks in <paramref name="folder"/>, unless the endpoint declares a folder of<br/>
    /// its own with <see cref="StoreTommandRunnerLocksIn"/>: the host's environment configures the endpoint before the endpoint declares itself.</summary>
-   internal void KeepTheTommandRunnerLocksOfTestsIn(DirectoryInfo folder)
+   internal void StoreTestTommandRunnerLocksIn(DirectoryInfo folder)
    {
       AssertStillComposing();
-      _folderOfTheTommandRunnerLocksOfTests = folder;
+      _testTommandRunnerLockFolder = folder;
    }
 
    internal ExactlyOnceEndpointBuilder(IContainerBuilder containerBuilder, EndpointConfiguration configuration) : base(containerBuilder, configuration) {}
@@ -79,8 +79,8 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    public ExactlyOnceEndpointBuilder PartitionHandlingOrderBy(Func<IAtLeastOnceTessage, OrderingPartitionId?> partitioner)
    {
       AssertStillComposing();
-      State.Assert(_orderingPartitionOf is null, () => "The endpoint already declared its ordering partitioner: an endpoint has one, which is called for every tessage.");
-      _orderingPartitionOf = partitioner;
+      State.Assert(_partitioner is null, () => "The endpoint already declared its ordering partitioner: an endpoint has one, which is called for every tessage.");
+      _partitioner = partitioner;
       return this;
    }
 
@@ -96,8 +96,8 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    public ExactlyOnceEndpointBuilder StoreTommandRunnerLocksIn(DirectoryInfo folder)
    {
       AssertStillComposing();
-      State.Assert(_folderOfTheTommandRunnerLocks is null, () => "The endpoint already declared the folder of its tommand runner locks: an endpoint stores them in one.");
-      _folderOfTheTommandRunnerLocks = folder;
+      State.Assert(_tommandRunnerLockFolder is null, () => "The endpoint already declared the folder of its tommand runner locks: an endpoint stores them in one.");
+      _tommandRunnerLockFolder = folder;
       return this;
    }
 
@@ -144,11 +144,11 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    public ExactlyOnceEndpointBuilder EnableProcessHandover(WaitTimeout timeout)
    {
       AssertStillComposing();
-      State.Assert(_handOverWaitingAtMost is null, () => "The endpoint already declared that it hands over between processes: it declares it once.");
+      State.Assert(_handoverTimeout is null, () => "The endpoint already declared that it hands over between processes: it declares it once.");
       Argument.Assert(!timeout.IsInfinite && timeout.Value > TimeSpan.Zero,
                       () => "A start that requests the endpoint waits for the process running it to stop and hand it over: as long as that process's whole stop may take, and no longer. "
                           + "So it waits some time, and not without end, which would hide a process that never hands over, such as one that doesn't declare it, and keep every other process that requests it meanwhile waiting behind it.");
-      _handOverWaitingAtMost = timeout;
+      _handoverTimeout = timeout;
       return this;
    }
 
@@ -164,7 +164,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    public ExactlyOnceEndpointBuilder OnClaimed(Func<IRootResolver, CancellationToken, Task> work)
    {
       AssertStillComposing();
-      _workWhenClaimed.Add(work);
+      _claimCallbacks.Add(work);
       return this;
    }
 
@@ -190,7 +190,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    public ExactlyOnceEndpointBuilder OnHandoverRequested(Func<IRootResolver, CancellationToken, Task> work)
    {
       AssertStillComposing();
-      _workWhenAskedToHandOver.Add(work);
+      _handoverRequestCallbacks.Add(work);
       return this;
    }
 
@@ -206,12 +206,12 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       return this;
    }
 
-   private protected override void AssertTheFoundationIsDeclared()
+   private protected override void AssertConfigurationComplete()
    {
-      base.AssertTheFoundationIsDeclared();
+      base.AssertConfigurationComplete();
       State.Assert(_registerDomainDatabase is not null,
                    () => "The endpoint declares no domain database. An exactly-once endpoint's durable vertical — inbox, outbox, durably stored known peers — lives in the domain database it joins: declare it in the environment's ConfigureDomainDatabase, e.g. endpointBuilder.ConfigurePersistence(registrar => registrar.PgSqlDomainDatabase(...).PgSqlTessagingSqlLayer()). An endpoint that deliberately persists nothing is a best-effort endpoint instead (BestEffortEndpointDeclaration).");
-      State.Assert(_workWhenAskedToHandOver.Count == 0 || _handOverWaitingAtMost != null,
+      State.Assert(_handoverRequestCallbacks.Count == 0 || _handoverTimeout != null,
                    () => $"The endpoint declares work to run when requested to hand over ({nameof(OnHandoverRequested)}), but not that it hands over between processes ({nameof(EnableProcessHandover)}): "
                        + "no process requests it to hand over, so the work would never run. Declare both, or neither, as in a build of the application that never gives up the endpoint.");
    }
@@ -220,40 +220,40 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// catalog's process lock), the inbox (receiver dedup, transactional handling and its retries), the outbox (durable rows, recovery backlog,<br/>
    /// per-peer exactly-once in-order delivery streams), the tommand senders, and the exactly-once request handling that<br/>
    /// receives arriving tessages into the inbox.</summary>
-   private protected override void RegisterTheTierMachinery()
+   private protected override void RegisterTierComponents()
    {
       //Computed eagerly, so an endpoint name that cannot key storage fails loud at build, not at first resolution.
       _ = EndpointTableSet.FromEndpoint(Configuration);
       //Registered before the domain database is declared: the database's Tessaging SQL layer contributes the endpoint's tables to its schema
       //only in a container that has them, and not in one that hosts no endpoint, as a migration of the database's serialized data runs in.
       Registrar.Register(Singleton.For<EndpointTableSet>().CreatedBy((EndpointTableNumbering numbering) => numbering.GetTableSet(Configuration)));
-      Registrar.Register(Singleton.For<TommandRunnerLockDomain>().Instance(new TommandRunnerLockDomain(_folderOfTheTommandRunnerLocks ?? _folderOfTheTommandRunnerLocksOfTests)),
+      Registrar.Register(Singleton.For<TommandRunnerLockDomain>().Instance(new TommandRunnerLockDomain(_tommandRunnerLockFolder ?? _testTommandRunnerLockFolder)),
                          Singleton.For<TommandAttemptRecorder>().CreatedBy((IIndependentLocalTypermediaNavigator navigator) =>
                             new TommandAttemptRecorder(navigator.Execute, navigator.ExecuteAsync)),
                          Singleton.For<RetryPolicy>().Instance(_retryPolicy ?? ExactlyOnce.RetryPolicy.Default),
-                         Singleton.For<OrderingPartitioner>().CreatedBy((FatalFailures fatalFailures) => new OrderingPartitioner(_orderingPartitionOf, Configuration, fatalFailures)));
+                         Singleton.For<OrderingPartitioner>().CreatedBy((FatalFailures fatalFailures) => new OrderingPartitioner(_partitioner, Configuration, fatalFailures)));
       _registerDomainDatabase!(Registrar);
-      Registrar.EndpointProcessLock(_handOverWaitingAtMost)
+      Registrar.EndpointProcessLock(_handoverTimeout)
                .Outbox()
                .Inbox()
                .UnitOfWorkTommandSender()
                .IndependentTommandSender()
                .ExactlyOnceTessagingRequestHandlers();
-      if(_orderingPartitionOf != null) Registrar.OrderingPartitions();
+      if(_partitioner != null) Registrar.OrderingPartitions();
    }
 
    internal ExactlyOnceEndpoint Build() =>
       BuildEndpoint(container =>
       {
-         TakeItsPlaceInItsDomainDatabaseNow(container);
-         return new ExactlyOnceEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry, [.._workWhenClaimed], [.._workWhenAskedToHandOver]);
+         InitializeEndpointTables(container);
+         return new ExactlyOnceEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry, [.._claimCallbacks], [.._handoverRequestCallbacks]);
       });
 
    ///<summary>Has the endpoint take its place in its domain database as it is built, rather than as it starts: its <see cref="EndpointTableSet"/>,<br/>
    /// and its <see cref="EndpointSchemaManager"/>. A test database pool then numbers the endpoints of a database (<see cref="EndpointTableNumbering"/>)<br/>
    /// in the order they are built, which a composition repeats every time, rather than in the order they happen to start; and every<br/>
    /// endpoint a test builds passes its tables to the pool before the first of them starts and reserves the database.</summary>
-   static void TakeItsPlaceInItsDomainDatabaseNow(IDependencyInjectionContainer container)
+   static void InitializeEndpointTables(IDependencyInjectionContainer container)
    {
       container.RootResolver.Resolve<EndpointTableSet>();
       container.RootResolver.Resolve<EndpointSchemaManager>();

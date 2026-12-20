@@ -44,7 +44,7 @@ class Price : SharedTomponent<IPriceTevent>
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   public Price(SharedTomponentSlotInAnOwner<IPriceTevent> slot) : base(slot) {}
+   public Price(BoundSharedTomponentSlot<IPriceTevent> slot) : base(slot) {}
 
    public decimal Amount { get; private set; }
 
@@ -124,8 +124,8 @@ class Product : Taggregate<Product, IProductTevent, ProductTevent, IProductTeven
    #region ProductConstructor
    public Product(TaggregateDependencies dependencies) : base(dependencies)
    {
-      ListPrice = new Price(Slots.ListPrice.In(this));
-      SalePrice = new Price(Slots.SalePrice.In(this));
+      ListPrice = new Price(Slots.ListPrice.BindTo(this));
+      SalePrice = new Price(Slots.SalePrice.BindTo(this));
    }
 
    public string Name { get; private set; } = "";
@@ -138,11 +138,11 @@ class Product : Taggregate<Product, IProductTevent, ProductTevent, IProductTeven
 
 class Examples
 {
-   public void ChangeTheListPrice(ITaggregateStoreUpdater taggregates)
+   public void ChangeListPrice(ITaggregateStoreUpdater taggregates)
    {
       var product = taggregates.Create<Product>();
       product.Create("Teapot");
-      #region ChangeTheListPrice
+      #region ChangeListPrice
       product.ListPrice.ChangeTo(25m);
       #endregion
    }
@@ -151,7 +151,7 @@ class Examples
    {
       IBestEffortTeventHandlerRegistrar registrar = null!;
 
-      #region SubscribeToTheListPrice
+      #region SubscribeToListPrice
       registrar.ForTevent<IProductTevent<IProductTevent.IRepriced.IListPrice<IPriceTevent.IChanged>>>(
          changed => WriteLine($"Product {changed.Tevent.TaggregateId}: the list price is now {changed.Tevent.Tevent.Amount}"));
       #endregion
@@ -274,8 +274,8 @@ class Bundle : Taggregate<Bundle, IBundleTevent, BundleTevent, IBundleTevent<IBu
 
    public Bundle(TaggregateDependencies dependencies) : base(dependencies)
    {
-      Price = new Price(Slots.Price.In(this));
-      Reviews = new SharedTentityCollection<Review, IReviewTevent, IReviewTevent.IWritten>(Slots.Reviews.In(this));
+      Price = new Price(Slots.Price.BindTo(this));
+      Reviews = new SharedTentityCollection<Review, IReviewTevent, IReviewTevent.IWritten>(Slots.Reviews.BindTo(this));
    }
 
    public string Name { get; private set; } = "";

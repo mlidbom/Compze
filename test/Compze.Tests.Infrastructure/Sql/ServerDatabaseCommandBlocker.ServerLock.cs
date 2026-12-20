@@ -12,10 +12,10 @@ public sealed partial class ServerDatabaseCommandBlocker
       internal bool SharesDatabaseWith(DbConnection connection) =>
          connection.GetType() == Holder.GetType() && connection.DataSource == Holder.DataSource && connection.Database == Holder.Database;
 
-      internal abstract string SqlToTakeTheLock { get; }
-      internal abstract string SqlToWaitForTheLock { get; }
-      internal abstract string SqlCountingBlockedSessions(int waiter);
-      internal abstract int SessionId(DbConnection connection);
+      internal abstract string TakeLockSql { get; }
+      internal abstract string WaitForLockSql { get; }
+      internal abstract string GetBlockedSessionCountSql(int waiter);
+      internal abstract int GetSessionId(DbConnection connection);
       internal abstract Task DisconnectAsync(int waiter);
       public ValueTask DisposeAsync() => Holder.DisposeAsync();
    }

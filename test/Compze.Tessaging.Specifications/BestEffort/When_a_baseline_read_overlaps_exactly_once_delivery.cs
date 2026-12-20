@@ -22,7 +22,7 @@ public class When_a_baseline_read_overlaps_exactly_once_delivery
    [PCT] public async Task a_lost_admission_reply_and_sender_restart_preserve_the_bound_receiver_and_its_commit_order()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var root = builder.Build();
       var original = new OriginalReceiver();
       var replacement = new OtherReceiver();
@@ -51,7 +51,7 @@ public class When_a_baseline_read_overlaps_exactly_once_delivery
       using var restartedDiscovery = new ControlledEndpointDiscovery();
       await using var restarted = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(restartedDiscovery));
       await restarted.StartAsync();
-      await restartedDiscovery.DiscoverAsync(restarted, new ControlledEndpointDiscovery.Peer(competing, typeof(TheAnswerTuery)));
+      await restartedDiscovery.DiscoverAsync(restarted, new ControlledEndpointDiscovery.Peer(competing, typeof(NumberTuery)));
       await restartedDiscovery.DiscoverAsync(restarted, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery), relay.Address));
       (await original.NextCommitAsync()).Must().Be(2);
       (await original.NextCommitAsync()).Must().Be(3);
@@ -95,7 +95,7 @@ public class When_a_baseline_read_overlaps_exactly_once_delivery
 
    sealed class OtherReceiver : Receiver<OtherReceiver>, IEndpointIdentity
    {
-      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle.ForTuery((TheAnswerTuery _) => new NumberResource());
+      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle.ForTuery((NumberTuery _) => new NumberResource());
       public static string Name => nameof(OtherReceiver);
       public static EndpointId Id { get; } = new(Guid.Parse("b11671be-f09f-4f34-a35a-e78bea67bbb7"));
    }

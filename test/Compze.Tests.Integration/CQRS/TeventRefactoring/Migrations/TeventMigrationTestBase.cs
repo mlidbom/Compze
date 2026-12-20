@@ -48,7 +48,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       }
       finally
       {
-         await container.StopTheEngineAsync();
+         await container.StopEngineAsync();
       }
    }
 
@@ -61,7 +61,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       {
          using var scope = container.ScopeFactory.BeginScope(); //Why is this needed? It fails without it but I do not understand why...
          var teventStore = scope.Resolver.Resolve<ITeventStore>();
-         teventsInStoreAtStart = [.. teventStore.ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize().Tevents()];
+         teventsInStoreAtStart = [.. teventStore.ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize().SelectTevents()];
       }
 
       Log.Info($"\n########Running Scenario {indexOfScenarioInBatch}");
@@ -100,7 +100,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       Log.Info("  Streaming all tevents in store");
       var streamedTevents = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore()
                                                                                                  .ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
-                                                                                                 .Tevents()
+                                                                                                 .SelectTevents()
                                                                                                  .ToList());
 
       AssertStreamsAreIdenticalExceptForEventIds(expectedCompleteTeventStoreStream, streamedTevents, "Streaming all tevents in store");
@@ -130,7 +130,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       }
       finally
       {
-         await clonedContainer.StopTheEngineAndDisposeAsync();
+         await clonedContainer.StopEngineAndDisposeAsync();
       }
 
       AssertStreamsAreIdenticalExceptForEventIds(expected, migratedHistory, "Loaded taggregate");
@@ -138,7 +138,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       Log.Info("Streaming all tevents in store");
       streamedTevents = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore()
                                                                                              .ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
-                                                                                             .Tevents()
+                                                                                             .SelectTevents()
                                                                                              .ToList());
       AssertStreamsAreIdenticalExceptForEventIds(expectedCompleteTeventStoreStream, streamedTevents, "Streaming all tevents in store");
 
@@ -153,7 +153,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       Log.Info("Streaming all tevents in store");
       streamedTevents = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore()
                                                                                              .ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
-                                                                                             .Tevents()
+                                                                                             .SelectTevents()
                                                                                              .ToList());
       AssertStreamsAreIdenticalExceptForEventIds(expectedCompleteTeventStoreStream, streamedTevents, "Streaming all tevents in store");
 
@@ -169,13 +169,13 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
          Log.Info("Streaming all tevents in store");
          streamedTevents = clonedContainer2.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore()
                                                                                                               .ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
-                                                                                                              .Tevents()
+                                                                                                              .SelectTevents()
                                                                                                               .ToList());
          AssertStreamsAreIdenticalExceptForEventIds(expectedCompleteTeventStoreStream, streamedTevents, "Streaming all tevents in store");
       }
       finally
       {
-         await clonedContainer2.StopTheEngineAndDisposeAsync();
+         await clonedContainer2.StopEngineAndDisposeAsync();
       }
    }
 
@@ -197,7 +197,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       var container = TestEnv.DIContainer.CreateContainerForTesting(registrar => registrar.RequireIntegrationTestTypeMappings()
                                                                                           .Register(Singleton.For<TimeProvider>().Instance(clock)),
                                                                     register => register.TeventStoreForFlexibleTesting(migrationsFactory, store => store.Taggregate(dependencies => new TestTaggregate(dependencies))),
-                                                                    selectTheDbPool: registrar => registrar.CurrentTestsDbPoolIfNotCloneContainer(durability: durability));
+                                                                    selectDbPool: registrar => registrar.RegisterMatrixDbPoolIfNeeded(durability: durability));
 
       return container;
    }

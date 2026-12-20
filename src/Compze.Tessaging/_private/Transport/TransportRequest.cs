@@ -48,7 +48,7 @@ class TransportRequest
    ///<summary>A <see cref="TransportRequestKind.ExactlyOnceTessages"/> request carrying <paramref name="exactlyOnceTessages"/>. Its<br/>
    /// <see cref="TessageId"/> and type are its first tessage's, by which diagnostics name it.</summary>
    internal TransportRequest(IReadOnlyList<ExactlyOnceTessage> exactlyOnceTessages)
-      : this(TransportRequestKind.ExactlyOnceTessages, FirstOf(exactlyOnceTessages).TessageId, FirstOf(exactlyOnceTessages).TypeIdString, FirstOf(exactlyOnceTessages).TypeName, body: "")
+      : this(TransportRequestKind.ExactlyOnceTessages, GetFirstTessage(exactlyOnceTessages).TessageId, GetFirstTessage(exactlyOnceTessages).TypeIdString, GetFirstTessage(exactlyOnceTessages).TypeName, body: "")
    {
       if(exactlyOnceTessages.Any(it => it.DeliveryStreamPosition.SenderEndpointId != exactlyOnceTessages[0].DeliveryStreamPosition.SenderEndpointId))
          throw new InvalidDataException($"{TransportRequestKind.ExactlyOnceTessages} carries the tessages of one sender's delivery stream.");
@@ -60,12 +60,12 @@ class TransportRequest
    internal TransportRequest(IReadOnlyList<ExactlyOnceTessage> exactlyOnceTessages, IClientInstancePresence senderPresence)
       : this(exactlyOnceTessages) => SenderPresence = senderPresence;
 
-   static ExactlyOnceTessage FirstOf(IReadOnlyList<ExactlyOnceTessage> exactlyOnceTessages) =>
+   static ExactlyOnceTessage GetFirstTessage(IReadOnlyList<ExactlyOnceTessage> exactlyOnceTessages) =>
       exactlyOnceTessages.Count > 0 ? exactlyOnceTessages[0] : throw new InvalidDataException($"{TransportRequestKind.ExactlyOnceTessages} carries at least one tessage.");
 
    ///<summary>A request to send, of a payload of the type <paramref name="payloadType"/>.</summary>
    internal TransportRequest(TransportRequestKind kind, TessageId tessageId, TypeId payloadType, string body, RemoteCallBudget? budget = null, EndpointInstance? publisher = null)
-      : this(kind, tessageId, payloadType.CanonicalString, NameOf(payloadType.Type), body, budget, publisher) {}
+      : this(kind, tessageId, payloadType.CanonicalString, GetPayloadTypeDescription(payloadType.Type), body, budget, publisher) {}
 
    ///<summary>A request as it was read from the wire, sent by the client instance whose presence is <paramref name="senderPresence"/>.</summary>
    internal TransportRequest(TransportRequestKind kind, TessageId tessageId, string payloadTypeIdString, string payloadTypeName, string body, RemoteCallBudget? budget, EndpointInstance? publisher, IClientInstancePresence senderPresence)
@@ -85,13 +85,13 @@ class TransportRequest
       Body = body;
    }
 
-   internal static string NameOf(Type payloadType) =>
-      $"{payloadType.GetFullNameCompilable()} ({string.Join(", ", AssembliesOf(payloadType).Distinct().Select(assembly => $"{assembly.GetName().Name} {assembly.GetName().Version}"))})";
+   internal static string GetPayloadTypeDescription(Type payloadType) =>
+      $"{payloadType.GetFullNameCompilable()} ({string.Join(", ", GetTypeAssemblies(payloadType).Distinct().Select(assembly => $"{assembly.GetName().Name} {assembly.GetName().Version}"))})";
 
-   static IEnumerable<System.Reflection.Assembly> AssembliesOf(Type type) =>
+   static IEnumerable<System.Reflection.Assembly> GetTypeAssemblies(Type type) =>
       type.HasElementType
-         ? AssembliesOf(type.GetElementType()!)
-         : [type.Assembly, ..type.GenericTypeArguments.SelectMany(AssembliesOf)];
+         ? GetTypeAssemblies(type.GetElementType()!)
+         : [type.Assembly, ..type.GenericTypeArguments.SelectMany(GetTypeAssemblies)];
 
    ///<summary>An exactly-once tessage, as a <see cref="TransportRequestKind.ExactlyOnceTessages"/> request carries it.</summary>
    internal sealed class ExactlyOnceTessage
@@ -101,7 +101,7 @@ class TransportRequest
       ///<summary>The canonical string of the tessage type's type id (<c>TypeId.CanonicalString</c>).</summary>
       internal string TypeIdString { get; }
 
-      ///<summary>The tessage type's name, as <see cref="TransportRequest.NameOf"/> gives it: what a receiver that doesn't map the type<br/>
+      ///<summary>The tessage type's name, as <see cref="TransportRequest.GetPayloadTypeDescription"/> gives it: what a receiver that doesn't map the type<br/>
       /// names it by.</summary>
       internal string TypeName { get; }
 

@@ -13,13 +13,13 @@ static class TessagingAdministrationRegistrar
    {
       AdministrationTeventDispatcher.RegisterWith(registrar, administrationTeventObservers);
       EndpointUnderAdministration.RegisterWith(registrar);
-      ThisEndpointAdministrationNavigator.RegisterWith(registrar);
+      LocalAdministrationNavigator.RegisterWith(registrar);
       return registrar.Register(Singleton.For<ITessagingAdministration>()
-                                         .CreatedBy((ThisEndpointAdministrationNavigator thisEndpoint) => new TessagingAdministration(thisEndpoint)));
+                                         .CreatedBy((LocalAdministrationNavigator localNavigator) => new TessagingAdministration(localNavigator)));
    }
 }
 
-class TessagingAdministration(ThisEndpointAdministrationNavigator thisEndpoint) : ITessagingAdministration
+class TessagingAdministration(LocalAdministrationNavigator localNavigator) : ITessagingAdministration
 {
-   public IAdministrationNavigator Navigator { get; } = thisEndpoint;
+   public IAdministrationNavigator Navigator { get; } = localNavigator;
 }

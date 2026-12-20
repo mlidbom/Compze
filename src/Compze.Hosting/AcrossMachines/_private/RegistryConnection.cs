@@ -16,27 +16,27 @@ namespace Compze.Hosting.AcrossMachines._private;
 /// connects again sends what it announces now, and is sent the membership as it is now.</remarks>
 ///<remarks>What is sent is a sequence of fields: an int32 is little-endian, a string is its UTF-8 byte length as an int32<br/>
 /// and the bytes, and an endpoint's id is the 16 bytes of its Guid. A set of announcements is their count and then each<br/>
-/// one's endpoint id and address. Each thing sent reaches the connection as one write (<see cref="FieldsToSend"/>): on a<br/>
+/// one's endpoint id and address. Each thing sent reaches the connection as one write (<see cref="OutboundBuffer"/>): on a<br/>
 /// socket every write is a send of its own.</remarks>
 ///<remarks>The server serves its participants asynchronously, as servers here do. A <see cref="NetworkEndpointRegistry"/> converses<br/>
 /// with blocking calls, on threads of its own, so that it needs no thread-pool thread: the synchronous members are its.</remarks>
 sealed class RegistryConnection : IAsyncDisposable, IDisposable
 {
-   const int BytesOfAGuid = 16;
+   const int GuidByteCount = 16;
 
    readonly Stream _stream;
 
    ///<summary>The connection over <paramref name="stream"/>, which it owns from here on.</summary>
    internal RegistryConnection(Stream stream) => _stream = stream;
 
-   internal void SendRegistryName(string registryName) => new FieldsToSend().String(registryName).WriteTo(_stream);
+   internal void SendRegistryName(string registryName) => new OutboundBuffer().String(registryName).WriteTo(_stream);
 
    internal Task<string> ReceiveRegistryNameAsync(CancellationToken cancellationToken) => ReceiveStringAsync(cancellationToken);
 
    internal Task SendAnnouncementsAsync(IReadOnlyCollection<EndpointAnnouncement> announcements, CancellationToken cancellationToken) =>
-      FieldsToSend.Of(announcements).WriteToAsync(_stream, cancellationToken);
+      OutboundBuffer.FromAnnouncements(announcements).WriteToAsync(_stream, cancellationToken);
 
-   internal void SendAnnouncements(IReadOnlyCollection<EndpointAnnouncement> announcements) => FieldsToSend.Of(announcements).WriteTo(_stream);
+   internal void SendAnnouncements(IReadOnlyCollection<EndpointAnnouncement> announcements) => OutboundBuffer.FromAnnouncements(announcements).WriteTo(_stream);
 
    ///<summary>Receives the next set of announcements. Throws an <see cref="EndOfStreamException"/>, which is an<br/>
    /// <see cref="IOException"/>, when the other end closed the connection.</summary>
@@ -65,41 +65,41 @@ sealed class RegistryConnection : IAsyncDisposable, IDisposable
    /// and returns when both have. A direction goes on until it fails or its token is cancelled, so the task ends in what<br/>
    /// ended the first one: an <see cref="IOException"/> when the connection ended. When <paramref name="cancellationToken"/><br/>
    /// was cancelled it ends in an <see cref="OperationCanceledException"/>, or returns.</summary>
-   internal static async Task RunBothDirectionsUntilEitherEndsAsync(Func<CancellationToken, Task> sending, Func<CancellationToken, Task> receiving, CancellationToken cancellationToken)
+   internal static async Task RunDuplexAsync(Func<CancellationToken, Task> sending, Func<CancellationToken, Task> receiving, CancellationToken cancellationToken)
    {
-      using var eitherEnded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-      var sendingEnds = sending(eitherEnded.Token);
-      var receivingEnds = receiving(eitherEnded.Token);
-      await Task.WhenAny(sendingEnds, receivingEnds).caf();
-      await eitherEnded.CancelAsync().caf();
-      await Task.WhenAll(sendingEnds, receivingEnds).caf(); //Rethrows what a direction failed with rather than the cancellation that then ended the other one.
+      using var duplexCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+      var sendTask = sending(duplexCancellation.Token);
+      var receiveTask = receiving(duplexCancellation.Token);
+      await Task.WhenAny(sendTask, receiveTask).caf();
+      await duplexCancellation.CancelAsync().caf();
+      await Task.WhenAll(sendTask, receiveTask).caf(); //Rethrows what a direction failed with rather than the cancellation that then ended the other one.
    }
 
-   ///<summary>Runs the two directions of the conversation as <see cref="RunBothDirectionsUntilEitherEndsAsync"/> does, with blocking<br/>
+   ///<summary>Runs the two directions of the conversation as <see cref="RunDuplexAsync"/> does, with blocking<br/>
    /// calls: <paramref name="sending"/> on a thread of its own, and <paramref name="receiving"/> on the calling thread. Once one has<br/>
    /// ended, the other's token is cancelled and the connection closed, which ends a blocking read or write under way. Returns<br/>
    /// when both have ended, throwing what ended the first one: an <see cref="IOException"/> when the connection ended. When<br/>
    /// <paramref name="cancellationToken"/> was cancelled it throws an <see cref="OperationCanceledException"/>, whatever the<br/>
    /// closing made the directions throw.</summary>
-   internal void RunBothDirectionsUntilEitherEnds(Action<CancellationToken> sending, Action<CancellationToken> receiving, CancellationToken cancellationToken)
+   internal void RunDuplex(Action<CancellationToken> sending, Action<CancellationToken> receiving, CancellationToken cancellationToken)
    {
-      using var eitherEnded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-      using var closing = eitherEnded.Token.Register(_stream.Dispose);
-      ExceptionDispatchInfo? whatEndedTheFirst = null;
-      var sendingThread = new Thread(() => RunUntilEitherEnds(sending)) { IsBackground = true, Name = "Compze.Hosting registry connection: sending" };
+      using var duplexCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+      using var closing = duplexCancellation.Token.Register(_stream.Dispose);
+      ExceptionDispatchInfo? firstFailure = null;
+      var sendingThread = new Thread(() => RunDirection(sending)) { IsBackground = true, Name = "Compze.Hosting registry connection: sending" };
       sendingThread.Start();
-      RunUntilEitherEnds(receiving);
+      RunDirection(receiving);
       sendingThread.Join();
       cancellationToken.ThrowIfCancellationRequested();
-      whatEndedTheFirst?.Throw();
+      firstFailure?.Throw();
       return;
 
 #pragma warning disable CA1031 // A direction's whole run, on a thread of its own for the sending: what ended the first is rethrown on the calling thread, and what the closing then made the other throw is what ending it means.
-      void RunUntilEitherEnds(Action<CancellationToken> direction)
+      void RunDirection(Action<CancellationToken> direction)
       {
-         try { direction(eitherEnded.Token); }
-         catch(Exception ended) { Interlocked.CompareExchange(ref whatEndedTheFirst, ExceptionDispatchInfo.Capture(ended), null); }
-         finally { eitherEnded.Cancel(); }
+         try { direction(duplexCancellation.Token); }
+         catch(Exception ended) { Interlocked.CompareExchange(ref firstFailure, ExceptionDispatchInfo.Capture(ended), null); }
+         finally { duplexCancellation.Cancel(); }
       }
 #pragma warning restore CA1031
    }
@@ -110,7 +110,7 @@ sealed class RegistryConnection : IAsyncDisposable, IDisposable
 
    int ReceiveInt32() => BinaryPrimitives.ReadInt32LittleEndian(ReceiveBytes(sizeof(int)));
 
-   Guid ReceiveGuid() => new(ReceiveBytes(BytesOfAGuid));
+   Guid ReceiveGuid() => new(ReceiveBytes(GuidByteCount));
 
    string ReceiveString() => Encoding.UTF8.GetString(ReceiveBytes(ReceiveInt32()));
 
@@ -125,7 +125,7 @@ sealed class RegistryConnection : IAsyncDisposable, IDisposable
       BinaryPrimitives.ReadInt32LittleEndian(await ReceiveBytesAsync(sizeof(int), cancellationToken).caf());
 
    async Task<Guid> ReceiveGuidAsync(CancellationToken cancellationToken) =>
-      new(await ReceiveBytesAsync(BytesOfAGuid, cancellationToken).caf());
+      new(await ReceiveBytesAsync(GuidByteCount, cancellationToken).caf());
 
    async Task<string> ReceiveStringAsync(CancellationToken cancellationToken)
    {
@@ -142,35 +142,35 @@ sealed class RegistryConnection : IAsyncDisposable, IDisposable
 
    ///<summary>Fields being put together for sending: they are collected in memory, in the order they are added, and<br/>
    /// <see cref="WriteToAsync"/> then writes them all to the connection in one write.</summary>
-   sealed class FieldsToSend
+   sealed class OutboundBuffer
    {
       readonly ArrayBufferWriter<byte> _fields = new();
 
       ///<summary>A set of announcements: their count, and then each one's endpoint id and address.</summary>
-      internal static FieldsToSend Of(IReadOnlyCollection<EndpointAnnouncement> announcements)
+      internal static OutboundBuffer FromAnnouncements(IReadOnlyCollection<EndpointAnnouncement> announcements)
       {
-         var fields = new FieldsToSend().Int32(announcements.Count);
+         var fields = new OutboundBuffer().Int32(announcements.Count);
          foreach(var announcement in announcements)
             fields.Guid(announcement.EndpointId.Value)
                   .String(announcement.Address.Uri.AbsoluteUri);
          return fields;
       }
 
-      FieldsToSend Int32(int value)
+      OutboundBuffer Int32(int value)
       {
          BinaryPrimitives.WriteInt32LittleEndian(_fields.GetSpan(sizeof(int)), value);
          _fields.Advance(sizeof(int));
          return this;
       }
 
-      FieldsToSend Guid(Guid value)
+      OutboundBuffer Guid(Guid value)
       {
-         value.TryWriteBytes(_fields.GetSpan(BytesOfAGuid));
-         _fields.Advance(BytesOfAGuid);
+         value.TryWriteBytes(_fields.GetSpan(GuidByteCount));
+         _fields.Advance(GuidByteCount);
          return this;
       }
 
-      internal FieldsToSend String(string value)
+      internal OutboundBuffer String(string value)
       {
          var byteLength = Encoding.UTF8.GetByteCount(value);
          Int32(byteLength);

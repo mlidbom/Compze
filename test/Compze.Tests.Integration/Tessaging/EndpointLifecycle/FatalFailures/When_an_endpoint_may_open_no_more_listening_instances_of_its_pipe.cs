@@ -26,9 +26,9 @@ namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle.FatalFailures;
 ///<remarks>Only on Windows, where a pipe has access control of its own.</remarks>
 public class When_an_endpoint_may_open_no_more_listening_instances_of_its_pipe : UniversalTestBase
 {
-   static readonly TimeSpan StoppingPatience = TimeSpan.FromSeconds(30);
+   static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(30);
 
-   readonly IEndpointHost _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.DeclaringNoTopology());
+   readonly IEndpointHost _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithoutTopology());
    readonly BestEffortEndpoint _endpoint;
    NamedPipeClientStream? _client;
 
@@ -43,20 +43,20 @@ public class When_an_endpoint_may_open_no_more_listening_instances_of_its_pipe :
    }
 
    [SupportedOSPlatformGuard("windows")]
-   static bool ThePipeHasAccessControl => TestEnv.Transport == Transport.NamedPipes && OperatingSystem.IsWindows();
+   static bool HasPipeAccessControl => TestEnv.Transport == Transport.NamedPipes && OperatingSystem.IsWindows();
 
-   static void SkipUnlessThePipeHasAccessControl() => Assert.SkipUnless(ThePipeHasAccessControl, "Only a named pipe on Windows has access control of its own.");
+   static void RequirePipeAccessControl() => Assert.SkipUnless(HasPipeAccessControl, "Only a named pipe on Windows has access control of its own.");
 
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
       await _host.StartAsync();
-      if(!ThePipeHasAccessControl) return;
+      if(!HasPipeAccessControl) return;
 
       var pipeName = _endpoint.Address!.Uri.AbsolutePath.Trim('/');
-      LetTheUserOnlyReadAndWriteThePipe(pipeName);
-      _client = ConnectAClientThatOnlyReadsAndWrites(pipeName);
-      await _host.Stopped.AwaitCompletionWithinAsync(StoppingPatience);
+      RestrictPipeToReadWrite(pipeName);
+      _client = ConnectReadWriteClient(pipeName);
+      await _host.Stopped.AwaitCompletionWithinAsync(StopTimeout);
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -68,25 +68,25 @@ public class When_an_endpoint_may_open_no_more_listening_instances_of_its_pipe :
 
    [PCT] public void the_endpoint_is_no_longer_running()
    {
-      SkipUnlessThePipeHasAccessControl();
+      RequirePipeAccessControl();
       _endpoint.IsRunning.Must().BeFalse();
    }
 
    [PCT] public void its_Stopped_task_has_faulted()
    {
-      SkipUnlessThePipeHasAccessControl();
+      RequirePipeAccessControl();
       _endpoint.Stopped.Status.Must().Be(TaskStatus.Faulted);
    }
 
    [PCT] public void the_fault_holds_the_failure_to_open_a_listening_instance()
    {
-      SkipUnlessThePipeHasAccessControl();
-      WhatStopped(_endpoint).Must().Satisfy(failures => failures.Any(failure => failure is UnauthorizedAccessException));
+      RequirePipeAccessControl();
+      GetStopFailures(_endpoint).Must().Satisfy(failures => failures.Any(failure => failure is UnauthorizedAccessException));
    }
 
    [PCT] public void the_hosts_Stopped_task_has_faulted()
    {
-      SkipUnlessThePipeHasAccessControl();
+      RequirePipeAccessControl();
       _host.Stopped.Status.Must().Be(TaskStatus.Faulted);
    }
 
@@ -94,31 +94,31 @@ public class When_an_endpoint_may_open_no_more_listening_instances_of_its_pipe :
    /// nothing else, such as open a new instance of it. The access control is the pipe's, shared by all its instances, so the<br/>
    /// program sets it through an instance of its own, which a program of the same user may open.</summary>
    [SupportedOSPlatform("windows")]
-   static void LetTheUserOnlyReadAndWriteThePipe(string pipeName)
+   static void RestrictPipeToReadWrite(string pipeName)
    {
-      using var instanceOfAnotherProgram = NamedPipeServerStreamAcl.Create(pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous,
+      using var additionalPipeInstance = NamedPipeServerStreamAcl.Create(pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous,
                                                                            inBufferSize: 0, outBufferSize: 0, pipeSecurity: null, HandleInheritability.None, PipeAccessRights.ChangePermissions);
-      var onlyReadAndWrite = new PipeSecurity();
-      onlyReadAndWrite.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User!, PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize, System.Security.AccessControl.AccessControlType.Allow));
-      instanceOfAnotherProgram.SetAccessControl(onlyReadAndWrite);
+      var readWriteAccess = new PipeSecurity();
+      readWriteAccess.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User!, PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize, System.Security.AccessControl.AccessControlType.Allow));
+      additionalPipeInstance.SetAccessControl(readWriteAccess);
    }
 
-   ///<summary>Connects a client to the pipe named <paramref name="pipeName"/> asking only to read and write it, which its access<br/>
+   ///<summary>Connects a client to the pipe named <paramref name="pipeName"/> requesting only read and write access to it, which its access<br/>
    /// control still lets the user do. Only the endpoint's own instances are there to connect to.</summary>
    [SupportedOSPlatform("windows")]
-   static NamedPipeClientStream ConnectAClientThatOnlyReadsAndWrites(string pipeName)
+   static NamedPipeClientStream ConnectReadWriteClient(string pipeName)
    {
       var client = new NamedPipeClientStream(".", pipeName, PipeAccessRights.ReadData | PipeAccessRights.WriteData, PipeOptions.None, TokenImpersonationLevel.None, HandleInheritability.None);
-      client.Connect(StoppingPatience);
+      client.Connect(StopTimeout);
       return client;
    }
 
    ///<summary>What <paramref name="endpoint"/>'s <see cref="IEndpoint.Stopped"/> faulted with, inner exceptions included: none unless it<br/>
    /// faulted.</summary>
-   static IReadOnlyList<Exception> WhatStopped(IEndpoint endpoint) =>
-      [..endpoint.Stopped.Exception?.Flatten().InnerExceptions.SelectMany(ItAndItsInnerExceptions) ?? []];
+   static IReadOnlyList<Exception> GetStopFailures(IEndpoint endpoint) =>
+      [..endpoint.Stopped.Exception?.Flatten().InnerExceptions.SelectMany(GetExceptionChain) ?? []];
 
-   static IEnumerable<Exception> ItAndItsInnerExceptions(Exception exception)
+   static IEnumerable<Exception> GetExceptionChain(Exception exception)
    {
       for(var current = exception; current != null; current = current.InnerException) yield return current;
    }

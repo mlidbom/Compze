@@ -6,7 +6,7 @@ using Compze.Tessaging.Endpoints.Discovery;
 namespace Compze.Tests.SameMachine.EndpointHostProcess;
 
 ///<summary>Coordinates the exactly-once child process's publication in the shared <see cref="InterprocessEndpointRegistry"/>.<br/>
-/// Connecting the pipe tells the specification that the child has started its endpoint and can publish its listening address.</summary>
+/// Connecting the pipe notifies the specification that the child has started its endpoint and can publish its listening address.</summary>
 public static class EndpointHostProcessAnnouncement
 {
    ///<summary>The specification accepts the child's connection here and writes one byte when it may announce its address.</summary>

@@ -53,7 +53,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
 
 - **T11, what remained:** the listener loops were already fatal (601ff0e43). Each connection is now served by a task of the
   endpoint's task runner, so a failure that ends serving it is fatal. An `IOException` ends a conversation quietly only when
-  `ConnectionEnded` explains it by its code. The codes come from an instrument on the catches over the Tessaging
+  `ConnectionErrors.IsDisconnect` recognizes its error code. The codes come from an instrument on the catches over the Tessaging
   specifications on both transports, and from what the operating systems document for a dead connection. The server's
   `OperationCanceledException` catch (T13) stays unfiltered: the instrument saw a pipe read cancelled by the server closing
   the connection itself, without the stop's token.
@@ -100,7 +100,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
 
 ### T1. The lost endpoint process lock is only logged: two processes can run one endpoint (Critical, already known)
 
-- **Where:** `_private/EndpointCatalog/EndpointProcessLock.cs:114` (`ReportTheLockLostWhileHeld`) into
+- **Where:** `_private/EndpointCatalog/EndpointProcessLock.cs:114` (`EndpointProcessLock.ReportLockLoss`) into
   `_private/SystemCE/ThreadingCE/BackgroundExceptionReporter.cs:20`.
 - **What it swallows:** `EndpointProcessLockSessionLostException`. `DatabaseProcessLockSession` converts any keepalive
   failure into "lock lost", which is right. `BackgroundExceptionReporter` then only logs the exception and collects it
@@ -132,8 +132,8 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
   - **Exactly-once tessages pile up:** the outbox's commit hooks find the connection, and enqueue onto a stream nobody
     drains. They stay undelivered in the outbox until a restart.
   - **Best-effort tevents for the peer are never drained:** its peer queue was never attached.
-  - **Stopping the endpoint later throws a `NullReferenceException`:** `BeginStoppingDelivery` sees
-    `_deliveryRunning == true` and calls `DetachFromThePeersQueue`, whose `_peerQueue` was never set.
+  - **Stopping the endpoint later throws a `NullReferenceException`:** `TessagingConnection.RequestDeliveryStop` sees
+    `_deliveryRunning == true` and calls `BestEffortDeliveryStream.DetachFromPeerQueue`, whose `_peerQueue` was never set.
 - **Kind:** improper. The swallowing catch is T3's. What makes this one critical is that the state left behind defeats
   that catch's own retry.
 - **What should happen:**
@@ -172,7 +172,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
   Anything else escapes to `TaskRunner.cs:53`, which logs it and reports it to `BackgroundExceptionReporter`.
 - **What it swallows:** any exception the retry loop doesn't expect, such as:
   - a `State.Assert` in the coordinator (`Succeeded`, `OnHandlingAttemptFailed`, `MarkFailedExclusivelyAsync`);
-  - a failure in `_administrationTevents.PublishTessageTryFailed`, which runs after the failed try was recorded,
+  - a failure in `AdministrationTeventDispatcher.PublishTessageHandlingAttemptFailed`, which runs after the failed handling attempt was recorded,
     outside the try.
 - **What it hides:** the task never reaches `DoneWith`, so it stays in the coordinator's `_executing` set
   (`Inbox.HandlerExecutionEngine.Coordinator.cs:391`). If it keeps its place in the order (`HandlingOrder.Ordered`,
@@ -224,10 +224,10 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
 
 - **Where:** `TessageBus/_private/TessageHandling/Dispatching/BestEffortTeventDirectDispatcher.cs:57`.
 - **What it swallows:** the catch exists for handler failures, which is a proper boundary: the best-effort tier has
-  nothing to retry from. But it also catches `DeserializeTessageAndCacheForNextCall`, and the queuing for observers.
+  nothing to retry from. But it also catches `Incoming.GetOrDeserializeTessage`, and the queuing for observers.
   A body this endpoint can't deserialize, as when a property changed incompatibly between the publisher's version and
   the subscriber's, is reported (logged) and lost, while the sender sees success. The payload type itself is resolved
-  earlier, when the `TransportTessage.InComing` is built, so an unmappable type id goes back to the sender (T6).
+  earlier, when the `TransportTessage.Incoming` is built, so an unmappable type id goes back to the sender (T6).
 - **Kind:** a proper boundary for handlers, improper for the deserialization.
 - **What should happen:** deserialize outside the try. A failure there is fatal, or, if Magnus prefers, answered to the
   sender as an error. The catch keeps only the handler execution.
@@ -463,7 +463,7 @@ So Magnus can see these were checked. Each either surfaces the failure or is fil
     mirroring what a remote caller gets.
   - `ProblemDetails.FromResponseAsync`, which wraps and rethrows.
 - **Boundaries for application code, one unit of a batch:**
-  - `TeventObservationDispatcher.ObserverDispatchQueue.DispatchToTheObserverAsync` and the `DroppingDispatchQueue` pump.
+  - `TeventObservationDispatcher.ObserverDispatchQueue.DispatchToObserverAsync` and the `DroppingDispatchQueue` pump.
     Right in shape; where they report is T8.
   - `Inbox`'s `RunTransactionalHandlingAttemptAsync`: handler failures are retried by the retry policy, then marked failed and told through
     administration tevents. It also counts a failure of Compze's own claim or mark SQL as the tessage failing, which
@@ -471,7 +471,7 @@ So Magnus can see these were checked. Each either surfaces the failure or is fil
   - `Inbox.FailureNotificationRepublisher.TryDeserialize`: one tessage of a walk, republished untyped, the
     failure logged.
   - `TeventStore.PersistMigrations`' per-taggregate catch, which aggregates and throws at the end.
-  - `TessageTypeDesignRules.TryFindViolationIn`, `MatrixTheoryDiscoverer`, and `TestingEndpointHost.DisposeAsync`, which
+  - `TessageTypeDesignRules.FindViolation`, `MatrixTheoryDiscoverer`, and `TestingEndpointHost.DisposeAsync`, which
     collect and throw.
   - `Compze.Must`'s `MustActions`: catching the expected exception is the assertion.
 - **Converting a failure to its meaning, then surfacing it:** `DatabaseProcessLockSession`'s keepalive (any failure

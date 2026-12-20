@@ -9,7 +9,7 @@ partial class BestEffortTeventDeliveryLeg
    ///<summary>One best-effort tevent a unit of work publishes: its envelope, and the subscribers' queues that reserved a slot for it.</summary>
    sealed class Publication
    {
-      internal Publication(TransportTessage.OutGoing envelope, IReadOnlyList<BestEffortTeventQueues.PeerQueue> reservations, long attachmentNumber, Type wrapperType)
+      internal Publication(TransportTessage.Outgoing envelope, IReadOnlyList<BestEffortTeventQueues.PeerQueue> reservations, long attachmentNumber, Type wrapperType)
       {
          Envelope = envelope;
          PendingReservations = new Queue<BestEffortTeventQueues.PeerQueue>(reservations);
@@ -17,7 +17,7 @@ partial class BestEffortTeventDeliveryLeg
          WrapperType = wrapperType;
       }
 
-      internal TransportTessage.OutGoing Envelope { get; }
+      internal TransportTessage.Outgoing Envelope { get; }
 
       ///<summary>Subscriber queues with reserved capacity where the tevent has yet to be enqueued.</summary>
       internal Queue<BestEffortTeventQueues.PeerQueue> PendingReservations { get; }
@@ -35,7 +35,7 @@ partial class BestEffortTeventDeliveryLeg
       readonly BestEffortTeventDeliveryLeg _leg;
       readonly string _transactionId;
       readonly List<Publication> _publications;
-      readonly List<(BestEffortTeventQueues.PeerQueue Queue, CommitOrderedQueue<TransportTessage.OutGoing>.Position Position)> _positions = [];
+      readonly List<(BestEffortTeventQueues.PeerQueue Queue, CommitOrderedQueue<TransportTessage.Outgoing>.Position Position)> _positions = [];
       bool _hasStartedEnqueuing;
 
       internal UnitOfWorkBatch(BestEffortTeventDeliveryLeg leg, string transactionId, Publication firstPublication)

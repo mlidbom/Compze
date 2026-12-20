@@ -16,9 +16,9 @@ public sealed partial class Receipt : IEquatable<Receipt>
       RefusalReason = refusalReason;
    }
 
-   [RenamedFrom("Offer", version: TheBuilds.Version1)] public Guid MessageId { get; }
-   [RenamedFrom("Kept", version: TheBuilds.Version1)] public bool Accepted { get; }
-   [RenamedFrom("WhyRefused", version: TheBuilds.Version1)] public string? RefusalReason { get; }
+   [RenamedFrom("Offer", version: ApplicationBuilds.Version1)] public Guid MessageId { get; }
+   [RenamedFrom("Kept", version: ApplicationBuilds.Version1)] public bool Accepted { get; }
+   [RenamedFrom("WhyRefused", version: ApplicationBuilds.Version1)] public string? RefusalReason { get; }
 
    ///<summary>The receipt as the build of version 0 had it.</summary>
    public ReceiptAsOfVersion0 AsOfVersion0() => new(MessageId, Accepted, RefusalReason);

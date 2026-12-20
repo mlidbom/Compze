@@ -50,9 +50,9 @@ an entry file such as `- The first release.`
 - Running it again is safe: the entries added since join the new section, and with another bump, or after main has
   released meanwhile, the section is renamed for the new version.
 
-It rejects the release without changing files when main has unmerged commits, when no changelog has entries, when the
+It stops with an error, changing nothing, when main has commits the branch hasn't merged, when no changelog has entries, when the
 version isn't above every version released, and when a section of a released version differs from what its release
-published. The rejection lists each unpublished entry. Move each one to an entry file.
+published. That error names each entry the release didn't publish: move it to an entry file.
 
 Then run `C-SimulateRelease`, which checks it all as the release will: every package at the one version, each changelog
 with a section for it, no released section changed, and no entry file left. Each section becomes its package's release
@@ -65,7 +65,7 @@ the freeze to one CI run, so the next release waits as little as possible. Until
 main, memories included: commit them on your branch.
 
 1. **Before asking for the freeze,** on a branch up to date with main: prepare the release (above), commit the
-   preparation, and run the local check, `C-SimulateRelease`. A wait for machine-manager here holds up no one.
+   preparation, and run the local check, `C-SimulateRelease`. A wait for machine-manager here blocks no one.
 2. **Ask `compze-head` for the freeze,** with the SHA, the version, the package count and your local check. Once
    you hold it, if main has moved since you prepared, prepare again on it: revert your preparation commit, which brings
    your entry files back, merge main, run `C-Prepare-Release` and commit. Then verify the pushed commit at once and run the
@@ -80,7 +80,7 @@ main, memories included: commit them on your branch.
    for that run again rather than starting another.
 4. Send `compze-head` the SHA, the version and verification results. On its go, fast-forward main in
    `C:\Dev\Compze` to that SHA and push main from there. First check that the checkout's main is origin/main, and push
-   only if `git merge --ff-only` succeeded, never chained behind it: a refused fast-forward pushes whatever main held.
+   only if `git merge --ff-only` succeeded, never chained behind it: a failed fast-forward pushes whatever main held.
    Record the UTC time of the successful push, and tell `compze-head` at once: the freeze passes on at the push
    (Magnus, 2026-12-14). If main has advanced away from the branch, prepare again on it, as in step 2, verify and get the
    go for the new commit.
@@ -112,7 +112,7 @@ main, memories included: commit them on your branch.
 - The release doesn't remove its versions from the shared feed. A daily workflow of mlidbom/nuget-feed keeps the last
   week's versions, each package's newest 3, and what those depend on, and deletes the rest, whether nuget.org has them or
   not. [The shared feed's pruning](https://github.com/mlidbom/nuget-feed#pruning)
-- **Nobody waits for `nuget-org` or `website`.** Once the command returns and you have told
+- **Nobody waits for `nuget-org` or `website`.** Once the command returns and you have notified
   `compze-head`, the release is done for you: go on with your next work,
   or end. `compze-head` checks the run's outcome before it starts the next release, and has a failed job rerun.
   Magnus, 2026-12-05, on an aigent "Waiting for prune and compze.net to finish" before starting its next step: "Hmm.
