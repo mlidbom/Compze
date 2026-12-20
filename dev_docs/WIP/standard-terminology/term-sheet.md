@@ -159,6 +159,26 @@ Not decided yet.
 Two snames of group 1 were derived from his choices and shown to him afterwards:
 `TestingEndpointHost.DisposeWithoutAwaitingTessagesInFlightAsync` and `Exceptions.EndpointNotReadyException`.
 
+## Sibling fprojs
+
+Decided 2026-12-20, by Magnus's "go" on
+[Compze.TypeIdentifiers: ITypeMap should list the assemblies it maps](cloyt:topic?id=0950ea04a2314ff2aa871ac7235bb7b3),
+for the rows put to him on [More of them](cloyt:topic?id=b00957b4fedb4cc38c0f70113199bb2c). ti-head's haigent makes them,
+in one release of Compze.TypeIdentifiers, 0.72.0-alpha. They are not part of this pow's work. Compze's one line that
+reads `ITypeMap.TypesMappedToAGuidOfTheirOwn`, in `FilesOfAClass.cs`, moves with compze-head when Compze takes that
+release.
+
+| Today | After |
+|---|---|
+| `ITypeMap.TypesMappedToAGuidOfTheirOwn` | `ITypeMap.MappedTypes` |
+| `ITypeMap.OpenGenericTypesMappedToAGuidOfTheirOwn` | `ITypeMap.MappedOpenGenericTypes` |
+| `ITypeMap.TypesOfTheAssembliesDeclaredStableNamed` | `ITypeMap.StableNamedAssemblyTypes` |
+| `ITypeMap.KeepsTheNameOf(type)` | `ITypeMap.IsStableNamed(type)` |
+| `ITypeMapCE.AssembliesOfItsTypes()`, in Compze.Internals.Serialization | `ITypeMap.Assemblies`, a member of the map. The extension is deleted |
+
+The other sibling candidates are not yet put to him. The list was read from the packages of the morning of 2026-12-20,
+and is read again before their groups.
+
 ## How the public surface was listed
 
 A script read every public type and member from the 28 assemblies that main builds under `src`, and their doc comments
