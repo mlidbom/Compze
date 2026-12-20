@@ -13,6 +13,10 @@ namespace Compze.Tessaging.MicrosoftSql._private;
 /// sequence number theirs, in the order they were written.</summary>
 partial class MsSqlOutboxSqlLayer
 {
+   //todo: The rounds rely on the tessage row's IDENTITY being allocated in increasing order across transactions, which SQL
+   //   Server doesn't promise: its documentation promises unique values only. A rowversion column on the tessage's row, never
+   //   updated, is documented to increase, and would make the order rest on a promise. MySQL's AUTO_INCREMENT, in InnoDB's
+   //   interleaved mode, and PostgreSQL's identity, with a cache of 1, are documented to.
    ///<remarks>UPDLOCK+HOLDLOCK serializes racing first numberings of the same receiver on the not-yet-existing row's range, as the<br/>
    /// endpoint catalog's TryInsertEntryAsync does, and the row's update lock is held to the end of the transaction.</remarks>
    public async Task<long> LockDeliveryStreamCounterAsync(EndpointId receiverId, CancellationToken cancellationToken) =>

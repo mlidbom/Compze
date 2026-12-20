@@ -16,6 +16,11 @@ partial class Inbox
          /// admission waits for the next recovery scan instead of entering the ready queue.</summary>
          internal class SelfSendAdmission
          {
+            //todo: A sender holds the admission row's lock through its commit, so units of work that send to the endpoint itself
+            //   commit one at a time: the limit Outbox.Numbering lifted for the outbox. The same lift is outlined: a tommand takes its
+            //   place in the handling order as its row is written, with no lock in the database, since the handling order already
+            //   waits for each place's sender to commit or roll back. It would change the inbox's UnitOfWorkBatch, this class,
+            //   each engine's SaveSelfSentTessage and the inbox schema's numbers for the endpoint's own rows.
             readonly Coordinator _coordinator;
             HandlerExecutionTask? _pendingExecution;
             bool _hasEnded;

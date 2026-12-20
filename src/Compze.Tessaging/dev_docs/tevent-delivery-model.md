@@ -309,7 +309,7 @@ On the exactly-once rung the order is enforced by construction, at both ends of 
   order the rows were written, from a per-receiver counter row. So a unit of work that committed before another
   wrote its rows comes before it in every stream, two whose commits overlapped come in either order, the same in
   every stream they share, and a row that commits late is never skipped: it has no number until a round finds it.
-  The design and its proof: [assigning sequence numbers to a pair's committed rows](WIP/assigning-sequence-numbers-to-a-pairs-committed-rows.md). The connection's
+  The design and its proof: [how the outbox numbers each pair's tessages](how-the-outbox-numbers-each-pairs-tessages.md). The connection's
   send queue is keyed by that sequence number: the loop always leads with the lowest-sequenced undelivered tessage, one exchange in flight
   per destination, never looking past it until it is delivered and acknowledged.
 - **The sender delivers queued tessages in one exchange.** An exchange carries the run of consecutive sequence
