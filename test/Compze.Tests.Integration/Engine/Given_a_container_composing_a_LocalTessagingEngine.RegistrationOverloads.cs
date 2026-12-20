@@ -20,55 +20,54 @@ namespace Compze.Tests.Integration.Engine;
 /// handler that actually handles, with its dependencies actually resolved. One handler per overload, one tessage through each.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
-   static void RegisterServicesResolvedIntoHandlers(IComponentRegistrar registrar) =>
+   static void RegisterHandlerDependencies(IComponentRegistrar registrar) =>
       registrar.Register(
-         Scoped.For<FirstServiceResolvedIntoHandlers>().CreatedBy(() => new FirstServiceResolvedIntoHandlers()),
-         Scoped.For<SecondServiceResolvedIntoHandlers>().CreatedBy(() => new SecondServiceResolvedIntoHandlers()),
-         Scoped.For<ThirdServiceResolvedIntoHandlers>().CreatedBy(() => new ThirdServiceResolvedIntoHandlers()),
-         Scoped.For<FourthServiceResolvedIntoHandlers>().CreatedBy(() => new FourthServiceResolvedIntoHandlers()));
+         Scoped.For<FirstHandlerDependency>().CreatedBy(() => new FirstHandlerDependency()),
+         Scoped.For<SecondHandlerDependency>().CreatedBy(() => new SecondHandlerDependency()),
+         Scoped.For<ThirdHandlerDependency>().CreatedBy(() => new ThirdHandlerDependency()),
+         Scoped.For<FourthHandlerDependency>().CreatedBy(() => new FourthHandlerDependency()));
 
    public class with_typermedia_handlers_declared_through_every_registration_overload : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly List<string> _handledTommands = [];
-      readonly List<object> _dependenciesResolvedIntoVoidTommandHandlers = [];
+      readonly List<object> _voidTommandHandlerDependencies = [];
 
       public with_typermedia_handlers_declared_through_every_registration_overload() =>
-         ComposeContainerWithEngine(RegisterServicesResolvedIntoHandlers, engine => engine.RegisterTypermediaHandlers(handle =>
+         ComposeContainerWithEngine(RegisterHandlerDependencies, engine => engine.RegisterTypermediaHandlers(handle =>
          {
-            handle.Tommands.ForTommand((TommandHandledByThePlainActionOverload _) => _handledTommands.Add(nameof(TommandHandledByThePlainActionOverload)))
-               .ForTommand((TommandHandledByTheAsyncOverload _) =>
+            handle.Tommands.ForTommand((ActionOverloadTommand _) => _handledTommands.Add(nameof(ActionOverloadTommand)))
+               .ForTommand((AsyncOverloadTommand _) =>
              {
-                _handledTommands.Add(nameof(TommandHandledByTheAsyncOverload));
+                _handledTommands.Add(nameof(AsyncOverloadTommand));
                 return Task.CompletedTask;
              })
-               .ForTommand((TommandHandledByTheActionWithDependencyOverload _, FirstServiceResolvedIntoHandlers resolved) =>
+               .ForTommand((ActionWithDependencyOverloadTommand _, FirstHandlerDependency resolved) =>
              {
-                _handledTommands.Add(nameof(TommandHandledByTheActionWithDependencyOverload));
-                _dependenciesResolvedIntoVoidTommandHandlers.Add(resolved);
+                _handledTommands.Add(nameof(ActionWithDependencyOverloadTommand));
+                _voidTommandHandlerDependencies.Add(resolved);
              })
-               .ForTommand((TommandHandledByTheAsyncWithDependencyOverload _, SecondServiceResolvedIntoHandlers resolved) =>
+               .ForTommand((AsyncWithDependencyOverloadTommand _, SecondHandlerDependency resolved) =>
              {
-                _handledTommands.Add(nameof(TommandHandledByTheAsyncWithDependencyOverload));
-                _dependenciesResolvedIntoVoidTommandHandlers.Add(resolved);
+                _handledTommands.Add(nameof(AsyncWithDependencyOverloadTommand));
+                _voidTommandHandlerDependencies.Add(resolved);
                 return Task.CompletedTask;
              })
-               .ForTommand((TommandHandledByTheCoreUnitOfWorkResolverOverload _, IUnitOfWorkResolver unitOfWork) =>
+               .ForTommand((UnitOfWorkResolverOverloadTommand _, IUnitOfWorkResolver unitOfWork) =>
              {
-                _handledTommands.Add(nameof(TommandHandledByTheCoreUnitOfWorkResolverOverload));
-                _dependenciesResolvedIntoVoidTommandHandlers.Add(unitOfWork.Resolve<ThirdServiceResolvedIntoHandlers>());
+                _handledTommands.Add(nameof(UnitOfWorkResolverOverloadTommand));
+                _voidTommandHandlerDependencies.Add(unitOfWork.Resolve<ThirdHandlerDependency>());
                 return Task.CompletedTask;
              });
-            //The result-bearing ForTommand overloads are exercised at endpoint level with an at-most-once typermedia tommand: a
-            //strictly-local tommand with a result cannot validly exist today — see the tessage-type-design finding in the sweep report.
-            handle.Tueries.ForTuery((TueryAnsweredByThePlainOverload _) => "answered by the plain overload")
-               .ForTuery((TueryAnsweredByTheOneDependencyOverload _, FirstServiceResolvedIntoHandlers first) => $"resolved: {NamesOf(first)}")
-               .ForTuery((TueryAnsweredByTheTwoDependencyOverload _, FirstServiceResolvedIntoHandlers first, SecondServiceResolvedIntoHandlers second) => $"resolved: {NamesOf(first, second)}")
-               .ForTuery((TueryAnsweredByTheThreeDependencyOverload _, FirstServiceResolvedIntoHandlers first, SecondServiceResolvedIntoHandlers second, ThirdServiceResolvedIntoHandlers third) => $"resolved: {NamesOf(first, second, third)}")
-               .ForTuery((TueryAnsweredByTheFourDependencyOverload _, FirstServiceResolvedIntoHandlers first, SecondServiceResolvedIntoHandlers second, ThirdServiceResolvedIntoHandlers third, FourthServiceResolvedIntoHandlers fourth) => $"resolved: {NamesOf(first, second, third, fourth)}")
-               .ForTuery((TueryAnsweredByTheCoreAsyncOverload _, IScopeResolver scope) => Task.FromResult($"resolved: {NamesOf(scope.Resolve<FourthServiceResolvedIntoHandlers>())}"));
+            //The endpoint specifications exercise result-bearing overloads with at-most-once typermedia tommands.
+            handle.Tueries.ForTuery((PlainOverloadTuery _) => "returned by the plain overload")
+               .ForTuery((OneDependencyOverloadTuery _, FirstHandlerDependency first) => $"resolved: {GetServiceNames(first)}")
+               .ForTuery((TwoDependencyOverloadTuery _, FirstHandlerDependency first, SecondHandlerDependency second) => $"resolved: {GetServiceNames(first, second)}")
+               .ForTuery((ThreeDependencyOverloadTuery _, FirstHandlerDependency first, SecondHandlerDependency second, ThirdHandlerDependency third) => $"resolved: {GetServiceNames(first, second, third)}")
+               .ForTuery((FourDependencyOverloadTuery _, FirstHandlerDependency first, SecondHandlerDependency second, ThirdHandlerDependency third, FourthHandlerDependency fourth) => $"resolved: {GetServiceNames(first, second, third, fourth)}")
+               .ForTuery((AsyncScopeResolverOverloadTuery _, IScopeResolver scope) => Task.FromResult($"resolved: {GetServiceNames(scope.Resolve<FourthHandlerDependency>())}"));
          }));
 
-      static string NamesOf(params object[] resolvedServices) => string.Join(", ", resolvedServices.Select(it => it.GetType().Name));
+      static string GetServiceNames(params object[] resolvedServices) => string.Join(", ", resolvedServices.Select(it => it.GetType().Name));
 
       void ExecuteInUnitOfWork(IStrictlyLocalTommand tommand) =>
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(tommand));
@@ -86,54 +85,54 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       [PCT] public void the_tommand_declared_through_the_plain_action_overload_is_handled()
       {
-         ExecuteInUnitOfWork(new TommandHandledByThePlainActionOverload());
-         _handledTommands.Single().Must().Be(nameof(TommandHandledByThePlainActionOverload));
+         ExecuteInUnitOfWork(new ActionOverloadTommand());
+         _handledTommands.Single().Must().Be(nameof(ActionOverloadTommand));
       }
 
       [PCT] public async Task the_tommand_declared_through_the_async_overload_is_handled()
       {
-         await ExecuteInUnitOfWorkAsync(new TommandHandledByTheAsyncOverload());
-         _handledTommands.Single().Must().Be(nameof(TommandHandledByTheAsyncOverload));
+         await ExecuteInUnitOfWorkAsync(new AsyncOverloadTommand());
+         _handledTommands.Single().Must().Be(nameof(AsyncOverloadTommand));
       }
 
       [PCT] public void the_tommand_declared_through_the_action_with_dependency_overload_is_handled_with_its_dependency_resolved()
       {
-         ExecuteInUnitOfWork(new TommandHandledByTheActionWithDependencyOverload());
-         _handledTommands.Single().Must().Be(nameof(TommandHandledByTheActionWithDependencyOverload));
-         _dependenciesResolvedIntoVoidTommandHandlers.Single().GetType().Must().Be(typeof(FirstServiceResolvedIntoHandlers));
+         ExecuteInUnitOfWork(new ActionWithDependencyOverloadTommand());
+         _handledTommands.Single().Must().Be(nameof(ActionWithDependencyOverloadTommand));
+         _voidTommandHandlerDependencies.Single().GetType().Must().Be(typeof(FirstHandlerDependency));
       }
 
       [PCT] public async Task the_tommand_declared_through_the_async_with_dependency_overload_is_handled_with_its_dependency_resolved()
       {
-         await ExecuteInUnitOfWorkAsync(new TommandHandledByTheAsyncWithDependencyOverload());
-         _handledTommands.Single().Must().Be(nameof(TommandHandledByTheAsyncWithDependencyOverload));
-         _dependenciesResolvedIntoVoidTommandHandlers.Single().GetType().Must().Be(typeof(SecondServiceResolvedIntoHandlers));
+         await ExecuteInUnitOfWorkAsync(new AsyncWithDependencyOverloadTommand());
+         _handledTommands.Single().Must().Be(nameof(AsyncWithDependencyOverloadTommand));
+         _voidTommandHandlerDependencies.Single().GetType().Must().Be(typeof(SecondHandlerDependency));
       }
 
       [PCT] public async Task the_tommand_declared_through_the_core_unit_of_work_resolver_overload_is_handled_and_resolves_through_the_received_resolver()
       {
-         await ExecuteInUnitOfWorkAsync(new TommandHandledByTheCoreUnitOfWorkResolverOverload());
-         _handledTommands.Single().Must().Be(nameof(TommandHandledByTheCoreUnitOfWorkResolverOverload));
-         _dependenciesResolvedIntoVoidTommandHandlers.Single().GetType().Must().Be(typeof(ThirdServiceResolvedIntoHandlers));
+         await ExecuteInUnitOfWorkAsync(new UnitOfWorkResolverOverloadTommand());
+         _handledTommands.Single().Must().Be(nameof(UnitOfWorkResolverOverloadTommand));
+         _voidTommandHandlerDependencies.Single().GetType().Must().Be(typeof(ThirdHandlerDependency));
       }
 
-      [PCT] public void the_tuery_declared_through_the_plain_overload_answers() =>
-         Execute(new TueryAnsweredByThePlainOverload()).Must().Be("answered by the plain overload");
+      [PCT] public void the_tuery_declared_through_the_plain_overload_returns_a_result() =>
+         Execute(new PlainOverloadTuery()).Must().Be("returned by the plain overload");
 
-      [PCT] public void the_tuery_declared_through_the_one_dependency_overload_answers_with_its_dependency_resolved() =>
-         Execute(new TueryAnsweredByTheOneDependencyOverload()).Must().Be($"resolved: {nameof(FirstServiceResolvedIntoHandlers)}");
+      [PCT] public void the_tuery_declared_through_the_one_dependency_overload_returns_a_result_with_its_dependency_resolved() =>
+         Execute(new OneDependencyOverloadTuery()).Must().Be($"resolved: {nameof(FirstHandlerDependency)}");
 
-      [PCT] public void the_tuery_declared_through_the_two_dependency_overload_answers_with_both_dependencies_resolved() =>
-         Execute(new TueryAnsweredByTheTwoDependencyOverload()).Must().Be($"resolved: {nameof(FirstServiceResolvedIntoHandlers)}, {nameof(SecondServiceResolvedIntoHandlers)}");
+      [PCT] public void the_tuery_declared_through_the_two_dependency_overload_returns_a_result_with_both_dependencies_resolved() =>
+         Execute(new TwoDependencyOverloadTuery()).Must().Be($"resolved: {nameof(FirstHandlerDependency)}, {nameof(SecondHandlerDependency)}");
 
-      [PCT] public void the_tuery_declared_through_the_three_dependency_overload_answers_with_all_three_dependencies_resolved() =>
-         Execute(new TueryAnsweredByTheThreeDependencyOverload()).Must().Be($"resolved: {nameof(FirstServiceResolvedIntoHandlers)}, {nameof(SecondServiceResolvedIntoHandlers)}, {nameof(ThirdServiceResolvedIntoHandlers)}");
+      [PCT] public void the_tuery_declared_through_the_three_dependency_overload_returns_a_result_with_all_three_dependencies_resolved() =>
+         Execute(new ThreeDependencyOverloadTuery()).Must().Be($"resolved: {nameof(FirstHandlerDependency)}, {nameof(SecondHandlerDependency)}, {nameof(ThirdHandlerDependency)}");
 
-      [PCT] public void the_tuery_declared_through_the_four_dependency_overload_answers_with_all_four_dependencies_resolved() =>
-         Execute(new TueryAnsweredByTheFourDependencyOverload()).Must().Be($"resolved: {nameof(FirstServiceResolvedIntoHandlers)}, {nameof(SecondServiceResolvedIntoHandlers)}, {nameof(ThirdServiceResolvedIntoHandlers)}, {nameof(FourthServiceResolvedIntoHandlers)}");
+      [PCT] public void the_tuery_declared_through_the_four_dependency_overload_returns_a_result_with_all_four_dependencies_resolved() =>
+         Execute(new FourDependencyOverloadTuery()).Must().Be($"resolved: {nameof(FirstHandlerDependency)}, {nameof(SecondHandlerDependency)}, {nameof(ThirdHandlerDependency)}, {nameof(FourthHandlerDependency)}");
 
-      [PCT] public async Task the_tuery_declared_through_the_core_scope_resolver_overload_answers_and_resolves_through_the_received_resolver() =>
-         (await ExecuteAsync(new TueryAnsweredByTheCoreAsyncOverload())).Must().Be($"resolved: {nameof(FourthServiceResolvedIntoHandlers)}");
+      [PCT] public async Task the_tuery_declared_through_the_core_scope_resolver_overload_returns_a_result_and_resolves_through_the_received_resolver() =>
+         (await ExecuteAsync(new AsyncScopeResolverOverloadTuery())).Must().Be($"resolved: {nameof(FourthHandlerDependency)}");
    }
 
    //The exactly-once ForTommand forms need a tommand sender, which is endpoint-tier machinery — they are exercised in the Hosting specs
@@ -141,77 +140,77 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
    public class with_tessage_bus_handlers_declared_through_every_ForTevent_overload : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly List<string> _receivingOverloads = [];
-      readonly List<object> _dependenciesResolvedIntoTeventHandlers = [];
+      readonly List<object> _teventHandlerDependencies = [];
 
       public with_tessage_bus_handlers_declared_through_every_ForTevent_overload() =>
-         ComposeContainerWithEngine(RegisterServicesResolvedIntoHandlers, engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
+         ComposeContainerWithEngine(RegisterHandlerDependencies, engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
             .ForTevent((IMyGreetingTevent.Requested _) => _receivingOverloads.Add("action"))
             .ForTevent((IMyGreetingTevent.Requested _) =>
              {
                 _receivingOverloads.Add("async");
                 return Task.CompletedTask;
              })
-            .ForTevent((IMyGreetingTevent.Requested _, FirstServiceResolvedIntoHandlers resolved) =>
+            .ForTevent((IMyGreetingTevent.Requested _, FirstHandlerDependency resolved) =>
              {
                 _receivingOverloads.Add("action with one dependency");
-                _dependenciesResolvedIntoTeventHandlers.Add(resolved);
+                _teventHandlerDependencies.Add(resolved);
              })
-            .ForTevent((IMyGreetingTevent.Requested _, SecondServiceResolvedIntoHandlers resolved) =>
+            .ForTevent((IMyGreetingTevent.Requested _, SecondHandlerDependency resolved) =>
              {
                 _receivingOverloads.Add("async with one dependency");
-                _dependenciesResolvedIntoTeventHandlers.Add(resolved);
+                _teventHandlerDependencies.Add(resolved);
                 return Task.CompletedTask;
              })
-            .ForTevent((IMyGreetingTevent.Requested _, FirstServiceResolvedIntoHandlers first, SecondServiceResolvedIntoHandlers second) =>
+            .ForTevent((IMyGreetingTevent.Requested _, FirstHandlerDependency first, SecondHandlerDependency second) =>
              {
                 _receivingOverloads.Add("action with two dependencies");
-                _dependenciesResolvedIntoTeventHandlers.Add(first);
-                _dependenciesResolvedIntoTeventHandlers.Add(second);
+                _teventHandlerDependencies.Add(first);
+                _teventHandlerDependencies.Add(second);
              })
-            .ForTevent((IMyGreetingTevent.Requested _, ThirdServiceResolvedIntoHandlers third, FourthServiceResolvedIntoHandlers fourth) =>
+            .ForTevent((IMyGreetingTevent.Requested _, ThirdHandlerDependency third, FourthHandlerDependency fourth) =>
              {
                 _receivingOverloads.Add("async with two dependencies");
-                _dependenciesResolvedIntoTeventHandlers.Add(third);
-                _dependenciesResolvedIntoTeventHandlers.Add(fourth);
+                _teventHandlerDependencies.Add(third);
+                _teventHandlerDependencies.Add(fourth);
                 return Task.CompletedTask;
              })));
 
-      ///<summary>Published with <c>PublishAsync</c>: half the overloads register their handler in its asynchronous form, which the synchronous<br/>
-      /// <c>Publish</c> refuses to run.</summary>
+      ///<summary>Uses <see cref="IUnitOfWorkTeventPublisher.PublishAsync"/> because three overloads register asynchronous<br/>
+      /// handlers, which <see cref="IUnitOfWorkTeventPublisher.Publish"/> rejects.</summary>
       [PCT] public async Task publishing_one_tevent_reaches_the_handlers_of_all_six_ForTevent_overloads_with_their_dependencies_resolved()
       {
          await Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MySpecialGreetingRequestedTevent()));
 
          _receivingOverloads.Must().SequenceEqual(["action", "async", "action with one dependency", "async with one dependency", "action with two dependencies", "async with two dependencies"]);
-         _dependenciesResolvedIntoTeventHandlers.Select(it => it.GetType()).Must().SequenceEqual(
-            [typeof(FirstServiceResolvedIntoHandlers), typeof(SecondServiceResolvedIntoHandlers), typeof(FirstServiceResolvedIntoHandlers), typeof(SecondServiceResolvedIntoHandlers), typeof(ThirdServiceResolvedIntoHandlers), typeof(FourthServiceResolvedIntoHandlers)]);
+         _teventHandlerDependencies.Select(it => it.GetType()).Must().SequenceEqual(
+            [typeof(FirstHandlerDependency), typeof(SecondHandlerDependency), typeof(FirstHandlerDependency), typeof(SecondHandlerDependency), typeof(ThirdHandlerDependency), typeof(FourthHandlerDependency)]);
       }
    }
 
    public class with_tevent_observers_declared_through_every_registration_overload : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly ConcurrentBag<string> _observingOverloads = [];
-      readonly ConcurrentBag<object> _dependenciesResolvedIntoObservers = [];
+      readonly ConcurrentBag<object> _observerDependencies = [];
       readonly IThreadGate _observerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(10), nameof(_observerGate));
 
       public with_tevent_observers_declared_through_every_registration_overload() =>
-         ComposeContainerWithEngine(RegisterServicesResolvedIntoHandlers, engine => engine.ObserveTevents(observe => observe
+         ComposeContainerWithEngine(RegisterHandlerDependencies, engine => engine.ObserveTevents(observe => observe
             .ForTevent((IMyGreetingTevent.Requested _) =>
              {
                 _observingOverloads.Add("plain");
                 _observerGate.AwaitPassThrough();
              })
-            .ForTevent((IMyGreetingTevent.Requested _, FirstServiceResolvedIntoHandlers resolved) =>
+            .ForTevent((IMyGreetingTevent.Requested _, FirstHandlerDependency resolved) =>
              {
                 _observingOverloads.Add("one dependency");
-                _dependenciesResolvedIntoObservers.Add(resolved);
+                _observerDependencies.Add(resolved);
                 _observerGate.AwaitPassThrough();
              })
-            .ForTevent((IMyGreetingTevent.Requested _, SecondServiceResolvedIntoHandlers second, ThirdServiceResolvedIntoHandlers third) =>
+            .ForTevent((IMyGreetingTevent.Requested _, SecondHandlerDependency second, ThirdHandlerDependency third) =>
              {
                 _observingOverloads.Add("two dependencies");
-                _dependenciesResolvedIntoObservers.Add(second);
-                _dependenciesResolvedIntoObservers.Add(third);
+                _observerDependencies.Add(second);
+                _observerDependencies.Add(third);
                 _observerGate.AwaitPassThrough();
              })));
 
@@ -223,46 +222,46 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _observingOverloads.Must().Contain("plain");
          _observingOverloads.Must().Contain("one dependency");
          _observingOverloads.Must().Contain("two dependencies");
-         _dependenciesResolvedIntoObservers.Select(it => it.GetType()).Must().Contain(typeof(FirstServiceResolvedIntoHandlers));
-         _dependenciesResolvedIntoObservers.Select(it => it.GetType()).Must().Contain(typeof(SecondServiceResolvedIntoHandlers));
-         _dependenciesResolvedIntoObservers.Select(it => it.GetType()).Must().Contain(typeof(ThirdServiceResolvedIntoHandlers));
+         _observerDependencies.Select(it => it.GetType()).Must().Contain(typeof(FirstHandlerDependency));
+         _observerDependencies.Select(it => it.GetType()).Must().Contain(typeof(SecondHandlerDependency));
+         _observerDependencies.Select(it => it.GetType()).Must().Contain(typeof(ThirdHandlerDependency));
       }
    }
 
    public class with_async_tevent_observers_declared_through_every_registration_overload : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly ConcurrentBag<string> _observingOverloads = [];
-      readonly ConcurrentBag<object> _dependenciesResolvedIntoObservers = [];
+      readonly ConcurrentBag<object> _observerDependencies = [];
       readonly IThreadGate _observerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(10), nameof(_observerGate));
 
       public with_async_tevent_observers_declared_through_every_registration_overload() =>
-         ComposeContainerWithEngine(RegisterServicesResolvedIntoHandlers, engine => engine.ObserveTevents(observe => observe
+         ComposeContainerWithEngine(RegisterHandlerDependencies, engine => engine.ObserveTevents(observe => observe
             .ForTevent(async (IMyGreetingTevent.Requested _) =>
              {
                 await Task.Yield();
                 _observingOverloads.Add("plain");
                 await _observerGate.AwaitPassThroughAsync();
              })
-            .ForTevent(async (IMyGreetingTevent.Requested _, FirstServiceResolvedIntoHandlers resolved) =>
+            .ForTevent(async (IMyGreetingTevent.Requested _, FirstHandlerDependency resolved) =>
              {
                 await Task.Yield();
                 _observingOverloads.Add("one dependency");
-                _dependenciesResolvedIntoObservers.Add(resolved);
+                _observerDependencies.Add(resolved);
                 await _observerGate.AwaitPassThroughAsync();
              })
-            .ForTevent(async (IMyGreetingTevent.Requested _, SecondServiceResolvedIntoHandlers second, ThirdServiceResolvedIntoHandlers third) =>
+            .ForTevent(async (IMyGreetingTevent.Requested _, SecondHandlerDependency second, ThirdHandlerDependency third) =>
              {
                 await Task.Yield();
                 _observingOverloads.Add("two dependencies");
-                _dependenciesResolvedIntoObservers.Add(second);
-                _dependenciesResolvedIntoObservers.Add(third);
+                _observerDependencies.Add(second);
+                _observerDependencies.Add(third);
                 await _observerGate.AwaitPassThroughAsync();
              })
             .ForTevent(async (IMyGreetingTevent.Requested _, IScopeResolver scope) =>
              {
                 await Task.Yield();
                 _observingOverloads.Add("scope");
-                _dependenciesResolvedIntoObservers.Add(scope.Resolve<FourthServiceResolvedIntoHandlers>());
+                _observerDependencies.Add(scope.Resolve<FourthHandlerDependency>());
                 await _observerGate.AwaitPassThroughAsync();
              })));
 
@@ -275,28 +274,28 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _observingOverloads.Must().Contain("one dependency");
          _observingOverloads.Must().Contain("two dependencies");
          _observingOverloads.Must().Contain("scope");
-         _dependenciesResolvedIntoObservers.Select(it => it.GetType()).Must().Contain(typeof(FirstServiceResolvedIntoHandlers));
-         _dependenciesResolvedIntoObservers.Select(it => it.GetType()).Must().Contain(typeof(SecondServiceResolvedIntoHandlers));
-         _dependenciesResolvedIntoObservers.Select(it => it.GetType()).Must().Contain(typeof(ThirdServiceResolvedIntoHandlers));
-         _dependenciesResolvedIntoObservers.Select(it => it.GetType()).Must().Contain(typeof(FourthServiceResolvedIntoHandlers));
+         _observerDependencies.Select(it => it.GetType()).Must().Contain(typeof(FirstHandlerDependency));
+         _observerDependencies.Select(it => it.GetType()).Must().Contain(typeof(SecondHandlerDependency));
+         _observerDependencies.Select(it => it.GetType()).Must().Contain(typeof(ThirdHandlerDependency));
+         _observerDependencies.Select(it => it.GetType()).Must().Contain(typeof(FourthHandlerDependency));
       }
    }
 }
 
-class FirstServiceResolvedIntoHandlers;
-class SecondServiceResolvedIntoHandlers;
-class ThirdServiceResolvedIntoHandlers;
-class FourthServiceResolvedIntoHandlers;
+class FirstHandlerDependency;
+class SecondHandlerDependency;
+class ThirdHandlerDependency;
+class FourthHandlerDependency;
 
-class TommandHandledByThePlainActionOverload : StrictlyLocal.Tommands.StrictlyLocalTommand;
-class TommandHandledByTheAsyncOverload : StrictlyLocal.Tommands.StrictlyLocalTommand;
-class TommandHandledByTheActionWithDependencyOverload : StrictlyLocal.Tommands.StrictlyLocalTommand;
-class TommandHandledByTheAsyncWithDependencyOverload : StrictlyLocal.Tommands.StrictlyLocalTommand;
-class TommandHandledByTheCoreUnitOfWorkResolverOverload : StrictlyLocal.Tommands.StrictlyLocalTommand;
+class ActionOverloadTommand : StrictlyLocal.Tommands.StrictlyLocalTommand;
+class AsyncOverloadTommand : StrictlyLocal.Tommands.StrictlyLocalTommand;
+class ActionWithDependencyOverloadTommand : StrictlyLocal.Tommands.StrictlyLocalTommand;
+class AsyncWithDependencyOverloadTommand : StrictlyLocal.Tommands.StrictlyLocalTommand;
+class UnitOfWorkResolverOverloadTommand : StrictlyLocal.Tommands.StrictlyLocalTommand;
 
-class TueryAnsweredByThePlainOverload : StrictlyLocal.Tueries.StrictlyLocalTuery<TueryAnsweredByThePlainOverload, string>;
-class TueryAnsweredByTheOneDependencyOverload : StrictlyLocal.Tueries.StrictlyLocalTuery<TueryAnsweredByTheOneDependencyOverload, string>;
-class TueryAnsweredByTheTwoDependencyOverload : StrictlyLocal.Tueries.StrictlyLocalTuery<TueryAnsweredByTheTwoDependencyOverload, string>;
-class TueryAnsweredByTheThreeDependencyOverload : StrictlyLocal.Tueries.StrictlyLocalTuery<TueryAnsweredByTheThreeDependencyOverload, string>;
-class TueryAnsweredByTheFourDependencyOverload : StrictlyLocal.Tueries.StrictlyLocalTuery<TueryAnsweredByTheFourDependencyOverload, string>;
-class TueryAnsweredByTheCoreAsyncOverload : StrictlyLocal.Tueries.StrictlyLocalTuery<TueryAnsweredByTheCoreAsyncOverload, string>;
+class PlainOverloadTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<PlainOverloadTuery, string>;
+class OneDependencyOverloadTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<OneDependencyOverloadTuery, string>;
+class TwoDependencyOverloadTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<TwoDependencyOverloadTuery, string>;
+class ThreeDependencyOverloadTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<ThreeDependencyOverloadTuery, string>;
+class FourDependencyOverloadTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<FourDependencyOverloadTuery, string>;
+class AsyncScopeResolverOverloadTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<AsyncScopeResolverOverloadTuery, string>;

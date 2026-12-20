@@ -89,7 +89,7 @@ public class TessageHandlerMap_specification : UniversalTestBase
    ///<summary>The registrar split partitions the tommand kinds by how they are served: the exactly-once tommand is sent<br/>
    /// through the bus, every other tommand kind is navigated. The bus registrar's constraints enforce its side statically —<br/>
    /// a synchronous exactly-once tommand handler is no longer even expressible — so the declaration-time protection left to pin<br/>
-   /// is the typermedia registrar refusing the bus's kind.</summary>
+   /// is the typermedia registrar rejecting the bus's kind.</summary>
    public class declaring_an_exactly_once_tommand_handler_through_the_typermedia_registrar : TessageHandlerMap_specification
    {
       [PCT] public void explodes_at_declaration_pointing_to_the_TessageBus_registration_verb() =>

@@ -77,7 +77,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       [PCT] public async Task a_composed_navigation_does_not_restart_the_budget_between_steps()
       {
          var chain = NavigationSpecification.Get(new GreetingTuery { Name = "chain" })
-                                            .Post(answer => RegisterGreeterTommand.Create(answer.Message));
+                                            .Post(it => RegisterGreeterTommand.Create(it.Message));
          var result = _client.Navigator.NavigateAsync(chain, deadline: RemoteCallDeadline.Minutes(2, _caller));
          var held = _server.Call("chain");
          try

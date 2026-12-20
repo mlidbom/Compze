@@ -164,3 +164,35 @@ tessages retain all GUIDs and serialized members. Endpoint identity strings rema
 | `Typermedia.When_a_pure_client_connects_to_an_address_where_nothing_answers_the_connect` | `Typermedia.When_a_pure_client_connects_to_an_address_where_nothing_responds_to_the_connection_attempt` |
 | `Given_an_endpoint_serving_non_transactional_typermedia_tommands.when_a_remote_caller_posts_one_whose_handler_answers` | `Given_an_endpoint_serving_non_transactional_typermedia_tommands.when_a_remote_caller_posts_one_whose_handler_returns_a_result` |
 | `Given_an_endpoint_serving_non_transactional_typermedia_tommands.when_a_remote_caller_posts_one_whose_handler_answers_nothing` | `Given_an_endpoint_serving_non_transactional_typermedia_tommands.when_a_remote_caller_posts_one_whose_handler_returns_no_result` |
+
+## Engine specifications
+
+The **handler dependencies** identify the registration overload under test. An **observer gate** blocks an
+invocation while the specification checks cancellation, shutdown or disposal. A **blocked commit** fixes the
+order in which the observer sees committed publications.
+
+| Before | After |
+|---|---|
+| `with_an_observer_held_while_observing_the_first_of_its_tevents.ComponentOfTheObserversScope` | `with_an_observer_held_while_observing_the_first_of_its_tevents.ObserverScopeComponent` |
+| `Given_a_container_composing_a_LocalTessagingEngine.with_an_observer_of_each_numbered_tevent_and_one_of_each_unit_of_works` | `Given_a_container_composing_a_LocalTessagingEngine.with_one_observer_per_tevent_and_one_per_unit_of_work` |
+| `with_strictly_local_tuery_and_tommand_handlers_registered_in_their_asynchronous_forms.after_each_synchronous_execution_through_the_navigator_session_is_refused` | `with_strictly_local_tuery_and_tommand_handlers_registered_in_their_asynchronous_forms.after_each_synchronous_execution_through_the_navigator_session_is_rejected` |
+| `with_a_synchronous_participation_handler_registered_before_an_asynchronous_one.after_a_synchronous_publish_through_each_publisher_is_refused` | `with_a_synchronous_participation_handler_registered_before_an_asynchronous_one.after_a_synchronous_publish_through_each_publisher_is_rejected` |
+| `Engine.FirstServiceResolvedIntoHandlers` | `Engine.FirstHandlerDependency` |
+| `Engine.SecondServiceResolvedIntoHandlers` | `Engine.SecondHandlerDependency` |
+| `Engine.ThirdServiceResolvedIntoHandlers` | `Engine.ThirdHandlerDependency` |
+| `Engine.FourthServiceResolvedIntoHandlers` | `Engine.FourthHandlerDependency` |
+| `Engine.TommandHandledByThePlainActionOverload` | `Engine.ActionOverloadTommand` |
+| `Engine.TommandHandledByTheAsyncOverload` | `Engine.AsyncOverloadTommand` |
+| `Engine.TommandHandledByTheActionWithDependencyOverload` | `Engine.ActionWithDependencyOverloadTommand` |
+| `Engine.TommandHandledByTheAsyncWithDependencyOverload` | `Engine.AsyncWithDependencyOverloadTommand` |
+| `Engine.TommandHandledByTheCoreUnitOfWorkResolverOverload` | `Engine.UnitOfWorkResolverOverloadTommand` |
+| `Engine.TueryAnsweredByThePlainOverload` | `Engine.PlainOverloadTuery` |
+| `Engine.TueryAnsweredByTheOneDependencyOverload` | `Engine.OneDependencyOverloadTuery` |
+| `Engine.TueryAnsweredByTheTwoDependencyOverload` | `Engine.TwoDependencyOverloadTuery` |
+| `Engine.TueryAnsweredByTheThreeDependencyOverload` | `Engine.ThreeDependencyOverloadTuery` |
+| `Engine.TueryAnsweredByTheFourDependencyOverload` | `Engine.FourDependencyOverloadTuery` |
+| `Engine.TueryAnsweredByTheCoreAsyncOverload` | `Engine.AsyncScopeResolverOverloadTuery` |
+| `whose_application_stops_the_engine_in_a_hosted_service_after_it_has_run_while_an_async_observer_still_has_published_tevents_to_observe.StopsTheEngineAsTheHostStops` | `whose_application_stops_the_engine_in_a_hosted_service_after_it_has_run_while_an_async_observer_still_has_published_tevents_to_observe.EngineShutdownService` |
+| `Given_a_container_composing_a_LocalTessagingEngine.with_a_composed_observer_of_each_unit_of_works_numbered_tevents` | `Given_a_container_composing_a_LocalTessagingEngine.with_a_composed_observer_of_numbered_tevents_per_unit_of_work` |
+| `Given_a_container_composing_a_LocalTessagingEngine.with_a_dynamic_observer_of_each_unit_of_works_numbered_tevents` | `Given_a_container_composing_a_LocalTessagingEngine.with_a_dynamic_observer_of_numbered_tevents_per_unit_of_work` |
+| `Given_a_container_composing_a_LocalTessagingEngine.with_dynamic_observers_of_each_unit_of_works_tevents_and_of_each_tevent_and_nothing_subscribed_for_them` | `Given_a_container_composing_a_LocalTessagingEngine.with_dynamic_observers_per_unit_of_work_and_per_tevent_and_no_composed_subscriptions` |

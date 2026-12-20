@@ -76,7 +76,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
    {
       var deadline = new RemoteCallDeadline(TimeSpan.FromSeconds(30));
       var navigation = NavigationSpecification.Get(new GreetingTuery { Name = "chain" })
-                                              .Post(answer => RegisterGreeterTommand.Create(answer.Message))
+                                              .Post(it => RegisterGreeterTommand.Create(it.Message))
                                               .Post(_ => new RecordCallDeadlineTommand());
       var result = _client.Navigator.NavigateAsync(navigation, deadline: deadline);
       var first = _server.Call("chain");
