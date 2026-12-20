@@ -12,8 +12,8 @@ knowing the BCL had them. Nothing has been gone through for them yet, and findin
 
 - Go through Compze's public types and members, package by package, and list those the BCL does as well: each with the
   BCL type or member that does it, and the .NET version that brought it.
-- A better, more intuitive API is improvement enough: keep what reads better than the BCL, even when it does nothing more,
-  as `StartsWithOrdinal` and the other `*Ordinal` string methods in Compze.Internals.SystemBX do.
+- A better, more intuitive API is improvement enough: retain what reads better than the BCL, even when it does nothing more,
+  as `StartsWithOrdinal` and the other `*Ordinal` string methods in Compze.SystemBX do.
 - Report the candidates to Magnus, and remove nothing without his word: they're public API.
 - Start where general-purpose helpers collect, Compze.Internals.SystemBX and Compze.Threading, and with what .NET 9, 10
   and 11 added.

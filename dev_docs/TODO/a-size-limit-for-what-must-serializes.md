@@ -5,7 +5,7 @@ is done, not while the machine is loaded.
 
 **Built on branch `must-failure-messages`, 2026-11-29,** with the fix for failing assertions on values holding a `Thread`:
 `LimitingJsonWriter`, as `NestingLimitingJsonWriter` is now named, stops a failure message's JSON at 10,000,000
-characters, and the message says so. What is left is below: shipping it with `Be` on two NaNs, and telling
+characters, and the message says so. What is left is below: shipping it with `Be` on two NaNs, and notifying
 cloyt-owner-rep once it's released.
 
 ## Why
@@ -13,9 +13,9 @@ cloyt-owner-rep once it's released.
 In a specification of Cloyt's UI, `Must().ReferenceEqual` on a `SessionTab` failed with an `OutOfMemoryException`, instead of
 saying which references differed. iteration-time found it; it hasn't been reproduced.
 
-- `ReferenceEqual` and `NotReferenceEqual` (`Assertions/ReferenceEqualityAssertions.cs`) hand both values to
+- `ReferenceEqual` and `NotReferenceEqual` (`Assertions/ReferenceEqualityAssertions.cs`) pass both values to
   `AssertionContextWriter.ExpressionValue`, as every assertion does, and it serializes each value whole.
-- The depth is limited: `NestingLimitingJsonWriter` stops at `DeepestNesting`, 1,000 levels, or where the stack runs
+- The depth is limited: `LimitingJsonWriter` stops at `DeepestNesting`, 1,000 levels, or where the stack runs
   out, so a deep graph can't take the test process down. Nothing limits the size. `MustSerialization.LongestTextShownInFull`,
   100,000 characters, only decides what the message shows: the whole text is built first, and what's longer goes to a
   file (`LongTextFiles`). So a wide graph, such as a view model's, can use all the memory.
@@ -33,9 +33,9 @@ what it has written and throws, as it does for the depth, once the count passes 
 ## Ships with Be on two NaNs
 
 Magnus's go on 2026-11-26: `Be` passes on two `double.NaN`s, or two `float.NaN`s, "release it with the next Must release".
-It is built on branch `must-be-on-two-nans`, kept off main until then, since Create Releases releases every package changed
+It is built on branch `must-be-on-two-nans`, unmerged until then, since Create Releases releases every package changed
 on main: merge it into main with this change, and release the two together.
 
 ## Once it's released
 
-Tell cloyt-owner-rep, so that Cloyt can take the new Compze.Must.
+Notify cloyt-owner-rep, so that Cloyt can take the new Compze.Must.
