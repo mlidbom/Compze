@@ -6,14 +6,14 @@ namespace ReleaseScripts.Specifications.ReleasePreparation;
 /// <summary>A run of <c>C-Prepare-Release</c> in a scenario's repository: whether it succeeded, what it printed, and the version and changelogs it left.</summary>
 public sealed class ReleasePreparationRun
 {
-   readonly IReadOnlyDictionary<string, string> _changelogOfEachPackage;
+   readonly IReadOnlyDictionary<string, string> _changelogsByPackage;
 
    internal ReleasePreparationRun(ScenarioRepository repository, ScriptRun run)
    {
       Run = run;
       ChangedFiles = repository.ChangedFiles();
       Version = repository.Version;
-      _changelogOfEachPackage = repository.Packages.ToDictionary(package => package.Id, package => repository.ReadFile(package.Changelog));
+      _changelogsByPackage = repository.Packages.ToDictionary(package => package.Id, package => repository.ReadFile(package.Changelog));
    }
 
    /// <summary>The run of <c>C-Prepare-Release</c>: its exit code, 1 on rejection, and what it printed.</summary>
@@ -26,5 +26,5 @@ public sealed class ReleasePreparationRun
    public string Version { get; }
 
    /// <summary>The text of the package's changelog after the run, with its lines ending in <c>\n</c>.</summary>
-   public string ChangelogOf(string packageId) => _changelogOfEachPackage[packageId];
+   public string ChangelogOf(string packageId) => _changelogsByPackage[packageId];
 }

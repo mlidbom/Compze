@@ -48,7 +48,7 @@ public abstract class When_C_SimulateRelease_runs : ScenarioSpecification<Scenar
 
          [XF] public void it_fails() => Outcome.ExitCode.Must().Be(1);
 
-         [XF] public void it_refuses_naming_the_entry_and_saying_to_prepare_again() =>
+         [XF] public void it_rejects_the_release_and_identifies_the_entry_requiring_another_preparation() =>
             Outcome.PrintedText.Must().Contain(ScriptRun.Lines("C-SimulateRelease rejected the release. These changelog entries await a release, and would be in no release's notes. Run C-Prepare-Release, which moves them into the section of the version being released.",
                                                                "  src/Compze.Library/changelog-entries/0001.md:",
                                                                "    - Adds a farewell."));
@@ -66,7 +66,7 @@ public abstract class When_C_SimulateRelease_runs : ScenarioSpecification<Scenar
 
       [XF] public void it_fails() => Outcome.ExitCode.Must().Be(1);
 
-      [XF] public void it_refuses_naming_the_section_and_the_entry_its_release_did_not_publish() =>
+      [XF] public void it_rejects_the_change_and_identifies_the_section_and_unpublished_entry() =>
          Outcome.PrintedText.Must().Contain(ScriptRun.Lines("  src/Compze.Library/CHANGELOG.md, its 1.0.0 section, released as Compze.Library/v1.0.0:",
                                                             "    not released: - Adds a wave."));
    }

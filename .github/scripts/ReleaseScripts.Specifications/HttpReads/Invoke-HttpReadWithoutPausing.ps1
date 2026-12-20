@@ -7,7 +7,7 @@ param(
     # The path of lib/HttpReads.ps1.
     [Parameter(Mandatory)][string]$HttpReads,
     [Parameter(Mandatory)][uri]$Uri,
-    [Parameter(Mandatory)][int]$ReadsAnsweredLate,
+    [Parameter(Mandatory)][int]$DelayedResponseCount,
     [Parameter(Mandatory)][int]$TimeoutSec
 )
 
@@ -25,7 +25,7 @@ function Start-Sleep { }
 $script:read = 0
 $PSDefaultParameterValues['Invoke-WebRequest:ConnectionTimeoutSeconds'] = {
     $script:read++
-    if ($script:read -le $ReadsAnsweredLate) { $TimeoutSec } else { 0 }
+    if ($script:read -le $DelayedResponseCount) { $TimeoutSec } else { 0 }
 }
 
 try {

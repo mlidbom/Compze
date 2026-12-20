@@ -3,7 +3,7 @@
 # continued. Retrying the reads succeeded. Other failures throw immediately.
 #
 # Every read of GitHub's API in the release scripts and DevScripts goes through InvokeGitHubRead, as every HTTP read goes
-# through HttpReads.ps1's InvokeHttpRead: ReleaseScripts.Specifications' ReadsTryAgainOnServerErrorsPolicy enforces this.
+# through HttpReads.ps1's InvokeHttpRead: ReleaseScripts.Specifications' CodePolicies.ReadRetryOnServerErrorPolicy enforces this.
 # Never a write, such as a release, a tag or a dispatch: one GitHub failed may have been done.
 #
 # DevScripts dot-sources this file into an interactive PowerShell session, so nothing in it may call exit.

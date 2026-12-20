@@ -219,3 +219,49 @@ normalizes declarations before comparison. **CI summaries** report the coverage 
 A **rejection** stops preparation or simulation. A **read attempt** can time out before the server
 responds. A **retry** follows a delay, which the warning reports. The HTTP scenarios check the
 response body, retry delays and final timeout.
+
+### Release specification renames
+
+| Before | After |
+|---|---|
+| `HttpReadRun.OfAServerThatAnswersLate` | `HttpReadRun.RunWithDelayedResponses` |
+| `LateAnsweringServer.ThatAnswersLate` | `DelayedResponseServer.Start` |
+| `When_a_read_gets_no_answer_within_its_timeout.and_the_second_read_is_answered_in_time` | `When_a_read_gets_no_response_within_its_timeout.and_the_second_read_gets_a_response_in_time` |
+| `and_the_second_read_is_answered_in_time.it_returns_the_answer_to_the_second_read` | `and_the_second_read_gets_a_response_in_time.it_returns_the_response_to_the_second_read` |
+| `and_the_second_read_is_answered_in_time.it_warns_once_that_the_read_of_the_url_timed_out_and_tries_again_in_5_s` | `and_the_second_read_gets_a_response_in_time.it_warns_once_that_the_read_of_the_url_timed_out_and_retries_in_5_s` |
+| `When_a_read_gets_no_answer_within_its_timeout.and_every_read_is_answered_late` | `When_a_read_gets_no_response_within_its_timeout.and_every_response_is_late` |
+| `and_every_read_is_answered_late.its_warnings_say_it_tries_again_in_5_10_15_and_15_s_as_after_a_server_error` | `and_every_response_is_late.its_warnings_say_it_retries_in_5_10_15_and_15_s_as_after_a_server_error` |
+| `and_every_read_is_answered_late.WhatItDoesNext` | `and_every_response_is_late.GetRetryMessage` |
+| `HttpReads.LateAnsweringServer` | `HttpReads.DelayedResponseServer` |
+| `HttpReads.When_a_read_gets_no_answer_within_its_timeout` | `HttpReads.When_a_read_gets_no_response_within_its_timeout` |
+| `ReadsTryAgainOnServerErrorsPolicy.No_script_reads_GitHub_or_the_web_without_trying_again` | `ReadRetryOnServerErrorPolicy.No_script_reads_GitHub_or_the_web_without_retries` |
+| `ReadsTryAgainOnServerErrorsPolicy.It_finds_each_read_that_does_not_try_again_and_lets_writes_and_waits_pass` | `ReadRetryOnServerErrorPolicy.It_finds_each_read_without_retries_and_lets_writes_and_waits_pass` |
+| `ReadsTryAgainOnServerErrorsPolicy.ReadsThatDoNotTryAgainUnder` | `ReadRetryOnServerErrorPolicy.FindReadsWithoutRetries` |
+| `CodePolicies.ReadsTryAgainOnServerErrorsPolicy` | `CodePolicies.ReadRetryOnServerErrorPolicy` |
+| `When_a_changelog_gained_an_entry_since_the_release.and_a_patch_is_asked_for` | `When_a_changelog_gained_an_entry_since_the_release.and_a_patch_is_requested` |
+| `and_a_changelog_has_no_section_for_it.the_checks_exit_with_1_refusing_the_release` | `and_a_changelog_has_no_section_for_it.the_checks_exit_with_1_rejecting_the_release` |
+| `and_a_changelog_has_no_section_for_it.the_refusal_names_the_version_and_the_changelog_that_lacks_its_section` | `and_a_changelog_has_no_section_for_it.the_rejection_names_the_version_and_the_changelog_that_lacks_its_section` |
+| `and_a_package_is_at_a_version_of_its_own.the_checks_exit_with_1_refusing_the_release` | `and_a_package_is_at_a_version_of_its_own.the_checks_exit_with_1_rejecting_the_release` |
+| `and_a_package_is_at_a_version_of_its_own.the_refusal_names_the_package_its_version_and_Compzes` | `and_a_package_is_at_a_version_of_its_own.the_rejection_names_the_package_its_version_and_Compzes` |
+| `and_the_version_given_is_one_a_release_published.it_refuses_naming_the_release_it_must_be_higher_than` | `and_the_version_given_is_one_a_release_published.it_rejects_the_version_and_identifies_the_release_it_must_exceed` |
+| `and_main_has_a_commit_this_checkout_lacks.it_refuses_saying_to_merge_main` | `and_main_has_a_commit_this_checkout_lacks.it_rejects_the_release_and_requests_a_merge_of_main` |
+| `and_a_released_section_gained_an_entry.it_refuses_naming_the_section_and_the_entry_its_release_did_not_publish` | `and_a_released_section_gained_an_entry.it_rejects_the_change_and_identifies_the_section_and_unpublished_entry` |
+| `When_no_changelog_gained_an_entry_since_the_release.it_refuses_saying_that_a_release_says_what_it_changes` | `When_no_changelog_gained_an_entry_since_the_release.it_rejects_the_release_and_explains_why_changelog_entries_are_required` |
+| `and_an_entry_is_added_after_the_preparation.it_refuses_naming_the_entry_and_saying_to_prepare_again` | `and_an_entry_is_added_after_the_preparation.it_rejects_the_release_and_identifies_the_entry_requiring_another_preparation` |
+| `and_a_released_section_gained_an_entry.it_refuses_naming_the_section_and_the_entry_its_release_did_not_publish` | `and_a_released_section_gained_an_entry.it_rejects_the_change_and_identifies_the_section_and_unpublished_entry` |
+
+| Before | After |
+|---|---|
+| `NameOfTheFunctionAround` | `Get-EnclosingFunctionName` |
+| `WordsOf` | `Get-CommandArguments` |
+| `IsAWriteOrAWait` | `Test-WriteOrWait` |
+| `IsAWebWrite` | `Test-WebWrite` |
+| `ReadsGitHubWithoutTryingAgain` | `Read-GitHubWithoutRetries` |
+| `ReadsTheWebWithoutTryingAgain` | `Read-WebWithoutRetries` |
+| `WritesAndWaits` | `Invoke-WritesAndWaits` |
+| `ManifestOf` | `New-PackageManifest` |
+| `WriteNupkg` | `Write-ScenarioPackage` |
+
+Only the scenarios invoke Find-ReadsWithoutRetries.ps1 and Invoke-StagedReleaseChecks.ps1,
+previously Find-ReadsThatDoNotTryAgain.ps1 and Invoke-ReleaseChecksAsCreateReleasesDoes.ps1.
+The scanner reads the calls in ReadsWritesAndWaits.ps1 as source text.

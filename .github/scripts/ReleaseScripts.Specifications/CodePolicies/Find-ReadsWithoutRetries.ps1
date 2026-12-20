@@ -1,5 +1,5 @@
 # Lists each call, in the PowerShell files under -Root, that reads GitHub's API or the web without retrying when the
-# server reports a server error. ReadsTryAgainOnServerErrorsPolicy checks the release scripts and DevScripts.
+# server reports a server error. CodePolicies.ReadRetryOnServerErrorPolicy checks the release scripts and DevScripts.
 # Writes a line for each, "<file>:<line>: <the call>", with the file's path from -Root; nothing when there is none.
 #
 # Of the calls of gh and of PowerShell's web cmdlets, these pass:
@@ -16,9 +16,9 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$readThatTriesAgain = @{ 'gh' = 'InvokeGitHubRead'; 'Invoke-WebRequest' = 'InvokeHttpRead'; 'iwr' = 'InvokeHttpRead'; 'Invoke-RestMethod' = 'InvokeHttpRead'; 'irm' = 'InvokeHttpRead' }
+$retryFunctionByCommand = @{ 'gh' = 'InvokeGitHubRead'; 'Invoke-WebRequest' = 'InvokeHttpRead'; 'iwr' = 'InvokeHttpRead'; 'Invoke-RestMethod' = 'InvokeHttpRead'; 'irm' = 'InvokeHttpRead' }
 
-function NameOfTheFunctionAround($Ast) {
+function Get-EnclosingFunctionName($Ast) {
     for ($node = $Ast.Parent; $node; $node = $node.Parent) {
         if ($node -is [System.Management.Automation.Language.FunctionDefinitionAst]) { return $node.Name }
     }
@@ -26,22 +26,22 @@ function NameOfTheFunctionAround($Ast) {
 }
 
 # The command's arguments as they read: a quoted word without its quotes.
-function WordsOf([System.Management.Automation.Language.CommandAst]$Command) {
+function Get-CommandArguments([System.Management.Automation.Language.CommandAst]$Command) {
     @($Command.CommandElements | Select-Object -Skip 1 | ForEach-Object {
         if ($_ -is [System.Management.Automation.Language.StringConstantExpressionAst]) { $_.Value } else { $_.Extent.Text }
     })
 }
 
-function IsAWriteOrAWait([string]$Program, [string[]]$Words) {
+function Test-WriteOrWait([string]$Program, [string[]]$Words) {
     if ($Program -eq 'gh') {
         if ($Words.Count -ge 2 -and "$($Words[0]) $($Words[1])" -in 'release create', 'release upload', 'release edit', 'workflow run', 'run watch') { return $true }
-        if ($Words.Count -ge 1 -and $Words[0] -eq 'api') { return IsAWebWrite $Words '--method', '-X' }
+        if ($Words.Count -ge 1 -and $Words[0] -eq 'api') { return Test-WebWrite $Words '--method', '-X' }
         return $false
     }
-    return IsAWebWrite $Words '-Method'
+    return Test-WebWrite $Words '-Method'
 }
 
-function IsAWebWrite([string[]]$Words, [string[]]$MethodParameters) {
+function Test-WebWrite([string[]]$Words, [string[]]$MethodParameters) {
     for ($index = 0; $index -lt $Words.Count - 1; $index++) {
         if ($Words[$index] -in $MethodParameters) { return $Words[$index + 1] -ne 'GET' }
     }
@@ -62,9 +62,9 @@ foreach ($file in Get-ChildItem -LiteralPath $Root -Recurse -File -Include '*.ps
         $program = $command.GetCommandName()
         if (-not $program) { continue }
         $program = $program -replace '\.exe$', ''
-        if (-not $readThatTriesAgain.ContainsKey($program)) { continue }
-        if ((NameOfTheFunctionAround $command) -eq $readThatTriesAgain[$program]) { continue }
-        if (IsAWriteOrAWait $program (WordsOf $command)) { continue }
+        if (-not $retryFunctionByCommand.ContainsKey($program)) { continue }
+        if ((Get-EnclosingFunctionName $command) -eq $retryFunctionByCommand[$program]) { continue }
+        if (Test-WriteOrWait $program (Get-CommandArguments $command)) { continue }
         "${path}:$($command.Extent.StartLineNumber): $(($command.Extent.Text -split '\r?\n' | ForEach-Object Trim) -join ' ')"
     }
 }

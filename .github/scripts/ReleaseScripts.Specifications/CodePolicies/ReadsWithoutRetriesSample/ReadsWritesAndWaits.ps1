@@ -1,7 +1,7 @@
-# What ReadsTryAgainOnServerErrorsPolicy's scan, Find-ReadsThatDoNotTryAgain.ps1, must find, and what it must let pass, in
+# What CodePolicies.ReadRetryOnServerErrorPolicy's scan, Find-ReadsWithoutRetries.ps1, must find, and what it must let pass, in
 # each form the scripts call them. Never run.
 
-function ReadsGitHubWithoutTryingAgain {
+function Read-GitHubWithoutRetries {
     gh api "repos/owner/name/actions/runs" --jq '.total_count'
     $status = gh run view 1 --repo owner/name --json status `
                  --jq '.status'
@@ -9,13 +9,13 @@ function ReadsGitHubWithoutTryingAgain {
     & gh api --method GET "repos/owner/name/releases" --jq '.[].tag_name'
 }
 
-function ReadsTheWebWithoutTryingAgain {
+function Read-WebWithoutRetries {
     Invoke-WebRequest -Uri 'https://example.com/index.json' -SkipHttpErrorCheck
     $versions = (Invoke-RestMethod 'https://example.com/index.json').versions
     iwr https://example.com/ -Method Get
 }
 
-function WritesAndWaits {
+function Invoke-WritesAndWaits {
     gh release create v1 --draft
     gh release upload v1 package.nupkg
     gh release edit v1 --draft=false

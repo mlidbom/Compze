@@ -8,7 +8,7 @@
 # Other responses, such as HTTP 404 for a missing version, return to the caller immediately without a retry.
 #
 # Every HTTP read of the release scripts and DevScripts goes through InvokeHttpRead, as every read of GitHub's API goes
-# through GitHubReads.ps1's InvokeGitHubRead: ReleaseScripts.Specifications' ReadsTryAgainOnServerErrorsPolicy enforces
+# through GitHubReads.ps1's InvokeGitHubRead: ReleaseScripts.Specifications' CodePolicies.ReadRetryOnServerErrorPolicy enforces
 # this. A failed write may already have taken effect, so it is never retried.
 #
 # DevScripts dot-sources this file into an interactive PowerShell session, so nothing in it may call exit.

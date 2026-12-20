@@ -53,9 +53,9 @@ public abstract class When_Compzes_next_version_awaits_release : ReleaseChecksSp
          repository.Commit("Prepare the library's release");
       });
 
-      [XF] public void the_checks_exit_with_1_refusing_the_release() => Outcome.Run.ExitCode.Must().Be(1);
+      [XF] public void the_checks_exit_with_1_rejecting_the_release() => Outcome.Run.ExitCode.Must().Be(1);
 
-      [XF] public void the_refusal_names_the_version_and_the_changelog_that_lacks_its_section() =>
+      [XF] public void the_rejection_names_the_version_and_the_changelog_that_lacks_its_section() =>
          Outcome.Run.PrintedLines.Must().Satisfy(lines => lines.Any(line => line.StartsWith("  - No changelog entry for version 1.1.0 in ", StringComparison.Ordinal)
                                                                          && line.Replace('\\', '/').EndsWith("/src/Compze.Application/CHANGELOG.md", StringComparison.Ordinal)));
 
@@ -73,9 +73,9 @@ public abstract class When_Compzes_next_version_awaits_release : ReleaseChecksSp
          repository.Commit("Prepare the release, and add a package at a version of its own");
       });
 
-      [XF] public void the_checks_exit_with_1_refusing_the_release() => Outcome.Run.ExitCode.Must().Be(1);
+      [XF] public void the_checks_exit_with_1_rejecting_the_release() => Outcome.Run.ExitCode.Must().Be(1);
 
-      [XF] public void the_refusal_names_the_package_its_version_and_Compzes() =>
+      [XF] public void the_rejection_names_the_package_its_version_and_Compzes() =>
          Printed.Must().Contain("  - Compze.Stray is packed at 3.0.0: every Compze package is released at Compze's one version, 1.1.0, which CompzeVersion.props sets. Does its project file state a <Version> of its own?");
 
       [XF] public void nothing_is_staged_for_publishing() => Outcome.StagedPackages.Must().BeEmpty();

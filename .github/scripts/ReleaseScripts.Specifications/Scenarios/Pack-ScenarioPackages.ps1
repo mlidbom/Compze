@@ -14,7 +14,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $RepositoryRoot '.github/scripts/lib/CompzeVersion.ps1')
 
-function ManifestOf([string]$Package, [string]$Version) {
+function New-PackageManifest([string]$Package, [string]$Version) {
     return @(
         '<?xml version="1.0" encoding="utf-8"?>'
         '<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">'
@@ -28,7 +28,7 @@ function ManifestOf([string]$Package, [string]$Version) {
     ) -join "`n"
 }
 
-function WriteNupkg([string]$Path, [string]$Package, [string]$Manifest) {
+function Write-ScenarioPackage([string]$Path, [string]$Package, [string]$Manifest) {
     $nupkg = [System.IO.Compression.ZipFile]::Open($Path, [System.IO.Compression.ZipArchiveMode]::Create)
     try {
         $writer = [System.IO.StreamWriter]::new($nupkg.CreateEntry("$Package.nuspec").Open(), [System.Text.UTF8Encoding]::new($false))
@@ -41,5 +41,5 @@ function WriteNupkg([string]$Path, [string]$Package, [string]$Manifest) {
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 Get-ChildItem -LiteralPath $OutputDirectory -Filter '*.nupkg' | Remove-Item
 foreach ($package in @(GetCompzePackages $RepositoryRoot)) {
-    WriteNupkg (Join-Path $OutputDirectory "$($package.PackageId).$($package.Version).nupkg") $package.PackageId (ManifestOf $package.PackageId $package.Version)
+    Write-ScenarioPackage (Join-Path $OutputDirectory "$($package.PackageId).$($package.Version).nupkg") $package.PackageId (New-PackageManifest $package.PackageId $package.Version)
 }

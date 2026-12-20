@@ -10,15 +10,15 @@ namespace ReleaseScripts.Specifications.HttpReads;
 /// A local web server that delays its first responses beyond the timeout set by <see cref="HttpReadRun"/>.<br/>
 /// Subsequent responses are immediate. Each identifies its request, such as <c>response to read 2</c>.
 /// </summary>
-sealed class LateAnsweringServer : IDisposable
+sealed class DelayedResponseServer : IDisposable
 {
-   /// <summary>The initial response delay, well beyond <see cref="HttpReadRun.TimeoutOfALateRead"/>.</summary>
-   static readonly TimeSpan Lateness = HttpReadRun.TimeoutOfALateRead * 3;
+   /// <summary>The initial response delay, well beyond <see cref="HttpReadRun.DelayedResponseTimeout"/>.</summary>
+   static readonly TimeSpan ResponseDelay = HttpReadRun.DelayedResponseTimeout * 3;
 
    readonly WebApplication _server;
-   int _readsGot;
+   int _requestCount;
 
-   LateAnsweringServer(int readsAnsweredLate)
+   DelayedResponseServer(int delayedResponseCount)
    {
       var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
       builder.Logging.ClearProviders();
@@ -26,8 +26,8 @@ sealed class LateAnsweringServer : IDisposable
       _server = builder.Build();
       _server.MapGet("/", async (HttpContext context) =>
       {
-         var read = Interlocked.Increment(ref _readsGot);
-         if(read <= readsAnsweredLate) await Task.Delay(Lateness, context.RequestAborted);
+         var read = Interlocked.Increment(ref _requestCount);
+         if(read <= delayedResponseCount) await Task.Delay(ResponseDelay, context.RequestAborted);
          return $"response to read {read}";
       });
       _server.Start();
@@ -38,10 +38,10 @@ sealed class LateAnsweringServer : IDisposable
    public Uri Address { get; }
 
    /// <summary>The request count, including requests with delayed responses.</summary>
-   public int ReadsGot => Volatile.Read(ref _readsGot);
+   public int RequestCount => Volatile.Read(ref _requestCount);
 
-   /// <summary>Starts a server that delays its first <paramref name="readsAnsweredLate"/> responses.</summary>
-   public static LateAnsweringServer ThatAnswersLate(int readsAnsweredLate) => new(readsAnsweredLate);
+   /// <summary>Starts a server that delays its first <paramref name="delayedResponseCount"/> responses.</summary>
+   public static DelayedResponseServer Start(int delayedResponseCount) => new(delayedResponseCount);
 
    public void Dispose() => ((IDisposable)_server).Dispose();
 }

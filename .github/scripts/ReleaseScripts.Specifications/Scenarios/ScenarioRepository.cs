@@ -97,12 +97,12 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
                                new Dictionary<string, string> { ["GITHUB_OUTPUT"] = outputsFile })
                 .Succeeded("Find-EarlierCiRunCoveringCommit.ps1");
       var outputs = File.ReadAllLines(outputsFile).Select(line => line.Split('=', 2)).ToDictionary(output => output[0], output => output[1], StringComparer.Ordinal);
-      long? runToWaitFor = outputs["run-to-wait-for"] is { Length: > 0 } id ? long.Parse(id, CultureInfo.InvariantCulture) : null;
-      var wait = runToWaitFor is null
+      long? pendingRunId = outputs["run-to-wait-for"] is { Length: > 0 } id ? long.Parse(id, CultureInfo.InvariantCulture) : null;
+      var wait = pendingRunId is null
                     ? null
-                    : RunPowerShell(["-File", ".github/scripts/Wait-ForTheCiRunItReliesOn.ps1", "-Repository", CompzeOnGitHub, "-RunId", $"{runToWaitFor}",
+                    : RunPowerShell(["-File", ".github/scripts/Wait-ForTheCiRunItReliesOn.ps1", "-Repository", CompzeOnGitHub, "-RunId", $"{pendingRunId}",
                                      "-TimeBetweenReads", timeBetweenReads.ToString("c", CultureInfo.InvariantCulture), "-LongestWait", longestWait.ToString("c", CultureInfo.InvariantCulture)]);
-      return new CiCoverageJobResults(commit, new ScriptRun(coverageSearch), skipsTestJobs: outputs["found"] == "true", runToWaitFor, wait is null ? null : new ScriptRun(wait));
+      return new CiCoverageJobResults(commit, new ScriptRun(coverageSearch), skipsTestJobs: outputs["found"] == "true", pendingRunId, wait is null ? null : new ScriptRun(wait));
    }
 
    /// <summary>
@@ -111,7 +111,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    /// </summary>
    public ReleaseChecksRun RunReleaseChecks()
    {
-      var run = RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-ReleaseChecksAsCreateReleasesDoes.ps1")]);
+      var run = RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-StagedReleaseChecks.ps1")]);
       return new ReleaseChecksRun(new ScriptRun(run), HeadCommit(), Path.Combine(Root, "release", "release.json"));
    }
 
