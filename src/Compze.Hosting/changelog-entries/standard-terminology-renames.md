@@ -1,4 +1,0 @@
-- **Renamed for standard terms, with no change in behavior.** Replace each sname on the left with the one on the right:
-  - `EndpointRegistryServer.ListensAt` → `Address`
-  - The parameter `listenAt` of `EndpointRegistryServer.StartListeningAt` → `address`
-  - `NetworkEndpointRegistry.OpenOnServerAt` → `Open`, and its parameter `registryServerListensAt` → `serverAddress`
