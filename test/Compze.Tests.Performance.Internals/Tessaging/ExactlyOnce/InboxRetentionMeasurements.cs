@@ -211,18 +211,20 @@ public class InboxRetentionMeasurements : UniversalTestBase
 
       const string Digits = "(SELECT 0 AS d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)";
 
-      ///<summary>Deletes one batch of the oldest retained rows, as a cleanup job's statement would.</summary>
+      ///<summary>Deletes one batch of the oldest retained rows, as a cleanup job's statement would, through an index in the order it<br/>
+      /// deletes them: the stream position's index, which here stands in for the index a job would have on when each row was handled.<br/>
+      /// Selecting them by status and ordering by the generated id sorted every retained row for each batch on MySQL: 3 to 5 s a batch.</summary>
       internal string CleanupBatchSql => TestEnv.SqlLayer.ValueFor(
          msSql: $"""
                  WITH oldest AS (SELECT TOP ({RowsACleanupBatchDeletes}) * FROM {Table}
-                                 WHERE Status = 1 AND SenderEndpointId = '{SenderOfTheRetainedTessages}' ORDER BY GeneratedId)
+                                 WHERE SenderEndpointId = '{SenderOfTheRetainedTessages}' ORDER BY DeliveryStreamSequenceNumber)
                  DELETE FROM oldest
                  """,
-         mySql: $"DELETE FROM {Table} WHERE Status = 1 AND SenderEndpointId = '{SenderOfTheRetainedTessages}' ORDER BY GeneratedId LIMIT {RowsACleanupBatchDeletes}",
+         mySql: $"DELETE FROM {Table} WHERE SenderEndpointId = '{SenderOfTheRetainedTessages}' ORDER BY DeliveryStreamSequenceNumber LIMIT {RowsACleanupBatchDeletes}",
          pgSql: $"""
                  DELETE FROM {Table} WHERE GeneratedId IN (SELECT GeneratedId FROM {Table}
-                                                           WHERE Status = 1 AND SenderEndpointId = '{SenderOfTheRetainedTessages}'::uuid
-                                                           ORDER BY GeneratedId LIMIT {RowsACleanupBatchDeletes})
+                                                           WHERE SenderEndpointId = '{SenderOfTheRetainedTessages}'::uuid
+                                                           ORDER BY DeliveryStreamSequenceNumber LIMIT {RowsACleanupBatchDeletes})
                  """);
 
       ///<summary>Runs <paramref name="workload"/>, and writes how much each of the server's counters grew over it, for each of its<br/>
