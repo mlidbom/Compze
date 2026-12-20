@@ -5,7 +5,9 @@ day (f1d3af771). Since 2026-11-26 one memory image at a time uses them, on Magnu
 `one-memory-image-per-storage`:** the store takes a process lock of the domain database at its first load, and what
 existed only for sharing is gone. What that was, and why it went, is in
 [Several memory images sharing the tables, 2026-11-24 to 2026-11-26](#several-memory-images-sharing-the-tables-2026-11-24-to-2026-11-26).
-The store as a whole is [the-taggregate-store.md](the-taggregate-store.md); this is its storage in tables.
+The store as a consumer uses it is the published page
+[the-memory-image-state-store.md](../../Compze.Teventive/Taggregates/_docs/the-memory-image-state-store.md); this is its
+storage in tables.
 
 **Magnus, 2026-11-26**, on two processes sharing a store's storage: "It is specifically built to be blazing fast for ONE
 process using it." "Trying to make it reliable for multiple processes would make complexity explode." "I figure compze
@@ -13,7 +15,7 @@ should forbid it and enforce it and we have to have some sort of handover." "I t
 somehow or it will not prevent another machine from violating this on the other three sql backends."
 
 **Magnus, 2026-11-24:** "We support all from scratch and as always we test using the matrix test attributes." SQL Server,
-PostgreSQL, MySQL and SQLite, every specification a `[PCT]`.
+PostgreSQL and MySQL, every specification a `[PCT]`.
 
 ## The headline
 
@@ -34,26 +36,26 @@ registrar.PgSqlDomainDatabase(connectionStringName)
 registrar.MemoryImageStateStore(store => store
    .Taggregate(() => new VocabNote())
    .Taggregate(() => new KanjiNote())
-   .WaitingForAnotherMemoryImageToReleaseTheStorage(WaitTimeout.Seconds(30))   //for a hand-over, if any
-   .StoredInTheDomainDatabase(rows => rows.StartingFromAMemoryPackCache(new DirectoryInfo(cacheFolder))));   //the cache, if any
+   .WaitForStorageRelease(WaitTimeout.Seconds(30))   //for a hand-over, if any
+   .StoreInDomainDatabase(rows => rows.UseMemoryPackCache(new DirectoryInfo(cacheFolder))));   //the cache, if any
 ```
 
-- **`MemoryImageStateStoreBuilder.StoredInTheDomainDatabase(Action<TaggregateRowsBuilder>? declare = null)`,**
-  beside `StoredInJsonFiles`. "The domain database" is Compze's term: the database an endpoint joins, declared with
+- **`MemoryImageStateStoreBuilder.StoreInDomainDatabase(Action<TaggregateRowsBuilder>? declare = null)`,**
+  beside `StoreInJsonFiles`. "The domain database" is Compze's term: the database an endpoint joins, declared with
   `MsSqlDomainDatabase(...)` and its siblings, whose connection every SQL layer the endpoint registers uses.
 - **Each row holds its class by the class's `TypeId`,** as the type map writes it (`TypeId.CanonicalString`), so that
   renaming or moving a class leaves its rows readable. Every class the store keeps needs a mapping: the store's first use
   throws, naming a class without one. Until 2026-12-20 a name each class was declared with, `rows.ClassNamed<T>("vocab")`,
   did the type map's job: it predated the store's move onto Compze's serializer, and was kept for that move's one-time
   migration ([We have storage that ignores the typeid mapping and just uses some hard-coded strings?](cloyt:topic?id=c8762a31b94d4b0b9a6071b304bb9cfd)).
-- **`MemoryImageStateStoreBuilder.WaitingForAnotherMemoryImageToReleaseTheStorage(WaitTimeout atMost)`,** for the files and
+- **`MemoryImageStateStoreBuilder.WaitForStorageRelease(WaitTimeout timeout)`,** for the files and
   the tables alike: see [One memory image at a time](#one-memory-image-at-a-time-the-tables-lock).
 - **`MsSqlMemoryImageStateStoreSqlLayer()`,** `PgSqlMemoryImageStateStoreSqlLayer()` and
   `MySqlMemoryImageStateStoreSqlLayer()`, in `Compze.Teventive.MemoryImageStateStore.MicrosoftSql`, `.PostgreSql` and
   `.MySql`: each contributes its schema and registers the store's SQL layer, internal, on the domain
   database's connection pool, and registers the domain database's process locks.
 - **The JSON is Compze's serializer's,** as in the files, readable through the database's own tools.
-- **`rows.StartingFromAMemoryPackCache(DirectoryInfo folder)`,** in Compze.Teventive.MemoryImageStateStore.MemoryPack: see
+- **`rows.UseMemoryPackCache(DirectoryInfo folder)`,** in Compze.Teventive.MemoryImageStateStore.MemoryPack: see
   [The load cache](#the-load-cache-2026-12-07).
 
 ## The tables
@@ -88,7 +90,7 @@ storage holds it until disposed.** The lock is the one an exactly-once endpoint 
   of the same process, since no lock is reentrant: a `TimeoutException` saying the tables are held by another,
   held for what, by which process, on which machine, and since when, as the holder recorded itself, and how to declare a
   wait. A first load that fails takes nothing, and the next use tries again.
-- **`WaitingForAnotherMemoryImageToReleaseTheStorage(atMost)`** has the first load wait for the holder to release the lock,
+- **`WaitForStorageRelease(timeout)`** has the first load wait for the holder to release the lock,
   trying every 100 milliseconds, so it isn't fair. For a hand-over, such as Cloyt's hub's: Compze doesn't tell the
   holder that another waits, the consumer's own hand-over does.
 - **Taking the tables advances their ownership generation before the first load.** The session holding the process lock
@@ -102,7 +104,7 @@ storage holds it until disposed.** The lock is the one an exactly-once endpoint 
   the generation. Its first load includes every write the former holder committed. The former holder's later writes
   fail, including deletes and `WriteAllToStorage`. Before handover, a write may still commit in the interval between
   session loss and the keepalive detecting it.
-- **A batch can hold the tables instead of a memory image** (`ITaggregateTables.RunHoldingTheTablesAsync`, 2026-12-09), for a
+- **A batch can hold the tables instead of a memory image** (`ITaggregateTables.RunWithTablesLockedAsync`, 2026-12-09), for a
   change to the rows, such as a conversion: Cloyt converts an installation's databases at an upgrade so. It takes the same
   lock, recording the batch's purpose as the holder, and advances the generation as a first load does, so a former holder
   whose session died writes nothing beside it. Then it runs the batch on the lock's session, through
@@ -118,7 +120,6 @@ storage holds it until disposed.** The lock is the one an exactly-once endpoint 
   the lock stays held until the process ends. A unit of work under way that hasn't prepared its write fails at its next use of
   the store, or as it prepares, and rolls back. Before this, a store disposed while a unit of work still ran released the lock
   at once, and the unit of work's write landed after the next memory image had taken the storage, over what that one wrote.
-  On SQLite only, its connection pool's own disposal refused the write by chance.
 
 ## Writing
 
@@ -161,7 +162,7 @@ What .NET's transactions do, verified on .NET 11 with Compze's participants:
   work that has yet to prepare refuses to write from that image. Once open units of work finish, the next use waits
   for outstanding writes to settle in the database, reads the committed rows and rebuilds the indexes. Failure during
   recovery leaves the store stopped for another attempt. The host can keep serving other stores.
-- **The files, `AcceptingNonAtomicCommitsWithADatabase()`,** commit after the database on every database.
+- **The files, `AllowNonAtomicCommitsWithDatabase()`,** commit after the database on every database.
 
 ## Loading, and writing everything anew
 
@@ -180,7 +181,7 @@ What .NET's transactions do, verified on .NET 11 with Compze's participants:
 - **`LoadFromStorage`** reads every row again, and reports a taggregate changed when the state its row holds isn't the state
   the store held, as the store's serializer and the consumer's options write state: the row's text is compared with what
   the store would write for the taggregate it held, and where it differs, the snapshot loaded from it is serialized too, as
-  for files (`SnapshotJson.HoldTheSameState`). For what another program changed, such as a restored backup.
+  for files (`SnapshotJson.HasSameState`). For what another program changed, such as a restored backup.
 - **`WriteAllToStorage`** writes every row anew, as the consumer's options write the snapshot now, in one transaction of its
   own, while no unit of work of the store is open.
 
@@ -223,7 +224,7 @@ really an optional feature to such a tool".
   database's rows costs a full read, never a wrong snapshot. Two stores sharing a folder is unsupported: they would
   overwrite each other's files.
 - **Rows are deserialized as they arrive,** on the loading threads, for every read, with or without a cache (Magnus's
-  go on the topic, 2026-12-07): `LoadingThreads.EachAsItIsRead`. Only the reading thread is in the read's transaction.
+  go on the topic, 2026-12-07): `LoadingThreads.MapAsRead`. Only the reading thread is in the read's transaction.
 - **Not done:** reading in slices on several connections, which only a start with a cold cache would gain from (the
   topic, 2026-12-07).
 
