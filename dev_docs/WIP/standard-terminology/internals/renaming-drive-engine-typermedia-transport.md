@@ -100,3 +100,21 @@ URI scheme, connection attempt timeout and cancellation retry interval.
 
 The **preface prefix** and **protocol version** precede the introduction. The **open and negotiate timeout**
 bounds the client's wait. The **rejected client close timeout** bounds the server's wait after a version mismatch.
+
+## Tessage validation
+
+The **design rules** validate tessage types. A **violation message** describes the combination that failed.
+The public design rules, mapping identifiers and serialized properties are unchanged.
+
+| Before | After |
+|---|---|
+| `TessageTypeInspector.MustBeITessage` | `TessageTypeInspector.TessageInterfaceRequirement` |
+| `TessageTypeInspector.CannotBeBothTommandAndTevent` | `TessageTypeInspector.TommandTeventExclusion` |
+| `TessageTypeInspector.CannotBeBothTommandAndTuery` | `TessageTypeInspector.TommandTueryExclusion` |
+| `TessageTypeInspector.CannotBeBothTeventAndTuery` | `TessageTypeInspector.TeventTueryExclusion` |
+| `TessageTypeInspector.CannotBeBothRemotableAndStrictlyLocal` | `TessageTypeInspector.RemotableStrictlyLocalExclusion` |
+| `TessageTypeInspector.CannotForbidAndRequireTransactionalSender` | `TessageTypeInspector.TransactionalSenderConflictRule` |
+| `TessageTypeInspector.WrapperTeventInterfaceMustBeGenericAndDeclareTypeParameterAsAsOutParameter` | `TessageTypeInspector.GenericWrapperTeventCovarianceRule` |
+| `TessageValidator.AttemptToSendStrictlyLocalTessageRemotelyException` | `TessageValidator.StrictlyLocalTessageRemoteSendException` |
+| `Validation.ITessageThatIsBothATommandAndATevent` | `Validation.ITommandTevent` |
+| `Validation.TessageThatMustBeSentTransactionallyYetIsTypermedia` | `Validation.TransactionRequiredTypermediaTessage` |

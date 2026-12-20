@@ -32,5 +32,5 @@ partial class CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent> :
       }
    }
 
-   public bool Handles(TTevent tevent) => _subscriptions.HasHandlersFor(PublisherTevent.WrapperTypeFor(tevent.GetType()));
+   public bool Handles(TTevent tevent) => _subscriptions.HasHandlersFor(PublisherTevent.GetWrapperType(tevent.GetType()));
 }

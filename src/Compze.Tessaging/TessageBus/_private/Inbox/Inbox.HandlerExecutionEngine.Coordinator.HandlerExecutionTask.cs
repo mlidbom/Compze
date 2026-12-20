@@ -358,7 +358,7 @@ partial class Inbox
                TransportTessage.TessageTypeEnum switch
                {
                   //The whole wrapped tevent travels the wire, so a received tevent arrives already wrapped; Wrapped normalizes and passes it through unchanged.
-                  TransportTessageType.ExactlyOnceTevent  => (tessage, unitOfWork, cancellationToken) => _executor.ExecuteTeventHandlersAsync(PublisherTevent.Wrapped((ITevent)tessage), unitOfWork, cancellationToken),
+                  TransportTessageType.ExactlyOnceTevent  => (tessage, unitOfWork, cancellationToken) => _executor.ExecuteTeventHandlersAsync(PublisherTevent.WrapIfNeeded((ITevent)tessage), unitOfWork, cancellationToken),
                   TransportTessageType.ExactlyOnceTommand => (tessage, unitOfWork, cancellationToken) => _executor.ExecuteTommandHandlerAsync((IExactlyOnceTommand)tessage, unitOfWork, cancellationToken),
                   TransportTessageType.BestEffortTevent => throw new ArgumentOutOfRangeException(),
                   _                                     => throw new ArgumentOutOfRangeException()

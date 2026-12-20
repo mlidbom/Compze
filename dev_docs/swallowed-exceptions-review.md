@@ -471,7 +471,7 @@ So Magnus can see these were checked. Each either surfaces the failure or is fil
   - `Inbox.FailureNotificationRepublisher.TryDeserialize`: one tessage of a walk, republished untyped, the
     failure logged.
   - `TeventStore.PersistMigrations`' per-taggregate catch, which aggregates and throws at the end.
-  - `TessageTypeDesignRules.TryFindViolationIn`, `MatrixTheoryDiscoverer`, and `TestingEndpointHost.DisposeAsync`, which
+  - `TessageTypeDesignRules.FindViolation`, `MatrixTheoryDiscoverer`, and `TestingEndpointHost.DisposeAsync`, which
     collect and throw.
   - `Compze.Must`'s `MustActions`: catching the expected exception is the assertion.
 - **Converting a failure to its meaning, then surfacing it:** `DatabaseProcessLockSession`'s keepalive (any failure

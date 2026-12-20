@@ -69,7 +69,7 @@ static class UnitOfWorkTeventPublisherRegistrar
 
    void PublishOnTheCallingThread(ITevent tevent)
    {
-      var wrappedTevent = PublisherTevent.Wrapped(tevent); //Routing operates on the publisher-identifying wrapper's type.
+      var wrappedTevent = PublisherTevent.WrapIfNeeded(tevent); //Routing operates on the publisher-identifying wrapper's type.
       var unitOfWork = UnitOfWorkToPublishWithin(wrappedTevent);
       var remoteDelivery = RemoteDeliveryFor(wrappedTevent);
       QueueForTheObserversAtTheCommitOf(unitOfWork, wrappedTevent);
@@ -80,7 +80,7 @@ static class UnitOfWorkTeventPublisherRegistrar
    public async Task PublishAsync(ITevent tevent, CancellationToken cancellationToken = default)
    {
       PublishingFromOutsideATaggregate.AssertIsNotATaggregatesTevent(tevent);
-      var wrappedTevent = PublisherTevent.Wrapped(tevent); //Routing operates on the publisher-identifying wrapper's type.
+      var wrappedTevent = PublisherTevent.WrapIfNeeded(tevent); //Routing operates on the publisher-identifying wrapper's type.
       var unitOfWork = UnitOfWorkToPublishWithin(wrappedTevent);
       var remoteDelivery = RemoteDeliveryFor(wrappedTevent);
       QueueForTheObserversAtTheCommitOf(unitOfWork, wrappedTevent);

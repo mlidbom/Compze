@@ -97,7 +97,7 @@ partial class Inbox
       /// read in the transaction that saves it, so that a body that can't be read rolls the registration back.</summary>
       IPublisherTevent<ITevent>? CreateObserverTevent(TransportTessage.Incoming tessage) =>
          tessage.TessageTypeEnum == TransportTessageType.ExactlyOnceTevent && _observationDispatcher.HasMatchingObservers(tessage.TessageTypeId.Type)
-            ? PublisherTevent.Wrapped((ITevent)tessage.GetOrDeserializeTessage())
+            ? PublisherTevent.WrapIfNeeded((ITevent)tessage.GetOrDeserializeTessage())
             : null;
 
       sealed class BatchRegistration(long? rejectedAt)
