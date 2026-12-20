@@ -246,45 +246,6 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
       }
    }
 
-   public class whose_first_memory_image_starts_on_tables_created_before_rows_held_the_hash_of_their_snapshot
-      : Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache
-   {
-      public whose_first_memory_image_starts_on_tables_created_before_rows_held_the_hash_of_their_snapshot() : base(TestDatabaseSchemas.CreatedByTheirUsers) {}
-
-      protected override async Task InitializeAsyncInternal()
-      {
-         await base.InitializeAsyncInternal();
-         ReserveTheDomainDatabase();
-         OnTheDatabase(TheTableAsAnEarlierVersionCreatedIt);
-         OnTheDatabase($"INSERT INTO {TheTable} (Id, TypeId, Snapshot) VALUES (@id, 'e4228dbd-7506-4665-a8a8-11b550e21672, 0', @snapshot)",
-                       ("@id", VocabId.Value),
-                       ("@snapshot", $$"""{"Id":"{{VocabId.Value}}","Question":"taberu","Meaning":"to eat"}"""));
-         await StartTheNextMemoryImageAsync();
-      }
-
-      [PCT] public void it_has_the_vocab_the_tables_held() => TheVocabsMeaningIn(TheMemoryImage).Must().Be("to eat");
-
-      public class and_the_next_memory_image_starts : whose_first_memory_image_starts_on_tables_created_before_rows_held_the_hash_of_their_snapshot
-      {
-         protected override async Task InitializeAsyncInternal()
-         {
-            await base.InitializeAsyncInternal();
-            await StartTheNextMemoryImageAsync();
-         }
-
-         [PCT] public void it_takes_the_vocab_from_the_cache_by_the_hash_the_database_computed_for_the_row_it_already_held() => TimesTheVocabsJsonWasRead.Must().Be(0);
-      }
-
-      ///<summary>The taggregate table as the store created it before its rows held the hash of their snapshot.</summary>
-      static string TheTableAsAnEarlierVersionCreatedIt => TestEnv.SqlLayer switch
-      {
-         SqlLayer.PgSql => $"CREATE TABLE {TheTable} (Id UUID NOT NULL PRIMARY KEY, TypeId VARCHAR(400) NOT NULL, Snapshot TEXT NOT NULL)",
-         SqlLayer.MsSql => $"CREATE TABLE {TheTable} (Id uniqueidentifier NOT NULL, TypeId nvarchar(400) NOT NULL, Snapshot nvarchar(max) NOT NULL, CONSTRAINT PK_{TheTable} PRIMARY KEY CLUSTERED (Id))",
-         SqlLayer.MySql => $"CREATE TABLE {TheTable} (Id CHAR(36) NOT NULL, TypeId VARCHAR(400) NOT NULL, Snapshot LONGTEXT NOT NULL, PRIMARY KEY (Id)) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4",
-         _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
-      };
-   }
-
    public class after_a_memory_image_has_loaded_a_vocab_into_the_cache : Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache
    {
       const string CommittedQuestion = "the question whose acknowledgement was lost";

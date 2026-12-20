@@ -22,10 +22,6 @@ partial class MsSqlMemoryImageStateStoreSqlLayer
                CONSTRAINT PK_{Schema.TaggregateTable} PRIMARY KEY CLUSTERED ({Schema.Id})
            );
 
-       -- A table created before the hash existed gets it here, and SQL Server computes it for every row it holds.
-       IF COL_LENGTH('{Schema.TaggregateTable}', '{Schema.SnapshotHash}') IS NULL
-           ALTER TABLE {Schema.TaggregateTable} ADD {SnapshotHashColumn};
-
        IF OBJECT_ID('{Schema.Ownership}', 'U') IS NULL
           CREATE TABLE {Schema.Ownership} (Slot int PRIMARY KEY CHECK (Slot = 1), {Schema.Generation} bigint NOT NULL);
 

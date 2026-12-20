@@ -238,8 +238,7 @@ public sealed class MemoryImageStateStoreBuilder
    /// still being read. <b>A cache</b> that a package of its own plugs in, such as Compze.Teventive.MemoryImageStateStore.MemoryPack's<br/>
    /// <c>StartingFromAMemoryPackCache(folder)</c>, has a load read only each row's id and the hash of its snapshot, which the database computes<br/>
    /// whenever the row is written, take each snapshot the cache holds with the row's hash from the cache, and read only the other rows.<br/>
-   /// Whatever changed a row, the store, a restored backup or a change by hand, changed its hash, so the cache can't hold it stale.<br/>
-   /// The tables of an earlier version of the store get the hash's column at the first start, which computes the hash of every row.</remarks>
+   /// Whatever changed a row, the store, a restored backup or a change by hand, changed its hash, so the cache can't hold it stale.</remarks>
    public MemoryImageStateStoreBuilder StoredInTheDomainDatabase(Action<TaggregateRowsBuilder>? declare = null)
    {
       var rows = new TaggregateRowsBuilder();

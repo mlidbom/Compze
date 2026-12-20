@@ -198,8 +198,9 @@ really an optional feature to such a tool".
 - **The database computes the hash, as a stored generated column**, not the store as it writes:
   - Every write sets it, whatever writes the row: the store, a restored backup, a change by hand. A row edited by hand
     can't keep its old hash, so the cache can't serve it stale.
-  - A table of an earlier version gets the column, and every row its hash, when the first start of this version adds it.
-    No row is ever without a hash, so nothing treats a missing one specially.
+  - No row is ever without a hash, so nothing treats a missing one specially. Until 2026-12-20 a table of an earlier
+    version got the column at the first start; since the rows hold their class's `TypeId`, a table that old can't be
+    read without a conversion anyway, so that upgrade was removed.
   - The engines: PostgreSQL `sha256(convert_to(Snapshot, 'UTF8'))` through a function `MemoryImageSnapshotHash` declared
     immutable, since a generated column takes only immutable functions and `convert_to` is declared stable. SQL Server
     `HASHBYTES('SHA2_256', Snapshot)`, persisted, of the UTF-16 text. MySQL `UNHEX(SHA2(Snapshot, 256))`, stored.

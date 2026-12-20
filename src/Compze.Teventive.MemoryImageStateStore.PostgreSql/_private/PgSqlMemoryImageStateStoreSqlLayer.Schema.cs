@@ -25,8 +25,6 @@ partial class PgSqlMemoryImageStateStoreSqlLayer
            {SnapshotHashColumn}
        )
        """,
-      //A table created before the hash existed gets it here, and PostgreSQL computes it for every row it holds.
-      $"ALTER TABLE {Schema.TaggregateTable} ADD COLUMN IF NOT EXISTS {SnapshotHashColumn}",
       $"CREATE SEQUENCE IF NOT EXISTS {Schema.Ownership} AS bigint CACHE 1",
       $"""
        CREATE OR REPLACE FUNCTION WriteMemoryImageRow(expectedGeneration bigint, rowId uuid, rowClass text, rowSnapshot text)

@@ -1,7 +1,5 @@
 using System.Data.Common;
-using System.Globalization;
 using Compze.Abstractions;
-using Compze.Internals.TransactionsBX;
 using Compze.Internals.Sql.Common.Commands;
 using Compze.Internals.Sql.Common.ProcessLocks;
 using Compze.Internals.Sql.MySql.Commands;
@@ -20,19 +18,17 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 {
    readonly IMySqlConnectionPool _connectionPool;
 
-   ///<summary>The pool of its own on the database that the reads of a load run on, of two connections: the load's transaction's, and one<br/>
-   /// for the check outside it that <see cref="EnsureTheSchemaIsInitialized"/> makes as the first load reads. See<br/>
+   ///<summary>The pool of its own on the database that the reads of a load run on, of one connection, the load's transaction's: see<br/>
    /// <see cref="IMemoryImageStateStoreSqlLayer"/>.</summary>
    readonly IMySqlConnectionPool _loadsConnectionPool;
 
    readonly MySqlSqlLayerSchemaManager _schemaManager;
    readonly IDatabaseProcessLocks _processLocks;
-   readonly RunOnce _givingATableOfAnEarlierVersionItsSnapshotHash = new();
 
    internal MySqlMemoryImageStateStoreSqlLayer(IMySqlConnectionPool connectionPool, MySqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks)
    {
       _connectionPool = connectionPool;
-      _loadsConnectionPool = connectionPool.APoolOfItsOwn(IMemoryImageStateStoreSqlLayer.ApplicationNameOfTheLoadsConnections, maxPoolSize: 2);
+      _loadsConnectionPool = connectionPool.APoolOfItsOwn(IMemoryImageStateStoreSqlLayer.ApplicationNameOfTheLoadsConnections, maxPoolSize: 1);
       _schemaManager = schemaManager;
       _processLocks = processLocks;
    }
@@ -79,7 +75,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    ///<remarks>The locking read, whose locks last until the transaction ends, waits for outstanding writes and keeps the rows from changing.</remarks>
    public void ReadAll(IReadOnlyList<string> typeIds, Action<TaggregateRow> eachRow)
    {
-      EnsureTheSchemaIsInitialized();
+      _schemaManager.EnsureSchemaInitialized();
       _loadsConnectionPool.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)}) FOR SHARE;"),
                                      reader => HandEachRow(reader, eachRow));
    }
@@ -87,25 +83,9 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    ///<remarks>The locking read, whose locks last until the transaction ends, waits for outstanding writes and keeps the rows from changing.</remarks>
    public IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> typeIds)
    {
-      EnsureTheSchemaIsInitialized();
+      _schemaManager.EnsureSchemaInitialized();
       return _loadsConnectionPool.ReadRows(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)}) FOR SHARE;"),
                                            reader => new ListedRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), new SnapshotHash(reader.GetFieldValue<byte[]>(2))));
-   }
-
-   ///<summary>Creates the schema at the first use, and adds the hash's column to a table an earlier version created, which MySQL then<br/>
-   /// computes for every row the table holds.</summary>
-   ///<remarks>The column is checked for from here, rather than in the schema's SQL: MySQL has no <c>ADD COLUMN IF NOT EXISTS</c>, and a<br/>
-   /// conditional in SQL would need a procedure, which each consumer's database user would need privileges to create, or a user variable,<br/>
-   /// which a connection string may not allow. Outside any transaction, since MySQL commits the transaction an <c>ALTER TABLE</c> runs in.<br/>
-   /// Only one memory image at a time uses the tables, holding their lock as it loads, so no other adds the column meanwhile.</remarks>
-   void EnsureTheSchemaIsInitialized()
-   {
-      _schemaManager.EnsureSchemaInitialized();
-      _givingATableOfAnEarlierVersionItsSnapshotHash.RunIfFirstCall(() => TransactionScopeBX.SuppressAmbient(() =>
-      {
-         if(Convert.ToInt64(_loadsConnectionPool.ExecuteScalar(TheSnapshotHashColumnExists), CultureInfo.InvariantCulture) == 0)
-            _loadsConnectionPool.ExecuteNonQuery(AddTheSnapshotHashColumn);
-      }));
    }
 
    ///<remarks>In commands of at most <see cref="IdsPerCommand"/> ids each, so that no command's text grows with the store.</remarks>
