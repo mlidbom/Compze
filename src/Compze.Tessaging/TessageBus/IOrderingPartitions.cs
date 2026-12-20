@@ -10,7 +10,7 @@ namespace Compze.Tessaging.TessageBus;
 /// soon won't mend: such as the tessages for a recipient that is away. Nothing but the application brings a partition back.</remarks>
 ///<remarks>The application holds which partitions are offline: Compze stores none of it. In each process of the endpoint, every<br/>
 /// partition is online until taken offline, so the application takes offline what it holds offline as the endpoint starts, in<br/>
-/// its <see cref="ExactlyOnceEndpointBuilder.WhenClaimed"/> work, which runs before the endpoint handles anything.</remarks>
+/// its <see cref="ExactlyOnceEndpointBuilder.OnClaimed"/> work, which runs before the endpoint handles anything.</remarks>
 ///<remarks>A tessage that brings a partition back online must not be in it, or it is never handled.</remarks>
 public interface IOrderingPartitions
 {

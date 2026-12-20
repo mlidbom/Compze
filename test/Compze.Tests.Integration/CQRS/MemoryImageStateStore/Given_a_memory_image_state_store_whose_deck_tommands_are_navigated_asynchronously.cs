@@ -37,7 +37,7 @@ public class Given_a_memory_image_state_store_whose_deck_tommands_are_navigated_
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                            .Taggregate(dependencies => new StoredSentence(dependencies))
                                                            .Taggregate(StoredDeck.Empty)
-                                                           .StoredInTheDomainDatabase());
+                                                           .StoreInDomainDatabase());
       builder.Registrar.LocalTessagingEngine(engine => engine.RegisterTypermediaHandlers(handle => handle.Tommands
          .ForTommand(async (AddACardToTheDeckAfterAnAwait tommand, ITaggregateStoreUpdater taggregates) =>
           {

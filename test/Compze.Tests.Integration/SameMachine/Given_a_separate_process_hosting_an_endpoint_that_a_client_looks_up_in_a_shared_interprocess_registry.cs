@@ -58,7 +58,7 @@ public class Given_a_separate_process_hosting_an_endpoint_that_a_client_looks_up
    }
 
    ///<summary>A client's look-up of the endpoint in the shared registry, begun now.</summary>
-   private protected LookUpOfTheEndpoint AClientLooksTheEndpointUp() => new(_registry.AddressOfAsync(EndpointHostProcessEndpointIdentity.Id));
+   private protected LookUpOfTheEndpoint AClientLooksTheEndpointUp() => new(_registry.GetAddressAsync(EndpointHostProcessEndpointIdentity.Id));
 
    protected override async Task DisposeAsyncInternal()
    {

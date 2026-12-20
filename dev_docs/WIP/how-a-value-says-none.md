@@ -44,7 +44,7 @@ That is Newtonsoft’s member value. System.Text.Json wrote `{}`. For presence, 
 |---|---|---|
 | Property of a `NoteCreated` tevent, committed to a SQLite tevent store, then replayed in a new container | Both cases restored on the rebuilt `Note`. | Commit succeeded for both. Replay failed at `$.Tevent.Answer`, ambiguous object. |
 | Property of a `Remotable.ExactlyOnce.Tommand` | Registered tessaging serializer round-tripped both cases and preserved the case data. | Write succeeded. Read failed at `$.Answer` for both. This row exercises the serializer registration. |
-| `NoteSnapshot.Answer`, memory image state store with `StoredInJsonFiles` | Commit, actual file inspection, disposal and a fresh store all agreed for both cases. | Commit wrote the file. The next store failed loading it, identifying the path and the ambiguous union. |
+| `NoteSnapshot.Answer`, memory image state store with `StoreInJsonFiles` | Commit, actual file inspection, disposal and a fresh store all agreed for both cases. | Commit wrote the file. The next store failed loading it, identifying the path and the ambiguous union. |
 | `Box<SessionOrNone>` saved by `IDocumentDbUpdater.Save`, read in a new container from the SQLite document DB | Both cases restored. | Commit succeeded. Both reads failed at `$.Answer`. |
 | Mapped boxed union in `Box<object>` | Writes an outer `$type` for `SessionOrNone` and an inner `$type` for its active case. Reads both. | Writes the union’s `$type` alongside the flattened case properties. The reader resolves the union, then fails to identify the case. |
 | Same union in `Box<IChoice>` | Same two mapped identities. Reads both. | Fails **on write**. The mapped derived union’s converter does not support System.Text.Json polymorphism metadata. |
@@ -487,7 +487,7 @@ public class Probes
                 var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
                 builder.Registrar.RequireMappedTypesFromAssemblyContaining<Mapper>()
                     .CurrentTestsSerializersIfNotClonedContainer()
-                    .MemoryImageStateStore(store=>store.Taggregate(()=>new Note()).StoredInJsonFiles(folder, files=>files.FolderOf<Note>("notes")));
+                    .MemoryImageStateStore(store=>store.Taggregate(()=>new Note()).StoreInJsonFiles(folder, files=>files.FolderOf<Note>("notes")));
                 builder.Registrar.LocalTessagingEngine(_=>{});
                 return builder.Build();
             }

@@ -8,7 +8,7 @@ namespace Compze.Tessaging.Hosting.Testing._private;
 ///<summary>What a <see cref="TestingEndpointHost"/> gives each endpoint it hosts, but for a place in its private endpoint registry:<br/>
 /// the host's one tracker of tessages in flight, the transport the test chose, and an exactly-once endpoint's domain database, when<br/>
 /// the host was given a binding of it.<br/>
-/// The host offers it as <see cref="TestingEndpointHost.EnvironmentWithoutItsEndpointRegistry"/>, and its<br/>
+/// The host offers it as <see cref="TestingEndpointHost.EnvironmentWithoutEndpointRegistry"/>, and its<br/>
 /// <see cref="Compze.Hosting.EndpointHost.Environment"/> decorates it (<see cref="EnvironmentInTheTestingHostsEndpointRegistry"/>).</summary>
 sealed class EnvironmentWithoutTheTestingHostsEndpointRegistry : IEndpointEnvironment
 {

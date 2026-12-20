@@ -14,7 +14,7 @@ namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
 ///<summary>A host (<see cref="IEndpointHost"/>) starts two exactly-once endpoints: the first, an <see cref="EndpointStartSpecification.Announcer"/>, announces<br/>
 /// its address to an instance of its own of the specification's registry; the second's work when claimed<br/>
-/// (<see cref="ExactlyOnceEndpointBuilder.WhenClaimed"/>) waits for the first to run, then throws an <see cref="IOException"/>. The host's start<br/>
+/// (<see cref="ExactlyOnceEndpointBuilder.OnClaimed"/>) waits for the first to run, then throws an <see cref="IOException"/>. The host's start<br/>
 /// stops the first, so that it leaves no endpoint running, then throws an <see cref="AggregateException"/> of the second's failure to start,<br/>
 /// followed by any failure to stop the first.</summary>
 public abstract class When_the_second_endpoint_of_a_host_fails_to_start_once_the_first_has_started : EndpointStartSpecification
@@ -124,6 +124,6 @@ public abstract class When_the_second_endpoint_of_a_host_fails_to_start_once_the
       public static string Name => "SecondFailingToStart";
       public static EndpointId Id { get; } = new(Guid.Parse("4e493607-cab3-4706-bc5d-e3248ef3a448"));
 
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.WhenClaimed((_, _) => _itsWorkWhenClaimed());
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.OnClaimed((_, _) => _itsWorkWhenClaimed());
    }
 }

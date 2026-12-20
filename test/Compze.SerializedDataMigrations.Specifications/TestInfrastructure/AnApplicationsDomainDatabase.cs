@@ -91,7 +91,7 @@ public abstract class AnApplicationsDomainDatabase : UniversalTestBase
       TheDomainDatabase(builder.Registrar).TheMemoryImageStateStoresSqlLayer();
       builder.Registrar.MemoryImageStateStore(store => (version == 0 ? store.Taggregate(dependencies => new ReceiptBookAsOfVersion0(dependencies))
                                                                      : store.Taggregate(dependencies => new ReceiptBook(dependencies)))
-                                                 .StoredInTheDomainDatabase(rows =>
+                                                 .StoreInDomainDatabase(rows =>
                                                   {
                                                      if(loadCache != null) rows.StartingFromAMemoryPackCache(loadCache);
                                                   }));

@@ -20,7 +20,7 @@ public static class TaggregateFilesBuilderTestingCE
       /// <c>files =&gt; files.OnAFileSystemInMemory(earlier.RootResolver.Resolve&lt;IFileSystemInMemory&gt;()).FolderOf&lt;VocabNote&gt;("vocab")</c>.</summary>
       ///<remarks>Dispose the other container first, as a process that ends does; or leave it open, as a process that crashed leaves its store,<br/>
       /// and use it no more: on a file system in memory, nothing prevents the two stores from both using the files. To start as after a power<br/>
-      /// loss or a system crash, call <see cref="IFileSystemInMemory.RestartTheMachine"/> first.</remarks>
+      /// loss or a system crash, call <see cref="IFileSystemInMemory.RestartMachine"/> first.</remarks>
       public TaggregateFilesBuilder OnAFileSystemInMemory(IFileSystemInMemory files)
       {
          //review-naming: an overload of OnAFileSystemInMemory, taking another container's file system in memory as files.

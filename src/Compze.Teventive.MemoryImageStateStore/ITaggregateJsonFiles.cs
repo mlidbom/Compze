@@ -4,7 +4,7 @@ using Compze.Internals.Serialization;
 namespace Compze.Teventive.MemoryImageStateStore;
 
 ///<summary>The JSON files of a memory image state store composed with<br/>
-/// <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>:<br/>
+/// <see cref="MemoryImageStateStoreBuilder.StoreInJsonFiles"/>:<br/>
 /// the path and text of each taggregate's file. Resolved from the container when the store is stored<br/>
 /// in JSON files, on the disk or on a file system in memory.</summary>
 ///<remarks>The files are the consumer's artifact as much as the store's: JSON, so that they can be read, diffed and tracked in version<br/>
@@ -16,15 +16,15 @@ public interface ITaggregateJsonFiles
 {
    ///<summary>The full path of the file of the <typeparamref name="TTaggregate"/> <paramref name="id"/>, whether it exists yet or not.<br/>
    /// Throws if the store persists no <typeparamref name="TTaggregate"/>.</summary>
-   string PathOf<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
+   string GetPath<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
    ///<summary>The full path of the file of <paramref name="taggregate"/>, whether it exists yet or not: the path<br/>
-   /// <see cref="PathOf{TTaggregate}(EntityId)"/> gives for its class at runtime and its <see cref="IEntity.Id"/>.<br/>
+   /// <see cref="GetPath{TTaggregate}"/> gives for its class at runtime and its <see cref="IEntity.Id"/>.<br/>
    /// For code that holds taggregates of several classes through a type they share, such as a base class of theirs, and so can't<br/>
    /// name the class: it needs no switch over the classes the store persists.<br/>
    /// Throws if the store persists no taggregate of <paramref name="taggregate"/>'s own class. The store persists exactly the classes<br/>
    /// declared for it, so an instance of a class derived from a class the store persists throws too.</summary>
-   string PathOf(ITaggregate taggregate);
+   string GetPath(ITaggregate taggregate);
 
    ///<summary>The text the store would write for the current state of <paramref name="taggregate"/>, using its registered serializer.<br/>
    /// Encoding the result as UTF-8 gives the exact file bytes. The file need not exist.</summary>
@@ -44,5 +44,5 @@ public interface ITaggregateJsonFiles
    /// <paramref name="path"/> must be a full path: a relative one throws, rather than being read against the process's current folder.<br/>
    /// Combine a path that version control gives relative to a checkout with the checkout's folder first. Forward slashes are read as<br/>
    /// <see cref="Path.GetFullPath(string)"/> reads them.</remarks>
-   TaggregateOfAFile? TaggregateWhoseFileIs(string path);
+   TaggregateOfAFile? FindTaggregate(string path);
 }

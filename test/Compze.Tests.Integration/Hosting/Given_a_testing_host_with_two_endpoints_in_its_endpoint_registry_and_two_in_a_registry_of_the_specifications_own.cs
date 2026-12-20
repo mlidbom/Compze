@@ -19,7 +19,7 @@ namespace Compze.Tests.Integration.Hosting;
 ///<summary>
 /// A <see cref="TestingEndpointHost"/> hosting two endpoints in its <see cref="Compze.Hosting.EndpointHost.Environment"/>, which
 /// meet each other through the host's private endpoint registry, and two in its
-/// <see cref="TestingEndpointHost.EnvironmentWithoutItsEndpointRegistry"/>, decorated with a place in a registry the
+/// <see cref="TestingEndpointHost.EnvironmentWithoutEndpointRegistry"/>, decorated with a place in a registry the
 /// specification gives them, as a production composition decorates its production environment with its discovery: one only
 /// discovers through it, as Cloyt's hub discovers its UI, and the other takes part in it, as that UI does. Both
 /// pairs' answering endpoints answer the same tuery, each with its own name, so the answer tells which registry the asking
@@ -39,10 +39,10 @@ public class Given_a_testing_host_with_two_endpoints_in_its_endpoint_registry_an
 
       _askingEndpointInTheRegistryOfTheSpecification = _host.RegisterEndpoint(
          new AskingEndpointInTheRegistryOfTheSpecification(),
-         new EnvironmentWithADiscoveryOfItsOwn(_host.EnvironmentWithoutItsEndpointRegistry, it => it.DiscoverEndpointsThrough(_registryOfTheSpecification.Registry)));
+         new EnvironmentWithADiscoveryOfItsOwn(_host.EnvironmentWithoutEndpointRegistry, it => it.DiscoverEndpointsThrough(_registryOfTheSpecification.Registry)));
       _host.RegisterEndpoint(
          new AnsweringEndpointInTheRegistryOfTheSpecification(),
-         new EnvironmentWithADiscoveryOfItsOwn(_host.EnvironmentWithoutItsEndpointRegistry, it => it.ParticipateIn(_registryOfTheSpecification.Registry)));
+         new EnvironmentWithADiscoveryOfItsOwn(_host.EnvironmentWithoutEndpointRegistry, it => it.ParticipateIn(_registryOfTheSpecification.Registry)));
    }
 
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync();

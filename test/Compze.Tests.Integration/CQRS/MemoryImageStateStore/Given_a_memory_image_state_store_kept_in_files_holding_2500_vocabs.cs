@@ -41,14 +41,14 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.Register(Singleton.For<RecordedThreads>().CreatedBy(() => new RecordedThreads()));
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(TrackedTransient.For<ThreadRecordingVocab>().CreatedBy((TaggregateDependencies dependencies, RecordedThreads threads) => new ThreadRecordingVocab(dependencies, threads)))
-                                                 .LoadingOnThreads(loadingOnThreads)
+                                                 .LoadOnThreads(loadingOnThreads)
                                                  .Index<ThreadRecordingVocab, string>(vocab =>
                                                   {
                                                      _keyFunctionThreads.Record();
                                                      return KeysOfTheMeaning(vocab.Meaning);
                                                   })
                                                  .Index<ThreadRecordingVocab, int>(vocab => [vocab.Meaning.Length])
-                                                 .StoredInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache()
+                                                 .StoreInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache()
                                                                                                 .OnAFileSystemInMemory()
                                                                                                 .FolderOf<ThreadRecordingVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
@@ -66,11 +66,11 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
 
    string CacheFile => Path.Combine(_folder.FullName, ".state-store", "vocab.load-cache");
 
-   string FileOfVocab(int index) => _store.RootResolver.Resolve<ITaggregateJsonFiles>().PathOf<ThreadRecordingVocab>(_vocabIds[index]);
+   string FileOfVocab(int index) => _store.RootResolver.Resolve<ITaggregateJsonFiles>().GetPath<ThreadRecordingVocab>(_vocabIds[index]);
 
    ///<summary>Each vocab's id with its meaning, as the store holds them, in the order of the ids.</summary>
    IReadOnlyList<string> MeaningsOfTheVocabs =>
-      [.._store.RootResolver.Resolve<ITaggregateStoreBulkReader>().ReferencesToAll<ThreadRecordingVocab>().Select(it => $"{it.Id.Value}: {it.Current.Meaning}").Order(StringComparer.Ordinal)];
+      [.._store.RootResolver.Resolve<ITaggregateStoreBulkReader>().GetAllReferences<ThreadRecordingVocab>().Select(it => $"{it.Id.Value}: {it.Current.Meaning}").Order(StringComparer.Ordinal)];
 
    ///<summary>Each vocab's id with the meaning the unit of work gave it, the vocab of index <paramref name="changedIndex"/>, if any, with<br/>
    /// <paramref name="changedMeaning"/> instead, in the order of the ids.</summary>

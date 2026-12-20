@@ -43,7 +43,7 @@ public sealed class MemoryImageStateStoreBuilder
 
    WaitTimeout WaitForAnotherMemoryImageToReleaseTheStorage => _waitForAnotherMemoryImageToReleaseTheStorage ?? WaitTimeout.Zero;
 
-   ///<summary>The threads each load runs on: as <see cref="LoadingOnThreads"/> declares, or as many as the machine has physical cores.</summary>
+   ///<summary>The threads each load runs on: as <see cref="LoadOnThreads"/> declares, or as many as the machine has physical cores.</summary>
    LoadingThreads LoadingThreads => _loadingThreads ?? new LoadingThreads(Environment.PhysicalCoreCount);
 
    internal MemoryImageStateStoreBuilder(IComponentRegistrar registrar) => _registrar = registrar;
@@ -53,7 +53,7 @@ public sealed class MemoryImageStateStoreBuilder
    /// <c>store.Taggregate(dependencies =&gt; new Vocab(dependencies))</c>. The class and its snapshot type are inferred from the instances it builds.</summary>
    ///<remarks>A factory, not a parameterless constructor, so that the taggregates can be passed what they need. To pass them services<br/>
    /// of the container, use <see cref="Taggregate{TTaggregate}(ComponentRegistration{TTaggregate})"/>.</remarks>
-   ///<remarks><b>A load restores many taggregates at once,</b> on several threads (<see cref="LoadingOnThreads"/>): <paramref name="createEmpty"/>,<br/>
+   ///<remarks><b>A load restores many taggregates at once,</b> on several threads (<see cref="LoadOnThreads"/>): <paramref name="createEmpty"/>,<br/>
    /// and the class's constructor and <see cref="ISnapshotable{TSelf,TSnapshot}.RestoreFrom"/>, run for different taggregates at the same time.<br/>
    /// So a restore must not share mutable state with another's, such as a cache or a table in a static field, unless that state is thread safe.</remarks>
    public MemoryImageStateStoreBuilder Taggregate<TTaggregate, TSnapshot>(Func<TaggregateDependencies, ISnapshotable<TTaggregate, TSnapshot>> createEmpty)
@@ -74,7 +74,7 @@ public sealed class MemoryImageStateStoreBuilder
    /// <b>A taggregate's state must be its own.</b> Its services are for what it does with its own state. Reaching other taggregates<br/>
    /// through a service is what Compze doesn't recommend: a unit of work changes a private copy, so what a taggregate computes from<br/>
    /// other taggregates goes stale.</remarks>
-   ///<remarks><b>A load restores many taggregates at once,</b> on several threads (<see cref="LoadingOnThreads"/>): the registration, and the class's<br/>
+   ///<remarks><b>A load restores many taggregates at once,</b> on several threads (<see cref="LoadOnThreads"/>): the registration, and the class's<br/>
    /// constructor and <see cref="ISnapshotable{TSelf,TSnapshot}.RestoreFrom"/>, run for different taggregates at the same time. So a restore<br/>
    /// must not share mutable state with another's, such as a cache in a service, unless that state is thread safe.</remarks>
    public MemoryImageStateStoreBuilder Taggregate<TTaggregate>(ComponentRegistration<TTaggregate> registration) where TTaggregate : class, ITaggregate
@@ -132,7 +132,7 @@ public sealed class MemoryImageStateStoreBuilder
    /// by each key type: two indexes of one class need key types of their own. Declaring a second throws.<br/>
    /// <paramref name="keysOf"/> gives keys from the taggregate's own state alone, the same each time for the same state, and changes<br/>
    /// nothing, since it runs on instances other threads read at the same time. A load runs it for many taggregates at once, on its<br/>
-   /// threads (<see cref="LoadingOnThreads"/>), so whatever it shares with its other runs, such as a cache of its own, must be thread safe.<br/>
+   /// threads (<see cref="LoadOnThreads"/>), so whatever it shares with its other runs, such as a cache of its own, must be thread safe.<br/>
    /// What a lookup costs, and what a lookup during a commit can find, is in <see cref="ITaggregateIndex{TTaggregate,TKey}"/>'s documentation.</remarks>
    public MemoryImageStateStoreBuilder Index<TTaggregate, TKey>(Func<TTaggregate, IEnumerable<TKey>> keysOf) where TTaggregate : class, ITaggregate where TKey : notnull
    {
@@ -164,7 +164,7 @@ public sealed class MemoryImageStateStoreBuilder
    /// exactly-once outbox's and inbox's are; by .NET itself for a SQL Server connection opened outside Compze. A PostgreSQL or MySQL<br/>
    /// connection opened outside Compze isn't seen. A unit of work that only reads the store is never rejected, and a container<br/>
    /// may hold this store and the tevent store: only one transaction holding both is rejected. A consumer to whom that loss is<br/>
-   /// acceptable declares <see cref="TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase"/>.<br/>
+   /// acceptable declares <see cref="TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase"/>.<br/>
    /// The files commit as their transaction's one durable participant, in a single phase, so they never commit as part of a<br/>
    /// distributed transaction. A failure while writing a commit's journal rolls the unit of work back. <b>A failure after the journal<br/>
    /// is written stops the process</b> (<see cref="Environment.FailFast(string)"/>), such as a file another program holds for more<br/>
@@ -178,15 +178,15 @@ public sealed class MemoryImageStateStoreBuilder
    /// before the machine last started reads every file once, rather than trust the cache. The store leaves the marker as it closes too if a file<br/>
    /// it holds was written in the minute before, since that file may not be on the disk yet. After a crash of the process alone the cache is<br/>
    /// trusted, as that tears nothing.</remarks>
-   public MemoryImageStateStoreBuilder StoredInJsonFiles(DirectoryInfo folder, Action<TaggregateFilesBuilder> declare) =>
+   public MemoryImageStateStoreBuilder StoreInJsonFiles(DirectoryInfo folder, Action<TaggregateFilesBuilder> declare) =>
       DeclareFiles(_ => folder, declare);
 
-   ///<summary>As <see cref="StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>, for a folder that a service of<br/>
-   /// the container knows: <c>store.StoredInJsonFiles((CorpusPaths paths) => paths.Corpus, files => ...)</c>.</summary>
+   ///<summary>As <see cref="StoreInJsonFiles"/>, for a folder that a service of<br/>
+   /// the container knows: <c>store.StoreInJsonFiles((CorpusPaths paths) => paths.Corpus, files => ...)</c>.</summary>
    ///<remarks>The service is resolved from the container's root when the store is built, at its first use, or when<br/>
    /// <see cref="ITaggregateJsonFiles"/> is first resolved. So it can't be scoped: the root rejects a <typeparamref name="TService"/> that<br/>
    /// is scoped, or takes a scoped service, directly or through a tracked transient it takes.</remarks>
-   public MemoryImageStateStoreBuilder StoredInJsonFiles<TService>(Func<TService, DirectoryInfo> folderWith, Action<TaggregateFilesBuilder> declare) where TService : class =>
+   public MemoryImageStateStoreBuilder StoreInJsonFiles<TService>(Func<TService, DirectoryInfo> folderWith, Action<TaggregateFilesBuilder> declare) where TService : class =>
       DeclareFiles(resolver => folderWith(resolver.Resolve<TService>()), declare);
 
    ///<summary>Declares the store's JSON files, in the folder <paramref name="folderWith"/> finds with the services it resolves from<br/>
@@ -216,7 +216,7 @@ public sealed class MemoryImageStateStoreBuilder
    /// with <c>PgSqlDomainDatabase(...)</c>, beside the store's SQL layer for it, such as <c>PgSqlMemoryImageStateStoreSqlLayer()</c>,<br/>
    /// of the package Compze.Teventive.MemoryImageStateStore.PostgreSql or its siblings for SQL Server and MySQL. A row for each<br/>
    /// taggregate holds its class's <see cref="TypeId"/>, which the <see cref="ITypeMap"/> gives it, and exactly what Compze's serializer of<br/>
-   /// snapshots makes of its snapshot, as for <see cref="StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>.<br/>
+   /// snapshots makes of its snapshot, as for <see cref="StoreInJsonFiles"/>.<br/>
    /// <paramref name="declare"/>, if given, declares the cache the store starts from.<br/>
    /// A unit of work commits as one database transaction, which also holds whatever else the unit of work writes to the<br/>
    /// domain database, such as an exactly-once endpoint's inbox and outbox.</summary>
@@ -238,12 +238,12 @@ public sealed class MemoryImageStateStoreBuilder
    ///<remarks>If the outcome of a unit of work that wrote rows is in doubt, the memory image stops serving its state before releasing the<br/>
    /// taggregates' locks. Once open units of work finish, the next use reloads the committed rows and rebuilds the indexes. A use that<br/>
    /// cannot yet recover the image throws. A failed reload leaves the image stopped until a subsequent use recovers it.</remarks>
-   ///<remarks><b>A load deserializes the rows as they arrive,</b> on the loading threads (<see cref="LoadingOnThreads"/>), while the rest are<br/>
+   ///<remarks><b>A load deserializes the rows as they arrive,</b> on the loading threads (<see cref="LoadOnThreads"/>), while the rest are<br/>
    /// still being read. <b>A cache</b> that a package of its own plugs in, such as Compze.Teventive.MemoryImageStateStore.MemoryPack's<br/>
    /// <c>StartingFromAMemoryPackCache(folder)</c>, has a load read only each row's id and the hash of its snapshot, which the database computes<br/>
    /// whenever the row is written, take each snapshot the cache holds with the row's hash from the cache, and read only the other rows.<br/>
    /// Whatever changed a row, the store, a restored backup or a change by hand, changed its hash, so the cache can't hold it stale.</remarks>
-   public MemoryImageStateStoreBuilder StoredInTheDomainDatabase(Action<TaggregateRowsBuilder>? declare = null)
+   public MemoryImageStateStoreBuilder StoreInDomainDatabase(Action<TaggregateRowsBuilder>? declare = null)
    {
       var rows = new TaggregateRowsBuilder();
       declare?.Invoke(rows);
@@ -284,9 +284,9 @@ public sealed class MemoryImageStateStoreBuilder
    /// taggregate's for every index of its class; then many indexes at once file the taggregates under the keys, each index on one thread.<br/>
    /// A load of no more taggregates than one thread takes at a time runs on the thread that loads alone, whatever is declared, and so does<br/>
    /// the building of its indexes, key functions and filing both. The threads are started for each piece of work, and end with it.</remarks>
-   public MemoryImageStateStoreBuilder LoadingOnThreads(int atMost)
+   public MemoryImageStateStoreBuilder LoadOnThreads(int atMost)
    {
-      //review-naming: LoadingOnThreads, and its parameter atMost.
+      //review-naming: the parameter atMost of LoadOnThreads.
       State.Assert(_loadingThreads == null, () => "How many threads the store loads on is declared twice.");
       _loadingThreads = new LoadingThreads(atMost);
       return this;

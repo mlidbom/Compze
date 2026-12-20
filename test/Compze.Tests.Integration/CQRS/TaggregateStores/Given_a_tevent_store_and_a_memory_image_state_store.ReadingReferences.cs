@@ -16,8 +16,8 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
 
       public after_reading_references_to_all_users_and_vocab()
       {
-         _userReferences = BulkReader.ReferencesToAll<User>();
-         _vocabReferences = BulkReader.ReferencesToAll<StoredVocab>();
+         _userReferences = BulkReader.GetAllReferences<User>();
+         _vocabReferences = BulkReader.GetAllReferences<StoredVocab>();
       }
 
       [PCT] public void CurrentIfPresent_reads_the_instances_held_for_update() =>
@@ -55,7 +55,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
          taggregates.MoveNext().Must().BeFalse();
       }
 
-      [PCT] public void each_enumeration_of_StillPresent_skips_users_and_vocab_deleted_since_ReferencesToAll()
+      [PCT] public void each_enumeration_of_StillPresent_skips_users_and_vocab_deleted_since_GetAllReferences()
       {
          var users = _userReferences.StillPresent();
          var vocab = _vocabReferences.StillPresent();

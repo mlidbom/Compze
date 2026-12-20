@@ -44,7 +44,7 @@ sealed class FilesAsADurableParticipant : ISinglePhaseNotification
       $"This transaction holds another durable resource, such as a database connection, so a memory image state store with its storage in files, in {storesFolder}, can't take part in it. A crash between their commits would lose the files' change, "
     + "or, in an endpoint with exactly-once delivery, deliver a tevent about a change that was lost, or count a tessage as handled while its change was lost. "
     + "Compze can't make them commit as one. Put them in separate units of work, or, if that loss is acceptable, declare it on the store's files: "
-    + $"files => files.{nameof(TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase)}().";
+    + $"files => files.{nameof(TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase)}().";
 
    ///<summary>The transaction's decision, made by the files as its one durable participant: the write commits, or, if it fails before its<br/>
    /// journal is written, the transaction rolls back with the failure.</summary>

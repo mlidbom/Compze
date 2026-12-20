@@ -7,11 +7,11 @@ using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore;
 
-///<summary>Declares, for a memory image state store with its storage in files (<see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>),<br/>
+///<summary>Declares, for a memory image state store with its storage in files (<see cref="MemoryImageStateStoreBuilder.StoreInJsonFiles"/>),<br/>
 /// the folder each taggregate class's files are in, and the options that apply to all of them.</summary>
 ///<remarks>Write the options for all the files first, before the folders, so that none reads as an option of the class declared<br/>
-/// before it: <c>files => files.AcceptingNonAtomicCommitsWithADatabase().FolderOf&lt;VocabNote&gt;("vocab").FolderOf&lt;KanjiNote&gt;("kanji")</c>.<br/>
-/// They are <see cref="AcceptingNonAtomicCommitsWithADatabase"/>, the file system in memory for specifications in the<br/>
+/// before it: <c>files => files.AllowNonAtomicCommitsWithDatabase().FolderOf&lt;VocabNote&gt;("vocab").FolderOf&lt;KanjiNote&gt;("kanji")</c>.<br/>
+/// They are <see cref="AllowNonAtomicCommitsWithDatabase"/>, the file system in memory for specifications in the<br/>
 /// Compze.Teventive.MemoryImageStateStore.Testing namespace (<see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory(TaggregateFilesBuilder)"/>), and a<br/>
 /// cache a package of its own plugs in, such as Compze.Teventive.MemoryImageStateStore.MemoryPack's <c>StartingFromAMemoryPackCache()</c>.</remarks>
 public sealed class TaggregateFilesBuilder
@@ -64,20 +64,20 @@ public sealed class TaggregateFilesBuilder
    ///<summary>Accepts that a unit of work that writes the files and a database doesn't commit the two atomically: a crash between<br/>
    /// their commits loses the files' change, or, in an endpoint with exactly-once delivery, delivers a tevent about a change that was<br/>
    /// lost, or counts a tessage as handled while its change was lost. Without it such a unit of work is rejected: see<br/>
-   /// <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>.</summary>
+   /// <see cref="MemoryImageStateStoreBuilder.StoreInJsonFiles"/>.</summary>
    ///<remarks>The files then commit when the unit of work commits, which is after the database has committed, whichever the database: each<br/>
    /// of Compze's connections commits as its transaction's decision. A failure committing them stops the process<br/>
    /// (<see cref="Environment.FailFast(string)"/>), since the transaction can no longer roll back by then.<br/>
    /// A database commit whose outcome is unknown, as when the connection breaks while it commits, leaves the transaction in doubt, and the<br/>
    /// files don't commit, though the database may have: the files then lose the change, as in a crash between the two commits.</remarks>
-   public TaggregateFilesBuilder AcceptingNonAtomicCommitsWithADatabase()
+   public TaggregateFilesBuilder AllowNonAtomicCommitsWithDatabase()
    {
       State.Assert(!IsAcceptingNonAtomicCommitsWithADatabase, () => "That the files accept commits that aren't atomic with a database's is declared twice.");
       IsAcceptingNonAtomicCommitsWithADatabase = true;
       return this;
    }
 
-   ///<summary>Whether <see cref="AcceptingNonAtomicCommitsWithADatabase"/> is declared.</summary>
+   ///<summary>Whether <see cref="AllowNonAtomicCommitsWithDatabase"/> is declared.</summary>
    internal bool IsAcceptingNonAtomicCommitsWithADatabase { get; private set; }
 
    internal IReadOnlyCollection<FilesOfAClass.Declaration> Declarations => _declarations.Values;

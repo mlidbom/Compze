@@ -25,7 +25,7 @@ messages for a recipient who is away.
 ## What the application does
 
 - **It stores which partitions are offline.** Compze stores none of it. In each process of the endpoint, every partition
-  is online until taken offline, so the application takes offline what it has stored as offline in its `WhenClaimed` work,
+  is online until taken offline, so the application takes offline what it has stored as offline in its `OnClaimed` work,
   which runs before the endpoint handles anything.
 - **In a unit of work, it calls `IOrderingPartitions` once the unit of work has committed,** with `OnCommittedSuccessfully`, as above.
 - **A tessage that brings a partition back online must not be in it,** or it is never handled.

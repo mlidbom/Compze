@@ -8,7 +8,7 @@ using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 namespace Compze.Tests.Integration.CQRS.TaggregateStores;
 
-///<summary><see cref="ITaggregateStoreBulkReader.ReferencesToAll{TTaggregate}"/> through an interface that two classes the memory image state<br/>
+///<summary><see cref="ITaggregateStoreBulkReader.GetAllReferences{TTaggregate}"/> through an interface that two classes the memory image state<br/>
 /// store keeps implement: <see cref="IStoredNote"/>, which the vocab and the sentence are, and the deck is not.</summary>
 public partial class Given_a_tevent_store_and_a_memory_image_state_store
 {
@@ -25,13 +25,13 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
                StoredDeck.Create(taggregates, new EntityId(Guid.NewGuid()));
             });
 
-         IReadOnlyList<EntityId> EveryNote => [..BulkReader.ReferencesToAll<IStoredNote>().Select(it => it.Id)];
+         IReadOnlyList<EntityId> EveryNote => [..BulkReader.GetAllReferences<IStoredNote>().Select(it => it.Id)];
 
          [PCT] public void the_bulk_reader_gives_every_note_as_the_vocab_and_the_sentence() =>
             EveryNote.Must().Satisfy(it => it.Count == 2 && it.ToHashSet().SetEquals([_vocabId, _sentenceId]));
 
          [PCT] public void each_note_the_bulk_reader_gives_reads_as_its_own_class() =>
-            BulkReader.ReferencesToAll<IStoredNote>().Select(it => it.Current.GetType()).ToHashSet().Must().Satisfy(it => it.SetEquals([typeof(StoredVocab), typeof(StoredSentence)]));
+            BulkReader.GetAllReferences<IStoredNote>().Select(it => it.Current.GetType()).ToHashSet().Must().Satisfy(it => it.SetEquals([typeof(StoredVocab), typeof(StoredSentence)]));
 
          public class and_a_third_unit_of_work_deletes_the_vocab_adds_a_second_sentence_and_reads_every_note : and_a_second_unit_of_work_adds_a_sentence_and_a_deck
          {

@@ -68,7 +68,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                            .WaitingForAnotherMemoryImageToReleaseTheStorage(waitingForAnotherMemoryImageToReleaseTheStorage)
-                                                           .StoredInTheDomainDatabase());
+                                                           .StoreInDomainDatabase());
       builder.Registrar.LocalTessagingEngine(_ => {});
       return builder.Build();
    }

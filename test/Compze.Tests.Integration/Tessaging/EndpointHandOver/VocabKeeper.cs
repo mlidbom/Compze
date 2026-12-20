@@ -63,7 +63,7 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
    protected override void RegisterComponents(IComponentRegistrar registrar) =>
       registrar.RequireIntegrationTestTypeMappings()
                .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                     .StoredInTheDomainDatabase())
+                                                     .StoreInDomainDatabase())
                .Register(Singleton.For<ComponentWhoseDisposalPassesThroughAGate>().CreatedBy(() => new ComponentWhoseDisposalPassesThroughAGate(_containerDisposal)));
 
    protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle
@@ -81,9 +81,9 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
    {
       endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
-      if(_handOverWaitingAtMost is {} waitingAtMost) endpoint.HandsOverBetweenProcesses(waitingAtMost);
-      if(_workWhenAskedToHandOver is {} workWhenAskedToHandOver) endpoint.WhenAskedToHandOver(workWhenAskedToHandOver);
-      endpoint.WhenClaimed(async (resolver, cancellationToken) =>
+      if(_handOverWaitingAtMost is {} waitingAtMost) endpoint.EnableProcessHandover(waitingAtMost);
+      if(_workWhenAskedToHandOver is {} workWhenAskedToHandOver) endpoint.OnHandoverRequested(workWhenAskedToHandOver);
+      endpoint.OnClaimed(async (resolver, cancellationToken) =>
       {
          resolver.Resolve<ComponentWhoseDisposalPassesThroughAGate>(); //Created, so that the container disposes it.
          if(resolver.Resolve<ITaggregateStoreReader>().TryGet<StoredVocab>(_vocabId, out var vocab))

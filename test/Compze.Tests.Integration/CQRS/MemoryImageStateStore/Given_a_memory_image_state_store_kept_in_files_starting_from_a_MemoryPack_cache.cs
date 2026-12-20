@@ -43,7 +43,7 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
 
    ITaggregateStoreReader Reader => Store.RootResolver.Resolve<ITaggregateStoreReader>();
 
-   IReadOnlyList<Guid> IdsOfAllVocabs => [..Store.RootResolver.Resolve<ITaggregateStoreBulkReader>().ReferencesToAll<CachedVocab>().Select(it => it.Id.Value).Order()];
+   IReadOnlyList<Guid> IdsOfAllVocabs => [..Store.RootResolver.Resolve<ITaggregateStoreBulkReader>().GetAllReferences<CachedVocab>().Select(it => it.Id.Value).Order()];
 
    ///<summary>Disposes the store started last, if any, as a process does as it ends, and starts another on the folder, as the next process<br/>
    /// does, and has it load the files, as its first use does: one memory image at a time uses a store's files.</summary>
@@ -60,10 +60,10 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
       {
          if(_keepsVocabsWithTags)
             store.Taggregate(dependencies => new CachedVocabWithTags(dependencies))
-                 .StoredInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache().FolderOf<CachedVocabWithTags>("vocab"));
+                 .StoreInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache().FolderOf<CachedVocabWithTags>("vocab"));
          else
             store.Taggregate(dependencies => new CachedVocab(dependencies))
-                 .StoredInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache().FolderOf<CachedVocab>("vocab"));
+                 .StoreInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache().FolderOf<CachedVocab>("vocab"));
       });
       builder.Registrar.LocalTessagingEngine(_ => {});
       _store = builder.Build();
@@ -73,7 +73,7 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
       void LoadTheFiles()
       {
          var bulkReader = Store.RootResolver.Resolve<ITaggregateStoreBulkReader>();
-         _ = _keepsVocabsWithTags ? bulkReader.ReferencesToAll<CachedVocabWithTags>().Count : bulkReader.ReferencesToAll<CachedVocab>().Count;
+         _ = _keepsVocabsWithTags ? bulkReader.GetAllReferences<CachedVocabWithTags>().Count : bulkReader.GetAllReferences<CachedVocab>().Count;
       }
    }
 
@@ -222,7 +222,7 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
       [PCT] public void fails_naming_the_snapshot_type() =>
          Invoking(() => TestEnv.DIContainer.CreateTestingContainerBuilder()
                                .Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                                   .StoredInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache().FolderOf<StoredVocab>("vocab"))))
+                                                                   .StoreInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache().FolderOf<StoredVocab>("vocab"))))
            .Must().Throw<InvalidOperationException>()
            .Which.Message.Must().Contain(nameof(StoredVocabSnapshot));
    }

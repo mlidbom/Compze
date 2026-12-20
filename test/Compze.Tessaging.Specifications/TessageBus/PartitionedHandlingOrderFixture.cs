@@ -216,7 +216,7 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
          endpoint.PartitionTheHandlingOrderBy(_specification.OrderingPartitionOf)
-                 .WhenClaimed(_specification.TakeOfflineThePartitionsHeldOfflineAsync)
+                 .OnClaimed(_specification.TakeOfflineThePartitionsHeldOfflineAsync)
                  .Registrar.Register(Singleton.For<TimeProvider>().Instance(_specification._clock));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();

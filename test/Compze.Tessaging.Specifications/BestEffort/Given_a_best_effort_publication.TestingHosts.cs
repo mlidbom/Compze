@@ -83,7 +83,7 @@ public partial class Given_a_best_effort_publication
 
    static async Task<BestEffortEndpoint> StartPublisherAsync(TestingEndpointHost host, ControlledEndpointDiscovery discovery, ControlledEndpointDiscovery.Peer subscriber)
    {
-      var sender = host.RegisterEndpoint(new Publisher(), new DiscoverThrough(host.EnvironmentWithoutItsEndpointRegistry, discovery));
+      var sender = host.RegisterEndpoint(new Publisher(), new DiscoverThrough(host.EnvironmentWithoutEndpointRegistry, discovery));
       await host.StartAsync();
       await discovery.DiscoverAsync(sender, subscriber);
       return sender;

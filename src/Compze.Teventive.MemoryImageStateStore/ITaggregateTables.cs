@@ -4,7 +4,7 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Teventive.MemoryImageStateStore;
 
-///<summary>The tables of a memory image state store with its storage in the domain database (<see cref="MemoryImageStateStoreBuilder.StoredInTheDomainDatabase"/>),<br/>
+///<summary>The tables of a memory image state store with its storage in the domain database (<see cref="MemoryImageStateStoreBuilder.StoreInDomainDatabase"/>),<br/>
 /// which one holder at a time holds: held here for a batch of the consumer's own, such as a conversion of the rows, that must run while no<br/>
 /// memory image loads them. Resolved from a container that registers the store's SQL layer for its domain database, such as with<br/>
 /// <c>PgSqlMemoryImageStateStoreSqlLayer()</c> of Compze.Teventive.MemoryImageStateStore.PostgreSql, or its siblings for SQL Server and MySQL.</summary>

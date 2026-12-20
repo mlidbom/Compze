@@ -272,7 +272,7 @@ public static class Program
    {
       var line = await Console.In.ReadLineAsync() ?? throw new InvalidOperationException("The specification ended this process's standard input without saying how to stop its endpoint.");
       if(line.StartsWith(HandOverToASuccessorWithin, StringComparison.Ordinal))
-         await endpoint.HandOverToASuccessorAsync(TimeSpan.FromMilliseconds(int.Parse(line[HandOverToASuccessorWithin.Length..], CultureInfo.InvariantCulture)));
+         await endpoint.HandOverToSuccessorAsync(TimeSpan.FromMilliseconds(int.Parse(line[HandOverToASuccessorWithin.Length..], CultureInfo.InvariantCulture)));
       else if(line == StopWithoutASuccessor)
          await endpoint.StopAsync();
       else

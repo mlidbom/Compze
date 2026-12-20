@@ -39,7 +39,7 @@ public class ExactlyOnceEndpoint : Endpoint
    CancellationTokenSource? _stopWatchingForAnAsk;
    Task _watchingForAnAsk = Task.CompletedTask;
 
-   ///<summary>Cancels the work run when requested to hand over (<see cref="ExactlyOnceEndpointBuilder.WhenAskedToHandOver"/>): once no process<br/>
+   ///<summary>Cancels the work run when requested to hand over (<see cref="ExactlyOnceEndpointBuilder.OnHandoverRequested"/>): once no process<br/>
    /// requests the endpoint any more, or once a stop under way is forced. Created with the watch for a request, and disposed once it has ended.</summary>
    CancellationTokenSource? _cancelTheWorkWhenAskedToHandOver;
 
@@ -114,7 +114,7 @@ public class ExactlyOnceEndpoint : Endpoint
       }
    }
 
-   ///<summary>Runs the work declared with <see cref="ExactlyOnceEndpointBuilder.WhenAskedToHandOver"/>, in the order declared, each whatever<br/>
+   ///<summary>Runs the work declared with <see cref="ExactlyOnceEndpointBuilder.OnHandoverRequested"/>, in the order declared, each whatever<br/>
    /// the work before it threw, with the token of <see cref="_cancelTheWorkWhenAskedToHandOver"/>, and returns what it failed on: null when<br/>
    /// nothing. While the work runs, the endpoint polls whether a process still requests it, until the work has ended, or until<br/>
    /// <paramref name="stopWatching"/> ends the polling, as a stop does.</summary>
@@ -130,7 +130,7 @@ public class ExactlyOnceEndpoint : Endpoint
 
       return failures.IsEmpty ? null : new AggregateException(
          $"Endpoint '{Name}' ({Id}) was requested to hand itself over to another process, and the work its declaration gives it to run when requested to, with "
-       + $"{nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.WhenAskedToHandOver)}, failed. The endpoint handed itself over all the same, "
+       + $"{nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.OnHandoverRequested)}, failed. The endpoint handed itself over all the same, "
        + "so work of the application's that still ran through it may have been rejected, or found the endpoint's container disposed.", failures);
 
       async Task RunEachWorkThenStopLookingAsync()
@@ -185,7 +185,7 @@ public class ExactlyOnceEndpoint : Endpoint
       //refactor: A stop that the work run when asked to hand over begins itself, by awaiting IEndpoint.StopAsync or the endpoint's
       //   disposal, waits here for that work, which waits for the stop: a deadlock until the stop's 30-second grace and 5-second final
       //   join have run out, when the stop's TimeoutException fails the work, and the stop goes on. It is documented on
-      //   ExactlyOnceEndpointBuilder.WhenAskedToHandOver, not refused: refusing it would need an async-local mark of the work, which
+      //   ExactlyOnceEndpointBuilder.OnHandoverRequested, not refused: refusing it would need an async-local mark of the work, which
       //   work that it starts and doesn't await would carry too (compze-owner-rep's review, 2026-12-10).
       await _watchingForAnAsk.caf(ConfigureAwaitOptions.SuppressThrowing);
       await cancellingTheWorkWhenForced.DisposeAsync().caf();
@@ -195,7 +195,7 @@ public class ExactlyOnceEndpoint : Endpoint
       cancelTheWork.Dispose();
    }
 
-   ///<summary>Runs the work declared with <see cref="ExactlyOnceEndpointBuilder.WhenClaimed"/>, in the order declared.</summary>
+   ///<summary>Runs the work declared with <see cref="ExactlyOnceEndpointBuilder.OnClaimed"/>, in the order declared.</summary>
    private protected override async Task RunTheWorkWhenClaimedAsync(CancellationToken cancellationToken)
    {
       foreach(var work in _workWhenClaimed) await work(ServiceLocator, cancellationToken).caf();

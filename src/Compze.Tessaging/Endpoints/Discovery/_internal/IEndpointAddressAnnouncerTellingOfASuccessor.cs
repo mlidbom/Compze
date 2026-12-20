@@ -1,7 +1,7 @@
 namespace Compze.Tessaging.Endpoints.Discovery._internal;
 
 ///<summary>An <see cref="IEndpointAddressAnnouncer"/> that can tell those who look an endpoint up that a successor, a new instance of<br/>
-/// the endpoint, is coming: what an endpoint that stops for a successor (<see cref="IEndpoint.HandOverToASuccessorAsync"/>) retracts its<br/>
+/// the endpoint, is coming: what an endpoint that stops for a successor (<see cref="IEndpoint.HandOverToSuccessorAsync"/>) retracts its<br/>
 /// address through. An announcer that isn't one has the address retracted plainly.</summary>
 interface IEndpointAddressAnnouncerTellingOfASuccessor : IEndpointAddressAnnouncer
 {

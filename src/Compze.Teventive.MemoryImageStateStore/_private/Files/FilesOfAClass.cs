@@ -34,7 +34,7 @@ sealed class FilesOfAClass
    ///<summary>The taggregate whose file <paramref name="fullPath"/> is, or null when it is no taggregate's file of the class: the id its<br/>
    /// name gives, if <see cref="FileOf"/> gives that id's file as <paramref name="fullPath"/>, ignoring case, so that the layout is<br/>
    /// written once, in <see cref="FileOf"/>. A name that is the empty id is no taggregate's: no taggregate has that id.</summary>
-   internal TaggregateOfAFile? TaggregateWhoseFileIs(string fullPath) =>
+   internal TaggregateOfAFile? FindTaggregate(string fullPath) =>
       Guid.TryParse(Path.GetFileNameWithoutExtension(fullPath), out var id)
    && id != Guid.Empty
    && FileOf(new EntityId(id)).EqualsOrdinalIgnoreCase(fullPath)

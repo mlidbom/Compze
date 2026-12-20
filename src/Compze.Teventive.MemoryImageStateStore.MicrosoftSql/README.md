@@ -14,7 +14,7 @@ dotnet add package Compze.Teventive.MemoryImageStateStore.MicrosoftSql
 
 ## What's in this package?
 
-- **`MsSqlMemoryImageStateStoreSqlLayer()`** — declared beside the domain database, `registrar.MsSqlDomainDatabase(connectionStringName).MsSqlMemoryImageStateStoreSqlLayer()`, it contributes the store's tables to the database's schema and registers their SQL, for a store composed with `StoredInTheDomainDatabase(...)`.
+- **`MsSqlMemoryImageStateStoreSqlLayer()`** — declared beside the domain database, `registrar.MsSqlDomainDatabase(connectionStringName).MsSqlMemoryImageStateStoreSqlLayer()`, it contributes the store's tables to the database's schema and registers their SQL, for a store composed with `StoreInDomainDatabase(...)`.
 - **Each row holds the hash of its snapshot,** a column the database computes as it writes the row. A store's start reads only each row's id and hash, and the snapshots of the rows its cache doesn't hold with that hash, when it starts from a cache such as Compze.Teventive.MemoryImageStateStore.MemoryPack's.
 
 ## Related packages

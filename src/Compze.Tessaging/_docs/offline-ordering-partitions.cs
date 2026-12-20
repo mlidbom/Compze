@@ -44,7 +44,7 @@ class DeliveryEndpoint : ExactlyOnceEndpointDeclaration<DeliveryEndpoint>, IEndp
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint
       .PartitionTheHandlingOrderBy(tessage => tessage is IMessageTevent message ? message.RecipientId : null)
       //Compze holds nothing of which partitions are offline: the application takes them offline as the endpoint starts.
-      .WhenClaimed((resolver, _) =>
+      .OnClaimed((resolver, _) =>
       {
          var partitions = resolver.Resolve<IOrderingPartitions>();
          foreach(var recipient in resolver.Resolve<IRecipientsAway>().All()) partitions.TakeOffline(recipient);

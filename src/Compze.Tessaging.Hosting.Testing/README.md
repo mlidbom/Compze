@@ -71,7 +71,7 @@ var fatalStop = await host.AwaitFatalStopOfAsync(subscriber);
 
 ## Give an endpoint the discovery its production composition gives it
 
-Every endpoint registered in the host's `Environment` takes part in the host's private registry, and an endpoint discovers through exactly one registry. So an endpoint that should discover as it does in production, such as through another application's registry, runs in `EnvironmentWithoutItsEndpointRegistry` instead. It gives the endpoint everything `Environment` does but a place in the host's registry: the host's tracking of tessages in flight, the transport and the domain database. Decorate it with the endpoint's discovery, as the production composition decorates its production environment, and register the endpoint in the decorator:
+Every endpoint registered in the host's `Environment` takes part in the host's private registry, and an endpoint discovers through exactly one registry. So an endpoint that should discover as it does in production, such as through another application's registry, runs in `EnvironmentWithoutEndpointRegistry` instead. It gives the endpoint everything `Environment` does but a place in the host's registry: the host's tracking of tessages in flight, the transport and the domain database. Decorate it with the endpoint's discovery, as the production composition decorates its production environment, and register the endpoint in the decorator:
 
 ```csharp
 sealed class DiscoveringTheBackOffice(IEndpointEnvironment ofTheHost, IEndpointRegistry backOffice) : IEndpointEnvironment
@@ -89,7 +89,7 @@ sealed class DiscoveringTheBackOffice(IEndpointEnvironment ofTheHost, IEndpointR
 }
 
 var frontend = host.RegisterEndpoint(new FrontendEndpointDeclaration(),
-                                     new DiscoveringTheBackOffice(host.EnvironmentWithoutItsEndpointRegistry, backOfficeRegistry));
+                                     new DiscoveringTheBackOffice(host.EnvironmentWithoutEndpointRegistry, backOfficeRegistry));
 ```
 
 Such an endpoint finds none of the host's other endpoints, and none of them finds it. `AwaitEndpointsHaveDiscoveredEachOtherAsync()` leaves it out: it awaits only the endpoints in the host's registry.

@@ -33,7 +33,7 @@ namespace Compze.Teventive.TaggregateStores;
 ///<remarks>One unit of work may change taggregates of several stores, and they commit together. But the stores commit one after the<br/>
 /// other, and Compze can't recover what a crash between two commits leaves. So a unit of work that writes a memory image state store<br/>
 /// with its storage in files can't also hold a database connection, such as the tevent store's, unless the store's files allow it: see<br/>
-/// <c>MemoryImageStateStoreBuilder.StoredInJsonFiles</c> and <c>TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase</c>, in<br/>
+/// <c>MemoryImageStateStoreBuilder.StoreInJsonFiles</c> and <c>TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase</c>, in<br/>
 /// Compze.Teventive.MemoryImageStateStore.</remarks>
 public interface ITaggregateStoreUpdater : ITaggregateStoreReader
 {

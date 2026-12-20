@@ -30,11 +30,11 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
       builder.Registrar.LocalTessagingEngine(_ => {})
                .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                    .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab")));
+                                                    .StoreInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab")));
       _container = builder.Build();
       _vocab = _container.ScopeFactory.ExecuteUnitOfWork(scope => StoredVocab.Create(scope.Resolve<ITaggregateStoreUpdater>(), EntityId.New(), "食べる \"taberu\"\n🍚"));
       _files = _container.RootResolver.Resolve<ITaggregateJsonFiles>();
-      _path = _files.PathOf(_vocab);
+      _path = _files.GetPath(_vocab);
    }
 
    [XF] public void FileTextOf_encoded_as_UTF8_is_byte_for_byte_the_file_the_store_wrote() =>
@@ -72,7 +72,7 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
          var earlier = FileWithMember("Reading", "たべる");
          earlier["Meaning"] = "to eat";
          File.WriteAllText(_path, earlier.ToJsonString(), Encoding.UTF8);
-         var taggregateClass = _files.TaggregateWhoseFileIs(_path)!.Class;
+         var taggregateClass = _files.FindTaggregate(_path)!.Class;
          _fromText = (StoredVocab)_files.TaggregateFromFileText(taggregateClass, Encoding.UTF8.GetString(File.ReadAllBytes(_path)));
          var reader = _container.RootResolver.Resolve<ITaggregateStoreReader>();
          _beforeReload = reader.Get<StoredVocab>(_vocab.Id);

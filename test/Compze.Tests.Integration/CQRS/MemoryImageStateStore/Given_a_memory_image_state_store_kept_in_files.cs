@@ -62,8 +62,8 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       {
          store.Taggregate(dependencies => new StoredVocab(dependencies))
               .Taggregate(dependencies => new StoredSentence(dependencies));
-         if(_folderGivenByAService) store.StoredInJsonFiles((TheStoresFolder it) => it.Folder, DeclareFiles);
-         else store.StoredInJsonFiles(_folder, DeclareFiles);
+         if(_folderGivenByAService) store.StoreInJsonFiles((TheStoresFolder it) => it.Folder, DeclareFiles);
+         else store.StoreInJsonFiles(_folder, DeclareFiles);
       });
       builder.Registrar.LocalTessagingEngine(_ => {});
       var container = builder.Build();
@@ -247,7 +247,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
 
          [PCT] public void the_refusal_names_the_memory_image_state_stores_folder_and_the_declaration_that_allows_it() =>
             _exception.InnerException!.Message.Must().Satisfy(it => it.Contains(_folder.FullName, StringComparison.Ordinal)
-                                                                  && it.Contains(nameof(TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase), StringComparison.Ordinal));
+                                                                  && it.Contains(nameof(TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase), StringComparison.Ordinal));
 
          [PCT] public void the_reader_gets_the_meaning_committed_before() => Reader.Get<StoredVocab>(VocabId).Meaning.Must().Be("");
 
@@ -410,24 +410,24 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       [PCT] public void without_the_files_of_a_class_it_keeps_fails_naming_the_class() =>
          Invoking(() => Compose(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                               .Taggregate(dependencies => new StoredSentence(dependencies))
-                                              .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab"))))
+                                              .StoreInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab"))))
            .Must().Throw<InvalidOperationException>().Which.Message.Must().Contain(nameof(StoredSentence));
 
       [PCT] public void with_two_classes_in_one_folder_fails() =>
          Invoking(() => Compose(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                               .Taggregate(dependencies => new StoredSentence(dependencies))
-                                              .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("notes").FolderOf<StoredSentence>("notes"))))
+                                              .StoreInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("notes").FolderOf<StoredSentence>("notes"))))
            .Must().Throw<InvalidOperationException>();
 
       [PCT] public void with_a_classs_folder_inside_another_classs_fails() =>
          Invoking(() => Compose(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                               .Taggregate(dependencies => new StoredSentence(dependencies))
-                                              .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("notes").FolderOf<StoredSentence>("notes/sentences"))))
+                                              .StoreInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("notes").FolderOf<StoredSentence>("notes/sentences"))))
            .Must().Throw<InvalidOperationException>();
 
       [PCT] public void with_the_stores_own_folder_as_a_classs_folder_fails() =>
          Invoking(() => Compose(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                              .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>(".state-store"))))
+                                              .StoreInJsonFiles(_folder, files => files.FolderOf<StoredVocab>(".state-store"))))
            .Must().Throw<ArgumentException>();
    }
 

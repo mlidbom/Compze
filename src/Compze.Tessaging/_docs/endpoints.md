@@ -179,7 +179,7 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   grace period. Cancelling the token passed to `IEndpoint.StopAsync` ends that grace period early and signals
   active calls and inbox handling attempts. The grace period, and the stop's other limits below, pass on the endpoint's clock: the
   `TimeProvider` registered in its container. A test that registers a `FakeTimeProvider` ends them by advancing it.
-- **Stopping for a successor.** `IEndpoint.HandOverToASuccessorAsync(successorAnnouncesWithin)` stops the endpoint as
+- **Stopping for a successor.** `IEndpoint.HandOverToSuccessorAsync(successorAnnouncesWithin)` stops the endpoint as
   `StopAsync` does, for a new instance of it that announces it within that time, as when the application restarts to
   update itself. A process that hosts no endpoint and looks the endpoint up in the interprocess registry meanwhile waits
   for the successor rather than find the endpoint gone: see
@@ -220,7 +220,7 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   disposes its container, then releases the lock, so whatever the container held, such as a memory image state store,
   is free once another instance can claim the endpoint. A stopped endpoint holds the lock until then: to start the
   endpoint anew in the same process, dispose the old instance first.
-- **Handing over to a new process.** An exactly-once endpoint declared with `HandsOverBetweenProcesses(waitingAtMost)`
+- **Handing over to a new process.** An exactly-once endpoint declared with `EnableProcessHandover(waitingAtMost)`
   hands itself over when a new process of it starts, as when a new version of an application replaces the running one.
   The new process's start requests the endpoint from the running one, through the endpoint's database, so the two may run on different
   machines, and waits at most `waitingAtMost`. The running endpoint then runs its work when requested to hand over (below),
@@ -234,19 +234,19 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   and must cover the running process's whole hand-over: its work when requested to hand over, its stop's 30 seconds of grace, and its
   container's disposal, which has up to two minutes of its own. A start rejected after its request says the running process didn't respond; one that waited
   behind another process's request all the time says it never made its own. A process that receives a request while its own start still runs, such
-  as during its `WhenClaimed` work (below), hands the endpoint over at once: its start throws an exception that says so.
+  as during its `OnClaimed` work (below), hands the endpoint over at once: its start throws an exception that says so.
   The running endpoint looks for a request every half second on its registered `TimeProvider`. A specification
   that freezes that clock must advance it to let the endpoint see a request. The new process's wait, `waitingAtMost`,
   passes on its own registered `TimeProvider`, while it tries to take the database lock in real time: on a clock a
   specification freezes, its start never gives up, and still claims the endpoint once the running process releases it.
-- **Work when claimed.** `WhenClaimed(work)` runs `work` as the endpoint starts, once its process holds the endpoint
+- **Work when claimed.** `OnClaimed(work)` runs `work` as the endpoint starts, once its process holds the endpoint
   and its storage is ready, and before it handles anything or listens: work that must run while that process alone runs
   the endpoint, and before any handler, such as a memory image state store's first load. What the work publishes or
   sends in a unit of work is delivered as from any other, the tommands the endpoint sends itself behind what its
   previous process left unhandled. It reaches the peers the endpoint already knows: it discovers peers anew only once it has
   started. Work that throws fails the start, which stops the endpoint.
 - **Work when requested to hand over.** An endpoint that hands over stops itself when requested, so the application can't stop
-  its own work first, as it does before `StopAsync`. `WhenAskedToHandOver(work)` runs `work` when another process requests the endpoint,
+  its own work first, as it does before `StopAsync`. `OnHandoverRequested(work)` runs `work` when another process requests the endpoint,
   before the endpoint stops: work that stops what the application runs through the endpoint outside its handlers, such
   as loops, timers or hosted services that publish or send through it. It runs while the endpoint still runs fully, so it
   can still publish and send, and the endpoint waits for it to end, however long it takes. Its time counts against the
@@ -254,7 +254,7 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   requesting process gave up waiting, and once a stop of the endpoint that began meanwhile is forced. Once it has ended,
   the endpoint stops and hands itself over all the same. What it throws, `Stopped` reports. Several run in the order
   declared. A request during the endpoint's start interrupts the start without running it, and only an endpoint that
-  declares `HandsOverBetweenProcesses` may declare it.
+  declares `EnableProcessHandover` may declare it.
 - **A best-effort endpoint started again while it runs.** A best-effort endpoint has no such lock, so a new instance of
   it can start while the old one still runs, as in a handover to a new process. When the two discover each other through the registry
   they share, the instance that started last runs on, and the registry lists it alone. The other one stops: its

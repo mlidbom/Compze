@@ -36,7 +36,7 @@ public abstract class Given_a_memory_image_state_store_whose_files_are_in_folder
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                            .Taggregate(dependencies => new StoredSentence(dependencies))
                                                            .Taggregate(dependencies => new StoredTaggedNote(dependencies))
-                                                           .StoredInJsonFiles(_folder, files =>
+                                                           .StoreInJsonFiles(_folder, files =>
                                                             {
                                                                files.OnAFileSystemInMemory().FolderOf<StoredVocab>().FolderOf<StoredSentence>("sentences");
                                                                declareTheTaggedNotesFolder(files);
@@ -71,12 +71,12 @@ public abstract class Given_a_memory_image_state_store_whose_files_are_in_folder
 
       string TheVocabsFile => Path.Combine(_folder.FullName, StoredVocabsGuid, VocabId.Value.ToString("N")[..2], $"{VocabId.Value}.json");
 
-      [PCT] public void the_vocabs_file_is_in_the_folder_named_by_the_guid_its_class_is_mapped_to() => JsonFiles.PathOf<StoredVocab>(VocabId).Must().Be(TheVocabsFile);
+      [PCT] public void the_vocabs_file_is_in_the_folder_named_by_the_guid_its_class_is_mapped_to() => JsonFiles.GetPath<StoredVocab>(VocabId).Must().Be(TheVocabsFile);
       [PCT] public void the_vocabs_file_is_written_there() => Files.Paths.Must().Satisfy(it => it.Contains(TheVocabsFile));
-      [PCT] public void the_file_there_is_the_vocabs() => JsonFiles.TaggregateWhoseFileIs(TheVocabsFile)._assert().NotNull().Must().Satisfy(it => it.Class == typeof(StoredVocab) && it.Id == VocabId);
+      [PCT] public void the_file_there_is_the_vocabs() => JsonFiles.FindTaggregate(TheVocabsFile)._assert().NotNull().Must().Satisfy(it => it.Class == typeof(StoredVocab) && it.Id == VocabId);
 
       [PCT] public void the_sentences_file_is_in_the_folder_named_for_them() =>
-         JsonFiles.PathOf<StoredSentence>(SentenceId).Must().Be(Path.Combine(_folder.FullName, "sentences", SentenceId.Value.ToString("N")[..2], $"{SentenceId.Value}.json"));
+         JsonFiles.GetPath<StoredSentence>(SentenceId).Must().Be(Path.Combine(_folder.FullName, "sentences", SentenceId.Value.ToString("N")[..2], $"{SentenceId.Value}.json"));
    }
 
    public class whose_tagged_notes_folder_is_declared_with_no_name_though_their_class_is_mapped_to_no_guid

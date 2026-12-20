@@ -65,8 +65,8 @@ public class LoadingAFewTaggregatesBenchmarks
              .MemoryImageStateStore(store =>
               {
                  store.Taggregate(Note.Empty)
-                      .LoadingOnThreads(loadingOnThreads)
-                      .StoredInJsonFiles(TheNotesFolder, files => files.FolderOf<Note>("notes"));
+                      .LoadOnThreads(loadingOnThreads)
+                      .StoreInJsonFiles(TheNotesFolder, files => files.FolderOf<Note>("notes"));
                  IndexesLikeJAStudios.DeclaredIn(store);
               })
              .LocalTessagingEngine(_ => {});

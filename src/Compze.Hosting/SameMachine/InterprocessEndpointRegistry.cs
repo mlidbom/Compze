@@ -20,9 +20,9 @@ namespace Compze.Hosting.SameMachine;
 ///<remarks>The backing file outlives crashed processes by design, and a crashed process's addresses must never be routed to — so every<br/>
 /// announcement records the <see cref="ProcessIdentity"/> of its announcing process, addresses whose announcing process is no longer running<br/>
 /// are invisible to readers, and each announcement prunes them from the file.</remarks>
-///<remarks>An endpoint that stops for a successor (<see cref="IEndpoint.HandOverToASuccessorAsync"/>) leaves a mark of its hand-over in<br/>
+///<remarks>An endpoint that stops for a successor (<see cref="IEndpoint.HandOverToSuccessorAsync"/>) leaves a mark of its hand-over in<br/>
 /// place of its address, until the successor announces the endpoint or the time it has for it has passed. A client that looks the endpoint<br/>
-/// up meanwhile, with <see cref="AddressOfAsync"/>, waits for the successor.</remarks>
+/// up meanwhile, with <see cref="GetAddressAsync"/>, waits for the successor.</remarks>
 ///<remarks>Each discovery format has its own registry. During a format-changing upgrade, endpoints using different formats cannot discover<br/>
 /// one another. Once they share the format again, exactly-once delivery resumes from their durable outbox and inbox positions.</remarks>
 public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICancellableEndpointRegistry, IEndpointAddressAnnouncerTellingOfASuccessor, IDisposable
@@ -124,7 +124,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
 
    ///<summary>Retracts <paramref name="address"/>, which this process announced for the endpoint, as<br/>
    /// <see cref="RetractEndpointAddress(EndpointId,EndpointAddress)"/> does, and marks the endpoint as handed over to a successor that<br/>
-   /// announces it within <paramref name="successorAnnouncesWithin"/>: until then, <see cref="AddressOfAsync"/> waits for the successor.<br/>
+   /// announces it within <paramref name="successorAnnouncesWithin"/>: until then, <see cref="GetAddressAsync"/> waits for the successor.<br/>
    /// The successor's announcement ends the mark. An address announced for the endpoint since stays, and no mark is made: the successor<br/>
    /// is already listed.</summary>
    ///<remarks>The mark outlives the process that made it, which usually exits once it has handed over: it ends when the successor<br/>
@@ -138,7 +138,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
 
    ///<summary>The address <paramref name="endpoint"/> is announced at, for a client that connects to one endpoint by its<br/>
    /// <see cref="EndpointId"/>, such as one that navigates it with a <see cref="Compze.Tessaging.Typermedia.Client.TypermediaClient"/>.<br/>
-   /// While the endpoint is handed over to a successor (<see cref="IEndpoint.HandOverToASuccessorAsync"/>), it waits for the successor<br/>
+   /// While the endpoint is handed over to a successor (<see cref="IEndpoint.HandOverToSuccessorAsync"/>), it waits for the successor<br/>
    /// to announce it, and returns the successor's address. Null when the endpoint isn't announced and isn't handed over, at once, or<br/>
    /// when the successor hasn't announced it by the time the hand-over was to end by.</summary>
    ///<remarks>An endpoint that stops rejects calls only once it has retracted its address. So a client whose call it rejected, such as<br/>
@@ -147,9 +147,8 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    ///<param name="endpoint">The endpoint to look up.</param>
    ///<param name="cancellationToken">Ends the wait for a successor.</param>
    ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled while it waited for a successor.</exception>
-   public async Task<EndpointAddress?> AddressOfAsync(EndpointId endpoint, CancellationToken cancellationToken = default)
+   public async Task<EndpointAddress?> GetAddressAsync(EndpointId endpoint, CancellationToken cancellationToken = default)
    {
-      //review-naming: AddressOfAsync, which waits through a hand-over to a successor.
       while(true)
       {
          var (address, handOverEndsAt) = _sharedState.Read(state => (state.LiveAddressOf(endpoint.Value), state.EndOfTheHandOverOf(endpoint.Value)), cancellationToken);

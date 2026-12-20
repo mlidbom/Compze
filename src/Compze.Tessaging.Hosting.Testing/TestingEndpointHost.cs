@@ -21,7 +21,7 @@ namespace Compze.Tessaging.Hosting.Testing;
 /// the declared domain database (exactly-once tier), the folder of the tommand runner locks of tests, and participation in the host's endpoint
 /// registry: a real interprocess registry, the same announce/discover pipeline a production same-machine suite runs, private
 /// to this host and deleted with it. An endpoint that should discover as its production composition has it discover runs in
-/// <see cref="EnvironmentWithoutItsEndpointRegistry"/>, decorated with that discovery, instead.
+/// <see cref="EnvironmentWithoutEndpointRegistry"/>, decorated with that discovery, instead.
 ///
 /// All endpoints are built from clones of one root container, so they share the root's pooled database reservations and serializer registrations. On
 /// dispose the host waits until no tessages are in flight and rethrows any background exceptions no assertion observed, so
@@ -75,14 +75,7 @@ public class TestingEndpointHost : EndpointHost
    /// the endpoint in the decorator through <see cref="EndpointHost.RegisterEndpoint(IExactlyOnceEndpointDeclaration, IEndpointEnvironment)"/>.<br/>
    /// <see cref="EndpointHost.Environment"/> can't be decorated so: an endpoint discovers through exactly one registry, and<br/>
    /// that one already declares the host's.</remarks>
-   public IEndpointEnvironment EnvironmentWithoutItsEndpointRegistry
-   {
-      get
-      {
-         //review-naming: EnvironmentWithoutItsEndpointRegistry, for the host's environment less its private endpoint registry.
-         return _environmentWithoutItsEndpointRegistry;
-      }
-   }
+   public IEndpointEnvironment EnvironmentWithoutEndpointRegistry => _environmentWithoutItsEndpointRegistry;
 
    ///<summary>Stores the tommand runner locks of every endpoint this host builds in the folder of the tommand runner locks of tests,<br/>
    /// whatever environment the endpoint is registered in, and however its domain database is bound: never in the folder of the<br/>
@@ -133,7 +126,7 @@ public class TestingEndpointHost : EndpointHost
    /// readiness for the types it will send to, <c>RequirePeers</c> for best-effort tevents, waiting sends for the rest.</summary>
    ///<remarks>It awaits only the endpoints that take part in the host's private endpoint registry: those built in<br/>
    /// <see cref="EndpointHost.Environment"/>, or in a decorator of it. An endpoint built in<br/>
-   /// <see cref="EnvironmentWithoutItsEndpointRegistry"/> is left out, neither awaited nor waited for: it doesn't discover them<br/>
+   /// <see cref="EnvironmentWithoutEndpointRegistry"/> is left out, neither awaited nor waited for: it doesn't discover them<br/>
    /// through the host's registry, and whom it discovers through the discovery its decorator declares, the host can't know. That<br/>
    /// is the specification's to await.</remarks>
    public async Task AwaitEndpointsHaveDiscoveredEachOtherAsync(CancellationToken cancellationToken = default)

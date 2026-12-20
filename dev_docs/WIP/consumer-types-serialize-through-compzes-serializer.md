@@ -69,8 +69,8 @@ Greenfield: what Compze's serializer writes changes for tevents and tessages too
 - **Public registrar:** `registrar.NewtonsoftTaggregateSnapshotSerializer()`, as `NewtonsoftTeventStoreSerializer()`
   and `NewtonsoftDocumentDbSerializer()` are. Compze.Hosting.Testing's serializer registrar adds it, so the store's
   specifications run on every pluggable serializer.
-- **The builder loses its options:** `StoredInJsonFiles(folder, files => …)`,
-  `StoredInJsonFiles<TService>(folderWith, files => …)` and `StoredInTheDomainDatabase(rows => …)`. A store composed
+- **The builder loses its options:** `StoreInJsonFiles(folder, files => …)`,
+  `StoreInJsonFiles<TService>(folderWith, files => …)` and `StoreInDomainDatabase(rows => …)`. A store composed
   without the serializer is refused when the container is built, with a message naming the registrar.
 - **What a consumer maps:** the types of polymorphic values in its snapshots, one line each, as for tevents. The snapshot
   type itself needs none: the store knows it from the class.

@@ -70,7 +70,7 @@ process starts it again. Between the two, the registry lists no address for the 
 out, as their sends wait for it and their tevents are held for it. A process that hosts no endpoint, such as a
 short-lived tool that makes one call, would find none in those seconds.
 
-- **The stopping process says that a successor is coming:** `HandOverToASuccessorAsync` stops the endpoint as
+- **The stopping process says that a successor is coming:** `HandOverToSuccessorAsync` stops the endpoint as
   `StopAsync` does, and leaves a mark of the hand-over in the registry in place of its address. The mark ends when the
   successor announces the endpoint, or once the time it has passed, also when the process that left it has exited.
 - **An exactly-once endpoint that hands over between processes leaves the mark by itself** when its successor requests
@@ -79,7 +79,7 @@ short-lived tool that makes one call, would find none in those seconds.
 
 [!code-csharp[](on-one-machine.cs#handing_over)]
 
-A process that hosts no endpoint looks an endpoint up by its `EndpointId`, with the registry's `AddressOfAsync`, and
+A process that hosts no endpoint looks an endpoint up by its `EndpointId`, with the registry's `GetAddressAsync`, and
 connects to the address it gets, such as with a `TypermediaClient`, Compze.Tessaging's client for a process that
 navigates endpoints' typermedia and hosts none:
 

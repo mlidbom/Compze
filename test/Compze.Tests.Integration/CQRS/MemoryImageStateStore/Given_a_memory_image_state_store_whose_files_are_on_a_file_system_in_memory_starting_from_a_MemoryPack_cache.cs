@@ -44,7 +44,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new CachedVocab(dependencies))
-                                                 .StoredInJsonFiles(_folder, files => onAFileSystemInMemory(files.StartingFromAMemoryPackCache())
+                                                 .StoreInJsonFiles(_folder, files => onAFileSystemInMemory(files.StartingFromAMemoryPackCache())
                                                                                                 .FolderOf<CachedVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       var container = builder.Build();
@@ -162,7 +162,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
          public and_a_power_loss_while_the_store_is_open_tears_its_file_keeping_its_length_and_last_write_time_and_the_next_store_starts()
          {
             TearTheVocabsFileKeepingItsLengthAndLastWriteTime();
-            Files.RestartTheMachine();
+            Files.RestartMachine();
             StartTheNextStore();
          }
 
@@ -189,7 +189,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
          public and_the_machine_restarts_while_the_store_is_open_after_its_file_changed_keeping_its_length_and_last_write_time_and_the_next_store_starts()
          {
             ChangeTheMeaningInTheVocabsFileKeepingItsLengthAndLastWriteTime("to eat", "to EAT");
-            Files.RestartTheMachine();
+            Files.RestartMachine();
             StartTheNextStore();
          }
 
@@ -231,7 +231,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
             await base.InitializeAsyncInternal();
             await CloseTheStoreAsync();
             TearTheVocabsFileKeepingItsLengthAndLastWriteTime();
-            Files.RestartTheMachine();
+            Files.RestartMachine();
             StartTheNextStore();
          }
 
@@ -247,7 +247,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
             _clock.Advance(TimeSpan.FromMinutes(2));
             await CloseTheStoreAsync();
             ChangeTheMeaningInTheVocabsFileKeepingItsLengthAndLastWriteTime("to eat", "to EAT");
-            Files.RestartTheMachine();
+            Files.RestartMachine();
             StartTheNextStore();
          }
 

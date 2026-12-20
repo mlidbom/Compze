@@ -1,4 +1,5 @@
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Endpoints.Exceptions;
 
 namespace Compze.Tessaging.Endpoints;
@@ -53,12 +54,12 @@ public interface IEndpoint : IAsyncDisposable
    /// declaration. A start whose claim is rejected, such as with <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, acquired<br/>
    /// nothing and stops nothing: the endpoint can be started again.</remarks>
    ///<remarks>An exactly-once endpoint that hands over between processes<br/>
-   /// (<see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>) claims itself by requesting the endpoint from the process that runs it, if<br/>
+   /// (<see cref="ExactlyOnceEndpointBuilder.EnableProcessHandover"/>) claims itself by requesting the endpoint from the process that runs it, if<br/>
    /// one does, and waits for it, as long as it declares. Once an exactly-once endpoint is claimed and its storage is<br/>
    /// ready, and before it handles anything or listens, it runs the work its declaration gives with<br/>
-   /// <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.WhenClaimed"/>. Should another process request it once it is claimed, before the<br/>
+   /// <see cref="ExactlyOnceEndpointBuilder.OnClaimed"/>. Should another process request it once it is claimed, before the<br/>
    /// start completes, it hands itself over to that process at once, without running the work declared with<br/>
-   /// <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.WhenAskedToHandOver"/>: the start throws an exception that says so, and<br/>
+   /// <see cref="ExactlyOnceEndpointBuilder.OnHandoverRequested"/>: the start throws an exception that says so, and<br/>
    /// <see cref="Stopped"/> completes once the hand-over has ended.</remarks>
    ///<param name="cancellationToken">Cancels the start, such as when the application is shut down while its endpoints start.</param>
    ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
@@ -78,8 +79,8 @@ public interface IEndpoint : IAsyncDisposable
    ///<remarks>A fatal failure the endpoint stopped on by itself is reported here alone: disposing the endpoint doesn't throw<br/>
    /// it again.</remarks>
    ///<remarks>An exactly-once endpoint that hands itself over to another process, as one declared with<br/>
-   /// <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/> does when one requests it, runs the work declared with<br/>
-   /// <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.WhenAskedToHandOver"/>, stops as <see cref="StopAsync"/> does, disposes its container,<br/>
+   /// <see cref="ExactlyOnceEndpointBuilder.EnableProcessHandover"/> does when one requests it, runs the work declared with<br/>
+   /// <see cref="ExactlyOnceEndpointBuilder.OnHandoverRequested"/>, stops as <see cref="StopAsync"/> does, disposes its container,<br/>
    /// then releases its process lock: this completes after all of it, so an application can end its process on it. What that work threw and<br/>
    /// what the stop fails on are reported here alone, as for a fatal failure. Disposing the<br/>
    /// endpoint afterwards disposes nothing more, and throws only what disposal always throws, such as failures on background threads.<br/>
@@ -111,7 +112,7 @@ public interface IEndpoint : IAsyncDisposable
    /// that has begun publishing or sending, however long it takes, within the 30 seconds below. The container still resolves and<br/>
    /// runs tueries.</remarks>
    ///<remarks>An exactly-once endpoint that hands itself over to another process stops itself, without this being called: there, stop that<br/>
-   /// work in the work declared with <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.WhenAskedToHandOver"/>, which the endpoint runs when<br/>
+   /// work in the work declared with <see cref="ExactlyOnceEndpointBuilder.OnHandoverRequested"/>, which the endpoint runs when<br/>
    /// requested to hand over, before it stops.</remarks>
    ///<remarks>The whole endpoint has 30 seconds to drain. Cancelling <paramref name="cancellationToken"/> or a fatal<br/>
    /// failure ends the grace period early, signals active calls and inbox handling attempts, and stops new inbox dispatch. If the work<br/>
@@ -130,7 +131,7 @@ public interface IEndpoint : IAsyncDisposable
    /// process or another, that announces it within <paramref name="successorAnnouncesWithin"/>, as when an application restarts to<br/>
    /// update itself. The stop retracts the address notifying the registries the endpoint announced to that the successor is coming,<br/>
    /// so a client that looks the endpoint up meanwhile waits for the successor rather than find the endpoint gone, such as a client<br/>
-   /// that connects a <see cref="Typermedia.Client.TypermediaClient"/> through <c>InterprocessEndpointRegistry.AddressOfAsync</c>.</summary>
+   /// that connects a <see cref="Typermedia.Client.TypermediaClient"/> through <c>InterprocessEndpointRegistry.GetAddressAsync</c>.</summary>
    ///<remarks>The hand-over ends when the successor announces the endpoint, or once <paramref name="successorAnnouncesWithin"/> has<br/>
    /// passed since the retraction: a successor that never comes, as when its process fails to start, keeps clients waiting that long<br/>
    /// and no longer. Called once a stop has retracted the address, it joins that stop and notifies the registries of no successor.</remarks>
@@ -138,11 +139,11 @@ public interface IEndpoint : IAsyncDisposable
    /// across-machines one, has the address retracted as <see cref="StopAsync"/> does.</remarks>
    ///<remarks>A successor that starts before this instance stops needs none of it: its announcement replaces this instance's address,<br/>
    /// and the stop leaves the successor listed. An exactly-once endpoint that hands over between processes<br/>
-   /// (<see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>) notifies the registries of its successor by itself when requested to hand over.</remarks>
+   /// (<see cref="ExactlyOnceEndpointBuilder.EnableProcessHandover"/>) notifies the registries of its successor by itself when requested to hand over.</remarks>
    ///<param name="successorAnnouncesWithin">How long after the retraction the successor announces the endpoint at the latest. Positive and finite.</param>
    ///<param name="cancellationToken">Ends the graceful drain, as for <see cref="StopAsync"/>.</param>
    ///<exception cref="InvalidOperationException">As for <see cref="StopAsync"/>.</exception>
-   Task HandOverToASuccessorAsync(TimeSpan successorAnnouncesWithin, CancellationToken cancellationToken = default);
+   Task HandOverToSuccessorAsync(TimeSpan successorAnnouncesWithin, CancellationToken cancellationToken = default);
 
    ///<summary>Readiness: completes when this endpoint can reach a handler for every type in<br/>
    /// <paramref name="readinessTypes"/> — the framework-native replacement for the startup readiness probes applications<br/>

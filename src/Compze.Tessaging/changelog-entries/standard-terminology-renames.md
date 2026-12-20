@@ -14,3 +14,7 @@
   - `Peers.IPeerMemory` → `IKnownPeers`, and `Peers.RememberedPeer` → `KnownPeer`
   - The parameter `patience` of `IEndpoint.AwaitReadinessAsync` → `timeout`, and the parameter `failedTry` of
     `IRetryPolicy<TTommand>.AfterFailure` → `failedAttempt`
+  - `ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses` → `EnableProcessHandover`
+  - `ExactlyOnceEndpointBuilder.WhenClaimed` → `OnClaimed`
+  - `ExactlyOnceEndpointBuilder.WhenAskedToHandOver` → `OnHandoverRequested`
+  - `IEndpoint.HandOverToASuccessorAsync` → `HandOverToSuccessorAsync`

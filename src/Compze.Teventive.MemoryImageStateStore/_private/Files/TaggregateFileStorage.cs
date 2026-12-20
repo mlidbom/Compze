@@ -13,7 +13,7 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 ///<summary>Compze's own storage for a memory image state store: a JSON file for each taggregate, in a folder for each class, each file holding<br/>
 /// exactly what Compze's serializer of snapshots (<see cref="TaggregateSnapshotSerializer"/>) makes of the taggregate's snapshot. A commit writes all its files or<br/>
 /// none: see <see cref="CommitJournal"/>.</summary>
-///<remarks>Composed with <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>.<br/>
+///<remarks>Composed with <see cref="MemoryImageStateStoreBuilder.StoreInJsonFiles"/>.<br/>
 /// Where each file is, is <see cref="TaggregateJsonFiles"/>. The store's own files, the journals, the temporary files and the caches<br/>
 /// of a load cache (<see cref="ILoadCacheFormat"/>), are in <see cref="TaggregateJsonFiles.OwnFolderName"/> under the store's folder, on<br/>
 /// the same volume as the taggregates' files, so renaming a temporary file moves no data.</remarks>
@@ -37,7 +37,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
 
    ///<summary>The storage of the files <paramref name="jsonFiles"/> describes, on <paramref name="files"/>:<br/>
    /// the disk, or a file system in memory for specifications. <paramref name="isAcceptingNonAtomicCommitsWithADatabase"/>: as<br/>
-   /// <see cref="TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase"/> declares. The first load waits at most<br/>
+   /// <see cref="TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase"/> declares. The first load waits at most<br/>
    /// <paramref name="waitForTheFiles"/> for another memory image to release them. Each load reads, deserializes and restores on<br/>
    /// <paramref name="loadingThreads"/>.</summary>
    internal TaggregateFileStorage(TaggregateJsonFiles jsonFiles, ILoadCacheFormat? loadCache, IFileSystem files, bool isAcceptingNonAtomicCommitsWithADatabase, WaitTimeout waitForTheFiles, LoadingThreads loadingThreads)

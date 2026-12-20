@@ -94,7 +94,7 @@ public class LoadingFromTablesBenchmarks
       store.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
-         foreach(var note in store.RootResolver.Resolve<ITaggregateStoreBulkReader>().ReferencesToAll<CachedNote>().Take(ChangedNotes))
+         foreach(var note in store.RootResolver.Resolve<ITaggregateStoreBulkReader>().GetAllReferences<CachedNote>().Take(ChangedNotes))
             taggregates.GetForUpdate<CachedNote>(note.Id).ChangeAnswer($"The answer as of change {change}.");
       });
       await store.StopTheEngineAndDisposeAsync();
@@ -121,7 +121,7 @@ public class LoadingFromTablesBenchmarks
              .PgSqlMemoryImageStateStoreSqlLayer()
              .RequireMappedTypesFromAssemblyContaining<Note>()
              .MemoryImageStateStore(store => store.Taggregate(CachedNote.Empty)
-                                                  .StoredInTheDomainDatabase(rows =>
+                                                  .StoreInDomainDatabase(rows =>
                                                    {
                                                       if(startingFromACache) rows.StartingFromAMemoryPackCache(TheCacheFolder);
                                                    }))

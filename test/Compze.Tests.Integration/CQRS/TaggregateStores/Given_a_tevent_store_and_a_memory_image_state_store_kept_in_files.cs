@@ -36,13 +36,13 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
    IDependencyInjectionContainer Container => _container ??= TestEnv.DIContainer.SetupTestingContainer(
                                                  registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                  configureContainer: register => register.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                                                                                    .StoredInJsonFiles(_folder, DeclareFiles)),
+                                                                                                                    .StoreInJsonFiles(_folder, DeclareFiles)),
                                                  declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)));
 
    void DeclareFiles(TaggregateFilesBuilder files)
    {
       files.OnAFileSystemInMemory();
-      if(_filesAreAcceptingNonAtomicCommitsWithADatabase) files.AcceptingNonAtomicCommitsWithADatabase();
+      if(_filesAreAcceptingNonAtomicCommitsWithADatabase) files.AllowNonAtomicCommitsWithDatabase();
       files.FolderOf<StoredVocab>("vocab");
    }
 
@@ -97,7 +97,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
             _exception.Message.Must().Satisfy(it => it.Contains(_folder.FullName, StringComparison.Ordinal) && it.Contains("another durable resource", StringComparison.Ordinal));
 
          [PCT] public void the_refusal_names_the_declaration_that_allows_it() =>
-            _exception.Message.Must().Contain(nameof(TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase));
+            _exception.Message.Must().Contain(nameof(TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase));
 
          [PCT] public void the_reader_gets_the_vocabs_meaning_committed_before() => Reader.Get<StoredVocab>(_vocabId).Meaning.Must().Be("");
 

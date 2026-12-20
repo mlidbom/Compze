@@ -2,3 +2,4 @@
   - `TestingEndpointHost.AwaitEndpointsHaveMetEachOtherAsync` → `AwaitEndpointsHaveDiscoveredEachOtherAsync`
   - `TestingEndpointHost.AwaitEndpointsAtRestAsync` → `AwaitNoTessagesInFlightAsync`
   - `TestingEndpointHost.DisposeWithoutWaitingForEndpointsToBeAtRestAsync` → `DisposeWithoutAwaitingTessagesInFlightAsync`
+  - `TestingEndpointHost.EnvironmentWithoutItsEndpointRegistry` → `EnvironmentWithoutEndpointRegistry`

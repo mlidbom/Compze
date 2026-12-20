@@ -1,0 +1,8 @@
+- **Renamed for standard terms, with no change in behavior.** Replace each sname on the left with the one on the right:
+  - `MemoryImageStateStoreBuilder.StoredInJsonFiles` → `StoreInJsonFiles`
+  - `MemoryImageStateStoreBuilder.StoredInTheDomainDatabase` → `StoreInDomainDatabase`
+  - `MemoryImageStateStoreBuilder.LoadingOnThreads` → `LoadOnThreads`
+  - `TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase` → `AllowNonAtomicCommitsWithDatabase`
+  - `ITaggregateJsonFiles.PathOf` → `GetPath`
+  - `ITaggregateJsonFiles.TaggregateWhoseFileIs` → `FindTaggregate`
+  - `Testing.IFileSystemInMemory.RestartTheMachine` → `RestartMachine`

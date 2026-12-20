@@ -28,7 +28,7 @@ sealed class Clerk(int version, TimeProvider clock) : ExactlyOnceEndpointDeclara
    protected override void RegisterComponents(IComponentRegistrar registrar) =>
       registrar.MemoryImageStateStore(store => (_version == 0 ? store.Taggregate(dependencies => new ReceiptBookAsOfVersion0(dependencies))
                                                                 : store.Taggregate(dependencies => new ReceiptBook(dependencies)))
-                                                  .StoredInTheDomainDatabase());
+                                                  .StoreInDomainDatabase());
 
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
 }

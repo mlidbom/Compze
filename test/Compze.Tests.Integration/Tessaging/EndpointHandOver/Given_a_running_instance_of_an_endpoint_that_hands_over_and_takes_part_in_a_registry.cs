@@ -46,7 +46,7 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
    }
 
    ///<summary>A client's look-up of the endpoint in the registry, begun now.</summary>
-   private protected Task<EndpointAddress?> AClientLooksTheEndpointUp() => _registry.Registry.AddressOfAsync(VocabKeeper.Id);
+   private protected Task<EndpointAddress?> AClientLooksTheEndpointUp() => _registry.Registry.GetAddressAsync(VocabKeeper.Id);
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -60,11 +60,11 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
    {
       [PCT] public async Task a_client_in_another_registry_instance_waits_for_only_the_remaining_time()
       {
-         await TheFirst.Endpoint.HandOverToASuccessorAsync(TimeSpan.FromMinutes(3));
+         await TheFirst.Endpoint.HandOverToSuccessorAsync(TimeSpan.FromMinutes(3));
          _clock.Advance(TimeSpan.FromMinutes(2));
          using var client = _registry.OpenAnotherInstance();
          using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-         var lookup = client.AddressOfAsync(VocabKeeper.Id, patience.Token);
+         var lookup = client.GetAddressAsync(VocabKeeper.Id, patience.Token);
          _clock.Advance(TimeSpan.FromSeconds(59));
          lookup.IsCompleted.Must().BeFalse();
          _clock.Advance(TimeSpan.FromSeconds(1));

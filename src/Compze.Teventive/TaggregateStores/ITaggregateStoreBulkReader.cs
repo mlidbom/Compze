@@ -17,5 +17,5 @@ public interface ITaggregateStoreBulkReader : ITaggregateStoreReader
    ///<remarks>The store as it was at the call. Inside a unit of work, the unit of work's view: the taggregates it has added are included,<br/>
    /// and those it has deleted are left out. Outside one, the committed taggregates. A reference loads nothing until it is read.<br/>
    /// Enumerate <see cref="ITaggregateReferenceCE.StillPresent"/> on the returned references to skip taggregates deleted since the call.</remarks>
-   IReadOnlyCollection<ITaggregateReference<TTaggregate>> ReferencesToAll<TTaggregate>() where TTaggregate : class, ITaggregate;
+   IReadOnlyCollection<ITaggregateReference<TTaggregate>> GetAllReferences<TTaggregate>() where TTaggregate : class, ITaggregate;
 }

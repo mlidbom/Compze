@@ -69,7 +69,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
             {
                var question = MemoryImage.ConsistentRead(() => reference.Current.Question);
                return (question, FoundAdded: Reader.TryGet<StoredVocab>(added, out _), FoundRemoved: Reader.TryGet<StoredVocab>(removed, out _),
-                       All: bulk.ReferencesToAll<StoredVocab>().Select(it => it.Id).ToHashSet(), Filed: IdsFiledUnder("taberu").ToHashSet(),
+                       All: bulk.GetAllReferences<StoredVocab>().Select(it => it.Id).ToHashSet(), Filed: IdsFiledUnder("taberu").ToHashSet(),
                        UnderNewQuestion: ByQuestion.Lookup("kuu").Count);
             });
             (committed.question, committed.FoundAdded, committed.FoundRemoved, committed.UnderNewQuestion).Must().Be(("taberu", false, true, 0));

@@ -18,7 +18,7 @@ public static class TaggregateFilesBuilderMemoryPackCE
       /// A change to a snapshot type's fields makes the store read every file of the class once, and write<br/>
       /// the cache anew. So does a power loss or a system crash while a store was open on the files, or within a minute of its writing a file,<br/>
       /// for every class, since it can tear a file and leave its length and last write time as they were: see<br/>
-      /// <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>.</remarks>
+      /// <see cref="MemoryImageStateStoreBuilder.StoreInJsonFiles"/>.</remarks>
       public TaggregateFilesBuilder StartingFromAMemoryPackCache() => @this.StartFrom(new MemoryPackLoadCacheFormat());
    }
 }

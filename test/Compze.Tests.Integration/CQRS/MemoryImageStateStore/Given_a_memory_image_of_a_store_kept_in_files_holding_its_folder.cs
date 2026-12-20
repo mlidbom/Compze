@@ -50,7 +50,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                            .WaitingForAnotherMemoryImageToReleaseTheStorage(waitingForAnotherMemoryImageToReleaseTheStorage)
-                                                           .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab")));
+                                                           .StoreInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       return builder.Build();
    }

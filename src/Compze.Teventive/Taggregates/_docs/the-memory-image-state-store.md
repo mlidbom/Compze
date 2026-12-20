@@ -36,7 +36,7 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
   A class whose instances need services of the container is declared by a registration instead, which takes the
   `TaggregateDependencies` as any other service: `TrackedTransient.For<User>().CreatedBy((TaggregateDependencies
   dependencies, Dictionary dictionary) => new User(dependencies, dictionary))`.
-- **`StoredInJsonFiles`** stores a file for each taggregate, in a folder of its class's own, which
+- **`StoreInJsonFiles`** stores a file for each taggregate, in a folder of its class's own, which
   `files => files.FolderOf<User>("users")` declares: a user's file is
   `users/<the first two hex digits of its id>/<its id>.json`. Declared with no name, `FolderOf<User>()`, the folder is
   named by the GUID `User` is mapped to in the type map, such as `12c90a36-c746-4abc-9073-05cbef8a9cf1`, so that renaming
@@ -96,8 +96,8 @@ the store's SQL layer, which registers `ITaggregateTables`: no store, and none o
 
 A load reads, deserializes and restores the taggregates on as many threads as the machine has physical processor cores,
 whichever storage holds them. A core's second hardware thread, as with hyperthreading, adds little to that work, and
-takes what slack the machine has from everything else running on it. `LoadingOnThreads(4)`, declared where the store is
-composed, has a load run on at most four threads, and `LoadingOnThreads(1)` on the thread that loads alone. A store with its storage
+takes what slack the machine has from everything else running on it. `LoadOnThreads(4)`, declared where the store is
+composed, has a load run on at most four threads, and `LoadOnThreads(1)` on the thread that loads alone. A store with its storage
 in tables deserializes and restores each row as it arrives, while the rest are still being read.
 
 The indexes are built on the same threads: the key functions run for many taggregates at once, each taggregate's for every
@@ -142,10 +142,10 @@ store directly.
 - **Handing it over between processes.** A store in the container of an exactly-once endpoint that
   [hands over between processes](~/Compze/Tessaging/_docs/endpoints.md#the-lifecycle) goes with its endpoint: the running
   process disposes the container, which releases the store, before it gives up the endpoint. So the new process's first
-  load, made in the endpoint's `WhenClaimed`, finds the storage free, and needs no wait.
+  load, made in the endpoint's `OnClaimed`, finds the storage free, and needs no wait.
 - **Files and a database don't commit as one.** A unit of work that writes the store's files and holds a database
   connection, such as the tevent store's, is rejected, and rolls back: a crash between the two commits would lose the
-  files' change. Where that loss is acceptable, `files.AcceptingNonAtomicCommitsWithADatabase()` declares it.
+  files' change. Where that loss is acceptable, `files.AllowNonAtomicCommitsWithDatabase()` declares it.
 - **A commit that fails after its journal is written stops the process,** with `Environment.FailFast`, and the next start
   finishes the commit from the journal. The files are written, not flushed to the disk: a commit outlives the process,
   not the machine losing its power.

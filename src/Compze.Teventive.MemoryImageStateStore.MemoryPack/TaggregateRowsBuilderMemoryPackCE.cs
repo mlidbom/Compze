@@ -21,7 +21,7 @@ public static class TaggregateRowsBuilderMemoryPackCE
       /// every row of the class once, and write the cache anew.<br/>
       /// The database computes each row's hash whenever the row is written, whatever writes it, so a restored backup or a row changed by hand<br/>
       /// is read, never taken stale from the cache: see<br/>
-      /// <see cref="MemoryImageStateStoreBuilder.StoredInTheDomainDatabase"/>.</remarks>
+      /// <see cref="MemoryImageStateStoreBuilder.StoreInDomainDatabase"/>.</remarks>
       public TaggregateRowsBuilder StartingFromAMemoryPackCache(DirectoryInfo folder)
       {
          //review-naming: StartingFromAMemoryPackCache(folder), the rows' counterpart of the files' StartingFromAMemoryPackCache(), whose cache

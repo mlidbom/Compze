@@ -29,7 +29,7 @@ public static class TeventStoreRegistrar
    /// A get for update reads the history with the database's update lock, which the transaction holds until it completes, so another<br/>
    /// unit of work that gets the taggregate for update waits for as long as the database lets it. The unit of work's instance is built<br/>
    /// once, and each tevent it publishes is written to the database as it is published, inside the transaction.<br/>
-   /// <see cref="ITaggregateStoreBulkReader.ReferencesToAll{TTaggregate}"/> reads the creation tevent of every history of the class, and<br/>
+   /// <see cref="ITaggregateStoreBulkReader.GetAllReferences{TTaggregate}"/> reads the creation tevent of every history of the class, and<br/>
    /// the ids of the deleted taggregates, at each call. A taggregate's <see cref="ITaggregate.Version"/> counts the tevents of its history.</remarks>
    ///<remarks>A history doesn't say which class it is the history of, so the store builds a taggregate as the class it is requested as,<br/>
    /// or as the one declared class derived from it: requested as a base class from which several declared classes derive, it throws.<br/>

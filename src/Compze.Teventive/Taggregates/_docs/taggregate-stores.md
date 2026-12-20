@@ -136,7 +136,7 @@ asynchronous traffic before enabling it in production. [Socket inline completion
 - **The class and the id together are the key.** Looked up as a user, the id of a taggregate of another class finds
   nothing, as an id that no store holds does. So it does for every lookup by id: `GetForUpdate`, `TryGetForUpdate` and
   a reference's `Current` too.
-- **`ITaggregateStoreBulkReader.ReferencesToAll<User>()`** gives a reference, as below, to every user, in no particular
+- **`ITaggregateStoreBulkReader.GetAllReferences<User>()`** gives a reference, as below, to every user, in no particular
   order. It is a scan of every user the store holds. Given an interface or a base class, it reads every persisted class that
   is one: an `INote` that a vocab and a sentence class implement reads both. The tevent store reads through one only
   when one class alone of those declared for it is one.

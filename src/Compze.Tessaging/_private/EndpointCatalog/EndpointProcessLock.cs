@@ -40,7 +40,7 @@ static class EndpointProcessLockRegistrar
 /// released by the infrastructure, so the endpoint's next process claims it with no waiting and no manual cleanup.<br/>
 /// Every catalog act suppresses the ambient transaction: the lock is its own act — enlisting a claim in a business<br/>
 /// transaction would defer it to that transaction's commit.</remarks>
-///<remarks>An endpoint that hands over between processes (<see cref="ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>) claims the<br/>
+///<remarks>An endpoint that hands over between processes (<see cref="ExactlyOnceEndpointBuilder.EnableProcessHandover"/>) claims the<br/>
 /// lock asking its holder to hand it over, and waiting for it: the ask is the lock's asking lock, which the claim holds while it waits.<br/>
 /// Once it holds the lock, it watches for another process asking for it, with <see cref="AskerOnceAskedAsync"/>.</remarks>
 class EndpointProcessLock
@@ -115,7 +115,7 @@ class EndpointProcessLock
             $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is already running in another process: its process lock {await WhereTheLockIsAsync().caf()} is held {await HeldByAsync().caf()}. "
           + "The lock is held by a live process - a dead one's lock is released by the infrastructure - so there is nothing to wait out. "
           + "An endpoint runs in exactly one process at a time; two processes claiming it is a misconfiguration, typically a double deployment. "
-          + $"Processes that take the endpoint over from each other declare {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses)}.");
+          + $"Processes that take the endpoint over from each other declare {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.EnableProcessHandover)}.");
       KeepTheHold(hold);
    }
 
@@ -137,8 +137,8 @@ class EndpointProcessLock
       throw new EndpointAlreadyRunningInAnotherProcessException(take.TimeItAsked is {} timeItAsked
          ? $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which didn't respond to this process's request to hand the endpoint over "
          + $"within the {InSeconds(timeItAsked)} this process gave it: its process lock {whereTheLockIs} is still held {heldBy}. A process that runs the endpoint responds only if it "
-         + $"declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses)}, and responds by running the work it declares "
-         + $"with {nameof(ExactlyOnceEndpointBuilder.WhenAskedToHandOver)}, stopping, disposing its container and then releasing the lock, which may take longer: "
+         + $"declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.EnableProcessHandover)}, and responds by running the work it declares "
+         + $"with {nameof(ExactlyOnceEndpointBuilder.OnHandoverRequested)}, stopping, disposing its container and then releasing the lock, which may take longer: "
          + "as long as that work takes, 30 seconds to drain, and up to two minutes to dispose its container."
          : $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which this process never requested to hand the endpoint over: another "
          + $"process requested it all the {InSeconds(waitingAtMost.Value)} this one waits, and a process makes its request only once another's has ended. Its process lock "
@@ -167,7 +167,7 @@ class EndpointProcessLock
 
    string Purpose => $"running the endpoint {_endpoint.Name}";
 
-   ///<summary>Waits until another process asks for the endpoint, claiming it with <see cref="ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>,<br/>
+   ///<summary>Waits until another process asks for the endpoint, claiming it with <see cref="ExactlyOnceEndpointBuilder.EnableProcessHandover"/>,<br/>
    /// and returns who asks, as it recorded itself. It looks every <see cref="TimeBetweenTheLooksForAnAsk"/>, with one statement that takes<br/>
    /// nothing. <paramref name="stopWatching"/> ends the wait, cutting a look under way short, with an <see cref="OperationCanceledException"/>.</summary>
    ///<remarks>A look that fails, as when the domain database can't be reached for a while, is logged, and the watch looks again: a failed<br/>

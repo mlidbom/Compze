@@ -60,7 +60,7 @@ to packages; then Compze.Internals.Logging. All on branch `extracting-compze-sql
 - **Configuration,** `c9170d6f2`: the declarations by a connection string's name read .NET's `IConfiguration`;
   `IConfigurationParameterProvider` is gone.
 - **The durable-resource registry,** `47f91629f`: dropped. The memory image state store's files catch .NET's refusal and
-  name their folder and `AcceptingNonAtomicCommitsWithADatabase()` themselves.
+  name their folder and `AllowNonAtomicCommitsWithDatabase()` themselves.
 - **Warnings,** `7494debea`, then restored: Compze.Sql wrote through a static `SqlWarnings.WriteTo` seam, which each of the
   12 backends pointed at Compze's log, while Compze.Internals.Logging was to stay in Compze. Once Logging was to move with
   it, it writes through `CompzeLogger` again and the seam is gone, on Magnus's go on topic
@@ -148,7 +148,7 @@ resources in each transaction. Compze.Sql's connection pool records each connect
 records its files there, as a resource that refuses to share its transaction
 (`Compze.Teventive.MemoryImageStateStore._private.Files.FilesAsADurableParticipant`). So a unit of work that writes both is
 refused with a message that names the store's folder, the database connection, and
-`TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase`, the declaration that allows it.
+`TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase`, the declaration that allows it.
 
 A copy in Compze.Sql would split the record in two. The unit of work would still be refused, in either order: both take
 part as durable participants, and .NET refuses a second one rather than make the transaction distributed. But the refusal

@@ -388,11 +388,11 @@ public abstract partial class Endpoint : IEndpoint
       await _engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.ACallOfStopAsync, cancellationToken).caf();
    }
 
-   public async Task HandOverToASuccessorAsync(TimeSpan successorAnnouncesWithin, CancellationToken cancellationToken = default)
+   public async Task HandOverToSuccessorAsync(TimeSpan successorAnnouncesWithin, CancellationToken cancellationToken = default)
    {
-      //review-naming: HandOverToASuccessorAsync, and its parameter successorAnnouncesWithin.
+      //review-naming: the parameter successorAnnouncesWithin of HandOverToSuccessorAsync.
       Argument.Assert(successorAnnouncesWithin > TimeSpan.Zero, $"A successor announces the endpoint some time after the retraction, so the time it has is positive: {successorAnnouncesWithin}.");
-      _engine.AssertCanBeStoppedFrom(UnitOfWorkId.OfTheAmbientTransaction(), $"{nameof(IEndpoint)}.{nameof(IEndpoint.HandOverToASuccessorAsync)}", $"endpoint '{_configuration.Name}' ({Id})");
+      _engine.AssertCanBeStoppedFrom(UnitOfWorkId.OfTheAmbientTransaction(), $"{nameof(IEndpoint)}.{nameof(IEndpoint.HandOverToSuccessorAsync)}", $"endpoint '{_configuration.Name}' ({Id})");
       ExpectASuccessorWithin(successorAnnouncesWithin);
       await _engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.ACallOfStopAsync, cancellationToken).caf();
    }

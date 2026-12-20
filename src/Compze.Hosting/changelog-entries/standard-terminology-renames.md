@@ -1,0 +1,2 @@
+- **Renamed for standard terms, with no change in behavior.** Replace each sname on the left with the one on the right:
+  - `InterprocessEndpointRegistry.AddressOfAsync` → `GetAddressAsync`
