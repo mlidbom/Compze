@@ -21,7 +21,7 @@ namespace Website.Teventive.Taggregates
    {
       //Copies of Compze's own declarations, without their documentation comments, for the page to show: keep them the same as
       //   Compze.Tessaging.TessageTypes.ITevent, Compze.Teventive.Taggregates.Tevents.ITaggregateTevent and ITaggregateCreatedTevent.
-      namespace HideThisStuff
+      namespace TeventInterfaceDeclarations
       {
          #region ITevent
          public interface ITevent : ITessage;
@@ -43,7 +43,7 @@ namespace Website.Teventive.Taggregates
 
       class Examples
       {
-         public void IllustrateTeventListening()
+         public void RegisterUserTeventHandlers()
          {
             IBestEffortTeventHandlerRegistrar registrar = null!;
 

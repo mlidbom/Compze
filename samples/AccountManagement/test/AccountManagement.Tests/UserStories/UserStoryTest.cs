@@ -25,9 +25,8 @@ public abstract class UserStoryTest : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await Host.StartAsync().caf();
-      //The statistics endpoint's query models update from the domain endpoint's tevents, and exactly-once fan-out membership
-      //is the remembered subscribers - first contact is the boundary - so the user stories' immediate acts await the two
-      //endpoints having met instead of racing the discovery.
+      //Wait for mutual discovery before each user story so the domain endpoint knows the statistics
+      //endpoint's subscriptions when it publishes the first account tevent.
       await Host.AwaitEndpointsHaveDiscoveredEachOtherAsync().caf();
       _client = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings()).caf();
    }

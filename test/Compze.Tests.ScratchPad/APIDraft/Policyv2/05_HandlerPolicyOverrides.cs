@@ -4,7 +4,7 @@
 namespace Compze.Tests.ScratchPad.APIDraft.Policyv2;
 
 // ReSharper disable once UnusedMember.Global
-public class ModifyTheDefaults
+public class HandlerPolicyOverrides
 {
    void IllustratateRegistration()
    {
@@ -15,7 +15,7 @@ public class ModifyTheDefaults
       );
 
       var defaultTommandHandlerPolicies = new CompositePolicy(
-         Policy.LockExclusively.TaggregateRelatedToTessage
+         Policy.LockExclusively.CurrentTessageTaggregate
       );
 
       var endpoint = new Endpoint(

@@ -59,22 +59,22 @@ public class RegisterAccountUITommandTests : UniversalTestBase
    }
 
    [XF]
-   public void WhenNotMatchingThePolicyTheFailureTellsHow()
+   public void ValidationReportsWhichPasswordRuleFailed()
    {
       _registerAccountUiTommand!.Password = TestData.Passwords.Invalid.ShorterThanFourCharacters;
-      ValidateAndGetFirstTessage().Must().Be(RegisterAccountTommandResources.Password_ShorterThanFourCharacters);
+      GetFirstValidationErrorMessage().Must().Be(RegisterAccountTommandResources.Password_ShorterThanFourCharacters);
 
-      _registerAccountUiTommand!.Password = TestData.Passwords.Invalid.BorderedByWhiteSpaceAtEnd;
-      ValidateAndGetFirstTessage().Must().Be(RegisterAccountTommandResources.Password_BorderedByWhitespace);
+      _registerAccountUiTommand!.Password = TestData.Passwords.Invalid.TrailingWhitespace;
+      GetFirstValidationErrorMessage().Must().Be(RegisterAccountTommandResources.Password_BorderedByWhitespace);
 
       _registerAccountUiTommand.Password = TestData.Passwords.Invalid.MissingLowercaseCharacter;
-      ValidateAndGetFirstTessage().Must().Be(RegisterAccountTommandResources.Password_MissingLowerCaseCharacter);
+      GetFirstValidationErrorMessage().Must().Be(RegisterAccountTommandResources.Password_MissingLowerCaseCharacter);
 
       _registerAccountUiTommand.Password = TestData.Passwords.Invalid.MissingUpperCaseCharacter;
-      ValidateAndGetFirstTessage().Must().Be(RegisterAccountTommandResources.Password_MissingUpperCaseCharacter);
+      GetFirstValidationErrorMessage().Must().Be(RegisterAccountTommandResources.Password_MissingUpperCaseCharacter);
 
       _registerAccountUiTommand.Password = TestData.Passwords.Invalid.Null!;
-      ValidateAndGetFirstTessage().Must().Be(RegisterAccountTommandResources.PasswordMissing);
+      GetFirstValidationErrorMessage().Must().Be(RegisterAccountTommandResources.PasswordMissing);
    }
 
    [XF]
@@ -86,5 +86,5 @@ public class RegisterAccountUITommandTests : UniversalTestBase
       _registerAccountUiTommand.Invoking(tommand => tommand.Validate(null!).ToArray()).Must().Throw<Exception>();
    }
 
-   string ValidateAndGetFirstTessage() => TommandValidator.ValidationFailures(_registerAccountUiTommand!).First().ErrorMessage ?? string.Empty;
+   string GetFirstValidationErrorMessage() => TommandValidator.ValidationFailures(_registerAccountUiTommand!).First().ErrorMessage ?? string.Empty;
 }

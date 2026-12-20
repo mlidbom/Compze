@@ -17,28 +17,28 @@ using static System.Console;
 
 namespace Website.Teventive.Taggregates
 {
-   namespace NoCollision3
+   namespace TeventNaming
    {
       interface IName : ITevent;
 
-      class Unhelpful
+      class TeventSubscriptionExamples
       {
-         public void IllustrateTeventListening()
+         public void RegisterNameUpdateHandlers()
          {
             IBestEffortTeventHandlerRegistrar registrar = null!;
 
-            #region Unhelpful
+            #region FlatTeventSubscription
             registrar.ForTevent<IName>(updated => WriteLine($"The name of something is now {updated}"));
             #endregion
 
-            #region helpful2
+            #region NestedTeventSubscription
             registrar
               .ForTevent<IUserTevent.IProfile.IPropertyUpdated.IName>(updated => WriteLine($"The profile's name is now {updated.Name}"));
             #endregion
          }
       }
 
-      #region nested-tevents2
+      #region NestedTeventInterfaces
       interface IUserTevent : ITaggregateTevent
       {
          internal interface IProfile : IUserTevent

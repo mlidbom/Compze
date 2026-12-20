@@ -49,7 +49,7 @@ public class Given_a_memory_image_state_store_persisting_vocabs_built_with_two_s
       ReferenceEquals(vocab.Dictionary, _container.RootResolver.Resolve<VocabDictionary>())
    && ReferenceEquals(vocab.Readings, _container.RootResolver.Resolve<VocabReadings>());
 
-   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();
 
    public class when_a_unit_of_work_changes_the_vocab : Given_a_memory_image_state_store_persisting_vocabs_built_with_two_services_of_the_container
    {

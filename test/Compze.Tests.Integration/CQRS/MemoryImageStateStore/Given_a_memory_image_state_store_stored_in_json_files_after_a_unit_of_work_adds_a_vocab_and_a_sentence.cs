@@ -90,7 +90,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
    protected override async Task DisposeAsyncInternal()
    {
-      await _container.StopTheEngineAndDisposeAsync();
+      await _container.StopEngineAndDisposeAsync();
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 

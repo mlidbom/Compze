@@ -13,8 +13,8 @@ static class TestData
          const string? Null = null;
          static readonly string EmptyString = string.Empty;
          static readonly string ShorterThanFourCharacters = ValidPassword[..3];
-         const string BorderedByWhiteSpaceAtEnd = $"{ValidPassword} ";
-         const string BorderedByWhiteSpaceAtBeginning = $" {ValidPassword}";
+         const string TrailingWhitespace = $"{ValidPassword} ";
+         const string LeadingWhitespace = $" {ValidPassword}";
          static readonly string MissingUpperCaseCharacter = ValidPassword.ToLowerInvariantIntentional();
          static readonly string MissingLowercaseCharacter = ValidPassword.ToUpperInvariant();
 
@@ -23,8 +23,8 @@ static class TestData
             Null,
             EmptyString,
             ShorterThanFourCharacters,
-            BorderedByWhiteSpaceAtBeginning,
-            BorderedByWhiteSpaceAtEnd,
+            LeadingWhitespace,
+            TrailingWhitespace,
             MissingUpperCaseCharacter,
             MissingLowercaseCharacter
          ];

@@ -25,15 +25,15 @@ public class When_navigating_a_TryGetDocument_tuery : UniversalTestBase
 
    IIndependentLocalTypermediaNavigator Navigator => _container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>();
 
-   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();
 
    [PCT] public void a_stored_document_is_returned_as_Some_with_its_data()
    {
       var user = new User { Email = "ada@example.com" };
       Navigator.Execute(_documents.Tommands.Save(user));
 
-      var answer = Navigator.Execute(_documents.Tueries.TryGet<User>(user.Id.Value));
-      answer.Must().Satisfy(it => it is Option<User>.Some { Value.Email: "ada@example.com" });
+      var result = Navigator.Execute(_documents.Tueries.TryGet<User>(user.Id.Value));
+      result.Must().Satisfy(it => it is Option<User>.Some { Value.Email: "ada@example.com" });
    }
 
    [PCT] public void an_absent_document_is_returned_as_None() =>

@@ -13,7 +13,7 @@ namespace AccountManagement.Domain;
    static DocumentDbApi DocumentDb => new();
 
    //An account publishes its tevents synchronously, as every taggregate does, so the handler is registered in its synchronous form, and navigates synchronously within its unit of work.
-   internal static void UpdateMappingWhenEmailChanges(IExactlyOnceTeventHandlerRegistrar registrar) => registrar.ForTevent(
+   internal static void RegisterEmailMappingUpdateHandler(IExactlyOnceTeventHandlerRegistrar registrar) => registrar.ForTevent(
       (IAccountTevent.PropertyUpdated.Email emailUpdated, ILocalTypermediaNavigatorSession navigator) =>
       {
          if(emailUpdated.TaggregateVersion > 1)
@@ -26,7 +26,7 @@ namespace AccountManagement.Domain;
          navigator.Execute(DocumentDb.Tommands.Save(newEmail.StringValue, InternalApi.Tueries.GetForUpdate(emailUpdated.TaggregateId)));
       });
 
-   internal static void TryGetAccountByEmail(ITueryHandlerRegistrar registrar) => registrar.ForTuery(
+   internal static void RegisterAccountLookupByEmailHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery(
       AccountLookup (InternalApi.Tuery.TryGetByEmailTuery tuery, ILocalTypermediaNavigatorSession navigator) =>
          navigator.Execute(DocumentDb.Tueries.TryGet<AccountLink>(tuery.Email.StringValue)) is Option<AccountLink>.Some accountLink
             ? new AccountLookup.Found(navigator.Execute(accountLink.Value))

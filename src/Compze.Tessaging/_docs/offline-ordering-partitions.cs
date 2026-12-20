@@ -28,9 +28,9 @@ interface IRecipientTevent : IExactlyOnceTevent
 }
 
 ///<summary>The application's own record of the recipients who are away.</summary>
-interface IRecipientsAway
+interface IAwayRecipients
 {
-   IReadOnlyList<Guid> All();
+   IReadOnlyList<Guid> GetAllIds();
 }
 
 #region taking_partitions_offline
@@ -43,11 +43,11 @@ class DeliveryEndpoint : ExactlyOnceEndpointDeclaration<DeliveryEndpoint>, IEndp
    //are in no partition, so they are handled while the recipient's partition is offline.
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint
       .PartitionHandlingOrderBy(tessage => tessage is IMessageTevent message ? message.RecipientId : null)
-      //Compze holds nothing of which partitions are offline: the application takes them offline as the endpoint starts.
+      //Compze does not store which partitions are offline. The application takes them offline when it claims the endpoint.
       .OnClaimed((resolver, _) =>
       {
          var partitions = resolver.Resolve<IOrderingPartitions>();
-         foreach(var recipient in resolver.Resolve<IRecipientsAway>().All()) partitions.TakeOffline(recipient);
+         foreach(var recipient in resolver.Resolve<IAwayRecipients>().GetAllIds()) partitions.TakeOffline(recipient);
          return Task.CompletedTask;
       });
 

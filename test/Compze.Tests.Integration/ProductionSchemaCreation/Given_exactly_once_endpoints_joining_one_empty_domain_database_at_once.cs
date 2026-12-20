@@ -74,7 +74,7 @@ public class Given_exactly_once_endpoints_joining_one_empty_domain_database_at_o
                    .Must().SequenceEqual(userIds.Select(it => $"{it}@example.com"));
    }
 
-   ///<summary>An endpoint that keeps users in the tevent store of the shared domain database: each of its subclasses is an endpoint<br/>
+   ///<summary>An endpoint that stores users in the tevent store of the shared domain database: each of its subclasses is an endpoint<br/>
    /// of its own.</summary>
    abstract class JoinerDeclaration<TIdentity> : ExactlyOnceEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
    {

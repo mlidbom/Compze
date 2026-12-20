@@ -22,7 +22,7 @@ public class AccountManagementStatisticsEndpointDeclaration : ExactlyOnceEndpoin
    }
 
    protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) =>
-      AccountStatistics.MaintainStatisticsWhenRelevantTeventsAreReceived(handle);
+      AccountStatistics.RegisterStatisticsUpdateHandler(handle);
 
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
       endpoint.RegisterDocumentDb()

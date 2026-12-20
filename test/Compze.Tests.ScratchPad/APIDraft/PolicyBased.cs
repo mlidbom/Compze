@@ -9,10 +9,10 @@ public class PolicyBased
 
    interface ITransactionPolicy { } // String TransactionToParticipateIn(MessagingApi.ITessage queuedTessageInformation)
 
-   class OneOperationOnAnTaggregateAtATime: IThreadingPolicy { }
-   class OneHandlerAtATimePerTessage : IThreadingPolicy {}
-   class OneTessageAtATime : IThreadingPolicy { }
-   class MultipleTessagesAtATime : IThreadingPolicy { }
+   class SerializedTaggregateAccess: IThreadingPolicy { }
+   class SequentialHandlersPerTessage : IThreadingPolicy {}
+   class SequentialTessageHandling : IThreadingPolicy { }
+   class ParallelTessageHandling : IThreadingPolicy { }
 
 
    class TransactionPerTessage : ITransactionPolicy { }
@@ -49,8 +49,8 @@ public class PolicyBased
       var policiesAsInterfaces = new Endpoint(
 
          new TessageHandler(
-            new OneHandlerAtATimePerTessage(),      //Only one handler at a time can handle a specific queuedTessageInformation.
-            new OneOperationOnAnTaggregateAtATime()) //Only one handler at a time can handle a queuedTessageInformation about a certain taggregate.
+            new SequentialHandlersPerTessage(),      //Only one handler at a time can handle a specific queuedTessageInformation.
+            new SerializedTaggregateAccess()) //Only one handler at a time can handle a queuedTessageInformation about a certain taggregate.
       );
 
       var policiesAsEnums =

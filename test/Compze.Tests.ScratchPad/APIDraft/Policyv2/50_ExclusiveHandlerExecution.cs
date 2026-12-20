@@ -3,7 +3,7 @@
 
 namespace Compze.Tests.ScratchPad.APIDraft.Policyv2;
 
-public class PausingAllOtherHandlers
+public class ExclusiveHandlerExecution
 {
    void IllustratateRegistration()
    {

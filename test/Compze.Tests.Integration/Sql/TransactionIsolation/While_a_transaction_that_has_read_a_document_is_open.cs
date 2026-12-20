@@ -13,7 +13,7 @@ using Compze.UnitOfWork;
 namespace Compze.Tests.Integration.Sql.TransactionIsolation;
 
 ///<summary>Specifies the isolation level each sql layer runs Compze's transactions at, as a consumer sees it. Every transaction Compze<br/>
-/// opens, through <see cref="TransactionScopeBX"/>, asks for read committed: a read in it never finds another transaction's<br/>
+/// opens, through <see cref="TransactionScopeBX"/>, requests read committed: a read in it never finds another transaction's<br/>
 /// uncommitted change, and does find a change another transaction committed after its earlier reads, which repeatable read,<br/>
 /// snapshot and serializable would not.</summary>
 ///<remarks>A provider can run the transaction at another level without anything else failing: MySqlConnector's XA transactions,<br/>
@@ -27,45 +27,45 @@ public class While_a_transaction_that_has_read_a_document_is_open : DocumentDbTe
 
    protected While_a_transaction_that_has_read_a_document_is_open() => UseInTransactionalScope((_, updater) => updater.Save(_document));
 
-   ///<summary>Reads the document in a scope of its own, so that the database answers, not a session's cache of an earlier read: inside a<br/>
-   /// transaction, the read joins it. Returns null when the document is not found.</summary>
-   User? ReadTheDocument() => Container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().TryGet(_document.Id, out User? found) ? found : null);
+   ///<summary>Reads from the database in a new scope to bypass the previous read's cache.<br/>
+   /// Joins the current transaction, if any, and returns null for a missing document.</summary>
+   User? FindDocument() => Container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().TryGet(_document.Id, out User? found) ? found : null);
 
    ///<summary>Starts deleting the document in a unit of work of its own, on a thread of its own, outside the transaction the specification<br/>
-   /// has open. Runs <paramref name="beforeCommitting"/> once the deletion is made, before the unit of work commits.</summary>
-   Task DeleteTheDocumentInAnotherUnitOfWork(TestingTaskRunner runner, Action? beforeCommitting = null) =>
+   /// has open. Runs <paramref name="beforeCommit"/> once the deletion is made, before the unit of work commits.</summary>
+   Task DeleteDocumentInSeparateUnitOfWorkAsync(TestingTaskRunner runner, Action? beforeCommit = null) =>
       runner.RunAsync(() => TransactionScopeBX.SuppressAmbient(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          unitOfWork.DocumentDbUpdater().Delete(_document);
-         beforeCommitting?.Invoke();
+         beforeCommit?.Invoke();
       })));
 
    public class and_another_unit_of_work_has_deleted_the_document_but_not_committed_yet : While_a_transaction_that_has_read_a_document_is_open
    {
-      User? _readWhileTheDeletionIsUncommitted;
+      User? _documentBeforeDeleteCommit;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         var deletedButNotCommittedGate = IThreadGate.NewClosed(new WaitTimeout(OtherUnitOfWorkTimeout));
+         var deleteCommitGate = IThreadGate.NewClosed(new WaitTimeout(OtherUnitOfWorkTimeout));
          await using var otherUnitOfWork = new TestingTaskRunner(OtherUnitOfWorkTimeout);
 
          await TransactionScopeBX.ExecuteAsync(async () =>
          {
-            ReadTheDocument();
-            _ = DeleteTheDocumentInAnotherUnitOfWork(otherUnitOfWork, beforeCommitting: () => deletedButNotCommittedGate.AwaitPassThrough());
-            await deletedButNotCommittedGate.AwaitQueueLengthEqualToAsync(1);
-            _readWhileTheDeletionIsUncommitted = ReadTheDocument();
-            deletedButNotCommittedGate.Open();
+            FindDocument();
+            _ = DeleteDocumentInSeparateUnitOfWorkAsync(otherUnitOfWork, beforeCommit: () => deleteCommitGate.AwaitPassThrough());
+            await deleteCommitGate.AwaitQueueLengthEqualToAsync(1);
+            _documentBeforeDeleteCommit = FindDocument();
+            deleteCommitGate.Open();
          });
       }
 
-      [PCT] public void the_transaction_still_finds_the_document() => _readWhileTheDeletionIsUncommitted.Must().NotBeNull();
+      [PCT] public void the_transaction_still_finds_the_document() => _documentBeforeDeleteCommit.Must().NotBeNull();
    }
 
    public class and_another_unit_of_work_has_deleted_the_document_and_committed : While_a_transaction_that_has_read_a_document_is_open
    {
-      User? _readAfterTheDeletionCommitted;
+      User? _documentAfterDeleteCommit;
 
       protected override async Task InitializeAsyncInternal()
       {
@@ -74,13 +74,13 @@ public class While_a_transaction_that_has_read_a_document_is_open : DocumentDbTe
 
          await TransactionScopeBX.ExecuteAsync(async () =>
          {
-            ReadTheDocument();
+            FindDocument();
             //Times out where the transaction's read holds a lock the deletion waits for, as repeatable read and serializable do on SQL Server.
-            await DeleteTheDocumentInAnotherUnitOfWork(otherUnitOfWork).WaitAsync(OtherUnitOfWorkTimeout);
-            _readAfterTheDeletionCommitted = ReadTheDocument();
+            await DeleteDocumentInSeparateUnitOfWorkAsync(otherUnitOfWork).WaitAsync(OtherUnitOfWorkTimeout);
+            _documentAfterDeleteCommit = FindDocument();
          });
       }
 
-      [PCT] public void the_transaction_no_longer_finds_the_document() => _readAfterTheDeletionCommitted.Must().BeNull();
+      [PCT] public void the_transaction_no_longer_finds_the_document() => _documentAfterDeleteCommit.Must().BeNull();
    }
 }

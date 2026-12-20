@@ -34,7 +34,7 @@ public class The_tevent_store_with_a_migration_that_replaces_a_stored_tevent : T
       _migrations = [Replace<E1>.With<E5>()];
    }
 
-   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();
 
    [PCT] public void a_synchronous_persisting_of_the_migrations_stores_the_E5_in_place_of_the_E1() =>
       EveryThreadPoolThreadHeld.Run(() =>

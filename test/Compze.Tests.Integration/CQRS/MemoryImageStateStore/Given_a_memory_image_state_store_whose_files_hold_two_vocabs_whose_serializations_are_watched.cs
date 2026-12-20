@@ -62,7 +62,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
    ///<summary>Every file and its text, sorted by path.</summary>
    IReadOnlyList<(string Path, string Text)> SortedFileContents => [..Files.Paths.Order(StringComparer.OrdinalIgnoreCase).Select(it => (it, Files.ReadAllText(it)))];
 
-   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();
 
    public class when_the_store_reloads_files_that_no_other_program_has_changed : Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_serializations_are_watched
    {

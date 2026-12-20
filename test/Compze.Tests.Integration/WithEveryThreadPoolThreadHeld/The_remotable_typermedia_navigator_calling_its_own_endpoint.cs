@@ -25,12 +25,12 @@ namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoint : UniversalTestBase
 {
    ///<summary>Far longer than <see cref="EveryThreadPoolThreadHeld.CallCompletionTimeout"/>, so that a call that never<br/>
-   /// ends fails as late, not as answered.</summary>
-   static readonly TimeSpan PatienceForTheCallToEnd = TimeSpan.FromSeconds(30);
+   /// ends exceeds the specification's timeout before the handler returns.</summary>
+   static readonly TimeSpan CallCompletionTimeout = TimeSpan.FromSeconds(30);
 
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly BestEffortEndpoint _endpoint;
-   readonly CancellationTokenSource _callersCancellation = new();
+   readonly CancellationTokenSource _callerCancellation = new();
    private protected IRemotableTypermediaNavigator Navigator { get; private set; } = null!;
 
    protected The_remotable_typermedia_navigator_calling_its_own_endpoint() => _endpoint = _host.RegisterEndpoint(new EndpointDeclaration(this));
@@ -62,113 +62,113 @@ public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoin
 
    protected override async Task DisposeAsyncInternal()
    {
-      _callersCancellation.Dispose();
+      _callerCancellation.Dispose();
       await _host.DisposeAsync();
    }
 
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
    public class with_synchronous_handlers : The_remotable_typermedia_navigator_calling_its_own_endpoint
    {
-      int _tommandsWithoutAResultHandled;
+      int _handledVoidTommandCount;
 
       private protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((TueryItServes _) => new Answer { Message = "the tuery's answer" })
-         .ForTuery<TueryWhoseHandlerWaitsForItsCallToEnd, Answer>((_, scope) => AnswerOnceItsCallHasEnded(scope.Resolve<IRemoteTypermediaCall>()));
+         .ForTuery((LoopbackTuery _) => new LoopbackResult { Message = "the tuery's answer" })
+         .ForTuery<WaitForCallCancellationTuery, LoopbackResult>((_, scope) => WaitForCallCancellation(scope.Resolve<IRemoteTypermediaCall>()));
 
       private protected override void RegisterTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
-         .ForTommand((TommandWithAResultItServes _) => new Answer { Message = "the tommand's answer" })
-         .ForTommand((TommandWithoutAResultItServes _) => Interlocked.Increment(ref _tommandsWithoutAResultHandled));
+         .ForTommand((LoopbackResultTommand _) => new LoopbackResult { Message = "the tommand's answer" })
+         .ForTommand((LoopbackVoidTommand _) => Interlocked.Increment(ref _handledVoidTommandCount));
 
       ///<summary>Waits on the call's token, as a handler that gives up when its call ends does, and needs no pool thread to be woken:<br/>
       /// the loopback cancels it on a thread of its own.</summary>
-      static Answer AnswerOnceItsCallHasEnded(IRemoteTypermediaCall call)
+      static LoopbackResult WaitForCallCancellation(IRemoteTypermediaCall call)
       {
-         call.CancellationToken.WaitHandle.WaitOne(PatienceForTheCallToEnd);
+         call.CancellationToken.WaitHandle.WaitOne(CallCompletionTimeout);
          call.CancellationToken.ThrowIfCancellationRequested();
-         return new Answer { Message = "the call did not end" };
+         return new LoopbackResult { Message = "the call did not end" };
       }
 
-      int TommandsWithoutAResultHandledOnceASynchronousPostHasReturned()
+      int PostSynchronouslyAndCountHandledVoidTommands()
       {
-         EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new TommandWithoutAResultItServes()));
-         return Volatile.Read(ref _tommandsWithoutAResultHandled);
+         EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new LoopbackVoidTommand()));
+         return Volatile.Read(ref _handledVoidTommandCount);
       }
 
       [PCT] public void a_synchronous_Get_returns_the_handlers_result() =>
-         EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new TueryItServes())).Message.Must().Be("the tuery's answer");
+         EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new LoopbackTuery())).Message.Must().Be("the tuery's answer");
 
       [PCT] public void a_synchronous_Post_of_a_tommand_with_a_result_returns_the_handlers_result() =>
-         EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new TommandWithAResultItServes())).Message.Must().Be("the tommand's answer");
+         EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new LoopbackResultTommand())).Message.Must().Be("the tommand's answer");
 
       [PCT] public void a_synchronous_Post_of_a_tommand_without_a_result_returns_once_the_handler_has_run() =>
-         TommandsWithoutAResultHandledOnceASynchronousPostHasReturned().Must().Be(1);
+         PostSynchronouslyAndCountHandledVoidTommands().Must().Be(1);
 
       [PCT] public void a_synchronous_Get_whose_deadline_passes_while_its_handler_waits_for_the_call_to_end_throws_TessageOutcomeUnknownException() =>
-         Invoking(() => EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new TueryWhoseHandlerWaitsForItsCallToEnd(), deadline: RemoteCallDeadline.Seconds(1))))
+         Invoking(() => EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new WaitForCallCancellationTuery(), deadline: RemoteCallDeadline.Seconds(1))))
            .Must().Throw<TessageOutcomeUnknownException>();
 
       [PCT] public void a_synchronous_Get_its_caller_cancels_while_its_handler_waits_for_the_call_to_end_throws_RemoteCallCanceledException_saying_it_may_have_executed() =>
          Invoking(() => EveryThreadPoolThreadHeld.Run(() =>
                                                       {
-                                                         CancelTheCallersTokenFromAnotherThreadAfter(TimeSpan.FromSeconds(1));
-                                                         return Navigator.Get(new TueryWhoseHandlerWaitsForItsCallToEnd(), _callersCancellation.Token);
+                                                         ScheduleCallerCancellationOnDedicatedThread(TimeSpan.FromSeconds(1));
+                                                         return Navigator.Get(new WaitForCallCancellationTuery(), _callerCancellation.Token);
                                                       }))
            .Must().Throw<RemoteCallCanceledException>()
            .Which.MayHaveExecuted.Must().BeTrue();
 
-      ///<summary>A caller's cancel comes from a thread of its own: a timer, such as <see cref="CancellationTokenSource.CancelAfter(TimeSpan)"/>'s,<br/>
+      ///<summary>A dedicated thread cancels the caller's token: a timer, such as <see cref="CancellationTokenSource.CancelAfter(TimeSpan)"/>'s,<br/>
       /// would run on the held pool, and never.</summary>
-      void CancelTheCallersTokenFromAnotherThreadAfter(TimeSpan delay) =>
+      void ScheduleCallerCancellationOnDedicatedThread(TimeSpan delay) =>
          new Thread(() =>
          {
             Thread.Sleep(delay);
-            _callersCancellation.Cancel();
+            _callerCancellation.Cancel();
          }) { IsBackground = true, Name = "The caller's cancel" }.Start();
    }
 
-   ///<summary>Each handler is registered in its asynchronous form, so each synchronous call refuses it at once, before it runs, saying<br/>
+   ///<summary>Each handler is registered in its asynchronous form, so each synchronous call rejects it at once, before it runs, saying<br/>
    /// to call <c>GetAsync</c> or <c>PostAsync</c>.</summary>
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
    public class with_handlers_registered_in_their_asynchronous_forms : The_remotable_typermedia_navigator_calling_its_own_endpoint
    {
       private protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery(async (TueryItServes _) =>
+         .ForTuery(async (LoopbackTuery _) =>
           {
              await Task.Yield();
-             return new Answer { Message = "the tuery's answer" };
+             return new LoopbackResult { Message = "the tuery's answer" };
           });
 
       private protected override void RegisterTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
-         .ForTommand(async (TommandWithAResultItServes _) =>
+         .ForTommand(async (LoopbackResultTommand _) =>
           {
              await Task.Yield();
-             return new Answer { Message = "the tommand's answer" };
+             return new LoopbackResult { Message = "the tommand's answer" };
           })
-         .ForTommand(async (TommandWithoutAResultItServes _) => await Task.Yield());
+         .ForTommand(async (LoopbackVoidTommand _) => await Task.Yield());
 
-      static string RefusalOf(Action synchronousCall) =>
+      static string GetRejectionMessage(Action synchronousCall) =>
          EveryThreadPoolThreadHeld.Run(() => Invoking(synchronousCall).Must().Throw<InvalidOperationException>().Which.Message);
 
       [PCT] public void a_synchronous_Get_fails_saying_to_call_GetAsync() =>
-         RefusalOf(() => Navigator.Get(new TueryItServes())).Must().Contain(nameof(IRemotableTypermediaNavigator.GetAsync));
+         GetRejectionMessage(() => Navigator.Get(new LoopbackTuery())).Must().Contain(nameof(IRemotableTypermediaNavigator.GetAsync));
 
       [PCT] public void a_synchronous_Post_of_a_tommand_with_a_result_fails_saying_to_call_PostAsync() =>
-         RefusalOf(() => Navigator.Post(new TommandWithAResultItServes())).Must().Contain(nameof(IRemotableTypermediaNavigator.PostAsync));
+         GetRejectionMessage(() => Navigator.Post(new LoopbackResultTommand())).Must().Contain(nameof(IRemotableTypermediaNavigator.PostAsync));
 
       [PCT] public void a_synchronous_Post_of_a_tommand_without_a_result_fails_saying_to_call_PostAsync() =>
-         RefusalOf(() => Navigator.Post(new TommandWithoutAResultItServes())).Must().Contain(nameof(IRemotableTypermediaNavigator.PostAsync));
+         GetRejectionMessage(() => Navigator.Post(new LoopbackVoidTommand())).Must().Contain(nameof(IRemotableTypermediaNavigator.PostAsync));
    }
 
-   protected internal class Answer
+   protected internal class LoopbackResult
    {
       public string Message { get; set; } = "";
    }
 
-   protected internal class TueryItServes : Remotable.NonTransactional.Tueries.Tuery<Answer>;
+   protected internal class LoopbackTuery : Remotable.NonTransactional.Tueries.Tuery<LoopbackResult>;
 
-   protected internal class TueryWhoseHandlerWaitsForItsCallToEnd : Remotable.NonTransactional.Tueries.Tuery<Answer>;
+   protected internal class WaitForCallCancellationTuery : Remotable.NonTransactional.Tueries.Tuery<LoopbackResult>;
 
-   protected internal class TommandWithAResultItServes : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<Answer>;
+   protected internal class LoopbackResultTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<LoopbackResult>;
 
-   protected internal class TommandWithoutAResultItServes : Remotable.AtMostOnce.AtMostOnceTypermediaTommand;
+   protected internal class LoopbackVoidTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand;
 }

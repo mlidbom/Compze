@@ -57,7 +57,7 @@ public class Given_a_tevent_store_and_a_document_db_stored_by_the_build_of_versi
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _migration = await CreateMigrator(alsoDeclaring: it => it.ConfigureTeventStoreSqlLayer().ConfigureDocumentDbSqlLayer()).MigrateAsync();
+         _migration = await CreateMigrator(configureServices: it => it.ConfigureTeventStoreSqlLayer().ConfigureDocumentDbSqlLayer()).MigrateAsync();
       }
 
       [PCT] public void it_rewrote_the_books_tevents_and_the_document() => _migration.RewrittenValueCount.Must().Be(1L + Receipts.Count + 1L);

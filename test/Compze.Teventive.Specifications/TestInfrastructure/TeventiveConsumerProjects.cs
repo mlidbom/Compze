@@ -15,9 +15,9 @@ static class TeventiveConsumerProjects
 {
    static readonly ReferencedPackages TeventiveAndTessagingReferences =
       new([typeof(ITevent).Assembly, typeof(EntityId).Assembly, typeof(ITaggregateTevent).Assembly],
-          analyzerAssemblies: [AnalyzerAssembly.BesideTheSpecifications("Compze.Teventive.Analyzers.dll"),
-                               AnalyzerAssembly.BesideTheSpecifications("Compze.Tessaging.Abstractions.Analyzers.dll")],
-          codeFixAssembly: AnalyzerAssembly.BesideTheSpecifications("Compze.Teventive.CodeFixes.dll"));
+          analyzerAssemblies: [AnalyzerAssembly.FromTestOutput("Compze.Teventive.Analyzers.dll"),
+                               AnalyzerAssembly.FromTestOutput("Compze.Tessaging.Abstractions.Analyzers.dll")],
+          codeFixAssembly: AnalyzerAssembly.FromTestOutput("Compze.Teventive.CodeFixes.dll"));
 
    extension(ConsumerProject)
    {

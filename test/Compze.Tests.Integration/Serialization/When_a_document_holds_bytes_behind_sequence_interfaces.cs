@@ -9,7 +9,7 @@ public class When_a_document_holds_bytes_behind_sequence_interfaces
 {
    internal sealed class Document
    {
-      internal static Document Holding<TBytes>(TBytes bytes) where TBytes : IReadOnlyList<byte>, IList<byte> =>
+      internal static Document FromBytes<TBytes>(TBytes bytes) where TBytes : IReadOnlyList<byte>, IList<byte> =>
          new()
          {
             ReadOnlyList = bytes,
@@ -27,26 +27,26 @@ public class When_a_document_holds_bytes_behind_sequence_interfaces
    }
 
    [PCT] public void the_empty_byte_array_reads_back_as_an_empty_list() =>
-      ReadsBackAsLists(Document.Holding<byte[]>([]), []);
+      AssertDeserializedByteLists(Document.FromBytes<byte[]>([]), []);
 
    [PCT] public void a_list_reads_back_as_a_list_of_its_bytes() =>
-      ReadsBackAsLists(Document.Holding<List<byte>>([0, 42, 255]), [0, 42, 255]);
+      AssertDeserializedByteLists(Document.FromBytes<List<byte>>([0, 42, 255]), [0, 42, 255]);
 
-   [PCT] public void a_non_empty_byte_array_is_refused_on_write_because_its_type_would_be_lost() =>
-      Invoking(() => DocumentRoundTrip.Store(Document.Holding<byte[]>([0, 255])))
+   [PCT] public void a_non_empty_byte_array_is_rejected_on_write_because_its_type_would_be_lost() =>
+      Invoking(() => DocumentRoundTrip.Store(Document.FromBytes<byte[]>([0, 255])))
         .Must().Throw<Exception>().Which.Message.Must().Contain("no room for the $type").Contain("Byte[]");
 
-   static void ReadsBackAsLists(Document document, byte[] bytes)
+   static void AssertDeserializedByteLists(Document document, byte[] bytes)
    {
       DocumentRoundTrip.StoreAndRead(document, read =>
       {
-         MustBeAListOfTheBytes(read.ReadOnlyList);
-         MustBeAListOfTheBytes(read.ReadOnlyCollection);
-         MustBeAListOfTheBytes(read.Enumerable);
-         MustBeAListOfTheBytes(read.List);
-         MustBeAListOfTheBytes(read.Collection);
+         AssertByteList(read.ReadOnlyList);
+         AssertByteList(read.ReadOnlyCollection);
+         AssertByteList(read.Enumerable);
+         AssertByteList(read.List);
+         AssertByteList(read.Collection);
       });
 
-      void MustBeAListOfTheBytes(IEnumerable<byte> items) => items.Must().BeExactType<List<byte>>().Actual.Must().SequenceEqual(bytes);
+      void AssertByteList(IEnumerable<byte> items) => items.Must().BeExactType<List<byte>>().Actual.Must().SequenceEqual(bytes);
    }
 }

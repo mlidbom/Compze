@@ -63,7 +63,7 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_hold
 
    protected override async Task DisposeAsyncInternal()
    {
-      await _memoryImage.StopTheEngineAndDisposeAsync();
+      await _memoryImage.StopEngineAndDisposeAsync();
       await _composition.DisposeAsync();
    }
 
@@ -72,7 +72,7 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_hold
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await _memoryImage.StopTheEngineAndDisposeAsync();
+         await _memoryImage.StopEngineAndDisposeAsync();
          _memoryImage = _composition.CloneAndBuild();
          GetRestoringThreads(_memoryImage).StartRecording(waitForAnotherThread: true);
          _memoryImage.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();

@@ -33,7 +33,7 @@ public class When_a_users_email_change_is_read_back_from_the_tevent_stores_datab
       _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Create<UserChangingItsEmailWithAnyTevent>().Register("registered@example.com", "password", _userId));
    }
 
-   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();
 
    ///<summary>The user's email as read back from the database, after a unit of work changes it with <paramref name="emailChange"/>.</summary>
    string ReadEmailAfterChange(UserTevent emailChange)
