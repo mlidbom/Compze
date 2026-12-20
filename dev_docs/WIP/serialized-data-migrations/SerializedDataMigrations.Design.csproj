@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
    <!-- The design of Compze's serialized data migrations, as compiling types for review. In no solution, and packed nowhere:
         build it by itself, with dotnet build on this file. Each folder is named after the sproj its types would be built in,
-        and its types have the namespaces they would have there. AnApplication is a consumer's code. -->
+        and its types have the namespaces they would have there. AnApplication is a consumer's code.
+        What has been built is the truth from then on, not this: Compze.SerializedData is on Compze.Infrastructure's main since
+        2026-12-20, in src/Compze.SerializedData. -->
    <PropertyGroup>
       <TargetFramework>net11.0</TargetFramework>
       <LangVersion>latest</LangVersion>

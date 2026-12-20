@@ -5,8 +5,8 @@ namespace Compze.SerializedData;
 /// <c>[RemovedMember("Discount", version: 14)] public class OrderSnapshot { … }</c></summary>
 ///<remarks>Compze's serializer reads strictly: serialized data with a member that the type doesn't have fails to read, with a message that<br/>
 /// says which member, so that no value is lost silently. A migration skips the removed member in data that was stored at a version before<br/>
-/// <see cref="Version"/>, and rewrites the data without it: see <see cref="ISerializedDataMigrator"/>. Nothing else reads the<br/>
-/// declaration: when a container serializes, it is ignored, and the member is refused like any other member the type doesn't have.<br/>
+/// <see cref="Version"/>, and rewrites the data without it: see <see cref="ISerializedDataMigrator"/>. When a container serializes,<br/>
+/// a valid declaration is ignored, and the member is refused like any other member the type doesn't have. An invalid one is refused.<br/>
 /// The assembly declares its version with <see cref="SerializedDataVersionAttribute"/>.</remarks>
 ///<remarks>A type also skips the members that its base types declare removed.</remarks>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct, AllowMultiple = true)]
