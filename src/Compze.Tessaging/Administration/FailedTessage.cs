@@ -19,7 +19,7 @@ public class FailedTessage
       TessageTypeName = failed.TypeId.Type.GetFullNameCompilable();
       Body = failed.SerializedTessage;
       FailedHandlingAttempts = failed.FailedTries;
-      FailingTime = failed.FailingTime;
+      FailingDuration = failed.FailingTime;
       MarkedFailedAt = failed.MarkedFailedUtc;
       LastFailure = new HandlingFailure(failed.ExceptionType, failed.ExceptionMessage, failed.ExceptionStackTrace);
       var type = failed.TypeId.Type;
@@ -42,7 +42,7 @@ public class FailedTessage
    public int FailedHandlingAttempts { get; }
 
    ///<summary>How long the tessage's handling had been failing when the endpoint's retry policy gave up on it.</summary>
-   public TimeSpan FailingTime { get; }
+   public TimeSpan FailingDuration { get; }
 
    ///<summary>When the inbox marked the tessage failed.</summary>
    public DateTimeOffset MarkedFailedAt { get; }

@@ -9,9 +9,9 @@ namespace Compze.Tessaging._private.Routing;
 sealed class RegisteredEndpointOfAnotherProtocolVersion
 {
    readonly EndpointAddress _address;
-   readonly EndpointSpeaksAnotherProtocolVersionException _whatTheTransportFound;
+   readonly ProtocolVersionMismatchException _whatTheTransportFound;
 
-   internal RegisteredEndpointOfAnotherProtocolVersion(EndpointAddress address, EndpointSpeaksAnotherProtocolVersionException whatTheTransportFound)
+   internal RegisteredEndpointOfAnotherProtocolVersion(EndpointAddress address, ProtocolVersionMismatchException whatTheTransportFound)
    {
       _address = address;
       _whatTheTransportFound = whatTheTransportFound;
@@ -20,5 +20,5 @@ sealed class RegisteredEndpointOfAnotherProtocolVersion
    ///<summary>For whoever deploys: where the endpoint listens, which version it and this process speak, and which of the<br/>
    /// two processes to upgrade.</summary>
    internal string Description =>
-      $"The endpoint at {_address.Uri} speaks version {_whatTheTransportFound.TheEndpointSpeaks} of Compze's transport protocol and this process speaks version {_whatTheTransportFound.ThisProcessSpeaks}. {_whatTheTransportFound.WhichToUpgrade}";
+      $"The endpoint at {_address.Uri} speaks version {_whatTheTransportFound.EndpointProtocolVersion} of Compze's transport protocol and this process speaks version {_whatTheTransportFound.LocalProtocolVersion}. {_whatTheTransportFound.WhichToUpgrade}";
 }

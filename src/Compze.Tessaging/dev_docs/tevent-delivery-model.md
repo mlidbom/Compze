@@ -397,8 +397,8 @@ Per rung:
   and cancels the token the running tries' handlers were handed: a try that fails once handling has stopped
   doesn't count, and its tessage is left UnHandled the same way.
 - **The handling order: a handler's registration may give up the tessage's place in it.** Every handler verb
-  the inbox serves takes a `HandlingOrder`: `AsAdmitted`, the default, is the one-at-a-time line above;
-  `None` lets the inbox dispatch the tessage as soon as it is ready, beside anything else. The inbox runs up
+  the inbox serves takes a `HandlingOrder`: `Ordered`, the default, is the one-at-a-time line above;
+  `Unordered` lets the inbox dispatch the tessage as soon as it is ready, beside anything else. The inbox runs up
   to 20 tries at once, whatever their order. A tessage waiting to be tried again is none of the 20, so failing
   tessages, which mostly wait, keep no other from being handled; once it has waited, it takes its place among
   the 20 again before any tessage in the line is dispatched, waiting for room if 20 tries run. The order is

@@ -83,7 +83,7 @@ public class When_a_tapi_adds_a_member : UniversalTestBase
    [PCT] public async Task the_older_inbox_marks_the_durable_tommand_failed()
    {
       await _newer.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new Newer.Archive { Worker = "Ada" });
-      var failure = await _host.AwaitHandlingFailureOfAsync<Older.Archive>();
+      var failure = await _host.AwaitHandlingFailureAsync<Older.Archive>();
       failure.Exception.Message.Must().Contain("Worker");
    }
 

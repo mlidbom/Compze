@@ -3,7 +3,7 @@ using Compze.Tessaging.Typermedia;
 namespace Compze.Tessaging._private.Transport;
 
 ///<summary>What whoever deploys two processes is told when the two speak different versions of Compze's transport protocol,<br/>
-/// by the client that finds it out (<see cref="EndpointSpeaksAnotherProtocolVersionException"/>) and in the log of the<br/>
+/// by the client that finds it out (<see cref="ProtocolVersionMismatchException"/>) and in the log of the<br/>
 /// endpoint that refuses such a client.</summary>
 static class ProtocolVersionDifference
 {

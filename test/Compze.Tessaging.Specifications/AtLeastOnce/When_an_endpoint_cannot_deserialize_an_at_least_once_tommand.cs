@@ -88,8 +88,8 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
       protected override async Task InitializeAsyncInternal()
       {
          await StartAndSendTheStepItCannotDeserializeAsync();
-         _messageOfTheFailureItWasMarkedFailedWith = (await Host.AwaitHandlingFailureOfAsync<OutsideStep>(Patience)).Exception.Message;
-         _theFailedStep = (await Worker.ServiceLocator.Resolve<ITessagingAdministration>().ThisEndpoint.GetAsync(EndpointAdministration.FailedTessages)).FailedTessages.Single();
+         _messageOfTheFailureItWasMarkedFailedWith = (await Host.AwaitHandlingFailureAsync<OutsideStep>(Patience)).Exception.Message;
+         _theFailedStep = (await Worker.ServiceLocator.Resolve<ITessagingAdministration>().Navigator.GetAsync(EndpointAdministration.FailedTessages)).FailedTessages.Single();
          await SendAsync(new OutsideStep(2));
          _theStepHandledAfter = await NextStepHandledAsync();
       }
@@ -156,7 +156,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
          registrar.ForTommand(_specification.Handle, new TommandExecutionPolicy<OutsideStep>
          {
-            CancelHandlingAttemptAfter = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = _specification.RetryPolicy,
+            HandlingAttemptTimeout = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = _specification.RetryPolicy,
             OnGivingUp = _specification.RecordThatOnGivingUpRan
          });
 

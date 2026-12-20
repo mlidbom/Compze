@@ -22,7 +22,7 @@ class TessageHandlingAttemptFailed : ITessageHandlingAttemptFailed
       Sender = tessage.Sender;
       TessageTypeName = tessage.TypeName;
       FailedHandlingAttempts = tessage.FailedTries;
-      FailingTime = tessage.FailingTime;
+      FailingDuration = tessage.FailingTime;
       Failure = failure;
    }
 
@@ -33,7 +33,7 @@ class TessageHandlingAttemptFailed : ITessageHandlingAttemptFailed
       Sender = untyped.Sender;
       TessageTypeName = untyped.TessageTypeName;
       FailedHandlingAttempts = untyped.FailedHandlingAttempts;
-      FailingTime = untyped.FailingTime;
+      FailingDuration = untyped.FailingDuration;
       Failure = untyped.Failure;
    }
 
@@ -42,7 +42,7 @@ class TessageHandlingAttemptFailed : ITessageHandlingAttemptFailed
    public EndpointId Sender { get; }
    public string TessageTypeName { get; }
    public int FailedHandlingAttempts { get; }
-   public TimeSpan FailingTime { get; }
+   public TimeSpan FailingDuration { get; }
    public HandlingFailure Failure { get; }
 }
 
@@ -74,7 +74,7 @@ class TessageMarkedFailed : ITessageMarkedFailed
       Sender = tessage.Sender;
       TessageTypeName = tessage.TypeName;
       FailedHandlingAttempts = tessage.FailedTries;
-      FailingTime = tessage.FailingTime;
+      FailingDuration = tessage.FailingTime;
       MarkedFailedAt = markedFailedUtc;
       LastFailure = lastFailure;
    }
@@ -86,7 +86,7 @@ class TessageMarkedFailed : ITessageMarkedFailed
       Sender = untyped.Sender;
       TessageTypeName = untyped.TessageTypeName;
       FailedHandlingAttempts = untyped.FailedHandlingAttempts;
-      FailingTime = untyped.FailingTime;
+      FailingDuration = untyped.FailingDuration;
       MarkedFailedAt = untyped.MarkedFailedAt;
       LastFailure = untyped.LastFailure;
    }
@@ -96,7 +96,7 @@ class TessageMarkedFailed : ITessageMarkedFailed
    public EndpointId Sender { get; }
    public string TessageTypeName { get; }
    public int FailedHandlingAttempts { get; }
-   public TimeSpan FailingTime { get; }
+   public TimeSpan FailingDuration { get; }
    public DateTimeOffset MarkedFailedAt { get; }
    public HandlingFailure LastFailure { get; }
 }
@@ -108,10 +108,10 @@ sealed class TessageMarkedFailed<TTessage> : TessageMarkedFailed, ITessageMarked
    public TTessage Tessage { get; }
 }
 
-sealed class AdministrationTeventsMayHaveBeenMissed(EndpointId endpoint, DateTime readFailedTessagesFromUtc) : IAdministrationTeventsMayHaveBeenMissed
+sealed class AdministrationTeventsDropped(EndpointId endpoint, DateTime readFailedTessagesFromUtc) : IAdministrationTeventsDropped
 {
    public EndpointId Endpoint { get; } = endpoint;
-   public DateTimeOffset ReadFailedTessagesFrom { get; } = readFailedTessagesFromUtc;
+   public DateTimeOffset EarliestDroppedAt { get; } = readFailedTessagesFromUtc;
 }
 
 ///<summary>Makes the typed form of an administration tevent about a tessage: one closed over the tessage's runtime type, so that<br/>

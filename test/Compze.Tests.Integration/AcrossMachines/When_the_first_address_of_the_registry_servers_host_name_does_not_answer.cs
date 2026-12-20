@@ -19,7 +19,7 @@ public class When_the_first_address_of_the_registry_servers_host_name_does_not_a
       Assert.SkipUnless(addresses.Length == 2 && addresses.All(IPAddress.IsLoopback), "This specification needs localhost to resolve to both loopback addresses.");
 
       await using var server = EndpointRegistryServer.StartListeningAt(new IPEndPoint(addresses[1], 0));
-      using var unanswered = new TcpListener(addresses[0], server.ListensAt.Port);
+      using var unanswered = new TcpListener(addresses[0], server.Address.Port);
       unanswered.Start(backlog: 1);
 
       //A backlog of one admits one connection on Windows and up to two on Linux. Nobody accepts either.
@@ -29,7 +29,7 @@ public class When_the_first_address_of_the_registry_servers_host_name_does_not_a
       pending.Poll(TimeSpan.FromMilliseconds(50), SelectMode.SelectWrite).Must().BeFalse();
       pending.Poll(0, SelectMode.SelectError).Must().BeFalse();
 
-      await using var registry = NetworkEndpointRegistry.OpenOnServerAt("a server on the second address", new DnsEndPoint("localhost", server.ListensAt.Port));
+      await using var registry = NetworkEndpointRegistry.Open("a server on the second address", new DnsEndPoint("localhost", server.Address.Port));
       var announced = new EndpointAddress(new Uri("compze.tcp://192.0.2.1:1001/"));
       registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), announced);
       registry.AddressesListedOnceTheyAre(announced).Must().SequenceEqual([announced]);

@@ -56,7 +56,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
    ITessageHandlingAttemptFailed TheFailedTryTheReceiverObserved => AdministrationTeventsTheReceiverObserved.OfType<ITessageHandlingAttemptFailed>().Single();
    ITessageMarkedFailed TheMarkTheReceiverObserved => AdministrationTeventsTheReceiverObserved.OfType<ITessageMarkedFailed>().Single();
 
-   protected async Task RetryTheFailedTommandAsync() => await ReceiversAdministration.ThisEndpoint.PostAsync(TheFailedTommand.Retry._assert().NotNull());
+   protected async Task RetryTheFailedTommandAsync() => await ReceiversAdministration.Navigator.PostAsync(TheFailedTommand.Retry._assert().NotNull());
 
    [PCT] public void the_receiver_lists_one_failed_tessage() => _receiversFailedTessages.FailedTessages.Must().HaveCount(1);
    [PCT] public void on_its_last_page() => _receiversFailedTessages.Next.Must().BeNull();
@@ -130,7 +130,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
 
       protected override async Task ActWhileTheHostRunsAsync()
       {
-         var administration = ReceiversAdministration.ThisEndpoint;
+         var administration = ReceiversAdministration.Navigator;
          var byId = EndpointAdministration.FailedTessageWithId(TheFailedTommand.Id);
          var typedById = EndpointAdministration.FailedTessageWithId<IExactlyOnceTommand>(TheFailedTommand.Id);
          _failed = await administration.GetAsync(byId);
@@ -164,7 +164,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
 
       protected override async Task ActWhileTheHostRunsAsync()
       {
-         var administration = ReceiversAdministration.ThisEndpoint;
+         var administration = ReceiversAdministration.Navigator;
          var mark = TheFailedTommand.MarkedFailedAt;
          _matching = await administration.GetAsync(EndpointAdministration.FailedTessagesOf<IExactlyOnceTommand>(mark));
          _other = await administration.GetAsync(EndpointAdministration.FailedTessagesOf<IExactlyOnceTevent>());
@@ -179,7 +179,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
 
       protected override async Task ActWhileTheHostRunsAsync()
       {
-         var administration = ReceiversAdministration.ThisEndpoint;
+         var administration = ReceiversAdministration.Navigator;
          var mark = TheFailedTommand.MarkedFailedAt;
          _atTheMark = await administration.GetAsync(EndpointAdministration.FailedTessagesMarkedSince(mark));
          _afterTheMark = await administration.GetAsync(EndpointAdministration.FailedTessagesMarkedSince(mark.AddTicks(1)));
@@ -194,7 +194,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
       [PCT] public async Task the_typed_first_page_finds_the_persisted_tommand()
       {
          BuildHost();
-         var page = await ReceiversAdministration.ThisEndpoint.GetAsync(EndpointAdministration.FailedTessagesOf<NumberedExactlyOnceTommand>());
+         var page = await ReceiversAdministration.Navigator.GetAsync(EndpointAdministration.FailedTessagesOf<NumberedExactlyOnceTommand>());
          page.FailedTessages.Select(it => it.Tessage.Number).Must().SequenceEqual([1]);
       }
    }

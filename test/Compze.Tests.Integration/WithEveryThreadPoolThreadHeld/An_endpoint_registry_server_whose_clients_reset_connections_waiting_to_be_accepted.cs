@@ -44,14 +44,14 @@ public class An_endpoint_registry_server_whose_clients_reset_connections_waiting
 
    NetworkEndpointRegistry OpenTheRegistry()
    {
-      var registry = NetworkEndpointRegistry.OpenOnServerAt(RegistryName, _server.ListensAt);
+      var registry = NetworkEndpointRegistry.Open(RegistryName, _server.Address);
       _registries.Add(registry);
       return registry;
    }
 
    [XF] public void a_registry_opened_after_them_lists_an_address_another_announced()
    {
-      EveryThreadPoolThreadHeld.Run(() => ConnectionsResetWhileWaitingToBeAccepted.MakeTo(_server.ListensAt));
+      EveryThreadPoolThreadHeld.Run(() => ConnectionsResetWhileWaitingToBeAccepted.MakeTo(_server.Address));
       OpenTheRegistry().AddressesListedOnceTheyAre(_announcedAddress).Must().SequenceEqual([_announcedAddress]);
    }
 }

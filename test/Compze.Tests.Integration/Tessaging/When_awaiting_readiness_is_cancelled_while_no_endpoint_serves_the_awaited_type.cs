@@ -30,7 +30,7 @@ public class When_awaiting_readiness_is_cancelled_while_no_endpoint_serves_the_a
    {
       await _host.StartAsync();
       using var cancellation = new CancellationTokenSource();
-      _cancelledWait = _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.These(typeof(MyTueryHandledOnlyByTheLateEndpoint)), cancellation.Token, PatienceFarLongerThanTheSpecification);
+      _cancelledWait = _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(MyTueryHandledOnlyByTheLateEndpoint)), cancellation.Token, PatienceFarLongerThanTheSpecification);
       await cancellation.CancelAsync();
       //The specifications assert on the wait's status, which shows a wait still running as well as one that ended.
       try { await _cancelledWait.WaitAsync(Promptly); }
@@ -45,7 +45,7 @@ public class When_awaiting_readiness_is_cancelled_while_no_endpoint_serves_the_a
 
    [PCT] public async Task readiness_awaited_again_completes_once_an_endpoint_serving_the_type_starts()
    {
-      var readiness = _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.These(typeof(MyTueryHandledOnlyByTheLateEndpoint)));
+      var readiness = _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(MyTueryHandledOnlyByTheLateEndpoint)));
       await _host.RegisterEndpoint(new ServingEndpoint()).StartAsync();
       await readiness.WaitAsync(Promptly);
    }

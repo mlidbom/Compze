@@ -5,12 +5,12 @@ A `TommandExecutionPolicy<TTommand>` governs all handling attempts of one regist
 | Property | Behavior |
 |---|---|
 | `MaximumConcurrentHandlingAttempts` | Bounds concurrent handling attempts of this registration. Another registration can run while all these places are occupied. |
-| `CancelHandlingAttemptAfter` | Requests cancellation after this much execution time. A handler that ignores cancellation occupies its place until it returns. A late success is discarded. |
+| `HandlingAttemptTimeout` | Requests cancellation after this much execution time. A handler that ignores cancellation occupies its place until it returns. A late success is discarded. |
 | `RetryPolicy` | Decides whether to retry after a recorded failure, and after what delay. The decision and due time survive restart. |
 | `OnGivingUp` | Builds the terminal result from the tommand and an `IGivingUpContext`: the `Failure` of the last attempt, and the endpoint's clock, its `TimeProvider`, for a time the result records. Its tessages commit together with the failed mark. Omitting it produces an empty result. |
 
 `RetryPolicy.GiveUpAfter(duration)` supplies the inbox's growing delays and failing-time limit. Implement
-`IRetryPolicy<TTommand>.AfterFailure` when the decision depends on the tommand, its count of failed handling attempts, the elapsed
+`IRetryPolicy<TTommand>.Decide` when the decision depends on the tommand, its count of failed handling attempts, the elapsed
 failing time or whether it timed out. Return `ITommandRetryDecision.RetryAfter(delay)` or
 `ITommandRetryDecision.GiveUp`. During a delay the original tommand remains in its receiver's inbox and holds
 no registration place.

@@ -81,7 +81,7 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       stopping.ThrowIfCancellationRequested();
       //The policy sees the original input even if the failed handler changed its copy; the same input is available after a restart.
       var tommand = _runner.ReadTommand(_input);
-      var decision = _registration.AfterFailure(tommand, failure.FailureOf(tommand.Id));
+      var decision = _registration.Decide(tommand, failure.FailureOf(tommand.Id));
       if(decision.Delay is {} delay)
       {
          var retry = failure.RetryAfter(delay);

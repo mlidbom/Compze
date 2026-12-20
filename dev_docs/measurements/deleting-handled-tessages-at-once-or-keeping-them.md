@@ -34,12 +34,12 @@ below).
 | One after another, tevents | 633 | 638 | 97 | 97 | 386 | 349 |
 | One after another, tommands | 661 | 675 | 107 | 108 | 511 | 530 |
 | Ten at once, tevents | 837 | 824 | 124 | 123 | 575 | 590 |
-| Ten at once, `HandlingOrder.None` | 2,076 | 2,243 | 231 | 236 | 2,383 | 2,363 |
+| Ten at once, `HandlingOrder.Unordered` | 2,076 | 2,243 | 231 | 236 | 2,383 | 2,363 |
 | Four pairs at once, in all | 1,376 | 1,383 | 192 | 191 | 1,112 | 1,118 |
 | A backlog in one unit of work | 4,050 | 4,497 | 1,357 | 1,335 | 3,099 | 3,097 |
 | Ten at once, in order per key, 20 ms handler | 632 | 633 | 241 | 242 | 630 | 630 |
 
-- **PostgreSQL:** equal, or 8 to 11% faster deleting at once: the backlog and `HandlingOrder.None`.
+- **PostgreSQL:** equal, or 8 to 11% faster deleting at once: the backlog and `HandlingOrder.Unordered`.
 - **MySQL:** equal within 2%.
 - **SQL Server:** equal within 4%, except one tevent after another: 10% slower deleting at once (341, 377 and 349
   against 386, 400 and 372).
@@ -148,7 +148,7 @@ against main's:
 | One after another, tevents | −14% | −25% | −16% | −6% | +6% | −27% | −4% |
 | One after another, tommands | −13% | +40% | −15% | +10% | −14% | −4% | +12% |
 | Ten at once, tevents | −4% | −4% | −4% | −2% | +9% | +2% | −3% |
-| Ten at once, `HandlingOrder.None` | −10% | −37% | −12% | −6% | +19% | −8% | +1% |
+| Ten at once, `HandlingOrder.Unordered` | −10% | −37% | −12% | −6% | +19% | −8% | +1% |
 | Four pairs at once, in all | −21% | −12% | −23% | −9% | +8% | −2% | −2% |
 | A backlog in one unit of work | −18% | −38% | −2% | −6% | +7% | +2% | −3% |
 | Ten at once, in order per key | −25% | −1% | −19% | +0% | −0% | −23% | +1% |

@@ -19,11 +19,11 @@ namespace Compze.Tessaging.Typermedia._private;
 /// and so only a handler registered in its synchronous form, which <see cref="TypermediaLoopback"/> makes sure of first.</remarks>
 class TypermediaHandlerExecutor
 {
-   readonly TessageHandlerRoster _roster;
+   readonly TessageHandlerMap _roster;
    readonly IScopeFactory _scopeFactory;
    readonly IReadOnlyList<ITessagingSqlLayer.IDomainDatabaseFailures> _domainDatabaseFailures;
 
-   TypermediaHandlerExecutor(TessageHandlerRoster roster, IScopeFactory scopeFactory, IEnumerable<ITessagingSqlLayer.IDomainDatabaseFailures> domainDatabaseFailures)
+   TypermediaHandlerExecutor(TessageHandlerMap roster, IScopeFactory scopeFactory, IEnumerable<ITessagingSqlLayer.IDomainDatabaseFailures> domainDatabaseFailures)
    {
       _roster = roster;
       _scopeFactory = scopeFactory;
@@ -231,6 +231,6 @@ class TypermediaHandlerExecutor
       registrar.Register(
          Scoped.For<RemoteTypermediaCall, IRemoteTypermediaCall>().CreatedBy(() => new RemoteTypermediaCall()),
          Singleton.For<TypermediaHandlerExecutor>()
-                  .CreatedBy((TessageHandlerRoster roster, IScopeFactory scopeFactory, IComponentSet<ITessagingSqlLayer.IDomainDatabaseFailures> domainDatabaseFailures)
+                  .CreatedBy((TessageHandlerMap roster, IScopeFactory scopeFactory, IComponentSet<ITessagingSqlLayer.IDomainDatabaseFailures> domainDatabaseFailures)
                                 => new TypermediaHandlerExecutor(roster, scopeFactory, domainDatabaseFailures)));
 }

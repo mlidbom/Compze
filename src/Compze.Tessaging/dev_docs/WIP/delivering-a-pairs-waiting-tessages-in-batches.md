@@ -169,9 +169,9 @@ round.
 
 | Round | MySQL, Full | MySQL, Delayed | PostgreSQL, Full | PostgreSQL, Delayed | SQL Server, Full | SQL Server, Delayed |
 |---|---|---|---|---|---|---|
-| One unit of work at a time, handled `AsAdmitted` | 81 → 144 (145) | 202 → 421 (423) | 412–443 → 649–668 (651) | 218–416 → 749–762 (751) | 207 → 554 (557) | 258 → 515 (528) |
-| Ten at once, `AsAdmitted` | 91 → 149 (151) | | 431–468 → 561–576 (578) | | 315 → 377 (382) | |
-| Ten at once, `HandlingOrder.None` | 94 → 159–162 (160–163) | 207 → 427 (429) | 318–368 → 445–692 (446–617) | 506–507 → 263–733 | 161 → 354–392 (355–393) | 358 → 536 (538) |
+| One unit of work at a time, handled `Ordered` | 81 → 144 (145) | 202 → 421 (423) | 412–443 → 649–668 (651) | 218–416 → 749–762 (751) | 207 → 554 (557) | 258 → 515 (528) |
+| Ten at once, `Ordered` | 91 → 149 (151) | | 431–468 → 561–576 (578) | | 315 → 377 (382) | |
+| Ten at once, `HandlingOrder.Unordered` | 94 → 159–162 (160–163) | 207 → 427 (429) | 318–368 → 445–692 (446–617) | 506–507 → 263–733 | 161 → 354–392 (355–393) | 358 → 536 (538) |
 
 **The rounds of ten at once ran one unit of work after another.** Since 0.53.0-alpha, an exactly-once publish in a unit of
 work of its own does its database work synchronously as it commits, and its `PublishAsync` returns a completed task. So
@@ -211,7 +211,7 @@ A tessage alone is a batch of one whatever the cap, so the two rows run the same
 - **In batches, a pair handles what its Sender publishes.** In every batched round, tevents were handled within 1% of
   the rate they were published at. One at a time, handling fell behind publishing by up to two thirds.
 - **The gain is 1.2 to 2.7 times the tevents handled a second, mostly 1.5 to 2:** largest on SQL Server and MySQL,
-  smallest on PostgreSQL. One batched round, PostgreSQL's Delayed with `HandlingOrder.None`, measured 263 in its second
+  smallest on PostgreSQL. One batched round, PostgreSQL's Delayed with `HandlingOrder.Unordered`, measured 263 in its second
   run against 733 in its first: disturbed, as far as I can tell, since nothing else measured slower in batches.
 - **Batches stay small** while units of work publish one tessage each: 2 to 8 tessages on average. The stream sends what
   arrived during one exchange, and the Sender publishes no faster than that.

@@ -9,7 +9,7 @@ namespace Compze.Tessaging.Administration;
 ///<remarks>Unlike an application's tevent, one may report a unit of work that rolled back, as<br/>
 /// <see cref="ITessageHandlingAttemptFailed"/> does. It is delivered to the observers there are when it is published, and to each<br/>
 /// at most once: an observer whose queue is full misses it, and the observers of<br/>
-/// <see cref="IAdministrationTeventsMayHaveBeenMissed"/> are notified.</remarks>
+/// <see cref="IAdministrationTeventsDropped"/> are notified.</remarks>
 public interface IAdministrationTevent
 {
    //review-naming:administration: IAdministrationTevent, ITessageMarkedFailed and
@@ -38,7 +38,7 @@ public interface ITessageHandlingAttemptFailed : IAdministrationTevent
 
    ///<summary>How long the tessage's handling has been failing, as the endpoint's retry policy counts it: since its first<br/>
    /// failed attempt, or since it was retried.</summary>
-   TimeSpan FailingTime { get; }
+   TimeSpan FailingDuration { get; }
 
    ///<summary>What the attempt failed with.</summary>
    HandlingFailure Failure { get; }
@@ -78,7 +78,7 @@ public interface ITessageMarkedFailed : IAdministrationTevent
    int FailedHandlingAttempts { get; }
 
    ///<summary>How long the tessage's handling had been failing when the endpoint's retry policy gave up on it.</summary>
-   TimeSpan FailingTime { get; }
+   TimeSpan FailingDuration { get; }
 
    ///<summary>When the inbox marked the tessage failed, as its administration lists it: <see cref="FailedTessage.MarkedFailedAt"/>.</summary>
    DateTimeOffset MarkedFailedAt { get; }
@@ -99,10 +99,10 @@ public interface ITessageMarkedFailed<out TTessage> : ITessageMarkedFailed where
 ///<summary>Administration tevents of the endpoint may not have reached all of its observers: a queue on their way was full, and<br/>
 /// what didn't fit was dropped. An observer that builds state from administration tevents reads the record again, such as<br/>
 /// the endpoint's tessages marked failed (<see cref="EndpointAdministration.FailedTessages"/>).</summary>
-public interface IAdministrationTeventsMayHaveBeenMissed : IAdministrationTevent
+public interface IAdministrationTeventsDropped : IAdministrationTevent
 {
    ///<summary>The inclusive start time for <see cref="EndpointAdministration.FailedTessagesMarkedSince"/> or<br/>
    /// <see cref="EndpointAdministration.FailedTessagesOf{TTessage}"/>. It is the earliest time among the dropped tevents this<br/>
    /// notice covers. For a mark, including one republished on restart, it is the original <see cref="ITessageMarkedFailed.MarkedFailedAt"/>.</summary>
-   DateTimeOffset ReadFailedTessagesFrom { get; }
+   DateTimeOffset EarliestDroppedAt { get; }
 }

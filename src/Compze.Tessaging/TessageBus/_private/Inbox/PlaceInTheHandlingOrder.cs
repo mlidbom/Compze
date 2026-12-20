@@ -1,7 +1,7 @@
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
 ///<summary>The place a tessage has in the order an exactly-once endpoint's inbox handles tessages in: none, for one whose handlers<br/>
-/// gave it up (<see cref="HandlingOrder.None"/>); or its place in one ordering partition, among the tessages of that partition; or<br/>
+/// gave it up (<see cref="HandlingOrder.Unordered"/>); or its place in one ordering partition, among the tessages of that partition; or<br/>
 /// its place in the endpoint's order, among every tessage that keeps a place.</summary>
 ///<remarks>Two tessages must stay in order with each other when each keeps a place and they are in the same ordering partition,<br/>
 /// or either is in the endpoint's order (<see cref="MustStayInOrderWith"/>). The inbox handles such tessages one at a time, in the<br/>

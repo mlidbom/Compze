@@ -49,7 +49,7 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
       mark.TessageId.Must().Be(tevent.Id);
       mark.Must().Satisfy(it => it is not ITessageMarkedFailed<IExactlyOnceTevent>);
 
-      var administration = receiver.ServiceLocator.Resolve<ITessagingAdministration>().ThisEndpoint;
+      var administration = receiver.ServiceLocator.Resolve<ITessagingAdministration>().Navigator;
       (await administration.GetAsync(EndpointAdministration.FailedTessages)).FailedTessages.Single().Id.Must().Be(tevent.Id);
       var untyped = await administration.GetAsync(EndpointAdministration.FailedTessageWithId(tevent.Id));
       ((Option<FailedTessage>.Some)untyped).Value.Retry.Must().NotBeNull();
@@ -69,9 +69,9 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       await publisher.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new PublisherTevent<IExactlyOnceTevent>(tevent));
       (await observed.Task.WaitAsync(TimeSpan.FromSeconds(30))).Must().Be(42);
-      (await _host.AwaitHandlingFailureOfAsync<TeventWhoseHandlersAllGiveUpTheirPlace>()).Exception.Must().BeExactType<IntentionalHandlerFailureException>();
+      (await _host.AwaitHandlingFailureAsync<TeventWhoseHandlersAllGiveUpTheirPlace>()).Exception.Must().BeExactType<IntentionalHandlerFailureException>();
 
-      var administration = receiver.ServiceLocator.Resolve<ITessagingAdministration>().ThisEndpoint;
+      var administration = receiver.ServiceLocator.Resolve<ITessagingAdministration>().Navigator;
       return (administration, tevent);
    }
 

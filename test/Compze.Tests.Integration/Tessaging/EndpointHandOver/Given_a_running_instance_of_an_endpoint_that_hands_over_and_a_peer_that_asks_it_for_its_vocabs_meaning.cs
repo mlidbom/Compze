@@ -48,7 +48,7 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
       TheFirst.AddAVocab(_vocabId, "taberu");
       TheFirst.ChangeTheMeaning(_vocabId, "to eat", whilePreparingTheCommit: () => {});
       await _thePeer.StartAsync();
-      await _thePeer.AwaitReadinessAsync(ReadinessTypes.These(typeof(TheMeaningOfTheVocab)));
+      await _thePeer.AwaitReadinessAsync(ReadinessTypes.From(typeof(TheMeaningOfTheVocab)));
    }
 
    ///<summary>Asks, from the peer, for the vocab's meaning, giving the call ten seconds.</summary>

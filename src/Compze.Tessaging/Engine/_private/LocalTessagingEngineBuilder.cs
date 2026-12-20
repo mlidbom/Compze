@@ -8,7 +8,7 @@ using Compze.Tessaging.Typermedia;
 namespace Compze.Tessaging.Engine._private;
 
 ///<summary>The <see cref="ILocalTessagingEngineBuilder"/> of a container's engine: it collects what is declared into the<br/>
-/// <see cref="TessageHandlerRegistrations"/> the engine's <see cref="TessageHandlerRoster"/> is built from. A plain container's<br/>
+/// <see cref="TessageHandlerRegistrations"/> the engine's <see cref="TessageHandlerMap"/> is built from. A plain container's<br/>
 /// composition declares on it directly, and an endpoint's <see cref="Endpoints.EndpointBuilder"/> declares into one.</summary>
 sealed class LocalTessagingEngineBuilder : ILocalTessagingEngineBuilder
 {

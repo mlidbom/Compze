@@ -22,7 +22,7 @@ static class UnitOfWorkTommandSenderRegistrar
 }
 
 ///<summary>The <see cref="IUnitOfWorkTommandSender"/>: the tommand sender, which consults the endpoint's<br/>
-/// <see cref="TessageHandlerRoster"/> to honor the consistency law. A tommand whose handler is in the roster executes inline,<br/>
+/// <see cref="TessageHandlerMap"/> to honor the consistency law. A tommand whose handler is in the roster executes inline,<br/>
 /// through the engine's one executor, in the sender's execution — exactly-once by construction: it is one transaction and no<br/>
 /// delivery machinery is involved. A tommand whose handler is in the roster and deferred is admitted to the endpoint's own<br/>
 /// <see cref="IInbox"/> in the sender's transaction, which handles it in one of its own once the sender has committed. Only a<br/>
@@ -32,10 +32,10 @@ static class UnitOfWorkTommandSenderRegistrar
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Scoped.For<IUnitOfWorkTommandSender>()
-                                  .CreatedBy((TessageHandlerRoster roster, TessageHandlerExecutor executor, AdmissionOfUnitsOfWork admission, IOutbox outbox, IInbox inbox, IScopeResolver scopeResolver)
+                                  .CreatedBy((TessageHandlerMap roster, TessageHandlerExecutor executor, AdmissionOfUnitsOfWork admission, IOutbox outbox, IInbox inbox, IScopeResolver scopeResolver)
                                                 => new UnitOfWorkTommandSender(roster, executor, admission, outbox, inbox, scopeResolver)));
 
-   readonly TessageHandlerRoster _roster;
+   readonly TessageHandlerMap _roster;
    readonly TessageHandlerExecutor _executor;
    readonly AdmissionOfUnitsOfWork _admission;
    readonly IOutbox _outbox;
@@ -43,7 +43,7 @@ static class UnitOfWorkTommandSenderRegistrar
    readonly IScopeResolver _scopeResolver;
    readonly IUsageGuard _contextGuard;
 
-   public UnitOfWorkTommandSender(TessageHandlerRoster roster, TessageHandlerExecutor executor, AdmissionOfUnitsOfWork admission, IOutbox outbox, IInbox inbox, IScopeResolver scopeResolver)
+   public UnitOfWorkTommandSender(TessageHandlerMap roster, TessageHandlerExecutor executor, AdmissionOfUnitsOfWork admission, IOutbox outbox, IInbox inbox, IScopeResolver scopeResolver)
    {
       _roster = roster;
       _executor = executor;

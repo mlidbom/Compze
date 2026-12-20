@@ -15,22 +15,22 @@ public static class TcpEndpointTransportRegistrar
    /// Registers the TCP endpoint transport client (<see cref="IEndpointTransportClient"/>), the endpoint-discovery query<br/>
    /// transport that runs on it, and the endpoint's one transport server (<see cref="IEndpointTransportServer"/>) serving every<br/>
    /// remotable capability's contributed request handlers.</summary>
-   ///<remarks>The server listens on <paramref name="listenOn"/>, at a port the operating system picks each time it starts,<br/>
-   /// and that address and port are the endpoint's address, the one it announces. So <paramref name="listenOn"/> must be an<br/>
+   ///<remarks>The server listens on <paramref name="listenAddress"/>, at a port the operating system picks each time it starts,<br/>
+   /// and that address and port are the endpoint's address, the one it announces. So <paramref name="listenAddress"/> must be an<br/>
    /// address of this machine that the endpoints it converses with can connect to: <see cref="IPAddress.Loopback"/> for<br/>
    /// endpoints on this machine only, the machine's address on a network for endpoints on that network. An address that<br/>
    /// stands for every network interface, such as <see cref="IPAddress.Any"/>, is rejected: nothing can connect to it.</remarks>
    ///<remarks>The transport authenticates nobody and encrypts nothing: whatever can connect to the address can converse<br/>
    /// with the endpoint, and whatever sits between two endpoints can read what they say. Listen only on networks where<br/>
    /// that is acceptable.</remarks>
-   public static IComponentRegistrar TcpEndpointTransport(this IComponentRegistrar registrar, IPAddress listenOn)
+   public static IComponentRegistrar TcpEndpointTransport(this IComponentRegistrar registrar, IPAddress listenAddress)
    {
       //review-naming: TcpEndpointTransport parallels NamedPipeEndpointTransport.
-      TcpAddress.AssertAServerCanListenOn(listenOn);
+      TcpAddress.AssertAServerCanListenOn(listenAddress);
 
       return registrar.TcpEndpointTransportClient()
                       .EndpointInformationQueryTransportIfNotRegistered()
-                      .TcpEndpointTransportServerIfNotRegistered(listenOn);
+                      .TcpEndpointTransportServerIfNotRegistered(listenAddress);
    }
 
    extension(IComponentRegistrar @this)
@@ -51,6 +51,6 @@ public static class TcpEndpointTransportRegistrar
    {
       ///<summary>Declares the endpoint's transport protocol: TCP — the protocol that reaches other machines with no web stack.<br/>
       /// See <see cref="TcpEndpointTransport(IComponentRegistrar, IPAddress)"/>, to which this delegates.</summary>
-      public Endpoints.EndpointBuilder TcpEndpointTransport(IPAddress listenOn) => @this.TransportProtocol(registrar => registrar.TcpEndpointTransport(listenOn));
+      public Endpoints.EndpointBuilder TcpEndpointTransport(IPAddress listenAddress) => @this.ConfigureTransport(registrar => registrar.TcpEndpointTransport(listenAddress));
    }
 }

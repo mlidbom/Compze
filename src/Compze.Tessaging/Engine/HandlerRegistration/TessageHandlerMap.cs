@@ -15,13 +15,13 @@ namespace Compze.Tessaging.Engine.HandlerRegistration;
 ///<summary>The closed set of what one engine understands: an immutable map from tessage type to handler covering all four<br/>
 /// tessage kinds — tevents and tommands of the TessageBus style, tueries and tommands of the Typermedia style — plus tevent<br/>
 /// observation. Produced from the composition's gathered <see cref="TessageHandlerRegistrations"/> when the engine is built and<br/>
-/// never modified afterward: the roster can only change by building a new engine, which is what a process restart does.</summary>
+/// never modified afterward: the handler map can only change by building a new engine, which is what a process restart does.</summary>
 ///<remarks>Tevent handlers are multi-subscriber: a published tevent reaches every handler whose subscribed type it is compatible<br/>
 /// with, through the type hierarchy. Tueries and tommands have exactly one handler each — a missing one is the<br/>
-/// <see cref="NoHandlerException"/> on every lookup path, never a raw dictionary failure. The roster is also the single source<br/>
+/// <see cref="NoHandlerException"/> on every lookup path, never a raw dictionary failure. The handler map is also the single source<br/>
 /// of truth for the engine's advertisement (<see cref="AdvertisedRemoteTessageTypeIds"/>): the remotable types it serves, as<br/>
 /// canonical type-ids, computed once.</remarks>
-public class TessageHandlerRoster
+public class TessageHandlerMap
 {
    readonly IReadOnlyList<TeventHandlerRegistration> _teventHandlers;
    readonly IReadOnlyDictionary<Type, NonTransactionalTommandRegistration> _nonTransactionalTommands;
@@ -36,7 +36,7 @@ public class TessageHandlerRoster
    readonly Lazy<ISet<TypeId>> _handledRemoteTessageBusTypeIds;
    readonly Lazy<ISet<TypeId>> _handledRemoteTypermediaTypeIds;
 
-   internal TessageHandlerRoster(IReadOnlyList<TeventHandlerRegistration> teventHandlers,
+   internal TessageHandlerMap(IReadOnlyList<TeventHandlerRegistration> teventHandlers,
                                  IReadOnlyList<TeventObserverRegistration> teventObservers,
                                  IReadOnlyList<Type> teventTypesSubscribedForDynamicObservers,
                                  IReadOnlyDictionary<Type, NonTransactionalTommandRegistration> nonTransactionalTommands,
@@ -137,8 +137,8 @@ public class TessageHandlerRoster
    internal TessageHandlerWithResult<ITuery, IScopeResolver, object> TueryHandlerOf(Type tueryType) =>
       _tueryHandlers.TryGetValue(tueryType, out var handler) ? handler : throw new NoHandlerException(tueryType);
 
-   ///<summary>Whether this roster holds a handler for the tommand type <paramref name="tommandType"/> — the question the<br/>
-   /// tommand sender asks to honor the consistency law: an in-roster tommand executes inline, in the sender's execution,<br/>
+   ///<summary>Whether this handler map holds a handler for the tommand type <paramref name="tommandType"/> — the question the<br/>
+   /// tommand sender asks to honor the consistency law: a tommand in the handler map executes inline, in the sender's execution,<br/>
    /// unless its handler is deferred (<see cref="DefersTheHandlingOf"/>), and only a tommand whose handler lives elsewhere<br/>
    /// crosses the endpoint boundary through delivery machinery.</summary>
    internal bool HandlesTommand(Type tommandType) => _nonTransactionalTommands.ContainsKey(tommandType)
@@ -167,13 +167,13 @@ public class TessageHandlerRoster
    internal InboxHandlingChoices InboxHandlingOfTheTevent(Type wrapperTeventType) =>
       InboxHandlingChoices.OfATeventRunning([.._teventHandlers.Where(it => it.MatchesTeventsWrappedAs(wrapperTeventType)).Select(it => it.InboxHandling)]);
 
-   ///<summary>Whether this roster holds a handler for the single-handler tessage type <paramref name="tessageType"/> — a<br/>
+   ///<summary>Whether this handler map holds a handler for the single-handler tessage type <paramref name="tessageType"/> — a<br/>
    /// tommand of either shape, or a tuery. What readiness checks for the endpoint's own half: a type the endpoint itself<br/>
    /// serves is reachable in-boundary — inline for tommands, the strictly-local navigator for typermedia — needing no<br/>
    /// discovery and no route (see <c>IHandlerAvailability</c>).</summary>
    internal bool HandlesTheSingleHandlerType(Type tessageType) => HandlesTommand(tessageType) || _tueryHandlers.ContainsKey(tessageType);
 
-   ///<summary>The engine's advertisement: the <see cref="TypeId"/> of every remotable, non-infrastructure tessage type this roster<br/>
+   ///<summary>The engine's advertisement: the <see cref="TypeId"/> of every remotable, non-infrastructure tessage type this handler map<br/>
    /// serves, of every kind, in the form remote routing matches against — tevent subscriptions as their translated wrapper types,<br/>
    /// tommands and tueries as they stand. Computed once; asserts that every advertised type has a type-id mapping.</summary>
    internal ISet<TypeId> AdvertisedRemoteTessageTypeIds() => _handledRemoteTessageBusTypeIds.Value.Union(_handledRemoteTypermediaTypeIds.Value).ToHashSet();

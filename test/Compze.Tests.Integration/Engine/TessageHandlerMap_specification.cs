@@ -20,22 +20,22 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.Engine;
 
-///<summary>The <see cref="TessageHandlerRoster"/>: the closed set of what one engine understands. Every lookup speaks one<br/>
+///<summary>The <see cref="TessageHandlerMap"/>: the closed set of what one engine understands. Every lookup speaks one<br/>
 /// language for a missing handler — <see cref="NoHandlerException"/> naming the tessage type, never a raw dictionary failure<br/>
 /// (the two Type-keyed lookups the remote executor calls regressed to raw indexers once: KeyNotFoundException, retried<br/>
 /// server-side). Tueries and tommands are single-handler kinds whose second registration explodes at declaration; the registrar<br/>
 /// split routes each tommand kind to its sibling's registrar at declaration; and synchrony follows the type: a subscription<br/>
 /// demanding exactly-once delivery explodes when declared with a synchronous handler.</summary>
-public class TessageHandlerRoster_specification : UniversalTestBase
+public class TessageHandlerMap_specification : UniversalTestBase
 {
    IDependencyInjectionContainer? _container;
 
-   protected TessageHandlerRoster ComposeContainerWithEngineAndGetItsRoster(Action<ILocalTessagingEngineBuilder> engine)
+   protected TessageHandlerMap ComposeContainerWithEngineAndGetItsRoster(Action<ILocalTessagingEngineBuilder> engine)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.LocalTessagingEngine(engine);
       _container = builder.Build();
-      return _container.RootResolver.Resolve<TessageHandlerRoster>();
+      return _container.RootResolver.Resolve<TessageHandlerMap>();
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -43,9 +43,9 @@ public class TessageHandlerRoster_specification : UniversalTestBase
       if(_container != null) await _container.StopTheEngineAndDisposeAsync();
    }
 
-   public class with_nothing_declared_every_missing_handler_lookup_throws_NoHandlerException_naming_the_type : TessageHandlerRoster_specification
+   public class with_nothing_declared_every_missing_handler_lookup_throws_NoHandlerException_naming_the_type : TessageHandlerMap_specification
    {
-      readonly TessageHandlerRoster _roster;
+      readonly TessageHandlerMap _roster;
       public with_nothing_declared_every_missing_handler_lookup_throws_NoHandlerException_naming_the_type() =>
          _roster = ComposeContainerWithEngineAndGetItsRoster(_ => {});
 
@@ -69,7 +69,7 @@ public class TessageHandlerRoster_specification : UniversalTestBase
          _roster.GetTeventHandlers(typeof(IPublisherTevent<ISampleTevent.Unsubscribed>)).Must().BeEmpty();
    }
 
-   public class declaring_a_second_handler_for_a_single_handler_tessage_type_explodes_at_declaration_naming_the_type : TessageHandlerRoster_specification
+   public class declaring_a_second_handler_for_a_single_handler_tessage_type_explodes_at_declaration_naming_the_type : TessageHandlerMap_specification
    {
       [PCT] public void for_a_tuery_type() =>
          Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTypermediaHandlers(handle => handle.Tueries
@@ -90,7 +90,7 @@ public class TessageHandlerRoster_specification : UniversalTestBase
    /// through the bus, every other tommand kind is navigated. The bus registrar's constraints enforce its side statically —<br/>
    /// a synchronous exactly-once tommand handler is no longer even expressible — so the declaration-time protection left to pin<br/>
    /// is the typermedia registrar refusing the bus's kind.</summary>
-   public class declaring_an_exactly_once_tommand_handler_through_the_typermedia_registrar : TessageHandlerRoster_specification
+   public class declaring_an_exactly_once_tommand_handler_through_the_typermedia_registrar : TessageHandlerMap_specification
    {
       [PCT] public void explodes_at_declaration_pointing_to_the_TessageBus_registration_verb() =>
          Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTypermediaHandlers(handle => handle.Tommands
@@ -99,7 +99,7 @@ public class TessageHandlerRoster_specification : UniversalTestBase
             .Which.Message.Must().Contain(typeof(HandledExactlyOnceTommand).FullName!).Contain(nameof(ILocalTessagingEngineBuilder.RegisterTessageBusHandlers));
    }
 
-   public class declaring_a_best_effort_handler_for_a_subscription_demanding_exactly_once_delivery_explodes_at_declaration : TessageHandlerRoster_specification
+   public class declaring_a_best_effort_handler_for_a_subscription_demanding_exactly_once_delivery_explodes_at_declaration : TessageHandlerMap_specification
    {
       [PCT] public void naming_the_subscribed_type_and_the_exactly_once_registrar_it_belongs_in() =>
          Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents

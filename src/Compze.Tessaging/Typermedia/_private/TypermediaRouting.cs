@@ -26,15 +26,15 @@ class TypermediaRouting : ITypermediaRouting
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<ITypermediaRouting>().CreatedBy(
-            (IHandlerAvailability handlerAvailability, ITypermediaTransport transport, TypermediaLoopback loopback, TessageHandlerRoster roster)
+            (IHandlerAvailability handlerAvailability, ITypermediaTransport transport, TypermediaLoopback loopback, TessageHandlerMap roster)
                => new TypermediaRouting(handlerAvailability, transport, loopback, roster)));
 
    readonly IHandlerAvailability _handlerAvailability;
    readonly ITypermediaTransport _transport;
    readonly TypermediaLoopback _loopback;
-   readonly TessageHandlerRoster _roster;
+   readonly TessageHandlerMap _roster;
 
-   TypermediaRouting(IHandlerAvailability handlerAvailability, ITypermediaTransport transport, TypermediaLoopback loopback, TessageHandlerRoster roster)
+   TypermediaRouting(IHandlerAvailability handlerAvailability, ITypermediaTransport transport, TypermediaLoopback loopback, TessageHandlerMap roster)
    {
       _handlerAvailability = handlerAvailability;
       _transport = transport;

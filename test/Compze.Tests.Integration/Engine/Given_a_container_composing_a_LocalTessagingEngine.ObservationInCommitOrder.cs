@@ -29,7 +29,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       protected with_an_observer_of_each_numbered_tevent_and_one_of_each_unit_of_works() =>
          ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe
                                                                        .ForTevent((IMyNumberTevent.Published tevent) => ObservedOneByOne.Enqueue(tevent.SequenceNumber))
-                                                                       .ForTeventsOfEachUnitOfWork((IReadOnlyList<IMyNumberTevent.Published> tevents) => ObservedByUnitOfWork.Enqueue([..tevents.Select(it => it.SequenceNumber)]))));
+                                                                       .ForTeventsPerUnitOfWork((IReadOnlyList<IMyNumberTevent.Published> tevents) => ObservedByUnitOfWork.Enqueue([..tevents.Select(it => it.SequenceNumber)]))));
 
       public class when_a_unit_of_work_commits_tevent_2_while_the_one_that_committed_tevent_1_before_it_is_held_as_it_completes : with_an_observer_of_each_numbered_tevent_and_one_of_each_unit_of_works
       {

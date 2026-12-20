@@ -11,15 +11,15 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.EndpointsThatFailTheirConnections;
 
-///<summary>A pure client (<see cref="TypermediaClient"/>) connects to an <see cref="IEndpointThatFailsItsConnections"/> that<br/>
-/// breaks each connection (<see cref="ConnectionFailure.BreakEachConnection"/>), on the current test's transport: it sees<br/>
+///<summary>A pure client (<see cref="TypermediaClient"/>) connects to an <see cref="IConnectionFailingEndpoint"/> that<br/>
+/// breaks each connection (<see cref="ConnectionFailure.ImmediateDisconnect"/>), on the current test's transport: it sees<br/>
 /// what it sees when an endpoint's process ends as the client connects.</summary>
 public abstract class When_a_pure_client_connects_to_an_endpoint_that_breaks_each_connection : UniversalTestBase
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
    readonly TypermediaClient _client = CurrentTestsTypermediaClient.Build(registrar => registrar.RequireTessagingSpecificationTypeMappings());
-   private protected IEndpointThatFailsItsConnections Endpoint { get; private set; } = null!;
+   private protected IConnectionFailingEndpoint Endpoint { get; private set; } = null!;
    private protected Exception FailureOfTheConnect { get; private set; } = null!;
 
    ///<summary>What the endpoint does as each client connects, before it breaks the connection.</summary>
@@ -30,7 +30,7 @@ public abstract class When_a_pure_client_connects_to_an_endpoint_that_breaks_eac
 
    protected override async Task InitializeAsyncInternal()
    {
-      Endpoint = CurrentTestsEndpointThatFailsItsConnections.Listening(ConnectionFailure.BreakEachConnection, asEachClientConnects: AsEachClientConnects);
+      Endpoint = CurrentTestsConnectionFailingEndpoint.Listening(ConnectionFailure.ImmediateDisconnect, onClientConnected: AsEachClientConnects);
       FailureOfTheConnect = (await InvokingAsync(() => _client.ConnectAsync(Endpoint.Address).WaitAsync(Patience)).Must().ThrowAsync<Exception>()).Which;
       AsTheConnectFails();
    }
@@ -43,7 +43,7 @@ public abstract class When_a_pure_client_connects_to_an_endpoint_that_breaks_eac
 
    public class whose_asEachClientConnects_takes_a_while : When_a_pure_client_connects_to_an_endpoint_that_breaks_each_connection
    {
-      ///<summary>Long enough that, were a connection broken while its <c>asEachClientConnects</c> still ran, the connect would<br/>
+      ///<summary>Long enough that, were a connection broken while its <c>onClientConnected</c> still ran, the connect would<br/>
       /// fail before it returned.</summary>
       static readonly TimeSpan HowLongItTakes = TimeSpan.FromMilliseconds(100);
 
@@ -73,7 +73,7 @@ public abstract class When_a_pure_client_connects_to_an_endpoint_that_breaks_eac
 
    public class whose_asEachClientConnects_throws : When_a_pure_client_connects_to_an_endpoint_that_breaks_each_connection
    {
-      readonly InvalidOperationException _whatItThrows = new("What the endpoint's asEachClientConnects threw.");
+      readonly InvalidOperationException _whatItThrows = new("What the endpoint's onClientConnected threw.");
       AggregateException _whatDisposingTheEndpointThrew = null!;
 
       private protected override void AsEachClientConnects() => throw _whatItThrows;

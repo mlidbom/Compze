@@ -11,9 +11,9 @@ namespace Compze.Tessaging.Engine;
 /// implements it. So one method that takes it declares an application's handlers, unchanged, for either composition.</summary>
 ///<remarks>Every declaration follows one idiom: a method takes an <see cref="Action{T}"/> over a short-lived registrar and<br/>
 /// returns the builder, so declarations chain, and the registrar exists only inside its callback. The callback's end is the<br/>
-/// registration's end, the build closes the roster, and any attempt to register afterward throws. Dynamic observers, which<br/>
+/// registration's end, the build closes the handler map, and any attempt to register afterward throws. Dynamic observers, which<br/>
 /// come and go while the engine runs, are the one exception: they are created through <see cref="IDynamicTeventObservers"/>,<br/>
-/// separate from the roster, which stays closed.</remarks>
+/// separate from the handler map, which stays closed.</remarks>
 ///<remarks>Type mappings are not declared here: a component declares the assemblies whose type identity it needs where it is<br/>
 /// registered, through <c>Registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</c>.</remarks>
 public interface ILocalTessagingEngineBuilder

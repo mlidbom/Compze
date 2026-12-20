@@ -43,10 +43,10 @@ when exactly one endpoint that handles it is connected. These are the conditions
 
 `ReadinessTypes` gathers the types by reflection, so that a type added later isn't forgotten:
 
-- `ReadinessTypes.InAssemblyContaining<T>()`: those in `T`'s assembly.
-- `ReadinessTypes.InNamespaceOf<T>(levelsToWalkUpBeforeRecursingDown)`: those in `T`'s namespace and the namespaces
+- `ReadinessTypes.FromAssemblyContaining<T>()`: those in `T`'s assembly.
+- `ReadinessTypes.FromNamespaceOf<T>(ancestorLevels)`: those in `T`'s namespace and the namespaces
   below it, after walking up the given number of levels.
-- `ReadinessTypes.These(...)`: the types named.
+- `ReadinessTypes.From(...)`: the types named.
 
 They take only tueries, typermedia tommands and exactly-once tommands, the kinds that have one handler to wait for,
 and fail at once on an empty set or a type of another kind. Readiness waits as long as the endpoint's

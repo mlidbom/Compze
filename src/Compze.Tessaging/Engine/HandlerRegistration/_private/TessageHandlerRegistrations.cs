@@ -13,7 +13,7 @@ using Compze.UnitOfWork;
 namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 
 ///<summary>The handler registrations gathered while an engine is being composed — the mutable precursor its immutable<br/>
-/// <see cref="TessageHandlerRoster"/> is built from, covering all four tessage kinds (tevents, tommands, tueries, of either<br/>
+/// <see cref="TessageHandlerMap"/> is built from, covering all four tessage kinds (tevents, tommands, tueries, of either<br/>
 /// sibling style) plus tevent observation. Registration ends when <see cref="BuildRoster"/> builds the roster: any registration<br/>
 /// after that explodes — the roster is closed, per the engine's contract that its roster can only change by building a new engine.</summary>
 ///<remarks>Single-handler kinds — tueries and tommands — hold exactly one handler per tessage type: registering a second explodes<br/>
@@ -27,9 +27,9 @@ sealed class TessageHandlerRegistrations
    readonly List<TeventObserverRegistration> _teventObservers = [];
    readonly Dictionary<Type, NonTransactionalTommandRegistration> _nonTransactionalTommands = [];
    readonly Dictionary<Type, VoidTommandHandlerRegistration> _voidTommandHandlers = new();
-   readonly Dictionary<Type, TessageHandlerRoster.TommandHandlerWithResult<IUnitOfWorkResolver>> _tommandHandlersWithResults = new();
+   readonly Dictionary<Type, TessageHandlerMap.TommandHandlerWithResult<IUnitOfWorkResolver>> _tommandHandlersWithResults = new();
    readonly Dictionary<Type, TessageHandler<ITommand, IScopeResolver>> _nonTransactionalTypermediaVoidTommandHandlers = new();
-   readonly Dictionary<Type, TessageHandlerRoster.TommandHandlerWithResult<IScopeResolver>> _nonTransactionalTypermediaTommandHandlersWithResults = new();
+   readonly Dictionary<Type, TessageHandlerMap.TommandHandlerWithResult<IScopeResolver>> _nonTransactionalTypermediaTommandHandlersWithResults = new();
    readonly Dictionary<Type, TessageHandlerWithResult<ITuery, IScopeResolver, object>> _tueryHandlers = new();
    readonly List<Type> _subscribedTeventTypes = [];
    readonly List<Type> _teventTypesSubscribedForDynamicObservers = [];
@@ -38,7 +38,7 @@ sealed class TessageHandlerRegistrations
    ///<summary>Registers a participation handler for tevents compatible with <typeparamref name="TTevent"/>: see<br/>
    /// <see cref="TeventHandlerRegistration"/>. A tevent runs its handlers in the order they were registered, whatever types they<br/>
    /// subscribe to.</summary>
-   internal void AddTeventHandler<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.AsAdmitted, TimeSpan? transactionTimeout = null) where TTevent : ITevent => _monitor.Locked(() =>
+   internal void AddTeventHandler<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTevent : ITevent => _monitor.Locked(() =>
    {
       AssertRosterIsNotYetBuilt();
       _teventHandlers.Add(TeventHandlerRegistration.For(handler, InboxHandlingChoices.Chosen(order, transactionTimeout)));
@@ -70,7 +70,7 @@ sealed class TessageHandlerRegistrations
    ///<summary>Registers the handler for <typeparamref name="TTommand"/> — a tommand whose type declares no result. The handler<br/>
    /// receives the <see cref="IUnitOfWorkResolver"/> of the unit of work its execution IS: a tommand mutates state, so every path<br/>
    /// that executes one runs it inside a unit of work, and its effects commit or roll back as a whole.</summary>
-   internal void AddVoidTommandHandler<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.AsAdmitted, TimeSpan? transactionTimeout = null) where TTommand : ITommand =>
+   internal void AddVoidTommandHandler<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTommand : ITommand =>
       _monitor.Locked(() => AddTheVoidTommandHandler(handler, isDeferred: false, InboxHandlingChoices.Chosen(order, transactionTimeout)));
 
    ///<summary>Registers the deferred handler for <typeparamref name="TTommand"/>: one that never runs in its sender's unit of<br/>
@@ -110,7 +110,7 @@ sealed class TessageHandlerRegistrations
       AssertSingleHandlerKindIsUnregistered(_tommandHandlersWithResults, typeof(TTommand));
 
       _tommandHandlersWithResults.Add(typeof(TTommand),
-                                      new TessageHandlerRoster.TommandHandlerWithResult<IUnitOfWorkResolver>(typeof(TResult), handler.Adapted<ITommand, object>(tommand => (TTommand)tommand, (tommand, result) => TessageValidator.RequireResult(tommand, result))));
+                                      new TessageHandlerMap.TommandHandlerWithResult<IUnitOfWorkResolver>(typeof(TResult), handler.Adapted<ITommand, object>(tommand => (TTommand)tommand, (tommand, result) => TessageValidator.RequireResult(tommand, result))));
    });
 
    ///<summary>Registers the handler for <typeparamref name="TTommand"/>, a non-transactional typermedia tommand whose type declares no<br/>
@@ -137,7 +137,7 @@ sealed class TessageHandlerRegistrations
       AssertSingleHandlerKindIsUnregistered(_nonTransactionalTypermediaTommandHandlersWithResults, typeof(TTommand));
 
       _nonTransactionalTypermediaTommandHandlersWithResults.Add(typeof(TTommand),
-                                                                new TessageHandlerRoster.TommandHandlerWithResult<IScopeResolver>(typeof(TResult), handler.Adapted<ITommand, object>(tommand => (TTommand)tommand, (tommand, result) => TessageValidator.RequireResult(tommand, result))));
+                                                                new TessageHandlerMap.TommandHandlerWithResult<IScopeResolver>(typeof(TResult), handler.Adapted<ITommand, object>(tommand => (TTommand)tommand, (tommand, result) => TessageValidator.RequireResult(tommand, result))));
    });
 
    static void AssertIsNoTransactionallyHandledTommand<TTommand>() =>
@@ -156,21 +156,21 @@ sealed class TessageHandlerRegistrations
       _tueryHandlers.Add(typeof(TTuery), handler.Adapted<ITuery, object>(tuery => (TTuery)tuery, (tuery, result) => TessageValidator.RequireResult(tuery, result)));
    });
 
-   ///<summary>Builds the immutable <see cref="TessageHandlerRoster"/> from everything registered so far and closes registration:<br/>
+   ///<summary>Builds the immutable <see cref="TessageHandlerMap"/> from everything registered so far and closes registration:<br/>
    /// the roster is the engine's fixed answer to "what does this component understand", so nothing can join after it is built.<br/>
    /// Several containers may be built from one composition (the testing hosts reuse container wiring); each builds its own<br/>
    /// roster from the same, now-closed registrations.</summary>
-   internal TessageHandlerRoster BuildRoster(ITypeMap typeMap) => _monitor.Locked(() =>
+   internal TessageHandlerMap BuildRoster(ITypeMap typeMap) => _monitor.Locked(() =>
    {
       _rosterIsBuilt = true;
-      return new TessageHandlerRoster(teventHandlers: [.._teventHandlers],
+      return new TessageHandlerMap(teventHandlers: [.._teventHandlers],
                                       teventObservers: [.._teventObservers],
                                       teventTypesSubscribedForDynamicObservers: [.._teventTypesSubscribedForDynamicObservers],
                                       nonTransactionalTommands: new Dictionary<Type, NonTransactionalTommandRegistration>(_nonTransactionalTommands),
                                       voidTommandHandlers: new Dictionary<Type, VoidTommandHandlerRegistration>(_voidTommandHandlers),
-                                      tommandHandlersWithResults: new Dictionary<Type, TessageHandlerRoster.TommandHandlerWithResult<IUnitOfWorkResolver>>(_tommandHandlersWithResults),
+                                      tommandHandlersWithResults: new Dictionary<Type, TessageHandlerMap.TommandHandlerWithResult<IUnitOfWorkResolver>>(_tommandHandlersWithResults),
                                       nonTransactionalTypermediaVoidTommandHandlers: new Dictionary<Type, TessageHandler<ITommand, IScopeResolver>>(_nonTransactionalTypermediaVoidTommandHandlers),
-                                      nonTransactionalTypermediaTommandHandlersWithResults: new Dictionary<Type, TessageHandlerRoster.TommandHandlerWithResult<IScopeResolver>>(_nonTransactionalTypermediaTommandHandlersWithResults),
+                                      nonTransactionalTypermediaTommandHandlersWithResults: new Dictionary<Type, TessageHandlerMap.TommandHandlerWithResult<IScopeResolver>>(_nonTransactionalTypermediaTommandHandlersWithResults),
                                       tueryHandlers: new Dictionary<Type, TessageHandlerWithResult<ITuery, IScopeResolver, object>>(_tueryHandlers),
                                       subscribedTeventTypes: [.._subscribedTeventTypes],
                                       typeMap: typeMap);
@@ -178,7 +178,7 @@ sealed class TessageHandlerRegistrations
 
    void AssertRosterIsNotYetBuilt() =>
       State.Assert(!_rosterIsBuilt,
-                   () => $"The {nameof(TessageHandlerRoster)} is already built: registration closed when the engine was built, and an engine's roster can only change by building a new engine. Register every handler in the composition's declaration block, before the container builds.");
+                   () => $"The {nameof(TessageHandlerMap)} is already built: registration closed when the engine was built, and an engine's roster can only change by building a new engine. Register every handler in the composition's declaration block, before the container builds.");
 
    static void AssertSingleHandlerKindIsUnregistered<THandler>(Dictionary<Type, THandler> handlers, Type tessageType) =>
       State.Assert(!handlers.ContainsKey(tessageType),

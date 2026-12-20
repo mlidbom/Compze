@@ -26,9 +26,9 @@ namespace Compze.Tessaging.Hosting.Testing;
 /// All endpoints are built from clones of one root container, so they share the root's pooled database reservations and serializer registrations. On
 /// dispose the host waits until no tessages are in flight and rethrows any background exceptions no assertion observed, so
 /// tests cannot silently drop in-flight work or background failures. A test that means a tessage's handling to fail awaits
-/// that failure with <see cref="AwaitHandlingFailureOfAsync{TTessage}"/>, and the host doesn't rethrow it. The same goes for an
+/// that failure with <see cref="AwaitHandlingFailureAsync{TTessage}"/>, and the host doesn't rethrow it. The same goes for an
 /// endpoint that stops on a fatal failure of its own: the host throws that failure as it is disposed, unless the test awaited the
-/// stop with <see cref="AwaitFatalStopOfAsync"/>.
+/// stop with <see cref="AwaitFatalStopAsync"/>.
 ///</summary>
 ///<remarks>When disposal reports a stop timeout, the host retains its endpoint registry and any root container it owns<br/>
 /// until every endpoint finishes disposal. It then releases both automatically. If you supplied a root container,<br/>
@@ -87,17 +87,17 @@ public class TestingEndpointHost : EndpointHost
    /// <paramref name="rootBuilder"/>. Supply the transport registration for each endpoint and, when hosting an
    /// exactly-once endpoint, declare its database through <paramref name="configureDomainDatabase"/>, unless the environment the
    /// endpoint is registered in binds it.</summary>
-   ///<remarks>Use <see cref="DatabaseByEndpointId"/> to reserve by endpoint id. Each id then retains its own data across
+   ///<remarks>Use <see cref="UseDatabasePerEndpointId"/> to reserve by endpoint id. Each id then retains its own data across
    /// host restarts on the same live root. Disposing an owning host also releases the root's reservations.</remarks>
    public static TestingEndpointHost Create(IContainerBuilder rootBuilder, Action<IComponentRegistrar> registerTransport,
                                             Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase = null)
    {
-      //review-naming: Create, registerTransport and configureDomainDatabase for explicitly composed testing hosts.
+      //review-naming: the parameters registerTransport and configureDomainDatabase of Create, for explicitly composed testing hosts.
       return new TestingEndpointHost(rootBuilder.Build(), ownsRootContainer: true, registerTransport, configureDomainDatabase);
    }
 
    ///<summary>Hosts endpoints on clones of a caller-owned root. Disposing this host leaves the root and its database
-   /// reservations available to the next host. <see cref="DatabaseByEndpointId"/> binds each endpoint to the reservation
+   /// reservations available to the next host. <see cref="UseDatabasePerEndpointId"/> binds each endpoint to the reservation
    /// keyed by its id, so rebuilding the same endpoint on that root reopens its database. Without
    /// <paramref name="configureDomainDatabase"/>, the environment an exactly-once endpoint is registered in binds its database.</summary>
    public static TestingEndpointHost Create(IDependencyInjectionContainer rootContainer, Action<IComponentRegistrar> registerTransport,
@@ -108,10 +108,9 @@ public class TestingEndpointHost : EndpointHost
    /// database declaration as <paramref name="declareDomainDatabase"/> and its persistence registrations as <paramref name="registerSqlLayers"/>.</summary>
    ///<remarks>With a test pool on the root, the durable <see cref="EndpointId"/> is its reservation name. Hosts sharing that root therefore
    /// reopen the same database for the same endpoint after a restart, while distinct ids keep their databases separate.</remarks>
-   public static Action<ExactlyOnceEndpointBuilder> DatabaseByEndpointId(
+   public static Action<ExactlyOnceEndpointBuilder> UseDatabasePerEndpointId(
       Func<IComponentRegistrar, string, IComponentRegistrar> declareDomainDatabase, Func<IComponentRegistrar, IComponentRegistrar> registerSqlLayers)
    {
-      //review-naming: DatabaseByEndpointId selects the connection-string name from the endpoint's durable id.
       return endpoint => endpoint.ConfigurePersistence(registrar =>
          registerSqlLayers(declareDomainDatabase(registrar, endpoint.Configuration.Id.ToString())));
    }
@@ -157,7 +156,7 @@ public class TestingEndpointHost : EndpointHost
    /// the tevent from arrival until it is handled or dropped, even if the connection ends meanwhile.<br/>
    /// An inbox stops counting a tessage it holds while its ordering partition is offline, and counts it again when<br/>
    /// the partition comes back online.<br/>
-   /// A tessage waiting to be retried stays in flight if it keeps its place in the handling order. One set aside<br/>
+   /// A tessage waiting to be retried stays in flight if it is ordered. One set aside<br/>
    /// until its next attempt is due counts again only when it rejoins the queue.<br/>
    /// That holds only while nothing else publishes or brings work back into flight.</remarks>
    ///<param name="timeout">How long to wait before throwing an exception describing the work still in flight.<br/>
@@ -179,11 +178,10 @@ public class TestingEndpointHost : EndpointHost
    /// with its other background failures.</remarks>
    ///<remarks>An interface matches every tessage type that implements it, as a subscription does. An exactly-once tevent is<br/>
    /// matched by its own type, whichever publisher wrapper it travels in.</remarks>
-   public async Task<HandlingFailure> AwaitHandlingFailureOfAsync<TTessage>(TimeSpan? timeout = null) where TTessage : ITessage
+   public async Task<EndpointHandlingFailure> AwaitHandlingFailureAsync<TTessage>(TimeSpan? timeout = null) where TTessage : ITessage
    {
-      //review-naming: AwaitHandlingFailureOfAsync, for awaiting the failure a test expects of a tessage's handling.
       var failure = await _tessagesInFlightTracker.AwaitHandlingFailureAsync(typeof(TTessage), new WaitTimeout(timeout ?? HandlingFailureTimeout)).caf();
-      return new HandlingFailure(failure.EndpointId, failure.Exception);
+      return new EndpointHandlingFailure(failure.EndpointId, failure.Exception);
    }
 
    ///<summary>Awaits <paramref name="endpoint"/>, an endpoint of this host, stopping on a fatal failure of its own machinery, and<br/>
@@ -196,9 +194,8 @@ public class TestingEndpointHost : EndpointHost
    /// started is not the endpoint's own: the call that started it throws what it failed on.</remarks>
    ///<exception cref="ArgumentException"><paramref name="endpoint"/> is not an endpoint of this host.</exception>
    ///<exception cref="InvalidOperationException">The endpoint stopped, but not on a fatal failure of its own.</exception>
-   public async Task<AggregateException> AwaitFatalStopOfAsync(IEndpoint endpoint, TimeSpan? timeout = null)
+   public async Task<AggregateException> AwaitFatalStopAsync(IEndpoint endpoint, TimeSpan? timeout = null)
    {
-      //review-naming: AwaitFatalStopOfAsync, for awaiting the stop on a fatal failure that a test expects of an endpoint.
       var hostedEndpoint = Endpoints.OfType<Endpoint>().SingleOrDefault(it => ReferenceEquals(it, endpoint));
       Contract.Argument.Assert(hostedEndpoint != null, () => "Only the stop of an endpoint of this host can be awaited.");
       var patience = timeout ?? FatalStopTimeout;
@@ -211,7 +208,7 @@ public class TestingEndpointHost : EndpointHost
    }
 
    ///<summary>What each endpoint of this host that stopped on a fatal failure of its own, and whose stop no call of<br/>
-   /// <see cref="AwaitFatalStopOfAsync"/> awaited, stopped on.</summary>
+   /// <see cref="AwaitFatalStopAsync"/> awaited, stopped on.</summary>
    IReadOnlyList<Exception> FailuresOfTheFatalStopsNoTestAwaited() =>
       _endpointsWhoseFatalStopsWereAwaited.Locked(awaited => Endpoints.OfType<Endpoint>()
                                                                      .Where(it => it.StoppedOnItsOwnFatalFailure && !awaited.Contains(it))

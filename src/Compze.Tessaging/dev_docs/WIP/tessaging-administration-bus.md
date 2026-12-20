@@ -29,7 +29,7 @@ for Magnus to overrule.
   happens." Pages that only structure the API create their own results, with no round trip. Increment 1 is being built
   on that word, as the build plan below says; he kept the plan's calls, closing topic 3.
 - **Steps 1 and 2 of increment 1 are built:** the inbox's administration storage, and the administration API on
-  `ThisEndpoint`. As built, the mark-failure window is closed by construction rather than by refusing the retry: see the
+  `ITessagingAdministration.Navigator`. As built, the mark-failure window is closed by construction rather than by refusing the retry: see the
   walk through a retry.
 - **Step 3 is built:** administration tevents, in the endpoint's own process. As built, its queues are bounded queues
   under a lock of their own rather than the BCL's channels, so that a drop is told without a race: see "Publishing never
@@ -42,7 +42,7 @@ for Magnus to overrule.
 - **Magnus kept the four places where the build departed from this design** (on topic 7 of this helper, 2026-11-28): a
   retry takes turns with marking failed instead of being refused; bounded queues under a lock of their own instead of the
   BCL's channels; the storage takes the mark's time; and a drop is told to every observer of
-  `IAdministrationTeventsMayHaveBeenMissed`. Each is written into the sections above.
+  `IAdministrationTeventsDropped`. Each is written into the sections above.
 
 Magnus, on topic 7, 2026-11-27:
 
@@ -149,8 +149,8 @@ Compze's warnings into the hub's log, but an application should hear of a failed
   tessage would be a catch-22. So tueries and tommands are at most once, and every act is safe to repeat: it acts only when
   its precondition holds, such as a retry only of a tessage marked failed. Administration tevents are dropped rather than
   queued. The failed-tessage todo gave a third reason, that an exactly-once retry tommand would queue behind the very
-  tessage holding the line. Since the handling order, it holds only for `HandlingOrder.AsAdmitted`: a handler registered
-  with `HandlingOrder.None` doesn't queue behind it. Magnus's two reasons stand on their own.
+  tessage holding the line. Since the handling order, it holds only for `HandlingOrder.Ordered`: a handler registered
+  with `HandlingOrder.Unordered` doesn't queue behind it. Magnus's two reasons stand on their own.
 - **The durable record is the endpoint's own tables,** read through the endpoint, never by the administering side from the
   tables (agreed in the failed-tessage todo): the endpoint owns its inbox, its handling claim and its handlers.
 - **Never slows what raises it.** A handler, a try or the inbox that causes an administration tevent never waits for it to
@@ -203,7 +203,7 @@ namespace Compze.Tessaging.Administration;
 public interface ITessagingAdministration
 {
    ///Navigates this endpoint's own administration API, in its own process: no transport, no authorization.
-   IAdministrationNavigator ThisEndpoint { get; }
+   IAdministrationNavigator Navigator { get; }
 
    ///The endpoints this endpoint finds on the administration bus, besides itself.
    IReadOnlyCollection<IAdministeredEndpoint> DiscoveredEndpoints { get; }
@@ -262,7 +262,7 @@ public sealed class FailedTessage
    ///As the endpoint's serializer wrote it.
    public string Body { get; }
    public int FailedHandlingAttempts { get; }
-   public TimeSpan FailingTime { get; }
+   public TimeSpan FailingDuration { get; }
    ///New: recorded by the mark, for display only.
    public DateTime MarkedFailedUtc { get; }
    ///The last try's exception: its type, message and stack trace, as text.
@@ -277,9 +277,9 @@ public sealed class FailedTessage
 Retrying from the hub's own tooling, say:
 
 ```csharp
-var failed = await administration.ThisEndpoint.GetAsync(EndpointAdministration.FailedTessages);
+var failed = await administration.Navigator.GetAsync(EndpointAdministration.FailedTessages);
 foreach(var tessage in failed.FailedTessages.Where(it => it.TessageTypeName.Contains("WorktreeRemovalStep")))
-   await administration.ThisEndpoint.PostAsync(tessage.Retry);
+   await administration.Navigator.PostAsync(tessage.Retry);
 ```
 
 - **What is public, and versioned as public:** the entry interfaces, the navigator, the entry tueries and the resources,
@@ -290,7 +290,7 @@ foreach(var tessage in failed.FailedTessages.Where(it => it.TessageTypeName.Cont
   the administration bus carries them as typermedia carries any. An internal marker, `IAdministrationTessage`, keeps
   them off the application's bus: its navigator refuses one, should a cast get one to it, and no application
   advertisement ever lists one.
-- **Each navigator is addressed to one endpoint:** `ThisEndpoint`, or an `IAdministeredEndpoint`'s `Navigator`. The
+- **Each navigator is addressed to one endpoint:** `ITessagingAdministration.Navigator`, or an `IAdministeredEndpoint`'s `Navigator`. The
   application's bus needs addressing one endpoint too, with `IRemotableTypermediaNavigator.At(EndpointId)` (below).
 - **Parameterized entry tueries,** such as the failed tessages marked failed since a time, come when a consumer needs one:
   a filter on `MarkedFailedUtc` wants the index the inbox table lacks (the `todo:urgent:` in `IInboxSqlLayer`).
@@ -302,7 +302,7 @@ todo on `PersistedPeer.HandledTessageTypes` that type ids travel as plain string
 
 ### Mechanism: this endpoint, in its own process
 
-`ThisEndpoint` runs the administration handlers in the endpoint's own process: no transport, no serialization, as the
+`ITessagingAdministration.Navigator` runs the administration handlers in the endpoint's own process: no transport, no serialization, as the
 roster serves what an endpoint sends itself. The handlers read the inbox's table outside any transaction, and the retry
 runs in a transaction of its own. Navigating within a transaction fails at once, as for any navigator, since the same
 navigation on another endpoint can't take part in the caller's transaction.
@@ -363,7 +363,7 @@ public interface ITessageHandlingAttemptFailed : IAdministrationTevent
    string TessageTypeName { get; }
    ///How many tries of the tessage have failed, this one included.
    int FailedHandlingAttempts { get; }
-   TimeSpan FailingTime { get; }
+   TimeSpan FailingDuration { get; }
    HandlingFailure Failure { get; }
 }
 
@@ -381,7 +381,7 @@ public interface ITessageMarkedFailed : IAdministrationTevent
    EndpointId Sender { get; }
    string TessageTypeName { get; }
    int FailedHandlingAttempts { get; }
-   TimeSpan FailingTime { get; }
+   TimeSpan FailingDuration { get; }
    DateTime MarkedFailedUtc { get; }
    HandlingFailure LastFailure { get; }
 }
@@ -393,7 +393,7 @@ public interface ITessageMarkedFailed<out TTessage> : ITessageMarkedFailed where
 
 ///Told by this endpoint to its own observers when administration tevents from Endpoint may have been dropped on the way.
 ///The observer reads the record again.
-public interface IAdministrationTeventsMayHaveBeenMissed : IAdministrationTevent;
+public interface IAdministrationTeventsDropped : IAdministrationTevent;
 ```
 
 ### Observed through the administration bus's own API, never handled
@@ -457,12 +457,12 @@ public interface IAdministrationTeventObservationRegistrar
   down, nothing is held before first contact, nothing is probed or drained, and the publisher never fails.
 - **A drop is said, never hidden.** Each administration tevent carries its sequence number in the publisher's stream to that
   subscriber, and the publisher's process instance. When the observing endpoint sees a jump, or a new process instance of
-  an endpoint it knew, it tells its own observers `IAdministrationTeventsMayHaveBeenMissed` for that endpoint, and they read
+  an endpoint it knew, it tells its own observers `IAdministrationTeventsDropped` for that endpoint, and they read
   the record again. A UI reads the record when it first meets an endpoint, too.
 - **The same, in the endpoint's own process:** a full queue drops the tevent, and every observer of
-  `IAdministrationTeventsMayHaveBeenMissed` is told, through its own queue, for its own endpoint. Every one, not only the
+  `IAdministrationTeventsDropped` is told, through its own queue, for its own endpoint. Every one, not only the
   observer that missed it: each `ForTevent` is an observer with a queue of its own, so an observer of `ITessageMarkedFailed`
-  that misses a mark hears of it only through its declaration's observer of `IAdministrationTeventsMayHaveBeenMissed`.
+  that misses a mark hears of it only through its declaration's observer of `IAdministrationTeventsDropped`.
   An observer queue too full to take the telling tells its observer before its next tevent.
 - **Order:** each observer gets an endpoint's administration tevents in the order they entered its channel.
 
@@ -503,7 +503,7 @@ counterpart.
   application's bus uses, since they vouch for their caller (Magnus, 2026-11-28: "We can start there since we have no
   security in the other buses yet, but this will absolutely need to work across the network in real life applications"). They are in Compze.Tessaging itself, so the default needs no package. An
   endpoint declares another, in a lab on an isolated network say, the way it declares its application transport with
-  `TransportProtocol`:
+  `ConfigureTransport`:
 
 ```csharp
 //review-naming:administration:
@@ -555,7 +555,7 @@ its peers. The endpoint's process lock already makes "one process per endpoint" 
   earlier failures' count and last exception stay, for display, until the next failed try replaces them. The update that
   changed the row then reads the row's type and body, which never change, and the inbox enqueues the tessage in its
   handling line, which looks up its handling order in the roster as for any enqueue: at the end of the line for
-  `HandlingOrder.AsAdmitted`, dispatched as soon as it is ready for `HandlingOrder.None`.
+  `HandlingOrder.Ordered`, dispatched as soon as it is ready for `HandlingOrder.Unordered`.
 - **Exactly once, by construction.** A row marked failed was never handled successfully: every try's unit of work rolled
   back. The claim still requires `UnHandled`, and the claim, the handler's work and the success mark still commit together.
   So the retry starts its first and only successful handling, whatever happens around it.
@@ -571,7 +571,7 @@ its peers. The endpoint's process lock already makes "one process per endpoint" 
   the caller try again: posting a retry twice now does nothing more, whenever the second arrives.
 - **Out of order, as agreed.** Marking failed gave up the tessage's place in its pair's order. A retry handles it after
   whatever its pair's later tessages have reached. The pair's admission is untouched: the high-water mark never moves back,
-  so the sender's stream goes on. A tessage whose handlers gave up their place with `HandlingOrder.None` had none to lose.
+  so the sender's stream goes on. A tessage whose handlers gave up their place with `HandlingOrder.Unordered` had none to lose.
 - **Crash windows.** Before the commit: still failed, nothing lost. After it and before the enqueue: an `UnHandled` row,
   which the next start's recovery scan enqueues, in admission order among the unhandled ones: out of order either way.
 - **Restarts:** the failed rows wait in the table-set and are listed again.
@@ -590,7 +590,7 @@ its peers. The endpoint's process lock already makes "one process per endpoint" 
 - **After the record:** `ITessageHandlingAttemptFailed` is published once the failed try is recorded, and `ITessageMarkedFailed` once
   the mark has committed and the line has released the tessage, so a retry it prompts never meets the mark-failure window.
 - **Lost at a crash, told again at the next start** in the endpoint's own process, for a tessage marked failed. Dropped on
-  the bus, it is said with `IAdministrationTeventsMayHaveBeenMissed`.
+  the bus, it is said with `IAdministrationTeventsDropped`.
 - **A retry racing an observer** is the observer's domain question: a flow told that its step failed may end the operation
   while an administrator retries the step. The flow decides what a step succeeding after its operation ended means.
 
@@ -628,7 +628,7 @@ class HubOperations : ExactlyOnceEndpointDeclaration<HubOperations>, IEndpointId
 - **`EndTheRemovalAsFailed` does nothing for a removal that has ended,** since it is told again at each start while the step
   stays failed.
 - **Every failed try reaches the hub's log** through Tessaging, not through Compze's global logger.
-- **Retrying a step from the hub's own tooling** is a navigation on `ThisEndpoint`, as in section 2, until a UI exists.
+- **Retrying a step from the hub's own tooling** is a navigation on `ITessagingAdministration.Navigator`, as in section 2, until a UI exists.
 
 ## Beside the administration bus, not in it
 
@@ -674,7 +674,7 @@ class HubOperations : ExactlyOnceEndpointDeclaration<HubOperations>, IEndpointId
 Each builds with no warnings, passes the full suite on MsSql, PgSql and MySql, and is releasable
 alone. Specified through the public API only.
 
-1. **This endpoint's failed tessages, in its own process:** `ITessagingAdministration.ThisEndpoint`, navigating
+1. **This endpoint's failed tessages, in its own process:** `ITessagingAdministration.Navigator`, navigating
    `EndpointAdministration.FailedTessages`, `FailedTessagesPage` and `FailedTessage` with its `Retry` tommand, navigated with
    `IAdministrationNavigator`; `ITessageHandlingAttemptFailed` and `ITessageMarkedFailed`, typed and untyped, published through a
    bounded queue and the administration dispatcher, and observed in the endpoint's own process through
@@ -692,7 +692,7 @@ alone. Specified through the public API only.
      bus's serializer, and fails when one's serialized form changes, so that a change to it is made on purpose, compatibly.
      A `todo:` in `Administration/_private/_AdministrationTessages..Interfaces.cs` says the same at the code.
 4. **Administration tevents across the bus,** delivered to the observers connected now, with
-   `IAdministrationTeventsMayHaveBeenMissed`.
+   `IAdministrationTeventsDropped`.
 5. **Work counts and the suite's quiescence,** each count tagged durable or volatile, as the evaluation sketched.
 6. **The archive table-set, resolving per kind, and forgetting a peer.**
 7. **Administration at rest,** and the storage drop.
@@ -714,7 +714,7 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
    update from `Failed` to `UnHandled` with the failing time back to zero, true only for the update that changed the row.
    Through `Inbox.ITessageStorage` and `InboxTessageStorage`. A changelog line in each SQL layer package, as for
    `FailingTimeMilliseconds`.
-2. **The administration API on `ThisEndpoint`.** Built, as follows, and reshaped on topic 6 to a navigator of its own.
+2. **The administration API on `ITessagingAdministration.Navigator`.** Built, as follows, and reshaped on topic 6 to a navigator of its own.
    Public, in `Compze.Tessaging.Administration`: `ITessagingAdministration`, `IAdministrationNavigator`,
    `IAdministrationTuery<TResult>`, `IAdministrationTommand`, `EndpointAdministration` (a static class of entry tueries),
    `FailedTessagesPage`, `FailedTessage`, `HandlingFailure`. Internal, in `Compze.Tessaging.Administration._private`:
@@ -734,7 +734,7 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
      through a retry below says, and tells the tessages-in-flight tracker that the tessage is in flight again.
 3. **Administration tevents, in the endpoint's own process.** Built, as follows. Public, in
    `Compze.Tessaging.Administration`: `IAdministrationTevent`, `ITessageHandlingAttemptFailed` and `ITessageMarkedFailed`, each with
-   its typed form, and `IAdministrationTeventsMayHaveBeenMissed`, in one file (`_AdministrationTevents..Interfaces.cs`);
+   its typed form, and `IAdministrationTeventsDropped`, in one file (`_AdministrationTevents..Interfaces.cs`);
    `IAdministrationTeventObservationRegistrar`; and `ObserveAdministrationTevents` on `EndpointDeclaration`, wired in
    `ConfigureSharedAspects` beside `ObserveTevents`, and on `EndpointBuilder`. Internal, in
    `Compze.Tessaging.Administration._private.Tevents`:
@@ -799,7 +799,7 @@ restart; an observer that throws is reported and goes on hearing.
   composition, keeps them off the application's publishers and `ObserveTevents`.
 - **Publishing through a bounded queue that never waits,** dropping when full; an observer's or a subscriber's own bounded
   queue behind the dispatcher.
-- **A drop is told to every observer of `IAdministrationTeventsMayHaveBeenMissed`,** not only to the one that missed it.
+- **A drop is told to every observer of `IAdministrationTeventsDropped`,** not only to the one that missed it.
 - **A drop is said,** by sequence numbers, beyond "dropped on the ground": it costs a counter for each subscriber, and lets
   an observer know when to read the record again.
 - **Typed by the tessage that failed,** through covariant generic tevents, as Compze's wrapped tevents are.

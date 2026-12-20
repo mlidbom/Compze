@@ -51,7 +51,7 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
       await _peer.StartAsync();
       await _olderInstance.StartAsync();
       _addressOfTheOlderInstance = _olderInstance.Address!.Uri;
-      await _peer.AwaitReadinessAsync(ReadinessTypes.These(typeof(WhichInstanceAnswersTuery)), timeout: Patience);
+      await _peer.AwaitReadinessAsync(ReadinessTypes.From(typeof(WhichInstanceAnswersTuery)), timeout: Patience);
 
       var newerInstance = BuildParticipatingIn(new NewerInstanceDeclaration(), RegistryOfTheInstancesProcess);
       await newerInstance.StartAsync();
@@ -59,7 +59,7 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
       await _olderInstance.Stopped.WaitAsync(Patience).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
       await BuildParticipatingIn(new AnotherEndpointOfTheInstancesProcessDeclaration(), RegistryOfTheInstancesProcess).StartAsync();
-      await _peer.AwaitReadinessAsync(ReadinessTypes.These(typeof(TueryOnlyAnotherEndpointOfTheInstancesProcessAnswers)), timeout: Patience);
+      await _peer.AwaitReadinessAsync(ReadinessTypes.From(typeof(TueryOnlyAnotherEndpointOfTheInstancesProcessAnswers)), timeout: Patience);
    }
 
    BestEffortEndpoint BuildParticipatingIn(IBestEffortEndpointDeclaration declaration, IEndpointRegistryAndAnnouncer registry)
@@ -117,8 +117,8 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
 
       public with_a_NetworkEndpointRegistry()
       {
-         _registryOfTheInstancesProcess = NetworkEndpointRegistry.OpenOnServerAt(RegistryName, _server.ListensAt);
-         _registryOfThePeersProcess = NetworkEndpointRegistry.OpenOnServerAt(RegistryName, _server.ListensAt);
+         _registryOfTheInstancesProcess = NetworkEndpointRegistry.Open(RegistryName, _server.Address);
+         _registryOfThePeersProcess = NetworkEndpointRegistry.Open(RegistryName, _server.Address);
       }
 
       protected override IEndpointRegistryAndAnnouncer RegistryOfTheInstancesProcess => _registryOfTheInstancesProcess;

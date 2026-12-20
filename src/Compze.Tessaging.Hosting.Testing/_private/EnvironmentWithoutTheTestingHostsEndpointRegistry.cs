@@ -27,7 +27,7 @@ sealed class EnvironmentWithoutTheTestingHostsEndpointRegistry : IEndpointEnviro
    public void Configure(EndpointBuilder endpointBuilder)
    {
       endpointBuilder.TrackTessagesInFlightWith(_tessagesInFlightTracker);
-      endpointBuilder.TransportProtocol(_registerTransport);
+      endpointBuilder.ConfigureTransport(_registerTransport);
    }
 
    ///<summary>Binds the endpoint to its domain database, when the host was given a binding of it. Without one, it binds none, which<br/>
