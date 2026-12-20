@@ -373,7 +373,7 @@ Per rung:
   flight handled, or its connection ended, or ten seconds passed — and what the previous instance delivers after that
   is dropped. Which instance is newer is decided by when each started, never by arrival
   (`DeliveringPublisherInstances`; walked through in
-  [best-effort delivery across a publisher's instances](WIP/best-effort-delivery-across-a-publishers-instances.md)).
+  [best-effort delivery across a publisher's instances](best-effort-delivery-across-a-publishers-instances.md)).
 - **Receive side: failing to *receive* is fatal.** An endpoint that cannot register an arriving guaranteed
   tevent in its inbox has a fatal bug — the system goes down rather than lose the tevent. Failing to
   *handle* (handler exceptions, retries exhausted) is a separate concern with its own policy.

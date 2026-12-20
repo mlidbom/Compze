@@ -84,7 +84,7 @@ It is the actual order of the starts unless:
 Then the instance that actually started last is the one that stops. It stops loudly: its failure names the other
 instance, with both start times, each by its own machine's clock. Nothing is handled out of order: subscribers order a
 publisher's instances by the same comparison (see
-[best-effort delivery across a publisher's instances](WIP/best-effort-delivery-across-a-publishers-instances.md)), so the
+[best-effort delivery across a publisher's instances](best-effort-delivery-across-a-publishers-instances.md)), so the
 instance that runs on is also the one whose tevents they take. A deployment that hits it starts its new instance again.
 
 ## Exactly-once endpoints are unchanged

@@ -1,66 +1,17 @@
 # Best-effort delivery across a publisher's instances
 
-Designed and built 2026-12-06 on the branch tessaging-best-effort-handover, from the topic
-`44e99068ea5e4882a2eaf473f626af2d`, where Magnus agreed to supersede plus drain. This walk-through was written before
-the code, as the topic asked; compze-owner-rep approved its three departures from the topic: wire version 4, newer by
-start time, and the hand-back rule. The sections below are as built.
-
-| Concept | In the code |
-|---|---|
-| An endpoint instance and which of two is newer | [EndpointInstance](../../Endpoints/_private/EndpointInstance.cs) |
-| The publisher instance on a best-effort tevent | `TransportRequest.Publisher`, framed by [ExchangeFraming](../../_private/Transport/FramedConnections/ExchangeFraming.cs) |
-| When a client instance's connections are gone | [IClientInstancePresence](../../_private/Transport/IClientInstancePresence.cs), implemented by `ServerPeer` |
-| Each publisher's delivering instance, and the handover | [DeliveringPublisherInstances](../../TessageBus/_private/BestEffortDelivery/DeliveringPublisherInstances.cs) |
-| The specifications | `test/Compze.Tessaging.Specifications/BestEffort/Handover`, and the multi-process `When_a_publisher_hands_over_from_one_process_to_another_while_the_subscriber_handles_a_tevent_of_the_old_process` |
-
-**After this change, a subscriber handles a publisher's best-effort tevents in the order they were published, also
+**A subscriber handles a publisher's best-effort tevents in the order they were published, also
 across the publisher's instances.** When a publisher restarts or hands over to a new instance, the subscriber finishes
 with the old instance first: it handles the one tevent the old instance may still have in flight, or sees its
 connection close, or gives up waiting after ten seconds. Only then does it run its start-notice handlers for the new
 instance and handle the new instance's tevents. What the old instance delivers after that is dropped, as best-effort
 allows.
 
-## The flaw
-
-A best-effort tevent's handlers run while its delivery request is handled, and the acknowledgement is written after
-they finish. The publisher sends a subscriber its next tevent only after that acknowledgement. That preserves the order of tevents
-from one publisher instance. Nothing orders two instances of the same publisher endpoint: each has its own
-transport client, its own connection and its own queue, and the subscriber's server serves each connection on its
-own. During a handover both can deliver at once, so an old tevent can be handled after the new instance's start
-notice, and so after the subscriber re-read its state there, overwriting newer state with older.
-
-[ServerPeer](../../_private/Transport/FramedConnections/ServerPeer.cs) serializes best-effort execution per client
-instance, which is per publisher instance, never across instances.
-
-## What the wire identifies for a subscriber today, and what it lacks
-
-| Identity | Where | What the subscriber can determine |
-|---|---|---|
-| `ClientIntroduction.ClientInstanceId` | Once per connection | Which transport client opened the connection. There is one per endpoint instance, but nothing says which endpoint it belongs to. |
-| `DeliveryStartedOrResumedNotice.Publisher` and `PublisherInstance` | The start notice's body | The publisher endpoint and its instance. Sent only to subscribers that registered a start-notice handler for that publisher, and asynchronously: it can arrive after the new instance's first tevents. |
-| A best-effort tevent request | Kind 7 | The tessage id, type and body. Nothing of who published it: `IPublisherTevent` names a domain publisher, not an endpoint. |
-
-So a subscriber can't determine which publisher endpoint a best-effort tevent came from, and so can't order two instances'
-tevents by construction. Tying the connection's client instance to the notice covers only subscribers with a
-start-notice handler, and only once the notice has arrived.
-
-**The fix needs the publisher's identity on each best-effort tevent:** its endpoint id and its instance id, in the
-request frame of kind 7, as an exactly-once request carries its sender in its `DeliveryStreamPosition`. That changes
-the framing of an existing exchange, so the transport protocol goes to version 4: an endpoint on version 3 and one on
-version 4 reject each other, loudly, as for every version change before.
-
-The instance id is the one the notice already carries as `PublisherInstance`, and the advertisement as
-`SubscriptionNotificationSupport.InstanceId`. It gets a home of its own, one per endpoint instance, so the transport
-message poster can put it on the wire.
-
-## What else the subscriber needs from the transport: when an instance's connection is gone
-
-The usual handover has nothing in flight: the old instance stopped, or crashed, and its connection closed. The
-subscriber must see that, or it would wait out the limit every time. The transport server already knows it:
-`FramedConnectionServer` removes a client instance once its last connection has closed and nothing it sent is still
-executing. Each request the server passes to a handler carries the presence of the client instance it came from, with
-a task that completes at that moment. A loopback request has none, and neither best-effort tevents nor notices
-ever travel the loopback.
+Built 2026-12-06. In the code: `DeliveringPublisherInstances`, each publisher's delivering instance and the handover;
+`EndpointInstance.IsNewerThan`, which of two instances is newer; `IClientInstancePresence`, implemented by `ServerPeer`,
+when a client instance's connections are gone; and `TransportRequest.Publisher`, the publisher instance a best-effort tevent
+carries on the wire. Specified in `test/Compze.Tessaging.Specifications/BestEffort/Handover`, and by the multi-process
+`When_a_publisher_hands_over_from_one_process_to_another_while_the_subscriber_handles_a_tevent_of_the_old_process`.
 
 ## The design: each publisher's delivering instance
 
@@ -136,7 +87,7 @@ than the time between the two starts are ordered wrong. The subscriber then drop
 is still connected, and takes the newer one back, with its start-notice handlers, when the older one's connection
 closes. Nothing older than what was re-read is handled: the order holds; only more is lost. When the two instances also
 discover each other through a registry, the one this order makes older stops: see
-[when two instances of an endpoint discover each other](../when-two-instances-of-an-endpoint-discover-each-other.md).
+[when two instances of an endpoint discover each other](when-two-instances-of-an-endpoint-discover-each-other.md).
 
 ## Walk-through: exactly-once is untouched
 
@@ -150,28 +101,3 @@ discover each other through a registry, the one this order makes older stops: se
   one in flight per pair, and needs one slot.
 - **A notice holds nothing.** It is acknowledged at once; only its handlers' request waits. There is no cross-tier
   ordering contract, as before.
-
-## Costs
-
-- **Steady state:** one lock and one comparison of two ids per best-effort tevent received, and two more ids on the
-  wire per best-effort tevent.
-- **A handover:** nothing when the old instance's connection is already gone or its last tevent is being handled.
-  Up to ten seconds when the old instance stays connected and idle.
-- **Memory:** two instance records per publisher endpoint.
-
-## Specifications
-
-All black-box, through the public API, with `[PCT]`:
-
-- **Multi-process, a handover with a slow handler.** The old publisher instance runs in one endpoint host process and
-  the new one in another, under the same endpoint id; the subscriber in the specification process. A tevent of the
-  old instance is held in its handler while the new instance starts and publishes. The subscriber handles the old
-  tevent, then runs its start-notice handler, then handles the new instance's tevent. A tevent the old instance
-  publishes after that is never handled.
-- **The limit.** The old instance's tevent is held in a relay in front of the subscriber, so its connection neither
-  delivers nor closes. The new instance's start notice and tevents are handled once the limit has passed, and the old
-  tevent, released afterwards, is never handled.
-- **A clean handover costs no wait.** The old instance stops before the new one starts: the new instance's start
-  notice is handled well within the limit.
-- **An older instance's late first contact is dropped,** and **a crashed new instance hands back to the old one, with a
-  start notice.**

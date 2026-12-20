@@ -206,7 +206,7 @@ sender's exactly-once stream for good.
 
 Built 2026-12-06 on the branch tessaging-best-effort-handover, decided by compze-owner-rep with Magnus's yes on the
 topic `44e99068ea5e4882a2eaf473f626af2d`. A subscriber orders a publisher's instances by it:
-[best-effort delivery across a publisher's instances](best-effort-delivery-across-a-publishers-instances.md).
+[best-effort delivery across a publisher's instances](../best-effort-delivery-across-a-publishers-instances.md).
 
 - **A best-effort tevent request (kind 7)** ends, after its body, with two more length-prefixed UTF-8 strings: the
   publishing endpoint's id and its instance id, a version-7 GUID (`EndpointInstance`). The other kinds are as in
