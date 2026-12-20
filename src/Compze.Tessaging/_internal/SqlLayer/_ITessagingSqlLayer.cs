@@ -93,18 +93,12 @@ interface ITessagingSqlLayer
       Task InitAsync();
    }
 
+   ///<summary>The inbox's persistence: one row for each admitted tessage, from its admission until the unit of work that handles it<br/>
+   /// deletes it (<see cref="ForgetHandledAsync"/>), or, for one its retry policy gave up on, until administration retries it.<br/>
+   /// So the inbox table holds only what the endpoint still owes handling, and what is marked failed. Admission tells a<br/>
+   /// redelivery by its pair's high-water mark (<see cref="InboxDeliveryStreamAdmissionsSchemaStrings"/>), never by a row.</summary>
    public interface IInboxSqlLayer : ITommandExecutionSqlLayer
    {
-      //todo:urgent: The inbox table has no index on Status, so every query that picks its rows by status reads the whole table:
-      //   the recovery scan at each start (GetUnHandledTessagesAsync), each page of the tessages marked failed
-      //   (GetFailedTessagesAsync), and the telling again of the tessages marked failed at each start, which the
-      //   administration bus's increment 1 adds. An index on Status and GeneratedId, in each of the four SQL layers' schemas,
-      //   would serve them all (Magnus, 2026-11-28).
-      //todo:urgent: Nothing ever deletes a row from the inbox table: a succeeded tessage's row stays for ever, so the table grows
-      //   with every tessage the endpoint handles. Prune the succeeded rows. Admission tells a redelivery by its pair's
-      //   high-water mark, not by the row, so they look safe to delete; check what else still reads them first
-      //   (Magnus, 2026-11-28).
-
       ///<summary>In one command, lock the sender's high-water mark, admit the new suffix of <paramref name="batch"/> and<br/>
       /// advance to its last position. First contact starts at zero. A replay or a refusal leaves the mark unchanged.<br/>
       /// Insert in stream order so recovery by generated id preserves that order. Check the result with<br/>
@@ -132,7 +126,8 @@ interface ITessagingSqlLayer
       ///<summary>Claims the tessage's row for the caller's handling execution, exclusively: rides the caller's ambient<br/>
       /// handling transaction, taking a row-level claim held to its end, so the claim and the handler's work commit or roll<br/>
       /// back as one. Waits for any writer before checking <see cref="InboxTessageDatabaseSchemaStrings.Status"/>.
-      /// Returns false once handling has finished. A locked row whose writer rolls back remains available to claim.</summary>
+      /// Returns false once handling has finished: the row is gone, or marked failed. A locked row whose writer rolls back remains<br/>
+      /// available to claim.</summary>
       Task<bool> TryClaimForHandlingAsync(TessageId tessageId, CancellationToken cancellationToken);
 
       ///<summary>The inbox's recovery backlog: every admitted tessage whose handling has not finished — status still<br/>
@@ -143,7 +138,10 @@ interface ITessagingSqlLayer
       /// It waits for writers on those rows before reading their status and failed tries. An earlier process may have lost the reply to its commit.</summary>
       Task<IReadOnlyList<UnHandledTessage>> GetUnHandledTessagesAsync(CancellationToken cancellationToken);
 
-      Task<int> MarkAsSucceededAsync(TessageId tessageId, CancellationToken cancellationToken);
+      ///<summary>Deletes the row of the tessage, handled, in the ambient transaction of the unit of work that handled it, so that the<br/>
+      /// row is gone exactly when the handler's work commits. Nothing reads a handled tessage's row again: a redelivery is told by<br/>
+      /// its pair's high-water mark. Returns the number of rows deleted: zero when the row isn't unhandled any more.</summary>
+      Task<int> ForgetHandledAsync(TessageId tessageId, CancellationToken cancellationToken);
 
       ///<summary>Records a failed try of the tessage's handling: one more failure counted, the exception it failed with, and<br/>
       /// <paramref name="failingTime"/>, how long its handling has now been failing, which the recovery scan hands back after a<br/>
