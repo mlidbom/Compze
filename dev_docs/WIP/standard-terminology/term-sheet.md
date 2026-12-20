@@ -203,6 +203,9 @@ calls "the big renaming drive".
   reason. The pow [use-sql-where-a-good-fit-not-json](pow:9beae39da41448dd84c32a41210512d0) makes an inventory of such
   JSON and takes it from there. So this pow renames no property of `AttemptState`, in the `TommandAttempts` table, nor
   of `TommandRunnerOwnership.Ownership`, in the `TommandRunner` table: `AttemptState.FailedTries` keeps its sname here.
+  **Lifted 2026-12-20:** Compze 0.89.0-alpha stores both in columns, whose spellings are literals, and nothing serializes
+  `AttemptState` any more. Its internal snames are renamed in the renaming drive like any others. What stays: the column
+  literals, and the numeric values of `Phase`, which is stored as a number.
   A property of another type that is stored or sent as JSON, should a group bring one, goes to Magnus as its own
   question, with the concrete property first.
 - **Compze's own JSON is outside the planned data migration tooling,** by the answer of the aigent that designs it: the
@@ -230,9 +233,9 @@ calls "the big renaming drive".
 | 13, tessage type markers and the tevent wrapper | [Public renames, group 13: tessage type markers and the tevent wrapper](cloyt:topic?id=0af2d2b26df94e4ca2b6fc6ec5aeb822) | Put to Magnus: 4 renames, and 3 rows to confirm as staying, among them the `IMustBeSentTransactionally` family |
 | 14 | listed on [Public renames in Compze: how many, and the groups you would review](cloyt:topic?id=5fe16a46440c420d89d43df5fd185919) | Not yet put to him: small utilities, with tevent dispatch (`IMutableTeventDispatcher.Handles`, the parameters of `ITeventSubscriber<TTevent>.BeforeHandlers` and `AfterHandlers`) and `ReadonlyCollectionsBX` |
 
-Groups 4 to 9 are renamed in the commit "Standard terms and shapes in the public API, groups 4 to 9". Groups 4 to 11 go
-out as Compze 0.90.0-alpha, after the release of [use-sql-where-a-good-fit-not-json](pow:9beae39da41448dd84c32a41210512d0),
-which is 0.89.0-alpha.
+Groups 4 to 9 are renamed in the commit "Standard terms and shapes in the public API, groups 4 to 9". Groups 4 to 11
+are released as Compze 0.90.0-alpha, on main since 2026-12-20 17:08 UTC. Groups 1 to 3 went out as 0.88.0-alpha.
+Group 12 and what follows it come in a later release.
 
 | Group 1's prose | the same topic | Reworded in the published pages, the READMEs, the public types' doc comments and the exception, log and analyzer messages. Not yet: internals, the inbox coordinator's assertions, specifications' own texts, `dev_docs`, the rules |
 
