@@ -16,6 +16,6 @@ function Get-BuiltOutputFolder {
 
     $project = Get-Item -LiteralPath $ProjectFile
     $outputFolders = Get-ChildItem -LiteralPath (Join-Path $project.DirectoryName 'bin\Debug') -Directory -ErrorAction SilentlyContinue
-    $assemblyAsEachHasIt = $outputFolders | ForEach-Object { Get-Item -LiteralPath (Join-Path $_.FullName "$($project.BaseName).dll") -ErrorAction SilentlyContinue }
-    $assemblyAsEachHasIt | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1 | ForEach-Object DirectoryName
+    $candidateAssemblies = $outputFolders | ForEach-Object { Get-Item -LiteralPath (Join-Path $_.FullName "$($project.BaseName).dll") -ErrorAction SilentlyContinue }
+    $candidateAssemblies | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1 | ForEach-Object DirectoryName
 }

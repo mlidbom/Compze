@@ -53,9 +53,9 @@ function Set-CombinationsFileCopies {
     ConvertTo-Json -InputObject $record -Depth 2 | Set-Content -LiteralPath $script:CombinationsFileCopiesRecordPath -Encoding utf8
 
     $content = (@('# Written by C-Test -Combinations, which restores the copy as it was once the run is over.') + $Combinations) -join "`n"
-    $farInThePast = [datetime]::new(2000, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
+    $expiredTimestamp = [datetime]::new(2000, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
     foreach ($copy in $copies) {
         [IO.File]::WriteAllText($copy.FullName, $content)
-        [IO.File]::SetLastWriteTimeUtc($copy.FullName, $farInThePast)
+        [IO.File]::SetLastWriteTimeUtc($copy.FullName, $expiredTimestamp)
     }
 }

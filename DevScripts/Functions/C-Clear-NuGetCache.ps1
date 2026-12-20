@@ -25,16 +25,16 @@ function C-Clear-NuGetCache {
     if (-not (Test-Path -LiteralPath $pkgDir -PathType Container)) { return }
 
     # Packages this repository never packs come from nuget.org, so clearing them would only force a re-download
-    $keepPatterns = @(Get-PackageIdsPublishedFromOtherRepositories | ForEach-Object { $_.ToLowerInvariant() })
+    $excludedPackageIds = @(Get-PackageIdsPublishedFromOtherRepositories | ForEach-Object { $_.ToLowerInvariant() })
 
     $cleared = 0
     Get-ChildItem $pkgDir -Directory -Filter "compze.*" | ForEach-Object {
         $name = $_.Name.ToLowerInvariant()
-        $keep = $false
-        foreach ($pattern in $keepPatterns) {
-            if ($name -eq $pattern) { $keep = $true; break }
+        $isExcluded = $false
+        foreach ($pattern in $excludedPackageIds) {
+            if ($name -eq $pattern) { $isExcluded = $true; break }
         }
-        if (-not $keep) {
+        if (-not $isExcluded) {
             Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
             $cleared++
         }

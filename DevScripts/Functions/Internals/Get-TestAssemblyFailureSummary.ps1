@@ -30,9 +30,9 @@ function Get-TestAssemblyFailureSummary {
     $abortedRuns = ($TestRunResults | Measure-Object -Property AbortedRuns -Sum).Sum
     if ($abortedRuns) {
         $description += ", and $abortedRuns test assembly run(s) aborted"
-        $withNoTestHost = @($TestRunResults | ForEach-Object { $_.AssembliesWithNoTestHost } | Sort-Object -Unique)
-        if ($withNoTestHost.Count -gt 0) {
-            $description += ", finding no test host for $($withNoTestHost -join ', ')"
+        $assembliesWithoutTestHost = @($TestRunResults | ForEach-Object { $_.AssembliesWithNoTestHost } | Sort-Object -Unique)
+        if ($assembliesWithoutTestHost.Count -gt 0) {
+            $description += ", finding no test host for $($assembliesWithoutTestHost -join ', ')"
         }
     }
 
@@ -46,8 +46,8 @@ function Get-TestAssemblyFailureSummary {
         $description += ", and the test process of $([System.IO.Path]::GetFileName($run.Path)) crashed: what its run wrote is above"
     }
 
-    $failedWithNoFailedTest = @($testAssemblyRuns | Where-Object { -not $_.Passed -and $_.FailedTests -eq 0 -and -not $_.TestProcessCrashed })
-    foreach ($run in $failedWithNoFailedTest) {
+    $assemblyFailuresWithoutFailedTests = @($testAssemblyRuns | Where-Object { -not $_.Passed -and $_.FailedTests -eq 0 -and -not $_.TestProcessCrashed })
+    foreach ($run in $assemblyFailuresWithoutFailedTests) {
         $description += ", and the run of $([System.IO.Path]::GetFileName($run.Path)) failed with no test failing: $(($run.Errors | ForEach-Object { "$_".Trim() }) -join ' ')"
     }
     return $description

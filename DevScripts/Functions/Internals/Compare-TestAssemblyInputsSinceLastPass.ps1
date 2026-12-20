@@ -29,7 +29,7 @@ function Compare-TestAssemblyInputsSinceLastPass {
 
     $environmentVariables = @($TestProcessEnvironmentVariables.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" })
     # Standard error is captured too, for the reason a failure gives; standard output alone is the JSON.
-    $output = dotnet run --file (Join-Path $PSScriptRoot 'PassedTestAssemblyRecord.cs') -- unchanged $script:TestAssembliesThatPassedRecordPath --test-process-environment-variables @environmentVariables 2>&1
+    $output = dotnet run --file (Join-Path $PSScriptRoot 'PassedTestAssemblyRecord.cs') -- unchanged $script:PassedTestAssemblyRecordPath --test-process-environment-variables @environmentVariables 2>&1
     if ($LASTEXITCODE -ne 0) {
         throw "Comparing the test assemblies with their last pass failed:`n$(($output | ForEach-Object { "$_" }) -join "`n")"
     }

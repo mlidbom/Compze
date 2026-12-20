@@ -121,10 +121,10 @@ function C-Merge-Project {
     }
 
     $destinationDir = if ($Folder) { Join-Path $targetDir $Folder } else { $targetDir }
-    $documentsLeftForTheCaller = @('CHANGELOG.md', 'README.md')
+    $retainedDocuments = @('CHANGELOG.md', 'README.md')
     $itemsToMove = @()
     if ($filesMove) {
-        $notMoved = @("$Project.csproj", 'bin', 'obj', 'TestResults') + $documentsLeftForTheCaller
+        $notMoved = @("$Project.csproj", 'bin', 'obj', 'TestResults') + $retainedDocuments
         $itemsToMove = @(Get-ChildItem -Path $projectDir -Force | Where-Object {
             $notMoved -notcontains $_.Name -and $_.Name -notlike "$Project.*.ncrunchproject"
         })
@@ -191,7 +191,7 @@ function C-Merge-Project {
     }
 
     if ($filesMove) {
-        $documentsLeft = @($documentsLeftForTheCaller | Where-Object { Test-Path (Join-Path $projectDir $_) })
+        $documentsLeft = @($retainedDocuments | Where-Object { Test-Path (Join-Path $projectDir $_) })
         if ($documentsLeft.Count -gt 0) {
             Write-Warning "Left $($documentsLeft -join ' and ') in $projectDir`: what $Project was and did is for you to place, such as in $targetProjectName's."
         }
@@ -244,16 +244,16 @@ function Move-InternalsVisibleToGrant {
 
     [xml]$xml = Get-Content $CsprojPath
     $grants = @($xml.SelectNodes("//InternalsVisibleTo[@Include]"))
-    $grantToTheMergedProject = $grants | Where-Object { $_.GetAttribute("Include") -eq $From } | Select-Object -First 1
-    if (-not $grantToTheMergedProject) {
+    $mergedProjectGrant = $grants | Where-Object { $_.GetAttribute("Include") -eq $From } | Select-Object -First 1
+    if (-not $mergedProjectGrant) {
         return
     }
 
     if ($grants | Where-Object { $_.GetAttribute("Include") -eq $To }) {
-        $grantToTheMergedProject.ParentNode.RemoveChild($grantToTheMergedProject) | Out-Null
+        $mergedProjectGrant.ParentNode.RemoveChild($mergedProjectGrant) | Out-Null
     }
     else {
-        $grantToTheMergedProject.SetAttribute("Include", $To)
+        $mergedProjectGrant.SetAttribute("Include", $To)
     }
 
     Save-XmlWithThreeSpacesIndentation -Xml $xml -Path $CsprojPath

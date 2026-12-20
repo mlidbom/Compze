@@ -231,7 +231,7 @@ function C-Test {
 
     Push-Location $script:CompzeSrcRoot
     try {
-        Restore-CombinationsFileCopies -WarnIfAnyAreRestored
+        Restore-CombinationsFileCopies -WarnOnRestore
 
         # Build and validate
         if (-not (Invoke-BuildWithValidation -NoBuild:$NoBuild -Clean:$Clean -FullGitReset:$FullGitReset -MaxCpuCount $MaxCpuCount)) {
@@ -257,25 +257,25 @@ function C-Test {
         }
 
         # After the build, since it reads the built assemblies.
-        $aboutTheProjectsNotBuilt = ''
+        $unbuiltProjectsMessage = ''
         if ($Filter) {
-            $projectsTheFilterCanMatch = Get-TestProjectSelection -Filter $Filter
-            $testProjectsNotBuilt = @($projectsTheFilterCanMatch.NamesOfTheTestProjectsNotBuilt)
+            $testProjectSelection = Get-TestProjectSelection -Filter $Filter
+            $testProjectsNotBuilt = @($testProjectSelection.NamesOfTheTestProjectsNotBuilt)
             if ($testProjectsNotBuilt) {
                 Write-Host "Test projects not built, so not run: $($testProjectsNotBuilt -join ', ')" -ForegroundColor Yellow
-                $aboutTheProjectsNotBuilt = ", and the test projects listed above as not built can't run their tests: build them$(if ($NoBuild) { ', or run C-Test without -NoBuild' })"
+                $unbuiltProjectsMessage = ", and the test projects listed above as not built can't run their tests: build them$(if ($NoBuild) { ', or run C-Test without -NoBuild' })"
             }
-            if (-not $projectsTheFilterCanMatch.Projects) {
-                Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test: no built test project holds a class and method of a name it matches$aboutTheProjectsNotBuilt."
+            if (-not $testProjectSelection.Projects) {
+                Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test: no built test project holds a class and method of a name it matches$unbuiltProjectsMessage."
                 return
             }
-            if ($projectsTheFilterCanMatch.WhyEveryBuiltProjectRuns) {
-                Write-Verbose "Every built project runs: $($projectsTheFilterCanMatch.WhyEveryBuiltProjectRuns)"
+            if ($testProjectSelection.WhyEveryBuiltProjectRuns) {
+                Write-Verbose "Every built project runs: $($testProjectSelection.WhyEveryBuiltProjectRuns)"
             } else {
-                $projectsTheFilterCanMatch.Projects | ForEach-Object { Write-Verbose "$($_.Name) runs: $($_.WhyItRuns)" }
-                Write-Host "Runs the test projects the filter can match: $($projectsTheFilterCanMatch.Projects.Name -join ', ')" -ForegroundColor DarkGray
+                $testProjectSelection.Projects | ForEach-Object { Write-Verbose "$($_.Name) runs: $($_.WhyItRuns)" }
+                Write-Host "Runs the test projects the filter can match: $($testProjectSelection.Projects.Name -join ', ')" -ForegroundColor DarkGray
             }
-            $solutionFilter = New-SolutionFilter -Projects $projectsTheFilterCanMatch.Projects.Path
+            $solutionFilter = New-SolutionFilter -Projects $testProjectSelection.Projects.Path
         }
         $solutionToTest = if ($solutionFilter) { $solutionFilter } else { $script:CompzeSolutionPath }
 
@@ -361,9 +361,9 @@ function C-Test {
         $failedRuns = @($iterationResults | Where-Object { $_.ExitCode -ne 0 })
         $totalFailedTests = ($iterationResults | Measure-Object -Property Failed -Sum).Sum
         # A test process that crashes in the first test it runs reports no test, though the filter matched it.
-        $aTestProcessCrashed = [bool]($iterationResults | ForEach-Object { $_.TestAssemblyRuns } | Where-Object TestProcessCrashed)
-        if ($Filter -and -not $aTestProcessCrashed -and ($iterationResults | Measure-Object -Property Executed -Sum).Sum -eq 0) {
-            Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test$(if ($aboutTheProjectsNotBuilt) { ' in the built test projects' })$aboutTheProjectsNotBuilt."
+        $hasCrashedTestProcess = [bool]($iterationResults | ForEach-Object { $_.TestAssemblyRuns } | Where-Object TestProcessCrashed)
+        if ($Filter -and -not $hasCrashedTestProcess -and ($iterationResults | Measure-Object -Property Executed -Sum).Sum -eq 0) {
+            Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test$(if ($unbuiltProjectsMessage) { ' in the built test projects' })$unbuiltProjectsMessage."
         } elseif ($failedRuns.Count -gt 0) {
             Write-CommandFailure -Command $PSCmdlet -Message "$($failedRuns.Count) of $Iterations test run(s) failed, with $totalFailedTests failed test(s)$(Get-TestAssemblyFailureSummary -TestRunResults $iterationResults)."
         } else {

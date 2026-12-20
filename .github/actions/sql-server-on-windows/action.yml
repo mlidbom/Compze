@@ -34,11 +34,11 @@ runs:
         $startedInTime = $start.WaitForExit($limit)
         $stopwatch.Stop()
         if (-not $startedInTime) { $start.Kill($true) }
-        $whatItSaid = ($output.Result + $errors.Result).Trim()
+        $startupOutput = ($output.Result + $errors.Result).Trim()
         $took = "$($stopwatch.Elapsed.TotalSeconds.ToString('0.0')) seconds"
-        if (-not $startedInTime) { throw "$sqlLocalDb had not started the LocalDB instance $instance after $took, and was stopped. It said: $whatItSaid" }
-        if ($start.ExitCode -ne 0) { throw "$sqlLocalDb failed to start the LocalDB instance $instance, in $took, with exit code $($start.ExitCode). It said: $whatItSaid" }
-        Write-Host "$sqlLocalDb started the LocalDB instance $instance in $took. It said: $whatItSaid"
+        if (-not $startedInTime) { throw "$sqlLocalDb had not started the LocalDB instance $instance after $took, and was stopped. It said: $startupOutput" }
+        if ($start.ExitCode -ne 0) { throw "$sqlLocalDb failed to start the LocalDB instance $instance, in $took, with exit code $($start.ExitCode). It said: $startupOutput" }
+        Write-Host "$sqlLocalDb started the LocalDB instance $instance in $took. It said: $startupOutput"
         & $sqlLocalDb versions
         & $sqlLocalDb info $instance
 

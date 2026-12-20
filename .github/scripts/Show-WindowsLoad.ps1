@@ -53,10 +53,10 @@ foreach ($drive in $drives) {
     $reads = $samples | Measure-Object "${drive}ReadSeconds" -Average -Maximum
     $diskQueue = $samples | Measure-Object "${drive}Queue" -Maximum
     $writesPerSecond = $samples | Measure-Object "${drive}WritesPerSecond" -Average
-    $overATenth = @($samples | Where-Object "${drive}WriteSeconds" -GE 0.1).Count
-    $overASecond = @($samples | Where-Object "${drive}WriteSeconds" -GE 1).Count
+    $samplesAtLeastOneTenthSecond = @($samples | Where-Object "${drive}WriteSeconds" -GE 0.1).Count
+    $samplesAtLeastOneSecond = @($samples | Where-Object "${drive}WriteSeconds" -GE 1).Count
     Write-Host ('{0}: writes took avg={1} ms, at most {2} ms, over 100 ms in {3} seconds and over 1 s in {4}; reads avg={5} ms, at most {6} ms; {7:N0} writes a second; queue peak={8}' -f
-        $drive, (Get-Milliseconds $writes.Average), (Get-Milliseconds $writes.Maximum), $overATenth, $overASecond,
+        $drive, (Get-Milliseconds $writes.Average), (Get-Milliseconds $writes.Maximum), $samplesAtLeastOneTenthSecond, $samplesAtLeastOneSecond,
         (Get-Milliseconds $reads.Average), (Get-Milliseconds $reads.Maximum), $writesPerSecond.Average, $diskQueue.Maximum)
 }
 

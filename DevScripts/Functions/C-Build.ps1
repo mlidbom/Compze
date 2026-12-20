@@ -98,7 +98,7 @@ function C-Build {
     C-Set-PluggableComponents -EnsureValid
 
     # A killed C-Test -Combinations run leaves the test projects' copies of the configuration changed, with a record of what they were
-    Restore-CombinationsFileCopies -WarnIfAnyAreRestored
+    Restore-CombinationsFileCopies -WarnOnRestore
 
     C-Verify-ClaudeConfigSymlinks -AllowMissingCatalog
 
@@ -128,17 +128,17 @@ function C-Build {
         
         # The file logger writes each warning the build reports, for the report of every project's warnings. Quiet, or MSBuild
         # would pass it every detail from each node, which made an up-to-date build a second slower.
-        $warningsTheBuildReportedLog = Join-Path $script:CompzeRoot 'obj\warnings-the-last-c-build-reported.log'
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $warningsTheBuildReportedLog) | Out-Null
+        $buildWarningsLog = Join-Path $script:CompzeRoot 'obj\warnings-the-last-c-build-reported.log'
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $buildWarningsLog) | Out-Null
         $buildStartedAtUtc = [DateTime]::UtcNow
-        dotnet build $script:CompzeSolutionPath (Get-ArgumentsThatKeepABuildToItsShareOfTheMachine -MaxCpuCount $MaxCpuCount) -fileLogger "-fileLoggerParameters:LogFile=$warningsTheBuildReportedLog;WarningsOnly;Verbosity=quiet"
+        dotnet build $script:CompzeSolutionPath (Get-ArgumentsThatKeepABuildToItsShareOfTheMachine -MaxCpuCount $MaxCpuCount) -fileLogger "-fileLoggerParameters:LogFile=$buildWarningsLog;WarningsOnly;Verbosity=quiet"
 
         if ($LASTEXITCODE -ne 0) {
             Write-CommandFailure -Command $PSCmdlet -Message "Build failed!"
             return
         }
 
-        Get-SolutionWarningsReport -SolutionPath $script:CompzeSolutionPath -BuildStartedAtUtc $buildStartedAtUtc -WarningsTheBuildReportedLog $warningsTheBuildReportedLog
+        Get-SolutionWarningsReport -SolutionPath $script:CompzeSolutionPath -BuildStartedAtUtc $buildStartedAtUtc -BuildWarningsLog $buildWarningsLog
 
         # Set success exit code
         $global:LASTEXITCODE = 0

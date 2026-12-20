@@ -9,7 +9,7 @@ $script:CompzeSolutionPath = Join-Path $script:CompzeRoot "Compze.AllProjects.sl
 # Where Set-CombinationsFileCopies records the copies it changes, for Restore-CombinationsFileCopies. An obj folder, which git ignores.
 $script:CombinationsFileCopiesRecordPath = Join-Path $script:CompzeRoot "obj\combinations-file-copies-to-restore.json"
 # Where C-Test records the test assemblies that passed, with the hashes of their inputs, to skip each until its inputs change.
-$script:TestAssembliesThatPassedRecordPath = Join-Path $script:CompzeRoot "obj\test-assemblies-that-passed.json"
+$script:PassedTestAssemblyRecordPath = Join-Path $script:CompzeRoot "obj\test-assemblies-that-passed.json"
 
 # How many MSBuild nodes the scripts' builds, packs and cleans use unless given -MaxCpuCount, passed as -maxCpuCount: 8, or
 # one for each logical processor on a machine with fewer. dotnet's own default, one for each logical processor, builds no

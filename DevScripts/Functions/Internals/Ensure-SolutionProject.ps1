@@ -44,11 +44,11 @@ function Ensure-SolutionProject {
 
     $lineEnding = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
     $lines = [System.Collections.Generic.List[string]]::new([string[]]$text.Split($lineEnding))
-    $endOfTheSolution = $lines.FindLastIndex([Predicate[string]] { param($line) $line -match '^\s*</Solution>' })
-    if ($endOfTheSolution -lt 0) { throw "$SolutionPath has no line of its own that closes the solution, </Solution>, to add $ProjectName before." }
-    $firstElementInTheSolution = $lines.FindIndex([Predicate[string]] { param($line) $line -match '^\s+<(Folder|Project)\b' })
-    $indentation = if ($firstElementInTheSolution -ge 0) { [regex]::Match($lines[$firstElementInTheSolution], '^\s*').Value } else { '  ' }
-    $lines.Insert($endOfTheSolution, "$indentation<Project Path=""$solutionProjectPath"" />")
+    $solutionEnd = $lines.FindLastIndex([Predicate[string]] { param($line) $line -match '^\s*</Solution>' })
+    if ($solutionEnd -lt 0) { throw "$SolutionPath has no line of its own that closes the solution, </Solution>, to add $ProjectName before." }
+    $firstSolutionElement = $lines.FindIndex([Predicate[string]] { param($line) $line -match '^\s+<(Folder|Project)\b' })
+    $indentation = if ($firstSolutionElement -ge 0) { [regex]::Match($lines[$firstSolutionElement], '^\s*').Value } else { '  ' }
+    $lines.Insert($solutionEnd, "$indentation<Project Path=""$solutionProjectPath"" />")
 
     [System.IO.File]::WriteAllText($SolutionPath, ($lines -join $lineEnding), [System.Text.UTF8Encoding]::new($false))
 }

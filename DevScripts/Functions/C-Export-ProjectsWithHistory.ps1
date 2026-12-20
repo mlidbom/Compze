@@ -101,11 +101,11 @@ function C-Export-ProjectsWithHistory {
     $movingPaths = @($projectFolders) + @($Path | ForEach-Object { $_.Replace('\', '/').TrimEnd('/') })
 
     # Every version the rewritten references will need, queried before anything changes.
-    $projectsAfterTheMove = @($Project) + @(if ($destinationExists) { Get-CsprojFiles -Path $Destination | ForEach-Object BaseName })
+    $postExportProjects = @($Project) + @(if ($destinationExists) { Get-CsprojFiles -Path $Destination | ForEach-Object BaseName })
     $missingVersions = [Collections.Generic.SortedSet[string]]::new()
     $recordMissingVersion = {
         param($PackageId, $ProjectPath)
-        if ($projectsAfterTheMove -notcontains [IO.Path]::GetFileNameWithoutExtension($ProjectPath) -and -not $PackageVersion.ContainsKey($PackageId)) { [void]$missingVersions.Add($PackageId) }
+        if ($postExportProjects -notcontains [IO.Path]::GetFileNameWithoutExtension($ProjectPath) -and -not $PackageVersion.ContainsKey($PackageId)) { [void]$missingVersions.Add($PackageId) }
         return $null
     }.GetNewClosure()
     foreach ($projectFolder in $projectFolders) {
@@ -133,8 +133,8 @@ function C-Export-ProjectsWithHistory {
             if ($LASTEXITCODE -ne 0) { throw "git filter-repo failed with exit code $LASTEXITCODE." }
         } finally { Pop-Location }
 
-        $packageIdsWhoseTagsMove = @($Project) + @($FormerPackageId)
-        $otherTags = @(Invoke-RepositoryGit $clone tag --list | Where-Object { $packageIdsWhoseTagsMove -notcontains $_.Split('/')[0] })
+        $exportedPackageIds = @($Project) + @($FormerPackageId)
+        $otherTags = @(Invoke-RepositoryGit $clone tag --list | Where-Object { $exportedPackageIds -notcontains $_.Split('/')[0] })
         for ($first = 0; $first -lt $otherTags.Count; $first += 200) {
             Invoke-RepositoryGit $clone tag --delete @($otherTags[$first..([math]::Min($first + 199, $otherTags.Count - 1))]) | Out-Null
         }
@@ -153,14 +153,14 @@ function C-Export-ProjectsWithHistory {
         if (Test-Path $workFolder) { Remove-Item -LiteralPath $workFolder -Recurse -Force }
     }
 
-    $projectsOfTheDestination = @{}
-    foreach ($projectFile in @(Get-CsprojFiles -Path $Destination)) { $projectsOfTheDestination[$projectFile.BaseName] = $projectFile.FullName }
+    $destinationProjects = @{}
+    foreach ($projectFile in @(Get-CsprojFiles -Path $Destination)) { $destinationProjects[$projectFile.BaseName] = $projectFile.FullName }
     $decide = {
         param($PackageId, $ProjectPath)
         if (Test-Path -LiteralPath $ProjectPath) { return 'Project' }
         return $PackageVersion[$PackageId]
     }.GetNewClosure()
-    $changed = @($projectsOfTheDestination.Values | Where-Object { Convert-ProjectFileReferences -ProjectFile $_ -Decide $decide -ProjectsOfThisRepository $projectsOfTheDestination })
+    $changed = @($destinationProjects.Values | Where-Object { Convert-ProjectFileReferences -ProjectFile $_ -Decide $decide -RepositoryProjects $destinationProjects })
     if ($changed.Count -gt 0) {
         Invoke-RepositoryGit $Destination add --all | Out-Null
         Invoke-RepositoryGit $Destination commit --quiet -m "Reference this repository's projects as projects, and the other packages at a version" -m "The flex references Compze's FlexRef wrote, and package references to projects that have just arrived." | Out-Null

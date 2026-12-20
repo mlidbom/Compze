@@ -141,7 +141,7 @@ function Get-PublicApiComparison {
     }
 
     function Find-ProjectReleaseTag([string]$project, [string]$headCommit) {
-        Find-PreviousReleaseTag -PackageId $project -Commit $headCommit -IncludeTagsOfTheCommit:(-not $Head)
+        Find-PreviousReleaseTag -PackageId $project -Commit $headCommit -IncludeCommitTags:(-not $Head)
     }
 
     function New-ComparisonWorktree([string]$commit, [string]$folder) {
@@ -594,10 +594,10 @@ function Get-PublicApiComparison {
             $addedTypes = @($headTypes.Values | Where-Object { $_.Assembly -eq $project -and -not $baseTypes.ContainsKey($_.Uid) -and -not $paired["head|$($_.Uid)"] } | Sort-Object FullName |
                 ForEach-Object { [pscustomobject]@{ Type = $_; Members = @(Get-TypeMembers $headMembers $_.Uid | Sort-Object Declaration) } })
             $removedTypes = @($baseTypes.Values | Where-Object { $_.Assembly -eq $project -and -not $headTypes.ContainsKey($_.Uid) -and -not $paired["base|$($_.Uid)"] } | Sort-Object FullName)
-            $keptTypeUids = @($headTypes.Values | Where-Object { $_.Assembly -eq $project -and $baseTypes.ContainsKey($_.Uid) -and $baseTypes[$_.Uid].Assembly -eq $project } | ForEach-Object Uid | Sort-Object)
+            $retainedTypeUids = @($headTypes.Values | Where-Object { $_.Assembly -eq $project -and $baseTypes.ContainsKey($_.Uid) -and $baseTypes[$_.Uid].Assembly -eq $project } | ForEach-Object Uid | Sort-Object)
             $projectsMovedTo = @($pairs | Where-Object { $_.Base.Assembly -eq $project -and $_.Head.Assembly -ne $project } | ForEach-Object { $_.Head.Assembly })
 
-            $changedTypes = @(foreach ($typeUid in $keptTypeUids) {
+            $changedTypes = @(foreach ($typeUid in $retainedTypeUids) {
                 $changes = Get-TypeChanges $baseTypes[$typeUid] $headTypes[$typeUid] $baseMembers $headMembers $headSideNames
                 if (-not $changes.IsEmpty) { [pscustomobject]@{ Type = $headTypes[$typeUid]; Changes = $changes } }
             })

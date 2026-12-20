@@ -82,11 +82,11 @@ function C-Rename-Project {
     # A project directory is normally named after the single project it holds. This is
     # what C-Validate-SolutionStructure enforces. The exempted directories (src/SolutionStructure, src/msbuild)
     # hold several projects each, so there the directory name is not this project's to rename.
-    $projectDirectoryIsNamedAfterTheProject = $oldProjectDirectory.Name -eq $Old
-    $newProjectDirectory = if ($projectDirectoryIsNamedAfterTheProject) { Join-Path $oldProjectDirectory.Parent.FullName $New } else { $oldProjectDirectory.FullName }
+    $hasMatchingDirectoryName = $oldProjectDirectory.Name -eq $Old
+    $newProjectDirectory = if ($hasMatchingDirectoryName) { Join-Path $oldProjectDirectory.Parent.FullName $New } else { $oldProjectDirectory.FullName }
 
     # Step 2: Reject a rename that would overwrite an existing file or folder
-    if ($projectDirectoryIsNamedAfterTheProject -and (Test-Path $newProjectDirectory)) {
+    if ($hasMatchingDirectoryName -and (Test-Path $newProjectDirectory)) {
         Write-Error "Target project directory already exists: $newProjectDirectory"
         return
     }
@@ -101,7 +101,7 @@ function C-Rename-Project {
     C-Clean -MaxCpuCount $MaxCpuCount
 
     # Step 4: Rename the directory, the project file, and any associated .ncrunchproject files
-    if ($projectDirectoryIsNamedAfterTheProject) {
+    if ($hasMatchingDirectoryName) {
         Rename-Item -Path $oldProjectDirectory.FullName -NewName $New -ErrorAction Stop
     }
 
@@ -134,11 +134,11 @@ function C-Rename-Project {
     $oldFlexRefComment = '(<!--\s+)' + [regex]::Escape($Old) + '(\s+\S+\s+flex reference\s+-->)'
     $newFlexRefComment = '${1}' + $New + '${2}'
 
-    $filesThatCanReferenceTheProject = @(Get-AllProjectFiles -SolutionPath $SolutionPath) +
+    $potentialReferenceFiles = @(Get-AllProjectFiles -SolutionPath $SolutionPath) +
                                        @(Get-ChildItem -Path $solutionDir -Filter "*.slnx" -Recurse) +
                                        @(Get-ChildItem -Path $solutionDir -Filter "*.sln" -Recurse)
 
-    foreach ($file in $filesThatCanReferenceTheProject) {
+    foreach ($file in $potentialReferenceFiles) {
         $content = Get-Content $file.FullName -Raw
         $updatedContent = $content -replace $oldProjectPath, $newProjectPath -replace $oldAssemblyName, $newAssemblyName `
                                    -replace $oldFlexRefProperty, $newFlexRefProperty -replace $oldPackageReference, $newPackageReference `

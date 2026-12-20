@@ -47,17 +47,17 @@ function Get-OperatingSystemMatrix([string]$OperatingSystem) {
     return ConvertTo-Json -InputObject $entries -Compress -Depth 3
 }
 
-function Write-CiSummary([string]$What) {
-    Write-Host $What
-    if ($env:GITHUB_STEP_SUMMARY) { $What >> $env:GITHUB_STEP_SUMMARY }
+function Write-CiSummary([string]$Message) {
+    Write-Host $Message
+    if ($env:GITHUB_STEP_SUMMARY) { $Message >> $env:GITHUB_STEP_SUMMARY }
 }
 
 $fullMatrixJobCount = @(GetTheFullCiMatrix).Count
 $chosenJobNames = @($chosenJobs | ForEach-Object { NameOfCiTestJob $_ })
-$theFullMatrixNames = @(GetTheNamesOfTheFullCiMatrix)
-$isTheFullMatrix = $null -eq (Compare-Object $theFullMatrixNames $chosenJobNames)
+$fullMatrixJobNames = @(GetTheNamesOfTheFullCiMatrix)
+$isFullMatrix = $null -eq (Compare-Object $fullMatrixJobNames $chosenJobNames)
 
-if ($isTheFullMatrix) { Write-CiSummary "This run tests the full matrix: all $fullMatrixJobCount test jobs." }
+if ($isFullMatrix) { Write-CiSummary "This run tests the full matrix: all $fullMatrixJobCount test jobs." }
 else {
     Write-CiSummary "This run tests part of the full matrix: $($chosenJobs.Count) of its $fullMatrixJobCount test jobs. A partial run never counts as the commit's verification: neither the release gate nor main's skip of a commit that an earlier run tested accepts it."
 }

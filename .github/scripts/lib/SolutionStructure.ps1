@@ -16,7 +16,7 @@
 $RepositoryRoot = git -C $PSScriptRoot rev-parse --show-toplevel
 
 # Folders whose projects are the build's own scaffolding rather than Compze's projects, so the flat layout doesn't apply.
-$FoldersExemptFromTheFlatLayout = @(
+$FlatLayoutExemptFolders = @(
     'src/Websites/'          # The website, with DocFX's folders around it.
     'src/SolutionStructure/' # The projects that show the repository's other files in the IDE.
     'src/msbuild/'           # The build's MSBuild files, shown in the IDE.
@@ -48,13 +48,13 @@ function Get-ProjectFilesOutsideFlatLayout {
     if ($projectFiles.Count -eq 0) { throw "git listed no project files under src/ and test/ of $RepositoryRoot, so the check would pass having checked nothing." }
 
     foreach ($projectFile in $projectFiles) {
-        if (@($FoldersExemptFromTheFlatLayout | Where-Object { $projectFile.StartsWith($_, [StringComparison]::Ordinal) }).Count -gt 0) { continue }
+        if (@($FlatLayoutExemptFolders | Where-Object { $projectFile.StartsWith($_, [StringComparison]::Ordinal) }).Count -gt 0) { continue }
 
         $segments = $projectFile.Split('/')
         $projectName = [System.IO.Path]::GetFileNameWithoutExtension($projectFile)
-        $whereTheFlatLayoutPutsIt = "$($segments[0])/$projectName/$projectName.csproj"
-        if ($projectFile -cne $whereTheFlatLayoutPutsIt) {
-            "$projectFile should be $whereTheFlatLayoutPutsIt`: each project has a folder of its own, named as the project is, directly under src/ or test/."
+        $expectedProjectPath = "$($segments[0])/$projectName/$projectName.csproj"
+        if ($projectFile -cne $expectedProjectPath) {
+            "$projectFile should be $expectedProjectPath`: each project has a folder of its own, named as the project is, directly under src/ or test/."
         }
     }
 }

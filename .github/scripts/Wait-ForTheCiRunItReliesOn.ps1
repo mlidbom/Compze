@@ -38,42 +38,42 @@ $PSNativeCommandUseErrorActionPreference = $true
 
 # A wait that lasts as long as a CI run retries each read more often than the default, to outlast more of a disruption
 # of GitHub's API (GitHubReads.ps1).
-$attemptsOfEachRead = 20
+$maxReadAttempts = 20
 
 function Format-Duration([TimeSpan]$Duration) {
     if ($Duration.TotalMinutes -ge 1) { return "$([Math]::Round($Duration.TotalMinutes, 1)) min" }
     return "$([Math]::Round($Duration.TotalSeconds, 1)) s"
 }
 
-function Write-CiSummary([string]$What) {
-    Write-Host $What
-    if ($env:GITHUB_STEP_SUMMARY) { $What >> $env:GITHUB_STEP_SUMMARY }
+function Write-CiSummary([string]$Message) {
+    Write-Host $Message
+    if ($env:GITHUB_STEP_SUMMARY) { $Message >> $env:GITHUB_STEP_SUMMARY }
 }
 
-function Stop-CiWait([string]$Why, [string]$WhatToDo) {
-    Write-Host "::error::$Why"
-    Write-Host $WhatToDo
-    if ($env:GITHUB_STEP_SUMMARY) { $Why, $WhatToDo >> $env:GITHUB_STEP_SUMMARY }
+function Stop-CiWait([string]$Reason, [string]$RecoveryInstructions) {
+    Write-Host "::error::$Reason"
+    Write-Host $RecoveryInstructions
+    if ($env:GITHUB_STEP_SUMMARY) { $Reason, $RecoveryInstructions >> $env:GITHUB_STEP_SUMMARY }
     exit 1
 }
 
 $waited = [Diagnostics.Stopwatch]::StartNew()
-$run = GetCiRun $Repository $RunId -Attempts $attemptsOfEachRead
-$theRun = "CI run $($run.Url), of commit $($run.Commit) on $($run.Branch), which this run relies on,"
+$run = GetCiRun $Repository $RunId -Attempts $maxReadAttempts
+$runDescription = "CI run $($run.Url), of commit $($run.Commit) on $($run.Branch), which this run relies on,"
 if (IsStillRunning $run) {
-    Write-CiSummary "$theRun is still running: this run waits for it, reading it every $(Format-Duration $TimeBetweenReads), for at most $(Format-Duration $LongestWait)."
+    Write-CiSummary "$runDescription is still running: this run waits for it, reading it every $(Format-Duration $TimeBetweenReads), for at most $(Format-Duration $LongestWait)."
 }
 while ((IsStillRunning $run) -and $waited.Elapsed -lt $LongestWait) {
     Start-Sleep -Milliseconds $TimeBetweenReads.TotalMilliseconds
-    $run = GetCiRun $Repository $RunId -Attempts $attemptsOfEachRead
+    $run = GetCiRun $Repository $RunId -Attempts $maxReadAttempts
 }
 
 if (IsStillRunning $run) {
-    Stop-CiWait "$theRun is still running after $(Format-Duration $LongestWait), the longest this run waits for it: this run fails." `
+    Stop-CiWait "$runDescription is still running after $(Format-Duration $LongestWait), the longest this run waits for it: this run fails." `
          "Rerun this job to wait for it again, or start a run of the commit by hand to test it: gh workflow run ci.yml --repo $Repository --ref <branch>"
 }
 if ($run.Conclusion -ne 'success') {
-    Stop-CiWait "$theRun concluded $($run.Conclusion): this run fails with it, as its commit is the same to CI." `
+    Stop-CiWait "$runDescription concluded $($run.Conclusion): this run fails with it, as its commit is the same to CI." `
          "That run says why. Once what made it fail is fixed or gone, a new run tests the commit: push, or start a run by hand: gh workflow run ci.yml --repo $Repository --ref <branch>"
 }
-Write-CiSummary "$theRun passed: so does this run, as its commit is the same to CI."
+Write-CiSummary "$runDescription passed: so does this run, as its commit is the same to CI."

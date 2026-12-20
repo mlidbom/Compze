@@ -3,19 +3,19 @@
 function Add-ProjectBesideNeighbor {
     <#
     .SYNOPSIS
-    Adds a project to every solution that holds its neighbour, in the neighbour's solution folder
+    Adds a project to every solution that holds its neighbor, in the neighbor's solution folder
 
     .DESCRIPTION
-    The neighbour is the project in Compze.AllProjects.slnx whose name shares the most leading dot-separated segments
+    The neighbor is the project in Compze.AllProjects.slnx whose name shares the most leading dot-separated segments
     with the project's name, at least two: Compze.Teventive.MemoryImageStateStore.MemoryPack's is Compze.Teventive.MemoryImageStateStore.
     Among equals, a project of the same kind, test or library, wins, then the first in the solution.
 
-    The project is written on the line after its neighbour's, in each .slnx at the repository root that holds the
-    neighbour. So it lands in the neighbour's solution folder, in every solution a developer works in the neighbour
+    The project is written on the line after its neighbor's, in each .slnx at the repository root that holds the
+    neighbor. So it lands in the neighbor's solution folder, in every solution a developer works in the neighbor
     from, and each file preserves its formatting. A project that no solution holds is restored as a NuGet package
     wherever another project references it, and a new project has no package yet.
 
-    A project with no neighbour goes at the root of Compze.AllProjects.slnx, with a warning to arrange it.
+    A project with no neighbor goes at the root of Compze.AllProjects.slnx, with a warning to arrange it.
 
     .PARAMETER ProjectName
     The name of the project, such as Compze.Teventive.MemoryImageStateStore.MemoryPack
@@ -33,16 +33,16 @@ function Add-ProjectBesideNeighbor {
     )
 
     $ProjectPath = $ProjectPath -replace '\\', '/'
-    $neighbour = Find-NeighborProject -ProjectName $ProjectName -ProjectPath $ProjectPath
+    $neighbor = Find-NeighborProject -ProjectName $ProjectName -ProjectPath $ProjectPath
 
-    if (-not $neighbour) {
+    if (-not $neighbor) {
         Ensure-SolutionProject -ProjectName $ProjectName -SolutionPath $script:CompzeSolutionPath
         Write-Warning "No project shares more than the first part of $ProjectName's name, so it was added at the root of Compze.AllProjects.slnx. Move it into its solution folder, and into the other solutions it belongs in."
         return
     }
 
     foreach ($solution in Get-ChildItem -Path $script:CompzeRoot -Filter "*.slnx" -File) {
-        Add-ProjectAfterSolutionNeighbor -SolutionPath $solution.FullName -ProjectPath $ProjectPath -NeighbourPath $neighbour
+        Add-ProjectAfterSolutionNeighbor -SolutionPath $solution.FullName -ProjectPath $ProjectPath -NeighborPath $neighbor
     }
 }
 
@@ -91,7 +91,7 @@ function Test-IsTestProjectName {
 function Add-ProjectAfterSolutionNeighbor {
     <#
     .SYNOPSIS
-    Writes the project's line after the neighbour's in one solution, if the solution holds the neighbour and not yet the project
+    Writes the project's line after the neighbor's in one solution, if the solution holds the neighbor and not yet the project
     #>
     [CmdletBinding()]
     param(
@@ -102,7 +102,7 @@ function Add-ProjectAfterSolutionNeighbor {
         [string]$ProjectPath,
 
         [Parameter(Mandatory = $true)]
-        [string]$NeighbourPath
+        [string]$NeighborPath
     )
 
     $text = [System.IO.File]::ReadAllText($SolutionPath)
@@ -110,12 +110,12 @@ function Add-ProjectAfterSolutionNeighbor {
 
     $lineEnding = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
     $lines = [System.Collections.Generic.List[string]]::new([string[]]$text.Split($lineEnding))
-    $neighbourLine = $lines.FindIndex([Predicate[string]] { param($line) $line.Contains("Path=""$NeighbourPath""") })
-    if ($neighbourLine -lt 0) { return }
+    $neighborLine = $lines.FindIndex([Predicate[string]] { param($line) $line.Contains("Path=""$NeighborPath""") })
+    if ($neighborLine -lt 0) { return }
 
-    $indentation = [regex]::Match($lines[$neighbourLine], '^\s*').Value
-    # A neighbour with elements of its own inside it is followed by them: the new line then goes before it, still in its folder.
-    $insertAt = if ($lines[$neighbourLine].TrimEnd().EndsWith('/>')) { $neighbourLine + 1 } else { $neighbourLine }
+    $indentation = [regex]::Match($lines[$neighborLine], '^\s*').Value
+    # A neighbor with elements of its own inside it is followed by them: the new line then goes before it, still in its folder.
+    $insertAt = if ($lines[$neighborLine].TrimEnd().EndsWith('/>')) { $neighborLine + 1 } else { $neighborLine }
     $lines.Insert($insertAt, "$indentation<Project Path=""$ProjectPath"" />")
 
     [System.IO.File]::WriteAllText($SolutionPath, ($lines -join $lineEnding), [System.Text.UTF8Encoding]::new($false))

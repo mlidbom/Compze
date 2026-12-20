@@ -16,7 +16,7 @@ function Get-SolutionWarningsReport {
     .PARAMETER BuildStartedAtUtc
     When the build started: a project whose assembly was written since, the build compiled.
 
-    .PARAMETER WarningsTheBuildReportedLog
+    .PARAMETER BuildWarningsLog
     The log of MSBuild's file logger, with WarningsOnly, of the build.
 
     .OUTPUTS
@@ -26,37 +26,37 @@ function Get-SolutionWarningsReport {
     param(
         [Parameter(Mandatory)][string]$SolutionPath,
         [Parameter(Mandatory)][datetime]$BuildStartedAtUtc,
-        [Parameter(Mandatory)][string]$WarningsTheBuildReportedLog
+        [Parameter(Mandatory)][string]$BuildWarningsLog
     )
 
     function Format-Count([int]$Count, [string]$Noun) { if ($Count -eq 1) { "1 $Noun" } else { "$Count $($Noun)s" } }
     function Test-CurrentBuildCompilation($LastCompile) { $null -ne $LastCompile.CompiledAtUtc -and $LastCompile.CompiledAtUtc -ge $BuildStartedAtUtc }
     # Once each: MSBuild may report a warning more than once, such as a NuGet warning in the restore and again in the build
-    function Read-BuildWarnings { Get-Content -LiteralPath $WarningsTheBuildReportedLog | Where-Object { $_ -match ': warning ' } | Select-Object -Unique }
+    function Read-BuildWarnings { Get-Content -LiteralPath $BuildWarningsLog | Where-Object { $_ -match ': warning ' } | Select-Object -Unique }
 
-    $warningsTheBuildReported = @(Read-BuildWarnings)
+    $buildWarnings = @(Read-BuildWarnings)
     $lastCompiles = @(Get-LatestProjectCompilations -SolutionPath $SolutionPath)
-    $compiledByTheBuild = @($lastCompiles | Where-Object { Test-CurrentBuildCompilation $_ })
+    $recompiledProjects = @($lastCompiles | Where-Object { Test-CurrentBuildCompilation $_ })
     $compiledEarlier = @($lastCompiles | Where-Object { -not (Test-CurrentBuildCompilation $_) })
-    $compiledEarlierWithKnownWarnings = @($compiledEarlier | Where-Object { $null -ne $_.Warnings })
-    $compiledEarlierWithUnknownWarnings = @($compiledEarlier | Where-Object { $null -eq $_.Warnings })
-    $warningsOfEarlierCompiles = @($compiledEarlierWithKnownWarnings | ForEach-Object { $_.Warnings })
+    $previousCompilationsWithWarningsData = @($compiledEarlier | Where-Object { $null -ne $_.Warnings })
+    $previousCompilationsWithoutWarningsData = @($compiledEarlier | Where-Object { $null -eq $_.Warnings })
+    $previousWarnings = @($previousCompilationsWithWarningsData | ForEach-Object { $_.Warnings })
 
-    "C-Build compiled $($compiledByTheBuild.Count) of $(Format-Count $lastCompiles.Count 'project')."
-    if ($compiledEarlierWithKnownWarnings.Count -gt 0) {
-        if ($warningsOfEarlierCompiles.Count -eq 0) {
-            "The last compiles of the $($compiledEarlierWithKnownWarnings.Count) others reported no warnings."
+    "C-Build compiled $($recompiledProjects.Count) of $(Format-Count $lastCompiles.Count 'project')."
+    if ($previousCompilationsWithWarningsData.Count -gt 0) {
+        if ($previousWarnings.Count -eq 0) {
+            "The last compiles of the $($previousCompilationsWithWarningsData.Count) others reported no warnings."
         } else {
-            "The last compiles of the $($compiledEarlierWithKnownWarnings.Count) others reported $(Format-Count $warningsOfEarlierCompiles.Count 'warning'):"
-            $warningsOfEarlierCompiles
+            "The last compiles of the $($previousCompilationsWithWarningsData.Count) others reported $(Format-Count $previousWarnings.Count 'warning'):"
+            $previousWarnings
         }
     }
-    if ($compiledEarlierWithUnknownWarnings.Count -gt 0) {
-        $whyEachIsUnknown = ($compiledEarlierWithUnknownWarnings | ForEach-Object { "$($_.Project) ($($_.WhyTheWarningsAreUnknown))" }) -join ', '
-        "The warnings of $($compiledEarlierWithUnknownWarnings.Count) others are unknown: $whyEachIsUnknown. C-Build -Clean compiles every project."
+    if ($previousCompilationsWithoutWarningsData.Count -gt 0) {
+        $missingWarningReasons = ($previousCompilationsWithoutWarningsData | ForEach-Object { "$($_.Project) ($($_.MissingWarningsReason))" }) -join ', '
+        "The warnings of $($previousCompilationsWithoutWarningsData.Count) others are unknown: $missingWarningReasons. C-Build -Clean compiles every project."
     }
 
-    $warningsInEveryProject = $warningsTheBuildReported.Count + $warningsOfEarlierCompiles.Count
-    $whichProjects = if ($compiledEarlierWithUnknownWarnings.Count -eq 0) { "all $($lastCompiles.Count) projects" } else { "the $($lastCompiles.Count - $compiledEarlierWithUnknownWarnings.Count) projects whose warnings are known" }
-    "Warnings in $whichProjects`: $warningsInEveryProject, of which this build reported $($warningsTheBuildReported.Count)."
+    $totalWarningCount = $buildWarnings.Count + $previousWarnings.Count
+    $warningCountScope = if ($previousCompilationsWithoutWarningsData.Count -eq 0) { "all $($lastCompiles.Count) projects" } else { "the $($lastCompiles.Count - $previousCompilationsWithoutWarningsData.Count) projects whose warnings are known" }
+    "Warnings in $warningCountScope`: $totalWarningCount, of which this build reported $($buildWarnings.Count)."
 }

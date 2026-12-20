@@ -9,8 +9,8 @@ function C-Create-Project {
     - Library projects: src/<ProjectName>/<ProjectName>.csproj
     - Test projects: test/<ProjectName>/<ProjectName>.csproj
     - Creates a basic .csproj file
-    - Adds it to every .slnx that holds its neighbour, the project whose name shares the most leading parts with its
-      name, in the neighbour's solution folder: Compze.Teventive.MemoryImageStateStore.MemoryPack goes beside
+    - Adds it to every .slnx that holds its neighbor, the project whose name shares the most leading parts with its
+      name, in the neighbor's solution folder: Compze.Teventive.MemoryImageStateStore.MemoryPack goes beside
       Compze.Teventive.MemoryImageStateStore. A project no solution holds is restored as a NuGet package, which a new one has not.
     - Adds a test project as a project reference of Compze.Tests.CodePolicies, whose code policies inspect only the
       assemblies it loads: its AssemblyScanCoveragePolicy fails for a test project it doesn't reference
@@ -85,7 +85,7 @@ function C-Create-Project {
     
     Set-Content -Path $csprojPath -Value $csprojContent -NoNewline -Encoding UTF8
     
-    # Step 4: Add the project beside its neighbour in every solution that holds it
+    # Step 4: Add the project beside its neighbor in every solution that holds it
     Add-ProjectBesideNeighbor -ProjectName $ProjectName -ProjectPath ([System.IO.Path]::GetRelativePath($script:CompzeRoot, $csprojPath))
 
     # Step 5: Have the code policies scan a test project's assembly

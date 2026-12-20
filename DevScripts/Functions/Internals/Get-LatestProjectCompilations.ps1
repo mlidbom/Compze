@@ -24,7 +24,7 @@ function Get-LatestProjectCompilations {
     - Project: the project's name
     - CompiledAtUtc: when its last compile wrote its assembly, or $null when no compiled assembly was found
     - Warnings: the warnings its last compile reported, each a line as MSBuild writes a warning, or $null when unknown
-    - WhyTheWarningsAreUnknown: when Warnings is $null, why
+    - MissingWarningsReason: when Warnings is $null, why
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$SolutionPath)
@@ -64,30 +64,30 @@ function Get-LatestProjectCompilations {
         "$where`: warning $($Result.ruleId): $($Result.message) [$ProjectFile]"
     }
 
-    function New-LastCompile([string]$ProjectFile, $CompiledAtUtc, $Warnings, $WhyTheWarningsAreUnknown) {
+    function New-LastCompile([string]$ProjectFile, $CompiledAtUtc, $Warnings, $MissingWarningsReason) {
         [pscustomobject]@{
             Project                  = [System.IO.Path]::GetFileNameWithoutExtension($ProjectFile)
             CompiledAtUtc            = $CompiledAtUtc
             Warnings                 = $Warnings
-            WhyTheWarningsAreUnknown = $WhyTheWarningsAreUnknown
+            MissingWarningsReason    = $MissingWarningsReason
         }
     }
 
     foreach ($projectFile in (Get-BuildEnabledProjectFiles)) {
         $assembly = Get-LatestCompiledAssembly -ProjectFile $projectFile
         if ($null -eq $assembly) {
-            New-LastCompile $projectFile -CompiledAtUtc $null -Warnings $null -WhyTheWarningsAreUnknown 'no compiled assembly of it in a Debug folder under its obj folder'
+            New-LastCompile $projectFile -CompiledAtUtc $null -Warnings $null -MissingWarningsReason 'no compiled assembly of it in a Debug folder under its obj folder'
             continue
         }
 
         $errorLog = Get-Item -LiteralPath ([System.IO.Path]::ChangeExtension($assembly.FullName, '.sarif')) -ErrorAction SilentlyContinue
         if ($null -eq $errorLog) {
-            New-LastCompile $projectFile -CompiledAtUtc $assembly.LastWriteTimeUtc -Warnings $null -WhyTheWarningsAreUnknown 'no error log beside its assembly'
+            New-LastCompile $projectFile -CompiledAtUtc $assembly.LastWriteTimeUtc -Warnings $null -MissingWarningsReason 'no error log beside its assembly'
         } elseif ($errorLog.LastWriteTimeUtc -lt $assembly.LastWriteTimeUtc) {
-            New-LastCompile $projectFile -CompiledAtUtc $assembly.LastWriteTimeUtc -Warnings $null -WhyTheWarningsAreUnknown 'its error log is older than its assembly'
+            New-LastCompile $projectFile -CompiledAtUtc $assembly.LastWriteTimeUtc -Warnings $null -MissingWarningsReason 'its error log is older than its assembly'
         } else {
             $warnings = @(Read-WarningsFromErrorLog -ErrorLog $errorLog.FullName -ProjectFile $projectFile)
-            New-LastCompile $projectFile -CompiledAtUtc $assembly.LastWriteTimeUtc -Warnings $warnings -WhyTheWarningsAreUnknown $null
+            New-LastCompile $projectFile -CompiledAtUtc $assembly.LastWriteTimeUtc -Warnings $warnings -MissingWarningsReason $null
         }
     }
 }

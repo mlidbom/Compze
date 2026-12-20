@@ -44,11 +44,11 @@ $writer = [IO.StreamWriter]::new($Csv, $false)
 $writer.AutoFlush = $true
 $writer.WriteLine((@('Time') + @($counters.Keys)) -join ',')
 Get-Counter -Counter @($counters.Values) -SampleInterval 1 -Continuous | ForEach-Object {
-    $valueOfEachCounter = @{}
+    $counterValues = @{}
     # A sample's path starts with the machine's name, \\runnervm...: what follows it is the counter as requested, in lower case.
-    foreach ($sample in $_.CounterSamples) { $valueOfEachCounter[($sample.Path -replace '^\\\\[^\\]+', '')] = $sample.CookedValue }
+    foreach ($sample in $_.CounterSamples) { $counterValues[($sample.Path -replace '^\\\\[^\\]+', '')] = $sample.CookedValue }
     $values = foreach ($counter in $counters.Values) {
-        [Math]::Round($valueOfEachCounter[$counter.ToLowerInvariant()], 4).ToString([Globalization.CultureInfo]::InvariantCulture)
+        [Math]::Round($counterValues[$counter.ToLowerInvariant()], 4).ToString([Globalization.CultureInfo]::InvariantCulture)
     }
     $writer.WriteLine((@($_.Timestamp.ToUniversalTime().ToString('HH:mm:ss')) + @($values)) -join ',')
 }

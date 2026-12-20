@@ -166,9 +166,9 @@ function C-Run-TestRun {
                     'NotExecuted' { $skipped++ }
                     default { $failed++ }
                 }
-                $outputOfTheTest = "$($result.Output.StdOut)".TrimEnd()
-                if ($result.outcome -eq 'Passed' -and $outputOfTheTest) {
-                    $outputOfPassedTests += [PSCustomObject]@{ TestName = $result.testName; Output = @($outputOfTheTest -split '\r?\n') }
+                $testOutputText = "$($result.Output.StdOut)".TrimEnd()
+                if ($result.outcome -eq 'Passed' -and $testOutputText) {
+                    $outputOfPassedTests += [PSCustomObject]@{ TestName = $result.testName; Output = @($testOutputText -split '\r?\n') }
                 }
             }
             # Each TRX file holds one test assembly's run. Its outcome is Completed only when no test failed and the test process
@@ -212,8 +212,8 @@ function C-Run-TestRun {
             New-Item -ItemType Directory -Force -Path $KeepResultsIn | Out-Null
             Copy-Item -LiteralPath $resultsDirectory -Destination $KeepResultsIn -Recurse
             Remove-Item -LiteralPath $resultsDirectory -Recurse -Force
-            $keptResultsDirectory = Join-Path $KeepResultsIn (Split-Path -Leaf $resultsDirectory)
-            $testAssemblyRuns | ForEach-Object { $_.ResultsFile = Join-Path $keptResultsDirectory (Split-Path -Leaf $_.ResultsFile) }
+            $storedResultsDirectory = Join-Path $KeepResultsIn (Split-Path -Leaf $resultsDirectory)
+            $testAssemblyRuns | ForEach-Object { $_.ResultsFile = Join-Path $storedResultsDirectory (Split-Path -Leaf $_.ResultsFile) }
         } elseif (-not ($testAssemblyRuns | Where-Object TestProcessCrashed)) {
             Remove-Item -LiteralPath $resultsDirectory -Recurse -Force
             $testAssemblyRuns | ForEach-Object { $_.ResultsFile = $null }

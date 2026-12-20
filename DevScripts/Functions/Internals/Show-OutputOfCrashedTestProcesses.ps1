@@ -25,8 +25,8 @@ function Show-OutputOfCrashedTestProcesses {
     )
 
     $mostLinesShownUncut = 60
-    $linesShownFromTheStart = 40
-    $linesShownFromTheEnd = 10
+    $leadingLineCount = 40
+    $trailingLineCount = 10
 
     foreach ($run in $TestAssemblyRuns | Where-Object TestProcessCrashed) {
         Write-Host "`n=== The test process of $([System.IO.Path]::GetFileName($run.Path)) crashed. What it wrote to standard error: ===" -ForegroundColor Red
@@ -34,9 +34,9 @@ function Show-OutputOfCrashedTestProcesses {
         if ($lines.Count -le $mostLinesShownUncut) {
             $lines | ForEach-Object { Write-Host $_ }
         } else {
-            $lines | Select-Object -First $linesShownFromTheStart | ForEach-Object { Write-Host $_ }
-            Write-Host "... $($lines.Count - $linesShownFromTheStart - $linesShownFromTheEnd) lines cut here, of $($lines.Count) ..." -ForegroundColor Yellow
-            $lines | Select-Object -Last $linesShownFromTheEnd | ForEach-Object { Write-Host $_ }
+            $lines | Select-Object -First $leadingLineCount | ForEach-Object { Write-Host $_ }
+            Write-Host "... $($lines.Count - $leadingLineCount - $trailingLineCount) lines cut here, of $($lines.Count) ..." -ForegroundColor Yellow
+            $lines | Select-Object -Last $trailingLineCount | ForEach-Object { Write-Host $_ }
         }
         Write-Host "Its TRX file, with all of it: $($run.ResultsFile)" -ForegroundColor DarkGray
     }

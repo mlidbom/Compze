@@ -129,8 +129,8 @@ function C-Test-Commit {
             $result = C-Run-TestRun -SolutionPath $script:CompzeSolutionPath
             
             # A test process that crashed fails the run without reporting a failed test: count that run as one failure.
-            $failuresInThisRun = if ($result.ExitCode -ne 0 -and $result.Failed -eq 0) { 1 } else { $result.Failed }
-            $totalFailures += $failuresInThisRun
+            $runFailures = if ($result.ExitCode -ne 0 -and $result.Failed -eq 0) { 1 } else { $result.Failed }
+            $totalFailures += $runFailures
             
             # Collect failed tests from this iteration
             if ($result.FailedTests -and $result.FailedTests.Count -gt 0) {

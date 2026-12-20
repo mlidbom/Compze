@@ -8,15 +8,15 @@ function Restore-CombinationsFileCopies {
     Restores every copy recorded in $script:CombinationsFileCopiesRecordPath, then removes the record. Does nothing when
     there is no record. A copy whose folder is gone, as after a clean, is left gone.
 
-    .PARAMETER WarnIfAnyAreRestored
+    .PARAMETER WarnOnRestore
     Warns when it restores any copies: for a command that finds copies a killed test run left changed.
 
     .EXAMPLE
-    Restore-CombinationsFileCopies -WarnIfAnyAreRestored
+    Restore-CombinationsFileCopies -WarnOnRestore
     #>
     [CmdletBinding()]
     param(
-        [switch]$WarnIfAnyAreRestored
+        [switch]$WarnOnRestore
     )
 
     if (-not (Test-Path -LiteralPath $script:CombinationsFileCopiesRecordPath)) { return }
@@ -29,7 +29,7 @@ function Restore-CombinationsFileCopies {
     }
     Remove-Item -LiteralPath $script:CombinationsFileCopiesRecordPath
 
-    if ($WarnIfAnyAreRestored) {
+    if ($WarnOnRestore) {
         Write-Warning "A test run on chosen combinations (C-Test -Combinations) ended without restoring the test projects' copies of TestUsingPluggableComponentCombinations. They are restored now."
     }
 }
