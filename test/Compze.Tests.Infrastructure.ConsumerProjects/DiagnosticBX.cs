@@ -8,7 +8,7 @@ public static class DiagnosticBX
    extension(IEnumerable<Diagnostic> @this)
    {
       /// <summary>Each error among the diagnostics, as the compiler writes it: its file and place in the code, its id and its message.</summary>
-      public IReadOnlyList<string> ErrorsAsTheCompilerWritesThem() =>
+      public IReadOnlyList<string> GetFormattedErrors() =>
          [..@this.Where(it => it.Severity == DiagnosticSeverity.Error).Select(it => it.ToString())];
    }
 }

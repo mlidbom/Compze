@@ -90,3 +90,14 @@ checks the existing `WithEveryThreadPoolThreadHeld` namespace.
 | `SynchronousWaitsThatMissCancellationsPolicy.CodeThatCallsEachWaitThatCanMissItsCancellation` | `SynchronousWaitCancellationPolicy.SynchronousWaitSamples` |
 | `CodePolicies.SynchronousWaitsThatMissCancellationsPolicy` | `CodePolicies.SynchronousWaitCancellationPolicy` |
 | `CodePolicies.EveryThreadPoolThreadHeldNamespacePolicy` | `CodePolicies.BlockedThreadPoolNamespacePolicy` |
+
+## Consumer builds
+
+The **workspace** contains each consumer's files. **Metadata references** supply the assemblies
+for compilation. An analyzer flags code and the IDE offers **code fixes** for that **flagged code**.
+The **Fix All** action uses the analyzer diagnostics for the chosen scope.
+
+| Previous type | Current type |
+|---|---|
+| `AnalyzerAssembly.LoaderOfThisProcess` | `AnalyzerAssembly.InProcessAnalyzerAssemblyLoader` |
+| `ReferencedPackages.TheWarningsOfTheAnalyzers` | `ReferencedPackages.AnalyzerDiagnosticProvider` |
