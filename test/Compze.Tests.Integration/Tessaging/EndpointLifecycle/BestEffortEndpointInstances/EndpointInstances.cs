@@ -4,7 +4,7 @@ using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Typermedia;
 
-namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle.TwoInstancesOfABestEffortEndpoint;
+namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle.BestEffortEndpointInstances;
 
 ///<summary>Two best-effort instances share <see cref="SharedEndpointIdentity"/> and return their identities<br/>
 /// for <see cref="RespondingInstanceTuery"/>. Only the newer instance handles <see cref="NewerInstanceOnlyTuery"/>.</summary>

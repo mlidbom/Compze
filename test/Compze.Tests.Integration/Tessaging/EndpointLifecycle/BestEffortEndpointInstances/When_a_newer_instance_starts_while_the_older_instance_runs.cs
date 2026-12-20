@@ -12,12 +12,12 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
-using static Compze.Tests.Integration.Tessaging.EndpointLifecycle.TwoInstancesOfABestEffortEndpoint.EndpointInstances;
+using static Compze.Tests.Integration.Tessaging.EndpointLifecycle.BestEffortEndpointInstances.EndpointInstances;
 
 // ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle.TwoInstancesOfABestEffortEndpoint;
+namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle.BestEffortEndpointInstances;
 
 ///<summary>The older instance of a best-effort endpoint runs, and a peer has discovered it, when the newer instance starts: a handover<br/>
 /// to a new process that overlaps the old one. Each participates in one registry on an <see cref="EndpointRegistryServer"/><br/>
@@ -41,8 +41,8 @@ public class When_a_newer_instance_starts_while_the_older_instance_runs : Univer
    public When_a_newer_instance_starts_while_the_older_instance_runs()
    {
       _peerRegistry = OpenRegistry();
-      _peer = BuildRegistryParticipant(new PeerDeclaration(), _peerRegistry);
-      _olderInstance = BuildRegistryParticipant(new OlderInstanceDeclaration(), OpenRegistry());
+      _peer = BuildRegistryParticipant(new EndpointInstances.PeerDeclaration(), _peerRegistry);
+      _olderInstance = BuildRegistryParticipant(new EndpointInstances.OlderInstanceDeclaration(), OpenRegistry());
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -50,13 +50,13 @@ public class When_a_newer_instance_starts_while_the_older_instance_runs : Univer
       await _peer.StartAsync();
       await _olderInstance.StartAsync();
       _olderInstanceAddress = _olderInstance.Address!;
-      await _peer.AwaitReadinessAsync(ReadinessTypes.From(typeof(RespondingInstanceTuery)), timeout: DiscoveryTimeout);
+      await _peer.AwaitReadinessAsync(ReadinessTypes.From(typeof(EndpointInstances.RespondingInstanceTuery)), timeout: DiscoveryTimeout);
 
-      _newerInstance = BuildRegistryParticipant(new NewerInstanceDeclaration(), OpenRegistry());
+      _newerInstance = BuildRegistryParticipant(new EndpointInstances.NewerInstanceDeclaration(), OpenRegistry());
       await _newerInstance.StartAsync();
       _newerInstanceAddress = _newerInstance.Address!;
       await _olderInstance.Stopped.WaitAsync(DiscoveryTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-      await _peer.AwaitReadinessAsync(ReadinessTypes.From(typeof(NewerInstanceOnlyTuery)), timeout: DiscoveryTimeout);
+      await _peer.AwaitReadinessAsync(ReadinessTypes.From(typeof(EndpointInstances.NewerInstanceOnlyTuery)), timeout: DiscoveryTimeout);
    }
 
    NetworkEndpointRegistry OpenRegistry()
@@ -91,6 +91,6 @@ public class When_a_newer_instance_starts_while_the_older_instance_runs : Univer
       _peerRegistry.ServerEndpointAddresses.Select(it => it.Uri).ToList().Must().Satisfy(it => it.Contains(_newerInstanceAddress.Uri) && !it.Contains(_olderInstanceAddress.Uri));
 
    [PCT] public void the_newer_instance_responds_to_the_peers_tuery() =>
-      _peer.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new RespondingInstanceTuery()))
+      _peer.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new EndpointInstances.RespondingInstanceTuery()))
            .AnsweredBy.Must().Be(NewerInstance);
 }

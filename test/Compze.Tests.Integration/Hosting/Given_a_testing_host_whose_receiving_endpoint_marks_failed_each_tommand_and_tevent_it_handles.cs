@@ -180,7 +180,7 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _failure = await Host.AwaitHandlingFailureAsync<ISampleTevent.WhoseHandlerFails>();
+            _failure = await Host.AwaitHandlingFailureAsync<ISampleTevent.WithFailingHandler>();
             await DisposeHostAsync();
          }
 
@@ -208,7 +208,7 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
                         Task.FromException(new IntentionalHandlerFailureException(GetTommandFailureMessage(tommand.Number))));
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((ISampleTevent.WhoseHandlerFails tevent, IUnitOfWorkResolver _) =>
+         .ForTevent((ISampleTevent.WithFailingHandler tevent, IUnitOfWorkResolver _) =>
                        Task.FromException(new IntentionalHandlerFailureException(GetTeventFailureMessage(tevent.Number))));
    }
 
@@ -233,10 +233,10 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
       int Number { get; }
 
       ///<summary>A tevent whose handler on the receiving endpoint fails.</summary>
-      interface WhoseHandlerFails : ISampleTevent;
+      interface WithFailingHandler : ISampleTevent;
    }
 
-   protected internal class FailingHandlerTevent : ISampleTevent.WhoseHandlerFails
+   protected internal class FailingHandlerTevent : ISampleTevent.WithFailingHandler
    {
       // ReSharper disable once UnusedMember.Global Used by the serializer.
       public FailingHandlerTevent() {}

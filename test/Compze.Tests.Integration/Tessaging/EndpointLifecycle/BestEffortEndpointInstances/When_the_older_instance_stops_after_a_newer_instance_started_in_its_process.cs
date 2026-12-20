@@ -15,12 +15,12 @@ using Compze.Tests.Infrastructure.Hosting;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
-using static Compze.Tests.Integration.Tessaging.EndpointLifecycle.TwoInstancesOfABestEffortEndpoint.EndpointInstances;
+using static Compze.Tests.Integration.Tessaging.EndpointLifecycle.BestEffortEndpointInstances.EndpointInstances;
 
 // ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle.TwoInstancesOfABestEffortEndpoint;
+namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle.BestEffortEndpointInstances;
 
 ///<summary>A process runs the older instance of a best-effort endpoint, and starts the newer instance before the older one has<br/>
 /// stopped: a handover within one process. Both instances announce through the one registry of their process, and a peer in<br/>
@@ -46,14 +46,14 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
 
    protected override async Task InitializeAsyncInternal()
    {
-      _peer = BuildRegistryParticipant(new PeerDeclaration(), PeerProcessRegistry);
-      _olderInstance = BuildRegistryParticipant(new OlderInstanceDeclaration(), InstanceProcessRegistry);
+      _peer = BuildRegistryParticipant(new EndpointInstances.PeerDeclaration(), PeerProcessRegistry);
+      _olderInstance = BuildRegistryParticipant(new EndpointInstances.OlderInstanceDeclaration(), InstanceProcessRegistry);
       await _peer.StartAsync();
       await _olderInstance.StartAsync();
       _olderInstanceAddress = _olderInstance.Address!.Uri;
-      await _peer.AwaitReadinessAsync(ReadinessTypes.From(typeof(RespondingInstanceTuery)), timeout: DiscoveryTimeout);
+      await _peer.AwaitReadinessAsync(ReadinessTypes.From(typeof(EndpointInstances.RespondingInstanceTuery)), timeout: DiscoveryTimeout);
 
-      var newerInstance = BuildRegistryParticipant(new NewerInstanceDeclaration(), InstanceProcessRegistry);
+      var newerInstance = BuildRegistryParticipant(new EndpointInstances.NewerInstanceDeclaration(), InstanceProcessRegistry);
       await newerInstance.StartAsync();
       _newerInstanceAddress = newerInstance.Address!.Uri;
       await _olderInstance.Stopped.WaitAsync(DiscoveryTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -81,7 +81,7 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
    protected bool HasNewerInstanceOnly(IReadOnlyList<Uri> addresses) => addresses.Contains(_newerInstanceAddress) && !addresses.Contains(_olderInstanceAddress);
 
    protected string GetRespondingInstance() =>
-      _peer.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new RespondingInstanceTuery())).AnsweredBy;
+      _peer.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new EndpointInstances.RespondingInstanceTuery())).AnsweredBy;
 
    public class with_an_InterprocessEndpointRegistry : When_the_older_instance_stops_after_a_newer_instance_started_in_its_process
    {
@@ -146,8 +146,8 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((AdditionalEndpointOnlyTuery _) => new InstanceResponse(answeredBy: Name));
+         .ForTuery((AdditionalEndpointOnlyTuery _) => new EndpointInstances.InstanceResponse(answeredBy: Name));
    }
 
-   public class AdditionalEndpointOnlyTuery : Remotable.NonTransactional.Tueries.Tuery<InstanceResponse>;
+   public class AdditionalEndpointOnlyTuery : Remotable.NonTransactional.Tueries.Tuery<EndpointInstances.InstanceResponse>;
 }

@@ -20,7 +20,7 @@ using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
+namespace Compze.Tests.Integration.Tessaging.ProcessHandover;
 
 ///<summary>An instance of an exactly-once endpoint whose container stores vocabs in a memory image state store in the endpoint's domain database<br/>
 /// runs, and has added a vocab, so its store holds the tables. Each instance is a container of its own, as each process of an endpoint is<br/>

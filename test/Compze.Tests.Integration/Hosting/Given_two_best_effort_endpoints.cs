@@ -147,7 +147,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void Declare(BestEffortEndpointBuilder endpoint) =>
-         endpoint.RegisterTessageBusHandlers(handle => handle.ExactlyOnceTevents.ForTevent((ISampleTevent.DeclaringTheExactlyOnceContract _) => Task.CompletedTask));
+         endpoint.RegisterTessageBusHandlers(handle => handle.ExactlyOnceTevents.ForTevent((ISampleTevent.RequiringExactlyOnceDelivery _) => Task.CompletedTask));
    }
 
    ///<summary>The <c>ObserveTevents</c> override is shared across the tiers, so this exactly-once demand is expressible at<br/>
@@ -159,7 +159,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
-      protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe.ForTevent((ISampleTevent.DeclaringTheExactlyOnceContract _) => {});
+      protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe.ForTevent((ISampleTevent.RequiringExactlyOnceDelivery _) => {});
    }
 
    ///<summary>The tier's declaration base makes an exactly-once tommand handler structurally inexpressible — there is no<br/>
@@ -202,10 +202,10 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
    protected internal interface ISampleTevent : ITevent
    {
       ///<summary>A tevent that declares the exactly-once guarantee, which a best-effort endpoint cannot provide.</summary>
-      interface DeclaringTheExactlyOnceContract : ISampleTevent, IExactlyOnceTevent;
+      interface RequiringExactlyOnceDelivery : ISampleTevent, IExactlyOnceTevent;
    }
 
-   protected internal class SampleExactlyOnceTevent : ISampleTevent.DeclaringTheExactlyOnceContract
+   protected internal class SampleExactlyOnceTevent : ISampleTevent.RequiringExactlyOnceDelivery
    {
       public TessageId Id { get; } = TessageId.New();
    }

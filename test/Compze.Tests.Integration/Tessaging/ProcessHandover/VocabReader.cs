@@ -2,7 +2,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 
-namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
+namespace Compze.Tests.Integration.Tessaging.ProcessHandover;
 
 ///<summary>A best-effort peer that discovers <see cref="VocabStorageEndpoint"/> and requests<br/>
 /// the stored meaning through <see cref="VocabMeaningTuery"/>.</summary>

@@ -8,7 +8,7 @@ using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
+namespace Compze.Tests.Integration.Tessaging.ProcessHandover;
 
 public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_vocab_in_its_memory_image_state_store
 {

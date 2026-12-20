@@ -13,7 +13,7 @@ using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.UnitOfWork;
 
-namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
+namespace Compze.Tests.Integration.Tessaging.ProcessHandover;
 
 ///<summary>An exactly-once endpoint that stores vocabs in a memory image state store. Its claim callback<br/>
 /// loads the vocab before listening and can send itself deferred <see cref="AppendMeaningTommand"/>s.<br/>

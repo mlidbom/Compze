@@ -9,12 +9,12 @@ using Compze.Tests.Infrastructure.Hosting;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
-using static Compze.Tests.Integration.Tessaging.EndpointLifecycle.TwoInstancesOfABestEffortEndpoint.EndpointInstances;
+using static Compze.Tests.Integration.Tessaging.EndpointLifecycle.BestEffortEndpointInstances.EndpointInstances;
 
 // ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle.TwoInstancesOfABestEffortEndpoint;
+namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle.BestEffortEndpointInstances;
 
 ///<summary>Two instances of a best-effort endpoint start at once, and the older one announces its address last: the newer<br/>
 /// instance is built after the older one, and started before it. Both participate in one <see cref="InterprocessEndpointRegistry"/>,<br/>
@@ -36,9 +36,9 @@ public class When_the_older_of_two_instances_starting_at_once_announces_its_addr
 
    protected override async Task InitializeAsyncInternal()
    {
-      _olderInstance = BuildRegistryParticipant(new OlderInstanceDeclaration());
+      _olderInstance = BuildRegistryParticipant(new EndpointInstances.OlderInstanceDeclaration());
       await Task.Delay(InstanceCreationDelay);
-      _newerInstance = BuildRegistryParticipant(new NewerInstanceDeclaration());
+      _newerInstance = BuildRegistryParticipant(new EndpointInstances.NewerInstanceDeclaration());
 
       await _newerInstance.StartAsync();
       _newerInstanceAddress = _newerInstance.Address!;

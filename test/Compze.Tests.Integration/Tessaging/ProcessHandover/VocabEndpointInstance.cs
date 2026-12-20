@@ -13,7 +13,7 @@ using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.UnitOfWork;
 
-namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
+namespace Compze.Tests.Integration.Tessaging.ProcessHandover;
 
 ///<summary>An instance of the <see cref="VocabStorageEndpoint"/> endpoint, in a container of its own, cloned from a root whose test database pool every<br/>
 /// instance shares: so every instance joins one domain database, and contends for the endpoint's process lock and the store's tables as<br/>

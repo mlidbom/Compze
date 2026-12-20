@@ -89,8 +89,8 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
         .AnsweredBy.Must().Be(RespondingEndpointDeclaration.Name);
 
    [PCT] public void a_tommand_posted_on_one_endpoint_is_handled_by_the_endpoint_handling_its_type_and_its_result_comes_back() =>
-      NavigateFromRequester(navigator => navigator.Post(RegisterGreetingTypermediaTommand.Create("hello from the requesting endpoint")))
-        .Greeting.Must().Be("hello from the requesting endpoint");
+      NavigateFromRequester(navigator => navigator.Post(RegisterGreetingTypermediaTommand.Create("hello from the asking endpoint")))
+        .Greeting.Must().Be("hello from the asking endpoint");
 
    [PCT] public void a_tommand_whose_handler_was_declared_through_the_with_dependency_overload_returns_a_result_using_the_resolved_dependency() =>
       NavigateFromRequester(navigator => navigator.Post(RegisterGreetingWithFlourishTommand.Create("hello")))

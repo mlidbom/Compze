@@ -10,7 +10,7 @@ starts race.
 | What an endpoint does on discovering another instance of itself | `TessagingRouter.HandleInstanceConflict` in [TessagingRouter](../_private/Routing/TessagingRouter.cs) |
 | Announcing again, never after the retraction | [EndpointAddressAnnouncement](../Endpoints/Discovery/_private/EndpointAddressAnnouncement.cs) |
 | What the older instance stops on | [EndpointInstanceSupersededException](../_private/Routing/EndpointInstanceSupersededException.cs) |
-| The specifications | `test/Compze.Tests.Integration/Tessaging/EndpointLifecycle/TwoInstancesOfABestEffortEndpoint`, and the multi-process `When_a_newer_instance_of_a_best_effort_endpoint_starts_in_another_process_while_the_older_instance_runs` |
+| The specifications | `test/Compze.Tests.Integration/Tessaging/EndpointLifecycle/BestEffortEndpointInstances`, and the multi-process `When_a_newer_instance_of_a_best_effort_endpoint_starts_in_another_process_while_the_older_instance_runs` |
 
 **A best-effort endpoint has no process lock, so a new instance of it can start while the old one runs, as in a
 handover to a new process. When the two discover each other, the older one stops, naming the newer one and its address, and the newer

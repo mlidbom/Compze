@@ -233,3 +233,16 @@ An **append attempt gate** counts each handling attempt. The **requester** waits
 | `Given_a_running_instance_of_an_endpoint_that_hands_over_and_a_peer_that_asks_it_for_its_vocabs_meaning.when_the_second_starts_and_the_peer_asks_the_first_for_the_meaning_while_the_firsts_work_when_asked_to_hand_over_is_held` | `Given_a_running_instance_of_an_endpoint_that_hands_over_and_a_peer_that_requests_its_vocabs_meaning.when_the_second_starts_and_the_peer_requests_the_meaning_from_the_first_while_the_firsts_handover_request_callback_is_held` |
 | `EndpointHandOver.Given_a_running_instance_of_an_endpoint_that_hands_over_and_a_peer_that_asks_it_for_its_vocabs_meaning` | `EndpointHandOver.Given_a_running_instance_of_an_endpoint_that_hands_over_and_a_peer_that_requests_its_vocabs_meaning` |
 | `EndpointHandOver.Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in_its_memory_image_state_store` | `EndpointHandOver.Given_a_running_instance_of_an_endpoint_storing_a_vocab_in_its_memory_image_state_store` |
+
+## Fixture identities and specification namespaces
+
+| Before | After |
+|---|---|
+| `Administration.TommandWhoseDeserializedIdentityCannotBeRead` | `Administration.InvalidDeserializedIdentityTommand` |
+| `ISampleTevent.DeclaringTheExactlyOnceContract` | `ISampleTevent.RequiringExactlyOnceDelivery` |
+| `ISampleTevent.WhoseHandlerFails` | `ISampleTevent.WithFailingHandler` |
+| `Specifications.EndpointsThatFailTheirConnections` | `Specifications.ConnectionFailingEndpoints` |
+| `Tessaging.EndpointHandOver` | `Tessaging.ProcessHandover` |
+| `EndpointLifecycle.TwoInstancesOfABestEffortEndpoint` | `EndpointLifecycle.BestEffortEndpointInstances` |
+
+The mapped type ids remain unchanged when a specification type moves. The command-line switches, process output read by other processes, receipt pipe and serialization members retain their spellings.

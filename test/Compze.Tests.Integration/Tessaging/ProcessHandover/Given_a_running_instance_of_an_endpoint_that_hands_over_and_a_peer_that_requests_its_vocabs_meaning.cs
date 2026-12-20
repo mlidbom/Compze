@@ -16,7 +16,7 @@ using Compze.Threading.Testing;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
+namespace Compze.Tests.Integration.Tessaging.ProcessHandover;
 
 ///<summary>An instance of an exactly-once endpoint that hands over between processes, and stores a vocab in its memory image state store, runs,<br/>
 /// and has added the vocab, with the meaning "to eat". It takes part in a registry of the specification's own, through which a peer, a<br/>

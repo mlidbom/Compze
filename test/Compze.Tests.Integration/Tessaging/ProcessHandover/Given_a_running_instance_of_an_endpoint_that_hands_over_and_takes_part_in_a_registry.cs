@@ -14,7 +14,7 @@ using Microsoft.Extensions.Time.Testing;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
+namespace Compze.Tests.Integration.Tessaging.ProcessHandover;
 
 ///<summary>An instance of an exactly-once endpoint that hands over between processes, and stores a vocab in its memory image state store, runs,<br/>
 /// taking part in a registry of the specification's own. A second instance of the endpoint, which hands over and takes part in the registry<br/>

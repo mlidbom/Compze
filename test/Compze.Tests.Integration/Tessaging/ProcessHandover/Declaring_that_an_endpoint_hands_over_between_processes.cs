@@ -10,7 +10,7 @@ using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
+namespace Compze.Tests.Integration.Tessaging.ProcessHandover;
 
 ///<summary>Building an exactly-once endpoint whose declaration says it hands over between processes, waiting the time each specification gives,<br/>
 /// or registers a handover request callback.</summary>

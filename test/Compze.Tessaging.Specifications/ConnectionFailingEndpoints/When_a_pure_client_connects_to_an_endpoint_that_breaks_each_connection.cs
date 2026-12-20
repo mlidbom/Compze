@@ -9,7 +9,7 @@ using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tessaging.Specifications.EndpointsThatFailTheirConnections;
+namespace Compze.Tessaging.Specifications.ConnectionFailingEndpoints;
 
 ///<summary>A pure client (<see cref="TypermediaClient"/>) connects to an <see cref="IConnectionFailingEndpoint"/> that<br/>
 /// breaks each connection (<see cref="ConnectionFailure.ImmediateDisconnect"/>), on the current test's transport: it sees<br/>

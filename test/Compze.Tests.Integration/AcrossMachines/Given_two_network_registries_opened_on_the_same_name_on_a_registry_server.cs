@@ -118,8 +118,8 @@ public class Given_two_network_registries_opened_on_the_same_name_on_a_registry_
          }
 
          [XF] public void both_list_only_the_new_address() =>
-            new { TheFirst = _announcingRegistry.AwaitListedAddresses(_newAddress), TheOther = _otherRegistry.AwaitListedAddresses(_newAddress) }
-              .Must().Satisfy(it => it.TheFirst.SequenceEqual([_newAddress]) && it.TheOther.SequenceEqual([_newAddress]));
+            new { AnnouncingRegistry = _announcingRegistry.AwaitListedAddresses(_newAddress), OtherRegistry = _otherRegistry.AwaitListedAddresses(_newAddress) }
+              .Must().Satisfy(it => it.AnnouncingRegistry.SequenceEqual([_newAddress]) && it.OtherRegistry.SequenceEqual([_newAddress]));
 
          public class and_the_first_is_then_disposed : and_the_other_then_announces_a_new_address_for_the_same_endpoint_as_when_the_endpoint_starts_again_in_another_process
          {

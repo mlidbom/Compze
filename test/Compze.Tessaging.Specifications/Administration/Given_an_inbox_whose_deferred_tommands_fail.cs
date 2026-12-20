@@ -146,16 +146,16 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
    {
       await StartAsync();
       _expectedFailure = typeof(InvalidOperationException);
-      var tommand = TommandWhoseDeserializedIdentityCannotBeRead.Create();
+      var tommand = InvalidDeserializedIdentityTommand.Create();
       await SendTogetherAsync([tommand]);
       var marked = await _firstMark.Task.WaitAsync(TimeSpan.FromSeconds(30));
       marked.TessageId.Must().Be(tommand.Id);
-      marked.LastFailure.Message.Must().Be(TommandWhoseDeserializedIdentityCannotBeRead.FailureMessage);
-      marked.Must().Satisfy(it => it is not ITessageMarkedFailed<TommandWhoseDeserializedIdentityCannotBeRead>);
-      (await InvokingAsync(() => Administration.GetAsync(EndpointAdministration.FailedTessageWithId<TommandWhoseDeserializedIdentityCannotBeRead>(tommand.Id))).Must().ThrowAsync<InvalidOperationException>())
-         .Which.Message.Must().Be(TommandWhoseDeserializedIdentityCannotBeRead.FailureMessage);
-      (await InvokingAsync(() => Administration.GetAsync(EndpointAdministration.FailedTessagesOf<TommandWhoseDeserializedIdentityCannotBeRead>())).Must().ThrowAsync<InvalidOperationException>())
-         .Which.Message.Must().Be(TommandWhoseDeserializedIdentityCannotBeRead.FailureMessage);
+      marked.LastFailure.Message.Must().Be(InvalidDeserializedIdentityTommand.FailureMessage);
+      marked.Must().Satisfy(it => it is not ITessageMarkedFailed<InvalidDeserializedIdentityTommand>);
+      (await InvokingAsync(() => Administration.GetAsync(EndpointAdministration.FailedTessageWithId<InvalidDeserializedIdentityTommand>(tommand.Id))).Must().ThrowAsync<InvalidOperationException>())
+         .Which.Message.Must().Be(InvalidDeserializedIdentityTommand.FailureMessage);
+      (await InvokingAsync(() => Administration.GetAsync(EndpointAdministration.FailedTessagesOf<InvalidDeserializedIdentityTommand>())).Must().ThrowAsync<InvalidOperationException>())
+         .Which.Message.Must().Be(InvalidDeserializedIdentityTommand.FailureMessage);
       (await Administration.GetAsync(EndpointAdministration.FailedTessages)).FailedTessages.Single().Id.Must().Be(tommand.Id);
    }
 
@@ -239,7 +239,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle
-         .ForTommand<TommandWhoseDeserializedIdentityCannotBeRead>((_, _) => Task.CompletedTask)
+         .ForTommand<InvalidDeserializedIdentityTommand>((_, _) => Task.CompletedTask)
          .ForTommand<DeferredStep>((step, _) => throw new IntentionalHandlerFailureException(step.Number, 1))
          .ForTommand<NumberedExactlyOnceTommand>((tommand, _) => throw new IntentionalHandlerFailureException(tommand.Number, 1));
 
