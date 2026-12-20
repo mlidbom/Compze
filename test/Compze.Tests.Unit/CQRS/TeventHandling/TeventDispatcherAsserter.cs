@@ -18,18 +18,18 @@ static class TeventDispatcherAsserter
          new(_dispatcher, () => _dispatcher.Dispatch(tevent));
    }
 
-   internal class RouteAssertion<TDispatcherRootTevent>(IMutableTeventDispatcher<TDispatcherRootTevent> dispatcher, Action dispatchTheTevent)
+   internal class RouteAssertion<TDispatcherRootTevent>(IMutableTeventDispatcher<TDispatcherRootTevent> dispatcher, Action dispatchTevent)
       where TDispatcherRootTevent : class, ITevent
    {
       readonly IMutableTeventDispatcher<TDispatcherRootTevent> _dispatcher = dispatcher;
-      readonly Action _dispatchTheTevent = dispatchTheTevent;
+      readonly Action _dispatchTevent = dispatchTevent;
 
       public void DispatchesTo<THandlerTevent>()
          where THandlerTevent : TDispatcherRootTevent
       {
          var callCount = 0;
          _dispatcher.Register().For((THandlerTevent _) => callCount++);
-         _dispatchTheTevent();
+         _dispatchTevent();
          callCount.Must().Be(1, "Tessage was not dispatched to handler.");
       }
 
@@ -38,7 +38,7 @@ static class TeventDispatcherAsserter
       {
          var callCount = 0;
          _dispatcher.Register().For((THandlerTevent _) => callCount++);
-         _dispatchTheTevent();
+         _dispatchTevent();
          callCount.Must().Be(0, "Tessage was dispatched to handler.");
       }
 
@@ -47,7 +47,7 @@ static class TeventDispatcherAsserter
       {
          var callCount = 0;
          _dispatcher.Register().ForGenericTevent((THandlerTevent _) => callCount++);
-         _dispatchTheTevent();
+         _dispatchTevent();
          callCount.Must().Be(1, "Tessage was not dispatched to handler.");
       }
 
@@ -56,7 +56,7 @@ static class TeventDispatcherAsserter
       {
          var callCount = 0;
          _dispatcher.Register().ForWrapped((THandlerTevent _) => callCount++);
-         _dispatchTheTevent();
+         _dispatchTevent();
          callCount.Must().Be(1, "Tessage was not dispatched to handler.");
       }
 
@@ -65,7 +65,7 @@ static class TeventDispatcherAsserter
       {
          var callCount = 0;
          _dispatcher.Register().ForWrappedGeneric((THandlerTevent _) => callCount++);
-         _dispatchTheTevent();
+         _dispatchTevent();
          callCount.Must().Be(1, "Tessage was not dispatched to handler.");
       }
 
@@ -74,7 +74,7 @@ static class TeventDispatcherAsserter
       {
          var callCount = 0;
          _dispatcher.Register().ForWrapped((THandlerTevent _) => callCount++);
-         _dispatchTheTevent();
+         _dispatchTevent();
          callCount.Must().Be(0, "Tessage was dispatched to handler.");
       }
    }

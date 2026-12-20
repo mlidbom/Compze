@@ -67,3 +67,18 @@ follow the [term sheet](../term-sheet.md).
   arguments** and their **stored properties**.
 - A code fix inserts declarations at an **anchor** or generates a **new file**. The **target class**
   implements the interface identified by the diagnostic.
+
+## Teventive specifications
+
+The tests use **publication** for the act of publishing and **delivery** for what subscribers receive.
+The namespace `Taggregates.HandingOut` becomes `Taggregates.TeventDelivery`.
+An **unrouted component** exercises the missing route diagnostic. A **round-trip difference** records
+state lost in a snapshot. A **consumer build** reports SDK warnings and tevent structure diagnostics.
+
+| Previous type | Current type |
+|---|---|
+| `Declaring_tevent_routing.NoteWithoutARoutingOfItsOwn` | `Declaring_tevent_routing.NoteWithInheritedRouting` |
+| `Declaring_tevent_routing.NoteThatForgetsItsComponent` | `Declaring_tevent_routing.NoteWithUnroutedComponent` |
+| `Given_a_query_model_of_vocab_notes.VocabQueryModelThatForgetsItsComponent` | `Given_a_query_model_of_vocab_notes.VocabQueryModelWithUnroutedComponent` |
+| `SharedTomponents.Given_an_order_whose_shipping_slot_is_handed_the_billing_slots_adopting_wrapper_tevent_implementation` | `SharedTomponents.Given_an_order_whose_shipping_slot_is_passed_the_billing_slots_adopting_wrapper_tevent_implementation` |
+| `SharedTomponents.OrderWithItsShippingAddressInTheBillingSlot` | `SharedTomponents.OrderWithMisassignedShippingSlot` |

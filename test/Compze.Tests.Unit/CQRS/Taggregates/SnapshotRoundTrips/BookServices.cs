@@ -11,10 +11,10 @@ class BookServices(SnapshotHandling snapshotHandling)
 enum SnapshotHandling
 {
    Correctly,
-   AddingTheTagsInReverseWhenRestoring,
-   LeavingOutTheAuthorWhenTakingIt,
-   LeavingOutTheChaptersWhenRestoring,
-   ReversingTheChaptersWhenRestoring,
-   LeavingOutTheTagsWhenRestoring,
-   AddingAStarToEachRatingWhenRestoring
+   RestoreTagsInReverseOrder,
+   OmitAuthorFromSnapshot,
+   OmitChaptersOnRestore,
+   ReverseChaptersOnRestore,
+   OmitTagsOnRestore,
+   IncrementRatingsOnRestore
 }

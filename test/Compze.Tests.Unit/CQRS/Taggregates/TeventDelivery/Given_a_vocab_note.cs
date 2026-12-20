@@ -6,10 +6,10 @@ using Compze.xUnitBDD;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tests.Unit.CQRS.Taggregates.HandingOut;
+namespace Compze.Tests.Unit.CQRS.Taggregates.TeventDelivery;
 
-///<summary>A taggregate hands its tevents to the observers of its tevent stream once it is at rest. What an observer publishes on it<br/>
-/// from inside goes out after what was handed before: never from inside the observer, and never lost.</summary>
+///<summary>A taggregate delivers tevents to stream observers after the publish cascade ends. A tevent published by an observer<br/>
+/// is delivered after earlier tevents, once the observer returns.</summary>
 public class Given_a_vocab_note
 {
    readonly VocabNote _vocab = VocabNote.Create();

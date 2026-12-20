@@ -8,7 +8,7 @@ using Compze.xUnitBDD;
 namespace Compze.Tests.Unit.CQRS.Taggregates.Allocation;
 
 ///<summary>The bytes of managed memory that a book, with state in itself, in a component and in a shared tomponent, allocates for what a<br/>
-/// taggregate store does with it: a store that keeps taggregates as their state makes each unit of work's copy by restoring an empty<br/>
+/// taggregate store does with it: a store that persists taggregates as their state makes each unit of work's copy by restoring an empty<br/>
 /// book from a snapshot, and every change publishes a tevent. The bounds are what each cost when they were set, with about a quarter<br/>
 /// more as headroom, so that what Compze adds to them can't grow unseen.</summary>
 ///<remarks>Measured on the calling thread, in a Debug build, where the JIT allocates every object on the heap. CI runs these on Windows<br/>
@@ -33,7 +33,7 @@ public class Allocating_a_book
    }
 
    [XF] public void an_empty_book_allocates_at_most_1_600_bytes() =>
-      ManagedAllocation.Of(() => new Book(ContainerTaggregateDependencies.WithTheSystemClock, _services)).Must().Satisfy(it => it.Bytes <= 1_600);
+      ManagedAllocation.Of(() => new Book(ContainerTaggregateDependencies.SystemClockDependencies, _services)).Must().Satisfy(it => it.Bytes <= 1_600);
 
    [XF] public void a_copy_restored_from_a_snapshot_allocates_at_most_2_100_bytes() => ManagedAllocation.Of(RestoredCopy).Must().Satisfy(it => it.Bytes <= 2_100);
 
@@ -48,7 +48,7 @@ public class Allocating_a_book
 
    Book RestoredCopy()
    {
-      var copy = new Book(ContainerTaggregateDependencies.WithTheSystemClock, _services);
+      var copy = new Book(ContainerTaggregateDependencies.SystemClockDependencies, _services);
       copy.RestoreFrom(_snapshot);
       return copy;
    }

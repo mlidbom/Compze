@@ -17,61 +17,61 @@ public abstract class Checking_that_a_book_loses_nothing_through_its_snapshot
    private protected Checking_that_a_book_loses_nothing_through_its_snapshot(SnapshotHandling handling)
    {
       _services = new BookServices(handling);
-      _book = ABookWithStateEverywhere(_services);
+      _book = CreateFullyPopulatedBook(_services);
    }
 
-   IReadOnlyList<string> DifferencesBetweenTheBookAndItsCopy => SnapshotRoundTrip.DifferencesBetweenItAndItsCopy(_book, dependencies => new Book(dependencies, _services));
+   IReadOnlyList<string> AddTwoChecklistItemsAndCompleteOne => SnapshotRoundTrip.DifferencesBetweenItAndItsCopy(_book, dependencies => new Book(dependencies, _services));
 
    public class when_the_book_takes_and_restores_its_snapshot_correctly() : Checking_that_a_book_loses_nothing_through_its_snapshot(SnapshotHandling.Correctly)
    {
-      [XF] public void no_differences_are_listed_though_only_the_original_has_created_its_heading_by_reading_it() => DifferencesBetweenTheBookAndItsCopy.Must().BeEmpty();
+      [XF] public void no_differences_are_listed_though_only_the_original_has_created_its_heading_by_reading_it() => AddTwoChecklistItemsAndCompleteOne.Must().BeEmpty();
    }
 
-   public class when_restoring_adds_the_tags_of_its_shared_tomponent_in_reverse() : Checking_that_a_book_loses_nothing_through_its_snapshot(SnapshotHandling.AddingTheTagsInReverseWhenRestoring)
+   public class when_restoring_adds_the_tags_of_its_shared_tomponent_in_reverse() : Checking_that_a_book_loses_nothing_through_its_snapshot(SnapshotHandling.RestoreTagsInReverseOrder)
    {
-      [XF] public void no_differences_are_listed_since_a_set_has_no_order() => DifferencesBetweenTheBookAndItsCopy.Must().BeEmpty();
+      [XF] public void no_differences_are_listed_since_a_set_has_no_order() => AddTwoChecklistItemsAndCompleteOne.Must().BeEmpty();
    }
 
-   public class when_taking_its_snapshot_leaves_out_its_author() : Checking_that_a_book_loses_nothing_through_its_snapshot(SnapshotHandling.LeavingOutTheAuthorWhenTakingIt)
+   public class when_taking_its_snapshot_leaves_out_its_author() : Checking_that_a_book_loses_nothing_through_its_snapshot(SnapshotHandling.OmitAuthorFromSnapshot)
    {
       [XF] public void the_differences_name_the_author_with_its_value_in_the_original_and_in_the_copy() =>
-         DifferencesBetweenTheBookAndItsCopy.Must().Contain("Book.Author: \"The author\" in the original, null in the copy");
+         AddTwoChecklistItemsAndCompleteOne.Must().Contain("Book.Author: \"The author\" in the original, null in the copy");
 
       [XF] public void the_differences_name_the_heading_derived_from_the_author_too() =>
-         DifferencesBetweenTheBookAndItsCopy.Must().Contain("Book._heading: \"The title, by The author\" in the original, \"The title, by \" in the copy");
+         AddTwoChecklistItemsAndCompleteOne.Must().Contain("Book._heading: \"The title, by The author\" in the original, \"The title, by \" in the copy");
    }
 
-   public class when_restoring_leaves_out_the_chapters_of_its_component() : Checking_that_a_book_loses_nothing_through_its_snapshot(SnapshotHandling.LeavingOutTheChaptersWhenRestoring)
+   public class when_restoring_leaves_out_the_chapters_of_its_component() : Checking_that_a_book_loses_nothing_through_its_snapshot(SnapshotHandling.OmitChaptersOnRestore)
    {
       [XF] public void the_differences_name_the_chapters_and_how_many_items_each_holds() =>
-         DifferencesBetweenTheBookAndItsCopy.Must().Contain("Book.Chapters._chapters: 2 items in the original, 0 in the copy");
+         AddTwoChecklistItemsAndCompleteOne.Must().Contain("Book.Chapters._chapters: 2 items in the original, 0 in the copy");
    }
 
-   public class when_restoring_reverses_the_chapters_of_its_component() : Checking_that_a_book_loses_nothing_through_its_snapshot(SnapshotHandling.ReversingTheChaptersWhenRestoring)
+   public class when_restoring_reverses_the_chapters_of_its_component() : Checking_that_a_book_loses_nothing_through_its_snapshot(SnapshotHandling.ReverseChaptersOnRestore)
    {
       [XF] public void the_differences_listed_are_each_chapter_out_of_place() =>
-         DifferencesBetweenTheBookAndItsCopy.Must().SequenceEqual([
+         AddTwoChecklistItemsAndCompleteOne.Must().SequenceEqual([
             "Book.Chapters._chapters[0]: \"first\" in the original, \"second\" in the copy",
             "Book.Chapters._chapters[1]: \"second\" in the original, \"first\" in the copy"
          ]);
    }
 
-   public class when_restoring_leaves_out_the_tags_of_its_shared_tomponent() : Checking_that_a_book_loses_nothing_through_its_snapshot(SnapshotHandling.LeavingOutTheTagsWhenRestoring)
+   public class when_restoring_leaves_out_the_tags_of_its_shared_tomponent() : Checking_that_a_book_loses_nothing_through_its_snapshot(SnapshotHandling.OmitTagsOnRestore)
    {
       [XF] public void the_differences_name_the_tags_and_how_many_items_each_holds() =>
-         DifferencesBetweenTheBookAndItsCopy.Must().Contain("Book.Tags._tags: 3 items in the original, 0 in the copy");
+         AddTwoChecklistItemsAndCompleteOne.Must().Contain("Book.Tags._tags: 3 items in the original, 0 in the copy");
    }
 
-   public class when_restoring_adds_a_star_to_each_rating() : Checking_that_a_book_loses_nothing_through_its_snapshot(SnapshotHandling.AddingAStarToEachRatingWhenRestoring)
+   public class when_restoring_adds_a_star_to_each_rating() : Checking_that_a_book_loses_nothing_through_its_snapshot(SnapshotHandling.IncrementRatingsOnRestore)
    {
       [XF] public void the_differences_name_each_rating_the_copy_lacks() =>
-         DifferencesBetweenTheBookAndItsCopy.Must().Contain("Book._starsByReader: the original holds [reader one, 4], which the copy doesn't")
+         AddTwoChecklistItemsAndCompleteOne.Must().Contain("Book._starsByReader: the original holds [reader one, 4], which the copy doesn't")
                              .Contain("Book._starsByReader: the original holds [reader two, 5], which the copy doesn't");
    }
 
    ///<summary>A book with state in itself, in its component and in its shared tomponent, whose heading has been read, so that only<br/>
    /// the original has created it.</summary>
-   static Book ABookWithStateEverywhere(BookServices services)
+   static Book CreateFullyPopulatedBook(BookServices services)
    {
       var book = Book.Create(services, "The title", "The author");
       _ = book.Heading;
