@@ -40,7 +40,7 @@ public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
    public The_schema_creation_of_an_empty_domain_database()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers);
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByUsers);
       builder.Registrar.RegisterMatrixComponents(DomainDatabase)
              .TypeIdentifierMapper(registrar => registrar.RequireIntegrationTestTypeMappings())
              .LocalTessagingEngine(_ => {});

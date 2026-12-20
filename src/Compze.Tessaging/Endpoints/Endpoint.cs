@@ -385,14 +385,14 @@ public abstract partial class Endpoint : IEndpoint
 
    public async Task StopAsync(CancellationToken cancellationToken = default)
    {
-      _engine.AssertStopAllowed(UnitOfWorkId.OfTheAmbientTransaction(), $"{nameof(IEndpoint)}.{nameof(IEndpoint.StopAsync)}", $"endpoint '{_configuration.Name}' ({Id})");
+      _engine.AssertStopAllowed(UnitOfWorkId.Current, $"{nameof(IEndpoint)}.{nameof(IEndpoint.StopAsync)}", $"endpoint '{_configuration.Name}' ({Id})");
       await _engine.StartOrJoinStopAsync(LocalTessagingEngine.StopTrigger.ExplicitStop, cancellationToken).caf();
    }
 
    public async Task HandOverToSuccessorAsync(TimeSpan successorAnnouncementTimeout, CancellationToken cancellationToken = default)
    {
       Argument.Assert(successorAnnouncementTimeout > TimeSpan.Zero, $"A successor announces the endpoint some time after the retraction, so the time it has is positive: {successorAnnouncementTimeout}.");
-      _engine.AssertStopAllowed(UnitOfWorkId.OfTheAmbientTransaction(), $"{nameof(IEndpoint)}.{nameof(IEndpoint.HandOverToSuccessorAsync)}", $"endpoint '{_configuration.Name}' ({Id})");
+      _engine.AssertStopAllowed(UnitOfWorkId.Current, $"{nameof(IEndpoint)}.{nameof(IEndpoint.HandOverToSuccessorAsync)}", $"endpoint '{_configuration.Name}' ({Id})");
       ExpectSuccessor(successorAnnouncementTimeout);
       await _engine.StartOrJoinStopAsync(LocalTessagingEngine.StopTrigger.ExplicitStop, cancellationToken).caf();
    }
@@ -420,7 +420,7 @@ public abstract partial class Endpoint : IEndpoint
    internal async Task DisposeWithinStopTimeoutAsync(Action<Task>? onTimeout)
    {
       if(!StoppingFinished.IsCompleted)
-         _engine.AssertStopAllowed(UnitOfWorkId.OfTheAmbientTransaction(), nameof(IAsyncDisposable.DisposeAsync), $"endpoint '{_configuration.Name}' ({Id})");
+         _engine.AssertStopAllowed(UnitOfWorkId.Current, nameof(IAsyncDisposable.DisposeAsync), $"endpoint '{_configuration.Name}' ({Id})");
 
       if(Disposal is {} requested && (onTimeout == null || StoppingFinished.IsCompleted))
       {

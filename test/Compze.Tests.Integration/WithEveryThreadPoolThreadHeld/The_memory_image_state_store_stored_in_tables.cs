@@ -41,7 +41,7 @@ public class The_memory_image_state_store_stored_in_tables : Given_a_memory_imag
       /// seconds on a busy database server.</summary>
       static readonly TimeSpan TableCreationTimeout = TimeSpan.FromSeconds(30);
 
-      public on_an_empty_domain_database() : base(TestDatabaseSchemas.CreatedByTheirUsers)
+      public on_an_empty_domain_database() : base(TestDatabaseSchemas.CreatedByUsers)
       {
          ReserveDomainDatabase();
          _ = MemoryImage;

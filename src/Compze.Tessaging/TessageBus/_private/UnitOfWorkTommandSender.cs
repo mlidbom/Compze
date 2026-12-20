@@ -112,7 +112,7 @@ static class UnitOfWorkTommandSenderRegistrar
    /// tommand is valid to send, so that a send that breaks a transaction policy says so first.</summary>
    IUnitOfWorkResolver AdmitSendingUnitOfWork(IAtLeastOnceTommand tommand)
    {
-      var unitOfWork = IUnitOfWorkResolver.InTheAmbientTransaction(_scopeResolver);
+      var unitOfWork = IUnitOfWorkResolver.JoinAmbientTransaction(_scopeResolver);
       _admission.Admit(unitOfWork, tommand);
       return unitOfWork;
    }

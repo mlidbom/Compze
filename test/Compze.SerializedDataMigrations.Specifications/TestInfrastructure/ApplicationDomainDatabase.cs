@@ -51,7 +51,7 @@ public abstract class ApplicationDomainDatabase : UniversalTestBase
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       //The builds compose the database differently, and use it one after another: the pool leaves the schema to them, as production does.
-      builder.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers);
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByUsers);
       _root = builder.Build();
    }
 

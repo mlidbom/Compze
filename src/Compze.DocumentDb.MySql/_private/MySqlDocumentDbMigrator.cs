@@ -33,10 +33,10 @@ sealed class MySqlDocumentDbMigrator : ISerializedDataStoreMigrator
 
    public Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
    {
-      var rewriter = _documents.CreateDocumentRewriter(migration.From, migration.VerifyRewrittenValue);
+      var rewriter = _documents.CreateDocumentRewriter(migration.SourceVersions, migration.VerifyRewrittenValue);
       return migration.RewriteInBatchesAsync(prepareRead: (command, after, batchSize) => PrepareNextBatch((MySqlCommand)command, after, batchSize),
                                              readRow: reader => (Id: reader.GetString(0), TypeId: reader.GetInt32(1), Value: reader.GetString(2)),
-                                             keyOf: row => (row.Id, row.TypeId),
+                                             keySelector: row => (row.Id, row.TypeId),
                                              prepareUpdate: (command, row) => ((MySqlCommand)command).SetCommandText($"UPDATE {Document.TableName} SET {Document.Value} = @value WHERE {Document.Id} = @id AND {Document.ValueTypeId} = @typeId")
                                                                                             .AddMediumTextParameter("value", rewriter.Rewrite(row.Id, row.TypeId, row.Value))
                                                                                             .AddVarcharParameter("id", 500, row.Id)

@@ -88,11 +88,11 @@ sealed class SerializationSamples : ISerializationSamples
    IEnumerable<(StoredMember Member, Sample Listed)> GetMembersWithoutSampleValues(IEnumerable<Sample> readBack)
    {
       var listed = _listed.Select(it => it.Sample).ToList();
-      var populatedMembers = readBack.Concat(listed).SelectMany(GetMembers).Where(it => it.HoldsAValue).Select(it => it.OfItsType).ToHashSet(StringComparer.Ordinal);
+      var populatedMembers = readBack.Concat(listed).SelectMany(GetMembers).Where(it => it.HasValue).Select(it => it.FullName).ToHashSet(StringComparer.Ordinal);
       return listed.SelectMany(sample => GetMembers(sample).Select(member => (member, sample)))
-                   .Where(it => !populatedMembers.Contains(it.member.OfItsType))
-                   .DistinctBy(it => it.member.OfItsType)
-                   .OrderBy(it => it.member.OfItsType, StringComparer.Ordinal);
+                   .Where(it => !populatedMembers.Contains(it.member.FullName))
+                   .DistinctBy(it => it.member.FullName)
+                   .OrderBy(it => it.member.FullName, StringComparer.Ordinal);
    }
 
    IReadOnlyList<StoredMember> GetMembers(Sample sample) => _storedValues.GetStoredMembers(FindSampleType(sample)!, sample.Json, sample.SerializedDataVersions);

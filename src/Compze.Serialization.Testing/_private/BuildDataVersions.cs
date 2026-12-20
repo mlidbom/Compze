@@ -24,14 +24,14 @@ sealed class BuildDataVersions
    /// below the assembly's <see cref="SerializedDataVersionAttribute.MinimumSupportedVersion"/>, or above the version the build declares.<br/>
    /// None where it reads it, as a migration does.</summary>
    internal IReadOnlyList<string> GetVersionErrors(SerializedDataVersions storedVersions) =>
-      [.._assemblies.Select(assembly => FindVersionError(assembly, storedVersions.VersionOf(assembly))).OfType<string>()];
+      [.._assemblies.Select(assembly => FindVersionError(assembly, storedVersions.GetVersion(assembly))).OfType<string>()];
 
    string? FindVersionError(Assembly assembly, int storedVersion)
    {
       var declared = assembly.GetCustomAttribute<SerializedDataVersionAttribute>();
       var name = assembly.GetName().Name;
       var minimumSupported = declared?.MinimumSupportedVersion ?? 0;
-      var version = Versions.VersionOf(assembly);
+      var version = Versions.GetVersion(assembly);
       if(storedVersion < minimumSupported)
          return $"stored at version {storedVersion} of {name}, which this build no longer reads: {name} declares MinimumSupportedVersion = {minimumSupported}. "
               + $"Delete the sample, together with the declarations of {name}'s changes in versions up to {minimumSupported}, which only data stored before them needed.";

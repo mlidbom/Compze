@@ -44,7 +44,7 @@ sealed class Findings
    internal void ReportUnlistedClass(Type @class) => _notListed.Add(@class.FullName!);
 
    internal void ReportMissingSampleValue(StoredMember member, Sample listed) =>
-      _missingSampleValues.Add($"{member.OfItsType}: at {member.Path} of the {listed.Kind} {(listed.Kind == StoredValueKind.Snapshot ? $"stored as {listed.StoredAs}" : $"written as a {listed.WrittenAs}")}");
+      _missingSampleValues.Add($"{member.FullName}: at {member.Path} of the {listed.Kind} {(listed.Kind == StoredValueKind.Snapshot ? $"stored as {listed.StoredAs}" : $"written as a {listed.WrittenAs}")}");
 
    internal void ReportNewSample(Sample sample) => _newlyStored.Add(sample.ToString());
 

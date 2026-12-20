@@ -28,10 +28,10 @@ sealed class PgSqlMemoryImageStateStoreMigrator : ISerializedDataStoreMigrator
 
    public Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
    {
-      var rowRewriter = _tables.CreateRowRewriter(migration.From, migration.VerifyRewrittenValue);
+      var rowRewriter = _tables.CreateRowRewriter(migration.SourceVersions, migration.VerifyRewrittenValue);
       return migration.RewriteInBatchesAsync(prepareRead: (command, after, batchSize) => PrepareReadNextBatch((NpgsqlCommand)command, after, batchSize),
                                              readRow: reader => (Id: reader.GetGuid(0), TypeId: reader.GetString(1), Snapshot: reader.GetString(2)),
-                                             keyOf: row => row.Id,
+                                             keySelector: row => row.Id,
                                              prepareUpdate: (command, row) => ((NpgsqlCommand)command).SetCommandText($"UPDATE {Schema.TaggregateTable} SET {Schema.Snapshot} = @snapshot WHERE {Schema.Id} = @id")
                                                                                             .AddMediumTextParameter("snapshot", rowRewriter.Rewrite(row.Id, row.TypeId, row.Snapshot))
                                                                                             .AddParameter("id", row.Id),

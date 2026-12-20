@@ -94,7 +94,7 @@ static class UnitOfWorkTeventPublisherRegistrar
    {
       State.Assert(Transaction.Current != null,
                    () => $"{nameof(IUnitOfWorkTeventPublisher)} publishes within the caller's unit of work, and there is no ambient transaction — no unit of work to publish within. Run the caller through ExecuteUnitOfWork, or publish through {nameof(IIndependentTeventPublisher)}, which runs each publish as its own unit of work.");
-      var unitOfWork = IUnitOfWorkResolver.InTheAmbientTransaction(_scopeResolver);
+      var unitOfWork = IUnitOfWorkResolver.JoinAmbientTransaction(_scopeResolver);
       _admission.Admit(unitOfWork, wrappedTevent.Tevent);
       return unitOfWork;
    }

@@ -25,7 +25,7 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_star
 
    readonly DirectoryInfo _cacheFolder;
 
-   public Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache() : this(TestDatabaseSchemas.SetUpByThePool) {}
+   public Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache() : this(TestDatabaseSchemas.CreatedByPool) {}
 
    ///<summary>The memory images on a database whose schema is set up as <paramref name="schemas"/> says.</summary>
    protected Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache(TestDatabaseSchemas schemas)

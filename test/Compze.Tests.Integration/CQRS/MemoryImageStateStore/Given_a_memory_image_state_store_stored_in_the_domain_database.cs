@@ -40,7 +40,7 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
 
    protected EntityId VocabId { get; } = new(Guid.NewGuid());
 
-   public Given_a_memory_image_state_store_stored_in_the_domain_database() : this(TestDatabaseSchemas.SetUpByThePool) {}
+   public Given_a_memory_image_state_store_stored_in_the_domain_database() : this(TestDatabaseSchemas.CreatedByPool) {}
 
    ///<summary>The memory images on a database whose test database pool sets its schema up, or leaves it to the memory images, as production<br/>
    /// does, as <paramref name="schemas"/> says.</summary>

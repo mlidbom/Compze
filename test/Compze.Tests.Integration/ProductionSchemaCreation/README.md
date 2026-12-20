@@ -20,6 +20,6 @@ Others elsewhere create schemas as production does too:
 
 Every other specification's pool sets its databases' schemas up as it reserves them, and numbers Tessaging's tables, such
 as `E1_InboxTessages`, instead of naming them after their endpoints.
-These register their pools with `TestDatabaseSchemas.CreatedByTheirUsers`, which leaves the schemas to the databases' users
+These register their pools with `TestDatabaseSchemas.CreatedByUsers`, which leaves the schemas to the databases' users
 and preserves the spelling of each endpoint's tables. A specification of production's schema creation that doesn't would pass while specifying
 nothing of it.

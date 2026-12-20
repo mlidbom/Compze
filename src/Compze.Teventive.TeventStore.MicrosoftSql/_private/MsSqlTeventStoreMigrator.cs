@@ -34,7 +34,7 @@ sealed class MsSqlTeventStoreMigrator : ISerializedDataStoreMigrator
 
    public Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
    {
-      var rewriter = _tevents.CreateTeventRewriter(migration.From, migration.VerifyRewrittenValue);
+      var rewriter = _tevents.CreateTeventRewriter(migration.SourceVersions, migration.VerifyRewrittenValue);
       return migration.RewriteInBatchesAsync(prepareRead: (command, after, batchSize) => ((SqlCommand)command).SetCommandText($"""
                                                                                                                        SELECT TOP ({batchSize}) {Tevent.InsertionOrder}, {Tevent.TeventId}, {Tevent.TeventType}, {Tevent.Tevent} FROM {Tevent.TableName}
                                                                                                                        WHERE {Tevent.InsertionOrder} > @after AND {TeventTableMigration.EffectiveTeventFilter}
@@ -42,7 +42,7 @@ sealed class MsSqlTeventStoreMigrator : ISerializedDataStoreMigrator
                                                                                                                        """)
                                                                                                        .AddParameter("after", after ?? 0),
                                              readRow: reader => (Key: reader.GetInt64(0), TeventId: reader.GetGuid(1), TypeId: reader.GetInt32(2), Tevent: reader.GetString(3)),
-                                             keyOf: row => row.Key,
+                                             keySelector: row => row.Key,
                                              prepareUpdate: (command, row) => ((SqlCommand)command).SetCommandText($"UPDATE {Tevent.TableName} SET {Tevent.Tevent} = @tevent WHERE {Tevent.InsertionOrder} = @key")
                                                                                             .AddNVarcharMaxParameter("tevent", rewriter.Rewrite(row.TeventId, row.TypeId, row.Tevent))
                                                                                             .AddParameter("key", row.Key),

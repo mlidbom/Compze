@@ -60,13 +60,13 @@ public abstract class Given_two_exactly_once_endpoints_joining_one_database_of_a
       return names;
    }
 
-   public class whose_pool_sets_the_schemas_up() : Given_two_exactly_once_endpoints_joining_one_database_of_a_test_pool(TestDatabaseSchemas.SetUpByThePool)
+   public class whose_pool_sets_the_schemas_up() : Given_two_exactly_once_endpoints_joining_one_database_of_a_test_pool(TestDatabaseSchemas.CreatedByPool)
    {
       [PCT] public void the_tables_of_the_endpoint_built_first_are_numbered_1_and_those_of_the_one_built_second_2() =>
          GetInboxTableNames().Order().Must().SequenceEqual(["e1_inboxtessages", "e2_inboxtessages"]);
    }
 
-   public class whose_pool_leaves_the_schemas_to_their_users() : Given_two_exactly_once_endpoints_joining_one_database_of_a_test_pool(TestDatabaseSchemas.CreatedByTheirUsers)
+   public class whose_pool_leaves_the_schemas_to_their_users() : Given_two_exactly_once_endpoints_joining_one_database_of_a_test_pool(TestDatabaseSchemas.CreatedByUsers)
    {
       [PCT] public void each_endpoints_tables_are_named_after_it_as_in_production() =>
          GetInboxTableNames().Order().Must().SequenceEqual(["alpha_inboxtessages", "beta_inboxtessages"]);

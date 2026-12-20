@@ -21,12 +21,12 @@ public static class MatrixDbPoolRegistrations
       /// specifications of production's schema creation do the latter.</param>
       ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk:<br/>
       /// <see cref="CommitDurability.Fastest"/>, the fastest the DbPool service can give, unless given. A performance test requests <see cref="PerformanceTestDatabases.CommitDurability"/>.</param>
-      public IComponentRegistrar RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, CommitDurability durability = CommitDurability.Fastest) =>
+      public IComponentRegistrar RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas schemas = TestDatabaseSchemas.CreatedByPool, CommitDurability durability = CommitDurability.Fastest) =>
          @this.RegisterMatrixDbPoolIfNeeded(reservationLength: null, schemas, durability);
 
       ///<summary><see cref="RegisterMatrixDbPoolIfNeeded(IComponentRegistrar, TestDatabaseSchemas, CommitDurability)"/>, with reservations<br/>
       /// that each last <paramref name="reservationLength"/> rather than the pool's default.</summary>
-      public IComponentRegistrar RegisterMatrixDbPoolIfNeeded(TimeSpan reservationLength, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool,
+      public IComponentRegistrar RegisterMatrixDbPoolIfNeeded(TimeSpan reservationLength, TestDatabaseSchemas schemas = TestDatabaseSchemas.CreatedByPool,
                                                                        CommitDurability durability = CommitDurability.Fastest) =>
          @this.RegisterMatrixDbPoolIfNeeded((TimeSpan?)reservationLength, schemas, durability);
 
@@ -42,7 +42,7 @@ public static class MatrixDbPoolRegistrations
       public IComponentRegistrar RegisterMatrixDbPoolWithConnectionLimit(int maximumConnections)
       {
          Contract.State.Assert(!@this.IsClone && !@this.IsRegistered<IDbPool>(), () => "Select the pool on the root, once.");
-         return TestEnv.SqlLayer.RegisterDbPoolWithConnectionLimit(@this, TestDatabaseSchemas.CreatedByTheirUsers, maximumConnections);
+         return TestEnv.SqlLayer.RegisterDbPoolWithConnectionLimit(@this, TestDatabaseSchemas.CreatedByUsers, maximumConnections);
       }
 
       IComponentRegistrar RegisterMatrixDbPoolIfNeeded(TimeSpan? reservationLength, TestDatabaseSchemas schemas, CommitDurability durability)
@@ -61,7 +61,7 @@ public static class MatrixDbPoolRegistrations
       ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users.</param>
       ///<param name="reservationLength">How long each reservation lasts: the pool's default when null.</param>
       ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk.</param>
-      public IComponentRegistrar RegisterDbPool(IComponentRegistrar registrar, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, TimeSpan? reservationLength = null,
+      public IComponentRegistrar RegisterDbPool(IComponentRegistrar registrar, TestDatabaseSchemas schemas = TestDatabaseSchemas.CreatedByPool, TimeSpan? reservationLength = null,
                                                 CommitDurability durability = CommitDurability.Fastest) => @this switch
       {
          SqlLayer.MsSql => reservationLength is {} length ? registrar.MsSqlTestDatabases(length, schemas, durability: durability) : registrar.MsSqlTestDatabases(schemas, durability: durability),

@@ -15,7 +15,7 @@ public static class MatrixEndpointHost
    /// specifications of production's schema creation do the latter.</param>
    ///<param name="durability">Whether a commit to the endpoints' databases returns before or after the server has it on disk: as the server<br/>
    /// is set up unless given. A performance test requests <see cref="PerformanceTestDatabases.CommitDurability"/>.</param>
-   public static TestingEndpointHost Create(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, CommitDurability durability = CommitDurability.Fastest)
+   public static TestingEndpointHost Create(TestDatabaseSchemas schemas = TestDatabaseSchemas.CreatedByPool, CommitDurability durability = CommitDurability.Fastest)
    {
       var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
       var builder = components.DiContainer.CreateTestingContainerBuilder();

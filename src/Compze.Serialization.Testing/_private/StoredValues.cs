@@ -66,12 +66,12 @@ sealed class StoredValues
    internal IReadOnlyList<string> GetRoundTripLosses(StoredValueKind kind, Type type, string json, SerializedDataVersions storedVersions)
    {
       var reading = GetReader(storedVersions);
-      return reading.StoredJson.WhatTheRewriteLost(type, stored: json, rewritten: _currentSerializers.Write(kind, type, reading.Serializers.Read(kind, type, json)));
+      return reading.StoredJson.DescribeLosses(type, stored: json, rewritten: _currentSerializers.Write(kind, type, reading.Serializers.Read(kind, type, json)));
    }
 
    ///<summary>Each member <paramref name="json"/>, stored as a <paramref name="type"/> at <paramref name="storedVersions"/>, holds, of the type it is a<br/>
    /// member of, wherever that type sits in it, and whether it holds a value there: a member renamed since by its current name.</summary>
-   internal IReadOnlyList<StoredMember> GetStoredMembers(Type type, string json, SerializedDataVersions storedVersions) => GetReader(storedVersions).StoredJson.MembersIn(type, json);
+   internal IReadOnlyList<StoredMember> GetStoredMembers(Type type, string json, SerializedDataVersions storedVersions) => GetReader(storedVersions).StoredJson.GetStoredMembers(type, json);
 
    VersionedReader GetReader(SerializedDataVersions versions)
    {

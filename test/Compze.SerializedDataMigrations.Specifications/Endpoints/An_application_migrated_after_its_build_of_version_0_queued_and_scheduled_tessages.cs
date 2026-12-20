@@ -72,9 +72,9 @@ public class An_application_migrated_after_its_build_of_version_0_queued_and_sch
       _clerkReceipts = version1ClerkEndpoint.ServiceLocator.Resolve<ITaggregateStoreReader>().Get<ReceiptBook>(BookId).Receipts;
    }
 
-   [PCT] public void the_migration_was_from_version_0() => _migration.From.VersionOf(typeof(Receipt).Assembly).Must().Be(0);
+   [PCT] public void the_migration_was_from_version_0() => _migration.SourceVersions.GetVersion(typeof(Receipt).Assembly).Must().Be(0);
 
-   [PCT] public void the_migration_was_to_version_1() => _migration.To.VersionOf(typeof(Receipt).Assembly).Must().Be(ApplicationBuilds.Version1);
+   [PCT] public void the_migration_was_to_version_1() => _migration.TargetVersions.GetVersion(typeof(Receipt).Assembly).Must().Be(ApplicationBuilds.Version1);
 
    [PCT] public void the_clerks_memory_image_has_the_receipts_its_book_stored() => _clerkReceipts.Must().SequenceEqual(Receipts);
 

@@ -33,7 +33,7 @@ public class Given_an_exactly_once_endpoints_database_shared_with_another_proces
    ///<summary>The root of each host that runs the endpoint in this process: its pool reserves the endpoint's database, whose tables each<br/>
    /// process that runs the endpoint creates, as production's endpoints do.</summary>
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                  ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers))
+                                                                  ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByUsers))
                                                                   .Build();
 
    ///<summary>The endpoint's database: the testing host reserves it by the endpoint's id.</summary>

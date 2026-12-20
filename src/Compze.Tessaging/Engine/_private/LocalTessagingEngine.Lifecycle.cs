@@ -91,7 +91,7 @@ sealed partial class LocalTessagingEngine
       //   and Endpoint.DisposeWithinStopTimeoutAsync first asserts that the unit of work it runs in hasn't published or sent through the
       //   engine. So LocalTessagingEngine.StopCallerCommitRejection looks unreachable, and the stop's exclusion of the unit of work it
       //   runs in, in UnitOfWorkAdmission.CloseAsync and TeventObservationDispatcher.StopAsync, may be too. Verify, and remove them.
-      var unitOfWork = UnitOfWorkId.OfTheAmbientTransaction();
+      var unitOfWork = UnitOfWorkId.Current;
       if(Admission.HasAdmitted(unitOfWork)) new StopCallerCommitRejection(StopTargetDescription).EnsureEnlistedInAnyAmbientTransaction();
       return unitOfWork;
    }

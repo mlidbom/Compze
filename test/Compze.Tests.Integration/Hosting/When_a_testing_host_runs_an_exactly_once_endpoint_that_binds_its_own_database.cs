@@ -29,7 +29,7 @@ public class When_a_testing_host_runs_an_exactly_once_endpoint_that_binds_its_ow
 
    ///<summary>Its pool reserves the database the endpoint binds, and shares it with the process.</summary>
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                  ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers))
+                                                                  ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByUsers))
                                                                   .Build();
 
    EndpointHostProcessHandle? _testProcess;

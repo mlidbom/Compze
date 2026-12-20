@@ -73,7 +73,7 @@ sealed partial class TeventObservationDispatcher
          {
             //bug: When the caller owns the transaction there is no runner to report the failure after cleanup.
             //   Throwing here skips later Transaction.TransactionCompleted handlers, including connection disposal.
-            if(!UnitOfWork.TryReportAfterCommit(failure)) throw;
+            if(!UnitOfWork.TryReportPostCommitFailure(failure)) throw;
             return false;
          }
       }

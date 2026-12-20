@@ -56,7 +56,7 @@ sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
 
    public async Task StopAsync(CancellationToken cancellationToken = default)
    {
-      AssertStopAllowed(UnitOfWorkId.OfTheAmbientTransaction(), $"{nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}", "the engine");
+      AssertStopAllowed(UnitOfWorkId.Current, $"{nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}", "the engine");
       await StartOrJoinStopAsync(StopTrigger.ExplicitStop, cancellationToken).caf();
    }
 

@@ -33,7 +33,7 @@ public class Given_exactly_once_endpoints_joining_one_empty_domain_database_at_o
 
    ///<summary>Holds the DbPool, so that every host reserves the one domain database by its name.</summary>
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                   ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers))
+                                                                   ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByUsers))
                                                                    .Build();
 
    readonly IReadOnlyList<TestingEndpointHost> _hosts;

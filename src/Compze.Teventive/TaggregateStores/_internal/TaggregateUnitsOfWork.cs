@@ -21,7 +21,7 @@ sealed class TaggregateUnitsOfWork
       if(Transaction.Current is not {} transaction) return null;
       var key = GetTransactionKey(transaction);
       if(_unitsOfWorkByTransaction.TryGetValue(key, out var existing)) return existing.Value;
-      return IUnitOfWorkResolver.ThatBegan(transaction) is {} unitOfWork ? Begin(key, unitOfWork, transaction) : null;
+      return IUnitOfWorkResolver.FindManaging(transaction) is {} unitOfWork ? Begin(key, unitOfWork, transaction) : null;
    }
 
    ///<summary>The taggregate unit of work of the ambient transaction, begun now if it has none yet. It belongs to the unit of work<br/>
@@ -35,7 +35,7 @@ sealed class TaggregateUnitsOfWork
       var key = GetTransactionKey(ambientTransaction);
       if(_unitsOfWorkByTransaction.TryGetValue(key, out var existing)) return existing.Value;
 
-      var unitOfWork = IUnitOfWorkResolver.ThatBegan(ambientTransaction);
+      var unitOfWork = IUnitOfWorkResolver.FindManaging(ambientTransaction);
       State.Assert(unitOfWork != null,
                    () => "Taggregates are changed in an ambient transaction that no ExecuteUnitOfWork began. " +
                          "Start the unit of work outside any transaction so its scope stays open for tevent dispatch through commit.");

@@ -26,13 +26,13 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
    {
       AssertExecutionAllowed(tommand, cancellationToken);
       //The transaction check in TessageValidator.AssertValidToExecuteLocally ensures the caller has an ambient transaction.
-      return _executor.ExecuteTommandHandler(tommand, IUnitOfWorkResolver.InTheAmbientTransaction(_scopeResolver), SynchronousCall.Execute);
+      return _executor.ExecuteTommandHandler(tommand, IUnitOfWorkResolver.JoinAmbientTransaction(_scopeResolver), SynchronousCall.Execute);
    }
 
    public void Execute(IStrictlyLocalTommand tommand, CancellationToken cancellationToken = default)
    {
       AssertExecutionAllowed(tommand, cancellationToken);
-      _executor.ExecuteTommandHandler(tommand, IUnitOfWorkResolver.InTheAmbientTransaction(_scopeResolver), SynchronousCall.Execute);
+      _executor.ExecuteTommandHandler(tommand, IUnitOfWorkResolver.JoinAmbientTransaction(_scopeResolver), SynchronousCall.Execute);
    }
 
    public TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery, CancellationToken cancellationToken = default) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class
@@ -50,13 +50,13 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
    public async Task<TResult> ExecuteAsync<TResult>(IStrictlyLocalTommand<TResult> tommand, CancellationToken cancellationToken = default) where TResult : class
    {
       AssertExecutionAllowed(tommand, cancellationToken);
-      return await _executor.ExecuteTommandHandlerAsync(tommand, IUnitOfWorkResolver.InTheAmbientTransaction(_scopeResolver), cancellationToken).caf();
+      return await _executor.ExecuteTommandHandlerAsync(tommand, IUnitOfWorkResolver.JoinAmbientTransaction(_scopeResolver), cancellationToken).caf();
    }
 
    public async Task ExecuteAsync(IStrictlyLocalTommand tommand, CancellationToken cancellationToken = default)
    {
       AssertExecutionAllowed(tommand, cancellationToken);
-      await _executor.ExecuteTommandHandlerAsync(tommand, IUnitOfWorkResolver.InTheAmbientTransaction(_scopeResolver), cancellationToken).caf();
+      await _executor.ExecuteTommandHandlerAsync(tommand, IUnitOfWorkResolver.JoinAmbientTransaction(_scopeResolver), cancellationToken).caf();
    }
 
    public async Task<TResult> ExecuteAsync<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery, CancellationToken cancellationToken = default) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class

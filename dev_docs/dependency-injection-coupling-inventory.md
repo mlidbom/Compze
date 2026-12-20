@@ -67,7 +67,7 @@ Within DI, Compze.DependencyInjection grants its internals to the Autofac and Mi
 Compze.DependencyInjection.Extensions.Hosting to the two hosting adapters. Those stay within DI, released together.
 
 Before the unit of work left, three more crossed: `IScopeFactoryUnitOfWorkRunner.ExecuteUnitOfWorkAsync(action,
-transactionTimeout)` and `UnitOfWorkId.OfTheAmbientTransaction`, used by Tessaging, and `IUnitOfWorkResolver.InTheAmbientTransaction`, used by
+transactionTimeout)` and `UnitOfWorkId.Current`, used by Tessaging, and `IUnitOfWorkResolver.JoinAmbientTransaction`, used by
 Teventive. They are Compze.UnitOfWork's internals now.
 
 ## Why the unit of work couldn't move with DI

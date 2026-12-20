@@ -42,7 +42,7 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
       //The database pool lives in the root container, so every host sharing it resolves DomainDatabaseName to the one
       //domain database - including the extra hosts the catalog-rule specifications below start endpoints from.
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                              ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers))
+                              ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByUsers))
                               .Build();
       _host = MatrixEndpointHost.Create(_rootContainer);
 

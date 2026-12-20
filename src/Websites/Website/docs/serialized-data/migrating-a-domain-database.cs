@@ -31,7 +31,7 @@ static class MigrationProgram
       await using var container = containerBuilder.Build();
 
       var migration = await container.RootResolver.Resolve<ISerializedDataMigrator>().MigrateAsync();
-      Console.WriteLine($"Rewrote {migration.RewrittenValueCount} values, from {migration.From} to {migration.To}.");
+      Console.WriteLine($"Rewrote {migration.RewrittenValueCount} values, from {migration.SourceVersions} to {migration.TargetVersions}.");
    }
 }
 #endregion
