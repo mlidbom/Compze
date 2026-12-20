@@ -73,7 +73,7 @@ function C-Pack {
     # Pack main solution
     $noBuildArg = @()
     if ($NoBuild) { $noBuildArg = @("--no-build") }
-    dotnet pack $script:CompzeSolutionPath --configuration Release --output $nupkgsPath (Get-ArgumentsThatKeepABuildToItsShareOfTheMachine -MaxCpuCount $MaxCpuCount) @versionArgs @noBuildArg
+    dotnet pack $script:CompzeSolutionPath --configuration Release --output $nupkgsPath (Get-MSBuildNodeCountAndPriorityArguments -MaxCpuCount $MaxCpuCount) @versionArgs @noBuildArg
     if ($LASTEXITCODE -ne 0) {
         Write-Error "C-Pack: Solution pack failed!"
         return

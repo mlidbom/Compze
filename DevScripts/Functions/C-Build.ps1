@@ -131,7 +131,7 @@ function C-Build {
         $buildWarningsLog = Join-Path $script:CompzeRoot 'obj\warnings-the-last-c-build-reported.log'
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $buildWarningsLog) | Out-Null
         $buildStartedAtUtc = [DateTime]::UtcNow
-        dotnet build $script:CompzeSolutionPath (Get-ArgumentsThatKeepABuildToItsShareOfTheMachine -MaxCpuCount $MaxCpuCount) -fileLogger "-fileLoggerParameters:LogFile=$buildWarningsLog;WarningsOnly;Verbosity=quiet"
+        dotnet build $script:CompzeSolutionPath (Get-MSBuildNodeCountAndPriorityArguments -MaxCpuCount $MaxCpuCount) -fileLogger "-fileLoggerParameters:LogFile=$buildWarningsLog;WarningsOnly;Verbosity=quiet"
 
         if ($LASTEXITCODE -ne 0) {
             Write-CommandFailure -Command $PSCmdlet -Message "Build failed!"

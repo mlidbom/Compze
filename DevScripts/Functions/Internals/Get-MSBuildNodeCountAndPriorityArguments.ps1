@@ -1,4 +1,4 @@
-function Get-ArgumentsThatKeepABuildToItsShareOfTheMachine {
+function Get-MSBuildNodeCountAndPriorityArguments {
     <#
     .SYNOPSIS
     MSBuild node count and priority arguments for builds, packs and cleans

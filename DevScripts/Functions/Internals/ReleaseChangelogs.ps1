@@ -11,7 +11,7 @@
 $script:ChangelogEntriesFolder = 'changelog-entries'
 
 # The entry of a package with no changes of its own in a release: every release publishes all of Compze's packages.
-$script:NoChangesOfItsOwnEntry = "- No changes of its own: every release publishes all of Compze's packages."
+$script:UnchangedPackageEntry = "- No changes of its own: every release publishes all of Compze's packages."
 
 function Read-ReleaseChangelog([string]$Path) {
     # The changelog, as ConvertFrom-ReleaseChangelogLines reads it, with its File (Read-ReleaseTextFile) to write it back to.

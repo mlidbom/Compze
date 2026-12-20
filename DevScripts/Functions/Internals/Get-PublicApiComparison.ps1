@@ -114,7 +114,7 @@ function Get-PublicApiComparison {
     # Whether the project is a package that releases publish (.github/scripts/lib/CompzeVersion.ps1).
     function Test-PublishedPackage([string]$project) {
         $projectFile = Get-HeadSource "src/$project/$project.csproj"
-        $projectFile -and (GetPublishedVersionOfProject $projectFile (ReadCompzeVersion (Get-HeadSource $script:CompzeVersionFile)))
+        $projectFile -and (Get-PublishedPackageVersion $projectFile (Read-CompzeVersion (Get-HeadSource $script:CompzeVersionFile)))
     }
 
     function Select-MatchingProjects([string[]]$names) {
@@ -190,7 +190,7 @@ function Get-PublicApiComparison {
         New-Item -ItemType Directory -Force $folder | Out-Null
         $path = Join-Path $folder 'PublicApi.proj'
         $build.Save($path)
-        $output = & dotnet build (Get-ArgumentsThatKeepABuildToItsShareOfTheMachine -MaxCpuCount $MaxCpuCount) -c Debug -nologo -v q $path 2>&1
+        $output = & dotnet build (Get-MSBuildNodeCountAndPriorityArguments -MaxCpuCount $MaxCpuCount) -c Debug -nologo -v q $path 2>&1
         if ($LASTEXITCODE -ne 0) { throw "Building the public API in $root failed:`n$($output -join "`n")" }
     }
 

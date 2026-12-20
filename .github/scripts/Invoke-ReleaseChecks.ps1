@@ -39,7 +39,7 @@ $scriptDir = $PSScriptRoot
 . "$scriptDir/lib/ReleaseSelection.ps1"
 . "$scriptDir/lib/GitHubReleases.ps1"
 
-function ShowRelease($Package, [string]$NupkgsPath, [string]$Commit) {
+function Show-PackageRelease($Package, [string]$NupkgsPath, [string]$Commit) {
     Write-Host "── $($Package.PackageName) v$($Package.Version) ──"
     if ($Verbose) {
         Write-Host "  Release $($Package.Tag) at $Commit"
@@ -58,14 +58,14 @@ $nupkgsPath = "nupkgs"
 # @(...) preserves the array shape. PowerShell unwraps an empty array to $null on assignment,
 # and under Set-StrictMode the later `.Count` access throws on $null. Forcing array context makes
 # `.Count` valid whether 0, 1, or many packages match.
-$allPackages = @(GetPublishablePackages @(GetPackagesFromNupkgFiles $nupkgsPath))
-$packagesNotAtCompzesVersion = @(GetPackagesNotAtCompzesVersion $allPackages (ReadCompzeVersion (Get-Content -Raw $CompzeVersionFile)))
-if ($packagesNotAtCompzesVersion.Count -gt 0) {
+$allPackages = @(Get-PublishablePackages @(Get-PackedPackages $nupkgsPath))
+$packageVersionMismatches = @(Get-PackageVersionMismatches $allPackages (Read-CompzeVersion (Get-Content -Raw $CompzeVersionFile)))
+if ($packageVersionMismatches.Count -gt 0) {
     Write-Host "`n::error::Packages at another version than Compze's:" -ForegroundColor Red
-    foreach ($message in $packagesNotAtCompzesVersion) { Write-Host "  - $message" -ForegroundColor Red }
+    foreach ($message in $packageVersionMismatches) { Write-Host "  - $message" -ForegroundColor Red }
     exit 1
 }
-$newPackages = @(GetPackagesToRelease $allPackages)
+$newPackages = @(Get-ReleasePackages $allPackages)
 
 if ($newPackages.Count -eq 0) {
     Write-Host "`nNo new packages to release."
@@ -79,7 +79,7 @@ if ($newPackages.Count -eq 0) {
     $builtCommit = (git rev-parse HEAD).Trim()
 
     Write-Host ""
-    foreach ($pkg in $newPackages) { ShowRelease $pkg $nupkgsPath $builtCommit }
+    foreach ($pkg in $newPackages) { Show-PackageRelease $pkg $nupkgsPath $builtCommit }
 
     if ($StageDirectory) {
         New-Item -ItemType Directory -Path $StageDirectory -ErrorAction Stop | Out-Null

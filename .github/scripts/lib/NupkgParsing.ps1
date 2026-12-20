@@ -1,4 +1,4 @@
-function ParsePackageNameAndVersionFromNupkgFilename([string]$Filename) {
+function ConvertFrom-NupkgBaseName([string]$Filename) {
     # NuGet filenames: PackageName.Major.Minor.Patch[-prerelease].nupkg
     # The version starts at the first dot-separated segment that begins with a digit (after index 0).
     $segments = $Filename -split '\.'
@@ -9,20 +9,20 @@ function ParsePackageNameAndVersionFromNupkgFilename([string]$Filename) {
             return [PSCustomObject]@{
                 PackageName = $packageName
                 Version     = $version
-                Tag         = FormatTag $packageName $version
+                Tag         = Format-ReleaseTag $packageName $version
             }
         }
     }
     return $null
 }
 
-function GetPackagesFromNupkgFiles([string]$NupkgsPath) {
+function Get-PackedPackages([string]$NupkgsPath) {
     $nupkgFiles = Get-ChildItem -Path $NupkgsPath -Filter "*.nupkg" |
         Where-Object { $_.Name -notlike "*.symbols.nupkg" }
 
     $packages = @()
     foreach ($nupkg in $nupkgFiles) {
-        $parsed = ParsePackageNameAndVersionFromNupkgFilename $nupkg.BaseName
+        $parsed = ConvertFrom-NupkgBaseName $nupkg.BaseName
         if (-not $parsed) {
             Write-Error "Could not parse package name and version from filename: $($nupkg.BaseName)"
             exit 1

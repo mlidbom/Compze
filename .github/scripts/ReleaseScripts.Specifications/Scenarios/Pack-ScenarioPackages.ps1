@@ -40,6 +40,6 @@ function Write-ScenarioPackage([string]$Path, [string]$Package, [string]$Manifes
 
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 Get-ChildItem -LiteralPath $OutputDirectory -Filter '*.nupkg' | Remove-Item
-foreach ($package in @(GetCompzePackages $RepositoryRoot)) {
+foreach ($package in @(Get-CompzePackages $RepositoryRoot)) {
     Write-ScenarioPackage (Join-Path $OutputDirectory "$($package.PackageId).$($package.Version).nupkg") $package.PackageId (New-PackageManifest $package.PackageId $package.Version)
 }

@@ -91,7 +91,7 @@ function C-Clean {
     
     Push-Location $script:CompzeSrcRoot
     try {
-        dotnet clean $script:CompzeSolutionPath (Get-ArgumentsThatKeepABuildToItsShareOfTheMachine -MaxCpuCount $MaxCpuCount) | Out-Null
+        dotnet clean $script:CompzeSolutionPath (Get-MSBuildNodeCountAndPriorityArguments -MaxCpuCount $MaxCpuCount) | Out-Null
         
         if ($LASTEXITCODE -ne 0) {
             Write-Warning "dotnet clean reported errors, but continuing..."

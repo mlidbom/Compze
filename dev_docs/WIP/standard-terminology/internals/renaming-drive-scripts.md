@@ -265,3 +265,42 @@ response body, retry delays and final timeout.
 Only the scenarios invoke Find-ReadsWithoutRetries.ps1 and Invoke-StagedReleaseChecks.ps1,
 previously Find-ReadsThatDoNotTryAgain.ps1 and Invoke-ReleaseChecksAsCreateReleasesDoes.ps1.
 The scanner reads the calls in ReadsWritesAndWaits.ps1 as source text.
+
+### Release preparation and packing
+
+The **release tag** identifies the published changelog section for each package version.
+A **package version mismatch** rejects the release. MSBuild receives **node count and priority arguments**.
+ReleaseChangelogChecks.ps1 groups two private checks, as Assert-ChangelogsAgreeWithTheReleases.ps1 did.
+
+| Before | After |
+|---|---|
+| `Get-ArgumentsThatKeepABuildToItsShareOfTheMachine` | `Get-MSBuildNodeCountAndPriorityArguments` |
+| `Assert-ReleasedChangelogSectionsAreAsReleased` | `Assert-UnchangedReleasedChangelogSections` |
+| `Assert-NoChangelogEntryAwaitsPreparation` | `Assert-NoPendingChangelogEntries` |
+| `FormatChangedSection` | `Format-ChangelogSectionChanges` |
+| `ReadCompzeVersion` | `Read-CompzeVersion` |
+| `GetCompzePackages` | `Get-CompzePackages` |
+| `GetPublishedVersionOfProject` | `Get-PublishedPackageVersion` |
+| `GetPackagesNotAtCompzesVersion` | `Get-PackageVersionMismatches` |
+| `GetPublishablePackages` | `Get-PublishablePackages` |
+| `GetPackagesToRelease` | `Get-ReleasePackages` |
+| `PackagesWithNoMatchingReleaseTag` | `Select-UntaggedPackages` |
+| `GetAllReleaseDetails` | `Get-PackageReleaseDetails` |
+| `ShowRelease` | `Show-PackageRelease` |
+| `CopyAsWrittenNow` | `Copy-FileWithCurrentTimestamp` |
+| `ActiveCombinationsIn` | `Read-ActiveCombinations` |
+| `PutAsideIfTheTestsCannotReadIt` | `Move-ObsoleteTestConfiguration` |
+| `GetReleaseDetails` | `Find-PackageReleaseDetails` |
+| `FormatTag` | `Format-ReleaseTag` |
+| `TestTagExists` | `Test-ReleaseTag` |
+| `ParsePackageNameAndVersionFromNupkgFilename` | `ConvertFrom-NupkgBaseName` |
+| `GetPackagesFromNupkgFiles` | `Get-PackedPackages` |
+| `FindProjectChangelogPath` | `Find-ProjectChangelogPath` |
+| `GetChangelogSections` | `Get-ChangelogSections` |
+| `NewChangelogSection` | `New-ChangelogSection` |
+| `ExtractChangelogSectionForVersion` | `Get-VersionChangelogSection` |
+| `ReadNupkgManifest` | `Read-NupkgManifest` |
+| `WriteReleaseNotesIntoNupkg` | `Set-NupkgReleaseNotes` |
+| `SetReleaseNotesElement` | `Set-ReleaseNotesElement` |
+| `GetManifestEntry` | `Get-NuspecEntry` |
+| `ReleasedEntriesAtItsOwnTag` | `Get-ChangelogEntriesAtVersionTag` |
