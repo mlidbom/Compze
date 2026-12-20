@@ -10,8 +10,8 @@ forwarded by compze-agent-rep): build levels 1 and 2 below, and not 3 or 4. Both
 1. **`ExecuteAsync` beside each `Execute`,** on `IIndependentLocalTypermediaNavigator` and
    `ILocalTypermediaNavigatorSession`, with `Execute`'s semantics. Documented in "Typermedia in one process"
    (`src/Compze.Tessaging/Typermedia/_docs/in-one-process.md`).
-2. **`GetForUpdateAsync` and `TryGetForUpdateAsync` on `ITaggregateStoreUpdater`,** which wait while another unit of work
-   holds the taggregate holding no thread:
+2. **`GetForUpdateAsync` and `TryGetForUpdateAsync` on `ITaggregateStoreUpdater`,** which wait without blocking a thread
+   while another unit of work holds the taggregate:
    - the memory image state store waits for its lock of the taggregate with `SemaphoreSlim.WaitAsync`, and reads nothing;
    - the tevent store waits for the taggregate's lock in its database, and reads its history, asynchronously, in each of
      its four SQL layers: SQL Server's `sp_getapplock`, MySQL's row in the lock table, PostgreSQL's advisory lock, and
@@ -22,7 +22,7 @@ The synchronous forms stay as they were. The changelogs of the packages concerne
 
 ## What it buys
 
-- **The navigator:** while a handler awaits, `ExecuteAsync` holds no thread. 200 navigations at once, each started on a
+- **The navigator:** while a handler awaits, `ExecuteAsync` doesn't block a thread. 200 navigations at once, each started on a
   pool thread, whose handlers await a second: 1.0 s through `ExecuteAsync`; 11.6 s through `Execute` on a cold pool,
   which grew to 201 threads; 42–58 s through `Execute` beside other specifications. A handler that completes without
   awaiting holds its thread for its whole run either way, which is Cloyt's case today.
@@ -45,7 +45,7 @@ what turns load into a stall: that other work needs a thread to finish, and the 
 |---|---|
 | `Execute`'s wait on the handler's task | waiting, for the handler's whole run. `ExecuteAsync` doesn't |
 | The executor, the handlers, the unit-of-work envelope | no |
-| Disposing the scope, through `using` | no, it now refuses an async-only component before disposal. See [container-disposal-of-async-only-components.md](DONE/container-disposal-of-async-only-components.md) |
+| Disposing the scope, through `using` | no, it now rejects an async-only component before disposal. See [container-disposal-of-async-only-components.md](DONE/container-disposal-of-async-only-components.md) |
 | A taggregate store's first use in a unit of work | the memory image state store loads on first use, and waits while a reload runs |
 | `GetForUpdate`'s lock | **waiting on another unit of work.** `GetForUpdateAsync` doesn't |
 | A taggregate's method publishing a tevent | synchronous by design: the tevent store writes it, and participation handlers run inline. `UnitOfWorkTeventPublisher.Publish` waits for handlers that await |
@@ -95,7 +95,7 @@ level: making those asynchronous would be another programming model.
 
 ## How the remote navigators relate
 
-`IRemoteTypermediaNavigator` is asynchronous at heart, with synchronous wrappers: each operation both ways, the pattern
+`Typermedia.IRemotableTypermediaNavigator` is asynchronous at heart, with synchronous wrappers: each operation both ways, the pattern
 the local navigators now follow. Its server, `TypermediaHandlerExecutor`, runs each arriving tommand through the
 asynchronous envelope, which is what `IIndependentLocalTypermediaNavigator.ExecuteAsync` does in-process.
 

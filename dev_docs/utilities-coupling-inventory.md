@@ -6,7 +6,7 @@
 > takes them as packages, set in `CompzePackagesFromOtherRepositories.props`: the Threading family at 0.20.0-alpha, with
 > DbPool 0.20.0-alpha, built on it, and Contracts, Unit and Underscore at the versions the Threading family requires. Steps
 > 2 and 3, and step 4's SystemCE copies, were done in the new repository, not in Compze. The as-built record is in
-> `dev_docs/strategic/library-extraction-plan.md`; this mapping is kept as the analysis the move followed.
+> `dev_docs/strategic/library-extraction-plan.md`; this mapping is retained as the analysis the move followed.
 
 **The release drag Magnus wants gone is one InternalsVisibleTo grant, and removing it needs no move.** Compze.Threading
 grants its internals to Compze.Internals.SystemCE, which uses exactly five internal constructors, all in `caf()`. Through
@@ -42,7 +42,7 @@ Threading and becomes public, and Threading's 1.0 waits until `caf()` is ready; 
 Measured at `db3c65f14` (2026-12-05), from the source, the project files, git history and release tags, and from the
 metadata of the compiled assemblies, read with a small System.Reflection.Metadata program that lists every type and member
 one assembly references in another and marks those not public. Royder's `find_usages` gave the source locations. Test
-times are from a full run on threadripper on 2026-12-04, kept in TRX files. No tests were run for this.
+times are from a full run on threadripper on 2026-12-04, stored in TRX files. No tests were run for this.
 
 **Done since, on the branch `cut-release-drag`:** step 1, `caf()` public in Threading, so a Threading release releases
 Threading and Threading.Interprocess, 2 packages instead of 35; SystemCE's grants removed, `DurableResource` and
@@ -86,7 +86,7 @@ No Compze code grants its internals to a utility. The utilities' grants:
 | Grant | Internal members used | After the move |
 |---|---|---|
 | Threading → Internals.SystemCE | The constructors of `TaskAwaitableResumingOnTheThreadPool`, `TaskAwaitableResumingOnTheThreadPool<T>`, `ValueTaskAwaitableResumingOnTheThreadPool`, `ValueTaskAwaitableResumingOnTheThreadPool<T>` and `AsyncDisposableResumingOnTheThreadPool`: five, all in `ConfigureAwaitCE.cs`, SystemCE's `caf()`. | **The only grant that crosses the boundary.** Gone with step 1. |
-| Threading → Threading.Interprocess | `StartedWait` (3 files), `AwaitableShared<T>`, `Shared<T>`, `TakeLockTimeoutException`'s constructor, `SetBlockingThreadsDisposeStackTrace` and `WhileRestoringCallerLocks`, Threading's own internal `TimeSpanCE.Min`. | Stays, within the Threading family: Interprocess keeps its exact pin on Threading. |
+| Threading → Threading.Interprocess | `StartedWait` (3 files), `AwaitableShared<T>`, `Shared<T>`, `TakeLockTimeoutException`'s constructor, `SetBlockingThreadsDisposeStackTrace` and `WhileRestoringCallerLocks`, Threading's own internal `TimeSpanCE.Min`. | Stays, within the Threading family: Interprocess still requires that exact version of Threading. |
 | Threading, Threading.Interprocess → Threading.InternalSpecifications | Specifications. | Moves along. |
 | xUnit → xUnitBDD, xUnitMatrix | `ConstructorArgumentForwardingTestCase`'s constructor; `TestCaseDetails` (xUnitBDD only). | Stays, within the xUnit family. |
 
@@ -191,7 +191,7 @@ today, released in six release-families:** the Threading family, the xUnit famil
   `Compze.Threading/v0.18.0-alpha`; a family's first release takes a version above each of its packages' current ones.
   The release-families match the internals: the only grants left are within the Threading family and within the xUnit
   family. Only 2 of 77 utility-only commits spanned two families.
-- **Within the repository, a family references another by project.** The publish workflow then has to refuse a release
+- **Within the repository, a family references another by project.** The publish workflow then has to reject a release
   whose packages depend on a version of another family that no feed serves yet.
 - **The name:** Compze's focused solution `Compze.Utilities.slnx` holds SystemCE, Logging and dependency injection, not
   the utilities. It wants renaming either way.
@@ -199,7 +199,7 @@ today, released in six release-families:** the Threading family, the xUnit famil
 ### DbPool after the split
 
 - **Today:** DbPool's shipped code uses Threading 0.16.3 and Threading.Interprocess 0.17.0, by their public APIs, and
-  through Threading.Interprocess it still brings SystemCE. It keeps a copy of `caf()` and of Threading's awaitables
+  through Threading.Interprocess it still brings SystemCE. It maintains a copy of `caf()` and of Threading's awaitables
   (`Compze.DbPool._internal.Tasks`), because Threading's `caf()` is internal.
 - **After step 1:** it deletes its copy and uses Threading's `caf()`.
 - **After step 4:** Threading.Interprocess no longer depends on SystemCE, so DbPool's whole dependency closure is in the
@@ -218,7 +218,7 @@ utilities' newest release, and Compze's dependency versions have no upper bound.
 
 - **Compze's own tests add an order:** they run DbPool's packages beside the Threading Compze has chosen. So a breaking
   change to an API DbPool uses reaches Compze's tests only after DbPool has released against it, unless the old API is
-  kept: utilities, then DbPool, then Compze.
+  retained: utilities, then DbPool, then Compze.
 - **How often:** 21 changelog entries marked breaking in 60 days. The 6 in Threading.Testing and Must concern tests only,
   which pin a version and adapt as they upgrade. The 15 in Threading and Threading.Interprocess are the candidates for the
   two-release path, where Compze's or DbPool's shipped code used what changed.
@@ -253,7 +253,7 @@ work, some of it prepared before. This one has no protocol to replace, DbPool's 
      `ManagedAllocation`, `TaskTimeoutDiagnosticsCE`, `ExplicitTestInAChildProcess`, `EveryThreadPoolThreadHeld`,
      `TimeAsserter` with `StopwatchCE` and `EnvMultiply`: some 800 lines. DbPool's harness already holds copies of most of
      them, so this would be the third copy. Better: `EveryThreadPoolThreadHeld` becomes public in Threading.Testing, as
-     DbPool's plan already asked, and Compze and DbPool take it from there.
+     DbPool's plan already proposed, and Compze and DbPool take it from there.
    - **Specifications that aren't Threading's:** the four files specifying SystemCE's async locks move to
      Compze.Internals.SystemCE.Tests; Must.Specifications stops using `EntityId`.
    - **Benchmarks:** Threading's three move to a benchmarks sproj of the utilities' repository in step 5.

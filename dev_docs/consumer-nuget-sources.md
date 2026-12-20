@@ -10,7 +10,7 @@ A machine-wide or user-level source also works for local checkouts that inherit 
 
 With package source mapping, add the same pattern to both sources. A more specific pattern wins over a wildcard
 on another source, so an explicit `Compze.*` on only the shared feed would prevent restore once the shared feed prunes
-a version. It keeps every version of the last week, each package's newest 3 and what those depend on
+a version. It retains every version of the last week, each package's newest 3 and what those depend on
 ([its pruning](https://github.com/mlidbom/nuget-feed#pruning)), whether nuget.org has them or not: since 2026-12-10,
 while nuget.org has locked the account, a pruned version is on neither feed.
 Preserve existing patterns and substitute the actual source keys. For another publisher, use its package IDs.

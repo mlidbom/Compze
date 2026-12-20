@@ -4,7 +4,7 @@
 > interner on the domain database. The copies of SQL and the database interfaces below belonged to the
 > original move. See [the current package split](strategic/library-extraction-plan.md#compzetypeidentifiers).
 
-**The whole family moves: the core, Interning, its SQL backends and its DependencyInjection sproj.** Compze keeps none of
+**The whole family moves: the core, Interning, its SQL backends and its DependencyInjection sproj.** Compze retains none of
 its complexity. Compze.DependencyInjection is an fproj of its own, Compze no longer uses any of the core's internals, and
 the interning backends run on copies of Compze.Sql of their own, given their database by Compze. No sproj of the family
 uses any other sproj of Compze's since `76d42991d`, and the interner's specifications live in the family since
@@ -41,7 +41,7 @@ Magnus's decisions so far, on that topic, 2026-12-19:
   - **They lose their log lines,** as Compze.Internals.Logging stays in Compze. "We can always reconsider later, logging is
     not terribly complex": topic
     [Type identifiers blocker: the log lines in the SQL copies](cloyt:topic?id=792965110527448381142eb6f566d731)
-  - **Compze hands the interner its database** through one interface of the interner's per engine, such as
+  - **Compze supplies the interner with its database** through one interface of the interner's per engine, such as
     `IMsSqlTypeIdInternerDatabase`, which it implements and registers: topic
     [Type identifiers blocker: how Compze hands the interner its database](cloyt:topic?id=952f722d8f554e40a09cab27915ccf73).
   - Done in `f1a71cfc8`, `815317990` and `648d4ea5e`.
@@ -88,9 +88,9 @@ What the 14 internal members do for them:
 
 - **Connections to the domain database, from a pool of their own:** `IMsSqlConnectionPool.APoolOfItsOwn`, and its
   counterparts. The interner commits on its own, outside the ambient transaction, often inside a unit of work; from the
-  units of work's pool, it would wait for a connection that only units of work waiting for its lock can give back.
+  units of work's pool, it would wait for a connection that only units of work waiting for its lock can release.
   Compze.Sql's `ConnectionSource` opens the connections either from a configured connection string or through a DbPool
-  that lends the database and never tells its connection string.
+  that lends the database and never exposes its connection string.
 - **The write lock:** an application lock held by a database session, through `SessionScopedLock<TConnection>`, about 50
   lines: a session of a pool of its own, released before it goes back, and thrown away when its take, work or release
   failed.
@@ -121,7 +121,7 @@ still creates its tables where they don't exist, for a host that doesn't.
 ### Why the interner's connections stay apart from the transaction's
 
 Compze.Sql's `DbConnectionPool` runs everything one transaction does on one connection: a second would make the transaction
-distributed, which .NET refuses without MSDTC, Windows' alone. The interner is the deliberate exception, asked about on topic
+distributed, which .NET rejects without MSDTC, Windows' alone. The interner is the deliberate exception, asked about on topic
 [On separate sql connections for typeid interning](cloyt:topic?id=9d1f3f3e3edf4b21b3e51ce8a581cb1c):
 
 - **It never takes part in the transaction.** Every read and write of its runs with the ambient transaction suppressed, so
@@ -129,11 +129,11 @@ distributed, which .NET refuses without MSDTC, Windows' alone. The interner is t
   and `The_interner.cs` specifies it.
 - **Its connections come from a pool of its own,** since `1a3297245` (2026-11-27): from the units of work's pool, MySQL's
   tevent store deadlocked, a unit of work holding a taggregate's lock waiting for a connection only the units of work
-  waiting for that lock could give back.
+  waiting for that lock could release.
 - **Its session never waits for a business transaction's locks:** no SQL outside the interner names its tables, and no
   table has a foreign key to them.
 
-The extracted backends keep both: they suppress the transaction, and open their connections with settings of their own,
+The extracted backends preserve both: they suppress the transaction, and open their connections with settings of their own,
 which gives them a driver pool of their own. So the seam is "open a new connection with these settings", never "give me a
 connection": a host's connection could be its transaction's, and the interner's writes would then roll back with the unit
 of work.
@@ -149,7 +149,7 @@ of work.
 ## The specifications of interning
 
 Since `0bc490135`, Compze.TypeIdentifiers.Interning.Specifications specifies the interner's own behavior, on databases from
-DbPool's packages, an upstream fproj, handed to the interner as `I…TypeIdInternerDatabase`: `TypeId_interning_specification.cs`,
+DbPool's packages, an upstream fproj, passed to the interner as `I…TypeIdInternerDatabase`: `TypeId_interning_specification.cs`,
 `When_a_type_is_first_seen.cs`, `When_the_work_under_the_interner_write_lock_throws.cs` and
 `When_the_interner_cannot_read_its_spelling_table.cs`. In the new fproj, its CI gets the three database servers, as DbPool's
 has, and its `EachDatabaseTheory` a combinations file of its own.
@@ -203,7 +203,7 @@ As in [the library extraction plan](strategic/library-extraction-plan.md)'s "How
 
 1. **In Compze, a Compze release:**
    - Done: the type map's list of its types public (`934126b16`); the copies of Compze.Sql as `Compze.TypeIdentifiers.Sql.*`,
-     with their SystemBX helpers and without their log lines, and the backends on them, with Compze handing them the
+     with their SystemBX helpers and without their log lines, and the backends on them, with Compze supplying them with the
      database (`f1a71cfc8`, `815317990`, `648d4ea5e`).
    - Done: copies of the two `Assembly` helpers in the core, which references Compze.SystemBX and Compze.Threading directly
      (`d894c3c0e`); a sample type of the specifications' own in place of `Compze.Abstractions.EntityId` (`76d42991d`).
@@ -218,7 +218,7 @@ As in [the library extraction plan](strategic/library-extraction-plan.md)'s "How
    servers, publishing, the shared catalog, code policies and the ConsumerProjects copy; then its first release. Magnus:
    "All the latter setup will be handled by the head of the new fproj", on topic
    [Type identifiers blocker: the new repository and its publishing](cloyt:topic?id=e250c93c5de74ad2997e84e704075a58).
-   Exported into that checkout, the history keeps the README commit and a merge commit; exported into a new folder and
+   Exported into that checkout, the history retains the README commit and a merge commit; exported into a new folder and
    force-pushed over the README commit, it starts as DI's and DbPool's do.
 4. **`C-Replace-ProjectsWithPackages` in Compze:** the docs page to its new folder, and the analyzer's project references
    out of `Directory.Build.targets`. Done on 2026-12-19, with the packages at `CompzeTypeIdentifiersVersion`, 0.70.0-alpha.
