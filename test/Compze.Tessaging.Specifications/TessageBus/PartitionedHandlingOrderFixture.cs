@@ -88,13 +88,13 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
    protected void TakeOffline(string key)
    {
       _keysOfThePartitionsHeldOffline[key] = true;
-      _endpoint.ServiceLocator.Resolve<IOrderingPartitions>().TakeOffline(OrderingPartitionId.Named(key));
+      _endpoint.ServiceLocator.Resolve<IOrderingPartitions>().TakeOffline(OrderingPartitionId.FromName(key));
    }
 
    protected void BringOnline(string key)
    {
       _keysOfThePartitionsHeldOffline.TryRemove(key, out _);
-      _endpoint.ServiceLocator.Resolve<IOrderingPartitions>().BringOnline(OrderingPartitionId.Named(key));
+      _endpoint.ServiceLocator.Resolve<IOrderingPartitions>().BringOnline(OrderingPartitionId.FromName(key));
    }
 
    ///<summary>Moves the endpoint's clock on by <paramref name="time"/>.</summary>
@@ -164,8 +164,8 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
       _tessagesThePartitionerWasAskedAbout.Enqueue(tessage);
       return tessage switch
       {
-         KeyedOutsideStep { Key: {} key } => OrderingPartitionId.Named(key),
-         KeyedStep { Key: {} key }        => OrderingPartitionId.Named(key),
+         KeyedOutsideStep { Key: {} key } => OrderingPartitionId.FromName(key),
+         KeyedStep { Key: {} key }        => OrderingPartitionId.FromName(key),
          _                                => null
       };
    }
@@ -193,7 +193,7 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
 
    async Task TakeOfflineThePartitionsHeldOfflineAsync(IRootResolver resolver, CancellationToken _)
    {
-      foreach(var key in _keysOfThePartitionsHeldOffline.Keys) resolver.Resolve<IOrderingPartitions>().TakeOffline(OrderingPartitionId.Named(key));
+      foreach(var key in _keysOfThePartitionsHeldOffline.Keys) resolver.Resolve<IOrderingPartitions>().TakeOffline(OrderingPartitionId.FromName(key));
       await Task.CompletedTask;
    }
 
@@ -201,7 +201,7 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
 
    sealed class TryAgainAfterAMinute : IRetryPolicy<KeyedOutsideStep>
    {
-      public ITommandRetryDecision AfterFailure(KeyedOutsideStep tommand, IFailedTommandHandlingAttempt failedAttempt) => ITommandRetryDecision.RetryAfter(TheWaitBeforeATommandIsTriedAgain);
+      public ITommandRetryDecision Decide(KeyedOutsideStep tommand, IFailedTommandHandlingAttempt failedAttempt) => ITommandRetryDecision.RetryAfter(TheWaitBeforeATommandIsTriedAgain);
    }
 
    class TheEndpoint : ExactlyOnceEndpointDeclaration<TheEndpoint>, IEndpointIdentity
@@ -215,7 +215,7 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
       protected override RetryPolicy RetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.FromMinutes(5));
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
-         endpoint.PartitionTheHandlingOrderBy(_specification.OrderingPartitionOf)
+         endpoint.PartitionHandlingOrderBy(_specification.OrderingPartitionOf)
                  .OnClaimed(_specification.TakeOfflineThePartitionsHeldOfflineAsync)
                  .Registrar.Register(Singleton.For<TimeProvider>().Instance(_specification._clock));
 
@@ -224,7 +224,7 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
          registrar.ForTommand<KeyedOutsideStep, ITommandHandlingAttempt>(_specification.RunAsync, new TommandExecutionPolicy<KeyedOutsideStep>
          {
-            CancelHandlingAttemptAfter = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = new TryAgainAfterAMinute()
+            HandlingAttemptTimeout = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = new TryAgainAfterAMinute()
          });
 
       protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle

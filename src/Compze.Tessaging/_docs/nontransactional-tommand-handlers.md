@@ -16,7 +16,7 @@ static void RegisterTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRe
    registrar.ForTommand<DeleteWorktree, IGitWorktrees>(Delete,
       new TommandExecutionPolicy<DeleteWorktree>
       {
-         CancelHandlingAttemptAfter = TimeSpan.FromMinutes(2),
+         HandlingAttemptTimeout = TimeSpan.FromMinutes(2),
          MaximumConcurrentHandlingAttempts = 4,
          RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.FromHours(1)),
          OnGivingUp = (tommand, givingUp) =>

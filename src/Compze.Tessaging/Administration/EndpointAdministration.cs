@@ -18,14 +18,14 @@ public static class EndpointAdministration
    ///<summary>The first page of tessages marked failed at or after <paramref name="time"/>, oldest mark first.</summary>
    ///<remarks>The inbox timestamps a mark before its transaction commits. Polling from the last mark seen can miss a mark<br/>
    /// with an earlier timestamp that commits later. Observe <see cref="ITessageMarkedFailed"/> and recover from<br/>
-   /// <see cref="IAdministrationTeventsMayHaveBeenMissed.ReadFailedTessagesFrom"/> when notified of a drop.</remarks>
+   /// <see cref="IAdministrationTeventsDropped.EarliestDroppedAt"/> when notified of a drop.</remarks>
    public static IAdministrationTuery<FailedTessagesPage> FailedTessagesMarkedSince(DateTimeOffset time) =>
       new FailedTessagesPageLink(FailedTessagesCursor.MarkedSince(time.UtcDateTime));
 
    ///<summary>The first page of failed tessages assignable to <typeparamref name="TTessage"/>, marked at or after<br/>
    /// <paramref name="markedSince"/> when supplied. Each is deserialized by the endpoint. For a tevent the filter applies to the wrapped tevent.</summary>
    ///<remarks>Mark times precede commit. Polling from the last mark seen can skip an earlier timestamp that commits later.<br/>
-   /// Observe <see cref="ITessageMarkedFailed{TTessage}"/> and use <see cref="IAdministrationTeventsMayHaveBeenMissed.ReadFailedTessagesFrom"/> to recover missed marks.</remarks>
+   /// Observe <see cref="ITessageMarkedFailed{TTessage}"/> and use <see cref="IAdministrationTeventsDropped.EarliestDroppedAt"/> to recover missed marks.</remarks>
    ///<remarks>While this endpoint does not own its inbox, each typed page refreshes its type catalog to include failures marked by the running owner.<br/>
    /// If a matching tessage cannot be deserialized, reading its page fails. <see cref="FailedTessages"/> still provides its stored body and retry tommand.</remarks>
    public static IAdministrationTuery<FailedTessagesPage<TTessage>> FailedTessagesOf<TTessage>(DateTimeOffset? markedSince = null) where TTessage : ITessage =>

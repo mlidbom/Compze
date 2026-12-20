@@ -14,10 +14,10 @@ sealed class TaggregateTables : ITaggregateTables
 
    internal TaggregateTables(IMemoryImageStateStoreSqlLayer sqlLayer) => _sqlLayer = sqlLayer;
 
-   public async Task RunHoldingTheTablesAsync(string purpose, WaitTimeout waitingAtMost, Func<DbConnection, CancellationToken, Task> batch, CancellationToken cancellationToken = default)
+   public async Task RunWithTablesLockedAsync(string purpose, WaitTimeout timeout, Func<DbConnection, CancellationToken, Task> batch, CancellationToken cancellationToken = default)
    {
-      if(!await _sqlLayer.TryRunWithTablesLockedAsync(purpose, waitingAtMost, session => batch(session, cancellationToken), cancellationToken).caf())
-         throw CreateLockTimeoutException(purpose, await _sqlLayer.GetDatabaseDescriptionAsync().caf(), await _sqlLayer.FindTablesLockHolderAsync().caf(), waitingAtMost);
+      if(!await _sqlLayer.TryRunWithTablesLockedAsync(purpose, timeout, session => batch(session, cancellationToken), cancellationToken).caf())
+         throw CreateLockTimeoutException(purpose, await _sqlLayer.GetDatabaseDescriptionAsync().caf(), await _sqlLayer.FindTablesLockHolderAsync().caf(), timeout);
    }
 
    ///<summary>The lock timeout of the batch for <paramref name="purpose"/>, which waited <paramref name="timeout"/> for the tables in<br/>

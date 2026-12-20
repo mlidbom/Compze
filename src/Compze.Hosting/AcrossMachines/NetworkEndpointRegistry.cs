@@ -42,9 +42,9 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    readonly IFailuresReportedOncePerRun _attemptsThatFindTheServerNotThere;
 
    ///<summary>Opens the registry named <paramref name="registryName"/> on the <see cref="EndpointRegistryServer"/> that<br/>
-   /// listens at <paramref name="registryServerListensAt"/>: an <see cref="IPEndPoint"/>, or a <see cref="DnsEndPoint"/> for a<br/>
+   /// listens at <paramref name="serverAddress"/>: an <see cref="IPEndPoint"/>, or a <see cref="DnsEndPoint"/> for a<br/>
    /// server known by its host name. Returns at once, and connects in the background.</summary>
-   public static NetworkEndpointRegistry OpenOnServerAt(string registryName, EndPoint registryServerListensAt) => new(registryName, registryServerListensAt);
+   public static NetworkEndpointRegistry Open(string registryName, EndPoint serverAddress) => new(registryName, serverAddress);
 
    NetworkEndpointRegistry(string registryName, EndPoint registryServerListensAt)
    {

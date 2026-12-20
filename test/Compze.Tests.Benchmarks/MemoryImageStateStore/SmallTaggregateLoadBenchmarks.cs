@@ -57,7 +57,7 @@ public class SmallTaggregateLoadBenchmarks
       NotesFolder.Delete(recursive: true);
    }
 
-   [Benchmark] public ChangesFoundInStorage LoadAllNotes() => _store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
+   [Benchmark] public StorageChanges LoadAllNotes() => _store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
    static IDependencyInjectionContainer BuildStoreContainer(int maxThreads)
    {
@@ -67,7 +67,7 @@ public class SmallTaggregateLoadBenchmarks
               {
                  store.Taggregate(Note.Empty)
                       .LoadOnThreads(maxThreads)
-                      .StoreInJsonFiles(NotesFolder, files => files.FolderOf<Note>("notes"));
+                      .StoreInJsonFiles(NotesFolder, files => files.UseFolder<Note>("notes"));
                  JAStudioStyleIndexes.DeclareIndexes(store);
               })
              .LocalTessagingEngine(_ => {});

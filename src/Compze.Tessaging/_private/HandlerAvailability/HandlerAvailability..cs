@@ -18,7 +18,7 @@ static class HandlerAvailabilityRegistrar
 {
    internal static IComponentRegistrar HandlerAvailability(this IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<IHandlerAvailability>().CreatedBy(
-            (ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerRoster roster, HandlerAvailabilityTimeout patience)
+            (ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerMap roster, HandlerAvailabilityTimeout patience)
                => new HandlerAvailability(router, peerRegistry, roster, patience)));
 }
 
@@ -27,10 +27,10 @@ partial class HandlerAvailability : IHandlerAvailability
 {
    readonly ITessagingRouter _router;
    readonly IPeerRegistry _peerRegistry;
-   readonly TessageHandlerRoster _roster;
+   readonly TessageHandlerMap _roster;
    readonly HandlerAvailabilityTimeout _patience;
 
-   internal HandlerAvailability(ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerRoster roster, HandlerAvailabilityTimeout patience)
+   internal HandlerAvailability(ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerMap roster, HandlerAvailabilityTimeout patience)
    {
       _router = router;
       _peerRegistry = peerRegistry;

@@ -106,15 +106,15 @@ public class LoadingFromTablesBenchmarks
 
    [IterationCleanup] public Task DisposeFreshStoreAsync() => _freshStore.StopTheEngineAndDisposeAsync();
 
-   [Benchmark(Baseline = true)] public ChangesFoundInStorage LoadAllRowsWithoutCache() => Load();
+   [Benchmark(Baseline = true)] public StorageChanges LoadAllRowsWithoutCache() => Load();
 
-   [Benchmark] public ChangesFoundInStorage LoadWithEmptyCache() => Load();
+   [Benchmark] public StorageChanges LoadWithEmptyCache() => Load();
 
-   [Benchmark] public ChangesFoundInStorage LoadWithFullCache() => Load();
+   [Benchmark] public StorageChanges LoadWithFullCache() => Load();
 
-   [Benchmark] public ChangesFoundInStorage LoadWithPartiallyStaleCache() => Load();
+   [Benchmark] public StorageChanges LoadWithPartiallyStaleCache() => Load();
 
-   ChangesFoundInStorage Load() => _freshStore.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
+   StorageChanges Load() => _freshStore.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
    static IDependencyInjectionContainer BuildStoreContainer(bool useLoadCache)
    {
@@ -125,7 +125,7 @@ public class LoadingFromTablesBenchmarks
              .MemoryImageStateStore(store => store.Taggregate(CachedNote.Empty)
                                                   .StoreInDomainDatabase(rows =>
                                                    {
-                                                      if(useLoadCache) rows.StartingFromAMemoryPackCache(CacheFolder);
+                                                      if(useLoadCache) rows.UseMemoryPackCache(CacheFolder);
                                                    }))
              .LocalTessagingEngine(_ => {});
       return builder.Build();

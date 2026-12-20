@@ -24,7 +24,7 @@ public sealed class BestEffortEndpointBuilder : EndpointBuilder
    /// for a tessage type whose declared contract demands exactly-once delivery could never be honored: advertising it would<br/>
    /// pull exactly-once traffic the endpoint must reject, stalling every sender's in-order delivery to it — and silently<br/>
    /// downgrading the guarantee instead is data loss dressed as success.</summary>
-   private protected override ISet<TypeId> ValidateRosterAndGetAdvertisedTypeIds(TessageHandlerRoster roster)
+   private protected override ISet<TypeId> ValidateRosterAndGetAdvertisedTypeIds(TessageHandlerMap roster)
    {
       var typesDemandingExactlyOnceDelivery = roster.RegisteredTypesDemandingExactlyOnceDelivery();
       State.Assert(typesDemandingExactlyOnceDelivery.Count == 0,

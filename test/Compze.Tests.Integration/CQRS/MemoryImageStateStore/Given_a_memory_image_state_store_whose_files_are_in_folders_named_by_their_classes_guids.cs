@@ -38,7 +38,7 @@ public abstract class Given_a_memory_image_state_store_whose_files_are_in_folder
                                                            .Taggregate(dependencies => new StoredTaggedNote(dependencies))
                                                            .StoreInJsonFiles(_folder, files =>
                                                             {
-                                                               files.OnAFileSystemInMemory().FolderOf<StoredVocab>().FolderOf<StoredSentence>("sentences");
+                                                               files.UseInMemoryFileSystem().UseFolder<StoredVocab>().UseFolder<StoredSentence>("sentences");
                                                                declareTaggedNoteFolder(files);
                                                             }));
       builder.Registrar.LocalTessagingEngine(_ => {});
@@ -51,7 +51,7 @@ public abstract class Given_a_memory_image_state_store_whose_files_are_in_folder
 
    ITaggregateJsonFiles JsonFiles => _store.RootResolver.Resolve<ITaggregateJsonFiles>();
 
-   IFileSystemInMemory Files => _store.RootResolver.Resolve<IFileSystemInMemory>();
+   IInMemoryFileSystem Files => _store.RootResolver.Resolve<IInMemoryFileSystem>();
 
    void RunInUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
@@ -62,7 +62,7 @@ public abstract class Given_a_memory_image_state_store_whose_files_are_in_folder
       : Given_a_memory_image_state_store_whose_files_are_in_folders_named_by_their_classes_guids
    {
       public whose_tagged_notes_are_in_a_folder_named_for_them_after_a_unit_of_work_adds_a_vocab_and_a_sentence()
-         : base(files => files.FolderOf<StoredTaggedNote>("tagged-notes")) =>
+         : base(files => files.UseFolder<StoredTaggedNote>("tagged-notes")) =>
          RunInUnitOfWork(taggregates =>
          {
             StoredVocab.Create(taggregates, VocabId, "taberu");
@@ -84,11 +84,11 @@ public abstract class Given_a_memory_image_state_store_whose_files_are_in_folder
    {
       readonly string _firstUseFailure;
 
-      public whose_tagged_notes_folder_is_declared_with_no_name_though_their_class_is_mapped_to_no_guid() : base(files => files.FolderOf<StoredTaggedNote>()) =>
+      public whose_tagged_notes_folder_is_declared_with_no_name_though_their_class_is_mapped_to_no_guid() : base(files => files.UseFolder<StoredTaggedNote>()) =>
          _firstUseFailure = Invoking(() => _store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage()).Must().Throw<Exception>().Which.GetBaseException().Message;
 
       [PCT] public void the_stores_first_use_fails_naming_the_tagged_note_class() => _firstUseFailure.Must().Contain(typeof(StoredTaggedNote).FullName!);
       [PCT] public void the_failure_says_to_map_the_class() => _firstUseFailure.Must().Contain($"map.Map<{nameof(StoredTaggedNote)}>");
-      [PCT] public void the_failure_says_to_name_its_folder_instead() => _firstUseFailure.Must().Contain($"FolderOf<{nameof(StoredTaggedNote)}>(");
+      [PCT] public void the_failure_says_to_name_its_folder_instead() => _firstUseFailure.Must().Contain($"UseFolder<{nameof(StoredTaggedNote)}>(");
    }
 }

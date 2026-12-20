@@ -48,9 +48,9 @@ public class Given_a_memory_image_state_store_stored_in_files_holding_2500_vocab
                                                      return GetMeaningKeys(vocab.Meaning);
                                                   })
                                                  .Index<ThreadRecordingVocab, int>(vocab => [vocab.Meaning.Length])
-                                                 .StoreInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache()
-                                                                                                .OnAFileSystemInMemory()
-                                                                                                .FolderOf<ThreadRecordingVocab>("vocab")));
+                                                 .StoreInJsonFiles(_folder, files => files.UseMemoryPackCache()
+                                                                                                .UseInMemoryFileSystem()
+                                                                                                .UseFolder<ThreadRecordingVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _store = builder.Build();
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
@@ -62,7 +62,7 @@ public class Given_a_memory_image_state_store_stored_in_files_holding_2500_vocab
 
    RecordedThreads RestoringThreads => _store.RootResolver.Resolve<RecordedThreads>();
 
-   IFileSystemInMemory Files => _store.RootResolver.Resolve<IFileSystemInMemory>();
+   IInMemoryFileSystem Files => _store.RootResolver.Resolve<IInMemoryFileSystem>();
 
    string CacheFile => Path.Combine(_folder.FullName, ".state-store", "vocab.load-cache");
 

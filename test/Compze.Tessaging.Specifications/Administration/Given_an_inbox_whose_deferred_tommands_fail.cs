@@ -43,7 +43,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
    Type _expectedFailure = typeof(IntentionalHandlerFailureException);
    ExactlyOnceEndpoint _endpoint = null!;
 
-   IAdministrationNavigator Administration => _endpoint.ServiceLocator.Resolve<ITessagingAdministration>().ThisEndpoint;
+   IAdministrationNavigator Administration => _endpoint.ServiceLocator.Resolve<ITessagingAdministration>().Navigator;
 
    async Task StartAsync(int? queueCapacity = null)
    {
@@ -164,7 +164,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       await StartAsync();
       await using var otherHost = CurrentTestsEndpointHost.Create(_rootContainer);
       var otherEndpoint = otherHost.RegisterEndpoint(new Declaration(this, queueCapacity: null));
-      var reader = otherEndpoint.ServiceLocator.Resolve<ITessagingAdministration>().ThisEndpoint;
+      var reader = otherEndpoint.ServiceLocator.Resolve<ITessagingAdministration>().Navigator;
       var tuery = EndpointAdministration.FailedTessagesOf<IExactlyOnceTommand>();
       (await reader.GetAsync(tuery)).FailedTessages.Must().BeEmpty();
 
@@ -197,7 +197,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       {
          _firstMark.TrySetResult(marked);
       }
-      if(tevent is IAdministrationTeventsMayHaveBeenMissed missed) _readFrom.TrySetResult(missed.ReadFailedTessagesFrom);
+      if(tevent is IAdministrationTeventsDropped missed) _readFrom.TrySetResult(missed.EarliestDroppedAt);
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -245,9 +245,9 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
 
       protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) => observe
          .ForTevent((IAdministrationTevent tevent, IScopeResolver _) => _specification.ObserveAsync(tevent))
-         .ForTevent((IAdministrationTeventsMayHaveBeenMissed missed, IScopeResolver _) =>
+         .ForTevent((IAdministrationTeventsDropped missed, IScopeResolver _) =>
          {
-            _specification._noticeForAnyObserver.TrySetResult(missed.ReadFailedTessagesFrom);
+            _specification._noticeForAnyObserver.TrySetResult(missed.EarliestDroppedAt);
             return Task.CompletedTask;
          })
          .ForTevent((ITessageMarkedFailed<IExactlyOnceTommand> mark, IScopeResolver _) =>

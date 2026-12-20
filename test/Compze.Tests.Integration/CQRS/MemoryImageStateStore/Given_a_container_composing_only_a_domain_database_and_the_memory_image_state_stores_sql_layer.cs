@@ -30,7 +30,7 @@ public class Given_a_container_composing_only_a_domain_database_and_the_memory_i
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      await _container.RootResolver.Resolve<ITaggregateTables>().RunHoldingTheTablesAsync("a conversion knowing no taggregate classes", WaitTimeout.Zero, async (session, cancellation) =>
+      await _container.RootResolver.Resolve<ITaggregateTables>().RunWithTablesLockedAsync("a conversion knowing no taggregate classes", WaitTimeout.Zero, async (session, cancellation) =>
       {
          await using var command = session.CreateCommand();
          command.CommandText = "SELECT COUNT(*) FROM MemoryImageStateStoreTaggregate";

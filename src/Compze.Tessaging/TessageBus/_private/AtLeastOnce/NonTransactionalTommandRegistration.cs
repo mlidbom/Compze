@@ -13,7 +13,7 @@ abstract class NonTransactionalTommandRegistration
    internal abstract int MaximumConcurrentTries { get; }
    internal abstract TimeSpan CancelTryAfter { get; }
    internal abstract Task<TommandHandlerResult> InvokeAsync(IAtLeastOnceTommand tommand, IScopeResolver scope, TommandTryLifetime lifetime);
-   internal abstract ITommandRetryDecision AfterFailure(IAtLeastOnceTommand tommand, IFailedTommandHandlingAttempt failure);
+   internal abstract ITommandRetryDecision Decide(IAtLeastOnceTommand tommand, IFailedTommandHandlingAttempt failure);
    internal abstract TommandHandlerResult OnGivingUp(IAtLeastOnceTommand tommand, IGivingUpContext context);
 
    ///<summary>Whether a tommand whose failure no try can mend, such as one the endpoint can't deserialize, is marked failed at its<br/>
@@ -56,7 +56,7 @@ abstract class NonTransactionalTommandRegistration
       {
          Argument.NotNull(policy);
          Argument.NotNull(policy.RetryPolicy);
-         Argument.Assert(policy.MaximumConcurrentHandlingAttempts > 0 && policy.CancelHandlingAttemptAfter > TimeSpan.Zero);
+         Argument.Assert(policy.MaximumConcurrentHandlingAttempts > 0 && policy.HandlingAttemptTimeout > TimeSpan.Zero);
          Argument.Assert(!typeof(IMustBeHandledTransactionally).IsAssignableFrom(typeof(TTommand)),
                          $"{typeof(TTommand)} requires transactional handling and cannot use a nontransactional handler.");
          _invoke = invoke;
@@ -64,9 +64,9 @@ abstract class NonTransactionalTommandRegistration
       }
 
       internal override int MaximumConcurrentTries => _policy.MaximumConcurrentHandlingAttempts;
-      internal override TimeSpan CancelTryAfter => _policy.CancelHandlingAttemptAfter;
+      internal override TimeSpan CancelTryAfter => _policy.HandlingAttemptTimeout;
       internal override Task<TommandHandlerResult> InvokeAsync(IAtLeastOnceTommand tommand, IScopeResolver scope, TommandTryLifetime lifetime) => _invoke((TTommand)tommand, scope, lifetime);
-      internal override ITommandRetryDecision AfterFailure(IAtLeastOnceTommand tommand, IFailedTommandHandlingAttempt failure) => _policy.RetryPolicy.AfterFailure((TTommand)tommand, failure);
+      internal override ITommandRetryDecision Decide(IAtLeastOnceTommand tommand, IFailedTommandHandlingAttempt failure) => _policy.RetryPolicy.Decide((TTommand)tommand, failure);
       internal override TommandHandlerResult OnGivingUp(IAtLeastOnceTommand tommand, IGivingUpContext context)
          => _policy.OnGivingUp is {} produce ? produce((TTommand)tommand, context) : new TommandHandlerResult();
 

@@ -32,7 +32,7 @@ public class Given_a_memory_image_state_store_persisting_vocabs_built_with_two_s
       builder.Registrar.Register(Singleton.For<VocabDictionary>().CreatedBy(() => new VocabDictionary()),
                                  Singleton.For<VocabReadings>().CreatedBy(() => new VocabReadings()));
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(TrackedTransient.For<StoredVocab>().CreatedBy((TaggregateDependencies dependencies, VocabDictionary dictionary, VocabReadings readings) => new StoredVocab(dependencies, dictionary, readings)))
-                                                 .StoreInJsonFiles(_folder, files => files.OnAFileSystemInMemory().FolderOf<StoredVocab>("vocab")));
+                                                 .StoreInJsonFiles(_folder, files => files.UseInMemoryFileSystem().UseFolder<StoredVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
       RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));

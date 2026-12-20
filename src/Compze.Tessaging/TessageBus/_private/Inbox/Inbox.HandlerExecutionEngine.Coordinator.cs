@@ -26,10 +26,10 @@ partial class Inbox
    {
       //refactor: Consider moving all tessage type specific responsibilities into the tessage class or other class. Probably create more subtypes so that no type checking is required. See also inbox.
       // ReSharper disable once ArrangeTypeMemberModifiers ReSharper is confused: a nested class is private without it, and the engine hands out an AdmissionOfATessageSentToItself.
-      internal partial class Coordinator(ITessagesInFlightTracker globalStateTracker, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, TessageHandlerRoster roster, OrderingPartitioner orderingPartitioner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointId endpointId, InboxClock clock) : IDisposable
+      internal partial class Coordinator(ITessagesInFlightTracker globalStateTracker, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, TessageHandlerMap roster, OrderingPartitioner orderingPartitioner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointId endpointId, InboxClock clock) : IDisposable
       {
          readonly ITaskRunner _taskRunner = taskRunner;
-         readonly TessageHandlerRoster _roster = roster;
+         readonly TessageHandlerMap _roster = roster;
          readonly OrderingPartitioner _orderingPartitioner = orderingPartitioner;
          readonly ITessageStorage _tessageStorage = tessageStorage;
          readonly IScopeFactory _scopeFactory = scopeFactory;
@@ -236,13 +236,13 @@ partial class Inbox
          /// unless its handlers all gave up their place, in the ordering partition named for it or else in the endpoint's order.</summary>
          PlaceInTheHandlingOrder PlaceInTheHandlingOrderOf(TransportTessage.InComing tessage, NonTransactionalTommandRegistration? registration, InboxHandlingChoices inboxHandling) =>
             registration != null ? _orderingPartitioner.PlaceOf(tessage, inNoOrderingPartition: PlaceInTheHandlingOrder.None)
-            : inboxHandling.Order == HandlingOrder.AsAdmitted ? _orderingPartitioner.PlaceOf(tessage, inNoOrderingPartition: PlaceInTheHandlingOrder.InTheEndpointsOrder)
+            : inboxHandling.Order == HandlingOrder.Ordered ? _orderingPartitioner.PlaceOf(tessage, inNoOrderingPartition: PlaceInTheHandlingOrder.InTheEndpointsOrder)
             : PlaceInTheHandlingOrder.None;
 
          //Refactor: Switching should not be necessary. See also inbox.
          InboxHandlingChoices InboxHandlingOf(TransportTessage.InComing tessage) =>
             tessage.TessageTypeId.Type == typeof(ScheduledTeventPublication)
-               ? InboxHandlingChoices.Chosen(HandlingOrder.None, transactionTimeout: null)
+               ? InboxHandlingChoices.Chosen(HandlingOrder.Unordered, transactionTimeout: null)
                : tessage.TessageTypeEnum switch
             {
                TransportTessageType.ExactlyOnceTevent  => _roster.InboxHandlingOfTheTevent(tessage.TessageTypeId.Type),

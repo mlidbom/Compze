@@ -12,7 +12,7 @@ namespace Compze.Tessaging._private.Transport.NamedPipes;
 /// when there is none: a server publishes its address only once its pipe exists, so a missing pipe is a server that is<br/>
 /// gone. While the pipe exists it goes on trying to connect, in short waits, until it is cancelled.</remarks>
 ///<remarks>A pipe's name says which version of the protocol its server speaks. To a pipe of another version it does<br/>
-/// not connect: it throws an <see cref="EndpointSpeaksAnotherProtocolVersionException"/>, whether the pipe exists or not.</remarks>
+/// not connect: it throws an <see cref="ProtocolVersionMismatchException"/>, whether the pipe exists or not.</remarks>
 ///<remarks>The pipe is read and written with blocking calls only (see <see cref="IConnectionOpener"/>), which takes a different<br/>
 /// pipe on each kind of system. On Windows, an <see cref="OverlappedPipeStream"/>. Elsewhere .NET's pipes are Unix domain<br/>
 /// sockets, so the pipe is created without <see cref="PipeOptions.Asynchronous"/> and never used asynchronously, which keeps<br/>
@@ -25,7 +25,7 @@ sealed class NamedPipeConnectionOpener : IConnectionOpener
    {
       var pipeName = NamedPipeAddress.PipeNameFrom(address);
       if(NamedPipeAddress.VersionSpokenByTheServerOf(pipeName) is {} serversVersion && serversVersion != ExchangeFraming.Version)
-         throw new EndpointSpeaksAnotherProtocolVersionException(thisProcessSpeaks: ExchangeFraming.Version, theEndpointSpeaks: serversVersion);
+         throw new ProtocolVersionMismatchException(thisProcessSpeaks: ExchangeFraming.Version, theEndpointSpeaks: serversVersion);
 
       var options = OperatingSystem.IsWindows() ? PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly : PipeOptions.CurrentUserOnly;
       var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, options);

@@ -8,7 +8,7 @@ namespace Compze.Teventive.MemoryImageStateStore;
 ///<summary>Declares, for a memory image state store with its storage in the domain database's tables<br/>
 /// (<see cref="MemoryImageStateStoreBuilder.StoreInDomainDatabase"/>), the cache the store starts from, if any.</summary>
 ///<remarks>A cache is plugged in by a package of its own, such as Compze.Teventive.MemoryImageStateStore.MemoryPack's<br/>
-/// <c>StartingFromAMemoryPackCache(folder)</c>.</remarks>
+/// <c>UseMemoryPackCache(folder)</c>.</remarks>
 public sealed class TaggregateRowsBuilder
 {
    internal TaggregateRowsBuilder() {}

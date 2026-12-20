@@ -103,7 +103,7 @@ only what its endpoint actually uses:
 | Override | Meaning |
 |---|---|
 | `RequiredPeers` | peers this endpoint requires by id; everything published before a required peer's first contact is held for it |
-| `PeersNotQueuedFor` | peers this endpoint deliberately keeps nothing for — the per-peer opt-down from queue-while-down |
+| `UnqueuedPeers` | peers this endpoint deliberately keeps nothing for — the per-peer opt-down from queue-while-down |
 | `HandlerAvailabilityTimeout` | how long a send with no live route waits for one to appear before failing loud |
 
 **Registration overrides** — one virtual method per tessage-handler kind, each receiving *the minimal

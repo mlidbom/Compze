@@ -75,7 +75,7 @@ public class Given_a_met_distributed_tessaging_subscriber_the_publisher_does_not
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
 
       ///<summary>The opt-down itself: the publisher declares, peer by peer, that it keeps nothing for this one.</summary>
-      protected override IReadOnlyList<EndpointId> PeersNotQueuedFor => [SubscriberEndpointDeclaration.Id];
+      protected override IReadOnlyList<EndpointId> UnqueuedPeers => [SubscriberEndpointDeclaration.Id];
    }
 
    class SubscriberEndpointDeclaration : BestEffortEndpointDeclaration<SubscriberEndpointDeclaration>, IEndpointIdentity

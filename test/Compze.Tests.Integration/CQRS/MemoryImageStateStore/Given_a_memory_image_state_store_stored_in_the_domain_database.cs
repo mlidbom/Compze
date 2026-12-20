@@ -119,7 +119,7 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
 
       public class and_the_memory_image_loads_from_its_tables_again : after_a_unit_of_work_adds_a_vocab
       {
-         readonly ChangesFoundInStorage _changes;
+         readonly StorageChanges _changes;
 
          public and_the_memory_image_loads_from_its_tables_again() => _changes = GetStore(MemoryImage).LoadFromStorage();
 

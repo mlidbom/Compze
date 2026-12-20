@@ -21,12 +21,12 @@ sealed class TeventObservationRegistrar : HandlerRegistrar, ITeventObservationRe
          return Task.CompletedTask;
       });
 
-   public ITeventObservationRegistrar ForTeventsOfEachUnitOfWork<TTevent>(Func<IReadOnlyList<TTevent>, IScopeResolver, Task> observer) where TTevent : ITevent =>
-      Add(TeventObserverRegistration.ForTeventsOfEachUnitOfWork(observer));
+   public ITeventObservationRegistrar ForTeventsPerUnitOfWork<TTevent>(Func<IReadOnlyList<TTevent>, IScopeResolver, Task> observer) where TTevent : ITevent =>
+      Add(TeventObserverRegistration.ForTeventsPerUnitOfWork(observer));
 
    //One dispatch path, as for ForTevent.
-   public ITeventObservationRegistrar ForTeventsOfEachUnitOfWork<TTevent>(Action<IReadOnlyList<TTevent>, IScopeResolver> observer) where TTevent : ITevent =>
-      ForTeventsOfEachUnitOfWork<TTevent>((tevents, scope) =>
+   public ITeventObservationRegistrar ForTeventsPerUnitOfWork<TTevent>(Action<IReadOnlyList<TTevent>, IScopeResolver> observer) where TTevent : ITevent =>
+      ForTeventsPerUnitOfWork<TTevent>((tevents, scope) =>
       {
          observer(tevents, scope);
          return Task.CompletedTask;

@@ -49,7 +49,7 @@ public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_wo
       builder.Registrar.RequireIntegrationTestTypeMappings()
              .LocalTessagingEngine(_ => {})
              .MemoryImageStateStore(store => store.Taggregate(dependencies => new BookPile(dependencies))
-                                                  .StoreInJsonFiles(_folder.Directory, files => files.FolderOf<BookPile>("piles")));
+                                                  .StoreInJsonFiles(_folder.Directory, files => files.UseFolder<BookPile>("piles")));
       return builder.Build();
    }
 

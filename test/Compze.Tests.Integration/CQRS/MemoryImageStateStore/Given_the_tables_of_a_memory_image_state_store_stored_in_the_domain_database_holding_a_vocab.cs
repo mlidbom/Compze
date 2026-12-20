@@ -70,7 +70,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.RegisterTestDomainDatabaseWithMemoryImageSqlLayer(DomainDatabase);
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                                                                          .WaitingForAnotherMemoryImageToReleaseTheStorage(tablesLockTimeout)
+                                                                                                          .WaitForStorageRelease(tablesLockTimeout)
                                                                                                           .StoreInDomainDatabase());
       builder.Registrar.LocalTessagingEngine(_ => {});
       return builder.Build();
@@ -129,7 +129,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _batchResult = await Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Zero, async (session, cancellation) =>
+         _batchResult = await Tables.RunWithTablesLockedAsync(Purpose, WaitTimeout.Zero, async (session, cancellation) =>
          {
             var rows = await CountRowsAsync(session, cancellation);
             await DeleteAllRows(session, cancellation);
@@ -152,12 +152,12 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
       {
          await base.InitializeAsyncInternal();
          var holding = IThreadGate.NewClosed(WaitTimeout.Seconds(15));
-         var batchTask = Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Zero, async (_, cancellation) => await holding.AwaitPassThroughAsync(cancellation));
+         var batchTask = Tables.RunWithTablesLockedAsync(Purpose, WaitTimeout.Zero, async (_, cancellation) => await holding.AwaitPassThroughAsync(cancellation));
          try
          {
             await holding.AwaitQueueLengthEqualToAsync(1);
             _memoryImageLockTimeout = Invoking(() => GetReader(CreateMemoryImage()).TryGet<StoredVocab>(VocabId, out _)).Must().Throw<TimeoutException>().Which;
-            _secondBatchLockTimeout = (await InvokingAsync(async () => await Tables.RunHoldingTheTablesAsync("a second batch", WaitTimeout.Zero, (_, _) =>
+            _secondBatchLockTimeout = (await InvokingAsync(async () => await Tables.RunWithTablesLockedAsync("a second batch", WaitTimeout.Zero, (_, _) =>
                                                                        {
                                                                           _hasSecondBatchRun = true;
                                                                           return Task.CompletedTask;
@@ -193,7 +193,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
          await base.InitializeAsyncInternal();
          var holding = IThreadGate.NewClosed(WaitTimeout.Seconds(15));
          var loaded = IThreadGate.NewOpen(WaitTimeout.Seconds(15));
-         var batchTask = Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Zero, async (session, cancellation) =>
+         var batchTask = Tables.RunWithTablesLockedAsync(Purpose, WaitTimeout.Zero, async (session, cancellation) =>
          {
             await DeleteAllRows(session, cancellation);
             await holding.AwaitPassThroughAsync(cancellation);
@@ -230,7 +230,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _propagatedException = (await InvokingAsync(async () => await Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Zero, (_, _) => throw _thrown)).Must().ThrowAsync<Exception>()).Which;
+         _propagatedException = (await InvokingAsync(async () => await Tables.RunWithTablesLockedAsync(Purpose, WaitTimeout.Zero, (_, _) => throw _thrown)).Must().ThrowAsync<Exception>()).Which;
       }
 
       [PCT] public void the_batchs_exception_comes_out_of_the_call() => _propagatedException.Must().Satisfy(it => ReferenceEquals(it, _thrown));
@@ -256,7 +256,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
       {
          await base.InitializeAsyncInternal();
          _ = GetReader(MemoryImage).Get<StoredVocab>(VocabId);
-         _lockTimeout = (await InvokingAsync(async () => await Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Zero, (_, _) =>
+         _lockTimeout = (await InvokingAsync(async () => await Tables.RunWithTablesLockedAsync(Purpose, WaitTimeout.Zero, (_, _) =>
                                                      {
                                                         _hasBatchRun = true;
                                                         return Task.CompletedTask;
@@ -279,7 +279,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            var batchTask = Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Seconds(10), CountRowsAsync);
+            var batchTask = Tables.RunWithTablesLockedAsync(Purpose, WaitTimeout.Seconds(10), CountRowsAsync);
             await Task.Delay(TimeSpan.FromMilliseconds(300)); //The batch has begun waiting by then, far more often than not; if not, it takes the free tables later.
             await DisposeMemoryImageAsync(MemoryImage);
             await batchTask.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the batch waiting for the memory image to release the tables");
@@ -308,7 +308,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
          var lockSession = ConnectionOfADatabaseCommand.During(() => _ = GetReader(_memoryImage).Get<StoredVocab>(VocabId),
                                                                command => command.Parameters.Contains("LockName") && Equals(command.Parameters["LockName"].Value, TablesLock));
          ServerDatabaseSessions.EndTheSessionOf(ReservedDatabase, lockSession);
-         await Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Seconds(10), (_, _) =>
+         await Tables.RunWithTablesLockedAsync(Purpose, WaitTimeout.Seconds(10), (_, _) =>
          {
             _unitOfWorkFailure = Invoking(() => RunInUnitOfWork(_memoryImage, store => store.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat")))
                                                .Must().Throw<TransactionAbortedException>().Which;

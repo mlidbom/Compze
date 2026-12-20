@@ -31,7 +31,7 @@ public class Given_a_best_effort_endpoint : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      _failedTessages = await Administration.ThisEndpoint.GetAsync(EndpointAdministration.FailedTessages);
+      _failedTessages = await Administration.Navigator.GetAsync(EndpointAdministration.FailedTessages);
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
@@ -45,13 +45,13 @@ public class Given_a_best_effort_endpoint : UniversalTestBase
       await InvokingAsync(async () =>
       {
          using var transaction = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
-         await Administration.ThisEndpoint.GetAsync(EndpointAdministration.FailedTessages);
+         await Administration.Navigator.GetAsync(EndpointAdministration.FailedTessages);
       }).Must().ThrowAsync<TransactionPolicyViolationException>();
 
    [PCT] public async Task its_administration_navigator_refuses_null_tueries_and_tommands()
    {
-      await InvokingAsync(() => Administration.ThisEndpoint.GetAsync<FailedTessagesPage>(null!)).Must().ThrowAsync<ArgumentNullException>();
-      await InvokingAsync(() => Administration.ThisEndpoint.PostAsync(null!)).Must().ThrowAsync<ArgumentNullException>();
+      await InvokingAsync(() => Administration.Navigator.GetAsync<FailedTessagesPage>(null!)).Must().ThrowAsync<ArgumentNullException>();
+      await InvokingAsync(() => Administration.Navigator.PostAsync(null!)).Must().ThrowAsync<ArgumentNullException>();
    }
 
    class Declaration : BestEffortEndpointDeclaration<Declaration>, IEndpointIdentity

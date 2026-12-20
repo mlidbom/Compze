@@ -9,7 +9,7 @@ using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore.MemoryPack._private;
 
-///<summary>The load cache format <see cref="TaggregateFilesBuilderMemoryPackCE.StartingFromAMemoryPackCache"/> plugs in: each class's snapshots,<br/>
+///<summary>The load cache format <see cref="TaggregateFilesBuilderMemoryPackCE.UseMemoryPackCache"/> plugs in: each class's snapshots,<br/>
 /// stored with MemoryPack, which reads them back far faster than the JSON they come from.</summary>
 ///<remarks>A cache's content is <see cref="FormatMark"/>, the length of a <see cref="LoadCacheHeader"/> in four bytes, the header, then the parts<br/>
 /// one after the other. A part is the length of its listings in four bytes, the listings, a <see cref="CachedListing"/> for each snapshot, then<br/>

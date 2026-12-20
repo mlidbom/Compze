@@ -149,7 +149,7 @@ the handlers their first delivery. Duplicate and out-of-order deliveries need no
 A failed handler has already rolled back its unit of work. Recording that try, or marking the tessage failed once its
 retries run out, uses another transaction. An exception from that write goes to the task runner's fatal path.
 Dispatch stops before the execution relinquishes its place. The join at stop therefore sees the cause and no tessage
-behind an `AsAdmitted` head can start while its write is in doubt.
+behind an `Ordered` head can start while its write is in doubt.
 
 The next start's recovery scan waits for outstanding writers and reads the committed rows in admission order.
 

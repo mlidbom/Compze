@@ -27,7 +27,7 @@ public class Given_a_network_registry_opened_before_its_registry_server_exists :
 
    public Given_a_network_registry_opened_before_its_registry_server_exists()
    {
-      _registry = NetworkEndpointRegistry.OpenOnServerAt(RegistryName, _whereTheServerWillListen);
+      _registry = NetworkEndpointRegistry.Open(RegistryName, _whereTheServerWillListen);
       _registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _address);
    }
 
@@ -45,7 +45,7 @@ public class Given_a_network_registry_opened_before_its_registry_server_exists :
       public once_the_registry_server_starts_listening()
       {
          _server = EndpointRegistryServer.StartListeningAt(_whereTheServerWillListen);
-         _registryOpenedOnceTheServerListens = NetworkEndpointRegistry.OpenOnServerAt(RegistryName, _whereTheServerWillListen);
+         _registryOpenedOnceTheServerListens = NetworkEndpointRegistry.Open(RegistryName, _whereTheServerWillListen);
       }
 
       [XF] public void it_lists_the_address_it_was_announced() => _registry.AddressesListedOnceTheyAre(_address).Must().SequenceEqual([_address]);

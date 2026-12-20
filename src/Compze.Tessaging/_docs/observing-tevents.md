@@ -28,7 +28,7 @@ Observers that live as long as the container are declared next to the handlers, 
 
 [!code-csharp[](observing-tevents.cs#composed_observers)]
 
-`ForTeventsOfEachUnitOfWork` observes the tevents of each committed unit of work as one list, in the order they were
+`ForTeventsPerUnitOfWork` observes the tevents of each committed unit of work as one list, in the order they were
 published: for a reaction that is costly for each call, such as refreshing a view or writing a read model to a
 database. It is never called with an empty list. A tevent with no unit of work known to its process, one published
 through `IIndependentTeventPublisher` or one that arrives from another endpoint, comes as a list of its own.

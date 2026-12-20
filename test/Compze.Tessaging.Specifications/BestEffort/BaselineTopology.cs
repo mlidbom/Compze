@@ -106,7 +106,7 @@ sealed class BaselineTopology : IAsyncDisposable
       readonly bool _queueWhileDown = queueWhileDown;
       public static string Name => nameof(Publisher);
       public static EndpointId Id { get; } = new(Guid.Parse("77c190e4-7946-4919-b189-cdd9c0c6d502"));
-      protected override IReadOnlyList<EndpointId> PeersNotQueuedFor => _queueWhileDown ? [] : [Subscriber.Id];
+      protected override IReadOnlyList<EndpointId> UnqueuedPeers => _queueWhileDown ? [] : [Subscriber.Id];
       protected override void RegisterComponents(IComponentRegistrar registrar)
       {
          registrar.RequireTessagingSpecificationTypeMappings();

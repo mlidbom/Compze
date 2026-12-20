@@ -16,7 +16,7 @@ messages for a recipient who is away.
 - **A handling attempt under way runs to its end.** If it fails, the tessage is held ahead of the others. A tessage waiting to be
   retried stops waiting, and is held.
 - **Back online, its tessages are handled in their order,** behind the tessages the endpoint is about to handle then.
-  So a tessage the partitioner declined that arrived while the partition was offline is handled before them.
+  So a tessage the partitioner returned null for that arrived while the partition was offline is handled before them.
 - **The time a tessage is held doesn't count toward its failing time:** the endpoint's `RetryPolicy` measures only the
   time of its handling attempts and of its waits between them.
 - **An at-least-once tommand in an offline partition is held too.** Back online, it is attempted once the time its

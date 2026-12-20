@@ -201,7 +201,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
          //a persistent failure is logged once per run of failures. Any other failure is this endpoint's own, and fatal.
          catch(PeerExchangeFailedException exception)
          {
-            if(exception.CallerException.InnerException is EndpointSpeaksAnotherProtocolVersionException whatTheTransportFound)
+            if(exception.CallerException.InnerException is ProtocolVersionMismatchException whatTheTransportFound)
                RememberEndpointOfAnotherProtocolVersion(address, whatTheTransportFound);
             _failuresToConnect.Report(address, exception);
          }
@@ -213,7 +213,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
 
    //Both take the update lock only when there is something to change: releasing it wakes every waiting send, and each
    //reconciliation pass gets here.
-   void RememberEndpointOfAnotherProtocolVersion(EndpointAddress address, EndpointSpeaksAnotherProtocolVersionException whatTheTransportFound)
+   void RememberEndpointOfAnotherProtocolVersion(EndpointAddress address, ProtocolVersionMismatchException whatTheTransportFound)
    {
       if(_monitor.Read(() => _registeredEndpointsOfAnotherProtocolVersion.ContainsKey(address))) return;
       _monitor.Update(() => _registeredEndpointsOfAnotherProtocolVersion[address] = new RegisteredEndpointOfAnotherProtocolVersion(address, whatTheTransportFound));
@@ -384,7 +384,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
    ///<summary>Builds a route for every type of <paramref name="connection"/>'s advertisement that this endpoint maps — an<br/>
    /// advertised type no route serves would be a silently dead subscription, so anything unroutable is asserted against<br/>
    /// (<see cref="ResolvedAdvertisement"/>), and what this endpoint doesn't map can match nothing it sends or publishes. The<br/>
-   /// advertising endpoint's <see cref="TessageHandlerRoster"/> asserts the same soundness when its advertisement is first<br/>
+   /// advertising endpoint's <see cref="TessageHandlerMap"/> asserts the same soundness when its advertisement is first<br/>
    /// computed, where a violation fails loudest.</summary>
    void RegisterRoutes(TessagingConnection connection)
    {

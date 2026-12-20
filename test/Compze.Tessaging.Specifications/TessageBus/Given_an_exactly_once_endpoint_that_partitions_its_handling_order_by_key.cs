@@ -114,7 +114,7 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
       return tessage switch
       {
          KeyedStep { Key: TheKeyThePartitionerThrowsAbout } => throw new IntentionalFailureOfThePartitionerException(),
-         KeyedStep { Key: {} key }                          => OrderingPartitionId.Named(key),
+         KeyedStep { Key: {} key }                          => OrderingPartitionId.FromName(key),
          _                                                  => null
       };
    }
@@ -214,7 +214,7 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
    public class when_a_steps_tries_keep_failing_and_the_endpoint_gives_up_on_it_at_once_and_a_step_of_its_key_is_sent_after_it
       : Given_an_exactly_once_endpoint_that_partitions_its_handling_order_by_key
    {
-      HandlingFailure _failure = null!;
+      EndpointHandlingFailure _failure = null!;
 
       protected override RetryPolicy RetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.Zero);
 
@@ -223,7 +223,7 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
          FailTheTriesOf(1);
          await base.InitializeAsyncInternal();
          await SendInOneUnitOfWorkAsync(new KeyedStep(1, "A"), new KeyedStep(2, "A"));
-         _failure = await Host.AwaitHandlingFailureOfAsync<KeyedStep>();
+         _failure = await Host.AwaitHandlingFailureAsync<KeyedStep>();
          await AwaitHandledCountAsync(1);
       }
 
@@ -241,7 +241,7 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
       {
          await base.InitializeAsyncInternal();
          await SendFromTheOtherEndpointAsync(new KeyedStep(1, TheKeyThePartitionerThrowsAbout));
-         _fatalStop = await Host.AwaitFatalStopOfAsync(Endpoint);
+         _fatalStop = await Host.AwaitFatalStopAsync(Endpoint);
       }
 
       //The other endpoint holds what it sent the stopped endpoint, so the endpoints don't come to rest.
@@ -264,7 +264,7 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
          await base.InitializeAsyncInternal();
          _sending = SendInOneUnitOfWorkAsync(new KeyedStep(1, TheKeyThePartitionerThrowsAbout));
          await _sending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-         _fatalStop = await Host.AwaitFatalStopOfAsync(Endpoint);
+         _fatalStop = await Host.AwaitFatalStopAsync(Endpoint);
       }
 
       //A stopped endpoint doesn't come to rest.
@@ -281,13 +281,13 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
    public class when_the_other_endpoint_sends_a_step_whose_body_the_endpoint_cant_read_and_a_step_of_its_key_after_it
       : Given_an_exactly_once_endpoint_that_partitions_its_handling_order_by_key
    {
-      HandlingFailure _failure = null!;
+      EndpointHandlingFailure _failure = null!;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
          await SendFromTheOtherEndpointAsync(KeyedStep.WhichNoEndpointCanDeserialize(1, "A"), new KeyedStep(2, "A"));
-         _failure = await Host.AwaitHandlingFailureOfAsync<KeyedStep>();
+         _failure = await Host.AwaitHandlingFailureAsync<KeyedStep>();
          await AwaitHandledCountAsync(1);
       }
 
@@ -337,12 +337,12 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
 
       protected override RetryPolicy RetryPolicy => _specification.RetryPolicy;
 
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.PartitionTheHandlingOrderBy(_specification.OrderingPartitionOf);
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.PartitionHandlingOrderBy(_specification.OrderingPartitionOf);
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle
          .ForTommand((KeyedStep step, IUnitOfWorkResolver _) => _specification.HandleAsync(step))
-         .ForTommand((StepGivingUpItsPlace step, IUnitOfWorkResolver _) => _specification.HandleAsync(step), HandlingOrder.None);
+         .ForTommand((StepGivingUpItsPlace step, IUnitOfWorkResolver _) => _specification.HandleAsync(step), HandlingOrder.Unordered);
    }
 }

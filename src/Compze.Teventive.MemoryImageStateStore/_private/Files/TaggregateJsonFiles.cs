@@ -46,13 +46,13 @@ sealed class TaggregateJsonFiles : ITaggregateJsonFiles
 
    public string GetPath(ITaggregate taggregate) => GetPath(taggregate.GetType(), taggregate.Id);
 
-   public string FileTextOf(ITaggregate taggregate)
+   public string GetFileText(ITaggregate taggregate)
    {
       var declared = Snapshots.GetDeclaredClass(taggregate.GetType());
       return Encoding.UTF8.GetString(Snapshots.SerializeToUtf8(declared.Class, declared.TakeSnapshot(taggregate)));
    }
 
-   public ITaggregate TaggregateFromFileText(Type taggregateClass, string text)
+   public ITaggregate DeserializeTaggregate(Type taggregateClass, string text)
    {
       var declared = Snapshots.GetDeclaredClass(taggregateClass);
       return declared.Restore(Snapshots.DeserializeFile(Encoding.UTF8.GetBytes(text), declared));
@@ -67,11 +67,11 @@ sealed class TaggregateJsonFiles : ITaggregateJsonFiles
       return GetClassFiles(taggregateClass).GetPath(id);
    }
 
-   public TaggregateOfAFile? FindTaggregate(string path)
+   public TaggregateFileIdentity? FindTaggregate(string path)
    {
       Argument.Assert(Path.IsPathFullyQualified(path),
                       $"\"{path}\" is not a full path. Combine a path relative to a folder, such as one version control gives relative to a checkout, with the folder first.");
       var fullPath = Path.GetFullPath(path);
-      return _classes.Values.Select(it => it.FindTaggregate(fullPath)).OfType<TaggregateOfAFile>().SingleOrDefault();
+      return _classes.Values.Select(it => it.FindTaggregate(fullPath)).OfType<TaggregateFileIdentity>().SingleOrDefault();
    }
 }

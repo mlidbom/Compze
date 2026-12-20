@@ -80,7 +80,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
       var json = $$$"""{"Id":"{{{_address.Value}}}","ShipTo":{"$value":{"Street":"Old Road"},"$type":"{{{AddressId}}}"}}""";
       await CreateSnapshotStore().UseThenStopTheEngineAndDisposeAsync(reader =>
       {
-         var read = (Delivery)reader.RootResolver.Resolve<ITaggregateJsonFiles>().TaggregateFromFileText(typeof(Delivery), json);
+         var read = (Delivery)reader.RootResolver.Resolve<ITaggregateJsonFiles>().DeserializeTaggregate(typeof(Delivery), json);
          ((StreetAddress)read.ShipTo.Value).Street.Must().Be("Old Road");
       });
    }
@@ -109,7 +109,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
          return;
 
          void AssertSnapshotRejected(string json) =>
-            Invoking(() => files.TaggregateFromFileText(typeof(Delivery), json)).Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
+            Invoking(() => files.DeserializeTaggregate(typeof(Delivery), json)).Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
       });
    }
 
@@ -151,7 +151,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    {
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
       builder.Registrar.RequireIntegrationTestTypeMappings().LocalTessagingEngine(_ => {}).MemoryImageStateStore(store => store.Taggregate(dependencies => new Delivery(dependencies))
-         .StoreInJsonFiles(_folder.Directory, files => files.FolderOf<Delivery>("deliveries")));
+         .StoreInJsonFiles(_folder.Directory, files => files.UseFolder<Delivery>("deliveries")));
       return builder.Build();
    }
 

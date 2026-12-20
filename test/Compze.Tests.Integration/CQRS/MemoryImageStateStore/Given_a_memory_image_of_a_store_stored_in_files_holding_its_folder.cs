@@ -49,8 +49,8 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_files_holding_it
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                           .WaitingForAnotherMemoryImageToReleaseTheStorage(storageLockTimeout)
-                                                           .StoreInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab")));
+                                                           .WaitForStorageRelease(storageLockTimeout)
+                                                           .StoreInJsonFiles(_folder, files => files.UseFolder<StoredVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       return builder.Build();
    }
@@ -101,7 +101,7 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_files_holding_it
          _lockTimeout.Message.Must().Contain(ExpectedLockHolderDescription).Contain($") on {Environment.MachineName}, since ");
 
       [PCT] public void the_rejection_says_how_to_have_a_memory_image_wait_for_the_holder() =>
-         _lockTimeout.Message.Must().Contain(nameof(MemoryImageStateStoreBuilder.WaitingForAnotherMemoryImageToReleaseTheStorage));
+         _lockTimeout.Message.Must().Contain(nameof(MemoryImageStateStoreBuilder.WaitForStorageRelease));
 
       public class and_a_unit_of_work_of_the_first_then_changes_the_vocabs_meaning : and_the_second_is_declared_to_wait_for_nothing
       {
@@ -124,7 +124,7 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_files_holding_it
       public class and_a_unit_of_work_of_the_first_changing_the_vocab_commits_after_the_first_is_disposed_and_the_second_has_changed_it : and_the_second_is_declared_to_wait_for_nothing
       {
          TransactionAbortedException _firstCommitFailure = null!;
-         ChangesFoundInStorage _secondImageReload = null!;
+         StorageChanges _secondImageReload = null!;
 
          protected override async Task InitializeAsyncInternal()
          {

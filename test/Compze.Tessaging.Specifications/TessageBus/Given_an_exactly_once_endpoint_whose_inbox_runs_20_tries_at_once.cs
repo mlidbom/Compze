@@ -19,7 +19,7 @@ using Compze.UnitOfWork;
 namespace Compze.Tessaging.Specifications.TessageBus;
 
 ///<summary>An exactly-once endpoint, whose inbox runs at most 20 tries of handlings at once, and the steps it sends itself, whose<br/>
-/// deferred handler gives up its place in the handling order (<see cref="HandlingOrder.None"/>). Each step is numbered. The first<br/>
+/// deferred handler gives up its place in the handling order (<see cref="HandlingOrder.Unordered"/>). Each step is numbered. The first<br/>
 /// tries of some steps fail, as each specification says: after its third failed try in a row, a step waits a second to be tried again.</summary>
 public abstract class Given_an_exactly_once_endpoint_whose_inbox_runs_20_tries_at_once : UniversalTestBase
 {
@@ -160,6 +160,6 @@ public abstract class Given_an_exactly_once_endpoint_whose_inbox_runs_20_tries_a
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle
-         .ForTommand((StepGivingUpItsPlace step, IUnitOfWorkResolver _) => _specification.HandleAsync(step), HandlingOrder.None);
+         .ForTommand((StepGivingUpItsPlace step, IUnitOfWorkResolver _) => _specification.HandleAsync(step), HandlingOrder.Unordered);
    }
 }

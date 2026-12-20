@@ -20,7 +20,7 @@ namespace Compze.Tests.Integration.Hosting;
 ///<summary>
 /// A <see cref="TestingEndpointHost"/> whose receiving endpoint gives up on each tommand and tevent the sending endpoint sends it at
 /// its first failed try, and marks it failed. A specification that means a tessage's handling to fail awaits that failure with
-/// <see cref="TestingEndpointHost.AwaitHandlingFailureOfAsync{TTessage}"/>, and disposing the host then doesn't rethrow it. A
+/// <see cref="TestingEndpointHost.AwaitHandlingFailureAsync{TTessage}"/>, and disposing the host then doesn't rethrow it. A
 /// failure no specification awaited, disposing the host still rethrows.
 ///</summary>
 public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tommand_and_tevent_it_handles : UniversalTestBase
@@ -80,7 +80,7 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _whatAwaitingThrew = (await InvokingAsync(() => Host.AwaitHandlingFailureOfAsync<TommandWhoseHandlerFails>(TimeSpan.FromSeconds(1))).Must().ThrowAsync<TimeoutException>()).Which;
+         _whatAwaitingThrew = (await InvokingAsync(() => Host.AwaitHandlingFailureAsync<TommandWhoseHandlerFails>(TimeSpan.FromSeconds(1))).Must().ThrowAsync<TimeoutException>()).Which;
          await DisposeTheHostAsync();
       }
 
@@ -98,12 +98,12 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
 
       public class when_the_specification_awaits_the_failure_of_the_tommands_type : after_the_sending_endpoint_sent_a_tommand
       {
-         HandlingFailure _failure = null!;
+         EndpointHandlingFailure _failure = null!;
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _failure = await Host.AwaitHandlingFailureOfAsync<TommandWhoseHandlerFails>();
+            _failure = await Host.AwaitHandlingFailureAsync<TommandWhoseHandlerFails>();
             await DisposeTheHostAsync();
          }
 
@@ -114,12 +114,12 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
 
       public class when_the_specification_awaits_the_failure_of_an_interface_the_tommand_implements : after_the_sending_endpoint_sent_a_tommand
       {
-         HandlingFailure _failure = null!;
+         EndpointHandlingFailure _failure = null!;
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _failure = await Host.AwaitHandlingFailureOfAsync<ITommandWhoseHandlerFails>();
+            _failure = await Host.AwaitHandlingFailureAsync<ITommandWhoseHandlerFails>();
             await DisposeTheHostAsync();
          }
 
@@ -149,12 +149,12 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
 
          public class when_the_specification_awaits_the_failure_of_the_tommands_type_once : and_then_a_second_tommand
          {
-            HandlingFailure _failure = null!;
+            EndpointHandlingFailure _failure = null!;
 
             protected override async Task InitializeAsyncInternal()
             {
                await base.InitializeAsyncInternal();
-               _failure = await Host.AwaitHandlingFailureOfAsync<TommandWhoseHandlerFails>();
+               _failure = await Host.AwaitHandlingFailureAsync<TommandWhoseHandlerFails>();
                await DisposeTheHostAsync();
             }
 
@@ -175,12 +175,12 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
 
       public class when_the_specification_awaits_the_failure_of_an_interface_the_tevent_implements : after_the_sending_endpoint_published_a_tevent
       {
-         HandlingFailure _failure = null!;
+         EndpointHandlingFailure _failure = null!;
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _failure = await Host.AwaitHandlingFailureOfAsync<ISampleTevent.WhoseHandlerFails>();
+            _failure = await Host.AwaitHandlingFailureAsync<ISampleTevent.WhoseHandlerFails>();
             await DisposeTheHostAsync();
          }
 

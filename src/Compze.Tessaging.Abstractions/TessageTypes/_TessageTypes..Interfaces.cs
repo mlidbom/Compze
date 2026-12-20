@@ -129,7 +129,7 @@ public interface INonTransactionalTypermediaTommand<out TResult> : INonTransacti
 
 ///<summary>A tessage whose handler's transactional effects commit exactly once, in the order it was sent in: guaranteed by<br/>
 /// infrastructure through deduplication, retries and transactions, for as long as the receiving endpoint's retry policy allows.<br/>
-/// A tessage it marks failed gives up its place in the order. A handler that throws is run again, in a new transaction, so what<br/>
+/// A tessage it marks failed leaves the order. A handler that throws is run again, in a new transaction, so what<br/>
 /// it does outside its transaction can happen more than once.</summary>
 public interface IExactlyOnceTessage : IMustBeSentAndHandledTransactionally, IAtMostOnceTessage, IAtLeastOnceTessage;
 

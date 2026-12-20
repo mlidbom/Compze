@@ -7,7 +7,7 @@ public sealed class TommandExecutionPolicy<TTommand> where TTommand : IAtLeastOn
 {
    ///<summary>Time from the beginning of a handling attempt until cancellation is requested. Its slot stays occupied until it<br/>
    /// returns.</summary>
-   public required TimeSpan CancelHandlingAttemptAfter { get; init; }
+   public required TimeSpan HandlingAttemptTimeout { get; init; }
    public required int MaximumConcurrentHandlingAttempts { get; init; }
    public required IRetryPolicy<TTommand> RetryPolicy { get; init; }
 

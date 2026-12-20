@@ -37,9 +37,9 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
                                                  .Taggregate(dependencies => new StoredSentence(dependencies))
                                                  .StoreInJsonFiles(_folder, files =>
                                                   {
-                                                     if(useInMemoryFileSystem) files.OnAFileSystemInMemory();
-                                                     files.FolderOf<StoredVocab>("vocab")
-                                                          .FolderOf<StoredSentence>("sentences");
+                                                     if(useInMemoryFileSystem) files.UseInMemoryFileSystem();
+                                                     files.UseFolder<StoredVocab>("vocab")
+                                                          .UseFolder<StoredSentence>("sentences");
                                                   }));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _registrar = builder.Registrar;
@@ -131,7 +131,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
    public class on_an_in_memory_file_system() : Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence(useInMemoryFileSystem: true)
    {
-      IFileSystemInMemory FileSystem => _container.RootResolver.Resolve<IFileSystemInMemory>();
+      IInMemoryFileSystem FileSystem => _container.RootResolver.Resolve<IInMemoryFileSystem>();
 
       private protected override IReadOnlyList<string> GetFiles(string classFolder) =>
          [..FileSystem.Paths.Where(it => it.StartsWith(GetClassFolder(classFolder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))];
@@ -246,9 +246,9 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
       public class when_FindTaggregate_is_called_with_the_vocabs_path_and_its_upper_case_form : on_an_in_memory_file_system
       {
-         readonly TaggregateOfAFile _vocabByPath;
-         readonly TaggregateOfAFile _vocabByUppercasePath;
-         readonly TaggregateOfAFile _sentenceByPath;
+         readonly TaggregateFileIdentity _vocabByPath;
+         readonly TaggregateFileIdentity _vocabByUppercasePath;
+         readonly TaggregateFileIdentity _sentenceByPath;
 
          public when_FindTaggregate_is_called_with_the_vocabs_path_and_its_upper_case_form()
          {

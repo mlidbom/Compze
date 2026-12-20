@@ -6,5 +6,5 @@ namespace Compze.Tessaging.TessageBus.AtLeastOnce;
 /// a crash, so implementations must be repeatable and side-effect free.</summary>
 public interface IRetryPolicy<in TTommand> where TTommand : IAtLeastOnceTommand
 {
-   ITommandRetryDecision AfterFailure(TTommand tommand, IFailedTommandHandlingAttempt failedAttempt);
+   ITommandRetryDecision Decide(TTommand tommand, IFailedTommandHandlingAttempt failedAttempt);
 }

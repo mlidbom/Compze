@@ -253,7 +253,7 @@ public static class Program
    {
       var rootBuilder = new MicrosoftContainerBuilder();
       if(hostingAnEndpointThatBindsItsOwnDatabase) TheSharedDatabase.JoinItsPool(rootBuilder.Registrar);
-      await using var host = TestingEndpointHost.Create(rootBuilder, registrar => registrar.TcpEndpointTransport(listenOn: IPAddress.Loopback));
+      await using var host = TestingEndpointHost.Create(rootBuilder, registrar => registrar.TcpEndpointTransport(listenAddress: IPAddress.Loopback));
       await Console.Out.WriteLineAsync(TestingHostMade);
       if(hostingAnEndpointThatBindsItsOwnDatabase)
       {
@@ -297,7 +297,7 @@ public static class Program
    static async Task PublishWhenToldAsync(Endpoint endpoint)
    {
       using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-      await endpoint.AwaitReadinessAsync(ReadinessTypes.These(typeof(TueryTheSpecificationProcessAnswers)), patience.Token);
+      await endpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(TueryTheSpecificationProcessAnswers)), patience.Token);
       await Console.Out.WriteLineAsync(MetTheSpecificationsEndpoint);
       while(await Console.In.ReadLineAsync() is {} line)
       {
@@ -322,7 +322,7 @@ public static class Program
       var server = EndpointRegistryServer.StartListeningAt(new IPEndPoint(IPAddress.Loopback, port: 0));
       //Written whole under another name and then renamed, so that the specification never reads half of it.
       var beingWritten = Path.Combine(workDirectory.FullName, RegistryServerAddressFileName + ".being-written");
-      await File.WriteAllTextAsync(beingWritten, server.ListensAt.ToString());
+      await File.WriteAllTextAsync(beingWritten, server.Address.ToString());
       File.Move(beingWritten, Path.Combine(workDirectory.FullName, RegistryServerAddressFileName));
 
       if(canBeForbiddenToAccept) await ForbidAcceptingOnceAskedAsync();
@@ -380,7 +380,7 @@ public static class Program
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
          registrar.ForTommand<ExternalStepInTheHostProcess, ITommandHandlingAttempt>(GetReceipt, new TommandExecutionPolicy<ExternalStepInTheHostProcess>
          {
-            CancelHandlingAttemptAfter = TimeSpan.FromMinutes(2),
+            HandlingAttemptTimeout = TimeSpan.FromMinutes(2),
             MaximumConcurrentHandlingAttempts = 1,
             RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
          });
@@ -412,7 +412,7 @@ public static class Program
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
          registrar.ForTommand<ExternalStepInTheHostProcess, ITommandHandlingAttempt>((_, _) => new TommandHandlerResult(), new TommandExecutionPolicy<ExternalStepInTheHostProcess>
          {
-            CancelHandlingAttemptAfter = TimeSpan.FromMinutes(1),
+            HandlingAttemptTimeout = TimeSpan.FromMinutes(1),
             MaximumConcurrentHandlingAttempts = 1,
             RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
          });
@@ -521,7 +521,7 @@ public static class Program
    static Action<EndpointBuilder> TheTransportDeclarationFor(string transport) => transport switch
    {
       NamedPipesTransport => endpointBuilder => endpointBuilder.NamedPipeEndpointTransport(),
-      TcpTransport => endpointBuilder => endpointBuilder.TcpEndpointTransport(listenOn: IPAddress.Loopback),
+      TcpTransport => endpointBuilder => endpointBuilder.TcpEndpointTransport(listenAddress: IPAddress.Loopback),
       _ => throw new ArgumentOutOfRangeException(nameof(transport), transport, $"Unknown transport argument. Pass {NamedPipesTransport} or {TcpTransport}.")
    };
 

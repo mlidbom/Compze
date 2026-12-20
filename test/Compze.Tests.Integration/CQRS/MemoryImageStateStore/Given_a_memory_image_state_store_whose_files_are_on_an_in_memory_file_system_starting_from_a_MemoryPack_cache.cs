@@ -29,14 +29,14 @@ public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_fi
 {
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-files-in-memory-cached", Guid.NewGuid().ToString("N")));
    readonly List<IDependencyInjectionContainer> _containers = [];
-   readonly IFileSystemInMemory _files;
+   readonly IInMemoryFileSystem _files;
    readonly FakeTimeProvider _clock = new();
    IDependencyInjectionContainer _store;
 
    protected Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system_starting_from_a_MemoryPack_cache()
    {
-      _store = StartStore(files => files.OnAFileSystemInMemory());
-      _files = _store.RootResolver.Resolve<IFileSystemInMemory>();
+      _store = StartStore(files => files.UseInMemoryFileSystem());
+      _files = _store.RootResolver.Resolve<IInMemoryFileSystem>();
    }
 
    IDependencyInjectionContainer StartStore(Func<TaggregateFilesBuilder, TaggregateFilesBuilder> configureFileSystem)
@@ -44,8 +44,8 @@ public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_fi
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new CachedVocab(dependencies))
-                                                 .StoreInJsonFiles(_folder, files => configureFileSystem(files.StartingFromAMemoryPackCache())
-                                                                                                .FolderOf<CachedVocab>("vocab")));
+                                                 .StoreInJsonFiles(_folder, files => configureFileSystem(files.UseMemoryPackCache())
+                                                                                                .UseFolder<CachedVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       var container = builder.Build();
       _containers.Add(container);
@@ -64,7 +64,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_fi
          StartNextStore();
          _clock.Advance(TimeSpan.FromDays(1));
          _path = Path.Combine(_folder.FullName, "note");
-         _store.RootResolver.Resolve<IFileSystemInMemory>().WriteAllText(_path, "first");
+         _store.RootResolver.Resolve<IInMemoryFileSystem>().WriteAllText(_path, "first");
       }
 
       [PCT] public void the_first_write_has_the_time_on_the_clock() =>
@@ -77,7 +77,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_fi
       }
    }
 
-   void StartNextStore() => _store = StartStore(files => files.OnAFileSystemInMemory(_files));
+   void StartNextStore() => _store = StartStore(files => files.UseInMemoryFileSystem(_files));
 
    ///<summary>Closes the store started last, as a process does as it ends.</summary>
    async Task CloseStoreAsync()
@@ -92,7 +92,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_fi
 
    string CacheFile => Path.Combine(_folder.FullName, ".state-store", "vocab.load-cache");
 
-   IFileSystemInMemory Files => _files;
+   IInMemoryFileSystem Files => _files;
 
    ITaggregateStoreReader Reader => _store.RootResolver.Resolve<ITaggregateStoreReader>();
 
