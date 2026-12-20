@@ -26,7 +26,7 @@ static class DeliveryStreamConnection
                                            Outbox.ITessageStorage? storage = null, ITessagesInFlightTracker? tracker = null) =>
       new(tracker ?? new NullOpTessagesInFlightTracker(), address, poster, discovery,
           new TessagingConnection.BestEffortDeliveryStream.Factory(queues, sender.ServiceLocator.Resolve<BestEffortAttachments>()),
-          storage == null ? null : new TessagingConnection.ExactlyOnceDeliveryStream.Factory(storage, sender.ServiceLocator.Resolve<Outbox.Numbering>(), sender.ServiceLocator.Resolve<Outbox.Forgetting>()), sender.ServiceLocator.Resolve<ITaskRunner>());
+          storage == null ? null : new TessagingConnection.ExactlyOnceDeliveryStream.Factory(storage, sender.ServiceLocator.Resolve<Outbox.Numbering>(), sender.ServiceLocator.Resolve<Outbox.Cleanup>()), sender.ServiceLocator.Resolve<ITaskRunner>());
 }
 
 ///<summary>Posts what the delivery streams post as the specification has it: the best-effort tevents one at a time, or the<br/>
@@ -77,14 +77,14 @@ sealed class OutboxStorage : Outbox.ITessageStorage
       return Backlog?.Invoke(backlog) ?? backlog;
    }
 
-   public Task<int> ForgetWhatNoPredecessorNeedsAsync(EndpointId peer, int most, CancellationToken cancellationToken) => _inner.ForgetWhatNoPredecessorNeedsAsync(peer, most, cancellationToken);
-   public Task RecordTheStrandedTessageAtAsReceivedAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => _inner.RecordTheStrandedTessageAtAsReceivedAsync(peer, sequence, cancellationToken);
+   public Task<int> DeleteReceivedTessagesExceptRequiredPredecessorsAsync(EndpointId peer, int maxCount, CancellationToken cancellationToken) => _inner.DeleteReceivedTessagesExceptRequiredPredecessorsAsync(peer, maxCount, cancellationToken);
+   public Task MarkStrandedTessageAsReceivedAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => _inner.MarkStrandedTessageAsReceivedAsync(peer, sequence, cancellationToken);
    public Task StartAsync() => _inner.StartAsync();
-   public TransportTessage.OutGoing TheWireRepresentationOf(ITessage tessage, TessageId id) => _inner.TheWireRepresentationOf(tessage, id);
+   public TransportTessage.OutGoing CreateWireRepresentation(ITessage tessage, TessageId deduplicationId) => _inner.CreateWireRepresentation(tessage, deduplicationId);
    public void SaveTessage(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> peers) => _inner.SaveTessage(tessage, peers);
    public Task SaveTessageAsync(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> peers) => _inner.SaveTessageAsync(tessage, peers);
    public Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => _inner.GetDeliveryStreamPredecessorSequenceNumberAsync(peer, sequence, cancellationToken);
    public Task RecordDeliveryFailureAsync(TessageId id, EndpointId peer, Exception? failure, CancellationToken cancellationToken) => _inner.RecordDeliveryFailureAsync(id, peer, failure, cancellationToken);
    public Task StrandUndeliveredTessagesAsync(EndpointId peer, IReadOnlyList<TessageId> ids, CancellationToken cancellationToken) => _inner.StrandUndeliveredTessagesAsync(peer, ids, cancellationToken);
-   public Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.OutGoing Tessage)>> NumberTheCommittedAsync(int most, CancellationToken cancellationToken) => _inner.NumberTheCommittedAsync(most, cancellationToken);
+   public Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.OutGoing Tessage)>> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken) => _inner.NumberCommittedTessagesAsync(maxCount, cancellationToken);
 }

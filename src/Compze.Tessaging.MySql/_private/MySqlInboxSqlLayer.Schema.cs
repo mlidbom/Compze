@@ -1,6 +1,7 @@
 using Compze.Tessaging._internal.SqlLayer;
 using T = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;
 using A = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxDeliveryStreamAdmissionsSchemaStrings;
+using R = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.TommandRunnerOwnershipSchemaStrings;
 
 namespace Compze.Tessaging.MySql._private;
 
@@ -27,6 +28,12 @@ partial class MySqlInboxSqlLayer
                {T.FailingTimeMilliseconds}      bigint          NOT NULL  DEFAULT 0,
                {T.FailedWrappedTeventTypeId}    int             NULL,
                {T.MarkedFailedUtc}              datetime(6)     NULL,
+               {T.AttemptNumber}                int             NULL,
+               {T.AttemptGeneration}            {MySqlGuidType} NULL,
+               {T.AttemptPhase}                 smallint        NULL,
+               {T.RetryDueUtc}                  datetime(6)     NULL,
+               {T.LastFailureUtc}               datetime(6)     NULL,
+               {T.LastFailureWasTimeout}       bit             NULL,
 
 
                PRIMARY KEY ( {T.GeneratedId} ),
@@ -54,7 +61,16 @@ partial class MySqlInboxSqlLayer
        DEFAULT CHARACTER SET = utf8mb4;
 
 
-       CREATE TABLE IF NOT EXISTS {tables.TommandRunner} (RunnerKey int PRIMARY KEY, StateData longtext NOT NULL);
-       CREATE TABLE IF NOT EXISTS {tables.TommandAttempts} (TommandId {MySqlGuidType} PRIMARY KEY, StateData longtext NOT NULL);
+       CREATE TABLE IF NOT EXISTS {tables.TommandRunnerOwnership}
+       (
+           {R.Slot}         int             NOT NULL PRIMARY KEY CHECK ({R.Slot} = 1),
+           {R.StoreId}      {MySqlGuidType} NOT NULL,
+           {R.LockDomainId} {MySqlGuidType} NULL,
+           {R.Generation}   {MySqlGuidType} NULL,
+           {R.Location}     text            NULL,
+           {R.MachineId}    text            NULL
+       )
+       ENGINE = InnoDB
+       DEFAULT CHARACTER SET = utf8mb4;
        """;
 }

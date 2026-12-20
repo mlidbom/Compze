@@ -1,6 +1,7 @@
 using Compze.Tessaging._internal.SqlLayer;
 using Tessage = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;
 using Admissions = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxDeliveryStreamAdmissionsSchemaStrings;
+using Runner = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.TommandRunnerOwnershipSchemaStrings;
 
 namespace Compze.Tessaging.MicrosoftSql._private;
 
@@ -27,6 +28,12 @@ partial class MsSqlInboxSqlLayer
                {Tessage.FailingTimeMilliseconds}      bigint               NOT NULL  DEFAULT 0,
                {Tessage.FailedWrappedTeventTypeId}    int                  NULL,
                {Tessage.MarkedFailedUtc}              datetime2            NULL,
+               {Tessage.AttemptNumber}                int                  NULL,
+               {Tessage.AttemptGeneration}            uniqueidentifier     NULL,
+               {Tessage.AttemptPhase}                 smallint             NULL,
+               {Tessage.RetryDueUtc}                  datetime2            NULL,
+               {Tessage.LastFailureUtc}               datetime2            NULL,
+               {Tessage.LastFailureWasTimeout}       bit                  NULL,
 
 
                CONSTRAINT PK_{tables.InboxTessages} PRIMARY KEY CLUSTERED ( [{Tessage.GeneratedId}] ASC ),
@@ -50,9 +57,15 @@ partial class MsSqlInboxSqlLayer
        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('{tables.InboxTessages}') AND name = 'IX_{tables.Prefix}_InboxFailedMarks')
            CREATE INDEX IX_{tables.Prefix}_InboxFailedMarks ON {tables.InboxTessages} ({Tessage.Status}, {Tessage.MarkedFailedUtc}, {Tessage.GeneratedId})
 
-       IF OBJECT_ID('{tables.TommandRunner}', 'U') IS NULL
-           CREATE TABLE {tables.TommandRunner} (RunnerKey int PRIMARY KEY, StateData nvarchar(max) NOT NULL);
-       IF OBJECT_ID('{tables.TommandAttempts}', 'U') IS NULL
-           CREATE TABLE {tables.TommandAttempts} (TommandId uniqueidentifier PRIMARY KEY, StateData nvarchar(max) NOT NULL);
+       IF OBJECT_ID('{tables.TommandRunnerOwnership}', 'U') IS NULL
+           CREATE TABLE {tables.TommandRunnerOwnership}
+           (
+               {Runner.Slot}         int              NOT NULL PRIMARY KEY CHECK ({Runner.Slot} = 1),
+               {Runner.StoreId}      uniqueidentifier NOT NULL,
+               {Runner.LockDomainId} uniqueidentifier NULL,
+               {Runner.Generation}   uniqueidentifier NULL,
+               {Runner.Location}     nvarchar(max)    NULL,
+               {Runner.MachineId}    nvarchar(max)    NULL
+           );
        """;
 }

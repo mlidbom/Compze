@@ -304,7 +304,7 @@ On the exactly-once rung the order is enforced by construction, at both ends of 
 - **The sender assigns each tessage its delivery stream sequence number once the transaction that saved it
   has committed.** A unit of work writes its rows with no number, just before it commits: an asynchronous one in
   the asynchronous writes it awaits just before it commits (`AsyncWorkBeforeCommit`), any other as it prepares to
-  commit (`Outbox.SavesOfAUnitOfWork`). It takes no lock another unit of work waits for, so units of work that
+  commit (`Outbox.UnitOfWorkBatch`). It takes no lock another unit of work waits for, so units of work that
   publish or send to the same receiver commit side by side. The outbox's numbering (`Outbox.Numbering`) then gives
   the committed rows their numbers, round by round, one round at a time across the endpoint's processes, in the
   order the rows were written, from a per-receiver counter row. So a unit of work that committed before another

@@ -73,7 +73,7 @@ Teventive. They are Compze.UnitOfWork's internals now.
 ## Why the unit of work couldn't move with DI
 
 `TransactionScopeBX.ExecuteAsync` does, before it commits, the work that Compze code registered with
-`Compze.Internals.SystemBX.TransactionsBX.AsyncWorkBeforeCommit`: the outbox's saves (`Outbox.SavesOfAUnitOfWork.cs`), the
+`Compze.Internals.SystemBX.TransactionsBX.AsyncWorkBeforeCommit`: the outbox's saves (`Outbox.UnitOfWorkBatch.cs`), the
 inbox's admissions (`Inbox.AdmissionsOfAUnitOfWork.cs`) and the taggregate store's unit of work (`TaggregateUnitOfWork.cs`).
 That registry is static in Compze.Internals.SystemBX. A copy in another repository would commit units of work without
 doing that work. `TransactionScopeBX` is also Compze's transaction policy, which 29 files across Compze code use directly.
