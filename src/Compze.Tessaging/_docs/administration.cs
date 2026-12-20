@@ -14,7 +14,7 @@ namespace Compze.Tessaging.Documentation.Administering;
 static class AdministrationExample
 {
    #region retrying_failed_tessages
-   internal static async Task RetryEveryFailedTessageAsync(ITessagingAdministration administration)
+   internal static async Task RetryAllFailedTessagesAsync(ITessagingAdministration administration)
    {
       var page = await administration.Navigator.GetAsync(EndpointAdministration.FailedTessages);
       while(true)

@@ -44,7 +44,7 @@ static class ReadinessExample
       //Completes once a handler is reachable for every tommand and tuery in RegisterAccount's namespace.
       await signup.AwaitReadinessAsync(ReadinessTypes.FromNamespaceOf<RegisterAccount>());
 
-      //Only now open the doors to traffic: no first caller pays for discovery.
+      //Start accepting requests after discovery so the first caller does not have to wait for it.
       #endregion
 
       await signup.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RegisterAccount(Guid.NewGuid(), "ada@example.com"));

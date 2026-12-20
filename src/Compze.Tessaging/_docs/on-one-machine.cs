@@ -89,7 +89,7 @@ static class DesktopProcess
 }
 #endregion
 
-static class DesktopProcessUpdatingItself
+static class SelfUpdatingDesktopProcess
 {
    internal static async Task RunAsync(DirectoryInfo suiteDirectory, Task updateDownloaded)
    {
@@ -107,12 +107,12 @@ static class DesktopProcessUpdatingItself
 }
 
 #region looking_up
-static class ToolThatTalksToTheDesktop
+static class DesktopClientTool
 {
-   internal static async Task<TypermediaClient?> ConnectedToTheDesktopAsync(DirectoryInfo suiteDirectory, CancellationToken cancellationToken)
+   internal static async Task<TypermediaClient?> ConnectToDesktopIfRunningAsync(DirectoryInfo suiteDirectory, CancellationToken cancellationToken)
    {
       using var registry = InterprocessEndpointRegistry.OpenOrCreate("DesktopSuite.EndpointRegistry", suiteDirectory);
-      //While the desktop hands over to its successor, this waits for the successor. With no desktop running, it answers null at once.
+      //While the desktop hands over to its successor, this waits for the successor. With no desktop running, it returns null immediately.
       if(await registry.GetAddressAsync(DesktopEndpoint.Id, cancellationToken) is not {} address) return null;
 
       var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), it =>

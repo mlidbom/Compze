@@ -22,3 +22,16 @@ allows commit or forces rollback.
 |---|---|
 | `Wiring.ContainersComposingAnEngine` | `Wiring.EngineContainerShutdown` |
 | `Transactions.ParticipantThatHoldsTheCommitAsItPrepares` | `Transactions.CommitBlockingPrepareParticipant` |
+
+## Tessaging examples
+
+The **desktop client** connects if the desktop is running. The application lists **away recipients**
+by id to restore offline partitions. The **recorded tevent count** measures publications seen by
+the account statistics handler.
+
+| Previous type | Current type |
+|---|---|
+| `InOneProcess.ComposingFromAMethodExample` | `InOneProcess.HandlerRegistrationExample` |
+| `OfflineOrderingPartitions.IRecipientsAway` | `OfflineOrderingPartitions.IAwayRecipients` |
+| `OnOneMachine.DesktopProcessUpdatingItself` | `OnOneMachine.SelfUpdatingDesktopProcess` |
+| `OnOneMachine.ToolThatTalksToTheDesktop` | `OnOneMachine.DesktopClientTool` |
