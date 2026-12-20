@@ -6,7 +6,6 @@ using Compze.Internals.Sql.MySql.Commands;
 using Compze.Internals.Sql.SerializedData;
 using Compze.Internals.TypeIdentifiers.Interning;
 using Compze.Tessaging._internal.SqlLayer;
-using Compze.Tessaging._private.SqlLayer;
 using Compze.Threading.Tasks;
 using MySqlConnector;
 using Inbox = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;
@@ -34,7 +33,8 @@ sealed class MySqlEndpointTessagesMigrator : ISerializedDataStoreMigrator
          await migration.ExecuteBatchAsync(async session =>
          {
             var tables = endpoint.Tables;
-            _endpoints.AssertTheTypesOfTheTessagesAreMapped(endpoint, "inbox", await StoredTypesAsync(session, tables.InboxTessages, undelivered: $"t.{Inbox.Status} <> {(int)InboxTessageStatus.Succeeded}", cancellationToken).caf());
+            //An inbox deletes the row of a tessage once it has handled it: every tessage it stores is undelivered.
+            _endpoints.AssertTheTypesOfTheTessagesAreMapped(endpoint, "inbox", await StoredTypesAsync(session, tables.InboxTessages, undelivered: "1 = 1", cancellationToken).caf());
             _endpoints.AssertTheTypesOfTheTessagesAreMapped(endpoint, "outbox", await StoredTypesAsync(session, tables.OutboxTessages, undelivered: $"EXISTS (SELECT 1 FROM {tables.OutboxTessageDispatching} d WHERE d.{Dispatching.TessageId} = t.{Outbox.TessageId} AND d.{Dispatching.IsReceived} = 0)", cancellationToken).caf());
          }, cancellationToken).caf();
    }
