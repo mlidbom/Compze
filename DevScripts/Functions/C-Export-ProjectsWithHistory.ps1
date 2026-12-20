@@ -100,7 +100,7 @@ function C-Export-ProjectsWithHistory {
     $projectFolders = @($Project | ForEach-Object { Get-ProjectFolder $_ })
     $movingPaths = @($projectFolders) + @($Path | ForEach-Object { $_.Replace('\', '/').TrimEnd('/') })
 
-    # Every version the rewritten references will need, queried before anything changes.
+    # Check that -PackageVersion supplies every version the rewritten references require before moving files.
     $postExportProjects = @($Project) + @(if ($destinationExists) { Get-CsprojFiles -Path $Destination | ForEach-Object BaseName })
     $missingVersions = [Collections.Generic.SortedSet[string]]::new()
     $recordMissingVersion = {
