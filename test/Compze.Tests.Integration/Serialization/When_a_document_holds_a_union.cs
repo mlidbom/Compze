@@ -100,7 +100,7 @@ public class When_a_document_holds_a_union
       var key = Guid.NewGuid();
       using var root = DocumentRoundTrip.Root();
       using(var writer = DocumentRoundTrip.Documents(root))
-         Invoking(() => writer.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(key, manifest)))
+         Invoking(() => writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(key, manifest)))
            .Must().Throw<Exception>().Which.Message.Must().Contain(member).Contain(reason);
       using var reader = DocumentRoundTrip.Documents(root);
       reader.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().TryGet<Manifest>(key, out _)).Must().BeFalse();

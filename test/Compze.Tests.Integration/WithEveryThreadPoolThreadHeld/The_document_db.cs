@@ -34,7 +34,7 @@ public class The_document_db : UniversalTestBase
    readonly Dog _dog = new() { Name = "Fido" };
    readonly EntityId _userId = EntityId.New();
 
-   protected The_document_db() => _container.ExecuteUnitOfWork(unitOfWork =>
+   protected The_document_db() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
    {
       unitOfWork.DocumentDbUpdater().Save(_dog);
       CQRS.User.Register(unitOfWork.TaggregateStoreUpdater(), "registered@example.com", "password", _userId);
@@ -52,7 +52,7 @@ public class The_document_db : UniversalTestBase
       EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().GetAll<Dog>([_dog.Id]).Select(it => it.Name).ToList()));
 
    string NameOfTheNewDogASynchronousUnitOfWorkSavesAndGets() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
+      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var newDog = new Dog { Name = NameOfANewDog };
          unitOfWork.DocumentDbUpdater().Save(newDog);
@@ -60,7 +60,7 @@ public class The_document_db : UniversalTestBase
       }));
 
    string NameOfTheDogASynchronousUnitOfWorkGetsForUpdateAndChanges() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
+      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var dog = unitOfWork.DocumentDbUpdater().GetForUpdate<Dog>(_dog.Id);
          dog.Name = NewNameOfTheDog;
@@ -70,7 +70,7 @@ public class The_document_db : UniversalTestBase
    IReadOnlyList<Guid> IdsOfTheDogsAfterASynchronousUnitOfWorkDeletesTheDog() =>
       EveryThreadPoolThreadHeld.Run(() =>
       {
-         _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.DocumentDbUpdater().Delete<Dog>(_dog.Id));
+         _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.DocumentDbUpdater().Delete<Dog>(_dog.Id));
          return _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAllIds<Dog>().ToList());
       });
 

@@ -37,13 +37,13 @@ public class The_tevent_store : UniversalTestBase
    {
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                              declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)));
-      _container.ExecuteUnitOfWork(unitOfWork => User.Register(unitOfWork.TaggregateStoreUpdater(), RegisteredEmail, "password", _userId));
+      _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => User.Register(unitOfWork.TaggregateStoreUpdater(), RegisteredEmail, "password", _userId));
    }
 
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    string EmailOfTheUserASynchronousUnitOfWorkGetsForUpdateAndChanges() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
+      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var user = unitOfWork.TaggregateStoreUpdater().GetForUpdate<User>(_userId);
          user.ChangeEmail(EmailChangedWithThePoolHeld);
@@ -51,17 +51,17 @@ public class The_tevent_store : UniversalTestBase
       }));
 
    string EmailOfAUserASynchronousUnitOfWorkAdds() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
+      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          User.Register(unitOfWork.TaggregateStoreUpdater(), EmailOfAUserAddedWithThePoolHeld, "password", EntityId.New()).Email));
 
    string EmailOfTheUserASynchronousUnitOfWorkGets() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Get<User>(_userId).Email));
+      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Get<User>(_userId).Email));
 
    ///<summary>The types of the tevents in the user's history after a synchronous unit of work deletes it, which the call reads too.</summary>
    IReadOnlyList<string> TeventTypesInTheUsersHistoryAfterASynchronousUnitOfWorkDeletesIt() =>
       EveryThreadPoolThreadHeld.Run(() =>
       {
-         _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<User>(_userId).Delete());
+         _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<User>(_userId).Delete());
          return TeventTypesInTheUsersHistory();
       });
 
