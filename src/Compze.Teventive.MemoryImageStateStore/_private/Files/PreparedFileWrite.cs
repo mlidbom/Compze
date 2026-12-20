@@ -133,6 +133,9 @@ sealed class PreparedFileWrite : IPreparedWrite
       }
    }
 
+   //todo: A write of one file and no deletion needs no journal: renaming its temporary file over the taggregate's file is all or nothing
+   //   already. Most commits write one file, and it would take them from about five file operations to two. Noticed during the taggregate
+   //   store spike, 2026-11-17: not designed.
    CommitJournal CreateJournal() => new(_files, _storeFolder, _saved.Select(it => (it.TemporaryFile, it.File)), _deleted.Select(it => it.File));
 
    ///<summary>Records each file the commit wrote, with the length and last write time its temporary file had, which renaming preserves,<br/>
