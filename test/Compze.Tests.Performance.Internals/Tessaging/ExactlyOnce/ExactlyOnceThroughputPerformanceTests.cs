@@ -78,9 +78,7 @@ public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
       await RunInOrderPerKeyAsync(atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 260, pgSql: 540, msSql: 590));
 
    ///<summary>How long the timed tessages take at exactly the fact's limit.</summary>
-   //wip: COMPZE_MEASUREMENT_SECONDS_THE_LIMIT_ALLOWS is scaffolding for the measurements of topic d7ece0419d194b98b7900496cd760cec:
-   //   revert it once they are done.
-   static readonly double SecondsTheLimitAllows = double.TryParse(Environment.GetEnvironmentVariable("COMPZE_MEASUREMENT_SECONDS_THE_LIMIT_ALLOWS"), System.Globalization.CultureInfo.InvariantCulture, out var seconds) ? seconds : 0.5;
+   const double SecondsTheLimitAllows = 0.5;
 
    ///<summary>The fewest tessages a pair transmits while timed, so that a slow engine's rate rests on more than a handful.</summary>
    const int FewestTimedTessagesAPair = 20;
@@ -113,7 +111,7 @@ public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
    }
 
    ///<summary>How many tevents a timed backlog holds: enough for its delivery stream to deliver several full batches.</summary>
-   static readonly int TeventsInABacklog = (int)(500 * SecondsTheLimitAllows / 0.5);
+   const int TeventsInABacklog = 500;
 
    ///<summary>Times a backlog of <see cref="TeventsInABacklog"/> tevents, published in one unit of work, from its commit through to the<br/>
    /// handling of the last, after a warmup of a backlog of 10, against the limit <paramref name="atLeastASecond"/>. Each try publishes<br/>

@@ -175,17 +175,10 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
       return await _connectionFactory.UseCommandAsync(
          async command =>
             await command
-              .SetCommandText(MeasurementOfDeletingHandledTessagesAtOnce.InboxDeletesAtOnce
-                  ? $"""
+              .SetCommandText(
+                  $"""
 
-                     DELETE FROM {_tables.InboxTessages}
-                     WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
-                         AND {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled}
-
-                     """
-                  : $"""
-
-                   UPDATE {_tables.InboxTessages}
+                   UPDATE {_tables.InboxTessages} 
                        SET {TessageTable.Status} = {(int)InboxTessageStatus.Succeeded}
                    WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
                        AND {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled}
