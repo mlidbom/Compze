@@ -26,7 +26,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       }
       else
       {
-         _tcp = TcpListenerOnAFreePort.StartOnLoopback();
+         _tcp = EphemeralPortTcpListener.StartOnLoopback();
          Address = new(new Uri($"compze.tcp://{_tcp.LocalEndpoint}"));
       }
       _listening = ListenAsync();

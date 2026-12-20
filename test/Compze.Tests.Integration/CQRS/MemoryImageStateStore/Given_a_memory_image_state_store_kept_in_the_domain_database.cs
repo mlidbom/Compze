@@ -197,7 +197,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
          //the unit of work holding the deck waited for its database's answer as long as the pool took to grow (2026-11-25).
          var addingTheCards = Enumerable.Range(0, Cards).Select(card => Task.RunOnDedicatedThreadAsync(() => AddACard($"card {card}"))).ToArray();
          //They take a second or two. Far longer means a unit of work holding the deck's lock is stalled: the dump shows on what.
-         await Task.WhenAll(addingTheCards).WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), $"the {addingTheCards.Length} units of work adding cards to one deck");
+         await Task.WhenAll(addingTheCards).WaitWithTimeoutDumpAsync(TimeSpan.FromSeconds(10), $"the {addingTheCards.Length} units of work adding cards to one deck");
       }
 
       void AddACard(string text) => InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.GetForUpdate<StoredDeck>(_deckId).AddCard(text));
@@ -218,7 +218,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
          var memoryImage = TheMemoryImage;
          //Rows of taggregates of their own, written at once: each unit of work on a thread of its own, as the deck's are above.
          var addingTheSentences = _sentenceIds.Select(id => Task.RunOnDedicatedThreadAsync(() => InUnitOfWorkOf(memoryImage, taggregates => StoredSentence.Create(taggregates, id, $"sentence {id}")))).ToArray();
-         await Task.WhenAll(addingTheSentences).WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), $"the {addingTheSentences.Length} units of work adding a sentence each");
+         await Task.WhenAll(addingTheSentences).WaitWithTimeoutDumpAsync(TimeSpan.FromSeconds(10), $"the {addingTheSentences.Length} units of work adding a sentence each");
       }
 
       [PCT] public async Task the_next_memory_image_has_every_sentence() =>

@@ -220,7 +220,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
             {
                starting = _theSecond.Endpoint.StartAsync();
                await TheFirst.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
-               var theFinalJoinBegins = TheFirst.Clock.ATimerIsCreatedDueIn(TheStopsFinalJoin);
+               var theFinalJoinBegins = TheFirst.Clock.AwaitTimerCreationAsync(TheStopsFinalJoin);
                var stopping = InvokingAsync(() => TheFirst.Endpoint.StopAsync(new CancellationToken(canceled: true)).WaitAsync(TimeSpan.FromSeconds(20))).Must().ThrowAsync<TimeoutException>();
                await theFinalJoinBegins.WaitAsync(TimeSpan.FromSeconds(20));
                TheFirst.Clock.Advance(TheStopsFinalJoin);
@@ -275,7 +275,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
                await theSecondsStart.CancelAsync();
                await InvokingAsync(() => starting).Must().ThrowAsync<OperationCanceledException>();
 
-               var theFinalJoinBegins = TheFirst.Clock.ATimerIsCreatedDueIn(TheStopsFinalJoin);
+               var theFinalJoinBegins = TheFirst.Clock.AwaitTimerCreationAsync(TheStopsFinalJoin);
                ServerDatabaseSessions.EndTheSessionOf(TheDomainDatabase, theFirstsProcessLockSession);
                TheFirst.Clock.Advance(TheKeepaliveInterval);
                await theFinalJoinBegins.WaitAsync(TimeSpan.FromSeconds(30));
@@ -557,7 +557,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            var theSecondAsks = _theSecond.Clock.ATimerIsCreatedDueIn(TheKeepaliveInterval);
+            var theSecondAsks = _theSecond.Clock.AwaitTimerCreationAsync(TheKeepaliveInterval);
             var theSecondsStart = InvokingAsync(() => _theSecond.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
             await theSecondAsks.WaitAsync(TimeSpan.FromSeconds(30));
             var theThirdsStart = InvokingAsync(() => _theThird.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();

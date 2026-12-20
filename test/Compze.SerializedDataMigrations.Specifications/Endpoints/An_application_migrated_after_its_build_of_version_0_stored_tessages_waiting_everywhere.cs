@@ -35,7 +35,7 @@ public class An_application_migrated_after_its_build_of_version_0_stored_tessage
 
    protected override async Task InitializeAsyncInternal()
    {
-      using var registry = new EndpointRegistryInATemporaryDirectory();
+      using var registry = new TemporaryEndpointRegistry();
       var environment = new TheApplicationsEnvironment(registry.Registry);
       using var clockOfVersion0 = new RunningFakeTimeProvider();
 

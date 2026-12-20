@@ -19,7 +19,7 @@ using Compze.UnitOfWork;
 namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
 ///<summary>A tevent store that nothing has used, to which <see cref="UnitsOfWork"/> synchronous units of work add a user each, all at once,<br/>
-/// each on a thread of its own, while every thread-pool thread is held (<see cref="EveryThreadPoolThreadHeld"/>). The database being new,<br/>
+/// each on a thread of its own, while every thread-pool thread is held (<see cref="BlockedThreadPool"/>). The database being new,<br/>
 /// they all wait for its reservation, and for the type-id interner's two connections as they intern the user's tevent types. Every one<br/>
 /// finishing shows that none of these waits needs a pool thread.</summary>
 ///<remarks>A database layer that needs a free thread-pool thread to send what it asks, as Npgsql does for a synchronous command of several<br/>
@@ -32,7 +32,7 @@ public class The_tevent_store_none_has_used_that_sixty_four_units_of_work_add_us
    /// of them than the server accepts would have it refuse some: the providers' pools hold a hundred by default.</summary>
    const int UnitsOfWork = 64;
 
-   ///<summary>Longer than <see cref="EveryThreadPoolThreadHeld.PatienceForACallThatNeedsNoPoolThread"/>: reserving the database, and the<br/>
+   ///<summary>Longer than <see cref="BlockedThreadPool.CallCompletionTimeout"/>: reserving the database, and the<br/>
    /// units of work waiting for the interner's connections, take seconds on a busy database server.</summary>
    static readonly TimeSpan PatienceForEveryUnitOfWork = TimeSpan.FromSeconds(30);
 
@@ -46,7 +46,7 @@ public class The_tevent_store_none_has_used_that_sixty_four_units_of_work_add_us
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    [PCT] public void every_user_is_stored() =>
-      EveryThreadPoolThreadHeld.Run(() =>
+      BlockedThreadPool.Run(() =>
                                 {
                                    AddEveryUserAtOnce();
                                    return UsersWhoseStoredEmailIsNotTheirs();

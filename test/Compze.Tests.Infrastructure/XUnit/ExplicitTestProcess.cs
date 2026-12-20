@@ -7,10 +7,10 @@ namespace Compze.Tests.Infrastructure.XUnit;
 /// die holding one, and passes it what it needs in environment variables. Disposing it kills the process if it still runs.</summary>
 ///<remarks>The test is explicit, as <c>[XF(Explicit = true)]</c> makes it, so that no ordinary test run runs it, and a test run in a child process<br/>
 /// can't take the whole run down with it.</remarks>
-public sealed class ExplicitTestInAChildProcess : IAsyncDisposable
+public sealed class ExplicitTestProcess : IAsyncDisposable
 {
    ///<summary>The summary the xUnit runner ends its output with when the one test it ran passed.</summary>
-   public const string SummaryOfOnePassingTest = "Total: 1, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0";
+   public const string SinglePassingTestSummary = "Total: 1, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0";
 
    readonly Process _process;
    readonly Task<string> _standardOutput;
@@ -18,7 +18,7 @@ public sealed class ExplicitTestInAChildProcess : IAsyncDisposable
 
    ///<summary>Starts the explicit test <paramref name="testMethod"/> of <paramref name="testClass"/> in a process of its own, with<br/>
    /// <paramref name="environmentVariables"/> added to the environment this process passes on to it.</summary>
-   public static ExplicitTestInAChildProcess Start(Type testClass, string testMethod, IReadOnlyDictionary<string, string>? environmentVariables = null) =>
+   public static ExplicitTestProcess Start(Type testClass, string testMethod, IReadOnlyDictionary<string, string>? environmentVariables = null) =>
       new(testClass, testMethod, environmentVariables ?? new Dictionary<string, string>());
 
    ///<summary>Runs the explicit test <paramref name="testMethod"/> of <paramref name="testClass"/> in a process of its own, and returns everything<br/>
@@ -27,10 +27,10 @@ public sealed class ExplicitTestInAChildProcess : IAsyncDisposable
    public static async Task<string> RunAsync(Type testClass, string testMethod, TimeSpan timeout, IReadOnlyDictionary<string, string>? environmentVariables = null)
    {
       await using var test = Start(testClass, testMethod, environmentVariables);
-      return await test.OutputOnceItExitsAsync(timeout);
+      return await test.ReadOutputAfterExitAsync(timeout);
    }
 
-   ExplicitTestInAChildProcess(Type testClass, string testMethod, IReadOnlyDictionary<string, string> environmentVariables)
+   ExplicitTestProcess(Type testClass, string testMethod, IReadOnlyDictionary<string, string> environmentVariables)
    {
       var startInfo = new ProcessStartInfo("dotnet")
                       {
@@ -57,7 +57,7 @@ public sealed class ExplicitTestInAChildProcess : IAsyncDisposable
 
    ///<summary>Everything the process wrote, once it has exited: the runner's summary when the process survived, and what ended it when it<br/>
    /// didn't. A process still running after <paramref name="timeout"/> is killed, and the output says so.</summary>
-   public async Task<string> OutputOnceItExitsAsync(TimeSpan timeout)
+   public async Task<string> ReadOutputAfterExitAsync(TimeSpan timeout)
    {
       using var timeoutSource = new CancellationTokenSource(timeout);
       try
@@ -74,7 +74,7 @@ public sealed class ExplicitTestInAChildProcess : IAsyncDisposable
    }
 
    ///<summary>Kills the process, and returns everything it wrote.</summary>
-   public async Task<string> KillAndReadTheOutputAsync()
+   public async Task<string> KillAndReadOutputAsync()
    {
       await KillAsync();
       return await Output();

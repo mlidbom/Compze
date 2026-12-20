@@ -29,7 +29,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// memory image to release the storage as long as each nested class says.</summary>
 public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_folder : UniversalTestBase
 {
-   readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-held");
+   readonly DirectoryInfo _folder = TestProcessDirectory.GetUnusedSubdirectoryPath("compze-state-store-held");
    bool _theFirstIsDisposed;
 
    protected EntityId VocabId { get; } = new(Guid.NewGuid());
@@ -213,7 +213,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
          var theSecondsFirstUse = Task.RunOnDedicatedThreadAsync(() => _questionTheSecondRead = ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Question);
          await Task.Delay(TimeSpan.FromMilliseconds(300)); //The second has begun waiting by then, far more often than not; if not, it takes the free folder later.
          await DisposeTheFirstAsync();
-         await theSecondsFirstUse.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the second memory image's first use, waiting for the first to release the folder");
+         await theSecondsFirstUse.WaitWithTimeoutDumpAsync(TimeSpan.FromSeconds(10), "the second memory image's first use, waiting for the first to release the folder");
       }
 
       [PCT] public void the_second_loads_the_vocab_the_first_added() => _questionTheSecondRead.Must().Be("taberu");

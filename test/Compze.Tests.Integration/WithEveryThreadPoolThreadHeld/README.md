@@ -1,7 +1,7 @@
 # Specifications that hold every thread-pool thread
 
 Each specification here runs one synchronous operation of a surface while every thread-pool thread of the process is held
-(`EveryThreadPoolThreadHeld`, in Compze.Tests.Infrastructure). An operation that finishes needs no pool thread. One that
+(`Threading.BlockedThreadPool`, in Compze.Tests.Infrastructure). An operation that finishes needs no pool thread. One that
 waits for one stalls whenever the pool is busy, as it is under load, and fails here at once: its timeout names the stack the
 call waited in. Two use the hold for another purpose: see [listeners kept from accepting](#listeners-kept-from-accepting).
 

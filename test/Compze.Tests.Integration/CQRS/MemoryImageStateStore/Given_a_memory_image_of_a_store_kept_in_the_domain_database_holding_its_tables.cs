@@ -319,7 +319,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          var theSecondsFirstUse = Task.RunOnDedicatedThreadAsync(() => _questionTheSecondRead = ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Question);
          await Task.Delay(TimeSpan.FromMilliseconds(300)); //The second has begun waiting by then, far more often than not; if not, it takes the free tables later.
          await DisposeTheFirstAsync();
-         await theSecondsFirstUse.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the second memory image's first use, waiting for the first to release the tables");
+         await theSecondsFirstUse.WaitWithTimeoutDumpAsync(TimeSpan.FromSeconds(10), "the second memory image's first use, waiting for the first to release the tables");
       }
 
       [PCT] public void the_second_loads_the_vocab_the_first_added() => _questionTheSecondRead.Must().Be("taberu");

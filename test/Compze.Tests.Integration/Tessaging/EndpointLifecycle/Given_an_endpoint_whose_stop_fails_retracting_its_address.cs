@@ -32,7 +32,7 @@ public class Given_an_endpoint_whose_stop_fails_retracting_its_address : Univers
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      using var registry = new EndpointRegistryInATemporaryDirectory();
+      using var registry = new TemporaryEndpointRegistry();
       FailingEndpoint = new Failing(ComponentDisposalFailure, ObserverFailure).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
                                                                                     CurrentTestsBestEffortEnvironment.AnnouncingItsAddressTo(registry.Registry));
       await FailingEndpoint.StartAsync();

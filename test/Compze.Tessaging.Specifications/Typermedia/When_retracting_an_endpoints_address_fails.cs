@@ -19,7 +19,7 @@ public class When_retracting_an_endpoints_address_fails
       await using var host = CurrentTestsEndpointHost.Create();
       Receiver declaration;
       BestEffortEndpoint endpoint;
-      using(var registry = new EndpointRegistryInATemporaryDirectory())
+      using(var registry = new TemporaryEndpointRegistry())
       {
          declaration = new Receiver(registry.Registry);
          endpoint = host.RegisterEndpoint(declaration);

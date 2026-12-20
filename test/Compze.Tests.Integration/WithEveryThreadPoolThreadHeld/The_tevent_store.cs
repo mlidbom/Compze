@@ -19,7 +19,7 @@ using Compze.UnitOfWork;
 namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
 ///<summary>The tevent store holding a user, and the taggregate store over it: each synchronous operation runs while every thread-pool<br/>
-/// thread is held (<see cref="EveryThreadPoolThreadHeld"/>). One that finishes needs no pool thread. One that waits for one stalls<br/>
+/// thread is held (<see cref="BlockedThreadPool"/>). One that finishes needs no pool thread. One that waits for one stalls<br/>
 /// whenever the pool is busy, as it is under load.</summary>
 ///<remarks>On Linux, .NET emulates a synchronous call on a socket that anything has used asynchronously, as an asynchronous unit of<br/>
 /// work does the database connection it then returns to the provider's pool. So each operation runs both on connections only<br/>
@@ -43,7 +43,7 @@ public class The_tevent_store : UniversalTestBase
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    string EmailOfTheUserASynchronousUnitOfWorkGetsForUpdateAndChanges() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
+      BlockedThreadPool.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
       {
          var user = unitOfWork.TaggregateStoreUpdater().GetForUpdate<User>(_userId);
          user.ChangeEmail(EmailChangedWithThePoolHeld);
@@ -51,30 +51,30 @@ public class The_tevent_store : UniversalTestBase
       }));
 
    string EmailOfAUserASynchronousUnitOfWorkAdds() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
+      BlockedThreadPool.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
          User.Register(unitOfWork.TaggregateStoreUpdater(), EmailOfAUserAddedWithThePoolHeld, "password", EntityId.New()).Email));
 
    string EmailOfTheUserASynchronousUnitOfWorkGets() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Get<User>(_userId).Email));
+      BlockedThreadPool.Run(() => _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Get<User>(_userId).Email));
 
    ///<summary>The types of the tevents in the user's history after a synchronous unit of work deletes it, which the call reads too.</summary>
    IReadOnlyList<string> TeventTypesInTheUsersHistoryAfterASynchronousUnitOfWorkDeletesIt() =>
-      EveryThreadPoolThreadHeld.Run(() =>
+      BlockedThreadPool.Run(() =>
       {
          _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<User>(_userId).Delete());
          return TeventTypesInTheUsersHistory();
       });
 
-   IReadOnlyList<string> TeventTypesInTheUsersHistoryASynchronousReadReturns() => EveryThreadPoolThreadHeld.Run(TeventTypesInTheUsersHistory);
+   IReadOnlyList<string> TeventTypesInTheUsersHistoryASynchronousReadReturns() => BlockedThreadPool.Run(TeventTypesInTheUsersHistory);
 
    IReadOnlyList<string> TeventTypesInTheUsersHistory() =>
       [.._container.RootResolver.Resolve<ITeventStoreReader>().GetHistory(_userId).Select(it => it.Tevent.GetType().Name)];
 
    IReadOnlyList<EntityId> TaggregateIdsASynchronousStreamInCreationOrderReturns() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteInIsolatedScope(scope => scope.TeventStore().StreamTaggregateIdsInCreationOrder().ToList()));
+      BlockedThreadPool.Run(() => _container.ExecuteInIsolatedScope(scope => scope.TeventStore().StreamTaggregateIdsInCreationOrder().ToList()));
 
    IReadOnlyList<string> TeventTypesASynchronousStreamOfEveryTeventReturns() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteInIsolatedScope(scope => scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
+      BlockedThreadPool.Run(() => _container.ExecuteInIsolatedScope(scope => scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
                                                                                                     .Select(it => it.Tevent.GetType().Name)
                                                                                                     .ToList()));
 

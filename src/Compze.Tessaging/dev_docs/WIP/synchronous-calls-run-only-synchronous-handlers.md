@@ -372,7 +372,7 @@ Each increment's specifications fail first:
 
 - **The refusals:** for each surface, a synchronous call whose handler awaits fails at once, with the message, and runs no
   handler. Today each one runs, or stalls with the pool held.
-- **With every thread-pool thread held** (`EveryThreadPoolThreadHeld`), each surface with synchronous handlers finishes:
+- **With every thread-pool thread held** (`Threading.BlockedThreadPool`), each surface with synchronous handlers finishes:
   the navigators, the publishers, a taggregate's exactly-once tevent on every SQL layer (today stalls on the three server
   databases), and the synchronous loopback, including a deadline that passes during the handler, which must end the call
   on time.
@@ -388,7 +388,7 @@ Each increment's specifications fail first:
 **Coordination:** the haigent on branch `specifications-with-the-pool-held` (aigent `d79a0cc42b4f460a98dfd27e61a33681`)
 has written skipped specifications of these stalls, in namespaces named `…WithEveryThreadPoolThreadHeld`, with a code
 policy that keeps pool-held specifications there, and requires each of their facts to make its call through
-`EveryThreadPoolThreadHeld`, a refusal's too. Mine go in such namespaces. Its specifications whose handlers await expect
+`Threading.BlockedThreadPool`, a refusal's too. Mine go in such namespaces. Its specifications whose handlers await expect
 the handler's result; after this change those calls are refused. Agreed with it on 2026-12-03: once its branch is on
 main, I change them to expect the refusal, one fact per operation, un-skip its taggregate specification, and change their
 rows in `Compze.Tests.Integration/WithEveryThreadPoolThreadHeld/README.md` and its list of the stalls and their causes.

@@ -85,7 +85,7 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
 
    public class with_an_InterprocessEndpointRegistry : When_the_older_instance_stops_after_a_newer_instance_started_in_its_process
    {
-      readonly EndpointRegistryInATemporaryDirectory _registry = new();
+      readonly TemporaryEndpointRegistry _registry = new();
       readonly InterprocessEndpointRegistry _registryOfThePeersProcess;
 
       public with_an_InterprocessEndpointRegistry() => _registryOfThePeersProcess = _registry.OpenAnotherInstance();

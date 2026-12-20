@@ -23,7 +23,7 @@ namespace Compze.Tests.Integration.SameMachine;
 /// to, and until it is discovered, sending to it fails loud rather than queueing for an unknown handler.</summary>
 public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receiving_host_starts_last : UniversalTestBase
 {
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
    readonly IDependencyInjectionContainer _root;
    readonly IEndpointHost _senderHost;
    readonly IEndpointHost _receiverHost;

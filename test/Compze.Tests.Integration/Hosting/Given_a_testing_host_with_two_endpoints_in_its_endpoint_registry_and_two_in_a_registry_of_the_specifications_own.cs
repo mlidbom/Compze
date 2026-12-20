@@ -27,7 +27,7 @@ namespace Compze.Tests.Integration.Hosting;
 ///</summary>
 public class Given_a_testing_host_with_two_endpoints_in_its_endpoint_registry_and_two_in_a_registry_of_the_specifications_own : UniversalTestBase
 {
-   readonly EndpointRegistryInATemporaryDirectory _registryOfTheSpecification = new();
+   readonly TemporaryEndpointRegistry _registryOfTheSpecification = new();
    readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
    readonly BestEffortEndpoint _askingEndpointInTheHostsEndpointRegistry;
    readonly BestEffortEndpoint _askingEndpointInTheRegistryOfTheSpecification;

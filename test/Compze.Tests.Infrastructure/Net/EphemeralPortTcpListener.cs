@@ -11,10 +11,9 @@ namespace Compze.Tests.Infrastructure.Net;
 ///<remarks>Compze's own listeners retry the same way through <c>TcpListeningSocket</c> in Compze.Tessaging, the production<br/>
 /// one, whose documentation says what in Windows fails the bind. This is a second copy of that retry because the type is<br/>
 /// internal, and specification projects can't reach Compze's internals.</remarks>
-public static class TcpListenerOnAFreePort
+public static class EphemeralPortTcpListener
 {
-   ///<summary>Returns a listener that listens on the loopback address, at the port its <see cref="TcpListener.LocalEndpoint"/><br/>
-   /// tells. The caller owns it.</summary>
+   ///<summary>The caller owns the listener. <see cref="TcpListener.LocalEndpoint"/> reports the selected port.</summary>
    public static TcpListener StartOnLoopback()
    {
       try

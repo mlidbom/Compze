@@ -66,7 +66,7 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
          scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _accepted, Description = "small" });
       });
 
-      ManagedAllocation.Of(() => _after.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_accepted)))
+      ManagedAllocation.Measure(() => _after.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_accepted)))
                        .Must().Satisfy(it => it.Bytes < largeValue.Length);
    }
 

@@ -29,7 +29,7 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
 {
    static readonly TimeSpan StoppingPatience = TimeSpan.FromSeconds(30);
 
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
 
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _endpoint;

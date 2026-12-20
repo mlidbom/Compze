@@ -14,7 +14,7 @@ public class When_a_consistent_read_prevents_an_irrevocable_commit_from_installi
    ///<summary>Exercises the real production lock timeout and terminates a child process. Run explicitly because the timeout is two minutes.</summary>
    [PCT(Explicit = true)] public async Task the_process_stops_with_the_installation_lock_diagnostic()
    {
-      var output = await ExplicitTestInAChildProcess.RunAsync(GetType(), nameof(hold_the_consistent_read_in_the_child_process),
+      var output = await ExplicitTestProcess.RunAsync(GetType(), nameof(hold_the_consistent_read_in_the_child_process),
                                                              LockTimeout.Default.Value + TimeSpan.FromMinutes(1),
                                                              new Dictionary<string, string> { [ChildProcess] = "yes" });
       output.Must().Contain("timed out installing an irrevocable commit");

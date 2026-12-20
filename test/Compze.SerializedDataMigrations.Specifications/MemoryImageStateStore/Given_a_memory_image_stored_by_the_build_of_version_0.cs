@@ -16,7 +16,7 @@ namespace Compze.SerializedDataMigrations.Specifications.MemoryImageStateStore;
 /// their names of version 0. A second start of the build loads it, and stores a MemoryPack load cache of it.</summary>
 public class Given_a_memory_image_stored_by_the_build_of_version_0 : AnApplicationsDomainDatabase
 {
-   protected DirectoryInfo LoadCache { get; }  = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-migrated-memory-image-cache");
+   protected DirectoryInfo LoadCache { get; }  = TestProcessDirectory.GetUnusedSubdirectoryPath("compze-migrated-memory-image-cache");
 
    protected override async Task InitializeAsyncInternal()
    {

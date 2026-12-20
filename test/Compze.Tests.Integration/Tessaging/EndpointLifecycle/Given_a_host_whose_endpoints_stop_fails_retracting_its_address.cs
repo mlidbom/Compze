@@ -29,7 +29,7 @@ public class Given_a_host_whose_endpoints_stop_fails_retracting_its_address : Un
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      using var registry = new EndpointRegistryInATemporaryDirectory();
+      using var registry = new TemporaryEndpointRegistry();
       Host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(),
                                             CurrentTestsBestEffortEnvironment.AnnouncingItsAddressTo(registry.Registry));
       FailingEndpoint = Host.RegisterEndpoint(new AnnouncingEndpoint());

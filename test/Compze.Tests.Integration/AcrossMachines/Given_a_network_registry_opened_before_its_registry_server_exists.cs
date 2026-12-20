@@ -56,7 +56,7 @@ public class Given_a_network_registry_opened_before_its_registry_server_exists :
    /// that is closed again.</summary>
    static IPEndPoint ALoopbackAddressNothingListensAt()
    {
-      using var listenerGivenAFreePort = TcpListenerOnAFreePort.StartOnLoopback();
+      using var listenerGivenAFreePort = EphemeralPortTcpListener.StartOnLoopback();
       return (IPEndPoint)listenerGivenAFreePort.LocalEndpoint;
    }
 }

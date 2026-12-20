@@ -12,7 +12,7 @@ namespace Compze.Tests.Integration.SameMachine;
 
 public class Given_two_registry_instances_opened_on_the_same_name_and_directory : UniversalTestBase
 {
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
    readonly InterprocessEndpointRegistry _registryInTheReadingRole;
    readonly EndpointId _endpointId = EndpointId.New();
    readonly EndpointAddress _address = new(new Uri("compze.pipe://localhost/Compze.registry-spec"));

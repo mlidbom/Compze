@@ -14,7 +14,7 @@ namespace Compze.Internals.SystemBX.Tests.WithEveryThreadPoolThreadHeld;
 [Collection(nameof(NonParallelCollection))]
 public class A_reentrant_async_lock
 {
-   [XF] public void Locked_enters_once_the_other_flow_releases_the_lock() => EveryThreadPoolThreadHeld.Run(() =>
+   [XF] public void Locked_enters_once_the_other_flow_releases_the_lock() => BlockedThreadPool.Run(() =>
    {
       var asyncLock = IAsyncLock.WithDefaultTimeout();
       var inside = IThreadGate.NewClosed(WaitTimeout.Seconds(15));

@@ -17,7 +17,7 @@ namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
 ///<summary>The type-id interner over the domain database, as two deployments of an application, one before and one after the assembly of<br/>
 /// <see cref="CQRS.UserRegistered"/> was reclassified from stable-named to mapped: each synchronous operation runs while every thread-pool thread is held<br/>
-/// (<see cref="EveryThreadPoolThreadHeld"/>). One that finishes needs no pool thread. One that waits for one stalls whenever the pool<br/>
+/// (<see cref="BlockedThreadPool"/>). One that finishes needs no pool thread. One that waits for one stalls whenever the pool<br/>
 /// is busy, as it is under load.</summary>
 ///<remarks>Interning a type it hasn't interned before writes it under the interner's write lock, a lock of the database server's own.</remarks>
 public class The_interner : UniversalTestBase
@@ -38,12 +38,12 @@ public class The_interner : UniversalTestBase
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
    public class before_a_type_was_interned : The_interner
    {
-      ///<summary>Longer than <see cref="EveryThreadPoolThreadHeld.PatienceForACallThatNeedsNoPoolThread"/>: reserving the database and<br/>
+      ///<summary>Longer than <see cref="BlockedThreadPool.CallCompletionTimeout"/>: reserving the database and<br/>
       /// creating the tables takes seconds on a busy database server.</summary>
       static readonly TimeSpan PatienceForReservingTheDatabaseAndCreatingTheTables = TimeSpan.FromSeconds(30);
 
       [PCT] public void a_synchronous_GetOrInternId_of_a_type_interns_it_as_an_id_that_GetTypeId_gives_the_type_for() =>
-         EveryThreadPoolThreadHeld.Run(() =>
+         BlockedThreadPool.Run(() =>
          {
             var map = MappedDeployment();
             var interner = InternerOver(map);
@@ -64,7 +64,7 @@ public class The_interner : UniversalTestBase
       }
 
       [PCT] public void a_synchronous_GetOrInternId_of_it_under_its_mapped_spelling_links_that_spelling_to_its_id() =>
-         EveryThreadPoolThreadHeld.Run(() =>
+         BlockedThreadPool.Run(() =>
          {
             var map = MappedDeployment();
             return InternerOver(map).GetOrInternId(IdOf(map));
@@ -84,10 +84,10 @@ public class The_interner : UniversalTestBase
       }
 
       [PCT] public void a_synchronous_GetTypeId_of_its_id_through_a_new_interner_gives_the_type() =>
-         EveryThreadPoolThreadHeld.Run(() => InternerOver(MappedDeployment()).GetTypeId(_internedId).Type).Must().Be(typeof(CQRS.UserRegistered));
+         BlockedThreadPool.Run(() => InternerOver(MappedDeployment()).GetTypeId(_internedId).Type).Must().Be(typeof(CQRS.UserRegistered));
 
       [PCT] public void a_synchronous_GetOrInternId_of_it_through_a_new_interner_gives_its_id() =>
-         EveryThreadPoolThreadHeld.Run(() =>
+         BlockedThreadPool.Run(() =>
          {
             var map = MappedDeployment();
             return InternerOver(map).GetOrInternId(IdOf(map));

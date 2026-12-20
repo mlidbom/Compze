@@ -14,11 +14,11 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponentSlots;
 public class Given_a_vocab_whose_shared_tomponents_are_in_slots_that_belong_to_its_classes
 {
    readonly Vocab _vocab = new(ContainerTaggregateDependencies.WithTheSystemClock);
-   readonly TeventsPublishedBy _published;
+   readonly PublishedTeventRecorder _published;
 
    public Given_a_vocab_whose_shared_tomponents_are_in_slots_that_belong_to_its_classes()
    {
-      _published = new TeventsPublishedBy(_vocab);
+      _published = new PublishedTeventRecorder(_vocab);
       _vocab.PublishCreated("question");
    }
 

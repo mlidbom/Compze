@@ -29,7 +29,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
 
    ///<summary>The memory images on a database whose schema is set up as <paramref name="schemas"/> says.</summary>
    protected Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache(TestDatabaseSchemas schemas)
-      : this(schemas, TestProcessDirectory.NotYetCreatedDirectoryIn("compze-memory-image-rows-cache")) {}
+      : this(schemas, TestProcessDirectory.GetUnusedSubdirectoryPath("compze-memory-image-rows-cache")) {}
 
    Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache(TestDatabaseSchemas schemas, DirectoryInfo cacheFolder)
       : base(schemas, store => store.Taggregate(dependencies => new CachedVocab(dependencies))

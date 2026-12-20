@@ -34,7 +34,7 @@ namespace Compze.Tests.Integration.Hosting;
 ///</summary>
 public class Given_two_best_effort_endpoints_conversing_in_typermedia : UniversalTestBase
 {
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
 
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _askingEndpoint;

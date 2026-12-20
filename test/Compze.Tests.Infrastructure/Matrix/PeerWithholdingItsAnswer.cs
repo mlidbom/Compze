@@ -37,7 +37,7 @@ public sealed class PeerWithholdingItsAnswer : IAsyncDisposable
                                              new EndpointAddress(new Uri($"compze.pipe://localhost/{pipeName}")));
       }
 
-      var listener = TcpListenerOnAFreePort.StartOnLoopback();
+      var listener = EphemeralPortTcpListener.StartOnLoopback();
       return new PeerWithholdingItsAnswer(null, listener, new EndpointAddress(new Uri($"compze.tcp://{listener.LocalEndpoint}/")));
    }
 

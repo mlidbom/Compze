@@ -132,7 +132,7 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
       }
       _process = ChildServiceProcess.Start(startInfo);
       _consoleCaptured = Task.WhenAll(
-         ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardOutput, "The endpoint host process's standard output", line =>
+         ChildProcessConsole.ReadOnDedicatedThreadAsync(_process.StandardOutput, "The endpoint host process's standard output", line =>
          {
             _standardOutput.Append(line);
             if(line == EndpointHostProcessProgram.OutsideWorkerStarted) _outsideWorkerStarted.TrySetResult();
@@ -148,7 +148,7 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
             if(line.StartsWith(EndpointHostProcessProgram.EndpointStoppedOnAFailure, StringComparison.Ordinal))
                _endpointStoppedOnAFailure.TrySetResult(line[EndpointHostProcessProgram.EndpointStoppedOnAFailure.Length..]);
          }),
-         ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardError, "The endpoint host process's standard error", _standardError.Append));
+         ChildProcessConsole.ReadOnDedicatedThreadAsync(_process.StandardError, "The endpoint host process's standard error", _standardError.Append));
    }
 
    ///<summary>Every conversation failure should first call this: when the endpoint host process died, the conversation fails as<br/>
@@ -273,7 +273,7 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    {
       try
       {
-         return $"Its dump is at {TestProcessDump.WriteOfTheProcess(_process.Id, $"Endpoint host process did not {whatItWasToDo}").FullName}.";
+         return $"Its dump is at {TestProcessDump.WriteProcessDump(_process.Id, $"Endpoint host process did not {whatItWasToDo}").FullName}.";
       }
       catch(DiagnosticsClientException dumpFailure)
       {

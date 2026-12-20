@@ -18,7 +18,7 @@ public abstract class EndpointStartSpecification : UniversalTestBase
 {
    protected static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
    readonly List<ExactlyOnceEndpoint> _endpoints = [];
 
    protected IDependencyInjectionContainer RootContainer { get; } = TestEnv.DIContainer.CreateTestingContainerBuilder()

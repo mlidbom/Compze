@@ -29,8 +29,8 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
-   readonly EndpointRegistryInATemporaryDirectory _registryTheSubscriberAnnouncesItselfTo = new();
-   readonly EndpointRegistryInATemporaryDirectory _registryTheSubscriberDiscoversThrough = new();
+   readonly TemporaryEndpointRegistry _registryTheSubscriberAnnouncesItselfTo = new();
+   readonly TemporaryEndpointRegistry _registryTheSubscriberDiscoversThrough = new();
    readonly PeerWithholdingItsAnswer _peerWithholdingItsAnswer = PeerWithholdingItsAnswer.ListeningOnTheCurrentTestsTransport();
    readonly BestEffortEndpoint _subscriber;
    readonly BestEffortEndpoint _publisher;

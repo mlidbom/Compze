@@ -17,7 +17,7 @@ namespace Compze.Tests.Integration.SameMachine;
 public class Given_a_started_exactly_once_tessaging_endpoint_with_an_interprocess_registry_announcer : UniversalTestBase
 {
 
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
    readonly TestingEndpointHost _host;
    readonly ExactlyOnceEndpoint _endpoint;
    bool _hostDisposed;

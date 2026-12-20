@@ -37,7 +37,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
 {
    static readonly WaitTimeout HandlerTimeout = WaitTimeout.Seconds(30);
 
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
 
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _publisherEndpoint;

@@ -28,7 +28,7 @@ public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTest
 {
    static readonly TimeSpan StoppingPatience = TimeSpan.FromSeconds(30);
 
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
 
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _otherEndpointOfTheHost;

@@ -76,7 +76,7 @@ public abstract class SimulatedEndpointOfALaterProtocolVersion : IAsyncDisposabl
    ///<summary>Listens on the loopback address, and answers each client that connects, one at a time.</summary>
    abstract class ListeningOnASocket : SimulatedEndpointOfALaterProtocolVersion
    {
-      readonly TcpListener _listener = TcpListenerOnAFreePort.StartOnLoopback();
+      readonly TcpListener _listener = EphemeralPortTcpListener.StartOnLoopback();
       readonly CancellationTokenSource _disposing = new();
       readonly Task _answeringClients;
 

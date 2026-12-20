@@ -25,7 +25,7 @@ namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_and_a_peer_that_asks_it_for_its_vocabs_meaning : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _root;
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
    readonly EntityId _vocabId = new(Guid.NewGuid());
    readonly BestEffortEndpoint _thePeer;
 

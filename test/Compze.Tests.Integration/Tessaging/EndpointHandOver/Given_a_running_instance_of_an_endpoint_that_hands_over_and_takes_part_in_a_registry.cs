@@ -23,7 +23,7 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
 {
    readonly IDependencyInjectionContainer _root;
    readonly FakeTimeProvider _clock = new();
-   readonly EndpointRegistryInATemporaryDirectory _registry;
+   readonly TemporaryEndpointRegistry _registry;
    readonly EntityId _vocabId = new(Guid.NewGuid());
 
    private protected VocabKeeperInstance TheFirst { get; }
@@ -31,7 +31,7 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
 
    protected Given_a_running_instance_of_an_endpoint_that_hands_over_and_takes_part_in_a_registry()
    {
-      _registry = new EndpointRegistryInATemporaryDirectory(_clock);
+      _registry = new TemporaryEndpointRegistry(_clock);
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       _root = builder.Build();

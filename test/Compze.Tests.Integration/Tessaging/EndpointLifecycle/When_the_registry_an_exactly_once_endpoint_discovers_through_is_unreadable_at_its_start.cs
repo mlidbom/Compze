@@ -18,7 +18,7 @@ namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 /// another, whose file is damaged: the start fails in its first discovery, once it has announced the address.</summary>
 public class When_the_registry_an_exactly_once_endpoint_discovers_through_is_unreadable_at_its_start : EndpointStartSpecification
 {
-   readonly EndpointRegistryInATemporaryDirectory _unreadableRegistry = new();
+   readonly TemporaryEndpointRegistry _unreadableRegistry = new();
    readonly ExactlyOnceEndpoint _endpoint;
    Task _starting = Task.CompletedTask;
 
@@ -27,7 +27,7 @@ public class When_the_registry_an_exactly_once_endpoint_discovers_through_is_unr
 
    protected override async Task InitializeAsyncInternal()
    {
-      _unreadableRegistry.DamageItsFile();
+      _unreadableRegistry.CorruptBackingFile();
       _starting = _endpoint.StartAsync();
       await StatusOnceEndedAsync(_starting);
    }

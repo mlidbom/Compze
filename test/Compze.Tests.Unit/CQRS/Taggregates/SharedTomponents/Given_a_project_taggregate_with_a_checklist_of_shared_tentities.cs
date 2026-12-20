@@ -16,11 +16,11 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponents;
 public class Given_a_project_taggregate_with_a_checklist_of_shared_tentities
 {
    readonly ProjectTaggregate _project = new(ContainerTaggregateDependencies.WithTheSystemClock);
-   readonly TeventsPublishedBy _published;
+   readonly PublishedTeventRecorder _published;
 
    public Given_a_project_taggregate_with_a_checklist_of_shared_tentities()
    {
-      _published = new TeventsPublishedBy(_project);
+      _published = new PublishedTeventRecorder(_project);
       _project.PublishCreated();
    }
 

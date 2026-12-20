@@ -22,7 +22,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
    readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
-   readonly EndpointRegistryInATemporaryDirectory _announcements = new();
+   readonly TemporaryEndpointRegistry _announcements = new();
    Server _server = null!;
    BestEffortEndpoint _endpoint = null!;
    TypermediaClient _client = null!;

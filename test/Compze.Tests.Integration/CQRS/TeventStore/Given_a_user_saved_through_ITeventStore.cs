@@ -25,12 +25,12 @@ public class Given_a_user_saved_through_ITeventStore : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings());
    readonly User _user;
-   readonly TeventsPublishedBy _published;
+   readonly PublishedTeventRecorder _published;
 
    protected Given_a_user_saved_through_ITeventStore()
    {
       _user = new User(_container.RootResolver.Resolve<TaggregateDependencies>());
-      _published = new TeventsPublishedBy(_user);
+      _published = new PublishedTeventRecorder(_user);
       _user.Register("registered@example.com", "password", EntityId.New());
       SaveTheUsersNewTeventsThroughITeventStore();
    }
@@ -39,7 +39,7 @@ public class Given_a_user_saved_through_ITeventStore : UniversalTestBase
 
    ///<summary>Saves the tevents the user has published since the last save, in a transaction that doesn't read the user.</summary>
    void SaveTheUsersNewTeventsThroughITeventStore() =>
-      _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().SaveSingleTaggregateTevents([.. _published.TakeTheNewOnes().Cast<ITaggregateTevent<ITaggregateTeventWithIdentity>>()]));
+      _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().SaveSingleTaggregateTevents([.. _published.TakeNewTevents().Cast<ITaggregateTevent<ITaggregateTeventWithIdentity>>()]));
 
    int EmailChangesInTheUsersHistory => _container.RootResolver.Resolve<ITeventStoreReader>().GetHistory(_user.Id).Count(it => it.Tevent is IUserTevent.ChangedEmail);
 

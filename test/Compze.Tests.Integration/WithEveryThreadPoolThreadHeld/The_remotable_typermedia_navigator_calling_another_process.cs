@@ -13,7 +13,7 @@ namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
 ///<summary>The remotable typermedia navigator of an endpoint in this process, calling an endpoint that a process of its own hosts, after<br/>
 /// a first synchronous tuery (<see cref="Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry.after_a_first_synchronous_tuery"/>):<br/>
-/// each synchronous call runs while every thread-pool thread of this process is held (<see cref="EveryThreadPoolThreadHeld"/>). It is<br/>
+/// each synchronous call runs while every thread-pool thread of this process is held (<see cref="BlockedThreadPool"/>). It is<br/>
 /// sent, answered and finished on the calling thread. The endpoint host process serves it on its own pool.</summary>
 [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
 public class The_remotable_typermedia_navigator_calling_another_process : Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry.after_a_first_synchronous_tuery
@@ -27,28 +27,28 @@ public class The_remotable_typermedia_navigator_calling_another_process : Given_
    }
 
    [PCT] public void a_synchronous_Get_is_answered_there() =>
-      EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new TueryAskedByTheSpecificationProcess()))
+      BlockedThreadPool.Run(() => Navigator.Get(new TueryAskedByTheSpecificationProcess()))
                                .AnsweredBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
 
    [PCT] public void a_synchronous_Post_of_a_tommand_with_a_result_returns_the_result_of_its_execution_there() =>
-      EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new TommandWithAResultPostedByTheSpecificationProcess()))
+      BlockedThreadPool.Run(() => Navigator.Post(new TommandWithAResultPostedByTheSpecificationProcess()))
                                .ExecutedBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
 
    [PCT] public void a_synchronous_Post_of_a_tommand_without_a_result_returns_once_it_has_executed_there() =>
-      EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new VoidTommandPostedByTheSpecificationProcess()));
+      BlockedThreadPool.Run(() => Navigator.Post(new VoidTommandPostedByTheSpecificationProcess()));
 
    [PCT] public void a_synchronous_navigation_that_gets_a_tuery_then_posts_a_tommand_returns_the_tommands_result() =>
-      EveryThreadPoolThreadHeld.Run(() => NavigationSpecification.Get(new TueryAskedByTheSpecificationProcess())
+      BlockedThreadPool.Run(() => NavigationSpecification.Get(new TueryAskedByTheSpecificationProcess())
                                                                  .Post(_ => new TommandWithAResultPostedByTheSpecificationProcess())
                                                                  .NavigateOn(Navigator))
                                .ExecutedBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
 
    [PCT] public void a_synchronous_Get_whose_deadline_passes_while_its_handler_runs_throws_TessageOutcomeUnknownException() =>
-      Invoking(() => EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new TueryTheEndpointHostProcessNeverAnswers(), deadline: RemoteCallDeadline.Seconds(1))))
+      Invoking(() => BlockedThreadPool.Run(() => Navigator.Get(new TueryTheEndpointHostProcessNeverAnswers(), deadline: RemoteCallDeadline.Seconds(1))))
         .Must().Throw<TessageOutcomeUnknownException>();
 
    [PCT] public void a_synchronous_Get_its_caller_cancels_while_its_handler_runs_throws_RemoteCallCanceledException_saying_it_may_have_executed() =>
-      Invoking(() => EveryThreadPoolThreadHeld.Run(() =>
+      Invoking(() => BlockedThreadPool.Run(() =>
                                                    {
                                                       CancelTheCallersTokenFromAnotherThreadAfter(TimeSpan.FromSeconds(1));
                                                       return Navigator.Get(new TueryTheEndpointHostProcessNeverAnswers(), _callersCancellation.Token);

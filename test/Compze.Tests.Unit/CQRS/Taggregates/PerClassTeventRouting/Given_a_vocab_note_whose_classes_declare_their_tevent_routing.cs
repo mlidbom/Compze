@@ -17,12 +17,12 @@ public class Given_a_vocab_note_whose_classes_declare_their_tevent_routing
    public class after_it_is_created_renamed_and_given_two_forms : Given_a_vocab_note_whose_classes_declare_their_tevent_routing
    {
       readonly VocabNote _vocab;
-      readonly TeventsPublishedBy _published;
+      readonly PublishedTeventRecorder _published;
 
       public after_it_is_created_renamed_and_given_two_forms()
       {
          _vocab = new VocabNote(ContainerTaggregateDependencies.WithTheSystemClock);
-         _published = new TeventsPublishedBy(_vocab);
+         _published = new PublishedTeventRecorder(_vocab);
          _vocab.PublishCreated();
          _vocab.Rename("taberu");
          _vocab.Forms.Update("食べる,たべる");

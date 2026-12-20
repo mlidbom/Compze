@@ -28,7 +28,7 @@ namespace Compze.Tessaging.InternalSpecifications;
 public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
 {
    const int ManyEndpoints = 10;
-   readonly DirectoryInfo _folder = TestProcessDirectory.Subdirectory("TommandRunnerLockFolders").CreateSubdirectory(Guid.NewGuid().ToString("N"));
+   readonly DirectoryInfo _folder = TestProcessDirectory.GetOrCreateSubdirectory("TommandRunnerLockFolders").CreateSubdirectory(Guid.NewGuid().ToString("N"));
    readonly List<TestingEndpointHost> _hosts = [];
    Guid _storeIdOfTheEarlierVersionsGeneration;
 

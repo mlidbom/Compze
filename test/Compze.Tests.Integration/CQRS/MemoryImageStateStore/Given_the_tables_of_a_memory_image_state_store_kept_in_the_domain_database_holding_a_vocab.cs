@@ -282,7 +282,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
             var theBatch = Tables.RunWithTablesLockedAsync(Purpose, WaitTimeout.Seconds(10), RowsIn);
             await Task.Delay(TimeSpan.FromMilliseconds(300)); //The batch has begun waiting by then, far more often than not; if not, it takes the free tables later.
             await DisposeTheMemoryImageAsync(TheMemoryImage);
-            await theBatch.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the batch waiting for the memory image to release the tables");
+            await theBatch.WaitWithTimeoutDumpAsync(TimeSpan.FromSeconds(10), "the batch waiting for the memory image to release the tables");
             _rowsTheBatchCounted = await theBatch;
          }
 

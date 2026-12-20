@@ -85,3 +85,20 @@
   Each update contains the full set for the next observed version.
 - A **fatal stop** stops the remaining endpoints. The testing host reports unobserved fatal stops on disposal.
 - The registry file format, network field order, process directory environment variable, cleanup key and lock paths are unchanged.
+
+## Specification infrastructure
+
+A **completion timeout** bounds a call under a blocked thread pool. On timeout, the diagnostics record the blocked thread stack.
+A **test process directory** has an inherited path and a shared cleanup flag. A **temporary endpoint registry** owns its files.
+The **published tevent recorder** observes the taggregate's tevent stream in publication order.
+
+| Before | After |
+|---|---|
+| `FileSystem.ProcessesHoldingAFile` | `FileSystem.FileHolderDiagnostics` |
+| `Infrastructure.FinalizersRunAtTheEndOfTheTestRun` | `Infrastructure.AssemblyFinalizerFixture` |
+| `Hosting.EndpointRegistryInATemporaryDirectory` | `Hosting.TemporaryEndpointRegistry` |
+| `Net.TcpListenerOnAFreePort` | `Net.EphemeralPortTcpListener` |
+| `Teventive.TeventsPublishedBy` | `Teventive.PublishedTeventRecorder` |
+| `EveryThreadPoolThreadHeld.CallOnAThreadOfItsOwn` | `BlockedThreadPool.DedicatedThreadCall` |
+| `Threading.EveryThreadPoolThreadHeld` | `Threading.BlockedThreadPool` |
+| `XUnit.ExplicitTestInAChildProcess` | `XUnit.ExplicitTestProcess` |

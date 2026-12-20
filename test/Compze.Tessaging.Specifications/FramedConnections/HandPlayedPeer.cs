@@ -72,7 +72,7 @@ abstract class HandPlayedPeer : IAsyncDisposable
    ///<summary>A socket listening on the loopback address, and the connection it accepted last.</summary>
    sealed class OnTcp : HandPlayedPeer
    {
-      readonly TcpListener _listener = TcpListenerOnAFreePort.StartOnLoopback();
+      readonly TcpListener _listener = EphemeralPortTcpListener.StartOnLoopback();
       NetworkStream? _connection;
 
       internal override EndpointAddress Address => new(new Uri($"compze.tcp://{_listener.LocalEndpoint}"));

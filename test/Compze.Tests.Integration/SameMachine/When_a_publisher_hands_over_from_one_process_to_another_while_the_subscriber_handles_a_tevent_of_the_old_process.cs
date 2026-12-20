@@ -63,7 +63,7 @@ public class When_a_publisher_hands_over_from_one_process_to_another_while_the_s
       _newProcess = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.BestEffortPublisherComposition);
       await _newProcess.AwaitMeetingTheSpecificationsEndpointAsync(patience.Token);
       await _newProcess.PublishAsync(2, patience.Token);
-      await _happenings.GiveTheChanceToHappenAsync(Began(2), TheChanceGivenTheNewProcesssTeventToOvertake);
+      await _happenings.WaitForPossibleOccurrenceAsync(Began(2), TheChanceGivenTheNewProcesssTeventToOvertake);
       _theHandlingOfTheOldProcesssTevent.SetResult();
       await _happenings.AwaitAsync(Handled(2));
       await _happenings.AwaitAsync(StartNotice, times: 2);

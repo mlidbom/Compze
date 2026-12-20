@@ -1,7 +1,7 @@
 # Synchronous operations of SystemBX with every thread-pool worker held
 
 Each specification here runs one synchronous operation of a Compze.Internals.SystemBX surface through
-`EveryThreadPoolThreadHeld`, in Compze.Tests.Infrastructure, in the nonparallel collection. An operation that finishes
+`Threading.BlockedThreadPool`, in Compze.Tests.Infrastructure, in the nonparallel collection. An operation that finishes
 needs no pool thread; one that waits for one fails here at once. When an operation needs another actor to make progress,
 that actor uses a dedicated thread. `EveryThreadPoolThreadHeldNamespacePolicy`, in Compze.Tests.CodePolicies, keeps every
 specification that holds the pool in this namespace, and checks that each one here does.

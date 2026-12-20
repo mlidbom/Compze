@@ -42,7 +42,7 @@ public class Given_a_met_distributed_tessaging_subscriber_the_publisher_does_not
 {
    static readonly WaitTimeout HandlerTimeout = WaitTimeout.Seconds(30);
 
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
    readonly IEndpointHost _publisherHost;
    readonly BestEffortEndpoint _publisherEndpoint;
    IEndpointHost _subscriberHost;

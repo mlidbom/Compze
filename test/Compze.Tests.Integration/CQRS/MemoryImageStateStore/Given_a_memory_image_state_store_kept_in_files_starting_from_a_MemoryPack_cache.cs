@@ -25,7 +25,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_MemoryPack_cache : UniversalTestBase
 {
    readonly List<IDependencyInjectionContainer> _containers = [];
-   readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-memorypack-cache");
+   readonly DirectoryInfo _folder = TestProcessDirectory.GetUnusedSubdirectoryPath("compze-state-store-memorypack-cache");
    bool _keepsVocabsWithTags;
    IDependencyInjectionContainer? _store;
 

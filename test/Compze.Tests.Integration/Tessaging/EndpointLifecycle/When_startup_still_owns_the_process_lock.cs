@@ -21,9 +21,9 @@ public class When_startup_still_owns_the_process_lock
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       await using var root = builder.Build();
-      using var firstRegistry = new EndpointRegistryInATemporaryDirectory();
-      using var blockedRegistry = new EndpointRegistryInATemporaryDirectory();
-      using var mutex = EndpointRegistryInATemporaryDirectory.OpenMutexIn(blockedRegistry.Directory);
+      using var firstRegistry = new TemporaryEndpointRegistry();
+      using var blockedRegistry = new TemporaryEndpointRegistry();
+      using var mutex = TemporaryEndpointRegistry.OpenMutexIn(blockedRegistry.Directory);
       var environment = new EnvironmentWithRegistries(firstRegistry.Registry, blockedRegistry.Registry);
       var endpoint = new Discoverer().Build(root.CreateCloneContainerBuilder(), environment);
       await using var successor = new Discoverer().Build(root.CreateCloneContainerBuilder(), environment);

@@ -15,21 +15,21 @@ namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
 ///<summary>The tevent publishers, <see cref="IUnitOfWorkTeventPublisher"/> and <see cref="IIndependentTeventPublisher"/>, of a container<br/>
 /// composing a LocalTessagingEngine, publishing to a participation handler: each synchronous publish runs while every thread-pool<br/>
-/// thread is held (<see cref="EveryThreadPoolThreadHeld"/>). One that finishes needs no pool thread. One that waits for one stalls<br/>
+/// thread is held (<see cref="BlockedThreadPool"/>). One that finishes needs no pool thread. One that waits for one stalls<br/>
 /// whenever the pool is busy, as it is under load.</summary>
 public class The_tevent_publishers : Given_a_container_composing_a_LocalTessagingEngine
 {
    int _participations;
 
    int ParticipationsAfterASynchronousPublishThroughTheUnitOfWorkTeventPublisher() =>
-      EveryThreadPoolThreadHeld.Run(() =>
+      BlockedThreadPool.Run(() =>
       {
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent()));
          return _participations;
       });
 
    int ParticipationsAfterASynchronousPublishThroughTheIndependentTeventPublisher() =>
-      EveryThreadPoolThreadHeld.Run(() =>
+      BlockedThreadPool.Run(() =>
       {
          Container.RootResolver.Resolve<IIndependentTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent());
          return _participations;

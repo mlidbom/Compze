@@ -27,7 +27,7 @@ public class When_the_older_of_two_instances_starting_at_once_announces_its_addr
    /// between building the two instances makes the one built second the newer for certain.</summary>
    static readonly TimeSpan PauseThatMakesTheSecondInstanceTheNewer = TimeSpan.FromMilliseconds(10);
 
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
    readonly List<BestEffortEndpoint> _endpoints = [];
    BestEffortEndpoint _olderInstance = null!;
    BestEffortEndpoint _newerInstance = null!;

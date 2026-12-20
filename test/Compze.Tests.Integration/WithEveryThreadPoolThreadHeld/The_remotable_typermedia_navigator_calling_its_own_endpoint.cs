@@ -20,11 +20,11 @@ namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
 ///<summary>The remotable typermedia navigator, <see cref="IRemotableTypermediaNavigator"/>, of an endpoint calling the typermedia the<br/>
 /// endpoint serves itself, which it executes through its loopback: each synchronous <c>Get</c> and <c>Post</c> runs while every thread-pool<br/>
-/// thread is held (<see cref="EveryThreadPoolThreadHeld"/>). One that finishes needs no pool thread. One that waits for one stalls whenever<br/>
+/// thread is held (<see cref="BlockedThreadPool"/>). One that finishes needs no pool thread. One that waits for one stalls whenever<br/>
 /// the pool is busy, as it is under load.</summary>
 public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoint : UniversalTestBase
 {
-   ///<summary>Far longer than <see cref="EveryThreadPoolThreadHeld.PatienceForACallThatNeedsNoPoolThread"/>, so that a call that never<br/>
+   ///<summary>Far longer than <see cref="BlockedThreadPool.CallCompletionTimeout"/>, so that a call that never<br/>
    /// ends fails as late, not as answered.</summary>
    static readonly TimeSpan PatienceForTheCallToEnd = TimeSpan.FromSeconds(30);
 
@@ -90,25 +90,25 @@ public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoin
 
       int TommandsWithoutAResultHandledOnceASynchronousPostHasReturned()
       {
-         EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new TommandWithoutAResultItServes()));
+         BlockedThreadPool.Run(() => Navigator.Post(new TommandWithoutAResultItServes()));
          return Volatile.Read(ref _tommandsWithoutAResultHandled);
       }
 
       [PCT] public void a_synchronous_Get_returns_the_handlers_result() =>
-         EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new TueryItServes())).Message.Must().Be("the tuery's answer");
+         BlockedThreadPool.Run(() => Navigator.Get(new TueryItServes())).Message.Must().Be("the tuery's answer");
 
       [PCT] public void a_synchronous_Post_of_a_tommand_with_a_result_returns_the_handlers_result() =>
-         EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new TommandWithAResultItServes())).Message.Must().Be("the tommand's answer");
+         BlockedThreadPool.Run(() => Navigator.Post(new TommandWithAResultItServes())).Message.Must().Be("the tommand's answer");
 
       [PCT] public void a_synchronous_Post_of_a_tommand_without_a_result_returns_once_the_handler_has_run() =>
          TommandsWithoutAResultHandledOnceASynchronousPostHasReturned().Must().Be(1);
 
       [PCT] public void a_synchronous_Get_whose_deadline_passes_while_its_handler_waits_for_the_call_to_end_throws_TessageOutcomeUnknownException() =>
-         Invoking(() => EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new TueryWhoseHandlerWaitsForItsCallToEnd(), deadline: RemoteCallDeadline.Seconds(1))))
+         Invoking(() => BlockedThreadPool.Run(() => Navigator.Get(new TueryWhoseHandlerWaitsForItsCallToEnd(), deadline: RemoteCallDeadline.Seconds(1))))
            .Must().Throw<TessageOutcomeUnknownException>();
 
       [PCT] public void a_synchronous_Get_its_caller_cancels_while_its_handler_waits_for_the_call_to_end_throws_RemoteCallCanceledException_saying_it_may_have_executed() =>
-         Invoking(() => EveryThreadPoolThreadHeld.Run(() =>
+         Invoking(() => BlockedThreadPool.Run(() =>
                                                       {
                                                          CancelTheCallersTokenFromAnotherThreadAfter(TimeSpan.FromSeconds(1));
                                                          return Navigator.Get(new TueryWhoseHandlerWaitsForItsCallToEnd(), _callersCancellation.Token);
@@ -147,7 +147,7 @@ public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoin
          .ForTommand(async (TommandWithoutAResultItServes _) => await Task.Yield());
 
       static string RefusalOf(Action synchronousCall) =>
-         EveryThreadPoolThreadHeld.Run(() => Invoking(synchronousCall).Must().Throw<InvalidOperationException>().Which.Message);
+         BlockedThreadPool.Run(() => Invoking(synchronousCall).Must().Throw<InvalidOperationException>().Which.Message);
 
       [PCT] public void a_synchronous_Get_fails_saying_to_call_GetAsync() =>
          RefusalOf(() => Navigator.Get(new TueryItServes())).Must().Contain(nameof(IRemotableTypermediaNavigator.GetAsync));

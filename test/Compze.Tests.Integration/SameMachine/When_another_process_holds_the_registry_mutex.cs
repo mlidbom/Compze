@@ -11,7 +11,7 @@ public class When_another_process_holds_the_registry_mutex : UniversalTestBase
    const string RegistryDirectoryVariable = "COMPZE_MEMBERSHIP_WAIT_SPECIFICATION_REGISTRY_DIRECTORY";
 
    ///<summary>Disposed with the specification, not in its body: a failure to delete the registry's directory must not hide what failed in the body.</summary>
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
 
    protected override void DisposeInternal() => _registry.Dispose();
 
@@ -20,7 +20,7 @@ public class When_another_process_holds_the_registry_mutex : UniversalTestBase
       var pipeName = _registry.Directory.Name;
       using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(15));
       await using var pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-      await using var child = ExplicitTestInAChildProcess.Start(typeof(TheOtherProcess), nameof(TheOtherProcess.hold_the_registry_mutex_until_the_parent_releases_it),
+      await using var child = ExplicitTestProcess.Start(typeof(TheOtherProcess), nameof(TheOtherProcess.hold_the_registry_mutex_until_the_parent_releases_it),
                                                                new Dictionary<string, string> { [RegistryDirectoryVariable] = _registry.Directory.FullName });
       await pipe.WaitForConnectionAsync(patience.Token);
       await pipe.ReadExactlyAsync(new byte[1], patience.Token);
@@ -40,7 +40,7 @@ public class When_another_process_holds_the_registry_mutex : UniversalTestBase
          var directory = new DirectoryInfo(Environment.GetEnvironmentVariable(RegistryDirectoryVariable)!);
          using var pipe = new NamedPipeClientStream(".", directory.Name, PipeDirection.InOut);
          pipe.Connect(15000);
-         using var mutex = EndpointRegistryInATemporaryDirectory.OpenMutexIn(directory);
+         using var mutex = TemporaryEndpointRegistry.OpenMutexIn(directory);
          mutex.Read(() =>
          {
             pipe.WriteByte(1);
