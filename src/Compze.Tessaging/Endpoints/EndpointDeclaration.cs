@@ -73,7 +73,7 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
 
    ///<summary>Override to declare observers of the administration tevents the endpoint publishes about itself — see<br/>
    /// <see cref="IAdministrationTeventObservationRegistrar"/>. Unlike <see cref="ObserveTevents"/>, whose observers watch<br/>
-   /// committed facts only, an administration tevent may tell of a unit of work that rolled back.</summary>
+   /// committed facts only, an administration tevent may report a unit of work that rolled back.</summary>
    protected virtual void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe)
    {
       //review-naming:administration: ObserveAdministrationTevents, as src/Compze.Tessaging/dev_docs/WIP/tessaging-administration-bus.md names it.

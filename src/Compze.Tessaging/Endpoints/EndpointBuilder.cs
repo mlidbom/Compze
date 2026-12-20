@@ -141,7 +141,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 
    ///<summary>Declares observers of the administration tevents the endpoint publishes about itself, such as a failed attempt to handle a<br/>
    /// tessage: see <see cref="IAdministrationTeventObservationRegistrar"/>. Unlike <see cref="ObserveTevents"/>, whose<br/>
-   /// observers watch committed facts only, an administration tevent may tell of a unit of work that rolled back.</summary>
+   /// observers watch committed facts only, an administration tevent may report a unit of work that rolled back.</summary>
    public EndpointBuilder ObserveAdministrationTevents(Action<IAdministrationTeventObservationRegistrar> observe)
    {
       //review-naming:administration: ObserveAdministrationTevents, as src/Compze.Tessaging/dev_docs/WIP/tessaging-administration-bus.md names it.
