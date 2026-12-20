@@ -4,11 +4,11 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 
-///<summary>A handler of <typeparamref name="TTessage"/> whose result answers its caller, in the form its registration gave it:<br/>
-/// synchronous or asynchronous, as for a <see cref="TessageHandler{TTessage,TContext}"/>, which says why the form is kept.</summary>
+///<summary>A handler of <typeparamref name="TTessage"/> that returns a result. It preserves the registered form<br/>
+/// for the same reason as <see cref="TessageHandler{TTessage,TContext}"/>.</summary>
 ///<typeparam name="TTessage">What the handler handles: a tuery, or a tommand that declares a result.</typeparam>
 ///<typeparam name="TContext">What it runs in: the unit of work or the scope it resolves its dependencies from.</typeparam>
-///<typeparam name="TResult">What it answers.</typeparam>
+///<typeparam name="TResult">The result the handler returns.</typeparam>
 abstract class TessageHandlerWithResult<TTessage, TContext, TResult>
 {
    ///<summary>The handler registered in its synchronous form.</summary>
@@ -27,9 +27,9 @@ abstract class TessageHandlerWithResult<TTessage, TContext, TResult>
    /// <paramref name="cancellationToken"/>.</summary>
    internal abstract Task<TResult> RunAsync(TTessage tessage, TContext context, CancellationToken cancellationToken);
 
-   ///<summary>This handler, run for an <typeparamref name="TOther"/> that <paramref name="convert"/> turns into what it handles, and<br/>
-   /// answering what <paramref name="answer"/> makes of the tessage and its result, in the same form.</summary>
-   internal abstract TessageHandlerWithResult<TOther, TContext, TOtherResult> Adapted<TOther, TOtherResult>(Func<TOther, TTessage> convert, Func<TTessage, TResult, TOtherResult> answer);
+   ///<summary>Adapts the input with <paramref name="convert"/> and the result with <paramref name="convertResult"/>,<br/>
+   /// preserving the synchronous or asynchronous form of the handler.</summary>
+   internal abstract TessageHandlerWithResult<TOther, TContext, TOtherResult> Adapt<TOther, TOtherResult>(Func<TOther, TTessage> convert, Func<TTessage, TResult, TOtherResult> convertResult);
 
    sealed class SynchronousForm : TessageHandlerWithResult<TTessage, TContext, TResult>
    {
@@ -43,11 +43,11 @@ abstract class TessageHandlerWithResult<TTessage, TContext, TResult>
 
       internal override Task<TResult> RunAsync(TTessage tessage, TContext context, CancellationToken cancellationToken) => Task.FromResult(_handler(tessage, context));
 
-      internal override TessageHandlerWithResult<TOther, TContext, TOtherResult> Adapted<TOther, TOtherResult>(Func<TOther, TTessage> convert, Func<TTessage, TResult, TOtherResult> answer) =>
+      internal override TessageHandlerWithResult<TOther, TContext, TOtherResult> Adapt<TOther, TOtherResult>(Func<TOther, TTessage> convert, Func<TTessage, TResult, TOtherResult> convertResult) =>
          TessageHandlerWithResult<TOther, TContext, TOtherResult>.Synchronous((other, context) =>
          {
             var tessage = convert(other);
-            return answer(tessage, _handler(tessage, context));
+            return convertResult(tessage, _handler(tessage, context));
          });
    }
 
@@ -64,11 +64,11 @@ abstract class TessageHandlerWithResult<TTessage, TContext, TResult>
 
       internal override Task<TResult> RunAsync(TTessage tessage, TContext context, CancellationToken cancellationToken) => _handler(tessage, context, cancellationToken);
 
-      internal override TessageHandlerWithResult<TOther, TContext, TOtherResult> Adapted<TOther, TOtherResult>(Func<TOther, TTessage> convert, Func<TTessage, TResult, TOtherResult> answer) =>
+      internal override TessageHandlerWithResult<TOther, TContext, TOtherResult> Adapt<TOther, TOtherResult>(Func<TOther, TTessage> convert, Func<TTessage, TResult, TOtherResult> convertResult) =>
          TessageHandlerWithResult<TOther, TContext, TOtherResult>.Asynchronous(async (other, context, cancellationToken) =>
          {
             var tessage = convert(other);
-            return answer(tessage, await _handler(tessage, context, cancellationToken).caf());
+            return convertResult(tessage, await _handler(tessage, context, cancellationToken).caf());
          });
    }
 }

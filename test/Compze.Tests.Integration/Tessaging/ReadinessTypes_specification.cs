@@ -10,7 +10,7 @@ namespace Compze.Tests.Integration.Tessaging;
 
 ///<summary>A <see cref="ReadinessTypes"/> set contains only remotable single-handler tessage types — tueries, typermedia<br/>
 /// tommands, exactly-once tommands — the kinds for which "a handler is available" means anything. Anything else, and a set<br/>
-/// that would be empty, fails loud at build — never as a patience-exhausted timeout later.</summary>
+/// that would be empty, fails at build time, before any wait for readiness.</summary>
 public class ReadinessTypes_specification
 {
    [XF] public void an_explicit_set_containing_a_tevent_type_fails_loud_naming_the_type_and_the_allowed_kinds() =>
@@ -26,10 +26,10 @@ public class ReadinessTypes_specification
 
    [XF] public void a_reflected_assembly_set_contains_the_assemblys_single_handler_types_and_nothing_else()
    {
-      var types = ReadinessTypes.FromAssemblyContaining<MyExactlyOnceTommandHandledOnlyByTheLateEndpoint>().Types;
+      var types = ReadinessTypes.FromAssemblyContaining<LateEndpointExactlyOnceTommand>().Types;
 
-      types.Must().Contain(typeof(MyExactlyOnceTommandHandledOnlyByTheLateEndpoint));
-      types.Must().Contain(typeof(MyTueryHandledOnlyByTheLateEndpoint));
+      types.Must().Contain(typeof(LateEndpointExactlyOnceTommand));
+      types.Must().Contain(typeof(LateEndpointTuery));
       //A tevent in the same assembly is filtered out, never an error: it is simply not a readiness concern.
       types.Contains(typeof(CQRS.MigratedBeforeUserRegisteredTevent)).Must().BeFalse();
    }
@@ -42,13 +42,13 @@ public class ReadinessTypes_specification
 
    [XF] public void a_namespace_set_contains_the_namespace_subtrees_single_handler_types()
    {
-      var types = ReadinessTypes.FromNamespaceOf<MyExactlyOnceTommandHandledOnlyByTheLateEndpoint>().Types;
+      var types = ReadinessTypes.FromNamespaceOf<LateEndpointExactlyOnceTommand>().Types;
 
-      types.Must().Contain(typeof(MyExactlyOnceTommandHandledOnlyByTheLateEndpoint));
-      types.Must().Contain(typeof(MyTueryHandledOnlyByTheLateEndpoint));
+      types.Must().Contain(typeof(LateEndpointExactlyOnceTommand));
+      types.Must().Contain(typeof(LateEndpointTuery));
    }
 
    [XF] public void walking_up_namespace_levels_widens_the_subtree() =>
-      ReadinessTypes.FromNamespaceOf<MyExactlyOnceTommandHandledOnlyByTheLateEndpoint>(ancestorLevels: 1).Types.Count
-                    .Must().BeGreaterThanOrEqualTo(ReadinessTypes.FromNamespaceOf<MyExactlyOnceTommandHandledOnlyByTheLateEndpoint>().Types.Count);
+      ReadinessTypes.FromNamespaceOf<LateEndpointExactlyOnceTommand>(ancestorLevels: 1).Types.Count
+                    .Must().BeGreaterThanOrEqualTo(ReadinessTypes.FromNamespaceOf<LateEndpointExactlyOnceTommand>().Types.Count);
 }

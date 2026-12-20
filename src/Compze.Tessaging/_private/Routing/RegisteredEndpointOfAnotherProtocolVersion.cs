@@ -20,5 +20,5 @@ sealed class RegisteredEndpointOfAnotherProtocolVersion
    ///<summary>For whoever deploys: where the endpoint listens, which version it and this process speak, and which of the<br/>
    /// two processes to upgrade.</summary>
    internal string Description =>
-      $"The endpoint at {_address.Uri} speaks version {_whatTheTransportFound.EndpointProtocolVersion} of Compze's transport protocol and this process speaks version {_whatTheTransportFound.LocalProtocolVersion}. {_whatTheTransportFound.WhichToUpgrade}";
+      $"The endpoint at {_address.Uri} speaks version {_whatTheTransportFound.EndpointProtocolVersion} of Compze's transport protocol and this process speaks version {_whatTheTransportFound.LocalProtocolVersion}. {_whatTheTransportFound.UpgradeGuidance}";
 }

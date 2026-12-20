@@ -73,7 +73,7 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
       while(!_endpoint.Stopped.IsCompleted && DateTime.UtcNow < publishingDeadline)
       {
          _publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
-            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new BestEffortTeventOfTheIntegrationTests()));
+            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new IntegrationBestEffortTevent()));
          await Task.Delay(TimeSpan.FromMilliseconds(100));
       }
       _whatDisposingTheEndpointThrew = await _endpoint.DisposeReturningWhatItThrowsAsync();
@@ -99,7 +99,7 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
 
    [PCT] public void the_fault_names_the_tevents_type_and_the_assembly_it_is_declared_in() =>
       _endpoint.Stopped.Exception!.Flatten().InnerExceptions.Select(it => it.Message)
-               .Must().Satisfy(messages => messages.Any(message => message.Contains(typeof(BestEffortTeventOfTheIntegrationTests).FullName!, StringComparison.Ordinal)
+               .Must().Satisfy(messages => messages.Any(message => message.Contains(typeof(IntegrationBestEffortTevent).FullName!, StringComparison.Ordinal)
                                                                   && message.Contains("Compze.Tests.Integration ", StringComparison.Ordinal)));
 
    [PCT] public void the_publisher_is_still_running() => _publisher.IsRunning.Must().BeTrue();

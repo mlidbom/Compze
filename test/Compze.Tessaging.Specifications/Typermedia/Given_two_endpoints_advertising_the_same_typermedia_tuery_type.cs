@@ -41,7 +41,7 @@ public class Given_two_endpoints_advertising_the_same_typermedia_tuery_type : Un
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((TueryBothEndpointsHandle _) => new TueryAnswer { Message = "from the first endpoint" });
+         .ForTuery((SharedTuery _) => new TueryResult { Message = "from the first endpoint" });
    }
 
    class SecondHandlerEndpointDeclaration : BestEffortEndpointDeclaration<SecondHandlerEndpointDeclaration>, IEndpointIdentity
@@ -52,8 +52,8 @@ public class Given_two_endpoints_advertising_the_same_typermedia_tuery_type : Un
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((TueryBothEndpointsHandle _) => new TueryAnswer { Message = "from the second endpoint" })
-         .ForTuery((TueryOnlyTheSecondEndpointHandles _) => new TueryAnswer { Message = "only the second endpoint handles this" });
+         .ForTuery((SharedTuery _) => new TueryResult { Message = "from the second endpoint" })
+         .ForTuery((SecondEndpointOnlyTuery _) => new TueryResult { Message = "only the second endpoint handles this" });
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -70,11 +70,11 @@ public class Given_two_endpoints_advertising_the_same_typermedia_tuery_type : Un
    }
 
    [PCT] public void executing_the_tuery_both_advertise_fails_loud_naming_both_endpoints() =>
-      Invoking(() => _client.Navigator.Get(new TueryBothEndpointsHandle()))
+      Invoking(() => _client.Navigator.Get(new SharedTuery()))
         .Must().Throw<MultipleHandlersForTypermediaTypeException>()
         .Which.Message.Must().Contain(FirstHandlerEndpointDeclaration.Id.ToString())
         .Contain(SecondHandlerEndpointDeclaration.Id.ToString());
 
    [PCT] public void a_tuery_only_the_second_endpoint_advertises_still_routes_to_it() =>
-      _client.Navigator.Get(new TueryOnlyTheSecondEndpointHandles()).Message.Must().Be("only the second endpoint handles this");
+      _client.Navigator.Get(new SecondEndpointOnlyTuery()).Message.Must().Be("only the second endpoint handles this");
 }

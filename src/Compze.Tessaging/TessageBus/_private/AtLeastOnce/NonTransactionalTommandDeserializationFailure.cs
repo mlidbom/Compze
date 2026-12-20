@@ -18,12 +18,12 @@ namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 sealed class NonTransactionalTommandDeserializationFailure
 {
    readonly NonTransactionalTommandRunner _runner;
-   readonly TransportTessage.InComing _input;
+   readonly TransportTessage.Incoming _input;
    readonly EndpointId _sender;
    readonly NonTransactionalTommandRegistration _registration;
    readonly Exception _deserializationException;
 
-   internal NonTransactionalTommandDeserializationFailure(NonTransactionalTommandRunner runner, TransportTessage.InComing input, EndpointId sender,
+   internal NonTransactionalTommandDeserializationFailure(NonTransactionalTommandRunner runner, TransportTessage.Incoming input, EndpointId sender,
                                                        NonTransactionalTommandRegistration registration, Exception deserializationException)
    {
       _runner = runner;

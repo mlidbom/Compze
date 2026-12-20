@@ -8,33 +8,30 @@ namespace Compze.Tessaging._private.Transport.Tcp;
 
 ///<summary>The TCP transport's <see cref="IConnectionOpener"/>: connects a socket to the server listening at a<br/>
 /// <see cref="TcpAddress"/>, and sets the connection up as <see cref="TcpConnection"/> describes.</summary>
-///<remarks>It finds that no server is at the address, and throws a <see cref="NoServerAtTheAddressException"/>, in two<br/>
-/// ways. The connect is refused: the machine is there, and says that nothing listens at the port. Or nothing answers<br/>
-/// the connect within <see cref="VanishedMachineDetection.PatienceForTheConnect"/>: the machine is paused, turned off or cut off from the<br/>
-/// network, or a firewall drops the connect. The operating system would wait far longer than the transport should before<br/>
-/// it gives up on a connect that nothing answers.</remarks>
+///<remarks>Throws <see cref="NoServerAtAddressException"/> if the TCP connection is refused or the server<br/>
+/// fails to respond within <see cref="VanishedMachineDetection.ConnectionTimeout"/>.</remarks>
 ///<remarks>The connect is a blocking one, so that nothing ever uses the socket asynchronously (see <see cref="IConnectionOpener"/>):<br/>
 /// <see cref="TcpConnection.Connect"/>.</remarks>
 sealed class TcpConnectionOpener : IConnectionOpener
 {
    public Stream OpenConnection(EndpointAddress address, CancellationToken cancellationToken) =>
-#pragma warning disable CA2000 // The socket is owned from here on by the stream StreamOver returns, which closes it when disposed, and StreamOver closes it itself if it fails: an ownership the analyzer cannot follow into NetworkStream.
-      TcpConnection.StreamOver(SocketConnectedTo(address, cancellationToken));
+#pragma warning disable CA2000 // The socket is owned from here on by the stream TcpConnection.CreateNetworkStream returns, which closes it when disposed, and TcpConnection.CreateNetworkStream closes it itself if it fails: an ownership the analyzer cannot follow into NetworkStream.
+      TcpConnection.CreateNetworkStream(ConnectSocket(address, cancellationToken));
 #pragma warning restore CA2000
 
-   static Socket SocketConnectedTo(EndpointAddress address, CancellationToken cancellationToken)
+   static Socket ConnectSocket(EndpointAddress address, CancellationToken cancellationToken)
    {
       try
       {
-         return TcpConnection.Connect(TcpAddress.EndPointFrom(address), VanishedMachineDetection.PatienceForTheConnect, cancellationToken);
+         return TcpConnection.Connect(TcpAddress.GetEndPoint(address), VanishedMachineDetection.ConnectionTimeout, cancellationToken);
       }
       catch(SocketException exception) when(exception.SocketErrorCode == SocketError.ConnectionRefused)
       {
-         throw new NoServerAtTheAddressException($"Nothing listens at {address}: the connection was refused.", exception);
+         throw new NoServerAtAddressException($"Nothing listens at {address}: the connection was refused.", exception);
       }
-      catch(TimeoutException nothingAnswered)
+      catch(TimeoutException timeout)
       {
-         throw new NoServerAtTheAddressException($"Nothing responded at {address} within {VanishedMachineDetection.PatienceForTheConnect.TotalSeconds:0} seconds.", nothingAnswered);
+         throw new NoServerAtAddressException($"Nothing responded at {address} within {VanishedMachineDetection.ConnectionTimeout.TotalSeconds:0} seconds.", timeout);
       }
    }
 }

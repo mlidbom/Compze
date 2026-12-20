@@ -18,11 +18,10 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>The patience-exhausted half of waiting sends: the no-handler failure is never thrown immediately — the send first<br/>
-/// waits out the endpoint's handler-availability patience — and when it throws, the message names a type nothing this endpoint<br/>
-/// has ever met serves as a probable deployment or configuration error (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).<br/>
-/// The known-but-down half is an internal specification, <c>Given_an_endpoint_navigating_a_typermedia_type_only_a_known_down_peer_serves</c>:<br/>
-/// a remembered-but-down peer is not deterministically producible through the public API today.</summary>
+///<summary>Navigation waits for the handler availability timeout before reporting a missing route. The error<br/>
+/// identifies a probable deployment or configuration problem if no discovered endpoint serves the type.<br/>
+/// For a known but disconnected peer, see<br/>
+/// <c>InternalSpecifications.Given_an_endpoint_navigating_a_typermedia_type_only_a_known_down_peer_serves</c>.</summary>
 public class Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route : UniversalTestBase
 {
    readonly FakeTimeProvider _clock = new();
@@ -59,31 +58,31 @@ public class Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route :
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync().caf();
 
-   [PCT] public async Task the_callers_shorter_deadline_ends_the_wait_before_the_handler_patience_runs_out()
+   [PCT] public async Task the_callers_shorter_deadline_ends_the_wait_before_the_handler_availability_timeout_expires()
    {
-      var call = _navigator.GetAsync(new TueryNothingServes(), deadline: RemoteCallDeadline.Seconds(10, _clock));
+      var call = _navigator.GetAsync(new UnhandledTuery(), deadline: RemoteCallDeadline.Seconds(10, _clock));
       _clock.Advance(TimeSpan.FromSeconds(10));
       var failure = (await InvokingAsync(() => call.WaitAsync(TimeSpan.FromSeconds(10))).Must().ThrowAsync<TessageNotExecutedException>()).Which;
       (failure.InnerException is TimeoutException).Must().BeTrue();
    }
 
-   [PCT] public async Task readiness_uses_the_same_clock_for_its_own_patience()
+   [PCT] public async Task readiness_uses_the_same_clock_for_its_own_timeout()
    {
-      var waiting = _navigatorEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(TueryNothingServes)), timeout: TimeSpan.FromMinutes(2));
+      var waiting = _navigatorEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(UnhandledTuery)), timeout: TimeSpan.FromMinutes(2));
       _clock.Advance(TimeSpan.FromMinutes(1));
       waiting.IsCompleted.Must().BeFalse();
       _clock.Advance(TimeSpan.FromMinutes(1));
       await InvokingAsync(() => waiting.WaitAsync(TimeSpan.FromSeconds(10))).Must().ThrowAsync<EndpointNotReadyException>();
    }
 
-   [PCT] public async Task navigating_a_type_nothing_it_ever_met_serves_fails_after_patience_naming_the_probable_deployment_error()
+   [PCT] public async Task navigating_a_type_no_discovered_endpoint_serves_fails_after_the_timeout_naming_the_probable_deployment_error()
    {
-      var call = _navigator.GetAsync(new TueryNothingServes());
+      var call = _navigator.GetAsync(new UnhandledTuery());
       _clock.Advance(TimeSpan.FromSeconds(59));
       call.IsCompleted.Must().BeFalse();
       _clock.Advance(TimeSpan.FromSeconds(1));
       (await InvokingAsync(() => call.WaitAsync(TimeSpan.FromSeconds(10))).Must().ThrowAsync<NoHandlerForTypermediaTypeException>())
-         .Which.Message.Must().Contain(typeof(TueryNothingServes).FullName!)
+         .Which.Message.Must().Contain(typeof(UnhandledTuery).FullName!)
          .Contain("handler-availability timeout")
          .Contain("Nothing this endpoint has ever discovered serves the type");
    }

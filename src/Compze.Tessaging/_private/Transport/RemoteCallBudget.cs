@@ -10,13 +10,13 @@ readonly struct RemoteCallBudget(RemoteCallDeadline deadline, TimeProvider clock
    internal TimeSpan Remaining => Deadline.Instant - Clock.GetUtcNow();
    internal bool Expired => Remaining <= TimeSpan.Zero;
 
-   internal static RemoteCallBudget Starting(RemoteCallDeadline? deadline, TimeProvider clock) =>
+   internal static RemoteCallBudget FromDeadline(RemoteCallDeadline? deadline, TimeProvider clock) =>
       new(deadline ?? RemoteCallDeadline.Minutes(5, clock), clock);
 
    ///<summary>The remaining time, rounded up to whole milliseconds when the transport writes the request.</summary>
    internal long MillisecondsRemaining => Math.Max(0, (long)Math.Ceiling(Remaining.TotalMilliseconds));
 
-   internal static RemoteCallBudget ArrivingWith(long millisecondsRemaining, TimeProvider clock)
+   internal static RemoteCallBudget FromRemainingMilliseconds(long millisecondsRemaining, TimeProvider clock)
    {
       if(millisecondsRemaining < 0) throw new InvalidDataException("A call's remaining time is negative.");
       var now = clock.GetUtcNow();

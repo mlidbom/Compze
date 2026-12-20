@@ -31,7 +31,7 @@ partial class Inbox
             }
 
             ///<summary>Reserves a position in the ready queue after writing the row and before transaction completion.</summary>
-            internal void EnqueuePendingSenderCommit(TransportTessage.InComing tessage)
+            internal void EnqueuePendingSenderCommit(TransportTessage.Incoming tessage)
             {
                //Resolve the partition outside the lock. Deserialization and the partitioner can run consumer code.
                var execution = _coordinator.CreateHandlerExecutionTask(tessage, sender: _coordinator._endpointId, HandlingFailureHistory.None);

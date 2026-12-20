@@ -22,9 +22,9 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly IThreadGate _gateAfterPublishing = IThreadGate.NewClosed(WaitTimeout.Seconds(30), nameof(_gateAfterPublishing));
       readonly ConcurrentQueue<int> _observedSequenceNumbers = [];
-      bool _theStopCompletedWhileTheUnitOfWorkWasHeld;
-      InvalidOperationException? _refusalOfAUnitOfWorkThatWouldBeginPublishingDuringTheStop;
-      int[] _observedWhenTheStopCompleted = [];
+      bool _stopCompletedBeforeUnitOfWorkRelease;
+      InvalidOperationException? _publicationRejectionDuringStop;
+      int[] _observationsAtStopCompletion = [];
 
       public when_the_engine_stops_while_a_unit_of_work_that_has_published_a_tevent_has_not_committed() =>
          ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) => _observedSequenceNumbers.Enqueue(tevent.SequenceNumber))));
@@ -39,34 +39,34 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          await _gateAfterPublishing.AwaitQueueLengthEqualToAsync(1);
 
          var stopping = Container.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
-         var observedWhenTheStopCompleted = stopping.ContinueWith(_ => _observedSequenceNumbers.ToArray(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+         var observationsAtStopCompletion = stopping.ContinueWith(_ => _observedSequenceNumbers.ToArray(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
          //Time enough for a stop that didn't wait for the unit of work to complete.
-         _theStopCompletedWhileTheUnitOfWorkWasHeld = await stopping.CompletesWithinAsync(TimeSpan.FromMilliseconds(500));
+         _stopCompletedBeforeUnitOfWorkRelease = await stopping.CompletesWithinAsync(TimeSpan.FromMilliseconds(500));
          try { Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(2))); }
-         catch(InvalidOperationException refusal) { _refusalOfAUnitOfWorkThatWouldBeginPublishingDuringTheStop = refusal; }
+         catch(InvalidOperationException rejection) { _publicationRejectionDuringStop = rejection; }
 
          _gateAfterPublishing.Open();
          await publishing;
          await stopping;
-         _observedWhenTheStopCompleted = await observedWhenTheStopCompleted;
+         _observationsAtStopCompletion = await observationsAtStopCompletion;
       }
 
-      [PCT] public void the_stop_does_not_complete_while_the_unit_of_work_is_held() => _theStopCompletedWhileTheUnitOfWorkWasHeld.Must().BeFalse();
+      [PCT] public void the_stop_does_not_complete_while_the_unit_of_work_is_held() => _stopCompletedBeforeUnitOfWorkRelease.Must().BeFalse();
 
-      [PCT] public void a_unit_of_work_that_would_begin_publishing_during_the_stop_is_refused_stating_that_the_engine_is_stopping() =>
-         _refusalOfAUnitOfWorkThatWouldBeginPublishingDuringTheStop.Must().NotBeNull().Actual.Message.Must().Contain("is stopping");
+      [PCT] public void a_unit_of_work_that_would_begin_publishing_during_the_stop_is_rejected_stating_that_the_engine_is_stopping() =>
+         _publicationRejectionDuringStop.Must().NotBeNull().Actual.Message.Must().Contain("is stopping");
 
       [PCT] public void the_tevent_the_held_unit_of_work_published_is_observed_before_the_stop_completes() =>
-         _observedWhenTheStopCompleted.Must().SequenceEqual([1]);
+         _observationsAtStopCompletion.Must().SequenceEqual([1]);
    }
 
    ///<summary>The stop would wait for the unit of work it runs in, which can't end before the stop does.</summary>
    public class when_the_engine_is_stopped_in_a_unit_of_work_that_has_published_a_tevent : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly ConcurrentQueue<int> _observedSequenceNumbers = [];
-      bool _theStopHadFailedWhenItReturned;
-      string _theStopsFailure = "";
-      int[] _observedOnceNoTessageIsInFlight = [];
+      bool _stopFaultedOnReturn;
+      string _stopFailureMessage = "";
+      int[] _observationsAfterDrain = [];
 
       public when_the_engine_is_stopped_in_a_unit_of_work_that_has_published_a_tevent()
       {
@@ -75,23 +75,23 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          {
             unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(1));
             var stopping = Container.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
-            _theStopHadFailedWhenItReturned = stopping.IsFaulted;
-            _theStopsFailure = stopping.Exception?.InnerException?.Message ?? "";
+            _stopFaultedOnReturn = stopping.IsFaulted;
+            _stopFailureMessage = stopping.Exception?.InnerException?.Message ?? "";
          });
       }
 
       protected override async Task InitializeAsyncInternal()
       {
          await Container.RootResolver.Resolve<ILocalTessagingEngine>().AwaitNoTessagesInFlightAsync();
-         _observedOnceNoTessageIsInFlight = [.._observedSequenceNumbers];
+         _observationsAfterDrain = [.._observedSequenceNumbers];
       }
 
-      [PCT] public void the_stop_has_failed_when_it_returns() => _theStopHadFailedWhenItReturned.Must().BeTrue();
+      [PCT] public void the_stop_has_failed_when_it_returns() => _stopFaultedOnReturn.Must().BeTrue();
 
       [PCT] public void its_failure_says_that_it_could_never_complete_as_it_would_wait_for_the_unit_of_work_it_runs_in() =>
-         _theStopsFailure.Must().Contain("was called in a unit of work that has published or sent through the engine, so it could never complete");
+         _stopFailureMessage.Must().Contain("was called in a unit of work that has published or sent through the engine, so it could never complete");
 
       [PCT] public void the_engine_goes_on_running_so_the_tevent_the_unit_of_work_committed_is_observed() =>
-         _observedOnceNoTessageIsInFlight.Must().SequenceEqual([1]);
+         _observationsAfterDrain.Must().SequenceEqual([1]);
    }
 }

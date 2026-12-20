@@ -57,7 +57,7 @@ sealed class BaselineTopology : IAsyncDisposable
       await Sending.DisposeAsync();
       Sending = BuildPublisher();
       await Sending.StartAsync();
-      await SubscriberDiscovery.DiscoverAsync(Receiving, new ControlledEndpointDiscovery.Peer(Sending, typeof(TheAnswerTuery)));
+      await SubscriberDiscovery.DiscoverAsync(Receiving, new ControlledEndpointDiscovery.Peer(Sending, typeof(NumberTuery)));
    }
 
    internal async Task RestartSubscriberAsync()
@@ -71,11 +71,11 @@ sealed class BaselineTopology : IAsyncDisposable
    {
       await Sending.StartAsync();
       await Receiving.StartAsync();
-      await SubscriberDiscovery.DiscoverAsync(Receiving, new ControlledEndpointDiscovery.Peer(Sending, typeof(TheAnswerTuery)));
+      await SubscriberDiscovery.DiscoverAsync(Receiving, new ControlledEndpointDiscovery.Peer(Sending, typeof(NumberTuery)));
    }
 
    internal Task ConnectPublisherAsync(EndpointAddress? address = null) => PublisherDiscovery.DiscoverAsync(Sending, new ControlledEndpointDiscovery.Peer(Receiving, typeof(AddTuery), address));
-   internal async Task<int> ReadPublisherAsync() => (await Receiving.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new TheAnswerTuery())).Value;
+   internal async Task<int> ReadPublisherAsync() => (await Receiving.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new NumberTuery())).Value;
    internal Task<int> NextReadAsync() => Reads.ReadAsync().AsTask().WaitAsync(WaitTimeout);
    internal Task<int> NextTeventAsync() => Tevents.ReadAsync().AsTask().WaitAsync(WaitTimeout);
    internal Task PublishAsync(int number)
@@ -87,7 +87,7 @@ sealed class BaselineTopology : IAsyncDisposable
    internal async Task ReadAsync(IScopeResolver scope, CancellationToken stopping)
    {
       (Transaction.Current == null).Must().BeTrue();
-      var result = await scope.Resolve<IRemotableTypermediaNavigator>().GetAsync(new TheAnswerTuery(), stopping);
+      var result = await scope.Resolve<IRemotableTypermediaNavigator>().GetAsync(new NumberTuery(), stopping);
       _reads.Writer.TryWrite(result.Value);
       if(DuringRead != null) await DuringRead(result.Value, stopping);
    }
@@ -114,7 +114,7 @@ sealed class BaselineTopology : IAsyncDisposable
       }
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) =>
-         handle.ForTuery((TheAnswerTuery _) =>
+         handle.ForTuery((NumberTuery _) =>
          {
             if(Interlocked.Exchange(ref _topology._failNextBaselineTuery, 0) == 1)
             {
@@ -143,7 +143,7 @@ sealed class BaselineTopology : IAsyncDisposable
          if(!_topology._registerOtherCallbacks) return;
          endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(Publisher.Id, async (scope, stopping) =>
          {
-            var result = await scope.Resolve<IRemotableTypermediaNavigator>().GetAsync(new TheAnswerTuery(), stopping);
+            var result = await scope.Resolve<IRemotableTypermediaNavigator>().GetAsync(new NumberTuery(), stopping);
             _topology.OtherRegistration.TrySetResult(result.Value);
          });
          endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(new EndpointId(Guid.NewGuid()), (_, _) =>

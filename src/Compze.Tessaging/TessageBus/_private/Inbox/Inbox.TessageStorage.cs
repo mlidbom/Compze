@@ -17,31 +17,31 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
    readonly EndpointId _endpointId = endpointId;
    volatile bool _catalogInitializedUnderInboxLock;
 
-   public Task<InboxBatch.Admission> SaveIncomingTessagesAsync(IReadOnlyList<TransportTessage.InComing> tessages) =>
+   public Task<InboxBatch.Admission> SaveIncomingTessagesAsync(IReadOnlyList<TransportTessage.Incoming> tessages) =>
       _sqlLayer.AdmitAsync(new InboxBatch([..tessages.Select(it => (it.TessageId, it.TessageTypeId, it.Body, it.DeliveryStreamPosition._assert().NotNull()))]));
 
-   public void SaveSelfSentTessage(TransportTessage.InComing tessage)
+   public void SaveSelfSentTessage(TransportTessage.Incoming tessage)
       => _sqlLayer.SaveSelfSentTessage(tessage.TessageId, tessage.TessageTypeId, tessage.Body, _endpointId);
 
-   public async Task SaveSelfSentTessageAsync(TransportTessage.InComing tessage)
+   public async Task SaveSelfSentTessageAsync(TransportTessage.Incoming tessage)
       => await _sqlLayer.SaveSelfSentTessageAsync(tessage.TessageId, tessage.TessageTypeId, tessage.Body, _endpointId, CancellationToken.None).caf();
 
-   public async Task<bool> TryClaimForHandlingAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken)
+   public async Task<bool> TryClaimForHandlingAsync(TransportTessage.Incoming tessage, CancellationToken cancellationToken)
       => await _sqlLayer.TryClaimForHandlingAsync(tessage.TessageId, cancellationToken).caf();
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.UnhandledTessage>> GetUnhandledTessagesAsync(CancellationToken cancellationToken)
       => await _sqlLayer.GetUnhandledTessagesAsync(cancellationToken).caf();
 
-   public async Task DeleteHandledAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken)
+   public async Task DeleteHandledAsync(TransportTessage.Incoming tessage, CancellationToken cancellationToken)
       => (await _sqlLayer.DeleteHandledAsync(tessage.TessageId, cancellationToken).caf())
                ._assert(affectedRows => affectedRows == 1);
 
    //A commit is attempted only after the database acknowledges the update that holds the row lock. After an
    //uncertain acknowledgement, the next start's recovery scan therefore waits for this particular write.
-   public async Task<bool> TryRecordFailedHandlingAttemptAsync(TransportTessage.InComing tessage, HandlingFailure failure, TimeSpan failingDuration, CancellationToken cancellationToken) =>
+   public async Task<bool> TryRecordFailedHandlingAttemptAsync(TransportTessage.Incoming tessage, HandlingFailure failure, TimeSpan failingDuration, CancellationToken cancellationToken) =>
       (await InCancellableTransactionAsync(() => _sqlLayer.RecordFailedHandlingAttemptAsync(tessage.TessageId, failure.StackTrace, failure.Message, failure.ExceptionType, failingDuration, cancellationToken), cancellationToken).caf()) == 1;
 
-   public async Task<DateTime> MarkAsFailedAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken)
+   public async Task<DateTime> MarkAsFailedAsync(TransportTessage.Incoming tessage, CancellationToken cancellationToken)
    {
       //Whole microseconds are the finest resolution every SQL layer can persist and read back.
       var markedFailedUtc = _clock.UtcNowToStore;

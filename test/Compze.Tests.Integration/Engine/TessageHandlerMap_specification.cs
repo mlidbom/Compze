@@ -30,7 +30,7 @@ public class TessageHandlerMap_specification : UniversalTestBase
 {
    IDependencyInjectionContainer? _container;
 
-   protected TessageHandlerMap ComposeContainerWithEngineAndGetItsRoster(Action<ILocalTessagingEngineBuilder> engine)
+   protected TessageHandlerMap BuildEngineHandlerMap(Action<ILocalTessagingEngineBuilder> engine)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.LocalTessagingEngine(engine);
@@ -45,41 +45,41 @@ public class TessageHandlerMap_specification : UniversalTestBase
 
    public class with_nothing_declared_every_missing_handler_lookup_throws_NoHandlerException_naming_the_type : TessageHandlerMap_specification
    {
-      readonly TessageHandlerMap _roster;
+      readonly TessageHandlerMap _handlerMap;
       public with_nothing_declared_every_missing_handler_lookup_throws_NoHandlerException_naming_the_type() =>
-         _roster = ComposeContainerWithEngineAndGetItsRoster(_ => {});
+         _handlerMap = BuildEngineHandlerMap(_ => {});
 
       [PCT] public void the_tuery_handler_lookup() =>
-         Invoking(() => _roster.GetTueryHandler(typeof(UnhandledTuery)))
+         Invoking(() => _handlerMap.GetTueryHandler(typeof(UnhandledTuery)))
             .Must().Throw<NoHandlerException>()
             .Which.Message.Must().Contain(typeof(UnhandledTuery).FullName!);
 
       [PCT] public void the_tommand_handler_with_result_lookup() =>
-         Invoking(() => _roster.GetTommandHandlerWithResult(typeof(UnhandledTommandWithResult)))
+         Invoking(() => _handlerMap.GetTommandHandlerWithResult(typeof(UnhandledTommandWithResult)))
             .Must().Throw<NoHandlerException>()
             .Which.Message.Must().Contain(typeof(UnhandledTommandWithResult).FullName!);
 
       [PCT] public void the_void_tommand_handler_lookup() =>
-         Invoking(() => _roster.GetVoidTommandHandler(typeof(UnhandledVoidTommand)))
+         Invoking(() => _handlerMap.GetVoidTommandHandler(typeof(UnhandledVoidTommand)))
             .Must().Throw<NoHandlerException>()
             .Which.Message.Must().Contain(typeof(UnhandledVoidTommand).FullName!);
 
       ///<summary>Tevents are the multi-subscriber kind: zero matching handlers is a legal fan-out of zero, not a missing handler.</summary>
       [PCT] public void the_tevent_handler_lookup_returns_an_empty_list_rather_than_throwing() =>
-         _roster.GetTeventHandlers(typeof(IPublisherTevent<ISampleTevent.Unsubscribed>)).Must().BeEmpty();
+         _handlerMap.GetTeventHandlers(typeof(IPublisherTevent<ISampleTevent.Unsubscribed>)).Must().BeEmpty();
    }
 
    public class declaring_a_second_handler_for_a_single_handler_tessage_type_explodes_at_declaration_naming_the_type : TessageHandlerMap_specification
    {
       [PCT] public void for_a_tuery_type() =>
-         Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTypermediaHandlers(handle => handle.Tueries
-                          .ForTuery((HandledTuery _) => new Answer())
-                          .ForTuery((HandledTuery _) => new Answer()))))
+         Invoking(() => BuildEngineHandlerMap(engine => engine.RegisterTypermediaHandlers(handle => handle.Tueries
+                          .ForTuery((HandledTuery _) => new Result())
+                          .ForTuery((HandledTuery _) => new Result()))))
             .Must().Throw<Exception>()
             .Which.Message.Must().Contain(typeof(HandledTuery).FullName!).Contain("single-handler");
 
       [PCT] public void for_a_typermedia_tommand_type() =>
-         Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTypermediaHandlers(handle => handle.Tommands
+         Invoking(() => BuildEngineHandlerMap(engine => engine.RegisterTypermediaHandlers(handle => handle.Tommands
                           .ForTommand((HandledVoidTommand _) => {})
                           .ForTommand((HandledVoidTommand _) => {}))))
             .Must().Throw<Exception>()
@@ -89,11 +89,11 @@ public class TessageHandlerMap_specification : UniversalTestBase
    ///<summary>The registrar split partitions the tommand kinds by how they are served: the exactly-once tommand is sent<br/>
    /// through the bus, every other tommand kind is navigated. The bus registrar's constraints enforce its side statically —<br/>
    /// a synchronous exactly-once tommand handler is no longer even expressible — so the declaration-time protection left to pin<br/>
-   /// is the typermedia registrar refusing the bus's kind.</summary>
+   /// is the typermedia registrar rejecting the bus's kind.</summary>
    public class declaring_an_exactly_once_tommand_handler_through_the_typermedia_registrar : TessageHandlerMap_specification
    {
       [PCT] public void explodes_at_declaration_pointing_to_the_TessageBus_registration_verb() =>
-         Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTypermediaHandlers(handle => handle.Tommands
+         Invoking(() => BuildEngineHandlerMap(engine => engine.RegisterTypermediaHandlers(handle => handle.Tommands
                           .ForTommand((HandledExactlyOnceTommand _) => {}))))
             .Must().Throw<Exception>()
             .Which.Message.Must().Contain(typeof(HandledExactlyOnceTommand).FullName!).Contain(nameof(ILocalTessagingEngineBuilder.RegisterTessageBusHandlers));
@@ -102,20 +102,20 @@ public class TessageHandlerMap_specification : UniversalTestBase
    public class declaring_a_best_effort_handler_for_a_subscription_demanding_exactly_once_delivery_explodes_at_declaration : TessageHandlerMap_specification
    {
       [PCT] public void naming_the_subscribed_type_and_the_exactly_once_registrar_it_belongs_in() =>
-         Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
+         Invoking(() => BuildEngineHandlerMap(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
                           .ForTevent((ISampleTevent.HandledExactlyOnce _) => {}))))
             .Must().Throw<Exception>()
             .Which.Message.Must().Contain(typeof(ISampleTevent.HandledExactlyOnce).FullName!).Contain(nameof(ITessageBusHandlerRegistrar.ExactlyOnceTevents));
    }
 
-   protected class Answer;
-   class UnhandledTuery : Remotable.NonTransactional.Tueries.Tuery<Answer>;
-   class UnhandledTommandWithResult : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<Answer>;
+   protected class Result;
+   class UnhandledTuery : Remotable.NonTransactional.Tueries.Tuery<Result>;
+   class UnhandledTommandWithResult : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<Result>;
    class UnhandledVoidTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand;
-   protected class HandledTuery : Remotable.NonTransactional.Tueries.Tuery<Answer>;
+   protected class HandledTuery : Remotable.NonTransactional.Tueries.Tuery<Result>;
    protected class HandledVoidTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand;
    protected class HandledExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
-   ///<summary>The tevents the roster is asked about: one that is handled, and one nothing subscribes to.</summary>
+   ///<summary>The tevents looked up in the handler map: one that is handled, and one nothing subscribes to.</summary>
    protected interface ISampleTevent : ITevent
    {
       ///<summary>A tevent whose handlers are registered for exactly-once delivery.</summary>

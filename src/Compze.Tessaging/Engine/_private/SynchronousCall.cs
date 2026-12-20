@@ -4,12 +4,9 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Engine._private;
 
-///<summary>A call that runs handlers on its calling thread, named by its verb, such as <c>Execute</c> or <c>Publish</c>, beside its<br/>
-/// asynchronous form, such as <c>ExecuteAsync</c>: it runs only handlers registered in their synchronous form, and refuses, before it<br/>
-/// runs any, to run one registered in its asynchronous form.</summary>
-///<remarks>Why: waiting synchronously for an asynchronous handler needs a free thread-pool thread to finish it, and stalls while the pool<br/>
-/// is busy, inside the caller's unit of work. The refusal goes by the form the handler was registered in, so it fails the same way every<br/>
-/// time, with or without load, the first time the code runs.</remarks>
+///<summary>A synchronous call runs handlers on the calling thread. It rejects asynchronous handlers before<br/>
+/// running any handler. Blocking on an asynchronous handler could stall the caller's unit of work if all<br/>
+/// thread pool threads are busy. Checking the registered form makes this independent of thread pool load.</summary>
 sealed class SynchronousCall
 {
    ///<summary>The local navigators' <c>Execute</c>.</summary>
@@ -37,23 +34,23 @@ sealed class SynchronousCall
    }
 
    ///<summary>Asserts that the handler of <paramref name="tessageType"/>, a single-handler kind, was registered in its synchronous form:<br/>
-   /// <paramref name="handlerIsSynchronous"/>.</summary>
-   internal void AssertItCanRunTheHandlerOf(Type tessageType, bool handlerIsSynchronous) =>
-      State.Assert(handlerIsSynchronous,
-                   $"The handler of {tessageType.FullName} was registered in its asynchronous form, and {_name} is synchronous. {WhyAndWhatToDo("the handler in its synchronous form")}");
+   /// <paramref name="isSynchronous"/>.</summary>
+   internal void AssertSynchronousHandler(Type tessageType, bool isSynchronous) =>
+      State.Assert(isSynchronous,
+                   $"The handler of {tessageType.FullName} was registered in its asynchronous form, and {_name} is synchronous. {GetSynchronousCallGuidance("the handler in its synchronous form")}");
 
    ///<summary>Asserts that every one of <paramref name="handlers"/>, the participation handlers that publishing <paramref name="tevent"/><br/>
    /// runs, was registered in its synchronous form.</summary>
-   internal void AssertItCanRunEveryOneOf(IReadOnlyList<TeventHandlerRegistration> handlers, ITevent tevent)
+   internal void AssertSynchronousTeventHandlers(IReadOnlyList<TeventHandlerRegistration> handlers, ITevent tevent)
    {
-      var asynchronous = handlers.Where(it => !it.Handler.IsSynchronous).ToList();
-      State.Assert(asynchronous.Count == 0,
+      var asynchronousHandlers = handlers.Where(it => !it.Handler.IsSynchronous).ToList();
+      State.Assert(asynchronousHandlers.Count == 0,
                    $"""
-                          Publishing {tevent.GetType().FullName} runs participation handlers registered in their asynchronous form, and {_name} is synchronous. The handlers subscribed to: {string.Join(", ", asynchronous.Select(it => it.SubscribedTeventType.FullName))}. {WhyAndWhatToDo("those handlers in their synchronous form")}
+                          Publishing {tevent.GetType().FullName} runs participation handlers registered in their asynchronous form, and {_name} is synchronous. The handlers subscribed to: {string.Join(", ", asynchronousHandlers.Select(it => it.SubscribedTeventType.FullName))}. {GetSynchronousCallGuidance("those handlers in their synchronous form")}
                           A taggregate publishes its tevents synchronously, so a participation handler of a taggregate's tevents must be registered in its synchronous form.
                           """);
    }
 
-   string WhyAndWhatToDo(string theHandlers) =>
-      $"A synchronous call runs only handlers registered in their synchronous form: waiting for an asynchronous one needs a free thread-pool thread, and stalls while the pool is busy. Call {_asynchronousForm}, or register {theHandlers}.";
+   string GetSynchronousCallGuidance(string handlerDescription) =>
+      $"A synchronous call runs only handlers registered in their synchronous form: waiting for an asynchronous one needs a free thread-pool thread, and stalls while the pool is busy. Call {_asynchronousForm}, or register {handlerDescription}.";
 }

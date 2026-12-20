@@ -2,12 +2,10 @@ using System.Diagnostics;
 
 namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 
-///<summary>A handler of <typeparamref name="TTessage"/> that answers nothing, in the form its registration gave it: synchronous, which<br/>
-/// runs on the calling thread and is done when it returns, or asynchronous, which returns a task. A synchronous call runs only a<br/>
-/// synchronous handler; an asynchronous call runs either.</summary>
-///<remarks>Why the form is kept: waiting synchronously for an asynchronous handler needs a free thread-pool thread to finish it, and<br/>
-/// stalls while the pool is busy. Going by the form the handler was registered in, not by whether its task happens to be complete,<br/>
-/// makes a synchronous call that meets an asynchronous handler fail the same way every time, with or without load.</remarks>
+///<summary>A handler of <typeparamref name="TTessage"/> that returns no result. A synchronous call requires a<br/>
+/// synchronous handler. An asynchronous call can run either form.</summary>
+///<remarks>Preserving the registered form makes synchronous calls reject asynchronous handlers consistently,<br/>
+/// even when their tasks happen to complete immediately. Blocking on incomplete tasks can starve the thread pool.</remarks>
 ///<typeparam name="TTessage">What the handler handles.</typeparam>
 ///<typeparam name="TContext">What it runs in: the unit of work or the scope it resolves its dependencies from.</typeparam>
 abstract class TessageHandler<TTessage, TContext>
@@ -30,7 +28,7 @@ abstract class TessageHandler<TTessage, TContext>
 
    ///<summary>This handler, run for an <typeparamref name="TOther"/> that <paramref name="convert"/> turns into what it handles, in the<br/>
    /// same form.</summary>
-   internal abstract TessageHandler<TOther, TContext> Taking<TOther>(Func<TOther, TTessage> convert);
+   internal abstract TessageHandler<TOther, TContext> Adapt<TOther>(Func<TOther, TTessage> convert);
 
    sealed class SynchronousForm : TessageHandler<TTessage, TContext>
    {
@@ -48,7 +46,7 @@ abstract class TessageHandler<TTessage, TContext>
          return Task.CompletedTask;
       }
 
-      internal override TessageHandler<TOther, TContext> Taking<TOther>(Func<TOther, TTessage> convert) =>
+      internal override TessageHandler<TOther, TContext> Adapt<TOther>(Func<TOther, TTessage> convert) =>
          TessageHandler<TOther, TContext>.Synchronous((other, context) => _handler(convert(other), context));
    }
 
@@ -65,7 +63,7 @@ abstract class TessageHandler<TTessage, TContext>
 
       internal override Task RunAsync(TTessage tessage, TContext context, CancellationToken cancellationToken) => _handler(tessage, context, cancellationToken);
 
-      internal override TessageHandler<TOther, TContext> Taking<TOther>(Func<TOther, TTessage> convert) =>
+      internal override TessageHandler<TOther, TContext> Adapt<TOther>(Func<TOther, TTessage> convert) =>
          TessageHandler<TOther, TContext>.Asynchronous((other, context, cancellationToken) => _handler(convert(other), context, cancellationToken));
    }
 }

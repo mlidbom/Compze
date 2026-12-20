@@ -85,7 +85,7 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
       while(!start.IsCompleted && DateTime.UtcNow < publishingDeadline)
       {
          _publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
-            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new BestEffortTeventOfTheIntegrationTests()));
+            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new IntegrationBestEffortTevent()));
          await Task.Delay(TimeSpan.FromMilliseconds(100));
       }
    }

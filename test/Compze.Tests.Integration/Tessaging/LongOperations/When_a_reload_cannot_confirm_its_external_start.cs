@@ -24,22 +24,22 @@ namespace Compze.Tests.Integration.Tessaging.LongOperations;
 
 public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+   static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(30);
    static readonly DateTime StartTime = new(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc);
    readonly FakeTimeProvider _clock = new(StartTime);
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
       ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
    readonly EntityId _reload = EntityId.New();
-   readonly TaskCompletionSource _stopped = Signal();
-   readonly TaskCompletionSource _resumedStepEntered = Signal();
-   readonly TaskCompletionSource _confirmReceipt = Signal();
+   readonly TaskCompletionSource _stopped = CreateSignal();
+   readonly TaskCompletionSource _resumedStepEntered = CreateSignal();
+   readonly TaskCompletionSource _confirmReceipt = CreateSignal();
    readonly TaskCompletionSource<TommandHandlingAttemptId> _confirmedReceipt = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly ConcurrentDictionary<TessageId, TaskCompletionSource> _deadlines = new();
-   readonly Dictionary<EntityId, TommandHandlingAttemptId> _receiptsForStartsAcceptedByTheHost = [];
+   readonly Dictionary<EntityId, TommandHandlingAttemptId> _acceptedStartReceipts = [];
    TestingEndpointHost _host = null!;
    IScopeFactory _scopes = null!;
 
-   static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+   static TaskCompletionSource CreateSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -50,61 +50,61 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
 
    [PCT] public async Task it_stops_resumes_with_a_new_tommand_and_ignores_each_deadline_once_its_step_has_moved_on()
    {
-      var original = new StartForReload(_reload);
-      await BeginReloadAsync(original, StartTime.AddMinutes(1));
-      await _stopped.Task.WaitAsync(Patience);
-      (await _host.AwaitHandlingFailureAsync<StartForReload>()).Exception.Message.Must().Be("The host accepted the start but its confirmation was lost.");
-      ReloadState().Must().Be((Reload.Stage.NeedsAttention, 2));
+      var original = new StartReloadTommand(_reload);
+      await StartReloadAsync(original, StartTime.AddMinutes(1));
+      await _stopped.Task.WaitAsync(StepTimeout);
+      (await _host.AwaitHandlingFailureAsync<StartReloadTommand>()).Exception.Message.Must().Be("The host accepted the start but its confirmation was lost.");
+      GetReloadState().Must().Be((Reload.Stage.NeedsAttention, 2));
 
-      var resumed = new StartForReload(_reload);
+      var resumed = new StartReloadTommand(_reload);
       resumed.Id.Must().NotBe(original.Id);
       await ResumeReloadAsync(resumed, StartTime.AddMinutes(2));
-      await _resumedStepEntered.Task.WaitAsync(Patience);
+      await _resumedStepEntered.Task.WaitAsync(StepTimeout);
       _clock.SetUtcNow(StartTime.AddMinutes(1));
-      await _deadlines[original.Id].Task.WaitAsync(Patience);
-      ReloadState().Must().Be((Reload.Stage.AwaitingStart, 3));
+      await _deadlines[original.Id].Task.WaitAsync(StepTimeout);
+      GetReloadState().Must().Be((Reload.Stage.AwaitingStart, 3));
 
       _confirmReceipt.TrySetResult();
-      var receipt = await _confirmedReceipt.Task.WaitAsync(Patience);
+      var receipt = await _confirmedReceipt.Task.WaitAsync(StepTimeout);
       (receipt.TommandId, receipt.Number).Must().Be((original.Id, 1));
       _clock.SetUtcNow(StartTime.AddMinutes(2));
-      await _deadlines[resumed.Id].Task.WaitAsync(Patience);
-      ReloadState().Must().Be((Reload.Stage.Completed, 4));
-      _receiptsForStartsAcceptedByTheHost.Keys.ToArray().Must().SequenceEqual([_reload]);
+      await _deadlines[resumed.Id].Task.WaitAsync(StepTimeout);
+      GetReloadState().Must().Be((Reload.Stage.Completed, 4));
+      _acceptedStartReceipts.Keys.ToArray().Must().SequenceEqual([_reload]);
    }
 
-   Task BeginReloadAsync(StartForReload step, DateTime deadline) => _scopes.ExecuteUnitOfWorkAsync(scope =>
+   Task StartReloadAsync(StartReloadTommand step, DateTime deadline) => _scopes.ExecuteUnitOfWorkAsync(scope =>
    {
-      Reload.Begin(scope.TaggregateStoreUpdater(), step.Reload, step.Id);
-      return SendStepAndScheduleItsDeadlineAsync(scope, step, deadline);
+      Reload.Start(scope.TaggregateStoreUpdater(), step.Reload, step.Id);
+      return SendStepAndScheduleDeadlineAsync(scope, step, deadline);
    });
 
-   Task ResumeReloadAsync(StartForReload step, DateTime deadline) => _scopes.ExecuteUnitOfWorkAsync(async scope =>
+   Task ResumeReloadAsync(StartReloadTommand step, DateTime deadline) => _scopes.ExecuteUnitOfWorkAsync(async scope =>
    {
       (await scope.TaggregateStoreUpdater().GetForUpdateAsync<Reload>(step.Reload)).Resume(step.Id);
-      await SendStepAndScheduleItsDeadlineAsync(scope, step, deadline);
+      await SendStepAndScheduleDeadlineAsync(scope, step, deadline);
    });
 
-   async Task SendStepAndScheduleItsDeadlineAsync(IUnitOfWorkResolver scope, StartForReload step, DateTime deadline)
+   async Task SendStepAndScheduleDeadlineAsync(IUnitOfWorkResolver scope, StartReloadTommand step, DateTime deadline)
    {
-      _deadlines[step.Id] = Signal();
+      _deadlines[step.Id] = CreateSignal();
       await scope.Resolve<IUnitOfWorkTommandSender>().SendAsync(step);
       await scope.Resolve<IUnitOfWorkTeventPublisher>().PublishAtAsync(new ReloadStartTevent.DeadlineElapsed(step.Reload, step.Id), deadline);
    }
 
-   (Reload.Stage Stage, int Version) ReloadState() => _scopes.ExecuteUnitOfWork(scope =>
+   (Reload.Stage Stage, int Version) GetReloadState() => _scopes.ExecuteUnitOfWork(scope =>
    {
       var reload = scope.TaggregateStoreUpdater().GetForUpdate<Reload>(_reload);
       return (reload.Current, reload.Version);
    });
 
-   async Task<TommandHandlerResult> StartOutsideAsync(StartForReload step, ITommandHandlingAttempt attempt)
+   async Task<TommandHandlerResult> StartExternalOperationAsync(StartReloadTommand step, ITommandHandlingAttempt attempt)
    {
-      if(_receiptsForStartsAcceptedByTheHost.TryAdd(step.Reload, attempt.Id))
+      if(_acceptedStartReceipts.TryAdd(step.Reload, attempt.Id))
          throw new IOException("The host accepted the start but its confirmation was lost.");
       _resumedStepEntered.TrySetResult();
-      await _confirmReceipt.Task.WaitAsync(Patience);
-      return new TommandHandlerResult(new ReloadStartTevent.Confirmed(step.Reload, step.Id, _receiptsForStartsAcceptedByTheHost[step.Reload]));
+      await _confirmReceipt.Task.WaitAsync(StepTimeout);
+      return new TommandHandlerResult(new ReloadStartTevent.Confirmed(step.Reload, step.Id, _acceptedStartReceipts[step.Reload]));
    }
 
    void Receive(IReloadStartTevent tevent, IUnitOfWorkResolver scope)
@@ -148,7 +148,7 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
          endpoint.Registrar.TeventStore(store => store.Taggregate(dependencies => new Reload(dependencies)));
       }
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
-         registrar.ForTommand<StartForReload, ITommandHandlingAttempt>(_scenario.StartOutsideAsync, new TommandExecutionPolicy<StartForReload>
+         registrar.ForTommand<StartReloadTommand, ITommandHandlingAttempt>(_scenario.StartExternalOperationAsync, new TommandExecutionPolicy<StartReloadTommand>
          {
             MaximumConcurrentHandlingAttempts = 1, HandlingAttemptTimeout = TimeSpan.FromMinutes(5), RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero),
             OnGivingUp = (step, _) => new TommandHandlerResult(new ReloadStartTevent.Unconfirmed(step.Reload, step.Id))

@@ -18,7 +18,7 @@ namespace Compze.Tessaging.Specifications.Typermedia;
 
 ///<summary>The ambiguous half of waiting sends, on the endpoint's own navigation path: several live endpoints advertising one<br/>
 /// typermedia type is a diagnosable condition the send waits out — a rolling replacement resolves it the moment the retiring<br/>
-/// endpoint retracts — and only exhausted patience throws <see cref="MultipleHandlersForTypermediaTypeException"/>, naming the<br/>
+/// endpoint retracts — and only the timeout triggers <see cref="MultipleHandlersForTypermediaTypeException"/>, naming the<br/>
 /// endpoints, never a silent pick. (The external client's router is pinned separately: its throws stay immediate, because a<br/>
 /// client's connections change only by its own explicit connects.)</summary>
 public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_advertise : UniversalTestBase
@@ -41,18 +41,18 @@ public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_a
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
-      //Short deliberately: this specification pins what exhausted patience says, so waiting out the full default would only slow the suite.
+      //Short deliberately: this specification pins the timeout message, so waiting out the full default would only slow the suite.
       protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromMilliseconds(100);
    }
 
    ///<summary>What the two advertising endpoints share — everything but identity: the declaration of one handler for the<br/>
-   /// contested tuery type, answering under the identity's own name.</summary>
+   /// contested tuery type, responding under the identity's own name.</summary>
    abstract class HandlerEndpointDeclaration<TIdentity> : BestEffortEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
    {
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((TueryBothEndpointsHandle _) => new TueryAnswer { Message = $"from {TIdentity.Name}" });
+         .ForTuery((SharedTuery _) => new TueryResult { Message = $"from {TIdentity.Name}" });
    }
 
    class FirstHandlerEndpointDeclaration : HandlerEndpointDeclaration<FirstHandlerEndpointDeclaration>, IEndpointIdentity
@@ -77,8 +77,8 @@ public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_a
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync().caf();
 
-   [PCT] public async Task the_tuery_fails_after_patience_naming_both_endpoints_and_the_unresolved_ambiguity() =>
-      (await InvokingAsync(() => _navigatorEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new TueryBothEndpointsHandle()))
+   [PCT] public async Task the_tuery_fails_after_the_timeout_naming_both_endpoints_and_the_unresolved_ambiguity() =>
+      (await InvokingAsync(() => _navigatorEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new SharedTuery()))
           .Must().ThrowAsync<MultipleHandlersForTypermediaTypeException>())
       .Which.Message.Must().Contain(FirstHandlerEndpointDeclaration.Id.ToString())
       .Contain(SecondHandlerEndpointDeclaration.Id.ToString())

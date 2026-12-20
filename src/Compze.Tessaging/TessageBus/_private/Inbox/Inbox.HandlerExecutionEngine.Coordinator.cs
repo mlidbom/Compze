@@ -125,7 +125,7 @@ partial class Inbox
             return token.Register(() => _ = StopDispatchingAsync());
          }
 
-         internal void EnqueueTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailureHistory failureHistory)
+         internal void EnqueueTessageTask(TransportTessage.Incoming tessage, EndpointId sender, HandlingFailureHistory failureHistory)
          {
             this.Log().Debug($"Enqueueing {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
             //Determine the ordering partition before taking the lock. This deserializes the tessage and calls consumer code.
@@ -201,7 +201,7 @@ partial class Inbox
          }
 
          ///<summary>Enqueues a retried tessage at the end of the ready queue. The retry resets its failing duration to zero.</summary>
-         internal void EnqueueRetriedTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailureHistory failureHistory)
+         internal void EnqueueRetriedTessageTask(TransportTessage.Incoming tessage, EndpointId sender, HandlingFailureHistory failureHistory)
          {
             this.Log().Debug($"Enqueueing retried {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
             State.Assert(failureHistory.FailingDuration == TimeSpan.Zero, $"Retried tessage {tessage.TessageId} was enqueued with a failing duration of {failureHistory.FailingDuration}: a retry starts its retry policy over.");
@@ -209,10 +209,10 @@ partial class Inbox
             _implementation.Update(implementation => implementation.EnqueueForHandling(execution));
          }
 
-         HandlerExecutionTask CreateHandlerExecutionTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailureHistory failureHistory)
+         HandlerExecutionTask CreateHandlerExecutionTask(TransportTessage.Incoming tessage, EndpointId sender, HandlingFailureHistory failureHistory)
          {
             var type = tessage.TessageTypeId.Type;
-            var registration = _handlerMap.NonTransactionalHandlerFor(type);
+            var registration = _handlerMap.FindNonTransactionalTommandRegistration(type);
             State.Assert(!typeof(IAtLeastOnceTommand).IsAssignableFrom(type) || typeof(IExactlyOnceTommand).IsAssignableFrom(type) || registration != null,
                          $"Endpoint {_endpointId} owes handling of {type}, but has no compatible nontransactional registration. Restore its handler and restart this endpoint on its store.");
             var inboxHandling = GetInboxHandlingChoices(tessage);
@@ -222,19 +222,19 @@ partial class Inbox
 
          ///<summary>A nontransactional tommand is ordered only if the partitioner returns a partition. An ordered<br/>
          /// transactional tessage uses endpoint-wide ordering when the partitioner returns null.</summary>
-         HandlingOrderScope GetHandlingOrderScope(TransportTessage.InComing tessage, NonTransactionalTommandRegistration? registration, InboxHandlingChoices inboxHandling) =>
+         HandlingOrderScope GetHandlingOrderScope(TransportTessage.Incoming tessage, NonTransactionalTommandRegistration? registration, InboxHandlingChoices inboxHandling) =>
             registration != null ? _orderingPartitioner.GetHandlingOrderScope(tessage, defaultScope: HandlingOrderScope.Unordered)
             : inboxHandling.Order == HandlingOrder.Ordered ? _orderingPartitioner.GetHandlingOrderScope(tessage, defaultScope: HandlingOrderScope.EndpointWide)
             : HandlingOrderScope.Unordered;
 
          //Refactor: Switching should not be necessary. See also inbox.
-         InboxHandlingChoices GetInboxHandlingChoices(TransportTessage.InComing tessage) =>
+         InboxHandlingChoices GetInboxHandlingChoices(TransportTessage.Incoming tessage) =>
             tessage.TessageTypeId.Type == typeof(ScheduledTeventPublication)
-               ? InboxHandlingChoices.Chosen(HandlingOrder.Unordered, transactionTimeout: null)
+               ? InboxHandlingChoices.Create(HandlingOrder.Unordered, transactionTimeout: null)
                : tessage.TessageTypeEnum switch
             {
-               TransportTessageType.ExactlyOnceTevent  => _handlerMap.InboxHandlingOfTheTevent(tessage.TessageTypeId.Type),
-               TransportTessageType.ExactlyOnceTommand => _handlerMap.InboxHandlingOfTheTommand(tessage.TessageTypeId.Type),
+               TransportTessageType.ExactlyOnceTevent  => _handlerMap.GetTeventInboxHandling(tessage.TessageTypeId.Type),
+               TransportTessageType.ExactlyOnceTommand => _handlerMap.GetTommandInboxHandling(tessage.TessageTypeId.Type),
                TransportTessageType.BestEffortTevent => throw new ArgumentOutOfRangeException(nameof(tessage), "The inbox handles no best-effort tevent."),
                _                                     => throw new ArgumentOutOfRangeException(nameof(tessage))
             };

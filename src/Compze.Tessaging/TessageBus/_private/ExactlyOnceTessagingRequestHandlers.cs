@@ -43,12 +43,12 @@ class ExactlyOnceTessagingRequestHandlers : ITransportRequestHandlerContribution
       async Task<string> ReceiveIntoInboxAsync(TransportRequest request, RemoteCallLifetime? call, CancellationToken endpointForcedStop)
       {
          var tessages = request.ExactlyOnceTessages._assert().NotNull();
-         foreach(var tessage in tessages) receivedTessageTypes.AssertThisEndpointMapsTheTypeOf(tessage);
+         foreach(var tessage in tessages) receivedTessageTypes.AssertTessageTypeMapped(tessage);
          await inbox.ReceiveAsync([..tessages.Select(CreateIncomingTessage)]).caf();
          return "";
       }
 
-      TransportTessage.InComing CreateIncomingTessage(TransportRequest.ExactlyOnceTessage tessage) =>
+      TransportTessage.Incoming CreateIncomingTessage(TransportRequest.ExactlyOnceTessage tessage) =>
          new(tessage.Body, tessage.TypeIdString, tessage.TessageId, typeMap, serializer, tessage.DeliveryStreamPosition);
    }
 }

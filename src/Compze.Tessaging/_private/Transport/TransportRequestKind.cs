@@ -20,6 +20,6 @@ enum TransportRequestKind
    EndpointDiscoveryQuery = 6,
    ///<summary>A best-effort tevent — a remotable tevent whose type declares no exactly-once guarantee — dispatched directly to the receiving<br/>
    /// endpoint's handlers: no inbox, no dedup, no retry. The response is an empty-payload acknowledgement written after the handlers have<br/>
-   /// executed, so one-tessage-in-flight-per-destination keeps handling in send order.</summary>
+   /// executed, so one-tessage-in-flight-per-destination preserves handling order.</summary>
    BestEffortTevent = 7
 }

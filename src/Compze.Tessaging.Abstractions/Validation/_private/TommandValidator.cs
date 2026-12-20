@@ -7,14 +7,14 @@ static class TommandValidator
 {
    public static void AssertTommandIsValid(ITommand tommand)
    {
-      var failures = ValidationFailures(tommand);
+      var failures = GetValidationFailures(tommand);
       if(failures.Any())
       {
          throw new TommandValidationFailureException(failures);
       }
    }
 
-   static IReadOnlyList<ValidationResult> ValidationFailures(object tommand)
+   static IReadOnlyList<ValidationResult> GetValidationFailures(object tommand)
    {
       var context = new ValidationContext(tommand, serviceProvider: null, items: null);
       var results = new List<ValidationResult>();

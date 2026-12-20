@@ -19,7 +19,7 @@ public sealed class Reload : Taggregate<Reload, IReloadTevent, ReloadTevent, IRe
    TessageId AwaitedStart { get; set; } = null!;
    internal Reload(TaggregateDependencies dependencies) : base(dependencies) {}
 
-   internal static Reload Begin(ITaggregateStoreUpdater taggregates, EntityId id, TessageId start)
+   internal static Reload Start(ITaggregateStoreUpdater taggregates, EntityId id, TessageId start)
    {
       var reload = taggregates.Create<Reload>();
       reload.Publish(new ReloadTevent.Begun(id, start));
@@ -34,13 +34,13 @@ public sealed class Reload : Taggregate<Reload, IReloadTevent, ReloadTevent, IRe
 
    internal void StopIfAwaiting(TessageId start)
    {
-      if(Awaits(start)) Publish(new ReloadTevent.Stopped(Id));
+      if(IsAwaitingStart(start)) Publish(new ReloadTevent.Stopped(Id));
    }
 
    internal void CompleteIfAwaiting(TessageId start)
    {
-      if(Awaits(start)) Publish(new ReloadTevent.Completed(Id));
+      if(IsAwaitingStart(start)) Publish(new ReloadTevent.Completed(Id));
    }
 
-   bool Awaits(TessageId start) => Current == Stage.AwaitingStart && AwaitedStart == start;
+   bool IsAwaitingStart(TessageId start) => Current == Stage.AwaitingStart && AwaitedStart == start;
 }

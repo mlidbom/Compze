@@ -12,7 +12,7 @@ static class NamedPipeEndpointTransportServerRegistrar
    /// together with the endpoint's <see cref="TransportRequestHandlerMap"/> it serves, unless a transport already registered one —<br/>
    /// guarded so that every communication style's named-pipe transport registration can demand the server without conflicting when<br/>
    /// an endpoint hosts several styles.</summary>
-   public static IComponentRegistrar NamedPipeEndpointTransportServerIfNotRegistered(this IComponentRegistrar registrar) =>
+   public static IComponentRegistrar RegisterNamedPipeEndpointTransportServerIfMissing(this IComponentRegistrar registrar) =>
       registrar.IsRegistered<IEndpointTransportServer>()
          ? registrar
          : registrar.Register(TransportRequestHandlerMap.RegisterWith)

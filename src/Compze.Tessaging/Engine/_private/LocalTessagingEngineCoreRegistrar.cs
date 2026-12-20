@@ -15,7 +15,7 @@ namespace Compze.Tessaging.Engine._private;
 ///<summary>Registers the engine's core into a container: the gathered <see cref="TessageHandlerRegistrations"/>, the<br/>
 /// <see cref="TessageHandlerMap"/> built from them when the container's singletons materialize, the one<br/>
 /// <see cref="TessageHandlerExecutor"/>, the <see cref="LocalTessagingEngine"/> with the parts it creates — its<br/>
-/// <see cref="AdmissionOfUnitsOfWork"/> and its <see cref="TeventObservationDispatcher"/>, the engine's only background machinery —<br/>
+/// <see cref="UnitOfWorkAdmission"/> and its <see cref="TeventObservationDispatcher"/>, the engine's only background machinery —<br/>
 /// the <see cref="IDynamicTeventObservers"/> that creates dynamic observers, the <see cref="ITessagesInFlightTracker"/> the engine<br/>
 /// reports its observation bookkeeping to, and the task runner and background-exception reporter it dispatches through. The one<br/>
 /// wiring home both the plain-container composition (<see cref="LocalTessagingEngineRegistrar.LocalTessagingEngine"/>) and the<br/>
@@ -27,12 +27,12 @@ static class LocalTessagingEngineCoreRegistrar
    /// which no testing host awaits.</summary>
    internal static IComponentRegistrar RegisterLocalTessagingEngineCore(this IComponentRegistrar registrar, TessageHandlerRegistrations handlerRegistrations, ITessagesInFlightTracker tessagesInFlightTracker)
    {
-      //The roster is built over the tessage type hierarchy, and the tessages it routes carry entity ids in their payloads.
+      //The handler map is built over the tessage type hierarchy, and the tessages it routes carry entity ids in their payloads.
       return registrar
             .RegisterTypeMap()
             .Register(Singleton.For<TessageHandlerRegistrations>().Instance(handlerRegistrations),
-                      Singleton.For<TessageHandlerMap>().CreatedBy((TessageHandlerRegistrations registrations, ITypeMap typeMap) => registrations.BuildRoster(typeMap)),
-                      Singleton.For<TessageHandlerExecutor>().CreatedBy((TessageHandlerMap roster, IScopeFactory scopeFactory) => new TessageHandlerExecutor(roster, scopeFactory)),
+                      Singleton.For<TessageHandlerMap>().CreatedBy((TessageHandlerRegistrations registrations, ITypeMap typeMap) => registrations.BuildHandlerMap(typeMap)),
+                      Singleton.For<TessageHandlerExecutor>().CreatedBy((TessageHandlerMap handlerMap, IScopeFactory scopeFactory) => new TessageHandlerExecutor(handlerMap, scopeFactory)),
                       Singleton.For<ITessagesInFlightTracker>().Instance(tessagesInFlightTracker),
                       Singleton.For<IDynamicTeventObservers>().CreatedBy((TeventObservationDispatcher observationDispatcher) => new DynamicTeventObservers(observationDispatcher)))
             .Register(LocalTessagingEngine.RegisterWith)

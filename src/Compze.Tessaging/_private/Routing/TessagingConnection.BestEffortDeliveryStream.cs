@@ -133,7 +133,7 @@ partial class TessagingConnection
          this.Log().Info($"Stopped best-effort delivery loop for endpoint {_connection.EndpointInformation.Id}");
       }
 
-      void Post(TransportTessage.OutGoing pending)
+      void Post(TransportTessage.Outgoing pending)
       {
          try
          {
@@ -151,7 +151,7 @@ partial class TessagingConnection
       /// tessage and everything queued behind it are dropped together, so the subscriber's gap is one clean boundary — never a<br/>
       /// silent mid-stream skip — and the loop keeps attempting whatever is published afterwards. No pause, no probe: the<br/>
       /// composition declared it does not care whether this peer is up.</summary>
-      void DropTheQueuedStreamWholeForTheNotQueuedForPeer(TransportTessage.OutGoing failedTessage, Exception exception)
+      void DropTheQueuedStreamWholeForTheNotQueuedForPeer(TransportTessage.Outgoing failedTessage, Exception exception)
       {
          var droppedBehindFailed = _peerQueue.DequeueAll();
          this.Log().Warning(exception, $"Best-effort delivery to not-queued-for endpoint {_connection.EndpointInformation.Id} failed: dropping the queued stream whole - the failed tessage {failedTessage.TessageId} plus {droppedBehindFailed.Count} tessage(s) queued behind it. The subscriber resumes from tessages published after this point.");
@@ -166,7 +166,7 @@ partial class TessagingConnection
       /// peer answers the endpoint-information query: a tessage-free probe, so waiting out an outage never spends real tessages<br/>
       /// finding out whether the peer is back. A peer that returns at a new address resumes through the router instead — the<br/>
       /// replacement connection's stream drains this same queue, and this paused loop dies with its dropped connection.</summary>
-      void DropTheInFlightTessageAndPauseUntilThePeerAnswersAProbe(TransportTessage.OutGoing inFlightAtFailure, Exception exception)
+      void DropTheInFlightTessageAndPauseUntilThePeerAnswersAProbe(TransportTessage.Outgoing inFlightAtFailure, Exception exception)
       {
          this.Log().Warning(exception, $"Best-effort delivery to endpoint {_connection.EndpointInformation.Id} failed: the in-flight tessage {inFlightAtFailure.TessageId} is dropped - without receiver dedup a re-send could duplicate it - and the stream pauses with the remainder queued, resuming when the peer is reachable again.");
 

@@ -16,7 +16,7 @@ class EndpointInformationQueryExecutor
 
    EndpointInformationQueryExecutor(IScopeFactory scopeFactory) => _scopeFactory = scopeFactory;
 
-   ///<summary>Registers <paramref name="handler"/> to answer each <typeparamref name="TQuery"/>, given a scope of its own and the<br/>
+   ///<summary>Registers <paramref name="handler"/> to handle each <typeparamref name="TQuery"/>, given a scope of its own and the<br/>
    /// presence of the client instance that sent the query: null for a query this endpoint executes itself.</summary>
    internal void RegisterQueryHandler<TQuery, TResult>(Func<TQuery, IScopeResolver, IClientInstancePresence?, TResult> handler) where TQuery : ITuery<TResult> where TResult : class => _monitor.Locked(() =>
    {

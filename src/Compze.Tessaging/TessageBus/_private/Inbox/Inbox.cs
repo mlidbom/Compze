@@ -128,10 +128,10 @@ static class InboxRegistrar
          _handlerExecutionEngine.EnqueueRetried(AsTransportTessage(retried), retried.SenderEndpointId, HandlingFailureHistory.FromStoredTessage(retried));
       }, cancellationToken).caf();
 
-   TransportTessage.InComing AsTransportTessage(ITessagingSqlLayer.UnhandledTessage tessage) =>
+   TransportTessage.Incoming AsTransportTessage(ITessagingSqlLayer.UnhandledTessage tessage) =>
       new(tessage.SerializedTessage, tessage.TypeId.CanonicalString, tessage.TessageId, _typeMap, _serializer);
 
-   public Task ReceiveAsync(IReadOnlyList<TransportTessage.InComing> tessages) => _incomingTessageRegistration.RegisterAsync(tessages);
+   public Task ReceiveAsync(IReadOnlyList<TransportTessage.Incoming> tessages) => _incomingTessageRegistration.RegisterAsync(tessages);
 
    public void AdmitSelfSentTommand(IAtLeastOnceTommand tommand)
    {
@@ -164,7 +164,7 @@ static class InboxRegistrar
    }
 
    ///<summary>Starts admitting a self-sent <paramref name="tommand"/> and serializes it in the sender's transaction.</summary>
-   (HandlerExecutionEngine.Coordinator.SelfSendAdmission Admission, TransportTessage.InComing Tessage) StartSelfSendAdmission(IAtLeastOnceTommand tommand)
+   (HandlerExecutionEngine.Coordinator.SelfSendAdmission Admission, TransportTessage.Incoming Tessage) StartSelfSendAdmission(IAtLeastOnceTommand tommand)
    {
       var transaction = Transaction.Current._assert().NotNull();
       this.Log().Debug($"Admitting tommand {tommand.Id} ({tommand.GetType().Name}), sent by the endpoint to itself, to be handled once its sender commits");
@@ -173,7 +173,7 @@ static class InboxRegistrar
       var admission = _handlerExecutionEngine.StartSelfSendAdmission(DescribeSelfSentTommand(tommand), transaction);
 
       //The handler gets the tommand as its row holds it, as it would after a restart, never the instance the sender holds.
-      return (admission, new TransportTessage.InComing(_serializer.SerializeTessage(tommand), _typeMap.GetId(tommand.GetType()).CanonicalString, tommand.Id, _typeMap, _serializer));
+      return (admission, new TransportTessage.Incoming(_serializer.SerializeTessage(tommand), _typeMap.GetId(tommand.GetType()).CanonicalString, tommand.Id, _typeMap, _serializer));
    }
 
    ///<summary>Describes the tommand or scheduled tevent while shutdown waits for its sender transaction.</summary>
