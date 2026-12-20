@@ -9,7 +9,7 @@ public interface ITeventiveInternals<in TTevent, in TTeventImplementation>
     where TTeventImplementation : TaggregateTevent, TTevent
     where TTevent : class, ITaggregateTevent
 {
-    [Obsolete(ObsoleteMessage.ForInternalUseOnly)] void PublishInternal(TTeventImplementation tevent);
+    [Obsolete(ObsoleteMessage.ForInternalUseOnly)] void PublishInternal(TTeventImplementation theTevent);
 
     ///<summary>The routing of this teventive's class to its tevent appliers: what a part constructed in it asserts routes to it.</summary>
     [Obsolete(ObsoleteMessage.ForInternalUseOnly)] TeventRouting TeventAppliersInternal { get; }
