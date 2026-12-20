@@ -47,8 +47,8 @@ direction, `Compze.Internals.SystemBX` taking `Compze.SystemBX` as a package.
 **Namespaces:** each type retains its place below the root, and the root `Compze.Internals.SystemBX` becomes
 `Compze.SystemBX`: `Compze.SystemBX`, `Compze.SystemBX.CollectionsBX.GenericBX`, `Compze.SystemBX.LinqBX`,
 `Compze.SystemBX.ReactiveBX`. A consumer's file that uses only the movers changes its usings and nothing else.
-`Compze.SystemBX` is already the namespace of Compze.Unit's `Unit`, `UnitStatics` and `UnitConvert`, also in Compze.Utilities;
-two packages sharing a namespace is ordinary in .NET.
+At the time of the split, `Compze.SystemCE` was already the namespace of Compze.Unit's `Unit`, `UnitStatics` and
+`UnitConvert`, also in Compze.Utilities. Two packages sharing a namespace is ordinary in .NET.
 
 ## What stays in Compze.Internals.SystemBX
 
