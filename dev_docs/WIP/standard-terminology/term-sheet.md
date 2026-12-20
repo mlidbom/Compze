@@ -18,8 +18,13 @@ Only what is decided is here. A row is added when Magnus has answered its group,
 - **The public surface goes first,** in one release, with a list of old and new snames that the client fprojs' aigents
   replay: snames, their doc comments, the pages published on compze.net and exception messages.
 - **Internals and comments follow,** an area at a time. Their snames are not put to Magnus.
-- **No ban list.** The texts aigents copy from are reworded. A shared skill of before-and-after pairs is written after
-  the review: [A shared skill for standard naming: before and after, and what to avoid](cloyt:topic?id=a58a7ef619434b4e9eee1f428ad8bc92).
+- **No ban list.** The texts aigents copy from are reworded, and a shared skill shows what Magnus wants as
+  before-and-after pairs: `standard-snames-and-terms`, in the shared catalog at
+  `.claude-shared/skills/standard-snames-and-terms/SKILL.md` since 2026-12-20, on his go on
+  [Naming skill, first version: into the shared catalog now?](cloyt:topic?id=c5d9e7323adc4737b298342756518f1c). The
+  catalog's naming rule points to it. Each group that he answers adds its pairs there: pull the catalog, edit, commit
+  in it, push. Its first design is on
+  [A shared skill for standard naming: before and after, and what to avoid](cloyt:topic?id=a58a7ef619434b4e9eee1f428ad8bc92).
 - **Stored spellings** are on
   [Stored spellings: what a rename in Compze must not change, and what we do about them](cloyt:topic?id=bdd32bae16bb4faf8e872d453df978be)
   and its three topics: see "Stored spellings" below.
