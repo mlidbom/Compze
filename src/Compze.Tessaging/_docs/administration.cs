@@ -49,11 +49,11 @@ class OrdersEndpoint : ExactlyOnceEndpointDeclaration<OrdersEndpoint>, IEndpoint
           Console.WriteLine($"Gave up on the tommand {marked.Tessage.GetType().Name} {marked.TessageId} at {marked.MarkedFailedAt}");
           return Task.CompletedTask;
        })
-      .ForTevent(async (IAdministrationTeventsDropped missed, IScopeResolver scope) =>
+      .ForTevent(async (IAdministrationTeventsDropped dropped, IScopeResolver scope) =>
        {
           var navigator = scope.Resolve<ITessagingAdministration>().Navigator;
           //The stored metadata remains readable even when a failed body cannot be deserialized or validated.
-          var tuery = EndpointAdministration.FailedTessagesMarkedSince(missed.EarliestDroppedAt);
+          var tuery = EndpointAdministration.FailedTessagesMarkedSince(dropped.EarliestDroppedAt);
           while(tuery != null)
           {
              var page = await navigator.GetAsync(tuery);

@@ -164,3 +164,14 @@ reset pending connections before the listener can accept them.
 | `The_remotable_typermedia_navigator_calling_its_own_endpoint.TueryWhoseHandlerWaitsForItsCallToEnd` | `The_remotable_typermedia_navigator_calling_its_own_endpoint.WaitForCallCancellationTuery` |
 | `The_remotable_typermedia_navigator_calling_its_own_endpoint.TommandWithAResultItServes` | `The_remotable_typermedia_navigator_calling_its_own_endpoint.LoopbackResultTommand` |
 | `The_remotable_typermedia_navigator_calling_its_own_endpoint.TommandWithoutAResultItServes` | `The_remotable_typermedia_navigator_calling_its_own_endpoint.LoopbackVoidTommand` |
+
+## Tevent nesting examples
+
+The **containing class** and the **nested non-tevent interface** identify the two
+nesting errors. The correction makes the nested interface a tevent interface.
+
+| Previous type | Current type |
+|---|---|
+| `TeventNesting.NestingInAClass` | `TeventNesting.TeventNestedInClass` |
+| `TeventNesting.NestingANonTevent` | `TeventNesting.NestedNonTeventInterface` |
+| `TeventNesting.NestingANonTeventMadeALevel` | `TeventNesting.NestedTeventInterface` |
