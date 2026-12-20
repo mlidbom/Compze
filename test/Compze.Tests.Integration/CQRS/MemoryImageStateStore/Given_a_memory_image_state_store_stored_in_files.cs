@@ -87,9 +87,9 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
 
    ///<summary>Whether the specifications run on Unix, where another program can replace the store's own folder while the store holds the lock<br/>
    /// in it: Windows rejects deletion of a file that is open, as the lock is.</summary>
-   public static bool OnUnix => !OperatingSystem.IsWindows();
+   public static bool IsNonWindows => !OperatingSystem.IsWindows();
 
-   const string CanReplaceLockedFolder = "Only on Unix can a program replace the store's own folder while the store holds the lock in it.";
+   const string LockedFolderReplacementSkipReason = "Only on Unix can a program replace the store's own folder while the store holds the lock in it.";
 
    static string GetExpectedVocabJson(EntityId id, string question, string meaning) => SnapshotTexts.GetExpectedSnapshotJson(new StoredVocabSnapshot(id, question, meaning));
 
@@ -212,20 +212,20 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
 
          public and_another_program_puts_a_file_where_the_stores_own_folder_is_so_a_unit_of_work_changing_it_fails_to_prepare_its_write()
          {
-            if(!OnUnix) return;
+            if(!IsNonWindows) return;
             Directory.Delete(MetadataFolder, recursive: true);
             File.WriteAllText(MetadataFolder, "");
             _exception = Invoking(() => RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat")))
                         .Must().Throw<TransactionAbortedException>().Which;
          }
 
-         [PCT(Skip = CanReplaceLockedFolder, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(OnUnix))]
+         [PCT(Skip = LockedFolderReplacementSkipReason, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(IsNonWindows))]
          public void the_unit_of_work_rolls_back_with_the_disks_exception() => _exception!.InnerException.Must().BeAssignableTo<IOException>();
 
-         [PCT(Skip = CanReplaceLockedFolder, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(OnUnix))]
+         [PCT(Skip = LockedFolderReplacementSkipReason, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(IsNonWindows))]
          public void the_reader_gets_the_meaning_committed_before() => Reader.Get<StoredVocab>(VocabId).Meaning.Must().Be("");
 
-         [PCT(Skip = CanReplaceLockedFolder, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(OnUnix))]
+         [PCT(Skip = LockedFolderReplacementSkipReason, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(IsNonWindows))]
          public void the_file_still_holds_the_meaning_committed_before() => File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabJson(VocabId, "taberu", ""));
       }
 
@@ -265,7 +265,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
 
          public and_a_unit_of_work_changing_it_fails_to_write_its_journal()
          {
-            if(!OnUnix) return;
+            if(!IsNonWindows) return;
             _exception = Invoking(() => RunInUnitOfWork(taggregates =>
                          {
                             taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat");
@@ -274,16 +274,16 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
                         .Must().Throw<TransactionAbortedException>().Which;
          }
 
-         [PCT(Skip = CanReplaceLockedFolder, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(OnUnix))]
+         [PCT(Skip = LockedFolderReplacementSkipReason, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(IsNonWindows))]
          public void the_unit_of_work_rolls_back_with_the_disks_exception() => _exception!.InnerException.Must().BeAssignableTo<IOException>();
 
-         [PCT(Skip = CanReplaceLockedFolder, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(OnUnix))]
+         [PCT(Skip = LockedFolderReplacementSkipReason, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(IsNonWindows))]
          public void the_reader_gets_the_meaning_committed_before() => Reader.Get<StoredVocab>(VocabId).Meaning.Must().Be("");
 
-         [PCT(Skip = CanReplaceLockedFolder, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(OnUnix))]
+         [PCT(Skip = LockedFolderReplacementSkipReason, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(IsNonWindows))]
          public void the_file_still_holds_the_meaning_committed_before() => File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabJson(VocabId, "taberu", ""));
 
-         [PCT(Skip = CanReplaceLockedFolder, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(OnUnix))]
+         [PCT(Skip = LockedFolderReplacementSkipReason, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(IsNonWindows))]
          public void once_the_file_is_gone_a_unit_of_work_changing_it_commits()
          {
             File.Delete(MetadataFolder);

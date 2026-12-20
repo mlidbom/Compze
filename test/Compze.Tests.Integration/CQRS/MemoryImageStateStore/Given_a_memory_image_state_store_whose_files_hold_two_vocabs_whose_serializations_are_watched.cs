@@ -55,7 +55,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
    ///<summary>Writes a vocab's file behind the store's back, as another program would.</summary>
    void WriteVocabFile(EntityId id, string question, string meaning) => Files.WriteAllText(GetVocabPath(id), SnapshotTexts.GetExpectedSnapshotJson(new StoredVocabSnapshot(id, question, meaning)));
 
-   IReadOnlyList<EntityId> SnapshotsWritten => VocabSnapshotSerializations.GetWrittenIds(TaberuId, NomuId);
+   IReadOnlyList<EntityId> WrittenSnapshotIds => VocabSnapshotSerializations.GetWrittenIds(TaberuId, NomuId);
 
    void ResetWriteCounts() => VocabSnapshotSerializations.ResetWriteCounts(TaberuId, NomuId);
 
@@ -70,7 +70,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
 
       public when_the_store_reloads_files_that_no_other_program_has_changed() => _reloaded = MemoryImageStateStore.LoadFromStorage();
 
-      [PCT] public void the_reload_serializes_no_snapshot() => SnapshotsWritten.Must().BeEmpty();
+      [PCT] public void the_reload_serializes_no_snapshot() => WrittenSnapshotIds.Must().BeEmpty();
       [PCT] public void the_reload_reports_nothing_changed() => _reloaded.Changed.Must().BeEmpty();
    }
 
@@ -85,7 +85,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
          _reloaded = MemoryImageStateStore.LoadFromStorage();
       }
 
-      [PCT] public void the_reload_serializes_no_snapshot_since_the_store_wrote_the_file_itself() => SnapshotsWritten.Must().BeEmpty();
+      [PCT] public void the_reload_serializes_no_snapshot_since_the_store_wrote_the_file_itself() => WrittenSnapshotIds.Must().BeEmpty();
       [PCT] public void the_reload_reports_nothing_changed() => _reloaded.Changed.Must().BeEmpty();
    }
 
@@ -99,7 +99,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
          _reloaded = MemoryImageStateStore.LoadFromStorage();
       }
 
-      [PCT] public void the_reload_serializes_the_changed_vocabs_snapshots_alone() => SnapshotsWritten.Must().SequenceEqual([TaberuId]);
+      [PCT] public void the_reload_serializes_the_changed_vocabs_snapshots_alone() => WrittenSnapshotIds.Must().SequenceEqual([TaberuId]);
       [PCT] public void the_reload_reports_exactly_that_vocab_changed() => _reloaded.Changed.Must().SequenceEqual([TaberuId]);
    }
 

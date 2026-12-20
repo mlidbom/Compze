@@ -292,16 +292,16 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_the_domain_datab
    public class and_the_second_is_declared_to_wait_half_a_second : Given_a_memory_image_of_a_store_stored_in_the_domain_database_holding_its_tables
    {
       readonly TimeoutException _lockTimeout;
-      readonly TimeSpan _waited;
+      readonly TimeSpan _lockWaitDuration;
 
       public and_the_second_is_declared_to_wait_half_a_second() : base(WaitTimeout.Milliseconds(500))
       {
          var waiting = Stopwatch.StartNew();
          _lockTimeout = Invoking(() => GetReader(SecondImage).TryGet<StoredVocab>(VocabId, out _)).Must().Throw<TimeoutException>().Which;
-         _waited = waiting.Elapsed;
+         _lockWaitDuration = waiting.Elapsed;
       }
 
-      [PCT] public void the_seconds_first_use_fails_once_the_half_second_has_passed() => _waited.Must().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(500));
+      [PCT] public void the_seconds_first_use_fails_once_the_half_second_has_passed() => _lockWaitDuration.Must().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(500));
 
       [PCT] public void the_rejection_says_how_long_it_waited_and_names_the_process_holding_the_tables() =>
          _lockTimeout.Message.Must().Contain($"which this one waited {TimeSpan.FromMilliseconds(500)} for to release it").Contain(ExpectedLockHolderDescription);

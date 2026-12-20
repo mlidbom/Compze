@@ -34,7 +34,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
    readonly IDependencyInjectionContainer _container;
    EntityId VocabId { get; } = new(Guid.NewGuid());
    EntityId SentenceId { get; } = new(Guid.NewGuid());
-   bool FolderWasResolved { get; set; }
+   bool IsFolderServiceResolved { get; set; }
    ConcurrentQueue<string> ObservationLog { get; } = new();
 
    protected Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence()
@@ -42,7 +42,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.Register(Singleton.For<FileStorageFolder>().CreatedBy(() =>
       {
-         FolderWasResolved = true;
+         IsFolderServiceResolved = true;
          return new FileStorageFolder(_folder);
       }));
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
@@ -109,7 +109,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    public class when_the_container_is_built : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      [PCT] public void the_service_that_gives_the_files_folder_is_not_yet_resolved() => FolderWasResolved.Must().BeFalse();
+      [PCT] public void the_service_that_gives_the_files_folder_is_not_yet_resolved() => IsFolderServiceResolved.Must().BeFalse();
    }
 
    public class when_the_store_is_first_used : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
@@ -124,7 +124,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       [PCT] public void the_reader_gets_the_stored_vocab() => new { CommittedVocab.Question, CommittedVocab.Meaning }.Must().DeepEqual(new { Question = "taberu", Meaning = "to eat" });
       [PCT] public void the_index_files_the_stored_vocab_under_its_question() => GetVocabIdsByQuestion("taberu").Must().SequenceEqual([VocabId]);
       [PCT] public void no_tevent_was_dispatched() => ObservationLog.Must().BeEmpty();
-      [PCT] public void the_service_that_gives_the_files_folder_has_been_resolved() => FolderWasResolved.Must().BeTrue();
+      [PCT] public void the_service_that_gives_the_files_folder_has_been_resolved() => IsFolderServiceResolved.Must().BeTrue();
 
       public class and_another_program_then_writes_another_vocabs_file : when_the_store_is_first_used
       {
