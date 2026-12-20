@@ -4,6 +4,17 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MicrosoftSql will 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.94.0-alpha
+
+- **Requires the Compze.Internals.Sql packages at 0.81.0-alpha, a breaking release of theirs.**
+  Code that calls the database process locks or the connection pools directly renames its calls:
+  `IDatabaseProcessLocks.TryTakeWithHandoverAsync`, `FindHandoverRequesterAsync`, `FindRecordedHolder`,
+  `GetDatabaseDescription` and `TryRunWithLockHeldAsync`, `ProcessLocks.HandoverTakeOutcome` with `RequestDuration`,
+  `SessionScopedLock<TConnection>.RunWithLockHeld`, `IPoolableConnection.DiscardSession`, `CreateDedicatedPool` and
+  `CreateSessionScopedLock` on the connection pools, and `PooledDomainDatabase.GetOrAssignEndpointNumber`. Nothing that
+  is stored changes, and a process on the earlier version still sees this one's handover requests.
+  See the [Compze.Internals.Sql.Common changelog](https://github.com/mlidbom/Compze.Infrastructure/blob/Compze.Internals.Sql.Common/v0.81.0-alpha/src/Compze.Internals.Sql.Common/CHANGELOG.md#0810-alpha).
+
 ## 0.93.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
