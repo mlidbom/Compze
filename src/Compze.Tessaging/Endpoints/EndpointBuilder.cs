@@ -144,7 +144,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// observers watch committed facts only, an administration tevent may report a unit of work that rolled back.</summary>
    public EndpointBuilder ObserveAdministrationTevents(Action<IAdministrationTeventObservationRegistrar> observe)
    {
-      //review-naming:administration: ObserveAdministrationTevents, as src/Compze.Tessaging/dev_docs/WIP/tessaging-administration-bus.md names it.
+      //review-naming:administration: ObserveAdministrationTevents, as src/Compze.Tessaging/dev_docs/TODO/tessaging-administration-bus.md names it.
       AssertStillComposing();
       observe(new AdministrationTeventObservationRegistrar(observer =>
       {

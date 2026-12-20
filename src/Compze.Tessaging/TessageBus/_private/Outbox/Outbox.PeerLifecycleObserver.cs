@@ -23,7 +23,9 @@ partial class Outbox
    /// and before the connection loads its recovery backlog. Recheck every replacement because a concurrent publication<br/>
    /// using the previous advertisement can commit after reconciliation.<br/>
    /// Restoring a subscription cannot resume delivery of stranded tessages. Later tessages may already have arrived,<br/>
-   /// so resuming would violate delivery order. See <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>.</remarks>
+   /// so resuming would violate delivery order. Sending a stranded tessage again is an administrative act, designed to give it<br/>
+   /// a new sequence number at the end of its pair's stream: see "The later acts, in outline" in<br/>
+   /// <c>src/Compze.Tessaging/dev_docs/TODO/tessaging-administration-bus.md</c>.</remarks>
    internal class PeerLifecycleObserver : IPeerLifecycleObserver
    {
       readonly ITessageStorage _storage;

@@ -40,7 +40,7 @@ partial class Outbox
 
       ///<summary>Every tessage bound to <paramref name="endpointId"/> and not yet received: the numbered ones, its recovery backlog, in<br/>
       /// the order of their sequence numbers, and those the numbering has yet to number. Stranded tessages are excluded — a stranded<br/>
-      /// tessage awaits explicit resolution (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>), never delivery.</summary>
+      /// tessage awaits explicit resolution (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>), never delivery.</summary>
       Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken);
 
       ///<summary>Marks these undelivered tessages bound to <paramref name="endpointId"/> stranded, stored and visible, but<br/>

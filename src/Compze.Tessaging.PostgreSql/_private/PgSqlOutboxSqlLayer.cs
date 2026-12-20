@@ -261,7 +261,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                     FROM {_tables.OutboxTessages} m
                     INNER JOIN {_tables.OutboxTessageDispatching} d ON m.{TessageTable.TessageId} = d.{DispatchingTable.TessageId}
                     WHERE d.{DispatchingTable.IsReceived} = false
-                      AND d.{DispatchingTable.IsStranded} = false -- A stranded tessage awaits explicit resolution (dev_docs/WIP/peer-administration.md), never delivery.
+                      AND d.{DispatchingTable.IsStranded} = false -- A stranded tessage awaits explicit resolution (Tessaging's dev_docs/peers.md), never delivery.
                       AND d.{DispatchingTable.EndpointId} = @endpointId
                     ORDER BY d.{DispatchingTable.DeliveryStreamSequenceNumber}; -- The pair's stream order: recovery re-establishes in-order delivery. A row yet to be numbered has no place in it yet.
 

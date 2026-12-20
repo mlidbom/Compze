@@ -61,7 +61,7 @@ stream: **exactly-once in-order holds by construction**. Consequences:
 - A bound tommand never enters another endpoint's stream: when a handler endpoint is replaced by a
   successor with a new `EndpointId`, in-flight tommands wait for their bound endpoint while new sends bind
   to the live successor. A tommand stranded by its receiver's permanent departure awaits explicit
-  resolution ([the peer-administration roadmap](WIP/peer-administration.md)), never redelivery by inference.
+  resolution ([removing known peers](#removing-known-peers-future-design-deliberately-unimplemented)), never redelivery by inference.
 - Several known handlers with none live is a diagnosable condition (a replacement whose retired peer
   is still known): the send waits — the moment one of them connects, binding to the live one is
   correct, so waiting legitimately resolves the ambiguity — and only a timeout throws
@@ -114,7 +114,7 @@ tevent, publisher crash (memory is memory), and queue overflow.
   every replaced advertisement: undelivered tessages of types the fresh advertisement no longer serves are
   **stranded** loudly (`IsStranded` on the dispatching row, excluded from the recovery backlog, never
   auto-un-stranded), retained and visible, never destroyed, awaiting explicit resolution
-  ([the peer-administration roadmap](WIP/peer-administration.md)). One the peer had admitted before its
+  ([removing known peers](#removing-known-peers-future-design-deliberately-unimplemented)). One the peer had admitted before its
   acknowledgement was lost is recorded as received once the peer reports admission as it rejects the next delivery (see Ordering in
   [the tevent delivery model](tevent-delivery-model.md)). The warning names the kind:
   - **Tevents**: the subscriber renounced interest — the tevents lost their audience by that audience's
@@ -126,10 +126,30 @@ tevent, publisher crash (memory is memory), and queue overflow.
 
 There is no operation to remove a known peer today. A speculative decommission act existed and was deleted 2026-07-24 — it
 bulk-destroyed exactly-once content, had no reviewed design, no admin surface, and no consumer beyond its
-own tests. The staged design that will replace it — explicit per-kind resolution of orphaned tessages, an
-archive as the destination for everything never-to-be-delivered, removal from the registry once no pending deliveries remain — is recorded in
-[the peer-administration roadmap](WIP/peer-administration.md), along with the safe steady states the
-deletion leaves (bounded loud holds, inert undelivered rows, visible strands).
+own tests. What its deletion leaves is safe, since nothing is lost and everything is loud or inert:
+
+- **Once discovered, a peer remains known indefinitely.** A retired handler-replacement peer leaves several known handlers
+  for its tommand types until the current handler is live, which `MultipleHandlersForTessageTypeException` names.
+- **A required peer that never arrives** has its first-contact hold grow until the queue bound fails publishes loudly,
+  with `BestEffortTeventQueueOverflowException`: backpressure, not silent growth.
+- **Undelivered exactly-once tessages for a peer gone for good** wait in the outbox indefinitely, as inert rows.
+- **Stranded tommands** are retained and visible indefinitely.
+
+The design that will replace it is staged, never big-bang, and the exactly-once tier never destroys content:
+
+1. **Obsolete subscriptions end through the advertisement lifecycle,** as they do today.
+2. **Orphaned tessages are resolved explicitly, per kind.** Tevents that lost their audience may be archived. A tommand is
+   a required domain action: resolving one that will never execute, by executing it elsewhere, cancelling it formally or
+   archiving it with a recorded decision, is a deliberate act per tommand or per type, never a bulk sweep.
+3. **An archive table-set is the destination of every "this will never be delivered" determination:** the rows move there
+   in one transaction of the same database, queryable and never deleted. The report of every resolving act points into it.
+4. **Decommission, if it returns, is the last step:** it rejects the request while anything is owed, then removes the peer
+   from the known peers. That rejection makes rows owed to a never-met peer impossible, which is what makes the
+   first-contact assertion in `Outbox.PeerLifecycleObserver` a true invariant.
+5. **Removing a retired endpoint's storage,** its table-set and catalog entry, rejected while its process lock is held,
+   belongs to the same surface: see the todo at `ITessagingSqlLayer.IEndpointCatalogSqlLayer`.
+6. **All of it surfaces through the administration bus,** as its increments 6 and 7, built when something real consumes
+   it: [the administration bus's design](TODO/tessaging-administration-bus.md).
 
 ## Handler availability: waiting sends and readiness
 

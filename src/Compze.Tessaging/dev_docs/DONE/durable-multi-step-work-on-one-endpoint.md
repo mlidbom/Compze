@@ -239,7 +239,7 @@ behind everything in the line, so the drain ends.
   which the recovery scan enqueues. During handling, a rolled-back try and the same UnHandled row.
 - **Marking failed, as today.** An ordered tessage that keeps failing holds the ordered line until the `RetryPolicy` gives
   up. Marking it failed gives up its place, recorded on its row. For a flow, that is where it stops, visibly, until an
-  administrator retries it (`TODO/failed-tessage-administration.md`).
+  administrator retries it (`TODO/tessaging-administration-bus.md`).
 - **Restarts.** The endpoint's next process finds the rows in its table-set, and its recovery scan enqueues them in order,
   with the failing time each recorded.
 - **Replacement topologies:**
@@ -248,7 +248,7 @@ behind everything in the line, so the drain ends.
     the predecessor's stop has returned.
   - **A successor endpoint,** another `EndpointId`: a tessage an endpoint sent itself is bound to it, as an outbox row is
     bound to its receiver. It never moves to a successor. Rows left behind are the retired endpoint's, for
-    administration (`WIP/peer-administration.md`).
+    administration (`peers.md`, "Removing known peers").
   - **A registration changed across a restart:** a waiting row is handled by the handler the roster now has for its type,
     however that is now registered. A removed handler fails each try with the no-handler exception until the row is
     marked failed: drain the endpoint before removing a handler whose tessages wait.
@@ -498,6 +498,6 @@ deferred registrars, `transactionTimeout`, and `HandlingOrder` with `AsAdmitted`
   for ever. Magnus, on topic 7: a notice the bus itself owns belongs to an administration plane, an endpoint that isn't
   exactly-once, and to no domain; guaranteed delivery would cost too much, and a failing handler of such a notice would be
   a catch-22. Designed with Tessaging's other administration needs, by a helper of its own: see
-  [failed-tessage administration](../TODO/failed-tessage-administration.md). A failure handler at the registration, run
+  [the administration bus](../TODO/tessaging-administration-bus.md). A failure handler at the registration, run
   in the unit of work that marks the tessage failed, was this design's proposal and was dropped: it served only this case,
   and one that kept throwing would hold the ordered line for ever.

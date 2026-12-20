@@ -13,7 +13,7 @@ namespace Compze.Tessaging.Administration;
 public interface IAdministrationTevent
 {
    //review-naming:administration: IAdministrationTevent, ITessageMarkedFailed and
-   //   IAdministrationTeventsMayHaveBeenMissed, as src/Compze.Tessaging/dev_docs/WIP/tessaging-administration-bus.md names them.
+   //   IAdministrationTeventsDropped, as src/Compze.Tessaging/dev_docs/TODO/tessaging-administration-bus.md names them.
 
    ///<summary>The endpoint the tevent is about, which published it.</summary>
    EndpointId Endpoint { get; }

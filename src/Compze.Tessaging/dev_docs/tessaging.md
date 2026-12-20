@@ -371,14 +371,14 @@ Administration surfaces:
 
 - **Known peers, read-only** (`IKnownPeers`): the known peers, for observation and waiting. Retiring a
   departed peer deliberately — resolving what is held for it, removing it from the peer registry — is future design,
-  deliberately unimplemented: [the peer-administration roadmap](WIP/peer-administration.md).
+  deliberately unimplemented: [removing known peers](peers.md#removing-known-peers-future-design-deliberately-unimplemented).
 - **Readiness** (`IEndpoint.AwaitReadinessAsync`): awaitable "handlers for these types are available" —
   safe to start taking traffic.
 - **The administration bus** (`ITessagingAdministration`): every endpoint's own administration. Today, in the
   endpoint's own process: its tessages marked failed, listed and retried through a typermedia API of its own
   (`IAdministrationNavigator`), and administration tevents (`ITessageHandlingAttemptFailed`, `ITessageMarkedFailed`) delivered to the
   observers it declares with `ObserveAdministrationTevents`. Increment 1 of
-  [the administration bus's design](WIP/tessaging-administration-bus.md), which grows it into a bus of its own, beside
+  [the administration bus's design](TODO/tessaging-administration-bus.md), which grows it into a bus of its own, beside
   the application's, sharing nothing with it.
 
 Readiness's sibling on the way down — quiescence, an awaitable "no volatile work is in flight across the

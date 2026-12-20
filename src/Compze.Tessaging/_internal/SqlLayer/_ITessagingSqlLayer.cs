@@ -76,13 +76,13 @@ interface ITessagingSqlLayer
       ///<summary>Every tessage bound to <paramref name="endpointId"/> and not yet received: those the outbox's numbering has numbered,<br/>
       /// the endpoint's recovery backlog, in the pair's delivery stream sequence order, so that recovery re-establishes in-order<br/>
       /// delivery; and those it has yet to number, with no sequence number. Stranded tessages are excluded — a stranded tommand<br/>
-      /// waits for explicit resolution (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>), never for delivery.</summary>
+      /// waits for explicit resolution (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>), never for delivery.</summary>
       Task<IReadOnlyList<UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken);
 
       ///<summary>Marks these undelivered tessages bound to <paramref name="endpointId"/> stranded, stored and visible, but<br/>
       /// excluded from the recovery backlog — the fate of every undelivered tessage whose bound receiver's shrunk advertisement<br/>
       /// no longer serves its type. A stranded tessage awaits explicit resolution<br/>
-      /// (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>). Runs in the caller's ambient transaction.</summary>
+      /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>). Runs in the caller's ambient transaction.</summary>
       Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
       ///<summary>Locks the counter row of the stream to <paramref name="receiverId"/>, creating it if it has none, to the end of the<br/>
@@ -342,8 +342,8 @@ interface ITessagingSqlLayer
       Task InitAsync();
 
       //todo: Removing an endpoint's storage = dropping its prefixed table-set and deleting its catalog entry (rejected while
-      //its process lock is held). Part of the future administration design - see
-      //src/Compze.Tessaging/dev_docs/WIP/peer-administration.md - and awaits its first consumer.
+      //its process lock is held). Increment 7 of the administration bus - see
+      //src/Compze.Tessaging/dev_docs/TODO/tessaging-administration-bus.md - and awaits its first consumer.
    }
 
    ///<summary>The result of <see cref="IEndpointCatalogSqlLayer.TryTakeProcessLockWithHandoverAsync"/>. A timeout can expire<br/>
