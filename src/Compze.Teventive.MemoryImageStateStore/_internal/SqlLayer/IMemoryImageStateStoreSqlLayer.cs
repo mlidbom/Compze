@@ -53,7 +53,7 @@ interface IMemoryImageStateStoreSqlLayer
    /// held the lock once <paramref name="waitTimeout"/> had passed. <paramref name="cancellationToken"/> cancels the wait.<br/>
    /// <paramref name="batch"/> has the session to itself, which enlists in no transaction. The session is ended afterwards, not pooled; if<br/>
    /// <paramref name="batch"/> throws, ending it releases the lock, and the exception comes out of this call.</summary>
-   Task<bool> TryRunWithTablesLockAsync(string purpose, WaitTimeout waitTimeout, Func<DbConnection, Task> batch, CancellationToken cancellationToken);
+   Task<bool> TryRunWithTablesLockedAsync(string purpose, WaitTimeout waitTimeout, Func<DbConnection, Task> batch, CancellationToken cancellationToken);
 
    ///<summary>Who holds the tables' lock, as it recorded itself: what for, which process, on which machine, and since when; null when it took<br/>
    /// the lock this instant and hasn't recorded itself yet, or when its record is gone, as with tables emptied while it held the lock. Read<br/>

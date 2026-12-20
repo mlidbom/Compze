@@ -16,7 +16,7 @@ sealed class TaggregateTables : ITaggregateTables
 
    public async Task RunHoldingTheTablesAsync(string purpose, WaitTimeout waitingAtMost, Func<DbConnection, CancellationToken, Task> batch, CancellationToken cancellationToken = default)
    {
-      if(!await _sqlLayer.TryRunWithTablesLockAsync(purpose, waitingAtMost, session => batch(session, cancellationToken), cancellationToken).caf())
+      if(!await _sqlLayer.TryRunWithTablesLockedAsync(purpose, waitingAtMost, session => batch(session, cancellationToken), cancellationToken).caf())
          throw CreateLockTimeoutException(purpose, await _sqlLayer.GetDatabaseDescriptionAsync().caf(), await _sqlLayer.FindTablesLockHolderAsync().caf(), waitingAtMost);
    }
 

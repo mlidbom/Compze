@@ -109,7 +109,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
          }).Must().Be(0);
       }
 
-      [PCT] public void refuses_task_and_value_task_callbacks_before_any_of_them_runs()
+      [PCT] public void rejects_task_and_value_task_callbacks_before_any_of_them_runs()
       {
          var calls = 0;
          Invoking(() => MemoryImage.ConsistentRead(ReturnTask)).Must().Throw<ArgumentException>();

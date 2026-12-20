@@ -110,7 +110,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
    /// transaction.</summary>
    public class on_an_empty_domain_database : A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory_image
    {
-      [PCT] public void refusing_synchronous_disposal_rolls_back_the_dog_the_user_and_the_vocab()
+      [PCT] public void rejecting_synchronous_disposal_rolls_back_the_dog_the_user_and_the_vocab()
       {
          Invoking(() => RunInUnitOfWork(unitOfWork =>
          {
