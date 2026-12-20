@@ -49,7 +49,7 @@ namespace Compze.Tests.SameMachine.EndpointHostProcess;
 /// endpoint speaks the launching specification's transport, passed as the last argument, and Compze's serializer.</summary>
 public static class Program
 {
-   ///<summary>A receiver for nontransactional tommands exercising crash recovery and process hand-over.</summary>
+   ///<summary>A receiver for nontransactional tommands exercising crash recovery and process handover.</summary>
    public const string OutsideWorkComposition = "OutsideWork";
 
    ///<summary>The environment variable holding the reservation of the database the exactly-once compositions keep their endpoint's tables<br/>

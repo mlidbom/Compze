@@ -56,7 +56,7 @@ What a Java participant would have to reproduce, none of it versioned or documen
     writes the next payload into the other slot, then switches the commit in one 8-byte store. Each process keeps the file
     mapped. The payload is a `BinaryWriter` payload: the count of announcements, and per announcement the endpoint id's
     Guid bytes, the address as a string with `BinaryWriter`'s 7-bit length prefix, an int32 process id and int64 UTC start
-    ticks; then the count of hand-overs to a successor, and per hand-over the endpoint id's Guid bytes and the int64 UTC
+    ticks; then the count of handovers to a successor, and per handover the endpoint id's Guid bytes and the int64 UTC
     ticks by which the successor announces it. Each slot holds at most 64 KB.
   - It is locked by a named mutex for every user and session, `Global\Compze.AwaitableMutex.<hash>`, where the hash is the SHA-256 of
     the full path of its signal file, in capitals on Windows, as hexadecimal.

@@ -215,7 +215,7 @@ before its round commits, the next round could give it to another tessage, and t
 duplicate and drop it.
 
 - **The numberings themselves:** only numberings advance the counters, and each locks the outbox's numbering row first, so
-  two run one after the other, as when two processes of an endpoint overlap during a hand-over. Each reads after it has
+  two run one after the other, as when two processes of an endpoint overlap during a handover. Each reads after it has
   the lock, so it numbers only what the other left unnumbered. A numbering locks the pairs' counters only once it holds the
   numbering row, so numberings never deadlock.
 - **"Reads after it has the lock" is a rule each engine's statements must keep:** a read from a snapshot taken before the
@@ -243,7 +243,7 @@ duplicate and drop it.
 - **A crash after the receiver admits, before the sender marks them received:** the backlog delivers them again, and the
   receiver answers them as duplicates: today's.
 - **An answer lost:** as today, and as with batches.
-- **An endpoint replaced mid-stream, by a hand-over to another process:** the old process ends its units of work and its
+- **An endpoint replaced mid-stream, by a handover to another process:** the old process ends its units of work and its
   streams before it lets go of the endpoint's process lock. The new process's first stream to start has a round number
   whatever the old one left unnumbered.
 - **A connection replaced while its old stream still sends:** the new stream registers for the rounds' rows, and loads

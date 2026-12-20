@@ -94,7 +94,7 @@ class EndpointProcessLock
 
    ///<summary>Claims the lock: at once, or, for an endpoint that hands over between processes, asking the process holding it to hand it<br/>
    /// over, and waiting for it. Throws <see cref="EndpointAlreadyRunningInAnotherProcessException"/> when another process still holds it.</summary>
-   ///<param name="cancellationToken">Cancels a claim that waits for a hand-over, which then holds nothing.</param>
+   ///<param name="cancellationToken">Cancels a claim that waits for a handover, which then holds nothing.</param>
    public async Task AcquireAsync(CancellationToken cancellationToken) =>
       await TransactionScopeBX.ExecuteAsync(async () =>
       {
@@ -171,7 +171,7 @@ class EndpointProcessLock
    /// and returns who asks, as it recorded itself. It looks every <see cref="TimeBetweenTheLooksForAnAsk"/>, with one statement that takes<br/>
    /// nothing. <paramref name="stopWatching"/> ends the wait, cutting a look under way short, with an <see cref="OperationCanceledException"/>.</summary>
    ///<remarks>A look that fails, as when the domain database can't be reached for a while, is logged, and the watch looks again: a failed<br/>
-   /// look only delays a hand-over, and an endpoint that can't see an ask still serves. Losing the lock itself is what stops the endpoint, as a<br/>
+   /// look only delays a handover, and an endpoint that can't see an ask still serves. Losing the lock itself is what stops the endpoint, as a<br/>
    /// fatal failure. The log reports a run of failed looks once, and again each failure that differs, and the look that succeeds again<br/>
    /// (<see cref="FailuresOfTheLooksForAnAsk"/>).</remarks>
    internal async Task<string> AskerOnceAskedAsync(CancellationToken stopWatching) =>

@@ -200,7 +200,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
       }
 
       ///<summary>Another instance that hands over starts while a component of the first's container is slow to dispose, and once the first's<br/>
-      /// hand-over is held disposing that component, the first is stopped with a cancelled token, which forces its stop. Once the stop's<br/>
+      /// handover is held disposing that component, the first is stopped with a cancelled token, which forces its stop. Once the stop's<br/>
       /// 5-second final join has begun, the first's clock is advanced past it.</summary>
       public class when_the_first_is_stopped_with_a_cancelled_token_while_a_component_of_its_container_is_slow_to_dispose_as_it_hands_itself_over : that_hands_over_between_processes
       {
@@ -231,7 +231,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
             {
                TheFirst.ContainerDisposal.Open();
                await starting;
-               //Once the hand-over has ended: a disposal before then throws what the stop's attempt failed on.
+               //Once the handover has ended: a disposal before then throws what the stop's attempt failed on.
                await TheFirst.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
             }
          }
@@ -248,7 +248,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
       }
 
       ///<summary>Another instance that hands over starts while a component of the first's container is slow to dispose, and gives up asking once<br/>
-      /// the first's hand-over is held disposing that component: its start is cancelled. The session holding the first's process lock then<br/>
+      /// the first's handover is held disposing that component: its start is cancelled. The session holding the first's process lock then<br/>
       /// ends, as when the database becomes unreachable from the first's process. The first's clock is advanced to the lock's next ping,<br/>
       /// 30 seconds on, which finds the session ended, and once the stop that loss forces has begun its final join, past those 5 seconds.<br/>
       /// The disposal stays held meanwhile.</summary>
@@ -292,7 +292,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
             await DisposeTheFirstOnceItsHandOverHasEndedAsync();
          }
 
-         ///<summary>Disposes the first once its hand-over has ended: until then, a disposal throws what the stop's attempt failed on, and leaves the<br/>
+         ///<summary>Disposes the first once its handover has ended: until then, a disposal throws what the stop's attempt failed on, and leaves the<br/>
          /// endpoint to a later disposal.</summary>
          async Task DisposeTheFirstOnceItsHandOverHasEndedAsync()
          {

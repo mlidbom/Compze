@@ -179,7 +179,7 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   grace period. Cancelling the token passed to `IEndpoint.StopAsync` ends that grace period early and signals
   active calls and inbox handling attempts. The grace period, and the stop's other limits below, pass on the endpoint's clock: the
   `TimeProvider` registered in its container. A test that registers a `FakeTimeProvider` ends them by advancing it.
-- **Stopping for a successor.** `IEndpoint.HandOverToSuccessorAsync(successorAnnouncesWithin)` stops the endpoint as
+- **Stopping for a successor.** `IEndpoint.HandOverToSuccessorAsync(successorAnnouncementTimeout)` stops the endpoint as
   `StopAsync` does, for a new instance of it that announces it within that time, as when the application restarts to
   update itself. A process that hosts no endpoint and looks the endpoint up in the interprocess registry meanwhile waits
   for the successor rather than find the endpoint gone: see
@@ -195,7 +195,7 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   runs itself, such as through `IIndependentLocalTypermediaNavigator` or `IIndependentTommandSender`, is neither
   cancelled nor joined, except that a stop waits for each that sent the endpoint a tessage to end, so that none commits
   once the endpoint's next process may own its inbox. Stop that work, or wait for it to end, before stopping the endpoint:
-  at a hand-over to another process, in the endpoint's work when requested to hand over (below).
+  at a handover to another process, in the endpoint's work when requested to hand over (below).
 - **A handler can outlive the stop attempt.** Five seconds after forced stop, `StopAsync` throws a
   `TimeoutException` if work still holds endpoint resources. The exception names the outstanding phase, and when each
   phase began; when the stop waits for units of work the application runs itself, it names what each sent the endpoint.
@@ -220,23 +220,23 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   disposes its container, then releases the lock, so whatever the container held, such as a memory image state store,
   is free once another instance can claim the endpoint. A stopped endpoint holds the lock until then: to start the
   endpoint anew in the same process, dispose the old instance first.
-- **Handing over to a new process.** An exactly-once endpoint declared with `EnableProcessHandover(waitingAtMost)`
+- **Handing over to a new process.** An exactly-once endpoint declared with `EnableProcessHandover(timeout)`
   hands itself over when a new process of it starts, as when a new version of an application replaces the running one.
   The new process's start requests the endpoint from the running one, through the endpoint's database, so the two may run on different
-  machines, and waits at most `waitingAtMost`. The running endpoint then runs its work when requested to hand over (below),
+  machines, and waits at most `timeout`. The running endpoint then runs its work when requested to hand over (below),
   stops as `StopAsync` does, disposes its container, then releases its process lock, and its `Stopped` task completes:
-  the application ends its process on it. As it stops, it marks the hand-over in the interprocess registry, so that a
-  process that looks the endpoint up there meanwhile waits for the new process, for at most `waitingAtMost`.
+  the application ends its process on it. As it stops, it marks the handover in the interprocess registry, so that a
+  process that looks the endpoint up there meanwhile waits for the new process, for at most `timeout`.
   The new process's start then claims the endpoint, and finds free whatever the old one's container held, such as a
   [memory image state store](~/Compze/Teventive/Taggregates/_docs/the-memory-image-state-store.md). Tessages the old
   process hadn't handled are handled by the new one, in their order. Each process that should take the endpoint over,
-  or give it up, declares it: one that doesn't is rejected at once, as above, and receives no request. `waitingAtMost` is finite,
-  and must cover the running process's whole hand-over: its work when requested to hand over, its stop's 30 seconds of grace, and its
+  or give it up, declares it: one that doesn't is rejected at once, as above, and receives no request. `timeout` is finite,
+  and must cover the running process's whole handover: its work when requested to hand over, its stop's 30 seconds of grace, and its
   container's disposal, which has up to two minutes of its own. A start rejected after its request says the running process didn't respond; one that waited
   behind another process's request all the time says it never made its own. A process that receives a request while its own start still runs, such
   as during its `OnClaimed` work (below), hands the endpoint over at once: its start throws an exception that says so.
   The running endpoint looks for a request every half second on its registered `TimeProvider`. A specification
-  that freezes that clock must advance it to let the endpoint see a request. The new process's wait, `waitingAtMost`,
+  that freezes that clock must advance it to let the endpoint see a request. The new process's wait, `timeout`,
   passes on its own registered `TimeProvider`, while it tries to take the database lock in real time: on a clock a
   specification freezes, its start never gives up, and still claims the endpoint once the running process releases it.
 - **Work when claimed.** `OnClaimed(work)` runs `work` as the endpoint starts, once its process holds the endpoint
@@ -250,7 +250,7 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   before the endpoint stops: work that stops what the application runs through the endpoint outside its handlers, such
   as loops, timers or hosted services that publish or send through it. It runs while the endpoint still runs fully, so it
   can still publish and send, and the endpoint waits for it to end, however long it takes. Its time counts against the
-  requesting process's `waitingAtMost`. Its cancellation token is cancelled once no process requests the endpoint any more, as when the
+  requesting process's `timeout`. Its cancellation token is cancelled once no process requests the endpoint any more, as when the
   requesting process gave up waiting, and once a stop of the endpoint that began meanwhile is forced. Once it has ended,
   the endpoint stops and hands itself over all the same. What it throws, `Stopped` reports. Several run in the order
   declared. A request during the endpoint's start interrupts the start without running it, and only an endpoint that

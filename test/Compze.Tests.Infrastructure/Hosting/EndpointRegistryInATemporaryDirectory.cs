@@ -15,7 +15,7 @@ public sealed class EndpointRegistryInATemporaryDirectory : IDisposable
 
    public EndpointRegistryInATemporaryDirectory() : this(TimeProvider.System) {}
 
-   ///<summary>All instances of this registry share <paramref name="clock"/> for their waits and hand-overs.</summary>
+   ///<summary>All instances of this registry share <paramref name="clock"/> for their waits and handovers.</summary>
    public EndpointRegistryInATemporaryDirectory(TimeProvider clock)
    {
       _clock = clock;

@@ -125,7 +125,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    }
 
    ///<summary>Has the endpoint hand over between its processes, as when a new version of the application replaces the running one: a new<br/>
-   /// process's start requests the endpoint from the process that runs it, and waits at most <paramref name="waitingAtMost"/> for it.<br/>
+   /// process's start requests the endpoint from the process that runs it, and waits at most <paramref name="timeout"/> for it.<br/>
    /// Once running, the endpoint hands itself over when another process requests it: it runs the work declared with <see cref="OnHandoverRequested"/>,<br/>
    /// then stops, as <see cref="IEndpoint.StopAsync"/> does, disposes its container, then releases its process lock, and<br/>
    /// <see cref="IEndpoint.Stopped"/> completes. So the new process finds free whatever the old one's container held, such as a memory image<br/>
@@ -133,25 +133,24 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    ///<remarks>Every process of the endpoint that should take it over, or give it up, declares it: a process that doesn't is rejected at once<br/>
    /// while another runs the endpoint, and receives no request, as it doesn't watch for one. Requesting and watching work through the endpoint's<br/>
    /// domain database, so the processes may run on different machines.</remarks>
-   ///<remarks><paramref name="waitingAtMost"/> is positive and finite, and must cover the running process's whole hand-over: the work it<br/>
+   ///<remarks><paramref name="timeout"/> is positive and finite, and must cover the running process's whole handover: the work it<br/>
    /// runs when requested to hand over, its stop's 30 seconds to drain, and its container's disposal, which waits for writes still under way, with up to two<br/>
    /// minutes of its own. A start whose wait runs out first fails, with <see cref="Exceptions.EndpointAlreadyRunningInAnotherProcessException"/>,<br/>
    /// naming the process that still runs the endpoint. While another process requests the endpoint, a start waits for that request to end before<br/>
    /// it makes its own, within the same wait. Cancelling the start's token ends the wait.</remarks>
    ///<remarks>On a request, the endpoint notifies the registries of its successor as it retracts its address, as <see cref="IEndpoint.HandOverToSuccessorAsync"/><br/>
-   /// does, giving it <paramref name="waitingAtMost"/> to announce the endpoint: as long as the successor waits for the endpoint. A client<br/>
+   /// does, giving it <paramref name="timeout"/> to announce the endpoint: as long as the successor waits for the endpoint. A client<br/>
    /// that looks the endpoint up meanwhile waits for the successor rather than find the endpoint gone.</remarks>
    ///<remarks>The endpoint disposes its container on a thread-pool thread. An application whose components are bound to one thread, such as<br/>
    /// a UI thread, can't have its endpoint hand over.</remarks>
-   public ExactlyOnceEndpointBuilder EnableProcessHandover(WaitTimeout waitingAtMost)
+   public ExactlyOnceEndpointBuilder EnableProcessHandover(WaitTimeout timeout)
    {
-      //review-naming: the parameter waitingAtMost of EnableProcessHandover (design study, topic adf313065cef41478d1a9e7dea3364ba).
       AssertStillComposing();
       State.Assert(_handOverWaitingAtMost is null, () => "The endpoint already declared that it hands over between processes: it declares it once.");
-      Argument.Assert(!waitingAtMost.IsInfinite && waitingAtMost.Value > TimeSpan.Zero,
+      Argument.Assert(!timeout.IsInfinite && timeout.Value > TimeSpan.Zero,
                       () => "A start that requests the endpoint waits for the process running it to stop and hand it over: as long as that process's whole stop may take, and no longer. "
                           + "So it waits some time, and not without end, which would hide a process that never hands over, such as one that doesn't declare it, and keep every other process that requests it meanwhile waiting behind it.");
-      _handOverWaitingAtMost = waitingAtMost;
+      _handOverWaitingAtMost = timeout;
       return this;
    }
 
@@ -180,7 +179,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// transaction. The token is cancelled once no process requests the endpoint any more, as when the process that requested it has given up<br/>
    /// waiting, and once a stop of the endpoint that began while the work runs is forced, by a cancelled token or a fatal failure. The endpoint<br/>
    /// waits for the work to end, however long it takes: it never stops under work that may still use it.</remarks>
-   ///<remarks>The work's time counts against the wait of the process that requests the endpoint, which must cover the whole hand-over. Should the work outlast<br/>
+   ///<remarks>The work's time counts against the wait of the process that requests the endpoint, which must cover the whole handover. Should the work outlast<br/>
    /// it, that process's start fails, and the work's token is cancelled. Once the work has ended, the endpoint stops all the same, and the<br/>
    /// next process that claims it finds it free.</remarks>
    ///<remarks>What the work throws doesn't prevent the endpoint from handing itself over, and the stop that follows is the same:<br/>

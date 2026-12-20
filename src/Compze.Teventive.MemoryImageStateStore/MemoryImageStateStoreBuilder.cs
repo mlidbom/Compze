@@ -257,10 +257,10 @@ public sealed class MemoryImageStateStoreBuilder
    }
 
    ///<summary>Has the store's first load wait at most <paramref name="atMost"/> for another memory image to release the storage, its files or<br/>
-   /// its tables, instead of failing at once: for a hand-over, as when a process starts its successor and the successor takes over the store<br/>
+   /// its tables, instead of failing at once: for a handover, as when a process starts its successor and the successor takes over the store<br/>
    /// once the process has disposed its container. If the other memory image still holds the storage when the wait has passed, the load<br/>
    /// fails with a <see cref="TimeoutException"/> that names the holder.</summary>
-   ///<remarks>Compze doesn't notify the holder that another memory image waits for the storage: the consumer's own hand-over does that. The wait<br/>
+   ///<remarks>Compze doesn't notify the holder that another memory image waits for the storage: the consumer's own handover does that. The wait<br/>
    /// tries to take the storage's lock again and again, a few times a second, so it isn't fair: whoever tries first after a release takes it.<br/>
    /// The first load waits on whichever thread uses the store first, or calls <see cref="IMemoryImageStateStore.LoadFromStorage"/>. Every other<br/>
    /// use meanwhile waits for that load, as for any first load: for at most Compze.Threading's <see cref="LockTimeout.Default"/>, so a longer<br/>

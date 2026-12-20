@@ -13,7 +13,7 @@ sealed partial class LocalTessagingEngine
 {
    readonly FatalFailures _fatalFailures;
 
-   ///<summary>The clock of the engine's container, its <see cref="TimeProvider"/>, which the stop's grace, final join and hand-over budget<br/>
+   ///<summary>The clock of the engine's container, its <see cref="TimeProvider"/>, which the stop's grace, final join and handover budget<br/>
    /// pass on: a test that registers a fake clock ends them by advancing it.</summary>
    readonly TimeProvider _clock;
 
@@ -42,7 +42,7 @@ sealed partial class LocalTessagingEngine
    ///<summary>Whether the engine's one stop has begun.</summary>
    internal bool HasAStopBegun => _stopping != null;
 
-   ///<summary>Whether the engine's one stop has begun as a hand-over to another process, which asked for its endpoint.</summary>
+   ///<summary>Whether the engine's one stop has begun as a handover to another process, which asked for its endpoint.</summary>
    internal bool HasAHandOverBegun => _stopping?.StartedBy == StopStarter.AHandOver;
 
    ///<summary>Whether the engine's one stop has begun on a fatal failure of its own machinery, or of its wire's.</summary>
@@ -108,7 +108,7 @@ sealed partial class LocalTessagingEngine
    }
 
    ///<summary>Faults <see cref="Stopped"/> with the fatal failures reported, while the stop's work, which outlived its time, still runs in<br/>
-   /// <paramref name="phase"/>. Once: the phases may outlive their final join, and the hand-over after them its own time.</summary>
+   /// <paramref name="phase"/>. Once: the phases may outlive their final join, and the handover after them its own time.</summary>
    void ReportFatalFailureWithWorkStillRunning(string phase, TimeoutException timeout)
    {
       if(ReportedFatalFailureWithWorkStillRunning) return;
@@ -158,7 +158,7 @@ sealed partial class LocalTessagingEngine
    internal IEnumerable<Exception> FatalFailuresTheStopDidNotSurface => _fatalFailures.Reported.Skip(_fatalFailuresSurfacedByStopping);
 
    ///<summary>Disposed by its container: it no longer stops on a fatal failure. Its observers run in scopes of the container, so it<br/>
-   /// must have stopped first: else it throws an <see cref="InvalidOperationException"/>. The hand-over a stop runs disposes the<br/>
+   /// must have stopped first: else it throws an <see cref="InvalidOperationException"/>. The handover a stop runs disposes the<br/>
    /// endpoint's container within the stop, once the stop's phases have ended. In a plain container, it then throws what only a<br/>
    /// disposal reports of the stop: an endpoint's own disposal reports that. Disposing it again does nothing, as when a container<br/>
    /// tracks it once for each service type it serves.</summary>

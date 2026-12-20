@@ -96,7 +96,7 @@ build is:
 - **At the first load,** the store reads every file or row with the earlier reader, writes them all anew with Compze's
   serializer as one commit, and records that it did: in a row of a class name no consumer declares, and in a file under
   `.state-store`. The public release ignores both, so it needs no schema change. A start that runs again, such as after
-  Cloyt's hand-over, finds the record and reads with Compze's serializer.
+  Cloyt's handover, finds the record and reads with Compze's serializer.
 - **What the consumer does:** makes its snapshot types readable by its earlier reader and serializable by Compze's, takes
   the migration build, starts once, then takes the public release, deletes the declaration, and deletes the record: the
   row, or the file. JAStudio commits its rewritten corpus.

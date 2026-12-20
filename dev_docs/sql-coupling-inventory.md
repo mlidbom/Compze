@@ -218,7 +218,7 @@ at exact versions. So the ways out are:
   counts its copy of `EveryThreadPoolThreadHeld`.
 - **Much of what Compze.Sql promises is specified only through Compze's integration tests:** among others
   `WithOneConnectionPerDatabase`, `WithEveryThreadPoolThreadHeld`, `ProductionSchemaCreation` and the memory image state
-  store's and endpoint hand-over's tests in Compze.Tests.Integration. They stay in Compze. A release of Compze.Sql would be
+  store's and endpoint handover's tests in Compze.Tests.Integration. They stay in Compze. A release of Compze.Sql would be
   verified by its own suite only, so that suite needs black-box specifications of the public API above first.
 - **Code policies:** `ReadersExecuteOnlyInTheReadingOperationPolicy` and `NpgsqlCommandExecuteReaderPolicy` hold the backends
   and Compze.Sql to one place that executes readers; `TestingPackageDependenciesPolicy` names `Compze.Sql.` packages. Each
@@ -240,11 +240,11 @@ a repository with build, CI with the three database servers, publishing and the 
 - **51 changed Compze.Sql together with other library code:** 30 with Compze's frameworks, Tessaging, the tevent store, the
   memory image state store, DocumentDb or Hosting, 10 in November and 20 in December; the others with DbPool before it
   moved, the interner, or Threading. Among them: cancellation through every database wait, process locks for endpoint
-  hand-over, fencing the memory image's writes, schema lending to test pools, opening connections through a source.
+  handover, fencing the memory image's writes, schema lending to test pools, opening connections through a source.
 
 What the 30 were: 5 were SQLite's, which is gone now; 3 were one-offs, SQLite's removal and the interner's move. The other 22
 each gave Compze.Sql something a feature needed: cancellation, asynchronous calls, a database commit as the transaction's
-decision, process locks for endpoint hand-over and the memory image state store, and the test pools' schemas. In an fproj of
+decision, process locks for endpoint handover and the memory image state store, and the test pools' schemas. In an fproj of
 its own, each of the 22 would have been a release of Compze.Sql before Compze could take it, the cost DbPool's, DI's and the
 type identifiers' moves accepted.
 

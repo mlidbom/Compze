@@ -73,7 +73,7 @@ public abstract partial class Endpoint : IEndpoint
    bool _isListening;
    bool _isSending;
    bool _startCompleted;
-   ///<summary>Orders the start's completion against a hand-over that another process's request begins: see<br/>
+   ///<summary>Orders the start's completion against a handover that another process's request begins: see<br/>
    /// <see cref="CompleteTheStartUnlessAHandOverHasBegun"/> and <see cref="HandOverAtOnceIfStillStarting"/>.</summary>
    readonly IMonitor _theStartsCompletion = IMonitor.New();
 
@@ -206,10 +206,10 @@ public abstract partial class Endpoint : IEndpoint
       finally { _lifecycleGate.Release(); }
    }
 
-   ///<summary>Completes the start, unless another process's request began a hand-over while it ran (<see cref="HandOverAtOnceIfStillStarting"/>):<br/>
-   /// then throws the <see cref="OperationCanceledException"/> of a start the hand-over interrupted. So once a start has completed, the<br/>
-   /// endpoint runs its work when requested to hand over before any hand-over, and the application never begins work through an endpoint that a<br/>
-   /// hand-over then stops without that work.</summary>
+   ///<summary>Completes the start, unless another process's request began a handover while it ran (<see cref="HandOverAtOnceIfStillStarting"/>):<br/>
+   /// then throws the <see cref="OperationCanceledException"/> of a start the handover interrupted. So once a start has completed, the<br/>
+   /// endpoint runs its work when requested to hand over before any handover, and the application never begins work through an endpoint that a<br/>
+   /// handover then stops without that work.</summary>
    void CompleteTheStartUnlessAHandOverHasBegun() => _theStartsCompletion.Locked(() =>
    {
       if(_engine.HasAHandOverBegun) throw new OperationCanceledException($"The start of endpoint '{_configuration.Name}' ({Id}) was interrupted as it completed: another process requested the endpoint.");
@@ -386,12 +386,11 @@ public abstract partial class Endpoint : IEndpoint
       await _engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.ACallOfStopAsync, cancellationToken).caf();
    }
 
-   public async Task HandOverToSuccessorAsync(TimeSpan successorAnnouncesWithin, CancellationToken cancellationToken = default)
+   public async Task HandOverToSuccessorAsync(TimeSpan successorAnnouncementTimeout, CancellationToken cancellationToken = default)
    {
-      //review-naming: the parameter successorAnnouncesWithin of HandOverToSuccessorAsync.
-      Argument.Assert(successorAnnouncesWithin > TimeSpan.Zero, $"A successor announces the endpoint some time after the retraction, so the time it has is positive: {successorAnnouncesWithin}.");
+      Argument.Assert(successorAnnouncementTimeout > TimeSpan.Zero, $"A successor announces the endpoint some time after the retraction, so the time it has is positive: {successorAnnouncementTimeout}.");
       _engine.AssertCanBeStoppedFrom(UnitOfWorkId.OfTheAmbientTransaction(), $"{nameof(IEndpoint)}.{nameof(IEndpoint.HandOverToSuccessorAsync)}", $"endpoint '{_configuration.Name}' ({Id})");
-      ExpectASuccessorWithin(successorAnnouncesWithin);
+      ExpectASuccessorWithin(successorAnnouncementTimeout);
       await _engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.ACallOfStopAsync, cancellationToken).caf();
    }
 
@@ -474,7 +473,7 @@ public abstract partial class Endpoint : IEndpoint
 
    ///<summary>Disposes the endpoint's container, then releases its process lock (<see cref="ReleaseTheProcessLockAsync"/>), reporting to<br/>
    /// <paramref name="reportStep"/>, unless that has begun: the endpoint's disposal does, once it has stopped, and so does the stop of a<br/>
-   /// hand-over. The lock is released even when the container's disposal fails: the stop that left it to be released has joined the<br/>
+   /// handover. The lock is released even when the container's disposal fails: the stop that left it to be released has joined the<br/>
    /// endpoint's writers. A later call waits for the first to end, the release included, and throws nothing of what it failed on, which<br/>
    /// the first call throws.</summary>
    private protected async Task DisposeTheContainerOnceAsync(Action<string> reportStep)

@@ -15,7 +15,7 @@ unfinished by a previous process.
 ## Deploying and restarting a worker
 
 The worker holds an operating-system lock independent of its database connection. A replacement waits for the
-previous invocation to end or for its process to die. A process that hangs in outside work can delay hand-over
+previous invocation to end or for its process to die. A process that hangs in outside work can delay handover
 until it exits. A detached process or remote job started by the handler can outlive it. Reconcile such work
 through the outside host.
 

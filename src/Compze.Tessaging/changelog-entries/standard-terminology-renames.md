@@ -18,3 +18,5 @@
   - `ExactlyOnceEndpointBuilder.WhenClaimed` → `OnClaimed`
   - `ExactlyOnceEndpointBuilder.WhenAskedToHandOver` → `OnHandoverRequested`
   - `IEndpoint.HandOverToASuccessorAsync` → `HandOverToSuccessorAsync`
+  - The parameter `waitingAtMost` of `ExactlyOnceEndpointBuilder.EnableProcessHandover` → `timeout`, and the parameter
+    `successorAnnouncesWithin` of `IEndpoint.HandOverToSuccessorAsync` → `successorAnnouncementTimeout`

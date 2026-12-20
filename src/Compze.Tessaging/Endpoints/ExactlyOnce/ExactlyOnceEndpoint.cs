@@ -44,7 +44,7 @@ public class ExactlyOnceEndpoint : Endpoint
    CancellationTokenSource? _cancelTheWorkWhenAskedToHandOver;
 
    ///<summary>What the work run when requested to hand over failed on, once it has run: null until then, and when it failed on nothing. The stop<br/>
-   /// that waits for the watch for a request, the hand-over's or one already under way, retains it without forcing itself.</summary>
+   /// that waits for the watch for a request, the handover's or one already under way, retains it without forcing itself.</summary>
    Exception? _whatTheWorkWhenAskedToHandOverFailedOn;
 
    ///<summary>True once the endpoint's stop has joined its writers, and so left its process lock to be released once its container is<br/>
@@ -145,7 +145,7 @@ public class ExactlyOnceEndpoint : Endpoint
          {
             await step().caf();
          }
-#pragma warning disable CA1031 // Kept for the stop that follows, which reports it, with Stopped: the hand-over goes on whatever the work threw.
+#pragma warning disable CA1031 // Kept for the stop that follows, which reports it, with Stopped: the handover goes on whatever the work threw.
          catch(Exception failure)
 #pragma warning restore CA1031
          {
@@ -155,7 +155,7 @@ public class ExactlyOnceEndpoint : Endpoint
    }
 
    ///<summary>Cancels the work run when requested to hand over, with <paramref name="cancelTheWork"/>, once no process requests the endpoint any<br/>
-   /// more: as when the process that requested it gave up waiting, so that the hand-over goes to no process, and the work only prevents the endpoint<br/>
+   /// more: as when the process that requested it gave up waiting, so that the handover goes to no process, and the work only prevents the endpoint<br/>
    /// from stopping. Ends without cancelling it once <paramref name="stopLooking"/> is cancelled, as when the work has ended.</summary>
    async Task CancelTheWorkOnceNoProcessAsksAsync(CancellationTokenSource cancelTheWork, CancellationToken stopLooking)
    {
@@ -175,7 +175,7 @@ public class ExactlyOnceEndpoint : Endpoint
 
    ///<summary>Ends the watch for a request, if the endpoint watches, and waits for it to end, with the work run when requested to hand over, if that<br/>
    /// runs: <paramref name="stop"/> forcing itself cancels that work. Then gives <paramref name="stop"/> what the work failed on, which doesn't<br/>
-   /// force it. The watch that started a hand-over's stop has ended as it started it, its work too.</summary>
+   /// force it. The watch that started a handover's stop has ended as it started it, its work too.</summary>
    private protected override async Task StopWatchingForAnAskAsync(LocalTessagingEngine.Stopping stop)
    {
       if(_stopWatchingForAnAsk is not {} stopWatching) return;

@@ -32,7 +32,7 @@ sealed partial class LocalTessagingEngine
    ///<summary>Owns one stop through actual quiescence: it runs the stop's phases, the wire's around the engine's own, gives them their<br/>
    /// grace, forces them once the grace ends, and joins them for a while after. Its caller can learn that the join expired while the<br/>
    /// stopping phases still own the engine's resources and, in an exactly-once endpoint, its process lock. A stop that hands the endpoint<br/>
-   /// over then runs the hand-over, which a forced stop joins as it joins the phases. The grace, the final join and the hand-over's budget<br/>
+   /// over then runs the handover, which a forced stop joins as it joins the phases. The grace, the final join and the handover's budget<br/>
    /// pass on the engine's clock (<see cref="LocalTessagingEngine._clock"/>).</summary>
 #pragma warning disable CA1001 // FinishAsync disposes the stop source only after its work and cancellation callbacks finish.
    internal sealed class Stopping
@@ -41,9 +41,9 @@ sealed partial class LocalTessagingEngine
       static readonly TimeSpan Grace = TimeSpan.FromSeconds(30);
       static readonly TimeSpan FinalJoin = TimeSpan.FromSeconds(5);
 
-      ///<summary>How long a stop that hands the endpoint over gives the hand-over, once its phases have ended: the disposal of the endpoint's<br/>
+      ///<summary>How long a stop that hands the endpoint over gives the handover, once its phases have ended: the disposal of the endpoint's<br/>
       /// container, which waits for writes still under way, such as a memory image state store's, then the release of its process lock.<br/>
-      /// Apart from the phases' grace, so that a hand-over whose disposal is slow but succeeds reports no failure. A forced stop gives it<br/>
+      /// Apart from the phases' grace, so that a handover whose disposal is slow but succeeds reports no failure. A forced stop gives it<br/>
       /// no more than its final join.</summary>
       internal static readonly TimeSpan HandOverBudget = TimeSpan.FromMinutes(2);
       readonly LocalTessagingEngine _engine;
@@ -80,7 +80,7 @@ sealed partial class LocalTessagingEngine
       internal int FailuresSoFar => _failures.Count;
 
       ///<summary>Forces the stop, as a cancelled token or a fatal failure does: cancels what its phases can cancel, unless they have ended,<br/>
-      /// and begins the final join, which whatever of the stop still runs then has to end in: its phases, or the hand-over.</summary>
+      /// and begins the final join, which whatever of the stop still runs then has to end in: its phases, or the handover.</summary>
       internal void Force() => _signals.Locked(() =>
       {
          if(!_forced.TrySetResult() || _thePhasesHaveEnded) return;
@@ -153,7 +153,7 @@ sealed partial class LocalTessagingEngine
 
       ///<summary>Hands the endpoint over (<see cref="IWireOfTheEngine.HandOverAsync"/>), once the stop's phases have ended, outside their grace,<br/>
       /// within <see cref="HandOverBudget"/>, and returns what it failed on. Once the stop is forced, by a cancelled token or a fatal failure,<br/>
-      /// before or during the hand-over, the hand-over has until <paramref name="theFinalJoinEnds"/>, as the phases have. A hand-over that<br/>
+      /// before or during the handover, the handover has until <paramref name="theFinalJoinEnds"/>, as the phases have. A handover that<br/>
       /// outlives its time fails the stop's attempt at once, as the phases do, and is waited for: <see cref="LocalTessagingEngine.Stopped"/><br/>
       /// reports the timeout once it has ended, or at once with a fatal failure reported meanwhile.</summary>
       async Task<IReadOnlyList<Exception>> HandOverAsync(IWireOfTheEngine wire, Task theFinalJoinEnds)
@@ -189,7 +189,7 @@ sealed partial class LocalTessagingEngine
       }
 
       ///<summary>Completes <see cref="FinalJoin"/> after the stop is forced: whatever of the stop still runs then, its phases or the<br/>
-      /// hand-over, has outlived the join, so the attempt of a forced stop fails no later.</summary>
+      /// handover, has outlived the join, so the attempt of a forced stop fails no later.</summary>
       async Task TheEndOfTheFinalJoinAsync()
       {
          await _forced.Task.caf();
@@ -197,7 +197,7 @@ sealed partial class LocalTessagingEngine
       }
 
       ///<summary>Forces the stop on the first fatal failure, whatever of it runs then: the engine's own watch for one, which starts or joins<br/>
-      /// the stop forced, ends once the engine is disposed, as the hand-over's disposal of the endpoint's container disposes it.</summary>
+      /// the stop forced, ends once the engine is disposed, as the handover's disposal of the endpoint's container disposes it.</summary>
       async Task ForceOnTheFirstFatalFailureAsync()
       {
          await _engine._fatalFailures.FirstReported.caf();

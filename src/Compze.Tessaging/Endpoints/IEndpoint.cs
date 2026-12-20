@@ -60,7 +60,7 @@ public interface IEndpoint : IAsyncDisposable
    /// <see cref="ExactlyOnceEndpointBuilder.OnClaimed"/>. Should another process request it once it is claimed, before the<br/>
    /// start completes, it hands itself over to that process at once, without running the work declared with<br/>
    /// <see cref="ExactlyOnceEndpointBuilder.OnHandoverRequested"/>: the start throws an exception that says so, and<br/>
-   /// <see cref="Stopped"/> completes once the hand-over has ended.</remarks>
+   /// <see cref="Stopped"/> completes once the handover has ended.</remarks>
    ///<param name="cancellationToken">Cancels the start, such as when the application is shut down while its endpoints start.</param>
    ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
    ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint had<br/>
@@ -84,9 +84,9 @@ public interface IEndpoint : IAsyncDisposable
    /// then releases its process lock: this completes after all of it, so an application can end its process on it. What that work threw and<br/>
    /// what the stop fails on are reported here alone, as for a fatal failure. Disposing the<br/>
    /// endpoint afterwards disposes nothing more, and throws only what disposal always throws, such as failures on background threads.<br/>
-   /// The container's disposal and the release have two minutes of their own, apart from the stop's 30 seconds to drain: a hand-over<br/>
+   /// The container's disposal and the release have two minutes of their own, apart from the stop's 30 seconds to drain: a handover<br/>
    /// that takes longer is logged as it overruns, holds the lock until its disposal has ended, and then faults this with a<br/>
-   /// <see cref="TimeoutException"/>. Once the stop is forced, by a cancelled token or a fatal failure, the hand-over has no more than<br/>
+   /// <see cref="TimeoutException"/>. Once the stop is forced, by a cancelled token or a fatal failure, the handover has no more than<br/>
    /// the five-second final join, as the stop's other work has: a fatal failure during a slow disposal then faults this at once.</remarks>
    Task Stopped { get; }
 
@@ -116,7 +116,7 @@ public interface IEndpoint : IAsyncDisposable
    /// requested to hand over, before it stops.</remarks>
    ///<remarks>The whole endpoint has 30 seconds to drain. Cancelling <paramref name="cancellationToken"/> or a fatal<br/>
    /// failure ends the grace period early, signals active calls and inbox handling attempts, and stops new inbox dispatch. If the work<br/>
-   /// still owns resources five seconds later, the disposal of its container in a hand-over to another process included, the<br/>
+   /// still owns resources five seconds later, the disposal of its container in a handover to another process included, the<br/>
    /// attempt throws <see cref="TimeoutException"/> naming the phase.<br/>
    /// A fatal failure faults <see cref="Stopped"/> at that point. Stopping continues while the work holds its scopes.<br/>
    /// A timeout here alone leaves the container open. If disposal is requested while that work still runs, the endpoint<br/>
@@ -128,11 +128,11 @@ public interface IEndpoint : IAsyncDisposable
    Task StopAsync(CancellationToken cancellationToken = default);
 
    ///<summary>Stops the endpoint for good, as <see cref="StopAsync"/> does, for a successor: a new instance of the endpoint, in this<br/>
-   /// process or another, that announces it within <paramref name="successorAnnouncesWithin"/>, as when an application restarts to<br/>
+   /// process or another, that announces it within <paramref name="successorAnnouncementTimeout"/>, as when an application restarts to<br/>
    /// update itself. The stop retracts the address notifying the registries the endpoint announced to that the successor is coming,<br/>
    /// so a client that looks the endpoint up meanwhile waits for the successor rather than find the endpoint gone, such as a client<br/>
    /// that connects a <see cref="Typermedia.Client.TypermediaClient"/> through <c>InterprocessEndpointRegistry.GetAddressAsync</c>.</summary>
-   ///<remarks>The hand-over ends when the successor announces the endpoint, or once <paramref name="successorAnnouncesWithin"/> has<br/>
+   ///<remarks>The handover ends when the successor announces the endpoint, or once <paramref name="successorAnnouncementTimeout"/> has<br/>
    /// passed since the retraction: a successor that never comes, as when its process fails to start, keeps clients waiting that long<br/>
    /// and no longer. Called once a stop has retracted the address, it joins that stop and notifies the registries of no successor.</remarks>
    ///<remarks>The same-machine registry, <c>InterprocessEndpointRegistry</c>, records that a successor is coming. Another registry, such as the<br/>
@@ -140,10 +140,10 @@ public interface IEndpoint : IAsyncDisposable
    ///<remarks>A successor that starts before this instance stops needs none of it: its announcement replaces this instance's address,<br/>
    /// and the stop leaves the successor listed. An exactly-once endpoint that hands over between processes<br/>
    /// (<see cref="ExactlyOnceEndpointBuilder.EnableProcessHandover"/>) notifies the registries of its successor by itself when requested to hand over.</remarks>
-   ///<param name="successorAnnouncesWithin">How long after the retraction the successor announces the endpoint at the latest. Positive and finite.</param>
+   ///<param name="successorAnnouncementTimeout">How long after the retraction the successor announces the endpoint at the latest. Positive and finite.</param>
    ///<param name="cancellationToken">Ends the graceful drain, as for <see cref="StopAsync"/>.</param>
    ///<exception cref="InvalidOperationException">As for <see cref="StopAsync"/>.</exception>
-   Task HandOverToSuccessorAsync(TimeSpan successorAnnouncesWithin, CancellationToken cancellationToken = default);
+   Task HandOverToSuccessorAsync(TimeSpan successorAnnouncementTimeout, CancellationToken cancellationToken = default);
 
    ///<summary>Readiness: completes when this endpoint can reach a handler for every type in<br/>
    /// <paramref name="readinessTypes"/> — the framework-native replacement for the startup readiness probes applications<br/>
