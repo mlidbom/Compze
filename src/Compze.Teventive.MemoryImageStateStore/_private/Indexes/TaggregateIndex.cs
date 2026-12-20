@@ -29,17 +29,17 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
    where TTaggregate : class, ITaggregate where TKey : notnull
 {
    readonly TaggregateMemoryImageStateStore _store;
-   readonly Func<TTaggregate, IEnumerable<TKey>> _keySelector;
+   readonly Func<TTaggregate, IEnumerable<TKey>> _getKeys;
 
    //Read without a lock: a key's array is replaced whole when a commit changes it, never changed in place, so a lookup outside a
    //unit of work returns it as it is, allocating nothing.
    volatile ConcurrentDictionary<TKey, ITaggregateReference<TTaggregate>[]> _committedReferencesByKey = new(); //Replaced whole when the store loads everything.
    readonly IMonitor _indexUpdateMonitor = IMonitor.New();                                                          //Serializes the commits' changes to the arrays, each of which reads a key's array and replaces it.
 
-   internal TaggregateIndex(TaggregateMemoryImageStateStore store, Func<TTaggregate, IEnumerable<TKey>> keySelector)
+   internal TaggregateIndex(TaggregateMemoryImageStateStore store, Func<TTaggregate, IEnumerable<TKey>> getKeys)
    {
       _store = store;
-      _keySelector = keySelector;
+      _getKeys = getKeys;
    }
 
    public IReadOnlyCollection<ITaggregateReference<TTaggregate>> Lookup(TKey key)
@@ -59,7 +59,7 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
       //performance: Recomputes the keys of every copy the unit of work holds at each lookup, so a lookup costs in proportion
       //   to the copies held: 54 to 58 µs with 1,000. Cache each copy's keys, recomputed only when it publishes (the-taggregate-store.md).
       return [..committed.Where(it => !session.HasHeldTaggregate(it.Id)),
-                ..session.GetHeldInstances<TTaggregate>().Where(it => _keySelector(it).Contains(key)).Select(it => _store.Reference<TTaggregate>(it.Id))];
+                ..session.GetHeldInstances<TTaggregate>().Where(it => _getKeys(it).Contains(key)).Select(it => _store.Reference<TTaggregate>(it.Id))];
    }
 
    public IIndexReplacement CreateReplacement(IReadOnlyList<ITaggregate> loaded) => new Replacement(this, loaded);
@@ -78,8 +78,8 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
       return new PreparedChange(this, keyChanges);
    }
 
-   ///<summary>The keys <see cref="_keySelector"/> gives <paramref name="taggregate"/>, each once; none for no taggregate.</summary>
-   TKey[] GetDistinctKeys(TTaggregate? taggregate) => taggregate == null ? [] : [.._keySelector(taggregate).Distinct()];
+   ///<summary>The keys <see cref="_getKeys"/> gives <paramref name="taggregate"/>, each once; none for no taggregate.</summary>
+   TKey[] GetDistinctKeys(TTaggregate? taggregate) => taggregate == null ? [] : [.._getKeys(taggregate).Distinct()];
 
    ///<summary>Fails the unit of work, while it can still roll back, if the key function gives the committed instance a key it isn't<br/>
    /// filed under: a key function that reads anything but the taggregate's own state, which the committed index can't follow.</summary>

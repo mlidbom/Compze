@@ -6,7 +6,7 @@ using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Storage;
 
-///<summary>The threads a memory image state store loads on: the thread that loads, and as many more as make at most <see cref="MaximumThreads"/>,<br/>
+///<summary>The threads a memory image state store loads on: the thread that loads, and as many more as make at most <see cref="MaxThreads"/>,<br/>
 /// started for each load operation and stopped when it completes. They process the data needed to restore<br/>
 /// taggregates, such as each file to read, deserialize and restore, each row as a query reads it, and the parts of a load cache to read and write.<br/>
 /// They also extract keys from restored taggregates and build the store's indexes.</summary>
@@ -31,14 +31,14 @@ sealed class LoadingThreads
    internal static int GetIndexesPerBatch(int taggregates) => taggregates <= TaggregatesPerBatch ? int.MaxValue : 1;
 
    ///<summary>Rejects fewer than one thread.</summary>
-   internal LoadingThreads(int maximumThreads)
+   internal LoadingThreads(int maxThreads)
    {
-      Argument.Assert(maximumThreads >= 1, $"A memory image state store loads on at least one thread, and {maximumThreads} were declared.");
-      MaximumThreads = maximumThreads;
+      Argument.Assert(maxThreads >= 1, $"A memory image state store loads on at least one thread, and {maxThreads} were declared.");
+      MaxThreads = maxThreads;
    }
 
    ///<summary>How many threads a load runs on at most, the thread that loads included.</summary>
-   internal int MaximumThreads { get; }
+   internal int MaxThreads { get; }
 
    ///<summary>What <paramref name="work"/> gives for each of <paramref name="items"/>, in their order, done in batches of<br/>
    /// <paramref name="itemsPerBatch"/>: as <see cref="MapAsRead{TItem,TResult}"/> does it for items read already.</summary>
@@ -62,7 +62,7 @@ sealed class LoadingThreads
    ///<summary>What <paramref name="work"/> gives for each item that <paramref name="read"/> submits as it reads it, in the order read, done in<br/>
    /// batches of <paramref name="itemsPerBatch"/>: such as each row a query returns, as it arrives. <paramref name="read"/> runs on the thread<br/>
    /// that loads, which enqueues each full batch, starting a thread for each batch after the first, up to<br/>
-   /// <see cref="MaximumThreads"/> in all, and once the read is over, works on what is left with them. So the work overlaps the read.</summary>
+   /// <see cref="MaxThreads"/> in all, and once the read is over, works on what is left with them. So the work overlaps the read.</summary>
    ///<remarks>If <paramref name="work"/> throws for any item, rethrows, once every thread has stopped, what it threw for the first of the items it<br/>
    /// threw for: no thread takes a batch after the first throw. If <paramref name="read"/> throws, rethrows that, once every thread has<br/>
    /// stopped.</remarks>
@@ -96,7 +96,7 @@ sealed class LoadingThreads
 
       void StartThreadIfBelowLimit()
       {
-         if(threads.Count >= MaximumThreads - 1) return;
+         if(threads.Count >= MaxThreads - 1) return;
          var thread = new Thread(batches.ProcessPendingBatches) { IsBackground = true, Name = "Compze memory image state store load" };
          thread.UnsafeStart();
          threads.Add(thread);

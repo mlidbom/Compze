@@ -189,9 +189,9 @@ public sealed class MemoryImageStateStoreBuilder
    public MemoryImageStateStoreBuilder StoreInJsonFiles<TService>(Func<TService, DirectoryInfo> folderWith, Action<TaggregateFilesBuilder> declare) where TService : class =>
       DeclareFiles(resolver => folderWith(resolver.Resolve<TService>()), declare);
 
-   ///<summary>Declares the store's JSON files, in the folder <paramref name="resolveFolder"/> finds with the services it resolves from<br/>
+   ///<summary>Declares the store's JSON files, in the folder <paramref name="getFolder"/> finds with the services it resolves from<br/>
    /// the container's root.</summary>
-   MemoryImageStateStoreBuilder DeclareFiles(Func<IRootResolver, DirectoryInfo> resolveFolder, Action<TaggregateFilesBuilder> declare)
+   MemoryImageStateStoreBuilder DeclareFiles(Func<IRootResolver, DirectoryInfo> getFolder, Action<TaggregateFilesBuilder> declare)
    {
       var files = new TaggregateFilesBuilder();
       declare(files);
@@ -204,7 +204,7 @@ public sealed class MemoryImageStateStoreBuilder
                                                                 LoadingThreads));
       _registrar.Register(Singleton.For<ITaggregateJsonFiles, TaggregateJsonFiles>()
                                    .CreatedBy((IRootResolver resolver, TaggregateSnapshotSerializer serializer, TaggregateInstantiator instantiator, ITypeMap typeMap) =>
-                                                 new TaggregateJsonFiles(resolveFolder(resolver), files.Declarations, typeMap, new SnapshotJson(serializer, GetDeclaredClasses(instantiator)))));
+                                                 new TaggregateJsonFiles(getFolder(resolver), files.Declarations, typeMap, new SnapshotJson(serializer, GetDeclaredClasses(instantiator)))));
       if(files.UsesInMemoryFileSystem)
          _registrar.Register(files.SharedFileSystem is {} sharedFileSystem
                                 ? Singleton.For<IFileSystemInMemory, FileSystemInMemory>().Instance(sharedFileSystem)
