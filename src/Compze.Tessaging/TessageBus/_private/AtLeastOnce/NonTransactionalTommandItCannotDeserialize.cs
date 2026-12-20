@@ -66,6 +66,7 @@ sealed class NonTransactionalTommandItCannotDeserialize
    {
       var retry = failed.RetryAfter(HandlingRetrySchedule.DelayAfter(failed.FailedHandlingAttempts));
       await _runner.Journal.RetryAsync(_input.TessageId, failed, retry).caf();
+      this.Log().Warning(_failureToDeserialize, $"Tommand {_input.TessageId}, sent by endpoint {_sender}, can't be deserialized. It is retried at {retry.RetryDueUtc:O}: {failed.FailedHandlingAttempts} handling attempts of it have failed.");
       return new Outcome(retry.RetryDueUtc);
    }
 

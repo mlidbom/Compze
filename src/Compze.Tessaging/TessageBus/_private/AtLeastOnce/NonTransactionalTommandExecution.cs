@@ -87,6 +87,7 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       {
          var retry = failure.RetryAfter(delay);
          await _runner.Journal.RetryAsync(tommand.Id, failure, retry).caf();
+         LogRetry($"Handling tommand {tommand.Id}, sent by endpoint {_sender}, failed. It is retried in {delay}: {failure.FailedHandlingAttempts} handling attempts of it have failed, for {failure.FailingTime}.");
          return new Outcome(retry.RetryDueUtc);
       }
 
@@ -94,8 +95,22 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       var result = _registration.OnGivingUp(tommand, new GivingUpContext(lastFailure, _runner.Clock.TimeProvider))._assert().NotNull();
       var utc = _runner.Clock.UtcNowToStore;
       await _runner.Journal.CompleteAsync(_input, failure, result, utc).caf();
+      LogMarkedFailed($"Marked tommand {tommand.Id}, sent by endpoint {_sender}, failed: its retry policy gave up on it after {failure.FailedHandlingAttempts} failed handling attempts, for {failure.FailingTime}.");
       _runner.Administration.PublishTessageMarkedFailed(Description(failure), utc, lastFailure);
       return new Outcome(terminalFailure: originalException ?? new InvalidOperationException(lastFailure.ToString()));
+
+      //After a restart the decision is made on the failure the store recorded, with no exception at hand.
+      void LogRetry(string message)
+      {
+         if(originalException != null) this.Log().Warning(originalException, message);
+         else this.Log().Warning($"{message} The last attempt failed with {failure.LastFailure}");
+      }
+
+      void LogMarkedFailed(string message)
+      {
+         if(originalException != null) this.Log().Error(originalException, message);
+         else this.Log().Error($"{message} The last attempt failed with {failure.LastFailure}");
+      }
    }
 
    FailingTessage Description(AttemptState failed) => new(_input.TessageId, _sender, _input.TessageTypeId.Type, _tommand, failed.FailedHandlingAttempts, failed.FailingTime);
