@@ -103,7 +103,6 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
              .AddParameter(TessageTable.TypeId, internedTypeId)
              .AddParameter(TessageTable.SenderEndpointId, senderEndpointId.Value)
              .AddParameter(TessageTable.DeliveryStreamSequenceNumber, sequenceNumber)
-              //performance: Like with the tevent store, keep all framework properties out of the JSON and put it into separate columns instead. For tevents. Reuse a pre-serialized instance from the persisting to the tevent store.
              .AddMediumTextParameter(TessageTable.Body, serializedTessage);
 
    long GetLastAdmittedSequenceNumber(EndpointId senderEndpointId) =>
@@ -317,7 +316,7 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
                                 {TessageTable.FailingTimeMilliseconds} = 0
                         WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
                             AND {TessageTable.Status} = {(int)InboxTessageStatus.Failed}
-                            AND NOT EXISTS (SELECT 1 FROM {_tables.TommandAttempts} WHERE TommandId = @{TessageTable.TessageId});
+                            AND {TessageTable.AttemptPhase} IS NULL;
                         """)
                    .AddParameter(TessageTable.TessageId, tessageId.Value)
                    .ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();

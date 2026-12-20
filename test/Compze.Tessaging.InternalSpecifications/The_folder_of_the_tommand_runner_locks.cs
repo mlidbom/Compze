@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.TransactionsBX;
@@ -8,6 +7,7 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus.AtLeastOnce;
+using Compze.Tessaging.TessageBus._internal.AtLeastOnce;
 using Compze.Tessaging.TessageBus._private.AtLeastOnce;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tests.Infrastructure;
@@ -80,8 +80,8 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
       await sql.InitAsync();
       _storeIdOfTheEarlierVersionsGeneration = Guid.NewGuid();
       var machine = await TommandRunnerLockDomain.MachineIdAsync(CancellationToken.None);
-      var row = JsonSerializer.Serialize(new { StoreId = _storeIdOfTheEarlierVersionsGeneration, Domain = earlierVersionsDomain, Generation = Guid.NewGuid(), Location = "an earlier version's process", Machine = machine });
-      await TransactionScopeBX.ExecuteAsync(() => sql.WriteRunnerAsync(row, creating: true, CancellationToken.None));
+      var ownership = new TommandRunnerOwnershipState(_storeIdOfTheEarlierVersionsGeneration, earlierVersionsDomain, Guid.NewGuid(), "an earlier version's process", machine);
+      await TransactionScopeBX.ExecuteAsync(() => sql.WriteRunnerOwnershipAsync(ownership, creating: true, CancellationToken.None));
       return host;
    }
 

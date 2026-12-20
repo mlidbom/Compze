@@ -309,7 +309,7 @@ public sealed class MemoryImageStateStoreBuilder
       State.Assert(keptWithoutFiles.None(), $"The memory image state store has its storage in files, and no files are declared for {string.Join(", ", keptWithoutFiles)}. Declare each class's files where the store is composed.");
       var filesOfClassesNotKept = filesDeclared.Where(it => !_taggregateClasses.ContainsKey(it.TaggregateClass)).Select(it => it.TaggregateClass.FullName).ToList();
       State.Assert(filesOfClassesNotKept.None(), $"Files are declared for {string.Join(", ", filesOfClassesNotKept)}, which the memory image state store isn't declared to persist.");
-      var sharingAFolder = filesDeclared.SelectMany(one => filesDeclared.Where(other => other != one && one.SharesFilesWith(other)).Select(other => new[] { one, other })).FirstOrDefault();
+      var sharingAFolder = filesDeclared.SelectMany(one => filesDeclared.Where(other => other != one && one.HasOverlappingFolder(other)).Select(other => new[] { one, other })).FirstOrDefault();
       State.Assert(sharingAFolder == null,
                    $"The files of {sharingAFolder![0].TaggregateClass.FullName}, in \"{sharingAFolder[0].Folder}\", and of {sharingAFolder[1].TaggregateClass.FullName}, in \"{sharingAFolder[1].Folder}\", share a folder. Each class's files need a folder of their own.");
    }
@@ -323,7 +323,7 @@ public sealed class MemoryImageStateStoreBuilder
 
       IEnumerable<Type> ClassesKeptByTheirTypeIds() =>
          _rows != null ? _taggregateClasses.Keys
-         : _files != null ? _files.Declarations.Where(it => it.IsInAFolderNamedByTheGuidOfItsClass).Select(it => it.TaggregateClass)
+         : _files != null ? _files.Declarations.Where(it => it.UsesClassGuidFolder).Select(it => it.TaggregateClass)
          : [];
    }
 

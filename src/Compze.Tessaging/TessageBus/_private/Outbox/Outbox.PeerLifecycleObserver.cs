@@ -16,23 +16,14 @@ namespace Compze.Tessaging.TessageBus._private.Outbox;
 // ReSharper disable once ClassCannotBeInstantiated rider is plain confused
 partial class Outbox
 {
-   ///<summary>The outbox's side of the peer lifecycle: keeps what the outbox owes a peer consistent with what the peer's own<br/>
-   /// advertisement declares (see the advertisement lifecycle in <c>src/Compze.Tessaging/dev_docs/peers.md</c>). On every<br/>
-   /// advertisement replacement it reconciles the peer's undelivered tessages against the fresh advertisement — a shrunk one is<br/>
-   /// the peer's explicit renunciation, so undelivered tessages of types the peer no longer serves are stranded, loudly: kept<br/>
-   /// and visible, excluded from delivery — delivering would hand the peer tessages it just declared it does not serve — and<br/>
-   /// never destroyed. On first contact it asserts that nothing is owed to the peer: binding requires the peer to be<br/>
-   /// remembered and remembering happens at recording, so a row already bound to a never-met identity is an invariant<br/>
-   /// violation to fail loud on, never something to silently clean up.</summary>
-   ///<remarks>Notified before the advertisement is persisted — the registry records consequences-first, see<br/>
-   /// <see cref="IPeerRegistry.RecordAdvertisementAsync"/> — and always before the peer's connection loads its recovery<br/>
-   /// backlog, so what is stranded here never enters a delivery stream. Reconciliation runs on every replacement, not<br/>
-   /// only detected shrinks, deliberately: a publish fanning out on the not-yet-replaced peer memory can commit a row of a<br/>
-   /// renounced type concurrently with the shrink that renounced it, and the rerun on the peer's next advertisement strands it.</remarks>
-   ///<remarks>A stranded tessage stays stranded even when a later advertisement re-grows its type: while it was stranded, later<br/>
-   /// tessages in the pair's stream kept delivering, so quietly re-scheduling it would deliver it out of order. Stranded<br/>
-   /// tessages are kept indefinitely — visible, never destroyed; their explicit resolution awaits the peer-administration<br/>
-   /// design (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>).</remarks>
+   ///<summary>Reconciles pending deliveries with each peer advertisement. If a peer drops a subscription or handler,<br/>
+   /// the outbox marks the affected undelivered tessages as stranded. They remain stored and visible until explicitly<br/>
+   /// resolved. A newly discovered peer cannot have pending deliveries because binding requires a known peer.</summary>
+   ///<remarks><see cref="IPeerRegistry.RecordAdvertisementAsync"/> notifies observers before persisting the advertisement<br/>
+   /// and before the connection loads its recovery backlog. Recheck every replacement because a concurrent publication<br/>
+   /// using the previous advertisement can commit after reconciliation.<br/>
+   /// Restoring a subscription cannot resume delivery of stranded tessages. Later tessages may already have arrived,<br/>
+   /// so resuming would violate delivery order. See <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>.</remarks>
    internal class PeerLifecycleObserver : IPeerLifecycleObserver
    {
       readonly ITessageStorage _storage;
@@ -46,13 +37,12 @@ partial class Outbox
 
       public async Task PeerMetForTheFirstTimeAsync(KnownPeer peer, CancellationToken cancellationToken)
       {
-         //The registry notifies with no ambient transaction (see IPeerLifecycleObserver), so this probe runs in no transaction.
-         //The recovery-backlog read suffices as the probe: stranded rows require an advertisement replacement of a met peer, so
-         //for a never-met peer the backlog covers everything that could possibly be bound.
-         var rowsBoundToTheNeverMetPeer = await _storage.GetUndeliveredTessagesForEndpointAsync(peer.Id, cancellationToken).caf();
-         State.Assert(rowsBoundToTheNeverMetPeer.Count == 0,
-                      $"First contact with peer {peer.Id}, but {rowsBoundToTheNeverMetPeer.Count} tessage(s) are already bound to its identity (types: {DistinctTypeNames(rowsBoundToTheNeverMetPeer.Select(it => it.TypeId))}). "
-                          + $"Binding requires the peer to be known, and a peer becomes known at recording - nothing can be owed a peer before it is first known, so these rows mean that invariant broke.");
+         //The registry notifies observers outside any transaction. Only a known peer can have stranded rows,
+         //so the recovery backlog covers every possible binding at first discovery.
+         var existingDeliveries = await _storage.GetUndeliveredTessagesForEndpointAsync(peer.Id, cancellationToken).caf();
+         State.Assert(existingDeliveries.Count == 0,
+                      $"First contact with peer {peer.Id}, but {existingDeliveries.Count} tessage(s) are already bound to its identity (types: {FormatDistinctTypeNames(existingDeliveries.Select(it => it.TypeId))}). "
+                          + $"Only known peers can have bound tessages. This peer's first advertisement has not yet been recorded.");
       }
 
       public async Task<bool> PeerAdvertisementReplacedAsync(KnownPeer previous, KnownPeer current, CancellationToken cancellationToken)
@@ -62,7 +52,7 @@ partial class Outbox
          var undelivered = await _storage.GetUndeliveredTessagesForEndpointAsync(current.Id, cancellationToken).caf();
          if(undelivered.Count == 0) return false;
 
-         List<ITessagingSqlLayer.UndeliveredTessage> renouncedTevents = [], noLongerHandledTommands = [];
+         List<ITessagingSqlLayer.UndeliveredTessage> renouncedTevents = [], unsupportedTommands = [];
          foreach(var tessage in undelivered)
          {
             var tessageType = tessage.TypeId.Type;
@@ -75,37 +65,37 @@ partial class Outbox
                if(!current.SubscribesToTeventsOf(tessageType)) renouncedTevents.Add(tessage);
             } else if(!current.Handles(tessageType))
             {
-               noLongerHandledTommands.Add(tessage);
+               unsupportedTommands.Add(tessage);
             }
          }
 
-         if(renouncedTevents.Count == 0 && noLongerHandledTommands.Count == 0) return false;
+         if(renouncedTevents.Count == 0 && unsupportedTommands.Count == 0) return false;
 
          //One transaction for both kinds: the stranding commits or rolls back whole. A row received between
          //the unenlisted read above and this transaction is left alone - the strand statements skip received rows.
          await TransactionScopeBX.ExecuteAsync(async () =>
          {
-            await StrandTheRenouncedTeventsAsync().caf();
-            await StrandTheNoLongerHandledTommandsAsync().caf();
+            await StrandRenouncedTeventsAsync().caf();
+            await StrandUnsupportedTommandsAsync().caf();
             cancellationToken.ThrowIfCancellationRequested();
          }).caf();
          return true;
 
-         async Task StrandTheRenouncedTeventsAsync()
+         async Task StrandRenouncedTeventsAsync()
          {
             if(renouncedTevents.Count == 0) return;
             await _storage.StrandUndeliveredTessagesAsync(current.Id, [..renouncedTevents.Select(it => it.TessageId)], cancellationToken).caf();
-            this.Log().Warning($"Peer {current.Id}'s replaced advertisement no longer subscribes to the type(s) of {renouncedTevents.Count} undelivered tevent(s) bound to it. They lost their audience by that audience's own choice and are stranded: stored, visible, and not delivered, awaiting explicit resolution. Types: {DistinctTypeNames(renouncedTevents.Select(it => it.TypeId))}.");
+            this.Log().Warning($"Peer {current.Id}'s replaced advertisement no longer subscribes to the type(s) of {renouncedTevents.Count} undelivered tevent(s) bound to it. They lost their audience by that audience's own choice and are stranded: stored, visible, and not delivered, awaiting explicit resolution. Types: {FormatDistinctTypeNames(renouncedTevents.Select(it => it.TypeId))}.");
          }
 
-         async Task StrandTheNoLongerHandledTommandsAsync()
+         async Task StrandUnsupportedTommandsAsync()
          {
-            if(noLongerHandledTommands.Count == 0) return;
-            await _storage.StrandUndeliveredTessagesAsync(current.Id, [..noLongerHandledTommands.Select(it => it.TessageId)], cancellationToken).caf();
-            this.Log().Warning($"Peer {current.Id}'s replaced advertisement no longer handles the type(s) of {noLongerHandledTommands.Count} undelivered tommand(s) bound to it - someone commanded an action that now has no handler there, almost certainly a deployment error. They are stranded: stored, visible, and not delivered, awaiting explicit resolution. Types: {DistinctTypeNames(noLongerHandledTommands.Select(it => it.TypeId))}.");
+            if(unsupportedTommands.Count == 0) return;
+            await _storage.StrandUndeliveredTessagesAsync(current.Id, [..unsupportedTommands.Select(it => it.TessageId)], cancellationToken).caf();
+            this.Log().Warning($"Peer {current.Id}'s replaced advertisement no longer handles the type(s) of {unsupportedTommands.Count} undelivered tommand(s) bound to it - someone commanded an action that now has no handler there, almost certainly a deployment error. They are stranded: stored, visible, and not delivered, awaiting explicit resolution. Types: {FormatDistinctTypeNames(unsupportedTommands.Select(it => it.TypeId))}.");
          }
       }
 
-      static string DistinctTypeNames(IEnumerable<TypeId> typeIds) => string.Join(", ", typeIds.Select(it => it.Type.FullName).Distinct());
+      static string FormatDistinctTypeNames(IEnumerable<TypeId> typeIds) => string.Join(", ", typeIds.Select(it => it.Type.FullName).Distinct());
    }
 }

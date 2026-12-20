@@ -10,20 +10,17 @@ namespace Compze.Tessaging.TessageBus._private.Outbox;
 
 partial class Outbox
 {
-   ///<summary>The outbox's numbering: gives the rows that units of work committed with no sequence number their numbers in their<br/>
-   /// receivers' delivery streams, round by round, in the order the rows were written, and hands each live stream the tessages it<br/>
-   /// numbered for the stream's receiver. A unit of work's commit has a round run, as does a stream that starts.</summary>
-   ///<remarks>Units of work write their rows with no number, so none holds a lock that another waits for: units of work that publish<br/>
-   /// to the same receiver commit side by side. The rounds give each stream its order: a unit of work that committed before another<br/>
-   /// wrote its rows comes before it, and every receiver gets the tessages it shares with another in the same relative order. See<br/>
-   /// <see cref="ITessageStorage.NumberTheCommittedAsync"/>.<br/>
-   /// The rounds run on a thread of their own, one at a time. A failure of a round is a failure of the endpoint's own storage, and<br/>
-   /// fatal, as it is to a delivery stream. What a round was due for when the numbering stops waits for the endpoint's next start,<br/>
-   /// whose first stream to start has a round run.</remarks>
+   ///<summary>Assigns sequence numbers to committed rows in write order and passes each live delivery stream the tessages<br/>
+   /// for its receiver. Committing a batch or starting a stream requests a numbering round.</summary>
+   ///<remarks>Units of work write unnumbered rows so concurrent publishers to the same receiver can commit independently.<br/>
+   /// A unit of work that commits before another writes its rows precedes it in every stream. Shared tessages have the<br/>
+   /// same relative order at all receivers. See <see cref="ITessageStorage.NumberCommittedTessagesAsync"/>.<br/>
+   /// Rounds run serially on a dedicated thread. Storage failures are fatal to the endpoint. After a restart, the first<br/>
+   /// stream to start requests a round for any remaining rows.</remarks>
    internal sealed class Numbering : IDisposable
    {
-      ///<summary>The most dispatching rows one round numbers. A round that numbers this many has another run at once.</summary>
-      const int MostInARound = 500;
+      ///<summary>Maximum rows per round. A full batch schedules another round immediately.</summary>
+      const int MaxRowsPerRound = 500;
 
       readonly ITessageStorage _storage;
       readonly ITessagesInFlightTracker _tessagesInFlightTracker;
@@ -35,10 +32,9 @@ partial class Outbox
 
       sealed class Rounds
       {
-         ///<summary>Whether something was committed, or a stream started, since the last round began: one more round is due, and the<br/>
-         /// tessages-in-flight tracker counts it.</summary>
-         internal bool OneIsDue;
-         internal bool HaveStopped;
+         ///<summary>A pending round counts as work in flight from the first request until completion.</summary>
+         internal bool IsRoundPending;
+         internal bool IsStopped;
          internal readonly Dictionary<EndpointId, TessagingConnection.ExactlyOnceDeliveryStream> Streams = [];
       }
 
@@ -49,23 +45,22 @@ partial class Outbox
          _taskRunner = taskRunner;
       }
 
-      ///<summary>Starts running the rounds, and the round that a commit or a stream had become due before.</summary>
+      ///<summary>Starts the numbering thread, including any round requested before startup.</summary>
       internal void Start()
       {
          State.Assert(_loop == null);
          _loop = _taskRunner.RunOnNamedThreadAsync("OutboxNumbering", Loop);
       }
 
-      ///<summary>A unit of work committed rows with no sequence number: a round is due. Once the numbering has stopped, the rows wait<br/>
-      /// for the endpoint's next start.</summary>
-      internal void NoteACommit() => HaveARoundRun();
+      ///<summary>Requests numbering for newly committed rows. After shutdown the rows await the next startup.</summary>
+      internal void OnCommitted() => RequestRound();
 
-      ///<summary>Hands <paramref name="stream"/> what each round numbers for <paramref name="receiverId"/> from now on, and has a round run,<br/>
-      /// for what the endpoint's earlier processes left unnumbered.</summary>
+      ///<summary>Registers <paramref name="stream"/> for subsequent batches for <paramref name="receiverId"/> and requests<br/>
+      /// numbering for any unnumbered rows from previous processes.</summary>
       internal void Register(EndpointId receiverId, TessagingConnection.ExactlyOnceDeliveryStream stream)
       {
          _rounds.Locked(it => it.Streams[receiverId] = stream);
-         HaveARoundRun();
+         RequestRound();
       }
 
       internal void Unregister(EndpointId receiverId, TessagingConnection.ExactlyOnceDeliveryStream stream) =>
@@ -74,20 +69,20 @@ partial class Outbox
             if(it.Streams.TryGetValue(receiverId, out var registered) && registered == stream) it.Streams.Remove(receiverId);
          });
 
-      void HaveARoundRun()
+      void RequestRound()
       {
          if(_rounds.Locked(it =>
          {
-            if(it.HaveStopped) return false;
-            DueOneUnder(it);
+            if(it.IsStopped) return false;
+            MarkRoundPending(it);
             return true;
          })) _wake.Set();
       }
 
-      void DueOneUnder(Rounds rounds)
+      void MarkRoundPending(Rounds rounds)
       {
-         if(rounds.OneIsDue) return;
-         rounds.OneIsDue = true;
+         if(rounds.IsRoundPending) return;
+         rounds.IsRoundPending = true;
          _tessagesInFlightTracker.OutboxNumberingDue();
       }
 
@@ -99,55 +94,54 @@ partial class Outbox
             {
                WaitHandle.WaitAny([_wake, _stopping.Token.WaitHandle]);
                _stopping.Token.ThrowIfCancellationRequested();
-               RunARound();
+               RunRound();
             }
          }
          catch(OperationCanceledException) when(_stopping.IsCancellationRequested) {}
       }
 
-      void RunARound()
+      void RunRound()
       {
-         //A round may run with none due: a commit that found one due already, between the wake and this, woke the numbering again.
-         var itWasDue = _rounds.Locked(it =>
+         //A second wake signal can arrive before the first round clears the pending flag.
+         var wasRoundPending = _rounds.Locked(it =>
          {
-            var wasDue = it.OneIsDue;
-            it.OneIsDue = false;
+            var wasDue = it.IsRoundPending;
+            it.IsRoundPending = false;
             return wasDue;
          });
          try
          {
-            //Never cancelled: a stop waits for the round to end. A cancelled command fails as the server's error on some engines,
-            //such as SqlClient's "Operation cancelled by user", which the loop would take for a failure, and fatal.
-#pragma warning disable VSTHRD002 // On the numbering's own thread (RunOnNamedThreadAsync): the wait holds no thread-pool thread.
-            var numbered = _storage.NumberTheCommittedAsync(MostInARound, CancellationToken.None).GetAwaiter().GetResult();
+            //Shutdown waits for this round. Some engines report cancellation as a server error, which would be fatal.
+#pragma warning disable VSTHRD002 // Waiting on the dedicated numbering thread blocks no thread-pool thread.
+            var numbered = _storage.NumberCommittedTessagesAsync(MaxRowsPerRound, CancellationToken.None).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
             _rounds.Locked(it =>
             {
-               foreach(var ofAReceiver in numbered.GroupBy(numberedTessage => numberedTessage.ReceiverId))
-                  if(it.Streams.TryGetValue(ofAReceiver.Key, out var stream)) stream.Enqueue([..ofAReceiver.Select(numberedTessage => numberedTessage.Tessage)]);
-               if(numbered.Count == MostInARound)
+               foreach(var receiverTessages in numbered.GroupBy(numberedTessage => numberedTessage.ReceiverId))
+                  if(it.Streams.TryGetValue(receiverTessages.Key, out var stream)) stream.Enqueue([..receiverTessages.Select(numberedTessage => numberedTessage.Tessage)]);
+               if(numbered.Count == MaxRowsPerRound)
                {
-                  DueOneUnder(it);
+                  MarkRoundPending(it);
                   _wake.Set();
                }
             });
          }
          finally
          {
-            if(itWasDue) _tessagesInFlightTracker.OutboxNumberingRan();
+            if(wasRoundPending) _tessagesInFlightTracker.OutboxNumberingRan();
          }
       }
 
-      ///<summary>Stops the rounds, once the round running, if any, has ended: what was due waits for the endpoint's next start.</summary>
+      ///<summary>Waits for the current round to finish. Pending work resumes on the next startup.</summary>
       internal async Task StopAsync()
       {
          await _stopping.CancelAsync().caf();
          if(_loop != null) await _loop.caf();
          if(_rounds.Locked(it =>
          {
-            it.HaveStopped = true;
-            var wasDue = it.OneIsDue;
-            it.OneIsDue = false;
+            it.IsStopped = true;
+            var wasDue = it.IsRoundPending;
+            it.IsRoundPending = false;
             return wasDue;
          })) _tessagesInFlightTracker.OutboxNumberingRan();
       }

@@ -3,15 +3,14 @@ using Compze.Threading.Interprocess;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 
-///<summary>The disk, as the file system of a memory image state store kept in files: each operation is the <see cref="File"/> or<br/>
-/// <see cref="Directory"/> method of the same name.</summary>
+///<summary>The disk implementation of <see cref="IFileSystem"/> uses <see cref="File"/> and <see cref="Directory"/>.</summary>
 ///<remarks>The store's lock is an <see cref="IProcessLock"/> in its own folder, <c>memory-image-state-store.lock</c>, which the operating system<br/>
-/// releases when its holder's process dies: a second process's store, or a second container's in one process, is refused it.</remarks>
+/// releases when its holder's process dies: only one store can hold the lock, even within a single process.</remarks>
 sealed class FilesOnDisk : IFileSystem
 {
    internal static readonly FilesOnDisk Instance = new();
 
-   const string TheStoresLockName = "memory-image-state-store";
+   const string StoreLockName = "memory-image-state-store";
 
    FilesOnDisk() {}
 
@@ -21,11 +20,11 @@ sealed class FilesOnDisk : IFileSystem
 
    public void CreateFolder(string folder) => Directory.CreateDirectory(folder);
 
-   public IReadOnlyList<ListedFile> FilesIn(string folder, bool includingSubfolders) =>
-      [..new DirectoryInfo(folder).EnumerateFiles("*", includingSubfolders ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly)
+   public IReadOnlyList<ListedFile> GetFiles(string folder, bool includeSubfolders) =>
+      [..new DirectoryInfo(folder).EnumerateFiles("*", includeSubfolders ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly)
                                   .Select(it => new ListedFile(it.FullName, Path.GetRelativePath(folder, it.FullName), it.Length, it.LastWriteTimeUtc))];
 
-   public FileStamp StampOf(string file)
+   public FileStamp GetStamp(string file)
    {
       var info = new FileInfo(file);
       return new FileStamp(info.Length, info.LastWriteTimeUtc);
@@ -46,9 +45,9 @@ sealed class FilesOnDisk : IFileSystem
       if(File.Exists(file)) File.Delete(file); //File.Delete throws when the file's folder is gone, which counts as no such file here.
    }
 
-   public IDisposable? TryTakeTheStoresLock(string ownFolder, string purpose, WaitTimeout waitTimeout) => TheStoresLock(ownFolder).TryTake(purpose, waitTimeout);
+   public IDisposable? TryTakeStoreLock(string metadataFolder, string purpose, WaitTimeout waitTimeout) => CreateStoreLock(metadataFolder).TryTake(purpose, waitTimeout);
 
-   public string? HolderOfTheStoresLock(string ownFolder) => TheStoresLock(ownFolder).LastHoldersDescription();
+   public string? FindStoreLockHolder(string metadataFolder) => CreateStoreLock(metadataFolder).LastHoldersDescription();
 
    ///<summary>Disk stamps and machine uptime come from the operating system. Comparing them to a simulated time could<br/>
    /// discard the recovery marker before the operating system has written the files to disk.</summary>
@@ -57,7 +56,7 @@ sealed class FilesOnDisk : IFileSystem
    ///<summary>Now, less the time since the machine started, as <see cref="Environment.TickCount64"/> counts it.</summary>
    ///<remarks>A clock set forward moves it later, as does a sleep on Linux and macOS, whose count leaves it out: at worst a store then reads<br/>
    /// every file once without need. A clock set back after a restart, as by a flat clock battery, moves it earlier, and can hide the restart.</remarks>
-   public DateTime WhenTheMachineStartedUtc => UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64);
+   public DateTime MachineStartTimeUtc => UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64);
 
-   static IProcessLock TheStoresLock(string ownFolder) => IProcessLock.New(new FileInfo(Path.Combine(Directory.CreateDirectory(ownFolder).FullName, $"{TheStoresLockName}.lock")));
+   static IProcessLock CreateStoreLock(string metadataFolder) => IProcessLock.New(new FileInfo(Path.Combine(Directory.CreateDirectory(metadataFolder).FullName, $"{StoreLockName}.lock")));
 }

@@ -27,17 +27,17 @@ partial class Outbox : IOutbox
    internal static void RegisterWith(IComponentRegistrar registrar)
    {
       registrar.Register(Singleton.For<IOutbox>()
-                                  .CreatedBy((ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability, Numbering numbering, Forgetting forgetting)
-                                                => new Outbox(tessageStorage, peerRegistry, handlerAvailability, numbering, forgetting)));
-      //The outbox's numbering, which each committed unit of work wakes, and which hands each delivery stream the tessages it numbers for the stream's receiver.
+                                  .CreatedBy((ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability, Numbering numbering, Cleanup cleanup)
+                                                => new Outbox(tessageStorage, peerRegistry, handlerAvailability, numbering, cleanup)));
+      //Each commit triggers numbering. Each live delivery stream receives the numbered tessages for its receiver.
       registrar.Register(Singleton.For<Numbering>().CreatedBy((ITessageStorage tessageStorage, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner) => new Numbering(tessageStorage, tessagesInFlightTracker, taskRunner)));
-      //The outbox's forgetting, which each delivery stream has forget what its receiver has received.
-      registrar.Register(Singleton.For<Forgetting>().CreatedBy((ITessageStorage tessageStorage, ITaskRunner taskRunner, TimeProvider clock) => new Forgetting(tessageStorage, taskRunner, clock)));
-      //Wiring the outbox is what wires the endpoint's exactly-once tevent delivery: the outbox joins the delivery-leg set the IUnitOfWorkTeventPublisher routes through...
+      //Each delivery stream requests cleanup after marking a batch as received.
+      registrar.Register(Singleton.For<Cleanup>().CreatedBy((ITessageStorage tessageStorage, ITaskRunner taskRunner, TimeProvider clock) => new Cleanup(tessageStorage, taskRunner, clock)));
+      //The outbox handles exactly-once tevent delivery for the unit of work.
       registrar.Register(Singleton.ForSet<IExactlyOnceTeventDeliveryLeg>().CreatedBy((IOutbox outbox) => outbox));
-      //...and what grants the router's connections their exactly-once delivery streams, backed by the outbox's storage: on an endpoint without the outbox this set is empty and connections carry no such stream (see TessagingConnection).
-      registrar.Register(Singleton.ForSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory>().CreatedBy((ITessageStorage tessageStorage, Numbering numbering, Forgetting forgetting) => new TessagingConnection.ExactlyOnceDeliveryStream.Factory(tessageStorage, numbering, forgetting)));
-      //...and the outbox's side of the peer lifecycle: the peer registry notifies the observer set on every recorded advertisement, and this member keeps the undelivered rows consistent with what each peer's advertisement declares. An endpoint without the outbox contributes nothing.
+      //Only endpoints with an outbox register exactly-once delivery streams.
+      registrar.Register(Singleton.ForSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory>().CreatedBy((ITessageStorage tessageStorage, Numbering numbering, Cleanup cleanup) => new TessagingConnection.ExactlyOnceDeliveryStream.Factory(tessageStorage, numbering, cleanup)));
+      //Reconcile pending deliveries with each peer advertisement.
       registrar.Register(Singleton.ForSet<IPeerLifecycleObserver>().CreatedBy((ITessageStorage tessageStorage, TeventTypeClosures teventTypeClosures) => new PeerLifecycleObserver(tessageStorage, teventTypeClosures)));
       registrar.Register(TessageStorage.RegisterWith);
    }
@@ -46,15 +46,15 @@ partial class Outbox : IOutbox
    readonly IPeerRegistry _peerRegistry;
    readonly IHandlerAvailability _handlerAvailability;
    readonly Numbering _numbering;
-   readonly Forgetting _forgetting;
+   readonly Cleanup _cleanup;
 
    ///<summary>What each unit of work that has yet to complete publishes or sends through the outbox, by its transaction's local identifier.</summary>
-   readonly IThreadShared<Dictionary<string, SavesOfAUnitOfWork>> _uncommittedUnitsOfWork = IThreadShared.New(new Dictionary<string, SavesOfAUnitOfWork>());
+   readonly IThreadShared<Dictionary<string, UnitOfWorkBatch>> _batchesByTransactionId = IThreadShared.New(new Dictionary<string, UnitOfWorkBatch>());
 
-   Outbox(ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability, Numbering numbering, Forgetting forgetting)
+   Outbox(ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability, Numbering numbering, Cleanup cleanup)
    {
       _numbering = numbering;
-      _forgetting = forgetting;
+      _cleanup = cleanup;
       _storage = tessageStorage;
       _peerRegistry = peerRegistry;
       _handlerAvailability = handlerAvailability;
@@ -62,8 +62,8 @@ partial class Outbox : IOutbox
 
    public void PublishTransactionally(IPublisherTevent<IExactlyOnceTevent> wrappedTevent)
    {
-      var savesOfItsUnitOfWork = SavesOfTheUnitOfWorkThatPublishes(wrappedTevent);
-      savesOfItsUnitOfWork.Add(new Save(_storage.TheWireRepresentationOf(wrappedTevent, wrappedTevent.Tevent.Id), _peerRegistry.SubscriberIdsFor(wrappedTevent)));
+      var batch = GetPublicationBatch(wrappedTevent);
+      batch.Add(new PendingWrite(_storage.CreateWireRepresentation(wrappedTevent, wrappedTevent.Tevent.Id), _peerRegistry.SubscriberIdsFor(wrappedTevent)));
    }
 
    public Task PublishTransactionallyAsync(IPublisherTevent<IExactlyOnceTevent> wrappedTevent, CancellationToken cancellationToken)
@@ -73,49 +73,49 @@ partial class Outbox : IOutbox
       return Task.CompletedTask;
    }
 
-   SavesOfAUnitOfWork SavesOfTheUnitOfWorkThatPublishes(IPublisherTevent<IExactlyOnceTevent> wrappedTevent)
+   UnitOfWorkBatch GetPublicationBatch(IPublisherTevent<IExactlyOnceTevent> wrappedTevent)
    {
       this.Log().Debug($"Will publish tevent if transaction succeeds: {wrappedTevent.Tevent.Id} ({wrappedTevent.GetType().Name})");
-      return SavesOfTheAmbientUnitOfWork();
+      return GetAmbientUnitOfWorkBatch();
    }
 
    public void SendTransactionally(IAtLeastOnceTommand tommand, CancellationToken cancellationToken)
    {
-      var savesOfItsUnitOfWork = SavesOfTheUnitOfWorkThatSends(tommand);
+      var batch = GetSendBatch(tommand);
       var receiverId = _handlerAvailability.AwaitBindableReceiverOf(tommand.GetType(), cancellationToken);
       cancellationToken.ThrowIfCancellationRequested();
-      savesOfItsUnitOfWork.Add(new Save(_storage.TheWireRepresentationOf(tommand, tommand.Id), [receiverId]));
+      batch.Add(new PendingWrite(_storage.CreateWireRepresentation(tommand, tommand.Id), [receiverId]));
    }
 
    public async Task SendTransactionallyAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken)
    {
-      //Found before the first await: the tommand must be saved in the caller's unit of work even if the ambient has drifted in a continuation.
-      var savesOfItsUnitOfWork = SavesOfTheUnitOfWorkThatSends(tommand);
+      //Capture the caller's batch before the first await. The ambient transaction can change in a continuation.
+      var batch = GetSendBatch(tommand);
       var receiverId = await _handlerAvailability.AwaitBindableReceiverOfAsync(tommand.GetType(), cancellationToken).caf();
       cancellationToken.ThrowIfCancellationRequested();
-      savesOfItsUnitOfWork.Add(new Save(_storage.TheWireRepresentationOf(tommand, tommand.Id), [receiverId]));
+      batch.Add(new PendingWrite(_storage.CreateWireRepresentation(tommand, tommand.Id), [receiverId]));
    }
 
-   SavesOfAUnitOfWork SavesOfTheUnitOfWorkThatSends(IAtLeastOnceTommand tommand)
+   UnitOfWorkBatch GetSendBatch(IAtLeastOnceTommand tommand)
    {
       this.Log().Debug($"Will send tommand if transaction succeeds: {tommand.Id} ({tommand.GetType().Name})");
-      return SavesOfTheAmbientUnitOfWork();
+      return GetAmbientUnitOfWorkBatch();
    }
 
    ///<summary>What the ambient unit of work publishes and sends through the outbox, which it writes as the unit of work prepares to commit.</summary>
-   SavesOfAUnitOfWork SavesOfTheAmbientUnitOfWork()
+   UnitOfWorkBatch GetAmbientUnitOfWorkBatch()
    {
       var unitOfWork = Transaction.Current._assert().NotNull();
       var identifier = unitOfWork.TransactionInformation.LocalIdentifier;
-      var (saves, isNew) = _uncommittedUnitsOfWork.Locked(units =>
+      var (batch, isNew) = _batchesByTransactionId.Locked(units =>
       {
          if(units.TryGetValue(identifier, out var existing)) return (existing, false);
-         var created = new SavesOfAUnitOfWork(this, identifier);
+         var created = new UnitOfWorkBatch(this, identifier);
          units.Add(identifier, created);
          return (created, true);
       });
-      if(isNew) saves.EnlistInTheUnitOfWork();
-      return saves;
+      if(isNew) batch.EnlistInUnitOfWork();
+      return batch;
    }
 
    enum Phase
@@ -137,7 +137,7 @@ partial class Outbox : IOutbox
       await _storage.StartAsync().caf();
       _phase = Phase.Started;
       _numbering.Start();
-      _forgetting.Start();
+      _cleanup.Start();
       this.Log().Info("Started");
    }
 
@@ -145,11 +145,10 @@ partial class Outbox : IOutbox
    {
       if(_phase == Phase.NotStarted) return;
       State.Assert(_phase == Phase.Started);
-      //A unit of work may still save and commit rows after this: the endpoint's stop closes the engine's admission of units of
-      //work, which refuses every send or publish that would begin, and joins those admitted, before it gives up its process
-      //lock. So every row is written before the endpoint's next process loads its backlog.
+      //Admitted units of work can still commit. Before releasing the process lock, the endpoint rejects new sends and
+      //publications and waits for admitted units of work to finish. The next process therefore loads the entire backlog.
       _phase = Phase.Stopped;
-      await Task.WhenAll(_numbering.StopAsync(), _forgetting.StopAsync()).caf();
+      await Task.WhenAll(_numbering.StopAsync(), _cleanup.StopAsync()).caf();
       this.Log().Info("Stopped");
    }
 }

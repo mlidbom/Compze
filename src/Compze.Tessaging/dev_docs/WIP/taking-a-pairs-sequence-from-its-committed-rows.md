@@ -53,7 +53,7 @@ side by side, and the database can group their waits for the disk.
 ## What limits it today
 
 Each unit of work that publishes or sends exactly-once to a receiver advances that pair's counter row, in its own
-transaction, just before it commits (`Outbox.SavesOfAUnitOfWork`, the `TheAdvanceOfTheCounterOf` upsert of each engine). The
+transaction, just before it commits (`Outbox.UnitOfWorkBatch`, the `TheAdvanceOfTheCounterOf` upsert of each engine). The
 row's lock is held through the commit, the commit's wait for the disk included. That is what makes the stream's order
 the order the database committed, by construction. Its price:
 
@@ -62,7 +62,7 @@ the order the database committed, by construction. Its price:
   one unit of work a commit's time: about 145 a second in the batching study's rounds.
 - **A unit of work that publishes to several receivers holds all their counters through its commit,** so it lines up
   with every unit of work that publishes to any of them. Two that lock the same two counters in opposite orders deadlock,
-  and one rolls back (the `todo:` in `Outbox.SavesOfAUnitOfWork.OnPrepare`).
+  and one rolls back (the `todo:` in `Outbox.UnitOfWorkBatch.OnPrepare`).
 
 Once delivery goes in batches, the first is a pair's limit whenever many units of work publish to one receiver at once,
 such as a receiver that handles in `HandlingOrder.Unordered`, or by key, fanning in.

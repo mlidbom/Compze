@@ -225,7 +225,7 @@ at a time, so that was one commit's time each: on MySQL with commits that wait f
 rounds meant to publish ten at once ran one after another too (above), so what concurrent publishers get is not measured.
 
 By construction they would commit one at a time: each unit of work that publishes to a receiver locks that receiver's
-counter row as it prepares to commit, and holds the lock through its commit (`Outbox.SavesOfAUnitOfWork`), disk wait
+counter row as it prepares to commit, and holds the lock through its commit (`Outbox.UnitOfWorkBatch`), disk wait
 included. The lock is what makes the stream's order the order its units of work committed in. So the units of work that
 publish to one receiver commit one at a time, and a database can't group their commits into one wait for the disk. How
 much that limits is for a measurement with publishers that really run at once, once 0.53's lost asynchrony is fixed.
