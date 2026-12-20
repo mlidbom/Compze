@@ -1,3 +1,0 @@
-- **Renamed for the spelling `ReadOnly`, as in .NET's `IReadOnlyList`, with no change in behavior:** the tuery
-  `DocumentDbApi.TueryApi.GetReadonlyCopyOfDocument<TDocument>` → `GetReadOnlyCopyOfDocument<TDocument>`. It is a
-  strictly local tuery, never stored or sent.
