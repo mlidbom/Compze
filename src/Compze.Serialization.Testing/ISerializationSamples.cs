@@ -16,7 +16,7 @@ namespace Compze.Serialization.Testing;
 /// <code>
 /// [Fact] public void What_earlier_builds_stored_reads_back() =&gt;
 ///    ISerializationSamples.In("SerializationSamples", [typeof(VocabNote).Assembly], types =&gt; types.MapTypesFromAssemblyContaining&lt;VocabNote&gt;())
-///                         .Snapshot&lt;VocabNote, VocabSnapshot&gt;("vocab", AVocabWithEveryMemberSet())
+///                         .Snapshot&lt;VocabNote, VocabSnapshot&gt;(AVocabWithEveryMemberSet())
 ///                         .Tevent&lt;User&gt;(new UserRegistered(userId, "someone@example.com"))
 ///                         .Tessage(new RenameVocab(vocabId, "to eat"))
 ///                         .AssertEachReadsBack();
@@ -29,8 +29,9 @@ public interface ISerializationSamples
    ///<param name="assembliesOfTheStoredClasses">The assemblies whose classes your stores keep: <see cref="AssertEachReadsBack"/> requires a<br/>
    /// value listed of each.</param>
    ///<param name="declareTypes">Declares, as your endpoint declares them, the assemblies of the types the samples hold with a type id: a<br/>
-   /// tevent, a tessage, a document, and a value behind an interface. Compze's own are declared for you. A consumer whose stored values hold<br/>
-   /// no type of its own with a type id, such as one that stores only snapshots, leaves it out.</param>
+   /// tevent, a tessage, a document, a value behind an interface, and a taggregate class whose snapshots are known by its type id. Compze's<br/>
+   /// own are declared for you. A consumer whose samples hold no type of its own with a type id, such as one whose snapshots are all<br/>
+   /// listed by a name, leaves it out.</param>
    ///<param name="specificationFile">Leave it out: the compiler gives the path of the calling source file.</param>
    static ISerializationSamples In(string folder,
                                    IEnumerable<Assembly> assembliesOfTheStoredClasses,
@@ -39,8 +40,19 @@ public interface ISerializationSamples
       new _private.SerializationSamples(_private.TheSamplesFolder.Of(folder, specificationFile), [..assembliesOfTheStoredClasses], declareTypes ?? (types => types));
 
    ///<summary>Lists <paramref name="snapshot"/>, a snapshot of a <typeparamref name="TTaggregate"/>, as a memory image state store keeps it,<br/>
+   /// among the samples of the class, which are known by the class's <see cref="TypeId"/>: renaming or moving the class changes nothing.<br/>
+   /// Its sample files are named by the class's name, which is only for reading them.</summary>
+   ///<remarks>The class needs a mapping in the type map, in an assembly declared to it through <c>declareTypes</c> of<br/>
+   /// <see cref="In"/>: listing the snapshot of a class it has no <see cref="TypeId"/> for throws, naming the class. The samples of a class are<br/>
+   /// read as the snapshot type the class has when they are read, whatever its type had when they were written.</remarks>
+   ISerializationSamples Snapshot<TTaggregate, TSnapshot>(TSnapshot snapshot)
+      where TTaggregate : ISnapshotable<TTaggregate, TSnapshot>
+      where TSnapshot : notnull;
+
+   ///<summary>Lists <paramref name="snapshot"/>, a snapshot of a <typeparamref name="TTaggregate"/>, as a memory image state store keeps it,<br/>
    /// among the samples of the class it calls <paramref name="storedAs"/>: a name of the class's own that outlives renaming it, such as the<br/>
-   /// folder <c>TaggregateFilesBuilder.FolderOf</c> gives the class.</summary>
+   /// folder <c>TaggregateFilesBuilder.FolderOf</c> gives the class. Without a name, the samples are known by the class's<br/>
+   /// <see cref="TypeId"/>: see <see cref="Snapshot{TTaggregate,TSnapshot}(TSnapshot)"/>.</summary>
    ///<remarks>The samples of a class are known by that name: they are read as the snapshot type the class has when they are read, whatever<br/>
    /// its type had when they were written.</remarks>
    ISerializationSamples Snapshot<TTaggregate, TSnapshot>(string storedAs, TSnapshot snapshot)

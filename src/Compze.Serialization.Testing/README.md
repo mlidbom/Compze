@@ -12,7 +12,7 @@ public class What_earlier_builds_stored_reads_back
 {
    [Fact] public void Every_sample_reads_back_with_nothing_lost() =>
       ISerializationSamples.In("SerializationSamples", [typeof(VocabNote).Assembly], types => types.MapTypesFromAssemblyContaining<VocabNote>())
-                           .Snapshot<VocabNote, VocabSnapshot>("vocab", AVocabWithEveryMemberSet())
+                           .Snapshot<VocabNote, VocabSnapshot>(AVocabWithEveryMemberSet())
                            .Tevent<User>(new UserRegistered(userId, "someone@example.com"))
                            .Tessage(new RenameVocab(vocabId, "to eat"))
                            .Document(new ReadingSettings(fontSize: 14))
@@ -22,11 +22,14 @@ public class What_earlier_builds_stored_reads_back
 
 - **The assemblies of the stored classes:** the check fails for each class your stores keep in them with no value listed.
 - **The types:** declare, as your endpoint declares them to its type map, the assemblies of what the samples hold with a
-  type id: tevents, tessages, documents, and values behind an interface. Compze's own are declared for you. A consumer
-  whose stored values hold no type of its own with a type id, such as one that stores only snapshots, leaves it out:
+  type id: tevents, tessages, documents, values behind an interface, and taggregate classes whose snapshots are known by
+  their type ids. Compze's own are declared for you. A consumer whose samples hold no type of its own with a type id,
+  such as one whose snapshots are all listed by a name, leaves it out:
   `ISerializationSamples.In("SerializationSamples", [typeof(VocabNote).Assembly])`.
-- **`Snapshot<TTaggregate, TSnapshot>`:** a taggregate's snapshot, as a memory image state store keeps it, under the
-  name the class's samples are known by, which outlives renaming the class, such as the folder `FolderOf` gives it.
+- **`Snapshot<TTaggregate, TSnapshot>`:** a taggregate's snapshot, as a memory image state store keeps it. Its class's
+  samples are known by the class's TypeId, `Snapshot<VocabNote, VocabSnapshot>(aVocab)`, which needs the class mapped
+  in an assembly declared to the samples, or by a name of the class's own that outlives renaming it, such as the folder
+  `FolderOf` gives it: `Snapshot<VocabNote, VocabSnapshot>("vocab", aVocab)`.
 - **`Tevent<TTaggregate>`:** a tevent, as the tevent store keeps it, wrapped as that taggregate class wraps the tevents it
   publishes.
 - **`Tessage`:** an exactly-once tessage, as an endpoint's inbox and outbox keep it.

@@ -68,8 +68,9 @@ recommendation of entry 14, with its three changes), and `Tevent<TTaggregate>` (
 - **What the check counts as a loss:** a member the sample holds with a value that doesn't come back equal when read and
   written again; numbers by value, `$type`s by the type they resolve to. Member order, formatting, members held as null,
   members only today's build writes and members the type names as removed are no loss.
-- **Snapshots are known by a name of their class's own,** such as the folder `FolderOf` gives it, and read as
-  the snapshot type listed under that name: a snapshot type needs no type id. The other kinds are known by their type id.
+- **Snapshots are known by their class's TypeId, or by a name of the class's own,** such as the folder `FolderOf`
+  gives it, and read as the snapshot type listed under it: a snapshot type needs no type id. The other kinds are known
+  by their type id. A snapshot known by its class's TypeId is kept in a file named by the class's sname.
 - **A tevent is wrapped as its taggregate class publishes it,** `Tevent<TTaggregate>`. The class declares its wrapper
   with the protected virtual instance property `Taggregate.WrapperTeventImplementation`, so Teventive reads it from an
   instance made without running a constructor (`TeventsAsTheirTaggregateClassPublishesThem`, marked `hack:`). That gives

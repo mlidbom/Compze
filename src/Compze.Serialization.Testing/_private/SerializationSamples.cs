@@ -29,14 +29,28 @@ sealed class SerializationSamples : ISerializationSamples
       _storedValues = new StoredValues(_typeMap);
    }
 
-   public ISerializationSamples Snapshot<TTaggregate, TSnapshot>(string storedAs, TSnapshot snapshot)
+   public ISerializationSamples Snapshot<TTaggregate, TSnapshot>(TSnapshot snapshot)
       where TTaggregate : ISnapshotable<TTaggregate, TSnapshot>
       where TSnapshot : notnull
+   {
+      Argument.Assert(_typeMap.TryGetId(typeof(TTaggregate), out var classesTypeId),
+                      $"The snapshots of {typeof(TTaggregate).FullName} are listed to be known by its TypeId, and the type map has none for it. Map it in its assembly's type mapper, map.Map<{typeof(TTaggregate).Name}>(\"<a GUID of its own>\"), and declare that assembly to the samples: types => types.MapTypesFromAssemblyContaining<{typeof(TTaggregate).Name}>().");
+      return ListingASnapshot<TTaggregate, TSnapshot>(classesTypeId.CanonicalString, snapshot, fileName: FileNameOf(typeof(TTaggregate)));
+   }
+
+   public ISerializationSamples Snapshot<TTaggregate, TSnapshot>(string storedAs, TSnapshot snapshot)
+      where TTaggregate : ISnapshotable<TTaggregate, TSnapshot>
+      where TSnapshot : notnull =>
+      ListingASnapshot<TTaggregate, TSnapshot>(storedAs, snapshot, fileName: storedAs);
+
+   ///<summary>Lists <paramref name="snapshot"/> among the samples of its class, known by <paramref name="storedAs"/>, in a file named by<br/>
+   /// <paramref name="fileName"/>.</summary>
+   ISerializationSamples ListingASnapshot<TTaggregate, TSnapshot>(string storedAs, TSnapshot snapshot, string fileName) where TSnapshot : notnull
    {
       Argument.Assert(!_snapshotTypesByStoredName.TryGetValue(storedAs, out var listedAlready) || listedAlready == typeof(TSnapshot),
                       $"Snapshots of two snapshot types are listed as stored as {storedAs}: {listedAlready?.FullName} and {typeof(TSnapshot).FullName}.");
       _snapshotTypesByStoredName[storedAs] = typeof(TSnapshot);
-      return Listing(typeof(TTaggregate), Sample.Of(StoredValueKind.Snapshot, storedAs, ReadableNameOf(typeof(TSnapshot)), _storedValues.OfSnapshot(snapshot, typeof(TSnapshot))), fileName: storedAs);
+      return Listing(typeof(TTaggregate), Sample.Of(StoredValueKind.Snapshot, storedAs, ReadableNameOf(typeof(TSnapshot)), _storedValues.OfSnapshot(snapshot, typeof(TSnapshot))), fileName);
    }
 
    public ISerializationSamples Tevent<TTaggregate>(ITaggregateTeventWithIdentity tevent) where TTaggregate : ITaggregate
@@ -115,7 +129,7 @@ sealed class SerializationSamples : ISerializationSamples
       }
    }
 
-   ///<summary>The type <paramref name="sample"/> is read as today: the snapshot type of the listed snapshots stored under its class's name, or<br/>
+   ///<summary>The type <paramref name="sample"/> is read as today: the snapshot type of the listed snapshots known as its class is, or<br/>
    /// the type its type id resolves to. Null where today's build knows no such type.</summary>
    Type? TypeOf(Sample sample) =>
       sample.Kind == StoredValueKind.Snapshot
