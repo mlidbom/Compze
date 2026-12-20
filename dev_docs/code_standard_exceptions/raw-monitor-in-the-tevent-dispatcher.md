@@ -25,15 +25,15 @@ dispatchers of its own each time it is loaded. Measured with BenchmarkDotNet (.N
 Through `IThreadShared`, every dispatch took the lock, and `IShared.Locked` allocated two closures each time; each
 dispatcher also allocated an `IMonitor`, ten allocations of its own.
 
-**What is lost, and how much of it is kept:**
+**What is lost and what is preserved:**
 
-- The Compze primitives' lock timeout is kept: a thread that waits longer than `LockTimeout.Default` throws a
+- The Compze primitives' lock timeout is preserved: a thread that waits longer than `LockTimeout.Default` throws a
   `TimeoutException`. No consumer code runs while the lock is held, so it is not expected to happen.
 - The blocking thread's stack trace, which `TakeLockTimeoutException` adds to its message, is lost.
 - `CA2002`, "Do not lock on objects with weak identity", is suppressed where the lock is taken: `Subscriptions` is private
   to the dispatcher, so no code outside it can reach an instance to lock on it.
 
-The same raw-`Monitor`-with-timeout pattern is in Compze.Threading's `LazyBX`, in mlidbom/Compze.Utilities (see its
+The same raw-`Monitor`-with-timeout pattern is in Compze.Threading's `LazyBX`, in mlidbom/Compze.Threading (see its
 `dev_docs/code_standard_exceptions/raw-monitor-in-lazy-initialization.md`). If a third place needs it, it becomes a public primitive of
 Compze.Threading: a lock on an object the caller already has, allocating nothing.
 
