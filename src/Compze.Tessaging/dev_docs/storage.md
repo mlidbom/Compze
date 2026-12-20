@@ -24,12 +24,14 @@ below.
 
 ## Each endpoint owns a prefixed table-set
 
-`EndpointTableSet` (`Compze.Tessaging.Transport.SqlLayer`) names the seven tables an endpoint owns, each
+`EndpointTableSet` (`Compze.Tessaging._internal.SqlLayer`) names the nine tables an endpoint owns, each
 prefixed with the endpoint's name:
 
 | Table | Holds |
 |---|---|
 | `«Name»_InboxTessages` | Admitted tessages: dedup identity, delivery stream position, body, handling status |
+| `«Name»_TommandRunner` | The right to run the endpoint's tommands that act outside the database: the generation of the runner that holds it, which fences its database transitions |
+| `«Name»_TommandAttempts` | The recovery state of each admitted tommand that acts outside the database: its tries, its recorded failures and the deadline of a delayed retry |
 | `«Name»_InboxDeliveryStreamAdmissions` | Per-sender admission high-water marks: the inbox admits a tessage exactly when the pair's mark equals its declared predecessor |
 | `«Name»_OutboxTessages` | Sent tessages: durable rows awaiting delivery |
 | `«Name»_OutboxTessageDispatching` | Per-receiver delivery bookkeeping: each row's `DeliveryStreamSequenceNumber`, null until the outbox's numbering assigns it, receipt, and `IsStranded` |
@@ -56,7 +58,8 @@ awaiting its first consumer.
 ## The domain-level tables are deliberately unprefixed
 
 The **type-id interner**, the **tevent store**, the **document db**, and the **endpoint catalog** carry no
-endpoint prefix: they are the domain's data, shared by every endpoint that joins. Two endpoints sharing
+endpoint prefix: they are the domain's data, shared by every endpoint that joins. The **memory image state store**'s
+table has none either: a domain database has at most one memory image state store. Two endpoints sharing
 tevent-store tables in one domain database is the design, not a collision — the database is the domain's.
 
 One interner per domain database means co-located endpoints agree on interned type-ids by construction: the
@@ -75,8 +78,7 @@ Its SQL surface is `ITessagingSqlLayer.IEndpointCatalogSqlLayer`, implemented pe
   endpoint means decommissioning the old storage. Also loud and immediate.
 - **One process per endpoint**: the process lock, below.
 
-The catalog also tells administration which endpoints inhabit the database
-(`IEndpointCatalogSqlLayer.GetEntriesAsync`).
+No operation lists the catalog's entries yet: administration can't ask which endpoints inhabit the database.
 
 ## The process lock
 
