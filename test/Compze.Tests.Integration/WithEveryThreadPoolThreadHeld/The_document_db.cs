@@ -26,8 +26,8 @@ namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 /// connections only synchronous calls have used and on one an asynchronous unit of work has used.</remarks>
 public class The_document_db : UniversalTestBase
 {
-   const string NameOfANewDog = "Rex";
-   const string NewNameOfTheDog = "Fido the second";
+   const string NewDogName = "Rex";
+   const string UpdatedDogName = "Fido the second";
 
    readonly IDependencyInjectionContainer _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                                                                     declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new CQRS.User(dependencies)));
@@ -42,32 +42,32 @@ public class The_document_db : UniversalTestBase
 
    protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();
 
-   string NameOfTheDogASynchronousReadGets() =>
+   string ReadDogNameSynchronously() =>
       EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<Dog>(_dog.Id).Name));
 
-   IReadOnlyList<string> NamesOfTheDogsASynchronousBulkReadGets() =>
+   IReadOnlyList<string> ReadAllDogNamesSynchronously() =>
       EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAll<Dog>().Select(it => it.Name).ToList()));
 
-   IReadOnlyList<string> NamesOfTheDogsASynchronousReadOfTheirIdsGets() =>
+   IReadOnlyList<string> ReadDogNamesByIdSynchronously() =>
       EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().GetAll<Dog>([_dog.Id]).Select(it => it.Name).ToList()));
 
-   string NameOfTheNewDogASynchronousUnitOfWorkSavesAndGets() =>
+   string SaveDogAndReadNameSynchronously() =>
       EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
-         var newDog = new Dog { Name = NameOfANewDog };
+         var newDog = new Dog { Name = NewDogName };
          unitOfWork.DocumentDbUpdater().Save(newDog);
          return unitOfWork.DocumentDbReader().Get<Dog>(newDog.Id).Name;
       }));
 
-   string NameOfTheDogASynchronousUnitOfWorkGetsForUpdateAndChanges() =>
+   string UpdateDogNameSynchronously() =>
       EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var dog = unitOfWork.DocumentDbUpdater().GetForUpdate<Dog>(_dog.Id);
-         dog.Name = NewNameOfTheDog;
+         dog.Name = UpdatedDogName;
          return dog.Name;
       }));
 
-   IReadOnlyList<Guid> IdsOfTheDogsAfterASynchronousUnitOfWorkDeletesTheDog() =>
+   IReadOnlyList<Guid> DeleteDogAndReadRemainingIdsSynchronously() =>
       EveryThreadPoolThreadHeld.Run(() =>
       {
          _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.DocumentDbUpdater().Delete<Dog>(_dog.Id));
@@ -78,12 +78,12 @@ public class The_document_db : UniversalTestBase
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
    public class on_connections_only_synchronous_calls_have_used : The_document_db
    {
-      [PCT] public void a_synchronous_read_gets_the_dog() => NameOfTheDogASynchronousReadGets().Must().Be("Fido");
-      [PCT] public void a_synchronous_bulk_read_gets_the_dog() => NamesOfTheDogsASynchronousBulkReadGets().Must().Contain("Fido");
-      [PCT] public void a_synchronous_read_of_the_dogs_with_given_ids_gets_the_dog() => NamesOfTheDogsASynchronousReadOfTheirIdsGets().Must().SequenceEqual(["Fido"]);
-      [PCT] public void a_synchronous_unit_of_work_saves_a_new_dog_and_gets_it() => NameOfTheNewDogASynchronousUnitOfWorkSavesAndGets().Must().Be(NameOfANewDog);
-      [PCT] public void a_synchronous_unit_of_work_gets_the_dog_for_update_and_changes_its_name() => NameOfTheDogASynchronousUnitOfWorkGetsForUpdateAndChanges().Must().Be(NewNameOfTheDog);
-      [PCT] public void a_synchronous_unit_of_work_deletes_the_dog() => IdsOfTheDogsAfterASynchronousUnitOfWorkDeletesTheDog().Must().BeEmpty();
+      [PCT] public void a_synchronous_read_gets_the_dog() => ReadDogNameSynchronously().Must().Be("Fido");
+      [PCT] public void a_synchronous_bulk_read_gets_the_dog() => ReadAllDogNamesSynchronously().Must().Contain("Fido");
+      [PCT] public void a_synchronous_read_of_the_dogs_with_given_ids_gets_the_dog() => ReadDogNamesByIdSynchronously().Must().SequenceEqual(["Fido"]);
+      [PCT] public void a_synchronous_unit_of_work_saves_a_new_dog_and_gets_it() => SaveDogAndReadNameSynchronously().Must().Be(NewDogName);
+      [PCT] public void a_synchronous_unit_of_work_gets_the_dog_for_update_and_changes_its_name() => UpdateDogNameSynchronously().Must().Be(UpdatedDogName);
+      [PCT] public void a_synchronous_unit_of_work_deletes_the_dog() => DeleteDogAndReadRemainingIdsSynchronously().Must().BeEmpty();
    }
 
    ///<summary>After the dog's save and the user's registration, an asynchronous unit of work got the user for update from the tevent<br/>
@@ -98,11 +98,11 @@ public class The_document_db : UniversalTestBase
             (await unitOfWork.TaggregateStoreUpdater().GetForUpdateAsync<CQRS.User>(_userId)).ChangeEmail("changed-asynchronously@example.com"));
       }
 
-      [PCT] public void a_synchronous_read_gets_the_dog() => NameOfTheDogASynchronousReadGets().Must().Be("Fido");
-      [PCT] public void a_synchronous_bulk_read_gets_the_dog() => NamesOfTheDogsASynchronousBulkReadGets().Must().Contain("Fido");
-      [PCT] public void a_synchronous_read_of_the_dogs_with_given_ids_gets_the_dog() => NamesOfTheDogsASynchronousReadOfTheirIdsGets().Must().SequenceEqual(["Fido"]);
-      [PCT] public void a_synchronous_unit_of_work_saves_a_new_dog_and_gets_it() => NameOfTheNewDogASynchronousUnitOfWorkSavesAndGets().Must().Be(NameOfANewDog);
-      [PCT] public void a_synchronous_unit_of_work_gets_the_dog_for_update_and_changes_its_name() => NameOfTheDogASynchronousUnitOfWorkGetsForUpdateAndChanges().Must().Be(NewNameOfTheDog);
-      [PCT] public void a_synchronous_unit_of_work_deletes_the_dog() => IdsOfTheDogsAfterASynchronousUnitOfWorkDeletesTheDog().Must().BeEmpty();
+      [PCT] public void a_synchronous_read_gets_the_dog() => ReadDogNameSynchronously().Must().Be("Fido");
+      [PCT] public void a_synchronous_bulk_read_gets_the_dog() => ReadAllDogNamesSynchronously().Must().Contain("Fido");
+      [PCT] public void a_synchronous_read_of_the_dogs_with_given_ids_gets_the_dog() => ReadDogNamesByIdSynchronously().Must().SequenceEqual(["Fido"]);
+      [PCT] public void a_synchronous_unit_of_work_saves_a_new_dog_and_gets_it() => SaveDogAndReadNameSynchronously().Must().Be(NewDogName);
+      [PCT] public void a_synchronous_unit_of_work_gets_the_dog_for_update_and_changes_its_name() => UpdateDogNameSynchronously().Must().Be(UpdatedDogName);
+      [PCT] public void a_synchronous_unit_of_work_deletes_the_dog() => DeleteDogAndReadRemainingIdsSynchronously().Must().BeEmpty();
    }
 }

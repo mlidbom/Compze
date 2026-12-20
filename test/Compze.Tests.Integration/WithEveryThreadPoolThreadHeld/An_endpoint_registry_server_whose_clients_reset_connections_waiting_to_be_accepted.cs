@@ -14,7 +14,7 @@ using Xunit;
 namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
 ///<summary>An <see cref="EndpointRegistryServer"/> that this process runs, whose clients reset connections to it while the<br/>
-/// connections wait to be accepted (<see cref="ConnectionsResetWhileWaitingToBeAccepted"/>): every thread-pool thread of this<br/>
+/// connections wait to be accepted (<see cref="TcpConnectionResetsBeforeAccept"/>): every thread-pool thread of this<br/>
 /// process is held meanwhile (<see cref="EveryThreadPoolThreadHeld"/>), so the server accepts none of them, like a server too busy<br/>
 /// to accept. On Windows, accepting such a connection fails, for that connection alone: the server goes on accepting the<br/>
 /// connections after it.</summary>
@@ -30,7 +30,7 @@ public class An_endpoint_registry_server_whose_clients_reset_connections_waiting
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      var announcingRegistry = OpenTheRegistry();
+      var announcingRegistry = OpenRegistry();
       announcingRegistry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _announcedAddress);
       announcingRegistry.AddressesListedOnceTheyAre(_announcedAddress); //By now the server has the announcement.
    }
@@ -42,7 +42,7 @@ public class An_endpoint_registry_server_whose_clients_reset_connections_waiting
       await base.DisposeAsyncInternal();
    }
 
-   NetworkEndpointRegistry OpenTheRegistry()
+   NetworkEndpointRegistry OpenRegistry()
    {
       var registry = NetworkEndpointRegistry.Open(RegistryName, _server.Address);
       _registries.Add(registry);
@@ -51,7 +51,7 @@ public class An_endpoint_registry_server_whose_clients_reset_connections_waiting
 
    [XF] public void a_registry_opened_after_them_lists_an_address_another_announced()
    {
-      EveryThreadPoolThreadHeld.Run(() => ConnectionsResetWhileWaitingToBeAccepted.MakeTo(_server.Address));
-      OpenTheRegistry().AddressesListedOnceTheyAre(_announcedAddress).Must().SequenceEqual([_announcedAddress]);
+      EveryThreadPoolThreadHeld.Run(() => TcpConnectionResetsBeforeAccept.ResetPendingConnections(_server.Address));
+      OpenRegistry().AddressesListedOnceTheyAre(_announcedAddress).Must().SequenceEqual([_announcedAddress]);
    }
 }

@@ -34,7 +34,7 @@ public class The_network_endpoint_registry : UniversalTestBase
    {
       await base.InitializeAsyncInternal();
       _registryServerProcess = EndpointHostProcessHandle.StartHostingARegistryServer(_workDirectory.Directory);
-      _announcingRegistry = OpenTheRegistry();
+      _announcingRegistry = OpenRegistry();
       _announcingRegistry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _announcedAddress);
       _announcingRegistry.AddressesListedOnceTheyAre(_announcedAddress); //By now the server has the announcement.
    }
@@ -47,7 +47,7 @@ public class The_network_endpoint_registry : UniversalTestBase
       await base.DisposeAsyncInternal();
    }
 
-   NetworkEndpointRegistry OpenTheRegistry(EndPoint? serverAddress = null)
+   NetworkEndpointRegistry OpenRegistry(EndPoint? serverAddress = null)
    {
       var registry = NetworkEndpointRegistry.Open(RegistryName, serverAddress ?? _registryServerProcess.RegistryServerAddressOnceWritten());
       _registries.Add(registry);
@@ -55,11 +55,11 @@ public class The_network_endpoint_registry : UniversalTestBase
    }
 
    [XF] public void one_opened_while_the_pool_is_held_lists_an_address_another_announced() =>
-      EveryThreadPoolThreadHeld.Run(() => OpenTheRegistry().AddressesListedOnceTheyAre(_announcedAddress)).Must().SequenceEqual([_announcedAddress]);
+      EveryThreadPoolThreadHeld.Run(() => OpenRegistry().AddressesListedOnceTheyAre(_announcedAddress)).Must().SequenceEqual([_announcedAddress]);
 
    [XF] public void one_opened_by_host_name_while_the_pool_is_held_lists_an_address_another_announced()
    {
-      var byName = new DnsEndPoint("localhost", _registryServerProcess.RegistryServerAddressOnceWritten().Port);
-      EveryThreadPoolThreadHeld.Run(() => OpenTheRegistry(byName).AddressesListedOnceTheyAre(_announcedAddress)).Must().SequenceEqual([_announcedAddress]);
+      var registryHostAddress = new DnsEndPoint("localhost", _registryServerProcess.RegistryServerAddressOnceWritten().Port);
+      EveryThreadPoolThreadHeld.Run(() => OpenRegistry(registryHostAddress).AddressesListedOnceTheyAre(_announcedAddress)).Must().SequenceEqual([_announcedAddress]);
    }
 }

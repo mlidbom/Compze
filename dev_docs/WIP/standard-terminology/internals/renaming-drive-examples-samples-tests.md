@@ -148,3 +148,19 @@ access to a handler or taggregate. The testing draft uses a **completion gate**.
 | `Policyv2.PuttingItAllTogether` | `Policyv2.CombinedHandlerPolicies` |
 | `Policyv2.ExtractEmailFromEmailUpdatedTevent` | `Policyv2.EmailUpdatedTeventAddressExtractor` |
 | `v02.ReUsableTaggregateComponentsInInheritableTaggregates` | `v02.ReusableComponentsInTaggregateHierarchies` |
+
+## Synchronous calls while every thread-pool thread is held
+
+The fixtures identify the **synchronous operation** and its result. A **loopback** call
+runs against the caller's own endpoint. A dedicated thread handles cancellation.
+A **schema creation timeout** covers the first use of a database. The TCP fixtures
+reset pending connections before the listener can accept them.
+
+| Previous type | Current type |
+|---|---|
+| `WithEveryThreadPoolThreadHeld.ConnectionsResetWhileWaitingToBeAccepted` | `WithEveryThreadPoolThreadHeld.TcpConnectionResetsBeforeAccept` |
+| `The_remotable_typermedia_navigator_calling_its_own_endpoint.Answer` | `The_remotable_typermedia_navigator_calling_its_own_endpoint.LoopbackResult` |
+| `The_remotable_typermedia_navigator_calling_its_own_endpoint.TueryItServes` | `The_remotable_typermedia_navigator_calling_its_own_endpoint.LoopbackTuery` |
+| `The_remotable_typermedia_navigator_calling_its_own_endpoint.TueryWhoseHandlerWaitsForItsCallToEnd` | `The_remotable_typermedia_navigator_calling_its_own_endpoint.WaitForCallCancellationTuery` |
+| `The_remotable_typermedia_navigator_calling_its_own_endpoint.TommandWithAResultItServes` | `The_remotable_typermedia_navigator_calling_its_own_endpoint.LoopbackResultTommand` |
+| `The_remotable_typermedia_navigator_calling_its_own_endpoint.TommandWithoutAResultItServes` | `The_remotable_typermedia_navigator_calling_its_own_endpoint.LoopbackVoidTommand` |

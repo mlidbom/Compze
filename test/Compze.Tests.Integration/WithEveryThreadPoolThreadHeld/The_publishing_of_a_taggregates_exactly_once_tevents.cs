@@ -24,7 +24,7 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
-///<summary>An exactly-once endpoint whose tevent store keeps orders, each of whose tevents is an exactly-once tevent: a taggregate<br/>
+///<summary>An exactly-once endpoint whose tevent store persists orders, each of whose tevents is an exactly-once tevent: a taggregate<br/>
 /// publishes its tevents synchronously, and publishing an exactly-once tevent writes it to the outbox, inside the unit of work's<br/>
 /// transaction. A synchronous unit of work that places an order runs while every thread-pool thread is held<br/>
 /// (<see cref="EveryThreadPoolThreadHeld"/>): a call that finishes needs no pool thread.</summary>
@@ -75,7 +75,7 @@ public class The_publishing_of_a_taggregates_exactly_once_tevents : UniversalTes
 
    public sealed class Order : Taggregate<Order, IOrderTevent, OrderTevent, IOrderTevent<IOrderTevent>, OrderTevent<OrderTevent>>
    {
-      //An order keeps no state, so no tevent has an applier.
+      //An order maintains no state, so no tevent has an applier.
       static readonly TeventRouting<Order, IOrderTevent> Appliers = DeclareAppliers(it => it.IgnoreUnhandled<IOrderTevent>());
 
       protected override TeventRouting TeventAppliers => Appliers;
