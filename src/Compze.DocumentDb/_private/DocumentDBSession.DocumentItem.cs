@@ -22,9 +22,9 @@ partial class DocumentDbSession
       internal bool IsDeleted { get; private set; }
       bool IsInBackingStore { get; set; }
 
-      bool ScheduledForAdding => !IsInBackingStore && !IsDeleted && Document != null;
-      bool ScheduledForRemoval => IsInBackingStore && IsDeleted;
-      bool ScheduledForUpdate => IsInBackingStore && !IsDeleted;
+      bool IsScheduledForInsertion => !IsInBackingStore && !IsDeleted && Document != null;
+      bool IsScheduledForRemoval => IsInBackingStore && IsDeleted;
+      bool IsScheduledForUpdate => IsInBackingStore && !IsDeleted;
 
       internal void Delete() => IsDeleted = true;
 
@@ -34,8 +34,9 @@ partial class DocumentDbSession
          IsDeleted = false;
       }
 
-      internal void DocumentLoadedFromBackingStore(object document)
+      internal void SetLoadedDocument(object document)
       {
+         //refactor: Remove the duplicate assignment to DocumentItem.Document when loading a document.
          Document = Document = document._assert().NotNull();
          IsInBackingStore = true;
       }
@@ -44,17 +45,17 @@ partial class DocumentDbSession
 
       internal void CommitChangesToBackingStore() => _reentrancyGuard.ExecuteIfNotReEntering(() =>
       {
-         if(ScheduledForAdding)
+         if(IsScheduledForInsertion)
          {
             IsInBackingStore = true;
             _backingStore.Add(Key.Id, Document._assert().NotNull(), _persistentValues);
-         } else if(ScheduledForRemoval)
+         } else if(IsScheduledForRemoval)
          {
             var docType = Document!.GetType();
             Document = null;
             IsInBackingStore = false;
             _backingStore.Remove(Key.Id, docType);
-         } else if(ScheduledForUpdate)
+         } else if(IsScheduledForUpdate)
          {
             _backingStore.Update([new KeyValuePair<string, object>(Key.Id, Document!)], _persistentValues);
          }

@@ -49,8 +49,8 @@ sealed class SerializationSamples : ISerializationSamples
    /// <paramref name="fileName"/>.</summary>
    ISerializationSamples AddSnapshot<TTaggregate, TSnapshot>(string storedAs, TSnapshot snapshot, string fileName) where TSnapshot : notnull
    {
-      Argument.Assert(!_snapshotTypesByStoredName.TryGetValue(storedAs, out var listedAlready) || listedAlready == typeof(TSnapshot),
-                      $"Snapshots of two snapshot types are listed as stored as {storedAs}: {listedAlready?.FullName} and {typeof(TSnapshot).FullName}.");
+      Argument.Assert(!_snapshotTypesByStoredName.TryGetValue(storedAs, out var previousSnapshotType) || previousSnapshotType == typeof(TSnapshot),
+                      $"Snapshots of two snapshot types are listed as stored as {storedAs}: {previousSnapshotType?.FullName} and {typeof(TSnapshot).FullName}.");
       _snapshotTypesByStoredName[storedAs] = typeof(TSnapshot);
       return AddSample(typeof(TTaggregate), Sample.Create(StoredValueKind.Snapshot, storedAs, GetReadableTypeName(typeof(TSnapshot)), _buildDataVersions.Versions, _storedValues.SerializeSnapshot(snapshot, typeof(TSnapshot))), fileName);
    }
@@ -100,8 +100,8 @@ sealed class SerializationSamples : ISerializationSamples
    ///<summary>Stores a sample of each listed value whose shape no sample of its type has, stored or listed before it, and returns them.</summary>
    IReadOnlyList<Sample> StoreSamplesForNewShapes(IEnumerable<Sample> stored)
    {
-      var shapesGuarded = stored.Select(it => it.CoverageKey).ToHashSet(StringComparer.Ordinal);
-      return [.._listed.Where(it => shapesGuarded.Add(it.Sample.CoverageKey))
+      var coveredShapes = stored.Select(it => it.CoverageKey).ToHashSet(StringComparer.Ordinal);
+      return [.._listed.Where(it => coveredShapes.Add(it.Sample.CoverageKey))
                        .Select(it => Sample.Load(it.Sample.StoreIn(_folder, it.FileName)))];
    }
 

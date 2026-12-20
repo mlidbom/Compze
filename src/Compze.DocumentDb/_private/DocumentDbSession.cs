@@ -101,7 +101,7 @@ partial class DocumentDbSession : IDocumentDbSession
    void OnInitialLoad(object key, object value)
    {
       _entitiesByIdAndType.Add(key, value);
-      GetDocumentItem(key, value.GetType()).DocumentLoadedFromBackingStore(value);
+      GetDocumentItem(key, value.GetType()).SetLoadedDocument(value);
    }
 
    public virtual TValue GetForUpdate<TValue>(object key) where TValue : class =>

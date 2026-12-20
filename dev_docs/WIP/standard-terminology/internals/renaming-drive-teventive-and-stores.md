@@ -178,3 +178,6 @@ A **document key mutation** appends result queries and reads the affected row co
   includes the actual class when the store can identify it.
 - **Complete a taggregate history** by applying the final migration step. Distinguish superseded original
   tevents from superseded refactoring rows.
+
+A **loaded document** is tracked for insertion, removal or update. Sample checks distinguish an
+assembly's **stored version** from the full set of **stored versions** and identify **covered shapes**.
