@@ -177,12 +177,12 @@ class EndpointProcessLock
    }
 
    ///<summary>Polls for a requester and reports failures to <paramref name="pollFailures"/>.</summary>
-   async Task<HandoverRequestPollResult> PollForHandoverRequestAsync(IFailuresReportedOncePerRun pollFailures, CancellationToken cancellationToken)
+   async Task<HandoverRequestPollResult> PollForHandoverRequestAsync(IDeduplicatingFailureReporter pollFailures, CancellationToken cancellationToken)
    {
       try
       {
          var requester = await _catalog.FindProcessLockRequesterAsync(LockName, cancellationToken).caf();
-         pollFailures.ARoundSucceeded();
+         pollFailures.ReportSuccess();
          return HandoverRequestPollResult.Success(requester);
       }
 #pragma warning disable CA1031 // Report repeated poll failures once and retry at the next interval.
@@ -217,10 +217,10 @@ class EndpointProcessLock
    }
 
    ///<summary>Reports the first failed poll, each change of failure, and the first subsequent success.</summary>
-   IFailuresReportedOncePerRun CreatePollFailureReporter() =>
-      IFailuresReportedOncePerRun.New(
-         reportAFailure: failure => this.Log().Error(failure, $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) failed to poll for another process requesting it. It polls again every {HandoverRequestPollInterval}, and the log reports again only a failure that differs, and the first successful poll."),
-         reportTheRecovery: () => this.Log().Info($"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) succeeds again in polling for another process requesting it."));
+   IDeduplicatingFailureReporter CreatePollFailureReporter() =>
+      IDeduplicatingFailureReporter.New(
+         onFailure: failure => this.Log().Error(failure, $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) failed to poll for another process requesting it. It polls again every {HandoverRequestPollInterval}, and the log reports again only a failure that differs, and the first successful poll."),
+         onRecovery: () => this.Log().Info($"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) succeeds again in polling for another process requesting it."));
 
    //Ownership belongs to the process until explicit release. If a stopping phase cannot join its writers,
    //collecting a disposed endpoint must not finalize its lock file or database connection under those writers.

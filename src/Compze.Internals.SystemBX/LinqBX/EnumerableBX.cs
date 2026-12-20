@@ -37,36 +37,6 @@ public static partial class EnumerableBX
    public static bool None<T>(this IEnumerable<T> me, Func<T, bool> condition) => !me.Any(condition);
 
    /// <summary>
-   /// Chops an IEnumerable up into <paramref name="size"/> sized chunks.
-   /// </summary>
-   public static IEnumerable<IEnumerable<T>> ChopIntoSizesOf<T>(this IEnumerable<T> me, int size)
-   {
-      //refactor: The BCL's Enumerable.Chunk, since .NET 6, does this as well. Its callers could use Chunk, and then
-      //   it is public, so removing it waits for Magnus's word.
-      Argument.NotNull(me);
-
-      // ReSharper disable once GenericEnumeratorNotDisposed ReSharper is plain wrong again.
-      using var enumerator = me.GetEnumerator();
-      var yielded = size;
-      while(yielded == size)
-      {
-         yielded = 0;
-         var next = new T[size];
-         while(yielded < size && enumerator.MoveNext())
-         {
-            next[yielded++] = enumerator.Current;
-         }
-
-         if(yielded == 0)
-         {
-            yield break;
-         }
-
-         yield return yielded == size ? next : next.Take(yielded);
-      }
-   }
-
-   /// <summary>
    /// Acting on an <see cref="IEnumerable{T}"/> <paramref name="me"/> where T is an <see cref="IEnumerable{TChild}"/>
    /// returns an <see cref="IEnumerable{TChild}"/> aggregating all the TChild instances
    /// 

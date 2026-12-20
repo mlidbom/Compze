@@ -167,7 +167,7 @@ namespace Compze.Teventive.TeventStore._private;
       _sqlLayer.EnsureSchemaInitialized();
 
       var batches = StreamTevents(batchSize)
-                   .ChopIntoSizesOf(batchSize)
+                   .Chunk(batchSize)
                    .Select(batch => batch.ToList());
       foreach(var batch in batches)
       {

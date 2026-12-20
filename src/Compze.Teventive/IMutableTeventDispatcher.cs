@@ -18,7 +18,7 @@ public interface IMutableTeventDispatcher<in TTevent> : ITeventDispatcher<TTeven
    ITeventSubscriber<TTevent> Register();
 
    ///<summary>Returns true if this dispatcher has any handlers that would handle the given tevent.</summary>
-   bool Handles(TTevent tevent);
+   bool CanHandle(TTevent tevent);
 
    ///<summary>Creates a dispatcher configured by <paramref name="config"/>, or by <see cref="TeventDispatcherConfig.Default"/> when none are supplied.</summary>
 #pragma warning disable CA1000 //rationale:violation-approved:Magnus-2026-12-09: A static factory on the interface, as Compze puts its factories: no argument carries TTevent, so a generic method would need the type argument written as well.

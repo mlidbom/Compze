@@ -85,7 +85,7 @@ sealed class SubscriptionNotificationHandlers : IDisposable
       readonly SubscriptionNotificationRetry _retry;
       readonly CancellationToken _stopping;
       ///<summary>Reports the handler's failed invocations to the log once per run of them, rather than at every retry.</summary>
-      readonly IFailuresReportedOncePerRun _invocationFailures;
+      readonly IDeduplicatingFailureReporter _invocationFailures;
 
       internal Handler(IScopeFactory scopes, Func<IScopeResolver, CancellationToken, Task> handler, SubscriptionNotificationRetry retry, CancellationToken stopping)
       {
@@ -93,9 +93,9 @@ sealed class SubscriptionNotificationHandlers : IDisposable
          _retry = retry;
          _handler = handler;
          _stopping = stopping;
-         _invocationFailures = IFailuresReportedOncePerRun.New(
-            reportAFailure: failure => this.Log().Error(failure, "A best-effort subscription notification handler failed. Its invocation will be retried, and the log reports again only a failure that differs, and the invocation that succeeds."),
-            reportTheRecovery: () => this.Log().Info("A best-effort subscription notification handler that failed succeeds again."));
+         _invocationFailures = IDeduplicatingFailureReporter.New(
+            onFailure: failure => this.Log().Error(failure, "A best-effort subscription notification handler failed. Its invocation will be retried, and the log reports again only a failure that differs, and the invocation that succeeds."),
+            onRecovery: () => this.Log().Info("A best-effort subscription notification handler that failed succeeds again."));
          Stopped = TransactionScopeBX.SuppressAmbientAsync(RunAsync);
       }
 
@@ -115,7 +115,7 @@ sealed class SubscriptionNotificationHandlers : IDisposable
                {
                   await _scopes.ExecuteInIsolatedScopeAsync(scope => _handler(scope, _stopping)).caf();
                   failures = 0;
-                  _invocationFailures.ARoundSucceeded();
+                  _invocationFailures.ReportSuccess();
                }
                catch(OperationCanceledException) when(_stopping.IsCancellationRequested) { return; }
                catch(Exception failure) when(!_stopping.IsCancellationRequested)

@@ -42,7 +42,7 @@ static class AccountStatistics
       {
          initializer.EnsureInitialized(navigator);
 
-         if(new SingletonStatisticsQueryModel().HandlesTevent(tevent))
+         if(new SingletonStatisticsQueryModel().CanApplyTevent(tevent))
          {
             navigator.Execute(new DocumentDbApi().Tueries.GetForUpdate<SingletonStatisticsQueryModel>(SingletonStatisticsQueryModel.StaticId))
                      .ApplyTevent(tevent);

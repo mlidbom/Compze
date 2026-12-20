@@ -21,7 +21,7 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
    public void ApplyTevent(IPublisherTevent<TTaggregateTevent> wrappedTevent) => Apply(wrappedTevent);
 
    ///<summary>Whether <paramref name="tevent"/> would reach any applier of this query model's class: a tevent it applies nothing for changes nothing in it.</summary>
-   public bool HandlesTevent(TTaggregateTevent tevent) => HasApplier(tevent);
+   public bool CanApplyTevent(TTaggregateTevent tevent) => HasApplier(tevent);
 
    ///<summary>Applies <paramref name="history"/>, in order, to this new query model, then asserts its invariants.</summary>
    public void LoadFromHistory(IEnumerable<ITaggregateTevent<ITaggregateTevent>> history) => ApplyHistory(history);

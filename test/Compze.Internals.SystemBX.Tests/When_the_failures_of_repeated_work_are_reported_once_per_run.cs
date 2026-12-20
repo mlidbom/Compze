@@ -3,10 +3,10 @@ namespace Compze.Internals.SystemBX.Tests;
 public class When_the_failures_of_repeated_work_are_reported_once_per_run
 {
    readonly List<string> _reported = [];
-   readonly IFailuresReportedOncePerRun _failures;
+   readonly IDeduplicatingFailureReporter _failures;
 
    protected When_the_failures_of_repeated_work_are_reported_once_per_run() =>
-      _failures = IFailuresReportedOncePerRun.New(failure => _reported.Add($"failed: {failure.Message}"), () => _reported.Add("recovered"));
+      _failures = IDeduplicatingFailureReporter.New(failure => _reported.Add($"failed: {failure.Message}"), () => _reported.Add("recovered"));
 
    public class and_a_round_fails_three_times_the_same_way : When_the_failures_of_repeated_work_are_reported_once_per_run
    {
@@ -35,8 +35,8 @@ public class When_the_failures_of_repeated_work_are_reported_once_per_run
       {
          public and_then_succeeds_twice()
          {
-            _failures.ARoundSucceeded();
-            _failures.ARoundSucceeded();
+            _failures.ReportSuccess();
+            _failures.ReportSuccess();
          }
 
          [XF] public void the_recovery_is_reported_once() => _reported.Must().SequenceEqual(["failed: The file is locked.", "recovered"]);
@@ -54,8 +54,8 @@ public class When_the_failures_of_repeated_work_are_reported_once_per_run
    {
       public and_rounds_succeed_with_no_failure_before_them()
       {
-         _failures.ARoundSucceeded();
-         _failures.ARoundSucceeded();
+         _failures.ReportSuccess();
+         _failures.ReportSuccess();
       }
 
       [XF] public void nothing_is_reported() => _reported.Must().BeEmpty();
@@ -65,9 +65,9 @@ public class When_the_failures_of_repeated_work_are_reported_once_per_run
    {
       public and_no_way_to_report_the_recovery_is_given()
       {
-         var failureOnlyReporter = IFailuresReportedOncePerRun.New(failure => _reported.Add($"failed: {failure.Message}"));
+         var failureOnlyReporter = IDeduplicatingFailureReporter.New(failure => _reported.Add($"failed: {failure.Message}"));
          failureOnlyReporter.Report(new IOException("The file is locked."));
-         failureOnlyReporter.ARoundSucceeded();
+         failureOnlyReporter.ReportSuccess();
          failureOnlyReporter.Report(new IOException("The file is locked."));
       }
 
@@ -79,17 +79,17 @@ public class When_the_failures_of_repeated_work_are_reported_once_per_run
    /// the lock that decides each report.</summary>
    public class and_the_failure_s_callback_reports_a_round_that_succeeded_from_another_thread_and_waits_for_it : When_the_failures_of_repeated_work_are_reported_once_per_run
    {
-      readonly IFailuresReportedOncePerRun _reentrantReporter;
+      readonly IDeduplicatingFailureReporter _reentrantReporter;
       bool _recoveryReportedBeforeTimeout;
 
       public and_the_failure_s_callback_reports_a_round_that_succeeded_from_another_thread_and_waits_for_it()
       {
-         _reentrantReporter = IFailuresReportedOncePerRun.New(
+         _reentrantReporter = IDeduplicatingFailureReporter.New(
             failure =>
             {
                _reported.Add($"failed: {failure.Message}");
 #pragma warning disable VSTHRD002 // The callback is synchronous: waiting in it for the other thread is what this specifies.
-               _recoveryReportedBeforeTimeout = Task.Run(() => _reentrantReporter!.ARoundSucceeded()).Wait(TimeSpan.FromSeconds(10));
+               _recoveryReportedBeforeTimeout = Task.Run(() => _reentrantReporter!.ReportSuccess()).Wait(TimeSpan.FromSeconds(10));
 #pragma warning restore VSTHRD002
             },
             () => _reported.Add("recovered"));

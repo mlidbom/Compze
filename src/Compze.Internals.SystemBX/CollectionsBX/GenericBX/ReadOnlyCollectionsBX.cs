@@ -1,6 +1,6 @@
 namespace Compze.Internals.SystemBX.CollectionsBX.GenericBX;
 
-public static class ReadonlyCollectionsBX
+public static class ReadOnlyCollectionsBX
 {
    //review: AddToCopy and SetInCopy return a mutable copy of a read-only collection, where the BCL's ImmutableDictionary.Add and
    //   ImmutableHashSet.Add do the job.

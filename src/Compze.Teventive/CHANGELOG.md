@@ -4,6 +4,14 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.93.0-alpha
+
+- **Renamed for standard terms, with no change in behavior.** Replace each sname on the left with the one on the right:
+  - `IMutableTeventDispatcher<TTevent>.Handles(tevent)` → `CanHandle(tevent)`
+  - the parameters `runBeforeHandlers` and `runAfterHandlers` of `ITeventSubscriber<TTevent>.BeforeHandlers` and
+    `AfterHandlers` → `action`
+  - the parameter `theTevent` of `ITeventiveInternals.PublishInternal` → `tevent`
+
 ## 0.92.0-alpha
 
 - **Breaking change. Compze now requires Compze.DependencyInjection 0.72.0-alpha.** Rebuild consumers against the new

@@ -67,7 +67,7 @@ partial class TessagingConnection
       readonly TessageHolderStep _step = new("waiting for its send loop to start");
       ///<summary>Reports the failed deliveries of each tessage to the log once per run of them, rather than at every attempt: the head of<br/>
       /// the queue is retried, backing off, until it is delivered.</summary>
-      readonly IFailuresReportedOncePerRunForEach<TessageId> _deliveryFailures;
+      readonly IDeduplicatingFailureReporter<TessageId> _deliveryFailures;
 
       internal ExactlyOnceDeliveryStream(TessagingConnection connection, Outbox.ITessageStorage tessageStorage, Outbox.Numbering numbering, Outbox.Cleanup cleanup)
       {
@@ -75,9 +75,9 @@ partial class TessagingConnection
          _tessageStorage = tessageStorage;
          _numbering = numbering;
          _cleanup = cleanup;
-         _deliveryFailures = IFailuresReportedOncePerRunForEach.New<TessageId>(
-            reportAFailure: (tessageId, failure) => this.Log().Warning(failure, $"Delivery failed for tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}. It is retried, backing off, and the log reports again only a failure that differs, and the delivery that succeeds."),
-            reportTheRecovery: tessageId => this.Log().Info($"Delivered tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}, after failed deliveries."));
+         _deliveryFailures = IDeduplicatingFailureReporter.New<TessageId>(
+            onFailure: (tessageId, failure) => this.Log().Warning(failure, $"Delivery failed for tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}. It is retried, backing off, and the log reports again only a failure that differs, and the delivery that succeeds."),
+            onRecovery: tessageId => this.Log().Info($"Delivered tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}, after failed deliveries."));
       }
 
       ///<summary>Takes <paramref name="transportTessages"/> into the queue together, each unless the queue holds it already: the send<br/>
@@ -267,7 +267,7 @@ partial class TessagingConnection
          }
 
          this.Log().Debug($"Delivered {batch.Count} tessage(s), the first {pending.TessageId}, to endpoint {_connection.EndpointInformation.Id}");
-         _deliveryFailures.ARoundSucceeded(pending.TessageId);
+         _deliveryFailures.ReportSuccess(pending.TessageId);
          //The peer confirmed durable admission. Settle these exact receiver rows before retiring the stream.
          _step.StartStep(batch.Count == 1 ? "marking it as received" : $"marking it as received, with the {batch.Count - 1} tessages after it", pending.TessageId);
          _tessageStorage.MarkAsReceivedAsync([..batch.Select(it => it.TessageId)], _connection.EndpointInformation.Id).GetAwaiter().GetResult();

@@ -11,7 +11,7 @@ stored name declared, a type id mapping removed, or a member that no longer gets
 public class What_earlier_builds_stored_reads_back
 {
    [Fact] public void Every_sample_reads_back_with_nothing_lost() =>
-      ISerializationSamples.In("SerializationSamples", [typeof(VocabNote).Assembly], types => types.MapTypesFromAssemblyContaining<VocabNote>())
+      ISerializationSamples.FromFolder("SerializationSamples", [typeof(VocabNote).Assembly], types => types.MapTypesFromAssemblyContaining<VocabNote>())
                            .Snapshot<VocabNote, VocabSnapshot>(AVocabWithEveryMemberSet())
                            .Tevent<User>(new UserRegistered(userId, "someone@example.com"))
                            .Tessage(new RenameVocab(vocabId, "to eat"))
@@ -26,7 +26,7 @@ public class What_earlier_builds_stored_reads_back
   their type ids. Compze's own are declared for you. Also declare each assembly whose serialized data version the
   samples need to record, even when its mapper maps no types. If the samples need neither your type ids nor your
   versions, you can omit the third argument and call
-  `ISerializationSamples.In("SerializationSamples", [typeof(VocabNote).Assembly])`.
+  `ISerializationSamples.FromFolder("SerializationSamples", [typeof(VocabNote).Assembly])`.
 - **`Snapshot<TTaggregate, TSnapshot>`:** a taggregate's snapshot, as a memory image state store persists it. Its class's
   samples are known by the class's TypeId, `Snapshot<VocabNote, VocabSnapshot>(aVocab)`, which needs the class mapped
   in an assembly declared to the samples, or by a name of the class's own that outlives renaming it, such as the folder

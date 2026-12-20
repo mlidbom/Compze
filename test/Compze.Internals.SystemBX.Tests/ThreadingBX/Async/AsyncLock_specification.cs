@@ -365,7 +365,7 @@ public class AsyncLock_specification : UniversalTestBase
       [XF] public async Task exception_message_includes_blocking_thread_stack_trace()
       {
          var asyncLock = IAsyncLock.New(LockTimeout.Milliseconds(50));
-         asyncLock.SetTimeToWaitForStackTrace(WaitTimeout.Seconds(.5));
+         asyncLock.SetStackTraceFetchTimeout(WaitTimeout.Seconds(.5));
          var firstTaskTookLockGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "firstTaskTookLockGate");
 
          var firstTask = Task.RunOnDedicatedThreadAsync(() => HoldLockForStackTrace(asyncLock, firstTaskTookLockGate));

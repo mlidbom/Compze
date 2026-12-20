@@ -38,7 +38,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    readonly CancellationTokenSource _disposing = new();
    readonly Task _participating;
    ///<summary>Reports the first connection failure and changes in the failure until the connection recovers.</summary>
-   readonly IFailuresReportedOncePerRun _connectionFailures;
+   readonly IDeduplicatingFailureReporter _connectionFailures;
 
    ///<summary>Opens the registry named <paramref name="registryName"/> on the <see cref="EndpointRegistryServer"/> that<br/>
    /// listens at <paramref name="serverAddress"/>: an <see cref="IPEndPoint"/>, or a <see cref="DnsEndPoint"/> for a<br/>
@@ -49,7 +49,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    {
       _registryName = registryName;
       _serverAddress = serverAddress;
-      _connectionFailures = IFailuresReportedOncePerRun.New(failure => this.Log().Warning($"The registry '{_registryName}' has no connection to its registry server at {_serverAddress}: {DescribeConnectionFailure(failure)}. It lists no endpoints until it has one, and tries to connect every {ReconnectInterval.TotalSeconds} s; the log reports again only an attempt that fails another way."));
+      _connectionFailures = IDeduplicatingFailureReporter.New(failure => this.Log().Warning($"The registry '{_registryName}' has no connection to its registry server at {_serverAddress}: {DescribeConnectionFailure(failure)}. It lists no endpoints until it has one, and tries to connect every {ReconnectInterval.TotalSeconds} s; the log reports again only an attempt that fails another way."));
       _participating = Task.RunOnDedicatedThreadAsync(ParticipateUntilDisposed);
    }
 
@@ -193,7 +193,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
 
    void ReportConnectionEstablished()
    {
-      _connectionFailures.ARoundSucceeded();
+      _connectionFailures.ReportSuccess();
       this.Log().Info($"The registry '{_registryName}' is connected to its registry server at {_serverAddress}.");
    }
 

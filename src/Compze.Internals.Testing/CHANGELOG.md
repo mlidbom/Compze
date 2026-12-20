@@ -4,6 +4,13 @@ All notable changes to Compze.Internals.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.93.0-alpha
+
+- **Renamed for standard terms, with no change in behavior.** Replace each sname on the left with the one on the right:
+  - `TestEnv.PerformanceTestsAssertTheirTimings` → `TestEnv.PerformanceTimingAssertionsEnabled`
+  - the parameter `maxTries` of `TimeAsserter.Execute`, `ExecuteThreaded`, `ExecuteThreadedLowOverhead` and
+    `ExecuteAsync` → `maxAttempts`
+
 ## 0.92.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

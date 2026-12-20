@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.TeventStore.Typermedia will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.93.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.92.0-alpha
 
 - **Breaking change. Compze now requires Compze.DependencyInjection 0.72.0-alpha.** Rebuild consumers against the new

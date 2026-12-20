@@ -21,18 +21,4 @@ public class LinqExtensionsTests : UniversalTestBase
       var flattened = nestedInts.Flatten<List<int>, int>().ToList();
       flattened.Must().DeepEqual(1.Through(7).ToList());
    }
-
-   [XF]
-   public void ChoppingFollowedBySelectManyShouldEqualOriginalSequence()
-   {
-      var numbersFromOneToHundred = 1.Through(10003).ChopIntoSizesOf(10).SelectMany(me => me);
-      numbersFromOneToHundred.Must().SequenceEqual(1.Through(10003));
-   }
-
-   [XF]
-   public void ChoppingListIntoListSizeChunksShouldReturnOnlyOneChunk()
-   {
-      var oneEntry = 1.Through(10).ChopIntoSizesOf(10);
-      oneEntry.Count().Must().Be(1);
-   }
 }

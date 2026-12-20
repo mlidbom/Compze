@@ -66,7 +66,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
    readonly CancellationTokenSource _reconcileLoopCancellation = new();
    ///<summary>Reports to the log the registered endpoint addresses the reconciliation passes fail to connect to, once per run of failures<br/>
    /// of each, rather than at every pass.</summary>
-   readonly IFailuresReportedOncePerRunForEach<EndpointAddress> _connectionFailures;
+   readonly IDeduplicatingFailureReporter<EndpointAddress> _connectionFailures;
    ///<summary>The registry's membership at the last reconciliation pass, this endpoint's own address left out: so that the next<br/>
    /// pass clears connection failures for removed addresses.</summary>
    HashSet<EndpointAddress> _previousRegisteredAddresses = [];
@@ -105,9 +105,9 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
       _instance = instance;
       _taskRunner = taskRunner;
       _fatalFailures = fatalFailures;
-      _connectionFailures = IFailuresReportedOncePerRunForEach.New<EndpointAddress>(
-         reportAFailure: (address, failure) => this.Log().Warning(failure, $"Connecting to registered endpoint address {address.Uri} failed; will retry on each reconciliation pass, and the log reports again only a failure that differs, and the connection that succeeds."),
-         reportTheRecovery: address => this.Log().Info($"Connecting to registered endpoint address {address.Uri} succeeds again."));
+      _connectionFailures = IDeduplicatingFailureReporter.New<EndpointAddress>(
+         onFailure: (address, failure) => this.Log().Warning(failure, $"Connecting to registered endpoint address {address.Uri} failed; will retry on each reconciliation pass, and the log reports again only a failure that differs, and the connection that succeeds."),
+         onRecovery: address => this.Log().Info($"Connecting to registered endpoint address {address.Uri} succeeds again."));
    }
 
    public async Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, EndpointAddressAnnouncement ownAnnouncement, CancellationToken cancellationToken)
@@ -196,7 +196,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
          try
          {
             await ConnectAsync(address, current, cancellationToken).caf();
-            _connectionFailures.ARoundSucceeded(address);
+            _connectionFailures.ReportSuccess(address);
          }
          //Topology churn, not a bug: a listed address may have just crashed (the liveness filter has not pruned it yet) or not
          //be listening yet, or the endpoint there failed to respond, which is that endpoint's to handle. The next pass retries;
@@ -233,7 +233,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
    void ClearConnectionFailuresForRemovedAddresses(HashSet<EndpointAddress> registeredAddresses)
    {
       foreach(var address in _previousRegisteredAddresses.Where(address => !registeredAddresses.Contains(address)))
-         _connectionFailures.Forget(address);
+         _connectionFailures.Reset(address);
       _previousRegisteredAddresses = registeredAddresses;
    }
 

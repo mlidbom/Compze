@@ -4,6 +4,12 @@ All notable changes to Compze.Serialization.Testing, named Compze.Serialization.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.93.0-alpha
+
+- **Renamed for standard terms, with no change in behavior:** `ISerializationSamples.In(folder, …)` →
+  `ISerializationSamples.FromFolder(folder, …)`, and its parameter `assembliesOfTheStoredClasses` →
+  `storedClassAssemblies`. The samples in the folder are read as before.
+
 ## 0.92.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
