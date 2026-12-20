@@ -125,7 +125,7 @@ class EndpointProcessLock
    /// holds it. <paramref name="cancellationToken"/> cancels the wait.</summary>
    async Task TakeTheLockAskingItsHolderAsync(WaitTimeout waitingAtMost, CancellationToken cancellationToken)
    {
-      var take = await _catalog.TryTakeProcessLockAskingItsHolderAsync(LockName, Purpose, waitingAtMost, ReportTheLockLostWhileHeld, cancellationToken).caf();
+      var take = await _catalog.TryTakeProcessLockWithHandoverAsync(LockName, Purpose, waitingAtMost, ReportTheLockLostWhileHeld, cancellationToken).caf();
       if(take.Hold is {} hold)
       {
          KeepTheHold(hold);
@@ -134,7 +134,7 @@ class EndpointProcessLock
 
       var whereTheLockIs = await WhereTheLockIsAsync().caf();
       var heldBy = await HeldByAsync().caf();
-      throw new EndpointAlreadyRunningInAnotherProcessException(take.TimeItAsked is {} timeItAsked
+      throw new EndpointAlreadyRunningInAnotherProcessException(take.RequestDuration is {} timeItAsked
          ? $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which didn't respond to this process's request to hand the endpoint over "
          + $"within the {InSeconds(timeItAsked)} this process gave it: its process lock {whereTheLockIs} is still held {heldBy}. A process that runs the endpoint responds only if it "
          + $"declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.EnableProcessHandover)}, and responds by running the work it declares "
@@ -156,12 +156,12 @@ class EndpointProcessLock
 
    ///<summary>Where the lock is, for a refusal to name: in the domain database, named with its server as a connection to it names them, such<br/>
    /// as <c>in the domain database Orders on server DBSERVER1</c>, so that whoever reads the refusal can go straight to that server's live locks.</summary>
-   async Task<string> WhereTheLockIsAsync() => $"in the domain database {await _catalog.TheDatabaseAsync().caf()}";
+   async Task<string> WhereTheLockIsAsync() => $"in the domain database {await _catalog.GetDatabaseDescriptionAsync().caf()}";
 
    ///<summary>Whom the lock is held by, as the holder it took it recorded, for a refusal: so it is held, by a live process. For a holder with<br/>
    /// no record, why it may have none.</summary>
    async Task<string> HeldByAsync() =>
-      await _catalog.ProcessLockHolderAsync(LockName).caf()
+      await _catalog.FindProcessLockHolderAsync(LockName).caf()
    ?? "by a process that hasn't recorded itself as its holder: either it took the lock this instant, or its record is gone, "
     + "as when the domain database was emptied while the process held the lock, such as by a pool that emptied the database while a test still used it";
 
@@ -204,7 +204,7 @@ class EndpointProcessLock
    {
       try
       {
-         var asker = await _catalog.WhoAsksForTheProcessLockAsync(LockName, stopLooking).caf();
+         var asker = await _catalog.FindProcessLockRequesterAsync(LockName, stopLooking).caf();
          failuresOfTheLooks.ARoundSucceeded();
          return ALookForAnAsk.ThatFound(asker);
       }

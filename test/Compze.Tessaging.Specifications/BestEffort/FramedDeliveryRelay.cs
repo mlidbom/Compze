@@ -39,7 +39,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       {
          while(!Stopping.IsCancellationRequested)
          {
-            var client = await AcceptConnectionOrNullWhenStoppingAsync(Stopping);
+            var client = await AcceptConnectionUntilStoppedAsync(Stopping);
             if(client == null) return;
             connections.Add(ForwardAsync(client, Stopping));
          }
@@ -47,7 +47,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       finally { await Task.WhenAll(connections); }
    }
 
-   async Task<Stream?> AcceptConnectionOrNullWhenStoppingAsync(CancellationToken stopping)
+   async Task<Stream?> AcceptConnectionUntilStoppedAsync(CancellationToken stopping)
    {
       if(_tcp != null)
       {
@@ -103,25 +103,25 @@ sealed class FramedDeliveryRelay : DeliveryRelay
          while(true)
          {
             var request = await ReadFrameAsync(client, stopping);
-            var kind = KindOf(request);
+            var kind = GetExchangeKind(request);
             if(kind == Exchange.ExactlyOnceTessages && request[sizeof(int)] == FramedConnectionWire.RequestFrame)
-               foreach(var delivery in ExactlyOnceDeliveriesIn(request)) Forwarding(delivery);
+               foreach(var delivery in ReadExactlyOnceDeliveries(request)) Forwarding(delivery);
             if(await DropAsync(kind, At.Request, stopping)) return;
             await server.WriteAsync(request, stopping);
             if(request[sizeof(int)] != FramedConnectionWire.RequestFrame) continue;
             var reply = await ReadFrameAsync(server, stopping);
             if(await DropAsync(kind, At.Reply, stopping)) return;
             if(ServeLegacyAdvertisement && kind == Exchange.Advertisement && reply[5] == FramedConnectionWire.Success)
-               reply = WithLegacyAdvertisement(reply);
+               reply = CreateLegacyAdvertisementReply(reply);
             await client.WriteAsync(reply, stopping);
          }
       }
    }
 
-   ///<summary>The exactly-once tessages' deliveries that <paramref name="request"/> asks for: after the frame's header and its empty<br/>
+   ///<summary>Reads the exactly-once deliveries in <paramref name="request"/>. After the frame's header and its empty<br/>
    /// extension block come their sender and their count, then for each the tessage's id, its type's id and name and its body, each<br/>
    /// a length and UTF-8, then its sequence number and its declared predecessor.</summary>
-   static IReadOnlyList<ExactlyOnceDelivery> ExactlyOnceDeliveriesIn(byte[] request)
+   static IReadOnlyList<ExactlyOnceDelivery> ReadExactlyOnceDeliveries(byte[] request)
    {
       using var reader = new BinaryReader(new MemoryStream(request, sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort), request.Length - (sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort))), Encoding.UTF8);
       ReadString(); //Their sender.
@@ -140,7 +140,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       string ReadString() => Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadInt32()));
    }
 
-   static Exchange KindOf(byte[] frame) => frame[sizeof(int) + 1] switch
+   static Exchange GetExchangeKind(byte[] frame) => frame[sizeof(int) + 1] switch
    {
       1 => Exchange.ExactlyOnceTessages,
       7 => Exchange.BestEffortTevent,
@@ -148,7 +148,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       _ => Exchange.Other
    };
 
-   byte[] WithLegacyAdvertisement(byte[] response)
+   byte[] CreateLegacyAdvertisementReply(byte[] response)
    {
       // The response header is followed by the empty extension block, then the length-prefixed UTF-8 payload.
       var exchangeId = BinaryPrimitives.ReadUInt64LittleEndian(response.AsSpan(sizeof(int) + 2));

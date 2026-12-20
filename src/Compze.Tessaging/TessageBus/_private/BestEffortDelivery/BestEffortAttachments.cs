@@ -35,13 +35,13 @@ sealed class BestEffortAttachments(EndpointInstance instance, SubscriptionNotifi
 
    internal void Detach(EndpointId peer) => _monitor.Locked(() => _attached.Remove(peer));
 
-   internal void CheckNewSubscribersOnCommit(long atPublication, Type wrapperType)
+   internal void CheckNewSubscribersOnCommit(long publicationAttachmentNumber, Type wrapperType)
    {
-      if(atPublication == Number) return;
+      if(publicationAttachmentNumber == Number) return;
       _monitor.Locked(() =>
       {
          foreach(var attachment in _attached.Values)
-            if(attachment.ActivatedSince(atPublication, wrapperType)) attachment.NotifyDeliveryStartedOrResumed();
+            if(attachment.HasMatchingSubscriptionSince(publicationAttachmentNumber, wrapperType)) attachment.NotifyDeliveryStartedOrResumed();
       });
    }
 

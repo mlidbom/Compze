@@ -25,7 +25,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
       var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
-      _connectionFactory.UseCommand(command => TheInsertOfTheTessageAndItsDispatchingRows(command, tessageWithReceivers, internedTypeId).ExecuteNonQuery());
+      _connectionFactory.UseCommand(command => ConfigureTessageAndDispatchInsertCommand(command, tessageWithReceivers, internedTypeId).ExecuteNonQuery());
    }
 
    public async Task SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken)
@@ -34,12 +34,12 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
       // inside a held one deadlocks the pool.
       cancellationToken.ThrowIfCancellationRequested();
       var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
-      await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheTessageAndItsDispatchingRows(command, tessageWithReceivers, internedTypeId).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+      await _connectionFactory.UseCommandAsync(async command => await ConfigureTessageAndDispatchInsertCommand(command, tessageWithReceivers, internedTypeId).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }
 
    ///<summary>The insert of the tessage row, and of one dispatching row for each receiver, with no sequence number: the outbox's<br/>
    /// numbering numbers it once it is committed.</summary>
-   MySqlCommand TheInsertOfTheTessageAndItsDispatchingRows(MySqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, int internedTypeId)
+   MySqlCommand ConfigureTessageAndDispatchInsertCommand(MySqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, int internedTypeId)
    {
       command
         .SetCommandText(
@@ -107,7 +107,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
             return await command.ExecuteNonQueryAsync().caf();
          }).caf();
 
-   public async Task<IReadOnlyList<TessageId>> GetTheReceivedTessagesNoPredecessorNeedsAsync(EndpointId receiverId, int most, CancellationToken cancellationToken) =>
+   public async Task<IReadOnlyList<TessageId>> GetDeletableReceivedTessageIdsAsync(EndpointId receiverId, int maxCount, CancellationToken cancellationToken) =>
       await _connectionFactory.ReadRowsAsync(
          command =>
          {
@@ -119,20 +119,20 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
                         WHERE d.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
                           AND d.{DispatchingTable.IsReceived} = 1
                           AND d.{DispatchingTable.IsStranded} = 0
-                          AND d.{DispatchingTable.DeliveryStreamSequenceNumber} < ({TheFloorOfTheStream})
+                          AND d.{DispatchingTable.DeliveryStreamSequenceNumber} < ({StreamFloorQuery})
                         ORDER BY d.{DispatchingTable.DeliveryStreamSequenceNumber}
                         LIMIT @Most
 
                         """)
                    .AddParameter(DispatchingTable.EndpointId, receiverId.Value)
-                   .AddParameter("Most", most);
+                   .AddParameter("Most", maxCount);
          },
          reader => new TessageId(reader.GetGuid(0)),
          cancellationToken).caf();
 
-   ///<summary>The pair's floor, as <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetTheReceivedTessagesNoPredecessorNeedsAsync"/> says:<br/>
+   ///<summary>The pair's floor, as <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeletableReceivedTessageIdsAsync"/> says:<br/>
    /// its last received sequence number below its first unreceived one. Null when nothing below the first unreceived one is received.</summary>
-   string TheFloorOfTheStream =>
+   string StreamFloorQuery =>
       $"""
        SELECT MAX(received.{DispatchingTable.DeliveryStreamSequenceNumber})
        FROM {_tables.OutboxTessageDispatching} received
@@ -148,7 +148,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
 
    //An IN list can scan the receiver's index, locking even the unnumbered rows a round is updating, as in MarkAsReceivedAsync.
    //Each statement drives one lookup of a whole unique key per id, in the order of the ids.
-   public async Task ForgetAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)
+   public async Task DeleteReceivedTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)
    {
       if(tessageIds.Count == 0) return;
       var ordered = tessageIds.OrderBy(it => it.Value).ToList();
@@ -185,7 +185,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
          }, cancellationToken).caf();
    }
 
-   public async Task<bool> RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
+   public async Task<bool> MarkStrandedTessageAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
    {
       await _connectionFactory.UseCommandAsync(
          async command => await command

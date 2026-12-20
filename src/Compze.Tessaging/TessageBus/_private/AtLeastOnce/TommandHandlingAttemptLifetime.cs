@@ -6,27 +6,27 @@ namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
 ///<summary>Arbitrates a domain method's return, timeout and endpoint stop. Its time, by the <see cref="InboxClock"/>, starts on the<br/>
 /// invoking thread after dependencies have been resolved. Timing ends at the winning decision, even if cancellation cleanup runs longer.</summary>
-sealed class TommandTryLifetime : IAsyncDisposable
+sealed class TommandHandlingAttemptLifetime : IAsyncDisposable
 {
    readonly InboxClock _clock;
-   readonly TimeSpan _limit;
+   readonly TimeSpan _timeout;
    readonly CancellationToken _stopping;
    readonly CancellationTokenSource _cancel = new();
    readonly CancellationTokenRegistration _stopRegistration;
-   readonly InboxClock.Alarm _timeIsUp;
+   readonly InboxClock.Alarm _timeoutAlarm;
    readonly IMonitor _monitor = IMonitor.New();
    readonly TaskCompletionSource<End> _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
    Task _notifying = Task.CompletedTask;
-   long? _began;
+   long? _invocationStartedAt;
 
    internal enum End { Returned, BindingFailed, Stopped, TimedOut }
 
-   internal TommandTryLifetime(InboxClock clock, TimeSpan limit, CancellationToken stopping)
+   internal TommandHandlingAttemptLifetime(InboxClock clock, TimeSpan timeout, CancellationToken stopping)
    {
       _clock = clock;
-      _limit = limit;
+      _timeout = timeout;
       _stopping = stopping;
-      _timeIsUp = clock.NewAlarm(TimeMayBeUp);
+      _timeoutAlarm = clock.CreateAlarm(OnTimeoutAlarm);
       _stopRegistration = stopping.Register(() => _monitor.Locked(() => Finish(End.Stopped)));
    }
 
@@ -36,41 +36,41 @@ sealed class TommandTryLifetime : IAsyncDisposable
    internal TimeSpan Elapsed { get; private set; }
 
    ///<summary>Called immediately before entering the consumer method.</summary>
-   internal void BeginInvocation() => _monitor.Locked(() =>
+   internal void StartInvocation() => _monitor.Locked(() =>
    {
       _stopping.ThrowIfCancellationRequested();
-      _began = _clock.Timestamp();
-      _timeIsUp.SetToRingIn(_limit, LongestAlarm);
+      _invocationStartedAt = _clock.Timestamp();
+      _timeoutAlarm.Schedule(_timeout, MaxAlarmDelay);
    });
 
    ///<summary>Called as the bound method returns or throws, or when preparing to call it failed.</summary>
-   internal void Returned() => _monitor.Locked(() =>
+   internal void OnInvocationEnded() => _monitor.Locked(() =>
    {
       if(_ended.Task.IsCompleted) return;
       if(_stopping.IsCancellationRequested) Finish(End.Stopped);
-      else if(_began == null) Finish(End.BindingFailed);
-      else Finish(TimeSinceInvocationBegan >= _limit ? End.TimedOut : End.Returned);
+      else if(_invocationStartedAt == null) Finish(End.BindingFailed);
+      else Finish(InvocationDuration >= _timeout ? End.TimedOut : End.Returned);
    });
 
-   TimeSpan TimeSinceInvocationBegan => _began is not {} start ? TimeSpan.Zero : _clock.ElapsedSince(start);
+   TimeSpan InvocationDuration => _invocationStartedAt is not {} start ? TimeSpan.Zero : _clock.ElapsedSince(start);
 
    ///<summary>The longest a timer can be set for, about 24 days: a longer limit sets it again when it rings.</summary>
-   static readonly TimeSpan LongestAlarm = TimeSpan.FromMilliseconds(int.MaxValue);
+   static readonly TimeSpan MaxAlarmDelay = TimeSpan.FromMilliseconds(int.MaxValue);
 
-   void TimeMayBeUp() => _monitor.Locked(() =>
+   void OnTimeoutAlarm() => _monitor.Locked(() =>
    {
-      if(_began == null || _ended.Task.IsCompleted) return;
+      if(_invocationStartedAt == null || _ended.Task.IsCompleted) return;
       if(_stopping.IsCancellationRequested) { Finish(End.Stopped); return; }
-      var left = _limit - TimeSinceInvocationBegan;
-      if(left <= TimeSpan.Zero) Finish(End.TimedOut);
-      else _timeIsUp.SetToRingIn(left, LongestAlarm);
+      var remaining = _timeout - InvocationDuration;
+      if(remaining <= TimeSpan.Zero) Finish(End.TimedOut);
+      else _timeoutAlarm.Schedule(remaining, MaxAlarmDelay);
    });
 
    void Finish(End end)
    {
       if(_ended.Task.IsCompleted) return;
       EndedUtc = _clock.UtcNow;
-      Elapsed = end == End.TimedOut ? _limit : TimeSinceInvocationBegan;
+      Elapsed = end == End.TimedOut ? _timeout : InvocationDuration;
       if(end is End.Stopped or End.TimedOut) _notifying = _cancel.CancelAsync();
       _ended.SetResult(end);
    }
@@ -78,7 +78,7 @@ sealed class TommandTryLifetime : IAsyncDisposable
    public async ValueTask DisposeAsync()
    {
       await _stopRegistration.DisposeAsync().caf();
-      _timeIsUp.Dispose();
+      _timeoutAlarm.Dispose();
       await _monitor.Locked(() => _notifying).caf();
       _cancel.Dispose();
    }

@@ -20,7 +20,7 @@ namespace Compze.Tessaging.Specifications.BestEffort;
 
 public partial class Given_a_best_effort_publication
 {
-   [PCT] public async Task the_publishers_testing_host_comes_to_rest_and_disposes_after_delivery_to_a_production_host()
+   [PCT] public async Task the_publishers_testing_host_has_no_tessages_in_flight_and_disposes_after_delivery_to_a_production_host()
    {
       using var discovery = new ControlledEndpointDiscovery();
       await using var receiving = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
@@ -42,7 +42,7 @@ public partial class Given_a_best_effort_publication
       (await subscriber.NextAsync()).Must().Be(1);
    }
 
-   [PCT] public Task a_second_testing_host_counts_the_tevent_while_handling_it_and_both_hosts_come_to_rest() =>
+   [PCT] public Task a_second_testing_host_counts_the_tevent_while_handling_it_and_both_hosts_finish_with_no_tessages_in_flight() =>
       PublishBetweenTestingHostsAsync(retireConnectionWhileHandling: false);
 
    [PCT] public Task retiring_the_connection_ends_delivery_while_the_other_host_still_counts_handling() =>
@@ -83,13 +83,13 @@ public partial class Given_a_best_effort_publication
 
    static async Task<BestEffortEndpoint> StartPublisherAsync(TestingEndpointHost host, ControlledEndpointDiscovery discovery, ControlledEndpointDiscovery.Peer subscriber)
    {
-      var sender = host.RegisterEndpoint(new Publisher(), new DiscoverThrough(host.EnvironmentWithoutEndpointRegistry, discovery));
+      var sender = host.RegisterEndpoint(new Publisher(), new ControlledDiscoveryEnvironment(host.EnvironmentWithoutEndpointRegistry, discovery));
       await host.StartAsync();
       await discovery.DiscoverAsync(sender, subscriber);
       return sender;
    }
 
-   sealed class DiscoverThrough(IEndpointEnvironment environment, ControlledEndpointDiscovery discovery) : IEndpointEnvironment
+   sealed class ControlledDiscoveryEnvironment(IEndpointEnvironment environment, ControlledEndpointDiscovery discovery) : IEndpointEnvironment
    {
       readonly IEndpointEnvironment _environment = environment;
       readonly ControlledEndpointDiscovery _discovery = discovery;

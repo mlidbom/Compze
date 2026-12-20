@@ -5,7 +5,7 @@ using Compze.Tessaging.Endpoints.Discovery;
 namespace Compze.Tessaging.Specifications.BestEffort;
 
 ///<summary>A listener the publisher discovers in place of its subscriber. It forwards to the real listener until the
-/// specification drops a particular request or reply, keeping the advertised address for the next exchange.</summary>
+/// specification drops a particular request or reply, preserving the advertised address for the next exchange.</summary>
 abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
 {
    internal enum Exchange { Other, Advertisement, BestEffortTevent, DeliveryStartedOrResumedNotice, SubscriberConfirmation, ExactlyOnceTessages }
@@ -71,15 +71,15 @@ abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
       if(at == At.Request && exchange is Exchange.DeliveryStartedOrResumedNotice or Exchange.SubscriberConfirmation)
          Interlocked.Increment(ref _notificationExchanges);
       if(!_interruptions.TryRemove((exchange, at), out var interruption)) return false;
-      using var untilConnectionOrRelayStops = CancellationTokenSource.CreateLinkedTokenSource(stopping, Stopping);
-      return await interruption.ShouldDropAsync(untilConnectionOrRelayStops.Token);
+      using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(stopping, Stopping);
+      return await interruption.ShouldDropAsync(linkedCancellation.Token);
    }
 
    internal sealed class Interruption
    {
       readonly TaskCompletionSource _arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
       readonly TaskCompletionSource<bool> _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
-      internal Task Arrived => _arrived.Task.WaitAsync(BaselineTopology.Patience);
+      internal Task Arrived => _arrived.Task.WaitAsync(BaselineTopology.WaitTimeout);
       internal void Drop() => _release.TrySetResult(true);
       internal void Forward() => _release.TrySetResult(false);
       internal async Task<bool> ShouldDropAsync(CancellationToken stopping)

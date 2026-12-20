@@ -1,7 +1,6 @@
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
-///<summary>An exactly-once endpoint's ordering partitions, as its application takes them offline and brings them back: its inbox's<br/>
-/// handling, which keeps an offline partition's tessages out of its line.</summary>
+///<summary>Suspends and resumes dispatch for an ordering partition. Offline partitions hold their tessages outside the ready queue.</summary>
 sealed class OrderingPartitions : IOrderingPartitions
 {
    readonly Inbox.HandlerExecutionEngine _handling;

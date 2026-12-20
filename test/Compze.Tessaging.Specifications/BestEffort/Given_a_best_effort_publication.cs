@@ -59,7 +59,7 @@ public partial class Given_a_best_effort_publication
       (await subscriber.NextAsync()).Must().Be(4);
    }
 
-   [PCT] public async Task required_and_remembered_subscribers_take_one_shared_serialization()
+   [PCT] public async Task required_and_known_subscribers_share_one_serialization()
    {
       using var discovery = new ControlledEndpointDiscovery();
       var first = new OrdinarySubscriber();
@@ -129,15 +129,15 @@ public partial class Given_a_best_effort_publication
          await discovery.DiscoverAsync(sending, new(first, typeof(TheAnswerTuery)), new(second, typeof(AddTuery)));
          (await ordinary.NextAsync()).Must().Be(1);
          await publisher.PublishAsync(new CountedPublication());
-         throw new RollBackThePublications();
-      })).Must().ThrowAsync<RollBackThePublications>();
+         throw new PublicationRollbackException();
+      })).Must().ThrowAsync<PublicationRollbackException>();
 
       Invoking(() => scopes.ExecuteUnitOfWork(work =>
       {
          var publisher = work.Resolve<IUnitOfWorkTeventPublisher>();
          for(var index = 0; index < 10_000; index++) publisher.Publish(new CountedPublication());
-         throw new RollBackThePublications();
-      })).Must().Throw<RollBackThePublications>();
+         throw new PublicationRollbackException();
+      })).Must().Throw<PublicationRollbackException>();
       await sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new CountedPublication { Number = 2 });
       (await ordinary.NextAsync()).Must().Be(2);
       (await optOut.NextAsync()).Must().Be(2);
@@ -156,26 +156,26 @@ public partial class Given_a_best_effort_publication
       await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery)));
 
       var scopes = sending.ServiceLocator.Resolve<IScopeFactory>();
-      var asTheFirstCompletes = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "AsTheFirstUnitOfWorkCompletes");
+      var firstCompletionGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "AsTheFirstUnitOfWorkCompletes");
       var first = Task.RunOnDedicatedThreadAsync(() => scopes.ExecuteUnitOfWork(work =>
       {
          //Registered before the publish, so that it runs before what the endpoint registers for the unit of work's completion.
-         Transaction.Current!.TransactionCompleted += (_, _) => asTheFirstCompletes.AwaitPassThrough();
+         Transaction.Current!.TransactionCompleted += (_, _) => firstCompletionGate.AwaitPassThrough();
          work.Resolve<IUnitOfWorkTeventPublisher>().Publish(new CountedPublication { Number = 1 });
       }));
       try
       {
-         await asTheFirstCompletes.AwaitQueueLengthEqualToAsync(1);
+         await firstCompletionGate.AwaitQueueLengthEqualToAsync(1);
          scopes.ExecuteUnitOfWork(work => work.Resolve<IUnitOfWorkTeventPublisher>().Publish(new CountedPublication { Number = 2 }));
       }
-      finally { asTheFirstCompletes.Open(); }
+      finally { firstCompletionGate.Open(); }
       await first;
 
       (await subscriber.NextAsync()).Must().Be(1);
       (await subscriber.NextAsync()).Must().Be(2);
    }
 
-   sealed class RollBackThePublications : Exception;
+   sealed class PublicationRollbackException : Exception;
 
    sealed class Publisher(bool requireOrdinary = false) : BestEffortEndpointDeclaration<Publisher>, IEndpointIdentity
    {

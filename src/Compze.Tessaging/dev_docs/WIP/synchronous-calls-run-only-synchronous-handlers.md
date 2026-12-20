@@ -154,14 +154,14 @@ Each step below is today's step of `SendAsync`, in the same order, run on the ca
 work, whose transaction is T. Its token works as `SendAsync`'s does: before the rows are written it gives the send up,
 which throws `OperationCanceledException` and rolls T back.
 
-**Deferred: the endpoint's own inbox handles it after T commits** (`IInbox.AdmitTommandSentToItself`, new):
+**Deferred: the endpoint's own inbox handles it after T commits** (`IInbox.AdmitSelfSentTommand`, new):
 
 1. Assert the tommand is valid to execute here.
 2. Begin the admission: in memory, under the inbox coordinator's monitor, asserting the endpoint has started and hasn't
    stopped. Register T's hooks: on commit, the admitted tommand may be handled; otherwise, its place in the line is
    withdrawn. As now.
 3. Serialize the tommand as its row will hold it, as now.
-4. The SQL layer's new synchronous `IInboxSqlLayer.SaveTessageSentToItself`, in T: advance the endpoint's stream to itself
+4. The SQL layer's new synchronous `IInboxSqlLayer.SaveSelfSentTessage`, in T: advance the endpoint's stream to itself
    by one, whose row lock is held to T's end; read the sequence number it now has; insert the inbox row at that number.
    Three commands of one statement each, as now on every provider.
 5. Take a place in the line, waiting for T's commit: in memory, as now.

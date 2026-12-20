@@ -25,9 +25,9 @@ public static class PgSqlTessagingRegistrar
    public static IComponentRegistrar PgSqlTessagingSqlLayer(this IComponentRegistrar registrar) =>
       registrar.PgSqlTypeIdInterner()
                .PgSqlDatabaseProcessLocks()
-               .NumberingEndpointTables((PooledDomainDatabase database, EndpointId endpoint) => database.NumberOfAnEndpointJoining(endpoint.Value))
-               .CreateTheSchemaManagerAsTheEndpointIsBuilt<PgSqlSqlLayerSchemaManager>()
-               .ContributingTheTablesOfTheHostedEndpoint(endpoint => endpoint.PgSqlSchemaContribution((EndpointTableSet tables) => PgSqlInboxSqlLayer.SchemaCreationStatements(tables))
+               .RegisterEndpointTableNumbering((PooledDomainDatabase database, EndpointId endpoint) => database.NumberOfAnEndpointJoining(endpoint.Value))
+               .CreateSchemaManagerOnEndpointBuild<PgSqlSqlLayerSchemaManager>()
+               .RegisterHostedEndpointTables(endpoint => endpoint.PgSqlSchemaContribution((EndpointTableSet tables) => PgSqlInboxSqlLayer.SchemaCreationStatements(tables))
                                                                             .PgSqlSchemaContribution((EndpointTableSet tables) => PgSqlOutboxSqlLayer.SchemaCreationStatements(tables))
                                                                             .PgSqlSchemaContribution((EndpointTableSet tables) => PgSqlPeerRegistrySqlLayer.SchemaCreationStatements(tables)))
                .PgSqlSchemaContribution(PgSqlEndpointCatalogSqlLayer.SchemaCreationStatements)

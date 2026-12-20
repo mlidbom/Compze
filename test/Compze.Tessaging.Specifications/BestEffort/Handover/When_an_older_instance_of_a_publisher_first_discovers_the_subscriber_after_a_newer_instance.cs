@@ -7,33 +7,33 @@ using static Compze.Tessaging.Specifications.BestEffort.Handover.HandoverTopolog
 
 namespace Compze.Tessaging.Specifications.BestEffort.Handover;
 
-///<summary>Two instances of the publisher run, the older one started first. The newer one meets the subscriber and publishes<br/>
-/// tevent 1. Only then does the older one meet the subscriber, and publish tevent 2, and after it the newer one publishes 3.</summary>
-public class When_an_older_instance_of_a_publisher_first_meets_the_subscriber_after_a_newer_instance : UniversalTestBase
+///<summary>Two instances of the publisher run, the older one started first. The newer one discovers the subscriber and publishes<br/>
+/// tevent 1. Only then does the older one discover the subscriber, and publish tevent 2, and after it the newer one publishes 3.</summary>
+public class When_an_older_instance_of_a_publisher_first_discovers_the_subscriber_after_a_newer_instance : UniversalTestBase
 {
    HandoverTopology _topology = null!;
-   DeliveryRelay _relayOfTheOlderInstance = null!;
+   DeliveryRelay _olderInstanceRelay = null!;
 
    protected override async Task InitializeAsyncInternal()
    {
       _topology = await HandoverTopology.StartAsync();
-      _relayOfTheOlderInstance = await DeliveryRelay.StartAsync(_topology.Subscriber.Address!);
+      _olderInstanceRelay = await DeliveryRelay.StartAsync(_topology.Subscriber.Address!);
       var olderInstance = await _topology.StartPublisherInstanceAsync();
       var newerInstance = await _topology.StartPublisherInstanceAsync();
 
-      await newerInstance.MeetTheSubscriberAsync();
+      await newerInstance.DiscoverSubscriberAsync();
       await _topology.Happenings.AwaitAsync(StartNotice);
       await newerInstance.PublishAsync(1);
       await _topology.Happenings.AwaitAsync(Handled(1));
 
-      var theSubscribersAnswerToTheOlderInstancesStartNotice = _relayOfTheOlderInstance.Interrupt(Exchange.DeliveryStartedOrResumedNotice, At.Reply);
-      await olderInstance.MeetTheSubscriberAsync(_relayOfTheOlderInstance.Address);
-      await theSubscribersAnswerToTheOlderInstancesStartNotice.Arrived;
-      theSubscribersAnswerToTheOlderInstancesStartNotice.Forward();
-      var theSubscribersAnswerToTheOlderInstancesTevent = _relayOfTheOlderInstance.Interrupt(Exchange.BestEffortTevent, At.Reply);
+      var olderInstanceStartNoticeReply = _olderInstanceRelay.Interrupt(Exchange.DeliveryStartedOrResumedNotice, At.Reply);
+      await olderInstance.DiscoverSubscriberAsync(_olderInstanceRelay.Address);
+      await olderInstanceStartNoticeReply.Arrived;
+      olderInstanceStartNoticeReply.Forward();
+      var olderInstanceTeventReply = _olderInstanceRelay.Interrupt(Exchange.BestEffortTevent, At.Reply);
       await olderInstance.PublishAsync(2);
-      await theSubscribersAnswerToTheOlderInstancesTevent.Arrived;
-      theSubscribersAnswerToTheOlderInstancesTevent.Forward();
+      await olderInstanceTeventReply.Arrived;
+      olderInstanceTeventReply.Forward();
 
       await newerInstance.PublishAsync(3);
       await _topology.Happenings.AwaitAsync(Handled(3));
@@ -42,7 +42,7 @@ public class When_an_older_instance_of_a_publisher_first_meets_the_subscriber_af
    protected override async Task DisposeAsyncInternal()
    {
       await _topology.DisposeAsync();
-      await _relayOfTheOlderInstance.DisposeAsync();
+      await _olderInstanceRelay.DisposeAsync();
    }
 
    [PCT] public void the_older_instances_tevent_is_never_handled() =>

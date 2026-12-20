@@ -18,13 +18,13 @@ partial class PgSqlEndpointCatalogSqlLayer(IPgSqlConnectionPool connectionFactor
    readonly PgSqlSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly IDatabaseProcessLocks _processLocks = processLocks;
 
-   public Task<IReadOnlyList<ITessagingSqlLayer.EndpointCatalogEntry>> GetEntriesAsync() => EntriesAsync(filterClause: "", addFilterParameter: _ => {});
+   public Task<IReadOnlyList<ITessagingSqlLayer.EndpointCatalogEntry>> GetEntriesAsync() => ReadEntriesAsync(filterClause: "", addFilterParameter: _ => {});
 
    public async Task<ITessagingSqlLayer.EndpointCatalogEntry?> GetEntryByNameAsync(string endpointName) =>
-      (await EntriesAsync($"WHERE {Catalog.EndpointName} = @filter", command => command.AddMediumTextParameter("filter", endpointName)).caf()).SingleOrDefault();
+      (await ReadEntriesAsync($"WHERE {Catalog.EndpointName} = @filter", command => command.AddMediumTextParameter("filter", endpointName)).caf()).SingleOrDefault();
 
    public async Task<ITessagingSqlLayer.EndpointCatalogEntry?> GetEntryByEndpointIdAsync(EndpointId endpointId) =>
-      (await EntriesAsync($"WHERE {Catalog.EndpointId} = @filter", command => command.AddParameter("filter", endpointId.Value)).caf()).SingleOrDefault();
+      (await ReadEntriesAsync($"WHERE {Catalog.EndpointId} = @filter", command => command.AddParameter("filter", endpointId.Value)).caf()).SingleOrDefault();
 
    public async Task<bool> TryInsertEntryAsync(string endpointName, EndpointId endpointId, DateTime utcNow) =>
       await _connectionFactory.UseCommandAsync(
@@ -48,19 +48,19 @@ partial class PgSqlEndpointCatalogSqlLayer(IPgSqlConnectionPool connectionFactor
    public async Task<IAsyncDisposable?> TryTakeProcessLockAsync(string lockName, string purpose, Action<Exception> onLockLostWhileHeld) =>
       await _processLocks.TryTakeAsync(lockName, purpose, WaitTimeout.Zero, onLockLostWhileHeld).caf();
 
-   public async Task<string?> ProcessLockHolderAsync(string lockName) => await _processLocks.HolderOfAsync(lockName).caf();
+   public async Task<string?> FindProcessLockHolderAsync(string lockName) => await _processLocks.HolderOfAsync(lockName).caf();
 
-   public async Task<string> TheDatabaseAsync() => await _processLocks.TheirDatabaseAsync().caf();
+   public async Task<string> GetDatabaseDescriptionAsync() => await _processLocks.TheirDatabaseAsync().caf();
 
-   public async Task<ITessagingSqlLayer.ProcessLockAskingTake> TryTakeProcessLockAskingItsHolderAsync(string lockName, string purpose, WaitTimeout waitingAtMost, Action<Exception> onLockLostWhileHeld, CancellationToken cancellationToken)
+   public async Task<ITessagingSqlLayer.ProcessLockHandoverResult> TryTakeProcessLockWithHandoverAsync(string lockName, string purpose, WaitTimeout timeout, Action<Exception> onLockLostWhileHeld, CancellationToken cancellationToken)
    {
-      var take = await _processLocks.TryTakeAskingItsHolderAsync(lockName, purpose, waitingAtMost, onLockLostWhileHeld, cancellationToken).caf();
-      return new ITessagingSqlLayer.ProcessLockAskingTake(take.Hold, take.TimeItAsked);
+      var lockResult = await _processLocks.TryTakeAskingItsHolderAsync(lockName, purpose, timeout, onLockLostWhileHeld, cancellationToken).caf();
+      return new ITessagingSqlLayer.ProcessLockHandoverResult(lockResult.Hold, lockResult.TimeItAsked);
    }
 
-   public async Task<string?> WhoAsksForTheProcessLockAsync(string lockName, CancellationToken cancellationToken) => await _processLocks.WhoAsksForAsync(lockName, cancellationToken).caf();
+   public async Task<string?> FindProcessLockRequesterAsync(string lockName, CancellationToken cancellationToken) => await _processLocks.WhoAsksForAsync(lockName, cancellationToken).caf();
 
-   async Task<IReadOnlyList<ITessagingSqlLayer.EndpointCatalogEntry>> EntriesAsync(string filterClause, Action<NpgsqlCommand> addFilterParameter) =>
+   async Task<IReadOnlyList<ITessagingSqlLayer.EndpointCatalogEntry>> ReadEntriesAsync(string filterClause, Action<NpgsqlCommand> addFilterParameter) =>
       await _connectionFactory.ReadRowsAsync(
          command =>
          {

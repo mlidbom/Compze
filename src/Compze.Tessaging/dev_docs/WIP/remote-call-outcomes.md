@@ -218,13 +218,13 @@ as it does the legacy ones, and a version 3 pipe client declines a version 2 pip
    leave that policy alone. Existing explicit choices of handling order and administrative retry retain their
    meaning.
 
-**Where a stop races a failed mark.** `TryRecordFailedTryAsync` writes the try and failing time.
-`MarkFailedInTurnAsync` serializes the later durable mark and release from the line against `RetryInTurnAsync`. A
+**Where a stop races a failed mark.** `TryRecordFailedHandlingAttemptAsync` records the failed handling attempt and failing duration.
+`MarkFailedExclusivelyAsync` serializes the later durable mark and release from the ready queue against `RetryExclusivelyAsync`. A
 single check of the stopping token before recording the try leaves a window across both storage awaits and waiting
 for the mark's turn. Order the permission to start each write with the coordinator's decision to stop inbox
 handling. A write that already took its turn finishes or stops the endpoint. Recovery waits for its durable outcome. A stop that wins the turn
 prevents the write from starting. Inbox handlers still have the ordinary graceful drain in which to finish.
-[Handling a queued tessage](../../TessageBus/_private/Inbox/Inbox.HandlerExecutionEngine.Coordinator.QueuedTessage.cs)
+[Handling a queued tessage](../../TessageBus/_private/Inbox/Inbox.HandlerExecutionEngine.Coordinator.HandlerExecutionTask.cs)
 · [Coordinator](../../TessageBus/_private/Inbox/Inbox.HandlerExecutionEngine.Coordinator.cs)
 
 | Last durable boundary | What must happen at stop or restart |

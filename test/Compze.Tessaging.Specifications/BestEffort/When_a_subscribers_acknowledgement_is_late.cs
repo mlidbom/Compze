@@ -20,7 +20,7 @@ public class When_a_subscribers_acknowledgement_is_late
       var retry = relay.Interrupt(Exchange.DeliveryStartedOrResumedNotice, At.Request);
       clock.AttemptTimed.Must().BeTrue();
       clock.Advance(TimeSpan.FromSeconds(5));
-      await clock.BackoffStarted.WaitAsync(BaselineTopology.Patience);
+      await clock.BackoffStarted.WaitAsync(BaselineTopology.WaitTimeout);
       held.Forward();
       var retryArrived = retry.Arrived;
       retryArrived.IsCompleted.Must().BeFalse();
