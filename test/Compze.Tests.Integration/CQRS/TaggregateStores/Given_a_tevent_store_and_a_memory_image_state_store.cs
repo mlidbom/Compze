@@ -127,7 +127,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store : Unive
          [PCT] public void the_bulk_reader_gives_no_user() => BulkReader.GetAllReferences<User>().Must().BeEmpty();
          [PCT] public void the_bulk_reader_gives_no_vocab() => BulkReader.GetAllReferences<StoredVocab>().Must().BeEmpty();
          [PCT] public void the_tevent_store_persists_the_users_history_ending_with_the_deleted_tevent() => TeventStoreReader.GetHistory(_userId).Select(it => it.Tevent.GetType().Name).Must().SequenceEqual([nameof(UserRegistered), nameof(UserDeleted)]);
-         [PCT] public void the_tevent_store_gives_the_users_version_before_the_deletion() => TeventStoreReader.GetReadonlyCopyOfVersion<User>(_userId, 1).Email.Must().Be("registered@example.com");
+         [PCT] public void the_tevent_store_gives_the_users_version_before_the_deletion() => TeventStoreReader.GetReadOnlyCopyOfVersion<User>(_userId, 1).Email.Must().Be("registered@example.com");
       }
 
       public class and_a_second_unit_of_work_deletes_both_and_then_fails : after_one_unit_of_work_adds_a_user_and_a_vocab

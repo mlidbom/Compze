@@ -31,8 +31,8 @@ class OrderWithMisassignedShippingSlot : Taggregate<OrderWithMisassignedShipping
 
    OrderWithMisassignedShippingSlot(TaggregateDependencies dependencies) : base(dependencies)
    {
-      ShippingAddress = new PostalAddress(Slots.Billing.In(this));
-      BillingAddress = new PostalAddress(Slots.Billing.In(this));
+      ShippingAddress = new PostalAddress(Slots.Billing.BindTo(this));
+      BillingAddress = new PostalAddress(Slots.Billing.BindTo(this));
    }
 
    public static OrderWithMisassignedShippingSlot Create()

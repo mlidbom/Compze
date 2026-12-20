@@ -274,7 +274,7 @@ static class TaggregateStoresExample
    internal static ITaggregateReference<User> GetUserReference(IDependencyInjectionContainer container, EntityId userId)
    {
       #region referencing
-      var ada = container.RootResolver.Resolve<ITaggregateStoreReader>().Reference<User>(userId);
+      var ada = container.RootResolver.Resolve<ITaggregateStoreReader>().GetReference<User>(userId);
 
       container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdate<User>(ada.Id).ChangeEmail("ada@analytical.engine"));

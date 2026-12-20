@@ -17,7 +17,7 @@ public partial class DocumentDbApi
 
       public GetDocumentForUpdate<TDocument> GetForUpdate<TDocument>(Guid id) where TDocument : class => new(id);
 
-      public GetReadonlyCopyOfDocument<TDocument> GetReadOnlyCopy<TDocument>(Guid id) where TDocument : class => new(id);
+      public GetReadOnlyCopyOfDocument<TDocument> GetReadOnlyCopy<TDocument>(Guid id) where TDocument : class => new(id);
    }
 
    public partial class Tommand

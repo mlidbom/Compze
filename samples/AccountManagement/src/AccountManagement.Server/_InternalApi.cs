@@ -22,7 +22,7 @@ static class InternalApi
 
       internal TeventStoreApi.TueryApi.TaggregateLink<Account> GetForUpdate(EntityId id) => TeventStore.Tueries.GetForUpdate<Account>(id);
 
-      internal TeventStoreApi.TueryApi.GetReadonlyCopyOfTaggregateVersion<Account> GetReadOnlyCopyOfVersion(EntityId id, int version) => TeventStore.Tueries.GetReadOnlyCopyOfVersion<Account>(id, version);
+      internal TeventStoreApi.TueryApi.GetReadOnlyCopyOfTaggregateVersion<Account> GetReadOnlyCopyOfVersion(EntityId id, int version) => TeventStore.Tueries.GetReadOnlyCopyOfVersion<Account>(id, version);
 
       internal class TryGetByEmailTuery : IStrictlyLocalTuery<TryGetByEmailTuery, AccountLookup>
       {

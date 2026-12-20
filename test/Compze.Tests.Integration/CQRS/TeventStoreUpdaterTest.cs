@@ -103,17 +103,17 @@ public class TeventStoreUpdaterTest : UniversalTestBase
       _container.ScopeFactory.ExecuteInIsolatedScope(scope =>
       {
          var reader = scope.TeventStoreReader();
-         var loadedUser = reader.GetReadonlyCopyOfVersion<User>(user.Id, 1);
+         var loadedUser = reader.GetReadOnlyCopyOfVersion<User>(user.Id, 1);
          loadedUser.Id.Must().Be(user.Id);
          loadedUser.Email.Must().Be("email@email.se");
          loadedUser.Password.Must().Be("password");
 
-         loadedUser = reader.GetReadonlyCopyOfVersion<User>(user.Id, 2);
+         loadedUser = reader.GetReadOnlyCopyOfVersion<User>(user.Id, 2);
          loadedUser.Id.Must().Be(user.Id);
          loadedUser.Email.Must().Be("email@email.se");
          loadedUser.Password.Must().Be("NewPassword");
 
-         loadedUser = reader.GetReadonlyCopyOfVersion<User>(user.Id, 3);
+         loadedUser = reader.GetReadOnlyCopyOfVersion<User>(user.Id, 3);
          loadedUser.Id.Must().Be(user.Id);
          loadedUser.Email.Must().Be("NewEmail");
          loadedUser.Password.Must().Be("NewPassword");
@@ -172,7 +172,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
 
       _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
-         var loadedUser = unitOfWork.TeventStoreReader().GetReadonlyCopyOfVersion<User>(user.Id, 1);
+         var loadedUser = unitOfWork.TeventStoreReader().GetReadOnlyCopyOfVersion<User>(user.Id, 1);
          MustActions.Invoking(() => loadedUser.ChangeEmail("NewEmail")).Must().Throw<InvalidOperationException>();
       });
 
@@ -361,7 +361,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
          var dispatchedTevents = _teventSpy.DispatchedTessages.OfType<ITaggregateTeventWithIdentity>().ToList();
          dispatchedTevents.Select(e => e.Id).Distinct().Count().Must().Be(18);
 
-         var allPersistedTevents = unitOfWork.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize().Tevents().ToList();
+         var allPersistedTevents = unitOfWork.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize().SelectTevents().ToList();
 
          allPersistedTevents.Must().DeepEqual(dispatchedTevents);
       });

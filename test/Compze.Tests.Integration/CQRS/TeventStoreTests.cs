@@ -49,7 +49,7 @@ public class TeventStoreTests : UniversalTestBase
       var (taggregate, published) = CreateTaggregateWithPublishedTevents(10);
       TransactionScopeBX.Execute(() => Save(published, scope.TeventStore()));
 
-      scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize().Tevents()
+      scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize().SelectTevents()
                  .ToList()
                  .Must()
                  .DeepEqual([.. taggregate.History]);
@@ -65,7 +65,7 @@ public class TeventStoreTests : UniversalTestBase
       TransactionScopeBX.Execute(() => Save(published, scope.TeventStore()));
 
       scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize(batchSize: batchSize)
-                 .Tevents()
+                 .SelectTevents()
                  .ToList()
                  .Must()
                  .DeepEqual([.. taggregate.History]);

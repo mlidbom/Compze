@@ -25,7 +25,7 @@ sealed class TaggregateStoreUpdater : ITaggregateStoreUpdater
    public bool TryGet<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate =>
       _reader.TryGet(id, out taggregate);
 
-   public ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate => _reader.Reference<TTaggregate>(id);
+   public ITaggregateReference<TTaggregate> GetReference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate => _reader.GetReference<TTaggregate>(id);
 
    public TTaggregate GetForUpdate<TTaggregate>(EntityId id, CancellationToken cancellationToken = default) where TTaggregate : class, ITaggregate =>
       LookupForUpdate<TTaggregate>(id, cancellationToken).Taggregate;

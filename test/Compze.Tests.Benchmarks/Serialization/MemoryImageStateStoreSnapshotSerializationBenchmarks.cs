@@ -11,7 +11,7 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tests.Benchmarks.Serialization;
 
-///<summary>What Compze's serializer costs a consumer, measured through the memory image state store on a file system in memory: a<br/>
+///<summary>What Compze's serializer costs a consumer, measured through the memory image state store on an in-memory file system: a<br/>
 /// cold load reads every snapshot file, and writing every taggregate anew serializes every snapshot. The notes are shaped like<br/>
 /// JAStudio's: <c>dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --filter *MemoryImageStateStoreSnapshotSerialization*</c>.</summary>
 ///<remarks>A cold load composes a fresh store each time, so it includes System.Text.Json building its contracts for the snapshot types.<br/>

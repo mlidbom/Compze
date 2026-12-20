@@ -34,5 +34,5 @@ public interface ITaggregateStoreReader
    ///<summary>The <see cref="ITaggregateReference{TTaggregate}"/> that stands for the taggregate <paramref name="id"/>: what to hold<br/>
    /// across units of work, instead of an instance. It reads nothing, so it is made for any id, held or not: its<br/>
    /// <see cref="ITaggregateReference{TTaggregate}.Current"/> throws while no store holds a <typeparamref name="TTaggregate"/> with that id.</summary>
-   ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
+   ITaggregateReference<TTaggregate> GetReference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 }

@@ -42,8 +42,8 @@ public static class Remotable
             public EntityId TaggregateId { get; private set; }
          }
 
-         /// <summary>Implements <see cref="IRemotableCreateMyOwnResultTuery{TResult}"/> by calling the default constructor on <typeparamref name="TResult"/></summary>
-         public class NewableResultLink<TResult> : Tuery<TResult>, IRemotableCreateMyOwnResultTuery<TResult> where TResult : class
+         /// <summary>Implements <see cref="IRemotableResultCreatingTuery{TResult}"/> by calling the default constructor on <typeparamref name="TResult"/></summary>
+         public class NewableResultLink<TResult> : Tuery<TResult>, IRemotableResultCreatingTuery<TResult> where TResult : class
          {
             static readonly Func<TResult> Constructor = Internals.SystemBX.ReflectionBX.Constructor.For<TResult>.DefaultConstructor.Instance;
             public TResult CreateResult() => Constructor();

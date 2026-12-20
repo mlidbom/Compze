@@ -52,7 +52,7 @@ public interface ITuery : ITypermediaTessage;
 public interface ITuery<out TResult> : ITuery, ITypermediaTessage<TResult> where TResult : class;
 
 ///<summary>Many resources in a hypermedia API do not actually need access to backend data. The data in the tuery is sufficient to create the result. For such tueries implement this interface. That way no network roundtrip is required to perform the tuery.</summary>
-public interface ICreateMyOwnResultTuery<out TResult> : ITuery<TResult> where TResult : class
+public interface IResultCreatingTuery<out TResult> : ITuery<TResult> where TResult : class
 {
    TResult CreateResult();
 }
@@ -76,7 +76,7 @@ public interface IRemotableTommand<out TResult> : ITommand<TResult>, IRemotableT
 public interface IRemotableTuery<out TResult> : ITuery<TResult>, IRemotableTessage where TResult : class;
 
 //Clients that are not .NET types need to send the query to the closest .NET endpoint before that will bounce the result back.
-public interface IRemotableCreateMyOwnResultTuery<out TResult> : IRemotableTuery<TResult>, ICreateMyOwnResultTuery<TResult> where TResult : class;
+public interface IRemotableResultCreatingTuery<out TResult> : IRemotableTuery<TResult>, IResultCreatingTuery<TResult> where TResult : class;
 
 public interface ITessageWithIdentity : ITessage
 {

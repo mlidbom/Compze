@@ -221,7 +221,7 @@ namespace Compze.Teventive.TeventStore._private;
 
       _sqlLayer.EnsureSchemaInitialized();
       //The rows store wrapper types, so an inner tevent type filter is translated: it matches every wrapping of that tevent type.
-      var wrapperTypeToMatch = teventType == null ? null : PublisherTevent.WrapperTypeMatchingAllWrappingsOf(teventType);
+      var wrapperTypeToMatch = teventType == null ? null : PublisherTevent.GetWrapperInterfaceType(teventType);
       return _sqlLayer.ListTaggregateIdsInCreationOrder()
                               .Where(it => wrapperTypeToMatch == null || wrapperTypeToMatch.IsAssignableFrom(it.TypeId.Type))
                               .Select(it => it.TaggregateId);
@@ -233,7 +233,7 @@ namespace Compze.Teventive.TeventStore._private;
    internal IReadOnlySet<EntityId> GetDeletedTaggregateIds()
    {
       _sqlLayer.EnsureSchemaInitialized();
-      var deletingTevents = PublisherTevent.WrapperTypeMatchingAllWrappingsOf(typeof(ITaggregateDeletedTevent));
+      var deletingTevents = PublisherTevent.GetWrapperInterfaceType(typeof(ITaggregateDeletedTevent));
       return _sqlLayer.ListLastTeventsByTaggregate()
                       .Where(it => deletingTevents.IsAssignableFrom(it.TypeId.Type))
                       .Select(it => it.TaggregateId)

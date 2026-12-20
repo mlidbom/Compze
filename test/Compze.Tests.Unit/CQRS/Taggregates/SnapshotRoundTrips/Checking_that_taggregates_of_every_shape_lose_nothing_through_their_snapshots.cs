@@ -20,7 +20,7 @@ public static class Checking_that_taggregates_of_every_shape_lose_nothing_throug
    {
       readonly CompositeTaggregate _taggregate = WithStateInEveryPart(CompositeTaggregate.Create("the root", EntityId.New()));
 
-      [XF] public void loses_nothing() => SnapshotRoundTrip.DifferencesBetweenItAndItsCopy(_taggregate, CompositeTaggregate.Empty).Must().BeEmpty();
+      [XF] public void loses_nothing() => SnapshotRoundTrip.FindDifferences(_taggregate, CompositeTaggregate.Empty).Must().BeEmpty();
    }
 
    public class a_composite_taggregate_whose_restore_leaves_out_its_entities
@@ -28,23 +28,23 @@ public static class Checking_that_taggregates_of_every_shape_lose_nothing_throug
       readonly CompositeTaggregate _taggregate = WithStateInEveryPart(CompositeTaggregate.CreateWithIncompleteEntityRestore("the root", EntityId.New()));
 
       [XF] public void the_differences_name_the_entity_collection_and_how_many_entities_each_holds() =>
-         SnapshotRoundTrip.DifferencesBetweenItAndItsCopy(_taggregate, CompositeTaggregate.CreateEmptyWithIncompleteEntityRestore)
+         SnapshotRoundTrip.FindDifferences(_taggregate, CompositeTaggregate.CreateEmptyWithIncompleteEntityRestore)
                           .Must().Contain("CompositeTaggregate._entities: 2 items in the original, 0 in the copy");
    }
 
    public class a_project_with_a_checklist_of_shared_tentities
    {
-      readonly ProjectTaggregate _project = CreateProjectWithPartiallyCompletedChecklist(ProjectTaggregate.Create());
+      readonly ProjectTaggregate _project = AddTwoChecklistItemsAndCompleteOne(ProjectTaggregate.Create());
 
-      [XF] public void loses_nothing() => SnapshotRoundTrip.DifferencesBetweenItAndItsCopy(_project, ProjectTaggregate.Empty).Must().BeEmpty();
+      [XF] public void loses_nothing() => SnapshotRoundTrip.FindDifferences(_project, ProjectTaggregate.Empty).Must().BeEmpty();
    }
 
    public class a_project_whose_restore_leaves_out_its_checklist
    {
-      readonly ProjectTaggregate _project = CreateProjectWithPartiallyCompletedChecklist(ProjectTaggregate.CreateWithIncompleteChecklistRestore());
+      readonly ProjectTaggregate _project = AddTwoChecklistItemsAndCompleteOne(ProjectTaggregate.CreateWithIncompleteChecklistRestore());
 
       [XF] public void the_differences_name_the_checklist_and_how_many_items_each_holds() =>
-         SnapshotRoundTrip.DifferencesBetweenItAndItsCopy(_project, ProjectTaggregate.CreateEmptyWithIncompleteChecklistRestore)
+         SnapshotRoundTrip.FindDifferences(_project, ProjectTaggregate.CreateEmptyWithIncompleteChecklistRestore)
                           .Must().Contain("ProjectTaggregate.Checklist: 2 items in the original, 0 in the copy");
    }
 
@@ -52,7 +52,7 @@ public static class Checking_that_taggregates_of_every_shape_lose_nothing_throug
    {
       readonly CatTaggregate _cat = CatTaggregate.Born();
 
-      [XF] public void loses_nothing() => SnapshotRoundTrip.DifferencesBetweenItAndItsCopy(_cat, CatTaggregate.Empty).Must().BeEmpty();
+      [XF] public void loses_nothing() => SnapshotRoundTrip.FindDifferences(_cat, CatTaggregate.Empty).Must().BeEmpty();
    }
 
    public static class adding_a_restored_entity
@@ -85,7 +85,7 @@ public static class Checking_that_taggregates_of_every_shape_lose_nothing_throug
       return taggregate;
    }
 
-   static ProjectTaggregate CreateProjectWithPartiallyCompletedChecklist(ProjectTaggregate project)
+   static ProjectTaggregate AddTwoChecklistItemsAndCompleteOne(ProjectTaggregate project)
    {
       project.AddChecklistItem("write the specification");
       project.AddChecklistItem("build it").Complete();

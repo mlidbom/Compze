@@ -4,7 +4,7 @@ namespace Compze.Teventive.Taggregates.Tevents;
 
 ///<summary>Gets and sets the <see cref="EntityId"/> of the entity a tevent of an entity nested in a taggregate or a tomponent belongs to. The entity<br/>
 /// sets it on each tevent it publishes that doesn't carry it yet.</summary>
-public interface IGetSetTaggregateEntityTeventEntityId<in TTeventImplementation, in TTevent> : IGetTaggregateEntityTeventEntityId<TTevent>
+public interface ITeventEntityIdGetterSetter<in TTeventImplementation, in TTevent> : ITeventEntityIdGetter<TTevent>
 {
    //Refactor: Consider removing this interface and having the taggregate component|entity pass actions as a constructor arguments to its base class instead.
 

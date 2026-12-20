@@ -35,7 +35,7 @@ partial class RegistrationOrderTeventDispatcher<TTevent> where TTevent : class, 
       {
          _ignoresAllUnhandled = config.IgnoresAllUnhandled;
          //Routing operates exclusively on wrapper types, so an inner tevent type in the ignore configuration is translated: ignoring a tevent type ignores every wrapping of it.
-         _ignoredWrapperTeventTypes = config.IgnoredUnhandled.Select(PublisherTevent.WrapperTypeMatchingAllWrappingsOf).ToHashSet();
+         _ignoredWrapperTeventTypes = config.IgnoredUnhandled.Select(PublisherTevent.GetWrapperInterfaceType).ToHashSet();
       }
 
       ///<summary>The handlers to call, in order, for a tevent dispatched in a wrapper of <paramref name="wrapperTeventType"/>.<br/>

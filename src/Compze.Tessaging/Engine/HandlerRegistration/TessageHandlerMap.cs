@@ -183,7 +183,7 @@ public class TessageHandlerMap
    {
       //Both subscription kinds count: an observation subscription joins the advertisement too, and observing a remote exactly-once tevent still requires receiving it exactly-once.
       var teventTypes = _subscribedTeventTypes
-                       .Where(subscribedType => PublisherTevent.WrapperTypeMatchingAllWrappingsOf(subscribedType).Is<IPublisherTevent<IExactlyOnceTevent>>());
+                       .Where(subscribedType => PublisherTevent.GetWrapperInterfaceType(subscribedType).Is<IPublisherTevent<IExactlyOnceTevent>>());
 
       var tommandTypes = _voidTommandHandlers.Keys.Where(tommandType => tommandType.Is<IExactlyOnceTommand>());
 
@@ -196,7 +196,7 @@ public class TessageHandlerMap
       //routing matches wrapped tevents against. Advertised = routable: the filter is the exact shape the routers build tevent routes from (wrapper-of-remotable), so a
       //subscription to a type outside it is a purely local subscription, truthfully absent from the advertisement.
       var handledTeventTypes = _subscribedTeventTypes
-                              .Select(PublisherTevent.WrapperTypeMatchingAllWrappingsOf)
+                              .Select(PublisherTevent.GetWrapperInterfaceType)
                               .Where(wrapperType => wrapperType.Is<IPublisherTevent<IRemotableTevent>>());
 
       //The TessageBus tommand partition is the exactly-once tommands; typermedia tommands are the typermedia partition's. A remotable
