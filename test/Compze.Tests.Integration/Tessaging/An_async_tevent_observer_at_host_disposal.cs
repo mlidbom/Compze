@@ -36,7 +36,7 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
 
    private protected async Task StartHostWithObservingEndpointAsync(Func<IMyGreetingTevent.Requested, Task> observer)
    {
-      Host = CurrentTestsEndpointHost.Create();
+      Host = MatrixEndpointHost.Create();
       _endpoint = Host.RegisterEndpoint(new AsyncObservingEndpointDeclaration(observer));
       await Host.StartAsync();
    }

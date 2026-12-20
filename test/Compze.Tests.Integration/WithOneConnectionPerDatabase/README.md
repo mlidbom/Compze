@@ -1,7 +1,7 @@
 # Specifications on a pool of one connection
 
 Each specification here runs Compze's own database operations on a test database pool that gives each database one
-pooled connection, `Max Pool Size` 1 (`CurrentTestsDbPoolWithOneConnectionPerDatabase`, in Compze.Tests.Infrastructure),
+pooled connection, `Max Pool Size` 1 (`MatrixDbPoolRegistrations.RegisterSingleConnectionMatrixDbPool`, in Compze.Tests.Infrastructure),
 and requires that they complete. A transaction holds its connection until it completes. An operation that needed a second
 connection from the same pool meanwhile waits for it until the driver's connection timeout, and fails here at once. Under
 load it deadlocks at any pool size: it waits for a connection that others hold while they wait the same way.

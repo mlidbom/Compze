@@ -19,7 +19,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
 {
-   readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-vocab-file-text");
+   readonly DirectoryInfo _folder = TestProcessDirectory.GetUnusedSubdirectoryPath("compze-vocab-file-text");
    readonly IDependencyInjectionContainer _container;
    readonly StoredVocab _vocab;
    readonly ITaggregateJsonFiles _files;

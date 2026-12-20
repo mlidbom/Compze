@@ -27,7 +27,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBase
 {
    readonly List<IDependencyInjectionContainer> _containers = [];
-   readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-in-files");
+   readonly DirectoryInfo _folder = TestProcessDirectory.GetUnusedSubdirectoryPath("compze-state-store-in-files");
    bool _useFolderService;
    IDependencyInjectionContainer? _store;
 

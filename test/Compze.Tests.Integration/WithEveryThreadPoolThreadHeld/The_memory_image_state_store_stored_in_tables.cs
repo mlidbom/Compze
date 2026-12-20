@@ -37,7 +37,7 @@ public class The_memory_image_state_store_stored_in_tables : Given_a_memory_imag
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
    public class on_an_empty_domain_database : The_memory_image_state_store_stored_in_tables
    {
-      ///<summary>Longer than <see cref="EveryThreadPoolThreadHeld.PatienceForACallThatNeedsNoPoolThread"/>: creating the tables takes<br/>
+      ///<summary>Longer than <see cref="EveryThreadPoolThreadHeld.CallCompletionTimeout"/>: creating the tables takes<br/>
       /// seconds on a busy database server.</summary>
       static readonly TimeSpan TableCreationTimeout = TimeSpan.FromSeconds(30);
 

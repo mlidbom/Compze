@@ -13,7 +13,7 @@ sealed class ConnectionFailingEndpoint : IConnectionFailingEndpoint
    readonly ConnectionFailure _failure;
    readonly Action? _onClientConnected;
    readonly CancellationTokenSource _stopping = new();
-   readonly IThreadShared<List<Task>> _connectionsBeingFailed = IThreadShared.New(new List<Task>());
+   readonly IThreadShared<List<Task>> _connectionFailureTasks = IThreadShared.New(new List<Task>());
    bool _disposed;
 
    internal ConnectionFailingEndpoint(StandaloneConnectionListener listener, ConnectionFailure failure, Action? onClientConnected)
@@ -21,12 +21,12 @@ sealed class ConnectionFailingEndpoint : IConnectionFailingEndpoint
       _listener = listener;
       _failure = failure;
       _onClientConnected = onClientConnected;
-      _listener.StartListening(FailOnATaskOfItsOwn);
+      _listener.StartListening(ScheduleConnectionFailure);
    }
 
    public EndpointAddress Address => _listener.Address;
 
-   void FailOnATaskOfItsOwn(Stream connection) => _connectionsBeingFailed.Locked(it => it.Add(Task.Run(() => FailAsync(connection))));
+   void ScheduleConnectionFailure(Stream connection) => _connectionFailureTasks.Locked(it => it.Add(Task.Run(() => FailAsync(connection))));
 
    async Task FailAsync(Stream connection)
    {
@@ -45,11 +45,11 @@ sealed class ConnectionFailingEndpoint : IConnectionFailingEndpoint
       _disposed = true;
       await _listener.DisposeAsync().caf();
       await _stopping.CancelAsync().caf();
-      var connectionsBeingFailed = _connectionsBeingFailed.Locked(it => it.ToArray());
-      await Task.WhenAll(connectionsBeingFailed).caf(ConfigureAwaitOptions.SuppressThrowing);
+      var connectionFailureTasks = _connectionFailureTasks.Locked(it => it.ToArray());
+      await Task.WhenAll(connectionFailureTasks).caf(ConfigureAwaitOptions.SuppressThrowing);
       _stopping.Dispose();
 
-      List<Exception> failures = [.._listener.FatalAcceptFailures, ..connectionsBeingFailed.SelectMany(it => it.Exception?.InnerExceptions ?? [])];
+      List<Exception> failures = [.._listener.FatalAcceptFailures, ..connectionFailureTasks.SelectMany(it => it.Exception?.InnerExceptions ?? [])];
       if(failures.Count != 0) throw new AggregateException($"The endpoint that fails its connections at {Address.Uri} failed itself.", failures);
    }
 }

@@ -81,8 +81,8 @@ class TypermediaRouting : ITypermediaRouting
    bool HasLocalHandler(ITypermediaTessage tessage) => _handlerMap.HasTommandOrTueryHandler(tessage.GetType());
 
    async Task<EndpointAddress> AwaitSingleHandlerAddressAsync(ITypermediaTessage tessage, CancellationToken cancellationToken) =>
-      await _handlerAvailability.AwaitAddressOfTypermediaHandlerForAsync(tessage.GetType(), cancellationToken).caf();
+      await _handlerAvailability.AwaitTypermediaHandlerAddressAsync(tessage.GetType(), cancellationToken).caf();
 
    EndpointAddress AwaitSingleHandlerAddress(ITypermediaTessage tessage, CancellationToken cancellationToken) =>
-      _handlerAvailability.AddressOfTypermediaHandlerFor(tessage.GetType(), cancellationToken);
+      _handlerAvailability.AwaitTypermediaHandlerAddress(tessage.GetType(), cancellationToken);
 }

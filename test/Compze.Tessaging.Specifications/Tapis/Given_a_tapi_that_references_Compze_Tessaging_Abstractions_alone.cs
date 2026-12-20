@@ -37,7 +37,7 @@ public class Given_a_tapi_that_references_Compze_Tessaging_Abstractions_alone : 
 
       public with_an_endpoint_declared_under_its_endpoint_identity_and_another_subscribing_to_its_tevents()
       {
-         _host = CurrentTestsEndpointHost.Create();
+         _host = MatrixEndpointHost.Create();
          _host.RegisterEndpoint(new GreeterEndpointDeclaration());
          _subscriber = _host.RegisterEndpoint(new SubscriberDeclaration(this));
       }

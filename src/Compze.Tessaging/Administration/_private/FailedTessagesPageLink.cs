@@ -11,7 +11,7 @@ abstract class FailedTessagesPageTuery<TPage>(FailedTessagesCursor cursor) : Rem
    readonly FailedTessagesCursor _cursor = cursor;
    protected abstract Type? TessageType { get; }
 
-   async Task<TPage> IAdministrationTuery<TPage>.AnswerAsync(EndpointUnderAdministration endpoint, CancellationToken cancellationToken)
+   async Task<TPage> IAdministrationTuery<TPage>.ExecuteAsync(EndpointUnderAdministration endpoint, CancellationToken cancellationToken)
    {
       //todo: Before the administration bus carries page links between processes, serialize their mark time and inbox
       //   row ID so the receiving endpoint can restore the cursor.

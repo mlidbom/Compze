@@ -10,10 +10,10 @@ sealed class DiscoveryEnvironment(ControlledEndpointDiscovery? registry = null) 
 
    public void Configure(EndpointBuilder builder)
    {
-      builder.ConfigureTransport(it => it.CurrentTestsEndpointTransport());
+      builder.ConfigureTransport(it => it.RegisterMatrixEndpointTransport());
       if(_registry != null) builder.DiscoverEndpointsThrough(_registry.Registry);
    }
 
    public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder builder) =>
-      builder.ConfigurePersistence(it => it.CurrentTestsEndpointPersistence(builder.Configuration.Id.ToString()));
+      builder.ConfigurePersistence(it => it.RegisterMatrixEndpointPersistence(builder.Configuration.Id.ToString()));
 }

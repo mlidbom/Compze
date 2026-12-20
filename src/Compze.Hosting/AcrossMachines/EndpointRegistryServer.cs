@@ -36,9 +36,9 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
    /// then returns.</summary>
    public static EndpointRegistryServer StartListeningAt(IPEndPoint address) => new(address);
 
-   EndpointRegistryServer(IPEndPoint listenAt)
+   EndpointRegistryServer(IPEndPoint listenAddress)
    {
-      _listeningSocket = TcpListeningSocket.StartListening(listenAt);
+      _listeningSocket = TcpListeningSocket.StartListening(listenAddress);
       Address = (IPEndPoint)_listeningSocket.LocalEndPoint._assert().NotNull();
       Stopped = Task.Run(ServeUntilStoppedAsync).Unwrap();
    }
@@ -80,21 +80,21 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
    /// a participant.</summary>
    async Task<Task> ServeUntilStoppedAsync()
    {
-      var participantsBeingServed = new List<Task>();
-      var accepting = AcceptParticipantsUntilStoppedAsync(participantsBeingServed);
+      var participantTasks = new List<Task>();
+      var accepting = AcceptParticipantsUntilStoppedAsync(participantTasks);
       await accepting.caf(ConfigureAwaitOptions.SuppressThrowing);
 
       await _stopping.CancelAsync().caf(); //Ends serving every participant, also when accepting ended on a failure rather than on disposal.
-      _listeningSocket.Dispose(); //Refuses connections from here on, rather than queue them for a server that accepts no more.
-      var everythingTheServerRan = Task.WhenAll([accepting, ..participantsBeingServed]);
-      await everythingTheServerRan.caf(ConfigureAwaitOptions.SuppressThrowing);
+      _listeningSocket.Dispose(); //Reject new connections once the accept loop has ended.
+      var serverTasks = Task.WhenAll([accepting, ..participantTasks]);
+      await serverTasks.caf(ConfigureAwaitOptions.SuppressThrowing);
 
-      if(accepting.Exception?.InnerException is {} acceptingFailed) this.Log().Critical(acceptingFailed, $"The registry server at {Address} failed to accept a connection, and has stopped.");
-      return everythingTheServerRan;
+      if(accepting.Exception?.InnerException is {} acceptFailure) this.Log().Critical(acceptFailure, $"The registry server at {Address} failed to accept a connection, and has stopped.");
+      return serverTasks;
    }
 
    ///<summary>Accepts connections, and has each one served as a participant, until the server stops or accepting fails.</summary>
-   async Task AcceptParticipantsUntilStoppedAsync(List<Task> participantsBeingServed)
+   async Task AcceptParticipantsUntilStoppedAsync(List<Task> participantTasks)
    {
       while(true)
       {
@@ -110,17 +110,17 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
             return;
          }
 
-         participantsBeingServed.RemoveAll(served => served.IsCompletedSuccessfully);
-         participantsBeingServed.Add(ServeParticipantOverAsync(connectedSocket));
+         participantTasks.RemoveAll(served => served.IsCompletedSuccessfully);
+         participantTasks.Add(ServeParticipantAsync(connectedSocket));
       }
    }
 
-   async Task ServeParticipantOverAsync(Socket connectedSocket)
+   async Task ServeParticipantAsync(Socket connectedSocket)
    {
       var connection = new RegistryConnection(TcpConnection.CreateNetworkStream(connectedSocket));
       try
       {
-         await new RegistryParticipant(connection, _registries).ServeUntilTheConnectionEndsAsync(_stopping.Token).caf();
+         await new RegistryParticipant(connection, _registries).ServeConnectionAsync(_stopping.Token).caf();
       }
       finally
       {

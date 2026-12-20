@@ -39,7 +39,7 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
    {
       var builder = _root.CreateCloneContainerBuilder();
       builder.Registrar.Register(Singleton.For<ITypeMap>().Instance(MergedDocumentMappings.Build(placedMapping)))
-             .CurrentTestsStandaloneStorage("orders").DocumentDb();
+             .RegisterMatrixStandaloneStorage("orders").DocumentDb();
       return builder.Build();
    }
 
@@ -66,7 +66,7 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
          scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _accepted, Description = "small" });
       });
 
-      ManagedAllocation.Of(() => _after.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_accepted)))
+      ManagedAllocation.Measure(() => _after.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_accepted)))
                        .Must().Satisfy(it => it.Bytes < largeValue.Length);
    }
 

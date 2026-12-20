@@ -18,7 +18,7 @@ namespace Compze.Tessaging.Specifications.FramedConnections;
 /// (<see cref="TestClientConnection"/>).</summary>
 public abstract class GreeterEndpointSpecification : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly CancellationTokenSource _timeout = new(TimeSpan.FromSeconds(15));
    BestEffortEndpoint _endpoint = null!;
    string _greetingTueryTypeId = null!;

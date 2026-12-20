@@ -36,7 +36,7 @@ public class Given_two_exactly_once_endpoints_restarted_on_their_domain_database
 
    ///<summary>Holds the DbPool, so that the host started again reserves each endpoint the database it had.</summary>
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                   ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers))
+                                                                   ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers))
                                                                    .Build();
 
    readonly IThreadGate _secondHandlerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "SecondHandler");
@@ -60,7 +60,7 @@ public class Given_two_exactly_once_endpoints_restarted_on_their_domain_database
 
    async Task StartHostAsync()
    {
-      _host = CurrentTestsEndpointHost.Create(_rootContainer);
+      _host = MatrixEndpointHost.Create(_rootContainer);
       _first = _host.RegisterEndpoint(new FirstEndpointDeclaration(_firstReplyHandlerGate));
       _second = _host.RegisterEndpoint(new SecondEndpointDeclaration(_secondHandlerGate));
       await _host.StartAsync();

@@ -30,7 +30,7 @@ class SenderAndReceiver : IAsyncDisposable
    ///<param name="receiverHandlingOrder">The <see cref="HandlingOrder"/> the Receiver's handlers are registered with.</param>
    internal SenderAndReceiver(HandlingOrder receiverHandlingOrder)
    {
-      _host = CurrentTestsEndpointHost.Create(durability: PerformanceTestDatabases.CommitDurability);
+      _host = MatrixEndpointHost.Create(durability: PerformanceTestDatabases.CommitDurability);
       var sender = _host.RegisterEndpoint(new SenderDeclaration());
       _host.RegisterEndpoint(new ReceiverDeclaration(_handled, receiverHandlingOrder));
       _teventPublisher = sender.ServiceLocator.Resolve<IIndependentTeventPublisher>();

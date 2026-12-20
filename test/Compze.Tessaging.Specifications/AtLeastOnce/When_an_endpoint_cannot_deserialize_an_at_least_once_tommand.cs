@@ -29,7 +29,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
-      ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
+      ._mutate(it => it.Registrar.RegisterSingleConnectionMatrixDbPool()).Build();
    readonly Channel<int> _handled = Channel.CreateUnbounded<int>();
    readonly ConcurrentQueue<IAdministrationTevent> _administrationTevents = new();
    bool _onGivingUpRan;
@@ -59,7 +59,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
 
    protected async Task StartAndSendUndeserializableStepAsync()
    {
-      Host = CurrentTestsEndpointHost.Create(_root);
+      Host = MatrixEndpointHost.Create(_root);
       Worker = Host.RegisterEndpoint(new WorkerDeclaration(this));
       await Host.StartAsync();
       await SendAsync(UndeserializableStep);

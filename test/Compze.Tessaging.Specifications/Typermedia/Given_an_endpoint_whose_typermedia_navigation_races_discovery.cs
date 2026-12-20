@@ -26,7 +26,7 @@ public class Given_an_endpoint_whose_typermedia_navigation_races_discovery : Uni
 
    public Given_an_endpoint_whose_typermedia_navigation_races_discovery()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _navigatorEndpoint = _host.RegisterEndpoint(new NavigatorEndpointDeclaration());
    }
 

@@ -35,7 +35,7 @@ public class Given_an_exactly_once_endpoint_with_a_dynamic_observer : UniversalT
 
    public Given_an_exactly_once_endpoint_with_a_dynamic_observer()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new DynamicGreetingObserverEndpoint());
    }
 

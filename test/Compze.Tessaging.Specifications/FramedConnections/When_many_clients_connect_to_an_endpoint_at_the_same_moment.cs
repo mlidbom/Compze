@@ -21,7 +21,7 @@ public class When_many_clients_connect_to_an_endpoint_at_the_same_moment : Greet
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      _clients = [..Enumerable.Range(0, NumberOfClients).Select(_ => CurrentTestsTypermediaClient.Build(registrar => registrar.RequireTessagingSpecificationTypeMappings()))];
+      _clients = [..Enumerable.Range(0, NumberOfClients).Select(_ => MatrixTypermediaClient.Build(registrar => registrar.RequireTessagingSpecificationTypeMappings()))];
 
       await Task.WhenAll(_clients.Select(client => client.ConnectAsync(EndpointAddress, TimeoutToken)));
       var greetings = await Task.WhenAll(_clients.Select((client, index) => client.Navigator.GetAsync(new GreetingTuery { Name = _sentNames[index] }))).WaitAsync(TimeoutToken);

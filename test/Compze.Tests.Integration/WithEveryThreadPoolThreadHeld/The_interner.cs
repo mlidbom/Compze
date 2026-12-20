@@ -38,7 +38,7 @@ public class The_interner : UniversalTestBase
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
    public class before_a_type_was_interned : The_interner
    {
-      ///<summary>Longer than <see cref="EveryThreadPoolThreadHeld.PatienceForACallThatNeedsNoPoolThread"/>: reserving the database and<br/>
+      ///<summary>Longer than <see cref="EveryThreadPoolThreadHeld.CallCompletionTimeout"/>: reserving the database and<br/>
       /// creating the tables takes seconds on a busy database server.</summary>
       static readonly TimeSpan DatabaseInitializationTimeout = TimeSpan.FromSeconds(30);
 

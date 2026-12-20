@@ -7,24 +7,24 @@ using Compze.TypeIdentifiers.DependencyInjection;
 
 namespace Compze.Tests.AcrossMachines.Lab;
 
-///<summary>The conversing side as a pure client (<see cref="TypermediaClient"/>) over TCP that was told the lab endpoint's<br/>
+///<summary>The conversing side as a pure client (<see cref="TypermediaClient"/>) over TCP that was given the lab endpoint's<br/>
 /// address: it takes part in no registry, and connects to that one address.</summary>
 static class ConversingPureClient
 {
    ///<summary>Connects to the lab endpoint at <paramref name="labEndpointAddress"/>, then holds the <see cref="Conversation"/>.</summary>
-   public static async Task HoldConversationAsync(EndpointAddress labEndpointAddress, ConversationOptions options)
+   public static async Task RunConversationAsync(EndpointAddress labEndpointAddress, ConversationOptions options)
    {
       await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(),
                                                       builder =>
                                                       {
                                                          builder.ConfigureTransport(registrar => registrar.TcpEndpointTransportClient())
-                                                                .DeclareRequiredTypeMappings(registrar => registrar.RequireMappedTypesFromAssemblyContaining<TueryAskedFromAnotherMachine>());
+                                                                .DeclareRequiredTypeMappings(registrar => registrar.RequireMappedTypesFromAssemblyContaining<RemoteLabTuery>());
                                                       });
 
       var connecting = Stopwatch.StartNew();
       await client.ConnectAsync(labEndpointAddress);
-      LabReport.Line($"connected to {labEndpointAddress} in {LabReport.MillisecondsOf(connecting)} ms");
+      LabReport.WriteLine($"connected to {labEndpointAddress} in {LabReport.FormatElapsedMilliseconds(connecting)} ms");
 
-      await new Conversation(client.Navigator, options).HoldAsync();
+      await new Conversation(client.Navigator, options).RunAsync();
    }
 }

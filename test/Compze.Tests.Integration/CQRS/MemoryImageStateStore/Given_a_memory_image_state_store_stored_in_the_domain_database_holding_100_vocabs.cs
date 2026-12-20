@@ -35,7 +35,7 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_hold
    public Given_a_memory_image_state_store_stored_in_the_domain_database_holding_100_vocabs()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       builder.Registrar.RequireIntegrationTestTypeMappings();
       builder.Registrar.RegisterTestDomainDatabaseWithMemoryImageSqlLayer(DomainDatabase);
       builder.Registrar.Register(Singleton.For<RecordedThreads>().CreatedBy(() => new RecordedThreads()));

@@ -24,9 +24,9 @@ public class When_the_pump_of_a_tevent_observers_queue_fails
    [PCT] public async Task the_endpoint_stops_on_it_completing_its_stop_so_that_its_next_process_claims_it_once_it_is_disposed()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var root = builder.Build();
-      await using var host = CurrentTestsEndpointHost.Create(root);
+      await using var host = MatrixEndpointHost.Create(root);
       var observer = new HeldObserver();
       var endpoint = host.RegisterEndpoint(new ObservingEndpoint(observer, new FirstObservationFailureTracker()));
       await host.StartAsync();
@@ -45,7 +45,7 @@ public class When_the_pump_of_a_tevent_observers_queue_fails
 
       //Disposing it doesn't throw the fatal failure again, which Stopped reported, and releases the process lock, last.
       await host.DisposeAsync();
-      await using var successorHost = CurrentTestsEndpointHost.Create(root);
+      await using var successorHost = MatrixEndpointHost.Create(root);
       successorHost.RegisterEndpoint(new ObservingEndpoint(new HeldObserver(), new NullOpTessagesInFlightTracker()));
       await successorHost.StartAsync();
    }
@@ -91,6 +91,6 @@ public class When_the_pump_of_a_tevent_observers_queue_fails
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => _observer.Register(observe);
       ///<summary>The declaration's own tracker replaces the testing host's, which the environment gave the endpoint before it.</summary>
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.TrackTessagesInFlightWith(_tracker);
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.UseTessagesInFlightTracker(_tracker);
    }
 }

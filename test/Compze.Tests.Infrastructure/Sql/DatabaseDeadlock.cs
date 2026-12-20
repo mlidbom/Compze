@@ -5,10 +5,10 @@ namespace Compze.Tests.Infrastructure.Sql;
 
 static class DatabaseDeadlock
 {
-   internal static async Task<DbException> VictimsFailureAsync(IReservedDatabase database)
+   internal static async Task<DbException> GetVictimExceptionAsync(IReservedDatabase database)
    {
-      await using var first = database.OpenASessionOfItsOwn();
-      await using var second = database.OpenASessionOfItsOwn();
+      await using var first = database.OpenIndependentSession();
+      await using var second = database.OpenIndependentSession();
       await using var setup = first.CreateCommand();
       setup.CommandText = "CREATE TABLE DeadlockRows (Id INT NOT NULL PRIMARY KEY, Amount INT NOT NULL)";
       await setup.ExecuteNonQueryAsync();
@@ -32,10 +32,10 @@ static class DatabaseDeadlock
       await UpdateAsync(one, 1);
       await UpdateAsync(two, 2);
 
-      return await TryToUpdateEachOthersRowAsync(one, two);
+      return await RunConflictingUpdatesAsync(one, two);
    }
 
-   static async Task<DbException> TryToUpdateEachOthersRowAsync(DbTransaction one, DbTransaction two)
+   static async Task<DbException> RunConflictingUpdatesAsync(DbTransaction one, DbTransaction two)
    {
       var outcomes = await Task.WhenAll(TryUpdateAsync(one, 2), TryUpdateAsync(two, 1));
       return outcomes.OfType<DbException>().Single();

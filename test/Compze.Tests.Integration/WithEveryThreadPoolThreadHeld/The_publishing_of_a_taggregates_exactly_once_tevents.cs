@@ -31,7 +31,7 @@ namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
 public class The_publishing_of_a_taggregates_exactly_once_tevents : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
 
    public The_publishing_of_a_taggregates_exactly_once_tevents() => _endpoint = _host.RegisterEndpoint(new OrdersEndpointDeclaration());

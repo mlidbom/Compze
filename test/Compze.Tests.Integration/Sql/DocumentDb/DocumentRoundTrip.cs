@@ -36,14 +36,14 @@ static class DocumentRoundTrip
    internal static IDependencyInjectionContainer CreateRootContainer()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer().RequireIntegrationTestTypeMappings();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded().RequireIntegrationTestTypeMappings();
       return builder.Build();
    }
 
    internal static IDependencyInjectionContainer CreateDocumentDbContainer(IDependencyInjectionContainer root)
    {
       var builder = root.CreateCloneContainerBuilder();
-      builder.Registrar.CurrentTestsStandaloneStorage("documents").DocumentDb();
+      builder.Registrar.RegisterMatrixStandaloneStorage("documents").DocumentDb();
       return builder.Build();
    }
 }

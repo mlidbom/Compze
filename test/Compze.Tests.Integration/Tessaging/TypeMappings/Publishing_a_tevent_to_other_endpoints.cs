@@ -30,7 +30,7 @@ public class Publishing_a_tevent_to_other_endpoints : UniversalTestBase
 
    public Publishing_a_tevent_to_other_endpoints()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new PublishingEndpoint());
    }
 

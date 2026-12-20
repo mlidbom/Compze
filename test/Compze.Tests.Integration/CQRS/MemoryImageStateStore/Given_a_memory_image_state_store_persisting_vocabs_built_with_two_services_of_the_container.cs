@@ -23,7 +23,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// factory takes two singleton services: the store builds every vocab it restores through the container.</summary>
 public class Given_a_memory_image_state_store_persisting_vocabs_built_with_two_services_of_the_container : UniversalTestBase
 {
-   readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-with-dependencies");
+   readonly DirectoryInfo _folder = TestProcessDirectory.GetUnusedSubdirectoryPath("compze-state-store-with-dependencies");
    readonly IDependencyInjectionContainer _container;
 
    protected Given_a_memory_image_state_store_persisting_vocabs_built_with_two_services_of_the_container()

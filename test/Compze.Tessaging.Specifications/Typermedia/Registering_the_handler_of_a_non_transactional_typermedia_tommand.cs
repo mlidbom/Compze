@@ -20,14 +20,14 @@ public class Registering_the_handler_of_a_non_transactional_typermedia_tommand :
 {
    [PCT] public async Task with_the_handlers_that_run_in_a_unit_of_work_fails_naming_NonTransactionalTommands()
    {
-      await using var host = CurrentTestsEndpointHost.Create();
+      await using var host = MatrixEndpointHost.Create();
       Invoking(() => host.RegisterEndpoint(new TransactionalRegistrationEndpoint()))
         .Must().Throw<Exception>().Which.Message.Must().Contain(nameof(ITypermediaHandlerRegistrar.NonTransactionalTommands));
    }
 
    [PCT] public async Task for_a_tommand_that_is_also_an_at_most_once_typermedia_tommand_fails_naming_IMustBeHandledTransactionally()
    {
-      await using var host = CurrentTestsEndpointHost.Create();
+      await using var host = MatrixEndpointHost.Create();
       Invoking(() => host.RegisterEndpoint(new DualKindTommandEndpoint()))
         .Must().Throw<Exception>().Which.Message.Must().Contain(nameof(IMustBeHandledTransactionally));
    }

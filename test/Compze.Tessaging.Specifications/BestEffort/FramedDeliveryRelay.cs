@@ -21,12 +21,12 @@ sealed class FramedDeliveryRelay : DeliveryRelay
    {
       if(FramedConnectionWire.UsesNamedPipes)
       {
-         _pipe = TheTransportProtocol.AUniquePipeName();
+         _pipe = TestTransportProtocol.CreateUniquePipeName();
          Address = new(new Uri($"compze.pipe://localhost/{_pipe}"));
       }
       else
       {
-         _tcp = TcpListenerOnAFreePort.StartOnLoopback();
+         _tcp = EphemeralPortTcpListener.StartOnLoopback();
          Address = new(new Uri($"compze.tcp://{_tcp.LocalEndpoint}"));
       }
       _listening = ListenAsync();

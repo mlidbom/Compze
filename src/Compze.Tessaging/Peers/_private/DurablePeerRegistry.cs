@@ -11,15 +11,14 @@ using Compze.Tessaging._private.Transport.Advertisement;
 
 namespace Compze.Tessaging.Peers._private;
 
-///<summary>The <see cref="IPeerRegistry"/> of an endpoint whose foundation declares Tessaging persistence: the durable peer<br/>
-/// tables fronted by the in-memory <see cref="RememberedPeers"/>, so reads never touch the database and writes hit it once per<br/>
-/// advertisement fetch. Peer memory survives restarts on both sides: a peer, once met, stays remembered.</summary>
+///<summary>Stores the latest advertisement of each known peer in the domain database.<br/>
+/// <see cref="KnownPeerMap"/> serves reads from memory.</summary>
 [UsedImplicitly] class DurablePeerRegistry : IPeerRegistry
 {
    readonly ITessagingSqlLayer.IPeerRegistrySqlLayer _sqlLayer;
    readonly ITypeMap _typeMap;
    readonly IReadOnlyList<IPeerLifecycleObserver> _lifecycleObservers;
-   readonly RememberedPeers _rememberedPeers = new();
+   readonly KnownPeerMap _knownPeers = new();
 
    internal DurablePeerRegistry(ITessagingSqlLayer.IPeerRegistrySqlLayer sqlLayer, ITypeMap typeMap, IReadOnlyList<IPeerLifecycleObserver> lifecycleObservers)
    {
@@ -31,36 +30,32 @@ namespace Compze.Tessaging.Peers._private;
    public async Task StartAsync(CancellationToken cancellationToken)
    {
       await _sqlLayer.InitAsync().caf();
-      _rememberedPeers.ReplaceAllWith((await _sqlLayer.GetPeersAsync(cancellationToken).caf()).Select(peer => new KnownPeer(peer.Id, peer.HandledTessageTypes, _typeMap)));
+      _knownPeers.ReplaceAll((await _sqlLayer.GetPeersAsync(cancellationToken).caf()).Select(peer => new KnownPeer(peer.Id, peer.HandledTessageTypes, _typeMap)));
    }
 
    public async Task RecordAdvertisementAsync(EndpointInformation advertisement, CancellationToken cancellationToken)
    {
       var peer = new KnownPeer(advertisement.Id, advertisement.HandledTessageTypes, _typeMap);
-      var previous = _rememberedPeers.Find(peer.Id);
-      //Recording is fact-keeping - the fetch happened - so nothing here runs in the caller's transaction: with no ambient, the
-      //recording cannot roll back with unrelated work. The steps are ordered consequences-first:
-      //1. The lifecycle observers reconcile against the fresh advertisement - the outbox stranding what a shrink renounced -
-      //   in transactions of their own on the domain database.
-      //2. The advertisement is saved, atomically, in a transaction of its own.
-      //3. The in-memory mirror learns the peer, so nothing binds to it before its advertisement is durable.
-      //A crash between the steps loses no consequence: reconciliation reruns on every replacement, and the next fetch of this
-      //peer's advertisement records it again - the same rerun that already covers a publish racing the recording.
+      var previous = _knownPeers.Find(peer.Id);
+      //Store the advertisement independently of the caller's transaction. Observers first reconcile pending
+      //deliveries with changed subscriptions in their own transactions. Only expose the peer for binding
+      //after its advertisement commits. If the process crashes between steps, the next fetch repeats
+      //the reconciliation and records the advertisement again.
       await TransactionScopeBX.SuppressAmbientAsync(async () =>
       {
-         var untilConsequencesCommit = await _lifecycleObservers.NotifyAdvertisementRecordedAsync(previous, peer, cancellationToken).caf();
+         var advertisementCancellationToken = await _lifecycleObservers.NotifyAdvertisementRecordedAsync(previous, peer, cancellationToken).caf();
          await TransactionScopeBX.ExecuteAsync(async () =>
          {
-            await _sqlLayer.SaveAdvertisementAsync(advertisement.Id, advertisement.HandledTessageTypes, untilConsequencesCommit).caf();
-            untilConsequencesCommit.ThrowIfCancellationRequested();
+            await _sqlLayer.SaveAdvertisementAsync(advertisement.Id, advertisement.HandledTessageTypes, advertisementCancellationToken).caf();
+            advertisementCancellationToken.ThrowIfCancellationRequested();
          }).caf();
       }).caf();
-      _rememberedPeers.Remember(peer);
+      _knownPeers.AddOrUpdate(peer);
    }
 
-   public IReadOnlyList<KnownPeer> Peers => _rememberedPeers.Peers;
+   public IReadOnlyList<KnownPeer> Peers => _knownPeers.Peers;
 
-   public IReadOnlyList<EndpointId> SubscriberIdsFor(IPublisherTevent<IRemotableTevent> wrappedTevent) => _rememberedPeers.SubscriberIdsFor(wrappedTevent);
+   public IReadOnlyList<EndpointId> GetSubscriberIds(IPublisherTevent<IRemotableTevent> wrappedTevent) => _knownPeers.GetSubscriberIds(wrappedTevent);
 
-   public IReadOnlyList<EndpointId> HandlerIdsFor(Type tessageType) => _rememberedPeers.HandlerIdsFor(tessageType);
+   public IReadOnlyList<EndpointId> GetHandlerIds(Type tessageType) => _knownPeers.GetHandlerIds(tessageType);
 }

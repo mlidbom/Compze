@@ -43,7 +43,7 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
       _container = CreateContainerForTeventStoreType(migrationsFactory: () => _currentMigrations, TimeProvider.System, PerformanceTestDatabases.CommitDurability);
 
       _taggregate = new TestTaggregate(_container.RootResolver.Resolve<TaggregateDependencies>());
-      var published = new TeventsPublishedBy(_taggregate);
+      var published = new PublishedTeventRecorder(_taggregate);
       _taggregate.PublishTeventsOfTypes(EntityId.New(), historyTypes);
 
       _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().SaveSingleTaggregateTevents(published.All.Cast<ITaggregateTevent<ITaggregateTeventWithIdentity>>().ToList()));

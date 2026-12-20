@@ -79,8 +79,8 @@ partial class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
       var wrapperType = wrappedTevent.GetType();
       var peersAwaitingFirstContact = _queues.PeersAwaitingFirstContact;
       var subscriberIds = peersAwaitingFirstContact.Count == 0
-                             ? _peerRegistry.SubscriberIdsFor(wrappedTevent)
-                             : [..peersAwaitingFirstContact.Union(_peerRegistry.SubscriberIdsFor(wrappedTevent))];
+                             ? _peerRegistry.GetSubscriberIds(wrappedTevent)
+                             : [..peersAwaitingFirstContact.Union(_peerRegistry.GetSubscriberIds(wrappedTevent))];
       var transaction = Transaction.Current._assert().NotNull();
       var reservations = new List<BestEffortTeventQueues.PeerQueue>(subscriberIds.Count);
       try

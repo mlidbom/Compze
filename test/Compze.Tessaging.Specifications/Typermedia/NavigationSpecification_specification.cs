@@ -26,7 +26,7 @@ public class NavigationSpecification_specification : UniversalTestBase
 
    public NavigationSpecification_specification()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _navigatingEndpoint = _host.RegisterEndpoint(new NavigatingEndpointDeclaration());
       _host.RegisterEndpoint(new ServingEndpointDeclaration(this));
    }

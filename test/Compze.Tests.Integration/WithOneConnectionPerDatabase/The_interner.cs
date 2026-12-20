@@ -22,7 +22,7 @@ using Compze.UnitOfWork;
 namespace Compze.Tests.Integration.WithOneConnectionPerDatabase;
 
 ///<summary>The type-id interner of a domain database that a document db stores dogs in, on a test database pool that gives the database one<br/>
-/// pooled connection (<see cref="MatrixDbPoolRegistrations.CurrentTestsDbPoolWithOneConnectionPerDatabase"/>). The interner reads and<br/>
+/// pooled connection (<see cref="MatrixDbPoolRegistrations.RegisterSingleConnectionMatrixDbPool"/>). The interner reads and<br/>
 /// writes outside any unit of work's transaction, through a pool of its own on the database, never the database's pool that units of work<br/>
 /// hold their transactions' connections from. So it interns a type whatever connections units of work hold, from inside a unit of work<br/>
 /// too, and what it interns is committed whatever that unit of work does.</summary>
@@ -35,9 +35,9 @@ public class The_interner : UniversalTestBase
    static IDependencyInjectionContainer CreateContainer()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()
+      builder.Registrar.RegisterSingleConnectionMatrixDbPool()
              .RequireIntegrationTestTypeMappings()
-             .CurrentTestsStandaloneStorage("the-interner-of-a-document-db")
+             .RegisterMatrixStandaloneStorage("the-interner-of-a-document-db")
              .DocumentDb();
       return builder.Build();
    }

@@ -6,22 +6,20 @@ using Compze.Tessaging._internal.TessagesInFlight;
 
 namespace Compze.Tessaging._private.TessagesInFlight;
 
-///<summary>The testing host's wait for no tessages in flight timed out (<see cref="ITessagesInFlightTracker.AwaitNoTessagesInFlightAsync"/>).<br/>
-/// It tells, for each tessage still in flight, who holds it, since when, and what the holder is doing, where the holder tells<br/>
-/// (<see cref="TessageHolderStep"/>); which tevent observations are still pending; and to which peers connections are still being<br/>
-/// installed.</summary>
+///<summary>The wait for no tessages in flight timed out. Reports holders and their current steps<br/>
+/// (<see cref="TessageHolderStep"/>), pending observations, connections, backlog loads and outbox numbering rounds.</summary>
 class AwaitNoTessagesInFlightTimeoutException(AwaitingConditionTimeoutException innerException, IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations, int backlogsBeingLoaded, int outboxNumberingsDue,
-                                               IReadOnlyList<EndpointId> peersOfTheConnectionsBeingInstalled)
-   : Exception(FormatMessage(tessagesInFlight, pendingObservations, backlogsBeingLoaded, outboxNumberingsDue, peersOfTheConnectionsBeingInstalled), innerException)
+                                               IReadOnlyList<EndpointId> pendingConnectionPeerIds)
+   : Exception(FormatMessage(tessagesInFlight, pendingObservations, backlogsBeingLoaded, outboxNumberingsDue, pendingConnectionPeerIds), innerException)
 {
    static string FormatMessage(IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations, int backlogsBeingLoaded, int outboxNumberingsDue,
-                               IReadOnlyList<EndpointId> peersOfTheConnectionsBeingInstalled)
+                               IReadOnlyList<EndpointId> pendingConnectionPeerIds)
    {
       var sb = new StringBuilder();
       sb.AppendLine("AwaitNoTessagesInFlightAsync timed out.");
       if(backlogsBeingLoaded != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Exactly-once backlogs still being loaded: {backlogsBeingLoaded}");
       if(outboxNumberingsDue != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Rounds of an outbox's numbering still due: {outboxNumberingsDue}");
-      if(peersOfTheConnectionsBeingInstalled.Count != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Connections still being installed, to the peers: {string.Join(", ", peersOfTheConnectionsBeingInstalled)}");
+      if(pendingConnectionPeerIds.Count != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Connections still being installed, to the peers: {string.Join(", ", pendingConnectionPeerIds)}");
 
       sb.Append(CultureInfo.InvariantCulture,
                 $"""
@@ -38,19 +36,19 @@ class AwaitNoTessagesInFlightTimeoutException(AwaitingConditionTimeoutException 
                         Type: {tessage.TypeName}
                         """);
          var tier = tessage.IsBestEffort ? "best-effort" : "exactly-once";
-         foreach(var (receiverId, holding) in tessage.ReceiversItIsBeingDeliveredTo)
-            sb.AppendLine(CultureInfo.InvariantCulture, $"Held by its sender's {tier} delivery stream to {receiverId}, {holding.DescribedFor(tessage.TessageId)}");
-         foreach(var (endpointId, holding) in tessage.EndpointsThatAreToHandleIt)
-            sb.AppendLine(CultureInfo.InvariantCulture, $"To be handled by {endpointId}, {holding.DescribedFor(tessage.TessageId)}");
+         foreach(var (receiverId, holding) in tessage.PendingDeliveries)
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Held by its sender's {tier} delivery stream to {receiverId}, {holding.Describe(tessage.TessageId)}");
+         foreach(var (endpointId, holding) in tessage.PendingHandlers)
+            sb.AppendLine(CultureInfo.InvariantCulture, $"To be handled by {endpointId}, {holding.Describe(tessage.TessageId)}");
          sb.AppendLine(CultureInfo.InvariantCulture,
                        $"""
                         Body:
                         {tessage.Body}
                         """);
-         foreach(var (endpointId, exception) in tessage.LastFailedTries)
+         foreach(var (endpointId, exception) in tessage.LastHandlingAttemptFailures)
             sb.AppendLine(CultureInfo.InvariantCulture,
                           $"""
-                           Being tried again in {endpointId}, after a try that failed with:
+                           Being retried in {endpointId} after a handling attempt failed with:
                            {exception}
                            """);
       }

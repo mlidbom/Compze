@@ -25,10 +25,10 @@ namespace Compze.Tests.Integration.Hosting;
 ///</summary>
 public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tommand_and_tevent_it_handles : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _sendingEndpoint;
    bool _hostIsDisposed;
-   IReadOnlyList<string> _messagesOfWhatDisposingTheHostThrew = [];
+   IReadOnlyList<string> _hostDisposalMessages = [];
 
    public Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tommand_and_tevent_it_handles()
    {
@@ -49,15 +49,15 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
 
    protected TestingEndpointHost Host => _host;
 
-   protected IReadOnlyList<string> MessagesOfWhatDisposingTheHostThrew => _messagesOfWhatDisposingTheHostThrew;
+   protected IReadOnlyList<string> HostDisposalMessages => _hostDisposalMessages;
 
-   protected async Task SendTheTommandAsync(int number) =>
-      await _sendingEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new TommandWhoseHandlerFails(number));
+   protected async Task SendTommandAsync(int number) =>
+      await _sendingEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new FailingHandlerTommand(number));
 
-   protected async Task PublishTheTeventAsync(int number) =>
-      await _sendingEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new TeventWhoseHandlerFails(number));
+   protected async Task PublishTeventAsync(int number) =>
+      await _sendingEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new FailingHandlerTevent(number));
 
-   protected async Task DisposeTheHostAsync()
+   protected async Task DisposeHostAsync()
    {
       _hostIsDisposed = true;
       try
@@ -66,26 +66,26 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
       }
       catch(AggregateException exception)
       {
-         _messagesOfWhatDisposingTheHostThrew = [.. exception.Flatten().InnerExceptions.Select(it => it.Message)];
+         _hostDisposalMessages = [.. exception.Flatten().InnerExceptions.Select(it => it.Message)];
       }
    }
 
-   protected static string MessageOfTheFailureOfTheTommand(int number) => $"The handler of tommand {number} failed on purpose.";
-   protected static string MessageOfTheFailureOfTheTevent(int number) => $"The handler of tevent {number} failed on purpose.";
+   protected static string GetTommandFailureMessage(int number) => $"The handler of tommand {number} failed on purpose.";
+   protected static string GetTeventFailureMessage(int number) => $"The handler of tevent {number} failed on purpose.";
 
    public class when_the_specification_awaits_the_failure_of_a_tommand_type_with_none_sent : Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tommand_and_tevent_it_handles
    {
-      TimeoutException _whatAwaitingThrew = null!;
+      TimeoutException _handlingFailureTimeout = null!;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _whatAwaitingThrew = (await InvokingAsync(() => Host.AwaitHandlingFailureAsync<TommandWhoseHandlerFails>(TimeSpan.FromSeconds(1))).Must().ThrowAsync<TimeoutException>()).Which;
-         await DisposeTheHostAsync();
+         _handlingFailureTimeout = (await InvokingAsync(() => Host.AwaitHandlingFailureAsync<FailingHandlerTommand>(TimeSpan.FromSeconds(1))).Must().ThrowAsync<TimeoutException>()).Which;
+         await DisposeHostAsync();
       }
 
-      [PCT] public void awaiting_it_throws_a_TimeoutException_naming_the_tommand_type() => _whatAwaitingThrew.Message.Must().Contain(nameof(TommandWhoseHandlerFails));
-      [PCT] public void disposing_the_host_rethrows_nothing() => MessagesOfWhatDisposingTheHostThrew.Must().BeEmpty();
+      [PCT] public void awaiting_it_throws_a_TimeoutException_naming_the_tommand_type() => _handlingFailureTimeout.Message.Must().Contain(nameof(FailingHandlerTommand));
+      [PCT] public void disposing_the_host_rethrows_nothing() => HostDisposalMessages.Must().BeEmpty();
    }
 
    public class after_the_sending_endpoint_sent_a_tommand : Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tommand_and_tevent_it_handles
@@ -93,7 +93,7 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await SendTheTommandAsync(1);
+         await SendTommandAsync(1);
       }
 
       public class when_the_specification_awaits_the_failure_of_the_tommands_type : after_the_sending_endpoint_sent_a_tommand
@@ -103,13 +103,13 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _failure = await Host.AwaitHandlingFailureAsync<TommandWhoseHandlerFails>();
-            await DisposeTheHostAsync();
+            _failure = await Host.AwaitHandlingFailureAsync<FailingHandlerTommand>();
+            await DisposeHostAsync();
          }
 
-         [PCT] public void the_failure_holds_the_exception_the_tommands_handler_threw() => _failure.Exception.Message.Must().Be(MessageOfTheFailureOfTheTommand(1));
+         [PCT] public void the_failure_holds_the_exception_the_tommands_handler_threw() => _failure.Exception.Message.Must().Be(GetTommandFailureMessage(1));
          [PCT] public void the_failure_names_the_receiving_endpoint_as_the_endpoint_that_marked_the_tommand_failed() => _failure.Endpoint.Must().Be(ReceivingEndpoint.Id);
-         [PCT] public void disposing_the_host_rethrows_nothing() => MessagesOfWhatDisposingTheHostThrew.Must().BeEmpty();
+         [PCT] public void disposing_the_host_rethrows_nothing() => HostDisposalMessages.Must().BeEmpty();
       }
 
       public class when_the_specification_awaits_the_failure_of_an_interface_the_tommand_implements : after_the_sending_endpoint_sent_a_tommand
@@ -119,12 +119,12 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _failure = await Host.AwaitHandlingFailureAsync<ITommandWhoseHandlerFails>();
-            await DisposeTheHostAsync();
+            _failure = await Host.AwaitHandlingFailureAsync<IFailingHandlerTommand>();
+            await DisposeHostAsync();
          }
 
-         [PCT] public void the_failure_holds_the_exception_the_tommands_handler_threw() => _failure.Exception.Message.Must().Be(MessageOfTheFailureOfTheTommand(1));
-         [PCT] public void disposing_the_host_rethrows_nothing() => MessagesOfWhatDisposingTheHostThrew.Must().BeEmpty();
+         [PCT] public void the_failure_holds_the_exception_the_tommands_handler_threw() => _failure.Exception.Message.Must().Be(GetTommandFailureMessage(1));
+         [PCT] public void disposing_the_host_rethrows_nothing() => HostDisposalMessages.Must().BeEmpty();
       }
 
       public class when_the_specification_awaits_no_failure : after_the_sending_endpoint_sent_a_tommand
@@ -132,11 +132,11 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await DisposeTheHostAsync();
+            await DisposeHostAsync();
          }
 
          [PCT] public void disposing_the_host_rethrows_the_exception_the_tommands_handler_threw() =>
-            MessagesOfWhatDisposingTheHostThrew.Must().SequenceEqual([MessageOfTheFailureOfTheTommand(1)]);
+            HostDisposalMessages.Must().SequenceEqual([GetTommandFailureMessage(1)]);
       }
 
       public class and_then_a_second_tommand : after_the_sending_endpoint_sent_a_tommand
@@ -144,7 +144,7 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await SendTheTommandAsync(2);
+            await SendTommandAsync(2);
          }
 
          public class when_the_specification_awaits_the_failure_of_the_tommands_type_once : and_then_a_second_tommand
@@ -154,13 +154,13 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
             protected override async Task InitializeAsyncInternal()
             {
                await base.InitializeAsyncInternal();
-               _failure = await Host.AwaitHandlingFailureAsync<TommandWhoseHandlerFails>();
-               await DisposeTheHostAsync();
+               _failure = await Host.AwaitHandlingFailureAsync<FailingHandlerTommand>();
+               await DisposeHostAsync();
             }
 
-            [PCT] public void the_failure_is_the_first_tommands() => _failure.Exception.Message.Must().Be(MessageOfTheFailureOfTheTommand(1));
+            [PCT] public void the_failure_is_the_first_tommands() => _failure.Exception.Message.Must().Be(GetTommandFailureMessage(1));
             [PCT] public void disposing_the_host_rethrows_the_exception_the_second_tommands_handler_threw() =>
-               MessagesOfWhatDisposingTheHostThrew.Must().SequenceEqual([MessageOfTheFailureOfTheTommand(2)]);
+               HostDisposalMessages.Must().SequenceEqual([GetTommandFailureMessage(2)]);
          }
       }
    }
@@ -170,7 +170,7 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await PublishTheTeventAsync(1);
+         await PublishTeventAsync(1);
       }
 
       public class when_the_specification_awaits_the_failure_of_an_interface_the_tevent_implements : after_the_sending_endpoint_published_a_tevent
@@ -180,12 +180,12 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _failure = await Host.AwaitHandlingFailureAsync<ISampleTevent.WhoseHandlerFails>();
-            await DisposeTheHostAsync();
+            _failure = await Host.AwaitHandlingFailureAsync<ISampleTevent.WithFailingHandler>();
+            await DisposeHostAsync();
          }
 
-         [PCT] public void the_failure_holds_the_exception_the_tevents_handler_threw() => _failure.Exception.Message.Must().Be(MessageOfTheFailureOfTheTevent(1));
-         [PCT] public void disposing_the_host_rethrows_nothing() => MessagesOfWhatDisposingTheHostThrew.Must().BeEmpty();
+         [PCT] public void the_failure_holds_the_exception_the_tevents_handler_threw() => _failure.Exception.Message.Must().Be(GetTeventFailureMessage(1));
+         [PCT] public void disposing_the_host_rethrows_nothing() => HostDisposalMessages.Must().BeEmpty();
       }
    }
 
@@ -204,24 +204,24 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((TommandWhoseHandlerFails tommand, IUnitOfWorkResolver _) =>
-                        Task.FromException(new HandlerFailedOnPurposeException(MessageOfTheFailureOfTheTommand(tommand.Number))));
+         .ForTommand((FailingHandlerTommand tommand, IUnitOfWorkResolver _) =>
+                        Task.FromException(new IntentionalHandlerFailureException(GetTommandFailureMessage(tommand.Number))));
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((ISampleTevent.WhoseHandlerFails tevent, IUnitOfWorkResolver _) =>
-                       Task.FromException(new HandlerFailedOnPurposeException(MessageOfTheFailureOfTheTevent(tevent.Number))));
+         .ForTevent((ISampleTevent.WithFailingHandler tevent, IUnitOfWorkResolver _) =>
+                       Task.FromException(new IntentionalHandlerFailureException(GetTeventFailureMessage(tevent.Number))));
    }
 
-   protected internal interface ITommandWhoseHandlerFails : IExactlyOnceTommand
+   protected internal interface IFailingHandlerTommand : IExactlyOnceTommand
    {
       int Number { get; }
    }
 
-   protected internal class TommandWhoseHandlerFails : Remotable.ExactlyOnce.Tommand, ITommandWhoseHandlerFails
+   protected internal class FailingHandlerTommand : Remotable.ExactlyOnce.Tommand, IFailingHandlerTommand
    {
       // ReSharper disable once UnusedMember.Global Used by the serializer.
-      public TommandWhoseHandlerFails() {}
-      public TommandWhoseHandlerFails(int number) => Number = number;
+      public FailingHandlerTommand() {}
+      public FailingHandlerTommand(int number) => Number = number;
 
       // ReSharper disable once PropertyCanBeMadeInitOnly.Global serialization...
       public int Number { get; set; }
@@ -233,14 +233,14 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
       int Number { get; }
 
       ///<summary>A tevent whose handler on the receiving endpoint fails.</summary>
-      interface WhoseHandlerFails : ISampleTevent;
+      interface WithFailingHandler : ISampleTevent;
    }
 
-   protected internal class TeventWhoseHandlerFails : ISampleTevent.WhoseHandlerFails
+   protected internal class FailingHandlerTevent : ISampleTevent.WithFailingHandler
    {
       // ReSharper disable once UnusedMember.Global Used by the serializer.
-      public TeventWhoseHandlerFails() {}
-      public TeventWhoseHandlerFails(int number) => Number = number;
+      public FailingHandlerTevent() {}
+      public FailingHandlerTevent(int number) => Number = number;
 
       // ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
       public TessageId Id { get; set; } = TessageId.New();
@@ -248,5 +248,5 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
       // ReSharper restore PropertyCanBeMadeInitOnly.Global
    }
 
-   class HandlerFailedOnPurposeException(string message) : Exception(message);
+   class IntentionalHandlerFailureException(string message) : Exception(message);
 }

@@ -34,7 +34,7 @@ public class Given_an_exactly_once_endpoint_whose_container_registers_the_consum
    static readonly TimeSpan Term = TimeSpan.FromDays(30);
    readonly FakeTimeProvider _clock = new(Start);
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
-      ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
+      ._mutate(it => it.Registrar.RegisterSingleConnectionMatrixDbPool()).Build();
    readonly EntityId _subscriptionId = EntityId.New();
    readonly TaskCompletionSource _expired = new(TaskCreationOptions.RunContinuationsAsynchronously);
    TestingEndpointHost _host = null!;
@@ -42,7 +42,7 @@ public class Given_an_exactly_once_endpoint_whose_container_registers_the_consum
 
    protected override async Task InitializeAsyncInternal()
    {
-      _host = CurrentTestsEndpointHost.Create(_root);
+      _host = MatrixEndpointHost.Create(_root);
       _scopes = _host.RegisterEndpoint(new Subscriptions(this)).ServiceLocator.Resolve<IScopeFactory>();
       await _host.StartAsync();
    }

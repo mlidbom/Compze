@@ -44,7 +44,7 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
    //One root container for every host the specification builds, so that each endpoint retains its pooled database across them.
    public Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked_as_received() =>
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                              ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                              ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                               .Build();
 
    protected override async Task InitializeAsyncInternal()
@@ -80,7 +80,7 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
 
    void BuildHost()
    {
-      _host = CurrentTestsEndpointHost.Create(_rootContainer);
+      _host = MatrixEndpointHost.Create(_rootContainer);
       _sender = _host.RegisterEndpoint(new SenderDeclaration());
       _receiver = _host.RegisterEndpoint(new ReceiverDeclaration(this));
    }

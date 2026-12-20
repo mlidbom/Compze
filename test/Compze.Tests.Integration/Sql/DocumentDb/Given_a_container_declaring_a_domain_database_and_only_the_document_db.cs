@@ -34,7 +34,7 @@ public class Given_a_container_declaring_a_domain_database_and_only_the_document
    static IDependencyInjectionContainer BuildContainer()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       RegisterDomainDatabaseAndDocumentDbSqlLayer(builder.Registrar)
          .RequireCommonTestTypeMappings()
          .DocumentDb();

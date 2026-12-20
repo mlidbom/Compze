@@ -20,32 +20,32 @@ public static class MatrixDbPoolRegistrations
       ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does: the<br/>
       /// specifications of production's schema creation do the latter.</param>
       ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk:<br/>
-      /// <see cref="CommitDurability.Fastest"/>, the fastest the DbPool service can give, unless given. A performance test asks for <see cref="PerformanceTestDatabases.CommitDurability"/>.</param>
-      public IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, CommitDurability durability = CommitDurability.Fastest) =>
-         @this.CurrentTestsDbPoolIfNotCloneContainer(reservationLength: null, schemas, durability);
+      /// <see cref="CommitDurability.Fastest"/>, the fastest the DbPool service can give, unless given. A performance test requests <see cref="PerformanceTestDatabases.CommitDurability"/>.</param>
+      public IComponentRegistrar RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, CommitDurability durability = CommitDurability.Fastest) =>
+         @this.RegisterMatrixDbPoolIfNeeded(reservationLength: null, schemas, durability);
 
-      ///<summary><see cref="CurrentTestsDbPoolIfNotCloneContainer(IComponentRegistrar, TestDatabaseSchemas, CommitDurability)"/>, with reservations<br/>
+      ///<summary><see cref="RegisterMatrixDbPoolIfNeeded(IComponentRegistrar, TestDatabaseSchemas, CommitDurability)"/>, with reservations<br/>
       /// that each last <paramref name="reservationLength"/> rather than the pool's default.</summary>
-      public IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TimeSpan reservationLength, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool,
+      public IComponentRegistrar RegisterMatrixDbPoolIfNeeded(TimeSpan reservationLength, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool,
                                                                        CommitDurability durability = CommitDurability.Fastest) =>
-         @this.CurrentTestsDbPoolIfNotCloneContainer((TimeSpan?)reservationLength, schemas, durability);
+         @this.RegisterMatrixDbPoolIfNeeded((TimeSpan?)reservationLength, schemas, durability);
 
       ///<summary>Registers the current test's database pool on this root, whose databases each have one pooled connection, and whose endpoints<br/>
       /// create their tables, as production does: a second writer can complete only after the first released it. Hosts that reuse the root,<br/>
-      /// <see cref="CurrentTestsEndpointHost.Create(Compze.DependencyInjection.Abstractions.IDependencyInjectionContainer)"/>, get the same<br/>
+      /// <see cref="MatrixEndpointHost.Create(Compze.DependencyInjection.Abstractions.IDependencyInjectionContainer)"/>, get the same<br/>
       /// databases each time.</summary>
-      public IComponentRegistrar CurrentTestsDbPoolWithOneConnectionPerDatabase() =>
-         @this.CurrentTestsDbPoolWithConnectionLimitPerDatabase(1);
+      public IComponentRegistrar RegisterSingleConnectionMatrixDbPool() =>
+         @this.RegisterMatrixDbPoolWithConnectionLimit(1);
 
-      ///<summary>Limits each database's connection pool so the specification can run more tries than there are connections.<br/>
+      ///<summary>Limits each database's connection pool so the specification can run more handling attempts than there are connections.<br/>
       /// The endpoints create their own tables.</summary>
-      public IComponentRegistrar CurrentTestsDbPoolWithConnectionLimitPerDatabase(int maximumConnections)
+      public IComponentRegistrar RegisterMatrixDbPoolWithConnectionLimit(int maximumConnections)
       {
          Contract.State.Assert(!@this.IsClone && !@this.IsRegistered<IDbPool>(), () => "Select the pool on the root, once.");
          return TestEnv.SqlLayer.RegisterDbPoolWithConnectionLimit(@this, TestDatabaseSchemas.CreatedByTheirUsers, maximumConnections);
       }
 
-      IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TimeSpan? reservationLength, TestDatabaseSchemas schemas, CommitDurability durability)
+      IComponentRegistrar RegisterMatrixDbPoolIfNeeded(TimeSpan? reservationLength, TestDatabaseSchemas schemas, CommitDurability durability)
       {
          if(@this.IsRegistered<IDbPool>()) return @this;
          Contract.State.Assert(!@this.IsClone, () => "Select the pool on the root before cloning.");

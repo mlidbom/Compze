@@ -45,7 +45,7 @@ public class Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_inst
 
    protected Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_installed_its_connection_to_it()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _publisher = _host.RegisterEndpoint(new Publisher(this));
       _subscriber = _host.RegisterEndpoint(new Subscriber(this));
    }
@@ -93,11 +93,11 @@ public class Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_inst
       readonly Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_installed_its_connection_to_it _specification;
       internal PublisherRouterInstallationGate(Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_installed_its_connection_to_it specification) => _specification = specification;
 
-      public async Task PeerMetForTheFirstTimeAsync(KnownPeer peer, CancellationToken cancellationToken)
+      public async Task PeerDiscoveredAsync(KnownPeer peer, CancellationToken cancellationToken)
       {
          if(peer.Id != Subscriber.Id) return;
          var router = _specification._publisher.ServiceLocator.Resolve<ITessagingRouter>();
-         _specification._publisherRouterHold = Task.RunOnDedicatedThreadAsync(() => router.TryAwaitConnectionsOrPeerMemorySatisfying(() =>
+         _specification._publisherRouterHold = Task.RunOnDedicatedThreadAsync(() => router.TryAwaitRoutingCondition(() =>
          {
             _specification._connectionInstallation.AwaitPassThrough();
             return true;

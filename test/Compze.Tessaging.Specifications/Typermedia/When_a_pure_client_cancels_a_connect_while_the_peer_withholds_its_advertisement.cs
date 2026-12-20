@@ -20,9 +20,9 @@ public abstract class When_a_pure_client_cancels_a_connect_while_the_peer_withho
 {
    static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(15);
 
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    private protected BestEffortEndpoint Endpoint { get; }
-   private protected TypermediaClient Client { get; } = CurrentTestsTypermediaClient.Build(registrar => registrar.RequireTessagingSpecificationTypeMappings());
+   private protected TypermediaClient Client { get; } = MatrixTypermediaClient.Build(registrar => registrar.RequireTessagingSpecificationTypeMappings());
    private protected Task CancelledConnect { get; private set; } = Task.CompletedTask;
 
    protected When_a_pure_client_cancels_a_connect_while_the_peer_withholds_its_advertisement() => Endpoint = _host.RegisterEndpoint(new GreetingEndpoint());
@@ -35,10 +35,10 @@ public abstract class When_a_pure_client_cancels_a_connect_while_the_peer_withho
    {
       await _host.StartAsync();
       using var timeout = new CancellationTokenSource(ConnectTimeout);
-      await using var peer = PeerWithholdingItsAnswer.ListeningOnTheCurrentTestsTransport();
+      await using var peer = NonRespondingPeer.StartListeningOnMatrixTransport();
       using var cancellation = new CancellationTokenSource();
       CancelledConnect = StartConnection(peer.Address, cancellation.Token);
-      await peer.AwaitARequestAsync(timeout.Token);
+      await peer.AwaitRequestAsync(timeout.Token);
       await cancellation.CancelAsync();
       //The specifications assert on the connect's status, which shows a connect still waiting as well as one that ended.
       try { await CancelledConnect.WaitAsync(timeout.Token); }

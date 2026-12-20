@@ -6,7 +6,7 @@ static class AsyncDisposableBX
    {
       ///<summary>Disposes it, and returns what its disposal threw: null when the disposal threw nothing. For a specification<br/>
       /// of what disposal throws, whose assertions then read the result.</summary>
-      internal async Task<Exception?> DisposeReturningWhatItThrowsAsync()
+      internal async Task<Exception?> DisposeAndCaptureFailureAsync()
       {
          try
          {

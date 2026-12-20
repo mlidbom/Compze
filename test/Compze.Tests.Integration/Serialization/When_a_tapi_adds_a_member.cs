@@ -18,7 +18,7 @@ namespace Compze.Tests.Integration.Serialization;
 
 public class When_a_tapi_adds_a_member : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _newer;
    readonly ExactlyOnceEndpoint _older;
    readonly Subscriber _subscriber = new();

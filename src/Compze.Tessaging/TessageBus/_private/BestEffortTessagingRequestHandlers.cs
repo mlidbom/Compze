@@ -59,14 +59,14 @@ class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
          var tevent = new TransportTessage.Incoming(request.Body, request.PayloadTypeIdString, request.TessageId, typeMap, serializer);
          var publisher = request.Publisher._assert().NotNull();
          var sender = request.SenderPresence._assert().NotNull();
-         tracker.EnqueuedForHandling(tevent, endpointId, handlingsStep: null);
+         tracker.EnqueuedForHandling(tevent, endpointId, handlingStep: null);
          try
          {
             await deliveringPublisherInstances.HandleInPublisherOrderAsync(publisher, sender, () => dispatcher.DispatchAsync(tevent, endpointForcedStop)).caf();
          }
          finally
          {
-            tracker.DoneWith(tevent, endpointId, exception: null);
+            tracker.HandlingEnded(tevent, endpointId, exception: null);
          }
          return "";
       }

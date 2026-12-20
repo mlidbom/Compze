@@ -99,12 +99,12 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
 
    static IContainerBuilder CreateRootBuilder() =>
       TestEnv.DIContainer.CreateTestingContainerBuilder()
-             ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer());
+             ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded());
 
    void CreateHostAndRegisterBackendEndpoint()
    {
       _rootContainer ??= CreateRootBuilder().Build();
-      Host = CurrentTestsEndpointHost.Create(_rootContainer);
+      Host = MatrixEndpointHost.Create(_rootContainer);
       BackendEndpoint = Host.RegisterEndpoint(new BackendEndpointDeclaration(this));
    }
 
@@ -166,7 +166,7 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
       //Wait for mutual discovery before checking subscriptions and known peers or sending a tommand
       //with the deliberately short handler availability timeout.
       await Host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
-      Client = await CurrentTestsTypermediaClient.ConnectToAsync(BackendEndpoint.Address!, registrar => registrar.RequireCommonTestTypeMappings());
+      Client = await MatrixTypermediaClient.ConnectToAsync(BackendEndpoint.Address!, registrar => registrar.RequireCommonTestTypeMappings());
    }
 
    protected void CloseGates() => AllGates.ForEach(gate => gate.Close());

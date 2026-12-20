@@ -20,7 +20,7 @@ public class A_migration_of_tessages_of_a_type_its_program_doesnt_map : Applicat
 
    protected override async Task InitializeAsyncInternal()
    {
-      using var registry = new EndpointRegistryInATemporaryDirectory();
+      using var registry = new TemporaryEndpointRegistry();
       var environment = new ApplicationEnvironment(registry.Registry);
       using var clock = new RunningFakeTimeProvider();
       var archive = new Archive(version: 0);

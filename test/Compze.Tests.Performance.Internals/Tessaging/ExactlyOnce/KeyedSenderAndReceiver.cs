@@ -31,7 +31,7 @@ class KeyedSenderAndReceiver : IAsyncDisposable
 
    internal KeyedSenderAndReceiver()
    {
-      _host = CurrentTestsEndpointHost.Create(durability: PerformanceTestDatabases.CommitDurability);
+      _host = MatrixEndpointHost.Create(durability: PerformanceTestDatabases.CommitDurability);
       var sender = _host.RegisterEndpoint(new SenderDeclaration());
       _host.RegisterEndpoint(new ReceiverDeclaration(this));
       _teventPublisher = sender.ServiceLocator.Resolve<IIndependentTeventPublisher>();

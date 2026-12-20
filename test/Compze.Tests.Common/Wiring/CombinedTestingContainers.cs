@@ -15,11 +15,11 @@ public static class CombinedTestingContainers
    ///<summary>Registers everything a standalone test container needs of the current test's pluggable components: the endpoint transport and the document db and tevent store SQL layers.<br/>
    /// (Each communication style's feature registers its own transport client and request handling on top of the endpoint transport.)</summary>
    public static IComponentRegistrar RegisterMatrixComponents(this IComponentRegistrar register, string connectionStringName) =>
-      register.CurrentTestsEndpointTransport()
-              .CurrentTestsStandaloneStorage(connectionStringName);
+      register.RegisterMatrixEndpointTransport()
+              .RegisterMatrixStandaloneStorage(connectionStringName);
 
    ///<summary>A builder of a container with the current test's pluggable components, on the test database pool that<br/>
-   /// <paramref name="selectDbPool"/> registers first, such as <see cref="MatrixDbPoolRegistrations.CurrentTestsDbPoolWithOneConnectionPerDatabase"/>,<br/>
+   /// <paramref name="selectDbPool"/> registers first, such as <see cref="MatrixDbPoolRegistrations.RegisterSingleConnectionMatrixDbPool"/>,<br/>
    /// or on the current test's default pool when it's null. Its domain database is <paramref name="databaseName"/> of the pool, for a<br/>
    /// specification that reaches the database itself, or one of a name of its own when it's null.</summary>
    public static IContainerBuilder CreateMatrixContainerBuilder(this DIContainer @this, Action<IComponentRegistrar>? selectDbPool = null, string? databaseName = null) =>

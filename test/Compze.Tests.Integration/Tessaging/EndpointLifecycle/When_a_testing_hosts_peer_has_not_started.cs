@@ -10,17 +10,17 @@ namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
 public class When_a_testing_hosts_peer_has_not_started : UniversalTestBase
 {
-   [PCT] public async Task cancelling_the_meeting_wait_leaves_the_endpoints_free_to_meet()
+   [PCT] public async Task cancelling_the_discovery_wait_leaves_the_endpoints_free_to_discover_each_other()
    {
-      await using var host = CurrentTestsEndpointHost.Create();
+      await using var host = MatrixEndpointHost.Create();
       var listening = host.RegisterEndpoint(new ListeningEndpoint());
       var absent = host.RegisterEndpoint(new AbsentPeer());
       await listening.StartAsync();
       using var cancellation = new CancellationTokenSource();
-      var meeting = host.AwaitEndpointsHaveDiscoveredEachOtherAsync(cancellation.Token);
-      meeting.IsCompleted.Must().BeFalse();
+      var discovery = host.AwaitEndpointsHaveDiscoveredEachOtherAsync(cancellation.Token);
+      discovery.IsCompleted.Must().BeFalse();
       await cancellation.CancelAsync();
-      await InvokingAsync(() => meeting.WaitAsync(TimeSpan.FromSeconds(5))).Must().ThrowAsync<OperationCanceledException>();
+      await InvokingAsync(() => discovery.WaitAsync(TimeSpan.FromSeconds(5))).Must().ThrowAsync<OperationCanceledException>();
 
       await absent.StartAsync();
       await host.AwaitEndpointsHaveDiscoveredEachOtherAsync();

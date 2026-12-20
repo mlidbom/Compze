@@ -34,7 +34,7 @@ public class Given_a_peer_advertising_types_the_endpoint_does_not_map : Universa
 
    public Given_a_peer_advertising_types_the_endpoint_does_not_map()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new CommonMappingsEndpoint());
       _host.RegisterEndpoint(new IntegrationTeventSubscriber(this));
    }

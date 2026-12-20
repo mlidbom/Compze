@@ -27,7 +27,7 @@ namespace Compze.Tests.Integration.CQRS.TaggregateStores;
 /// them.</summary>
 public class Given_a_tevent_store_and_a_memory_image_state_store_stored_in_files : UniversalTestBase
 {
-   readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-tevent-store-and-state-store-in-files");
+   readonly DirectoryInfo _folder = TestProcessDirectory.GetUnusedSubdirectoryPath("compze-tevent-store-and-state-store-in-files");
    readonly EntityId _userId = EntityId.New();
    readonly EntityId _vocabId = new(Guid.NewGuid());
    bool _allowNonAtomicDatabaseCommits;

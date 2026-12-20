@@ -9,15 +9,13 @@ using Compze.Tessaging._private.Transport.Advertisement;
 
 namespace Compze.Tessaging.Peers._private;
 
-///<summary>The <see cref="IPeerRegistry"/> of a database-less endpoint: the peers met during this process's lifetime, remembered<br/>
-/// in memory (<see cref="RememberedPeers"/>) and treated the same as a durably remembered peer for as long as the process lives<br/>
-/// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>). Nothing survives the process — by design: the composition that persists<br/>
-/// nothing has nowhere to keep more.</summary>
+///<summary>Tracks peers discovered during the lifetime of the process in <see cref="KnownPeerMap"/>.<br/>
+/// An endpoint without a database discovers its peers again after a restart.</summary>
 [UsedImplicitly] class ProcessLifetimePeerRegistry : IPeerRegistry
 {
    readonly ITypeMap _typeMap;
    readonly IReadOnlyList<IPeerLifecycleObserver> _lifecycleObservers;
-   readonly RememberedPeers _rememberedPeers = new();
+   readonly KnownPeerMap _knownPeers = new();
 
    internal ProcessLifetimePeerRegistry(ITypeMap typeMap, IReadOnlyList<IPeerLifecycleObserver> lifecycleObservers)
    {
@@ -30,14 +28,14 @@ namespace Compze.Tessaging.Peers._private;
    public async Task RecordAdvertisementAsync(EndpointInformation advertisement, CancellationToken cancellationToken)
    {
       var peer = new KnownPeer(advertisement.Id, advertisement.HandledTessageTypes, _typeMap);
-      var previous = _rememberedPeers.Find(peer.Id);
+      var previous = _knownPeers.Find(peer.Id);
       await _lifecycleObservers.NotifyAdvertisementRecordedAsync(previous, peer, cancellationToken).caf();
-      _rememberedPeers.Remember(peer);
+      _knownPeers.AddOrUpdate(peer);
    }
 
-   public IReadOnlyList<KnownPeer> Peers => _rememberedPeers.Peers;
+   public IReadOnlyList<KnownPeer> Peers => _knownPeers.Peers;
 
-   public IReadOnlyList<EndpointId> SubscriberIdsFor(IPublisherTevent<IRemotableTevent> wrappedTevent) => _rememberedPeers.SubscriberIdsFor(wrappedTevent);
+   public IReadOnlyList<EndpointId> GetSubscriberIds(IPublisherTevent<IRemotableTevent> wrappedTevent) => _knownPeers.GetSubscriberIds(wrappedTevent);
 
-   public IReadOnlyList<EndpointId> HandlerIdsFor(Type tessageType) => _rememberedPeers.HandlerIdsFor(tessageType);
+   public IReadOnlyList<EndpointId> GetHandlerIds(Type tessageType) => _knownPeers.GetHandlerIds(tessageType);
 }

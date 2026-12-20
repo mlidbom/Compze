@@ -31,7 +31,7 @@ public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
 {
    const string DomainDatabase = "empty-domain-database";
 
-   ///<summary>Longer than <see cref="EveryThreadPoolThreadHeld.PatienceForACallThatNeedsNoPoolThread"/>: creating the schema takes seconds<br/>
+   ///<summary>Longer than <see cref="EveryThreadPoolThreadHeld.CallCompletionTimeout"/>: creating the schema takes seconds<br/>
    /// on a busy database server.</summary>
    static readonly TimeSpan SchemaCreationTimeout = TimeSpan.FromSeconds(30);
 
@@ -40,7 +40,7 @@ public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
    public The_schema_creation_of_an_empty_domain_database()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers);
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers);
       builder.Registrar.RegisterMatrixComponents(DomainDatabase)
              .TypeIdentifierMapper(registrar => registrar.RequireIntegrationTestTypeMappings())
              .LocalTessagingEngine(_ => {});

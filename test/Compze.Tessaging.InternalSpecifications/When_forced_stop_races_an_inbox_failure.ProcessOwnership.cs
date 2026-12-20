@@ -19,9 +19,9 @@ public partial class When_forced_stop_races_an_inbox_failure
    [PCT] public async Task a_failed_writer_shutdown_holds_the_process_lock_after_endpoint_disposal()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var root = builder.Build();
-      await using var retiring = CurrentTestsEndpointHost.Create(root);
+      await using var retiring = MatrixEndpointHost.Create(root);
       var endpoint = retiring.RegisterEndpoint(new Receiver());
       await retiring.StartAsync();
       var processLock = endpoint.ServiceLocator.Resolve<EndpointProcessLock>();
@@ -31,7 +31,7 @@ public partial class When_forced_stop_races_an_inbox_failure
          await endpoint.ServiceLocator.Resolve<IOutbox>().StopAsync();
          await InvokingAsync(() => endpoint.StopAsync()).Must().ThrowAsync<StateAssertionFailedException>();
          await endpoint.DisposeAsync(); //Throws nothing: the stop threw what it failed on.
-         await using var successor = CurrentTestsEndpointHost.Create(root);
+         await using var successor = MatrixEndpointHost.Create(root);
          var contender = successor.RegisterEndpoint(new Receiver());
          await InvokingAsync(() => contender.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
       }
@@ -44,7 +44,7 @@ public partial class When_forced_stop_races_an_inbox_failure
 
    [PCT] public async Task a_fatal_stop_reports_the_failure_and_retained_lock_while_the_inbox_handler_is_still_running()
    {
-      await using var host = CurrentTestsEndpointHost.Create();
+      await using var host = MatrixEndpointHost.Create();
       var receiver = new Receiver { Failure = new InvalidOperationException("Handler released during forced stop") };
       var endpoint = host.RegisterEndpoint(receiver);
       var sql = endpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
