@@ -5,7 +5,7 @@ namespace Compze.SerializedDataMigrations.Specifications.TheStoredTypes;
 
 ///<summary>A receipt for a message, as the build of version 1 has it: its three members were renamed in version 1, and data stored at<br/>
 /// version 0 has them as <c>Offer</c>, <c>Kept</c> and <c>WhyRefused</c>, as <see cref="ReceiptAsOfVersion0"/> has them. The application<br/>
-/// stores it in its memory image and sends it in its tessages.</summary>
+/// stores it in its memory image, in its tevent store and in its document db, and sends it in its tessages.</summary>
 [MemoryPackable]
 public sealed partial class Receipt : IEquatable<Receipt>
 {

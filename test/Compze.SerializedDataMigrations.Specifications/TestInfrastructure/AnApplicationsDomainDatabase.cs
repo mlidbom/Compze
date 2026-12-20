@@ -12,6 +12,7 @@ using Compze.Tessaging.Engine.Wiring;
 using Compze.DocumentDb.MicrosoftSql.Wiring;
 using Compze.DocumentDb.MySql.Wiring;
 using Compze.DocumentDb.PostgreSql.Wiring;
+using Compze.DocumentDb.Wiring;
 using Compze.Tessaging.MicrosoftSql.Wiring;
 using Compze.Tessaging.MySql.Wiring;
 using Compze.Tessaging.PostgreSql.Wiring;
@@ -24,6 +25,8 @@ using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.TeventStore.MicrosoftSql.Wiring;
 using Compze.Teventive.TeventStore.MySql.Wiring;
 using Compze.Teventive.TeventStore.PostgreSql.Wiring;
+using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
+using Compze.Teventive.TeventStore.Wiring;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tests.Infrastructure;
@@ -35,14 +38,14 @@ namespace Compze.SerializedDataMigrations.Specifications.TestInfrastructure;
 
 ///<summary>The domain database of an application, of the current test's persistence layer, which the containers of the application's<br/>
 /// builds of version 0 and of version 1 use, one after another, as its deployments do (<see cref="TheBuilds"/>): its memory images, its<br/>
-/// endpoints, and the program that migrates the database's serialized data.</summary>
+/// tevent stores and document dbs, its endpoints, and the program that migrates the database's serialized data.</summary>
 public abstract class AnApplicationsDomainDatabase : UniversalTestBase
 {
    protected const string DatabaseName = "Office";
 
    readonly IDependencyInjectionContainer _root;
    readonly List<IDependencyInjectionContainer> _containers = [];
-   readonly List<IDependencyInjectionContainer> _memoryImages = [];
+   readonly List<IDependencyInjectionContainer> _containersWithAnEngine = [];
 
    protected AnApplicationsDomainDatabase()
    {
@@ -52,7 +55,7 @@ public abstract class AnApplicationsDomainDatabase : UniversalTestBase
       _root = builder.Build();
    }
 
-   ///<summary>The id of the receipt book the memory images store.</summary>
+   ///<summary>The id of the receipt book the memory images and the tevent stores store.</summary>
    protected EntityId TheBooksId { get; } = new(Guid.NewGuid());
 
    ///<summary>The receipts the specifications store, as the build of version 1 has them.</summary>
@@ -94,8 +97,25 @@ public abstract class AnApplicationsDomainDatabase : UniversalTestBase
                                                   }));
       builder.Registrar.LocalTessagingEngine(_ => {});
       var memoryImage = builder.Build();
-      _memoryImages.Add(memoryImage);
+      _containersWithAnEngine.Add(memoryImage);
       return memoryImage;
+   }
+
+   ///<summary>A container of the build of <paramref name="version"/>, 0 or 1, whose tevent store stores the build's receipt book, as its tevents,<br/>
+   /// and whose document db stores receipts, in the domain database. Its tevent store runs the tevent migrations <paramref name="migrations"/><br/>
+   /// gives at each use, if given.</summary>
+   protected IDependencyInjectionContainer ATeventStoreAndADocumentDbOfTheBuild(int version, Func<IReadOnlyList<ITeventMigration>>? migrations = null)
+   {
+      var builder = ABuilderOfTheBuild(version);
+      TheDomainDatabase(builder.Registrar).TheTeventStoresSqlLayer().TheDocumentDbsSqlLayer();
+      builder.Registrar.TeventStoreForFlexibleTesting(migrations ?? (() => []),
+                                                      store => _ = version == 0 ? store.Taggregate(dependencies => new ReceiptBookAsOfVersion0(dependencies))
+                                                                                : store.Taggregate(dependencies => new ReceiptBook(dependencies)));
+      builder.Registrar.DocumentDb();
+      builder.Registrar.LocalTessagingEngine(_ => {});
+      var container = builder.Build();
+      _containersWithAnEngine.Add(container);
+      return container;
    }
 
    ///<summary>Has <paramref name="memoryImage"/>, of the build of <paramref name="version"/>, store the receipt book with <see cref="TheReceipts"/>.</summary>
@@ -115,14 +135,14 @@ public abstract class AnApplicationsDomainDatabase : UniversalTestBase
    protected IReadOnlyList<ReceiptAsOfVersion0> TheReceiptsAsOfVersion0In(IDependencyInjectionContainer memoryImage) =>
       memoryImage.RootResolver.Resolve<ITaggregateStoreReader>().Get<ReceiptBookAsOfVersion0>(TheBooksId).Receipts;
 
-   ///<summary>Stops the engine of <paramref name="memoryImage"/> and disposes it, as an application's process ends: once, however often it is<br/>
-   /// called.</summary>
-   protected async Task EndAsync(IDependencyInjectionContainer memoryImage)
+   ///<summary>Stops the engine of <paramref name="container"/>, a memory image or a tevent store and document db, and disposes it, as an<br/>
+   /// application's process ends: once, however often it is called.</summary>
+   protected async Task EndAsync(IDependencyInjectionContainer container)
    {
-      if(!_memoryImages.Remove(memoryImage)) return;
-      var engine = memoryImage.RootResolver.Resolve<ILocalTessagingEngine>();
+      if(!_containersWithAnEngine.Remove(container)) return;
+      var engine = container.RootResolver.Resolve<ILocalTessagingEngine>();
       if(!engine.Stopped.IsCompleted) await engine.StopAsync();
-      await memoryImage.DisposeAsync();
+      await container.DisposeAsync();
    }
 
    ///<summary>The migrator of the application's migration program, of the build of version 1: its container declares the domain database, the<br/>
@@ -164,12 +184,29 @@ public abstract class AnApplicationsDomainDatabase : UniversalTestBase
       return (string)command.ExecuteScalar()!;
    }
 
+   ///<summary>The tevents the tevent store's rows store, as another program reads them, in the order they were stored.</summary>
+   protected IReadOnlyList<string> TheStoredTevents() => TheValuesStoredIn("SELECT Tevent FROM Tevent ORDER BY InsertionOrder");
+
+   ///<summary>The documents the document db's rows store, as another program reads them.</summary>
+   protected IReadOnlyList<string> TheStoredDocuments() => TheValuesStoredIn("SELECT Value FROM Store");
+
+   IReadOnlyList<string> TheValuesStoredIn(string query)
+   {
+      using var session = TheDatabaseAsAnotherProgramReachesIt.OpenASessionOfItsOwn();
+      using var command = session.CreateCommand();
+      command.CommandText = query;
+      using var reader = command.ExecuteReader();
+      var values = new List<string>();
+      while(reader.Read()) values.Add(reader.GetString(0));
+      return values;
+   }
+
    ///<summary>Declares the domain database the application's containers share.</summary>
    internal static IComponentRegistrar TheDomainDatabase(IComponentRegistrar registrar) => TestEnv.SqlLayer.DeclareDatabase(registrar, DatabaseName);
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var memoryImage in Enumerable.Reverse(_memoryImages.ToArray())) await EndAsync(memoryImage);
+      foreach(var container in Enumerable.Reverse(_containersWithAnEngine.ToArray())) await EndAsync(container);
       foreach(var container in Enumerable.Reverse(_containers)) await container.DisposeAsync();
       await _root.DisposeAsync();
    }

@@ -14,12 +14,12 @@ namespace Compze.SerializedDataMigrations.Specifications.TheStoredTypes;
 #pragma warning disable CA1812 //Built by a memory image state store, through reflection, never by the specifications.
 
 ///<summary>A book of <see cref="Receipt"/>s, as the build of version 1 has it: a taggregate that a memory image state store stores as a<br/>
-/// <see cref="ReceiptBookSnapshot"/>.</summary>
+/// <see cref="ReceiptBookSnapshot"/>, and the tevent store as its tevents.</summary>
 sealed class ReceiptBook : Taggregate<ReceiptBook, IReceiptBookTevent, ReceiptBookTevent, IReceiptBookTevent<IReceiptBookTevent>, ReceiptBookTevent<ReceiptBookTevent>>,
                            ISnapshotable<ReceiptBook, ReceiptBookSnapshot>
 {
    static readonly TeventRouting<ReceiptBook, IReceiptBookTevent> Appliers = DeclareAppliers(it => it
-     .For<IReceiptBookTevent.ReceiptAdded>(static (book, tevent) => book._receipts.Add(new Receipt(tevent.MessageId, tevent.Accepted, tevent.RefusalReason)))
+     .For<IReceiptBookTevent.ReceiptAdded>(static (book, tevent) => book._receipts.Add(tevent.Receipt))
      .IgnoreUnhandled<IReceiptBookTevent>());
 
    protected override TeventRouting TeventAppliers => Appliers;
@@ -35,7 +35,7 @@ sealed class ReceiptBook : Taggregate<ReceiptBook, IReceiptBookTevent, ReceiptBo
    {
       var book = taggregates.Create<ReceiptBook>();
       book.Publish(new ReceiptBookTevent.Created(id));
-      foreach(var receipt in receipts) book.Publish(new ReceiptBookTevent.ReceiptAdded(id, receipt.MessageId, receipt.Accepted, receipt.RefusalReason));
+      foreach(var receipt in receipts) book.Publish(new ReceiptBookTevent.ReceiptAdded(id, receipt));
    }
 
    public ReceiptBookSnapshot TakeSnapshot() => new(Id, [.._receipts]);
@@ -65,12 +65,13 @@ sealed partial class ReceiptBookSnapshot(EntityId id, IReadOnlyList<Receipt> rec
    [OnDeserialized] void CountTheRead(StreamingContext _) => TimesReadFromJsonByBook.AddOrUpdate(Id.Value, 1, (_, times) => times + 1);
 }
 
-///<summary>A <see cref="ReceiptBook"/> as the build of version 0 had it, which stored its receipts as <see cref="ReceiptAsOfVersion0"/>s.</summary>
+///<summary>A <see cref="ReceiptBook"/> as the build of version 0 had it, which stored its receipts as <see cref="ReceiptAsOfVersion0"/>s, and<br/>
+/// published each in a <see cref="ReceiptBookTevent.ReceiptAddedAsOfVersion0"/>.</summary>
 sealed class ReceiptBookAsOfVersion0 : Taggregate<ReceiptBookAsOfVersion0, IReceiptBookTevent, ReceiptBookTevent, IReceiptBookTevent<IReceiptBookTevent>, ReceiptBookTevent<ReceiptBookTevent>>,
                                        ISnapshotable<ReceiptBookAsOfVersion0, ReceiptBookSnapshotAsOfVersion0>
 {
    static readonly TeventRouting<ReceiptBookAsOfVersion0, IReceiptBookTevent> Appliers = DeclareAppliers(it => it
-     .For<IReceiptBookTevent.ReceiptAdded>(static (book, tevent) => book._receipts.Add(new ReceiptAsOfVersion0(tevent.MessageId, tevent.Accepted, tevent.RefusalReason)))
+     .For<IReceiptBookTevent.ReceiptAddedAsOfVersion0>(static (book, tevent) => book._receipts.Add(tevent.Receipt))
      .IgnoreUnhandled<IReceiptBookTevent>());
 
    protected override TeventRouting TeventAppliers => Appliers;
@@ -86,7 +87,16 @@ sealed class ReceiptBookAsOfVersion0 : Taggregate<ReceiptBookAsOfVersion0, IRece
    {
       var book = taggregates.Create<ReceiptBookAsOfVersion0>();
       book.Publish(new ReceiptBookTevent.Created(id));
-      foreach(var receipt in receipts) book.Publish(new ReceiptBookTevent.ReceiptAdded(id, receipt.MessageId, receipt.Accepted, receipt.RefusalReason));
+      foreach(var receipt in receipts) book.Publish(new ReceiptBookTevent.ReceiptAddedAsOfVersion0(id, receipt.AsOfVersion0()));
+   }
+
+   ///<summary>A new book, <paramref name="id"/>, as an earlier build created it: one that notes each of <paramref name="receipts"/> in a<br/>
+   /// <see cref="ReceiptBookTevent.ReceiptNoted"/>, which the book holds no receipt for.</summary>
+   public static void CreateNotingTheReceipts(ITaggregateStoreUpdater taggregates, EntityId id, IEnumerable<Receipt> receipts)
+   {
+      var book = taggregates.Create<ReceiptBookAsOfVersion0>();
+      book.Publish(new ReceiptBookTevent.Created(id));
+      foreach(var receipt in receipts) book.Publish(new ReceiptBookTevent.ReceiptNoted(id, receipt.AsOfVersion0()));
    }
 
    public ReceiptBookSnapshotAsOfVersion0 TakeSnapshot() => new(Id, [.._receipts]);
@@ -115,9 +125,20 @@ interface IReceiptBookTevent : ITaggregateTeventWithIdentity
 
    interface ReceiptAdded : IReceiptBookTevent
    {
-      Guid MessageId { get; }
-      bool Accepted { get; }
-      string? RefusalReason { get; }
+      Receipt Receipt { get; }
+   }
+
+   ///<summary>A <see cref="ReceiptAdded"/> as the build of version 0 had it.</summary>
+   interface ReceiptAddedAsOfVersion0 : IReceiptBookTevent
+   {
+      ReceiptAsOfVersion0 Receipt { get; }
+   }
+
+   ///<summary>A receipt as an earlier build noted it, which the build of version 0 replaced with a <see cref="ReceiptAddedAsOfVersion0"/>, in<br/>
+   /// a tevent migration it persisted. The build of version 1 no longer has it.</summary>
+   interface ReceiptNoted : IReceiptBookTevent
+   {
+      ReceiptAsOfVersion0 Receipt { get; }
    }
 }
 
@@ -132,10 +153,20 @@ abstract class ReceiptBookTevent : TaggregateTeventWithIdentity, IReceiptBookTev
    internal sealed class Created(EntityId book) : ReceiptBookTevent(book), IReceiptBookTevent.Created;
 
    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] //Its members are read and written by Compze's serializer.
-   internal sealed class ReceiptAdded(EntityId book, Guid messageId, bool accepted, string? refusalReason) : ReceiptBookTevent(book), IReceiptBookTevent.ReceiptAdded
+   internal sealed class ReceiptAdded(EntityId book, Receipt receipt) : ReceiptBookTevent(book), IReceiptBookTevent.ReceiptAdded
    {
-      public Guid MessageId { get; private set; } = messageId;
-      public bool Accepted { get; private set; } = accepted;
-      public string? RefusalReason { get; private set; } = refusalReason;
+      public Receipt Receipt { get; private set; } = receipt;
+   }
+
+   [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] //Its members are read and written by Compze's serializer.
+   internal sealed class ReceiptAddedAsOfVersion0(EntityId book, ReceiptAsOfVersion0 receipt) : ReceiptBookTevent(book), IReceiptBookTevent.ReceiptAddedAsOfVersion0
+   {
+      public ReceiptAsOfVersion0 Receipt { get; private set; } = receipt;
+   }
+
+   [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] //Its members are read and written by Compze's serializer.
+   internal sealed class ReceiptNoted(EntityId book, ReceiptAsOfVersion0 receipt) : ReceiptBookTevent(book), IReceiptBookTevent.ReceiptNoted
+   {
+      public ReceiptAsOfVersion0 Receipt { get; private set; } = receipt;
    }
 }

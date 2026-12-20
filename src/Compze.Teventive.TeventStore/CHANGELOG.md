@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.85.0-alpha
+
+- **Depends on Compze.Internals.TypeIdentifiers.Interning directly,** which it had through Compze.DocumentDb: the migration of its
+  stored tevents resolves their interned types.
+
 ## 0.84.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
