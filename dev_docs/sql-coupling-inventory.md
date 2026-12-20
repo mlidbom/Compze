@@ -220,7 +220,7 @@ at exact versions. So the ways out are:
   `WithOneConnectionPerDatabase`, `WithEveryThreadPoolThreadHeld`, `ProductionSchemaCreation` and the memory image state
   store's and endpoint handover's tests in Compze.Tests.Integration. They stay in Compze. A release of Compze.Sql would be
   verified by its own suite only, so that suite needs black-box specifications of the public API above first.
-- **Code policies:** `ReadersExecuteOnlyInTheReadingOperationPolicy` and `NpgsqlCommandExecuteReaderPolicy` hold the backends
+- **Code policies:** `CodePolicies.DirectReaderExecutionPolicy` and `NpgsqlCommandExecuteReaderPolicy` hold the backends
   and Compze.Sql to one place that executes readers; `TestingPackageDependenciesPolicy` names `Compze.Sql.` packages. Each
   fproj would police its own side.
 

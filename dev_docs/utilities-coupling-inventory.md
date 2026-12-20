@@ -160,7 +160,7 @@ From the full run on threadripper, 2026-12-04, with the whole suite running alon
   `MonitorBenchmarks`), which move with it.
 - **Compze.Tests.CodePolicies** scans the utilities too. The generic policies go along as copies: the two
   InternalsVisibleTo policies, `NamespaceVisibilityPolicy`, `PrivateNamespaceIsolationPolicy`, `AwaitThroughCafPolicy`,
-  `SynchronousWaitsThatMissCancellationsPolicy` and `AssemblyScanCoveragePolicy`, some 700 lines with their infrastructure.
+  `CodePolicies.SynchronousWaitCancellationPolicy` and `AssemblyScanCoveragePolicy`, some 700 lines with their infrastructure.
   DbPool left them behind; the utilities are public libraries on their way to 1.0, which those policies guard.
 
 ### The SystemCE and Internals.Logging helpers each one uses
