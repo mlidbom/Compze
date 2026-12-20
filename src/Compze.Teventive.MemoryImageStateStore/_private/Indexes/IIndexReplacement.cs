@@ -7,11 +7,11 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Indexes;
 interface IIndexReplacement
 {
    ///<summary>Runs the index's key function on the taggregate at <paramref name="position"/> among those the load restored, if it is of the<br/>
-   /// index's class, and keeps the keys it gives. Called once for each position, on any of the loading threads.</summary>
-   void TakeTheKeysOf(int position);
+   /// index's class, and records the keys it returns. Called once for each position, on any of the loading threads.</summary>
+   void ExtractKeys(int position);
 
    ///<summary>Files each taggregate under the keys taken: called once every position's keys are taken.</summary>
-   void FileEachTaggregateUnderItsKeys();
+   void BuildLookupByKey();
 
    ///<summary>Puts the replacement in the index's place: called once every index of the load has filed.</summary>
    void Install();

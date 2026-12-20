@@ -59,7 +59,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    /// get that far.</summary>
    ///<remarks>The lock comes first: it is what makes every journal and temporary file in the store's metadata folder a crash's leftovers, since no<br/>
    /// other memory image can be preparing or carrying out a commit there.</remarks>
-   public IReadOnlyList<TaggregateSnapshot> LoadAll() => _storeLock.WhileLoading<IReadOnlyList<TaggregateSnapshot>>(() =>
+   public IReadOnlyList<TaggregateSnapshot> LoadAll() => _storeLock.RunLoad<IReadOnlyList<TaggregateSnapshot>>(() =>
    {
       var hasPotentiallyTornFiles = _openStoreMarker.IsFromPreviousBoot;
       CommitJournal.FinishInterruptedCommits(_files, _jsonFiles.Folder, _jsonFiles.MetadataFolder);
@@ -75,8 +75,8 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    /// it holds may not be on the disk yet.</summary>
    IAsyncDisposable TakeStoreLock()
    {
-      var storeLock = _files.TryTakeStoreLock(_jsonFiles.MetadataFolder, StorageHeldByAnother.PurposeOfTheLock(_jsonFiles.Folder), _storeLockTimeout)
-                 ?? throw StorageHeldByAnother.Refusal(_jsonFiles.Folder, _files.FindStoreLockHolder(_jsonFiles.MetadataFolder), _storeLockTimeout);
+      var storeLock = _files.TryTakeStoreLock(_jsonFiles.MetadataFolder, StorageLockDiagnostics.GetLockPurpose(_jsonFiles.Folder), _storeLockTimeout)
+                 ?? throw StorageLockDiagnostics.CreateLockTimeoutException(_jsonFiles.Folder, _files.FindStoreLockHolder(_jsonFiles.MetadataFolder), _storeLockTimeout);
       return new StoreFolderLock(storeLock, _openStoreMarker, _storedFiles);
    }
 
@@ -101,22 +101,22 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    }
 
    ///<summary>Whether <paramref name="loaded"/> holds the state <paramref name="heldSnapshot"/> holds, as the files hold state: see<br/>
-   /// <see cref="SnapshotJson.HoldTheSameState"/>.</summary>
-   public bool HoldTheSameState(TaggregateSnapshot loaded, object heldSnapshot) => _jsonFiles.Snapshots.HoldTheSameState(loaded, heldSnapshot);
+   /// <see cref="SnapshotJson.HasSameState"/>.</summary>
+   public bool HasSameState(TaggregateSnapshot loaded, object heldSnapshot) => _jsonFiles.Snapshots.HasSameState(loaded, heldSnapshot);
 
    ///<summary>Loads every file of <paramref name="files"/>' class, on the loading threads: those the load cache holds unchanged from it, and<br/>
    /// every other by reading it, after deleting the cache unread if <paramref name="discardLoadCache"/>. <paramref name="previousFiles"/><br/>
    /// is what the store last read or wrote of each. Then writes the cache anew if it no longer holds.</summary>
    IReadOnlyList<LoadedFile> LoadClassFiles(TaggregateClassFiles files, StoredFiles previousFiles, bool discardLoadCache)
    {
-      var taggregateClass = _jsonFiles.Snapshots.DeclaredClass(files.TaggregateClass);
+      var taggregateClass = _jsonFiles.Snapshots.GetDeclaredClass(files.TaggregateClass);
       var listed = files.GetFiles(_files);
-      if(_loadCache == null) return _loadingThreads.Each(listed, LoadingThreads.TaggregatesPerBatch, file => Load(taggregateClass, file, cachedSnapshot: null, previousFiles));
+      if(_loadCache == null) return _loadingThreads.Map(listed, LoadingThreads.TaggregatesPerBatch, file => Load(taggregateClass, file, cachedSnapshot: null, previousFiles));
 
       var cacheFile = GetLoadCachePath(files);
       if(discardLoadCache) FileOperationRetry.RetryOnFileContention(() => _files.Delete(cacheFile));
       var cached = OpenLoadCache(cacheFile, taggregateClass);
-      var loaded = _loadingThreads.Each(listed, LoadingThreads.TaggregatesPerBatch, file => Load(taggregateClass, file, cached.SnapshotOf(file.RelativePath, FileStamp.FromFile(file).ToLoadCacheStamp()), previousFiles));
+      var loaded = _loadingThreads.Map(listed, LoadingThreads.TaggregatesPerBatch, file => Load(taggregateClass, file, cached.SnapshotOf(file.RelativePath, FileStamp.FromFile(file).ToLoadCacheStamp()), previousFiles));
       if(cached.ContentAfter(loaded, it => it.IsFromLoadCache, it => it.CachedSnapshot) is {} content) WriteAtomically(cacheFile, content);
       return loaded;
    }
@@ -154,8 +154,8 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    /// <see cref="DurableFileParticipant"/>.</remarks>
    public IPreparedWrite Prepare(IReadOnlyList<TaggregateSnapshot> toSave, IReadOnlyList<EntityId> toDelete)
    {
-      if(toSave.Count == 0 && toDelete.Count == 0) return NothingToWrite.Instance;
-      return _storeLock.PreparingAWrite(activeWrite =>
+      if(toSave.Count == 0 && toDelete.Count == 0) return EmptyPreparedWrite.Instance;
+      return _storeLock.PrepareWrite(activeWrite =>
       {
          var write = CreateWrite(activeWrite);
          if(!_allowNonAtomicCommitsWithDatabase)
@@ -169,7 +169,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    /// with no transaction: a failure before the journal is written writes nothing, and comes out of this call.</summary>
    public void WriteAll(IReadOnlyList<TaggregateSnapshot> everything)
    {
-      var write = _storeLock.PreparingAWrite(activeWrite =>
+      var write = _storeLock.PrepareWrite(activeWrite =>
       {
          var prepared = CreateWrite(activeWrite);
          Write(prepared, everything, toDelete: []);
@@ -185,7 +185,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
       }
    }
 
-   PreparedFileWrite CreateWrite(StorageLock.WriteUnderWay activeWrite) => new(_files, _jsonFiles.Folder, _jsonFiles.MetadataFolder, _storedFiles, activeWrite);
+   PreparedFileWrite CreateWrite(StorageLock.ActiveWrite activeWrite) => new(_files, _jsonFiles.Folder, _jsonFiles.MetadataFolder, _storedFiles, activeWrite);
 
    ///<summary>Prepares <paramref name="write"/>: writes the file of each of <paramref name="toSave"/> under a temporary name, and notes<br/>
    /// each of <paramref name="toDelete"/> to delete. Discards what it wrote if any of it fails.</summary>
@@ -193,7 +193,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    {
       try
       {
-         foreach(var saved in toSave) write.Save(saved.Id.Value, _jsonFiles.GetClassFiles(saved.TaggregateClass).GetPath(saved.Id), _jsonFiles.Snapshots.Utf8Of(saved.TaggregateClass, saved.Snapshot));
+         foreach(var saved in toSave) write.Save(saved.Id.Value, _jsonFiles.GetClassFiles(saved.TaggregateClass).GetPath(saved.Id), _jsonFiles.Snapshots.SerializeToUtf8(saved.TaggregateClass, saved.Snapshot));
          foreach(var deleted in toDelete) write.Delete(deleted.Value);
       }
       catch
@@ -214,7 +214,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
       try
       {
          var content = cachedSnapshot == null ? _files.ReadAllBytes(file.FullPath) : null;
-         var snapshot = cachedSnapshot ?? _jsonFiles.Snapshots.SnapshotInFile(content!, taggregateClass);
+         var snapshot = cachedSnapshot ?? _jsonFiles.Snapshots.DeserializeFile(content!, taggregateClass);
          var taggregate = taggregateClass.Restore(snapshot);
          var hasMatchingPathAndStamp = previousFiles.HasMatchingPathAndStamp(taggregate.Id.Value, file);
          var hasPreviousFile = previousFiles.HasFile(taggregate.Id.Value);
@@ -223,8 +223,8 @@ sealed class TaggregateFileStorage : ITaggregateStorage
                                new TaggregateSnapshot(taggregateClass.Class, taggregate.Id, snapshot)
                                {
                                   RestoredTaggregate = taggregate,
-                                  IsUnchangedSinceTheStoreLastReadOrWroteIt = hasMatchingPathAndStamp,
-                                  TextReadFrom = !hasMatchingPathAndStamp && hasPreviousFile && content != null ? Encoding.UTF8.GetString(SnapshotJson.Utf8JsonIn(content)) : null
+                                  IsUnchangedSinceLastReadOrWrite = hasMatchingPathAndStamp,
+                                  StoredJson = !hasMatchingPathAndStamp && hasPreviousFile && content != null ? Encoding.UTF8.GetString(SnapshotJson.GetUtf8Json(content)) : null
                                });
       }
       catch(Exception exception)

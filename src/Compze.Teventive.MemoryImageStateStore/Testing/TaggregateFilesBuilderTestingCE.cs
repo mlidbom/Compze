@@ -13,7 +13,7 @@ public static class TaggregateFilesBuilderTestingCE
       /// <see cref="ITaggregateJsonFiles"/>, as on the disk.</summary>
       ///<remarks>The file system lives as long as the container, one for each container: a second container is a second store with<br/>
       /// files of its own, unless it is composed on this one's with <see cref="OnAFileSystemInMemory(TaggregateFilesBuilder,IFileSystemInMemory)"/>.</remarks>
-      public TaggregateFilesBuilder OnAFileSystemInMemory() => @this.PutOnAFileSystemInMemory();
+      public TaggregateFilesBuilder OnAFileSystemInMemory() => @this.UseInMemoryFileSystem();
 
       ///<summary>Puts the files on <paramref name="files"/>, the file system in memory of a store composed in another container, for a<br/>
       /// specification to start a store again on the same files, as the next start of an application does:<br/>
@@ -24,7 +24,7 @@ public static class TaggregateFilesBuilderTestingCE
       public TaggregateFilesBuilder OnAFileSystemInMemory(IFileSystemInMemory files)
       {
          //review-naming: an overload of OnAFileSystemInMemory, taking another container's file system in memory as files.
-         return @this.PutOnAFileSystemInMemory(files);
+         return @this.UseInMemoryFileSystem(files);
       }
    }
 }

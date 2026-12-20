@@ -12,9 +12,9 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Indexes;
 /// apply that when the unit of work commits, which can't fail.</summary>
 interface ITaggregateIndexMaintenance
 {
-   ///<summary>Begins the replacement of this index that a load builds, to file exactly <paramref name="loaded"/>: every taggregate the load<br/>
+   ///<summary>Creates a replacement index for <paramref name="loaded"/>: every taggregate the load<br/>
    /// restored.</summary>
-   IIndexReplacement BeginReplacement(IReadOnlyList<ITaggregate> loaded);
+   IIndexReplacement CreateReplacement(IReadOnlyList<ITaggregate> loaded);
 
    IPreparedIndexChange Prepare(IReadOnlyList<(EntityId Id, ITaggregate? NewState)> changedTaggregates);
 }
@@ -29,17 +29,17 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
    where TTaggregate : class, ITaggregate where TKey : notnull
 {
    readonly TaggregateMemoryImageStateStore _store;
-   readonly Func<TTaggregate, IEnumerable<TKey>> _keysOf;
+   readonly Func<TTaggregate, IEnumerable<TKey>> _keySelector;
 
    //Read without a lock: a key's array is replaced whole when a commit changes it, never changed in place, so a lookup outside a
    //unit of work returns it as it is, allocating nothing.
    volatile ConcurrentDictionary<TKey, ITaggregateReference<TTaggregate>[]> _committedReferencesByKey = new(); //Replaced whole when the store loads everything.
-   readonly IMonitor _filingMonitor = IMonitor.New();                                                          //Serializes the commits' changes to the arrays, each of which reads a key's array and replaces it.
+   readonly IMonitor _indexUpdateMonitor = IMonitor.New();                                                          //Serializes the commits' changes to the arrays, each of which reads a key's array and replaces it.
 
-   internal TaggregateIndex(TaggregateMemoryImageStateStore store, Func<TTaggregate, IEnumerable<TKey>> keysOf)
+   internal TaggregateIndex(TaggregateMemoryImageStateStore store, Func<TTaggregate, IEnumerable<TKey>> keySelector)
    {
       _store = store;
-      _keysOf = keysOf;
+      _keySelector = keySelector;
    }
 
    public IReadOnlyCollection<ITaggregateReference<TTaggregate>> Lookup(TKey key)
@@ -48,68 +48,68 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
       using var call = unitOfWork?.Calls.BeginSynchronous();
       _store.EnsureLoaded();
       if(!_committedReferencesByKey.TryGetValue(key, out var committed)) committed = [];
-      if(_store.SessionOf(unitOfWork) is not {} session || !session.HoldsAny<TTaggregate>()) return committed;
-      return AsTheUnitOfWorkLeftThem(committed, key, session);
+      if(_store.FindSession(unitOfWork) is not {} session || !session.HasHeldInstances<TTaggregate>()) return committed;
+      return GetReferencesWithUnitOfWorkChanges(committed, key, session);
    }
 
    ///<summary>Read your own writes: what the unit of work holds is filed as its copies now are, not as they were committed.<br/>
    /// A method of its own, since its lambdas' closure would otherwise be allocated on every lookup, overlay or not.</summary>
-   ITaggregateReference<TTaggregate>[] AsTheUnitOfWorkLeftThem(ITaggregateReference<TTaggregate>[] committed, TKey key, MemoryImageStateStoreSession session)
+   ITaggregateReference<TTaggregate>[] GetReferencesWithUnitOfWorkChanges(ITaggregateReference<TTaggregate>[] committed, TKey key, MemoryImageStateStoreSession session)
    {
       //performance: Recomputes the keys of every copy the unit of work holds at each lookup, so a lookup costs in proportion
-      //   to the copies held: 54 to 58 µs with 1,000. Keep each copy's keys, recomputed only when it publishes (the-taggregate-store.md).
-      return [..committed.Where(it => !session.Holds(it.Id)),
-                ..session.HeldInstancesOf<TTaggregate>().Where(it => _keysOf(it).Contains(key)).Select(it => _store.Reference<TTaggregate>(it.Id))];
+      //   to the copies held: 54 to 58 µs with 1,000. Cache each copy's keys, recomputed only when it publishes (the-taggregate-store.md).
+      return [..committed.Where(it => !session.HasHeldTaggregate(it.Id)),
+                ..session.GetHeldInstances<TTaggregate>().Where(it => _keySelector(it).Contains(key)).Select(it => _store.Reference<TTaggregate>(it.Id))];
    }
 
-   public IIndexReplacement BeginReplacement(IReadOnlyList<ITaggregate> loaded) => new Replacement(this, loaded);
+   public IIndexReplacement CreateReplacement(IReadOnlyList<ITaggregate> loaded) => new Replacement(this, loaded);
 
-   ///<summary>The keys each changed taggregate leaves and gains. The index keeps no record of a taggregate's keys: those it leaves are<br/>
+   ///<summary>The keys each changed taggregate leaves and gains. The index stores no record of a taggregate's keys: those it leaves are<br/>
    /// the keys of its committed instance, which stays the old one until the commit, and which no other unit of work can commit<br/>
    /// meanwhile, since this one holds the taggregate's lock.</summary>
    public IPreparedIndexChange Prepare(IReadOnlyList<(EntityId Id, ITaggregate? NewState)> changedTaggregates)
    {
-      var refilings = changedTaggregates.Select(it => new Refiling(it.Id,
-                                                                   oldKeys: KeysOf(_store.Committed.InstanceOf(it.Id) as TTaggregate),
-                                                                   newKeys: KeysOf(it.NewState as TTaggregate)))
-                                        .Where(it => it.ChangesTheIndex)
+      var keyChanges = changedTaggregates.Select(it => new IndexKeyChange(it.Id,
+                                                                   oldKeys: GetDistinctKeys(_store.Committed.FindInstance(it.Id) as TTaggregate),
+                                                                   newKeys: GetDistinctKeys(it.NewState as TTaggregate)))
+                                        .Where(it => it.HasOldOrNewKeys)
                                         .ToList();
-      refilings.ForEach(AssertFiledUnderItsOldKeys);
-      return new PreparedChange(this, refilings);
+      keyChanges.ForEach(AssertIndexedUnderOldKeys);
+      return new PreparedChange(this, keyChanges);
    }
 
-   ///<summary>The keys <see cref="_keysOf"/> gives <paramref name="taggregate"/>, each once; none for no taggregate.</summary>
-   TKey[] KeysOf(TTaggregate? taggregate) => taggregate == null ? [] : [.._keysOf(taggregate).Distinct()];
+   ///<summary>The keys <see cref="_keySelector"/> gives <paramref name="taggregate"/>, each once; none for no taggregate.</summary>
+   TKey[] GetDistinctKeys(TTaggregate? taggregate) => taggregate == null ? [] : [.._keySelector(taggregate).Distinct()];
 
    ///<summary>Fails the unit of work, while it can still roll back, if the key function gives the committed instance a key it isn't<br/>
    /// filed under: a key function that reads anything but the taggregate's own state, which the committed index can't follow.</summary>
-   void AssertFiledUnderItsOldKeys(Refiling refiling)
+   void AssertIndexedUnderOldKeys(IndexKeyChange keyChange)
    {
-      foreach(var oldKey in refiling.OldKeys)
-         State.Assert(_committedReferencesByKey.TryGetValue(oldKey, out var filed) && filed.Any(it => it.Id == refiling.Id),
-                      $"The index of {typeof(TTaggregate).FullName} by {typeof(TKey).FullName} gives taggregate {refiling.Id}'s committed state the key {oldKey}, but doesn't file it there. An index's key function must give keys from the taggregate's own state alone, the same each time.");
+      foreach(var oldKey in keyChange.OldKeys)
+         State.Assert(_committedReferencesByKey.TryGetValue(oldKey, out var references) && references.Any(it => it.Id == keyChange.Id),
+                      $"The index of {typeof(TTaggregate).FullName} by {typeof(TKey).FullName} gives taggregate {keyChange.Id}'s committed state the key {oldKey}, but doesn't file it there. An index's key function must give keys from the taggregate's own state alone, the same each time.");
    }
 
-   void Apply(IReadOnlyList<Refiling> refilings) => _filingMonitor.Locked(() =>
+   void Apply(IReadOnlyList<IndexKeyChange> keyChanges) => _indexUpdateMonitor.Locked(() =>
    {
-      foreach(var refiling in refilings)
+      foreach(var keyChange in keyChanges)
       {
-         foreach(var leftKey in refiling.OldKeys.Except(refiling.NewKeys))
+         foreach(var removedKey in keyChange.OldKeys.Except(keyChange.NewKeys))
          {
-            ITaggregateReference<TTaggregate>[] remaining = [.._committedReferencesByKey[leftKey].Where(it => it.Id != refiling.Id)];
-            if(remaining.Length == 0) _committedReferencesByKey.TryRemove(leftKey, out _);
-            else _committedReferencesByKey[leftKey] = remaining;
+            ITaggregateReference<TTaggregate>[] remaining = [.._committedReferencesByKey[removedKey].Where(it => it.Id != keyChange.Id)];
+            if(remaining.Length == 0) _committedReferencesByKey.TryRemove(removedKey, out _);
+            else _committedReferencesByKey[removedKey] = remaining;
          }
 
-         foreach(var gainedKey in refiling.NewKeys.Except(refiling.OldKeys))
-            _committedReferencesByKey[gainedKey] = [..(_committedReferencesByKey.GetValueOrDefault(gainedKey) ?? []), _store.Reference<TTaggregate>(refiling.Id)];
+         foreach(var addedKey in keyChange.NewKeys.Except(keyChange.OldKeys))
+            _committedReferencesByKey[addedKey] = [..(_committedReferencesByKey.GetValueOrDefault(addedKey) ?? []), _store.Reference<TTaggregate>(keyChange.Id)];
       }
    });
 
    ///<summary>How a unit of work's commit refiles one taggregate: from the keys of its committed instance to those of its new state.</summary>
-   sealed class Refiling
+   sealed class IndexKeyChange
    {
-      internal Refiling(EntityId id, TKey[] oldKeys, TKey[] newKeys)
+      internal IndexKeyChange(EntityId id, TKey[] oldKeys, TKey[] newKeys)
       {
          Id = id;
          OldKeys = oldKeys;
@@ -121,20 +121,20 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
       internal TKey[] NewKeys { get; }
 
       ///<summary>Whether the taggregate is filed, or to be filed, under any key of this index at all.</summary>
-      internal bool ChangesTheIndex => OldKeys.Length > 0 || NewKeys.Length > 0;
+      internal bool HasOldOrNewKeys => OldKeys.Length > 0 || NewKeys.Length > 0;
    }
 
    sealed class PreparedChange : IPreparedIndexChange
    {
       readonly TaggregateIndex<TTaggregate, TKey> _index;
-      readonly IReadOnlyList<Refiling> _refilings;
+      readonly IReadOnlyList<IndexKeyChange> _keyChanges;
 
-      internal PreparedChange(TaggregateIndex<TTaggregate, TKey> index, IReadOnlyList<Refiling> refilings)
+      internal PreparedChange(TaggregateIndex<TTaggregate, TKey> index, IReadOnlyList<IndexKeyChange> keyChanges)
       {
          _index = index;
-         _refilings = refilings;
+         _keyChanges = keyChanges;
       }
 
-      public void Apply() => _index.Apply(_refilings);
+      public void Apply() => _index.Apply(_keyChanges);
    }
 }

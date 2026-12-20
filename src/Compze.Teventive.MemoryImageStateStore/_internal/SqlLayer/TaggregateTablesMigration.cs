@@ -44,7 +44,7 @@ sealed class TaggregateTablesMigration
       _sqlLayer.TryTakeTablesLock(Purpose, WaitTimeout.Zero, onLockLost: _ => {}, onOwnershipAcquired: _ => {})
    ?? throw new InvalidOperationException(
          $"The memory image state store with its storage in the tables of the domain database {await _sqlLayer.GetDatabaseDescriptionAsync().caf()} is in use, so the migration of the "
-       + $"database's serialized data rewrote nothing: its lock is held {StorageHeldByAnother.AsRecorded(await _sqlLayer.FindTablesLockHolderAsync().caf())}. "
+       + $"database's serialized data rewrote nothing: its lock is held {StorageLockDiagnostics.GetHolderDescription(await _sqlLayer.FindTablesLockHolderAsync().caf())}. "
        + "Stop every process that uses the database, and run the migration again.");
 
    ///<summary>Fails if the type map has no type of one of <paramref name="storedTypeIds"/>, the <see cref="IMemoryImageStateStoreSqlLayer.TableSchemaStrings.TypeId"/>s<br/>

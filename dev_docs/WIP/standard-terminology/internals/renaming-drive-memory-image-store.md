@@ -37,3 +37,24 @@ The store persists taggregates. Its storage is in files or in the domain databas
   The row load cache uses the taggregate id as the key and the snapshot hash as the stamp.
 - SQL commands **prepare an upsert**, **prepare a delete** or **prepare the next batch** for migration.
   These terms describe command construction. The database receives the same SQL.
+
+## Composition, storage and the memory image
+
+| Concept | Previous type | Current type |
+|---|---|---|
+| Storage participating in the unit of work's transaction | `Storage.ITaggregateStorageWritingInTheTransaction` | `Storage.ITransactionalTaggregateStorage` |
+| Prepared write with no changes | `Storage.NothingToWrite` | `Storage.EmptyPreparedWrite` |
+| Lock purpose, holder description and timeout | `Storage.StorageHeldByAnother` | `Storage.StorageLockDiagnostics` |
+| Write that prevents early lock release | `StorageLock.WriteUnderWay` | `StorageLock.ActiveWrite` |
+| Lock ownership and active uses | `StorageLock.Holding` | `StorageLock.LockState` |
+| Exclusion between units of work and reloads or rewrites | `_private.UnitsOfWorkAndReloadsGate` | `_private.UnitOfWorkAndReloadGate` |
+| One reference with its index keys | `Replacement.FiledTaggregate` | `Replacement.IndexEntry` |
+| Old and new keys of one taggregate | `TaggregateIndex.Refiling` | `TaggregateIndex.IndexKeyChange` |
+
+- A **storage lock timeout** limits the wait for another memory image. The **active use timeout** limits the wait during disposal.
+- **File declarations** associate taggregate classes with folders. **Type mapping requirements** cover classes stored by type id.
+- **Serialize** and **deserialize** snapshots. A reload compares the **stored JSON** with the serialized state of the held instance.
+- The loading threads **enqueue batches** and process them concurrently. **Submitted batches** record input order.
+  The **pending batches** queue contains only unassigned work.
+- On reload, **extract keys** and **build the lookup by key** before installing replacement indexes.
+  On commit, **prepare index changes** and **install the commit** with those changes.

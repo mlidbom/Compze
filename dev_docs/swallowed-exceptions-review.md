@@ -483,7 +483,7 @@ So Magnus can see these were checked. Each either surfaces the failure or is fil
   `DatabaseTransactionAsTheDecision.Dispose`, filtered by the connection's state (SQLite back in autocommit mode).
 - **Cleanup, then rethrow:**
   - Tessaging: `NamedPipeClientConnectionPool` (`:95`, `:134`) and `BestEffortTeventDeliveryLeg.ReserveASlotOnEverySubscribersQueue`.
-  - Teventive: `StorageLock.PreparingAWrite`, `TaggregateFileStorage.Write` and `Taggregate.Publish`.
+  - Teventive: `StorageLock.PrepareWrite`, `TaggregateFileStorage.Write` and `Taggregate.Publish`.
   - Threading: `IAwaitableMutex.AwaitableMutex` (`:109`, `:121`), `MonitorCE` (`:109`) and `RunOnce`.
   - Sql: `DbConnectionPool.OpenConnection`/`OpenConnectionAsync`, `SqliteTransactionAsTheDecision.BeginWithTheGateTaken`
     and `DatabaseTransactionAsTheDecision.TakePartInTheAmbientTransaction`.

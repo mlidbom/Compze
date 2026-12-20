@@ -43,9 +43,9 @@ public interface ITaggregateTables
    async Task<TResult> RunHoldingTheTablesAsync<TResult>(string purpose, WaitTimeout waitingAtMost, Func<DbConnection, CancellationToken, Task<TResult>> batch, CancellationToken cancellationToken = default)
    {
       TResult result = default!;
-      await RunHoldingTheTablesAsync(purpose, waitingAtMost, RunTheBatchKeepingItsResultAsync, cancellationToken).caf();
+      await RunHoldingTheTablesAsync(purpose, waitingAtMost, RunAndCaptureResultAsync, cancellationToken).caf();
       return result;
 
-      async Task RunTheBatchKeepingItsResultAsync(DbConnection session, CancellationToken cancellation) => result = await batch(session, cancellation).caf();
+      async Task RunAndCaptureResultAsync(DbConnection session, CancellationToken cancellation) => result = await batch(session, cancellation).caf();
    }
 }

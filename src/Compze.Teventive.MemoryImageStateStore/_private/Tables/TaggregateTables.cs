@@ -24,6 +24,6 @@ sealed class TaggregateTables : ITaggregateTables
    /// <paramref name="databaseDescription"/>, which another still holds: <paramref name="holder"/>, as that holder recorded itself as it took their lock.</summary>
    static TimeoutException CreateLockTimeoutException(string purpose, string databaseDescription, string? holder, WaitTimeout timeout) =>
       new($"The memory image state store with its storage in {TaggregateTableStorage.GetStorageLocation(databaseDescription)} is held by another, which the batch for {purpose} waited {timeout} for to release it: "
-        + $"its lock is held {StorageHeldByAnother.AsRecorded(holder)}. The batch didn't run. "
+        + $"its lock is held {StorageLockDiagnostics.GetHolderDescription(holder)}. The batch didn't run. "
         + "One memory image at a time uses the tables, from its first load until its container is disposed, and a batch holds them while it runs.");
 }

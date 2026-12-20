@@ -4,11 +4,11 @@ using Compze.Threading.ResourceAccess;
 
 namespace Compze.Teventive.MemoryImageStateStore._private;
 
-///<summary>Keeps a reload of the memory image state store, or its writing every taggregate anew, and its units of work apart: either waits for the<br/>
-/// open units of work to complete, and a unit of work that begins meanwhile waits for it to end.</summary>
+///<summary>Prevents a reload or a full rewrite from overlapping a unit of work. Both operations wait for the<br/>
+/// open units of work to complete, and a unit of work that starts meanwhile waits for it to end.</summary>
 ///<remarks>A unit of work's session is left when its transaction completes, possibly on another thread than the one that entered it,<br/>
 /// so this counts sessions, under a lock held only while counting, instead of holding a lock for the length of a unit of work.</remarks>
-sealed class UnitsOfWorkAndReloadsGate
+sealed class UnitOfWorkAndReloadGate
 {
    static readonly WaitTimeout ReloadTimeout = WaitTimeout.Seconds(30);
 
@@ -18,7 +18,7 @@ sealed class UnitsOfWorkAndReloadsGate
    {
       try
       {
-         _state.UpdateWhen(it => !it.HoldsUnitsOfWorkBack, it => it.OpenUnitsOfWork++, cancellationToken: transactionEnded);
+         _state.UpdateWhen(it => !it.AreUnitsOfWorkBlocked, it => it.OpenUnitsOfWork++, cancellationToken: transactionEnded);
          transactionEnded.Register(() => _state.Update(it => it.OpenUnitsOfWork--));
          transactionEnded.ThrowIfCancellationRequested();
       }
@@ -28,21 +28,21 @@ sealed class UnitsOfWorkAndReloadsGate
       }
    }
 
-   ///<summary>Runs <paramref name="work"/>, such as a reload, once no unit of work is open, holding back those that begin meanwhile.</summary>
-   internal TResult WhileNoUnitOfWorkIsOpen<TResult>(Func<TResult> work)
+   ///<summary>Runs <paramref name="work"/>, such as a reload, once no unit of work is open, blocking new units of work until it finishes.</summary>
+   internal TResult RunExclusively<TResult>(Func<TResult> work)
    {
-      _state.UpdateWhen(it => it.IsFree, it => it.HoldsUnitsOfWorkBack = true, timeout: ReloadTimeout);
-      return WhileHoldingUnitsOfWorkBack(work);
+      _state.UpdateWhen(it => it.IsFree, it => it.AreUnitsOfWorkBlocked = true, timeout: ReloadTimeout);
+      return RunWithUnitsOfWorkBlocked(work);
    }
 
    ///<summary>Attempts to recover a stopped memory image. A caller may itself hold a unit of work, so it must never wait for the gate here.</summary>
    internal void TryRecover(Action recover)
    {
-      if(!_state.TryUpdateWhen(it => it.IsFree, it => it.HoldsUnitsOfWorkBack = true, timeout: WaitTimeout.Zero)) return;
-      WhileHoldingUnitsOfWorkBack(recover.ToFunc());
+      if(!_state.TryUpdateWhen(it => it.IsFree, it => it.AreUnitsOfWorkBlocked = true, timeout: WaitTimeout.Zero)) return;
+      RunWithUnitsOfWorkBlocked(recover.ToFunc());
    }
 
-   TResult WhileHoldingUnitsOfWorkBack<TResult>(Func<TResult> work)
+   TResult RunWithUnitsOfWorkBlocked<TResult>(Func<TResult> work)
    {
       try
       {
@@ -50,17 +50,17 @@ sealed class UnitsOfWorkAndReloadsGate
       }
       finally
       {
-         _state.Update(it => it.HoldsUnitsOfWorkBack = false);
+         _state.Update(it => it.AreUnitsOfWorkBlocked = false);
       }
    }
 
    sealed class GateState
    {
-      internal bool IsFree => !HoldsUnitsOfWorkBack && OpenUnitsOfWork == 0;
+      internal bool IsFree => !AreUnitsOfWorkBlocked && OpenUnitsOfWork == 0;
 
       internal int OpenUnitsOfWork { get; set; }
 
       ///<summary>Whether a reload, or a write of every taggregate anew, runs, so that units of work wait.</summary>
-      internal bool HoldsUnitsOfWorkBack { get; set; }
+      internal bool AreUnitsOfWorkBlocked { get; set; }
    }
 }

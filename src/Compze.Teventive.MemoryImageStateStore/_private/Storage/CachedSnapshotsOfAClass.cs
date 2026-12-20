@@ -31,7 +31,7 @@ sealed class CachedSnapshotsOfAClass
    internal static CachedSnapshotsOfAClass In(byte[]? content, ILoadCacheFormat format, Type snapshotType, LoadingThreads threads)
    {
       var parts = content == null ? [] : format.PartsIn(content, snapshotType);
-      var snapshots = threads.Each(parts, LoadingThreads.LoadCachePartsPerBatch, part => format.SnapshotsIn(part, snapshotType));
+      var snapshots = threads.Map(parts, LoadingThreads.LoadCachePartsPerBatch, part => format.SnapshotsIn(part, snapshotType));
       return new(format, snapshotType, threads, snapshots.SelectMany(it => it).ToDictionary(it => it.Key, StringComparer.Ordinal));
    }
 
@@ -48,6 +48,6 @@ sealed class CachedSnapshotsOfAClass
       loaded.Count == _byKey.Count && loaded.All(isFromTheCache) ? null : ContentHolding(loaded, asCached);
 
    byte[] ContentHolding<TLoaded>(IReadOnlyList<TLoaded> loaded, Func<TLoaded, CachedSnapshot> asCached) =>
-      _format.ContentOf(_threads.Each([..loaded.Chunk(SnapshotsPerPart)], LoadingThreads.LoadCachePartsPerBatch, part => _format.PartHolding([..part.Select(asCached)], _snapshotType)),
+      _format.ContentOf(_threads.Map([..loaded.Chunk(SnapshotsPerPart)], LoadingThreads.LoadCachePartsPerBatch, part => _format.PartHolding([..part.Select(asCached)], _snapshotType)),
                         _snapshotType);
 }

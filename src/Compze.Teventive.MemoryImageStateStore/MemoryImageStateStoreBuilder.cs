@@ -34,14 +34,14 @@ public sealed class MemoryImageStateStoreBuilder
    readonly Dictionary<Type, Type> _snapshotTypes = new();
    readonly List<Func<TaggregateMemoryImageStateStore, ITaggregateIndexMaintenance>> _indexes = [];
    readonly HashSet<(Type TaggregateClass, Type KeyType)> _indexTypes = [];
-   readonly Dictionary<Type, Action<IComponentRegistrar>> _requiringTheTypeMapToCoverEachClass = new();
+   readonly Dictionary<Type, Action<IComponentRegistrar>> _typeMappingRequirements = new();
    Func<IRootResolver, IReadOnlyList<SnapshotableTaggregateClass>, ITaggregateStorage>? _storage;
    TaggregateFilesBuilder? _files;
    TaggregateRowsBuilder? _rows;
-   WaitTimeout? _waitForAnotherMemoryImageToReleaseTheStorage;
+   WaitTimeout? _storageLockTimeout;
    LoadingThreads? _loadingThreads;
 
-   WaitTimeout WaitForAnotherMemoryImageToReleaseTheStorage => _waitForAnotherMemoryImageToReleaseTheStorage ?? WaitTimeout.Zero;
+   WaitTimeout StorageLockTimeout => _storageLockTimeout ?? WaitTimeout.Zero;
 
    ///<summary>The threads each load runs on: as <see cref="LoadOnThreads"/> declares, or as many as the machine has physical cores.</summary>
    LoadingThreads LoadingThreads => _loadingThreads ?? new LoadingThreads(Environment.PhysicalCoreCount);
@@ -79,8 +79,8 @@ public sealed class MemoryImageStateStoreBuilder
    /// must not share mutable state with another's, such as a cache in a service, unless that state is thread safe.</remarks>
    public MemoryImageStateStoreBuilder Taggregate<TTaggregate>(ComponentRegistration<TTaggregate> registration) where TTaggregate : class, ITaggregate
    {
-      AssertBuildsInstancesTheStoreCanKeep(registration);
-      return (MemoryImageStateStoreBuilder)DeclareRegisteredMethod.MakeGenericMethod(typeof(TTaggregate), SnapshotTypeOf<TTaggregate>())
+      AssertValidTaggregateRegistration(registration);
+      return (MemoryImageStateStoreBuilder)DeclareRegisteredMethod.MakeGenericMethod(typeof(TTaggregate), GetSnapshotType<TTaggregate>())
                                                        .Invoke(this, BindingFlags.DoNotWrapExceptions, binder: null, [registration], culture: null)!;
    }
 
@@ -94,7 +94,7 @@ public sealed class MemoryImageStateStoreBuilder
       return declared;
    }
 
-   static void AssertBuildsInstancesTheStoreCanKeep<TTaggregate>(ComponentRegistration<TTaggregate> registration) where TTaggregate : class
+   static void AssertValidTaggregateRegistration<TTaggregate>(ComponentRegistration<TTaggregate> registration) where TTaggregate : class
    {
       Argument.Assert(registration.Lifestyle == Lifestyle.TrackedTransient,
                       $"{typeof(TTaggregate).FullName} is declared to the memory image state store with a {registration.Lifestyle} registration. The store builds a new instance each time it restores one, so the registration must be a {nameof(Lifestyle.TrackedTransient)}: TrackedTransient.For<{typeof(TTaggregate).Name}>().CreatedBy(...).");
@@ -102,7 +102,7 @@ public sealed class MemoryImageStateStoreBuilder
                       $"{typeof(TTaggregate).FullName} is IDisposable. The memory image state store builds it through the container's root, which disposes a tracked transient only with the container, so the container would hold every instance the store built. A taggregate built through the container can't be IDisposable.");
    }
 
-   static Type SnapshotTypeOf<TTaggregate>()
+   static Type GetSnapshotType<TTaggregate>()
    {
       var snapshotables = typeof(TTaggregate).GetInterfaces()
                                              .Where(it => it.IsGenericType && it.GetGenericTypeDefinition() == typeof(ISnapshotable<,>) && it.GenericTypeArguments[0] == typeof(TTaggregate))
@@ -119,12 +119,12 @@ public sealed class MemoryImageStateStoreBuilder
       _taggregateClasses.Add(typeof(TTaggregate), instantiator => SnapshotableTaggregateClass.For(() => instantiator.Create<TTaggregate>()));
       _classDeclarations.Add(declaration);
       _snapshotTypes.Add(typeof(TTaggregate), typeof(TSnapshot));
-      _requiringTheTypeMapToCoverEachClass.Add(typeof(TTaggregate), registrar => registrar.RequireMappedTypesFromAssemblyContaining<TTaggregate>());
+      _typeMappingRequirements.Add(typeof(TTaggregate), registrar => registrar.RequireMappedTypesFromAssemblyContaining<TTaggregate>());
       return this;
    }
 
    ///<summary>The declarations of the classes declared by now.</summary>
-   internal IEnumerable<TaggregateClassDeclaration> ClassDeclarations() => _classDeclarations;
+   internal IEnumerable<TaggregateClassDeclaration> GetClassDeclarations() => _classDeclarations;
 
    ///<summary>Declares an <see cref="ITaggregateIndex{TTaggregate,TKey}"/>, which files each <typeparamref name="TTaggregate"/> under the<br/>
    /// keys <paramref name="keysOf"/> gives from its state. The container then resolves it.</summary>
@@ -139,7 +139,7 @@ public sealed class MemoryImageStateStoreBuilder
       State.Assert(_indexTypes.Add((typeof(TTaggregate), typeof(TKey))),
                    $"The memory image state store already has an index of {typeof(TTaggregate).FullName} by {typeof(TKey).FullName}, and an index is known by its taggregate class and key type alone. Give each index a key type of its own.");
       _indexes.Add(store => new TaggregateIndex<TTaggregate, TKey>(store, keysOf));
-      _registrar.Register(Singleton.For<ITaggregateIndex<TTaggregate, TKey>>().CreatedBy((TaggregateMemoryImageStateStore store) => store.Index<TTaggregate, TKey>()));
+      _registrar.Register(Singleton.For<ITaggregateIndex<TTaggregate, TKey>>().CreatedBy((TaggregateMemoryImageStateStore store) => store.GetIndex<TTaggregate, TKey>()));
       return this;
    }
 
@@ -189,25 +189,25 @@ public sealed class MemoryImageStateStoreBuilder
    public MemoryImageStateStoreBuilder StoreInJsonFiles<TService>(Func<TService, DirectoryInfo> folderWith, Action<TaggregateFilesBuilder> declare) where TService : class =>
       DeclareFiles(resolver => folderWith(resolver.Resolve<TService>()), declare);
 
-   ///<summary>Declares the store's JSON files, in the folder <paramref name="folderWith"/> finds with the services it resolves from<br/>
+   ///<summary>Declares the store's JSON files, in the folder <paramref name="resolveFolder"/> finds with the services it resolves from<br/>
    /// the container's root.</summary>
-   MemoryImageStateStoreBuilder DeclareFiles(Func<IRootResolver, DirectoryInfo> folderWith, Action<TaggregateFilesBuilder> declare)
+   MemoryImageStateStoreBuilder DeclareFiles(Func<IRootResolver, DirectoryInfo> resolveFolder, Action<TaggregateFilesBuilder> declare)
    {
       var files = new TaggregateFilesBuilder();
       declare(files);
       _files = files;
       DeclareStorage((resolver, _) => new TaggregateFileStorage(resolver.Resolve<TaggregateJsonFiles>(),
                                                                 files.LoadCache,
-                                                                files.IsOnAFileSystemInMemory ? resolver.Resolve<FileSystemInMemory>() : FilesOnDisk.Instance,
-                                                                files.IsAcceptingNonAtomicCommitsWithADatabase,
-                                                                WaitForAnotherMemoryImageToReleaseTheStorage,
+                                                                files.UsesInMemoryFileSystem ? resolver.Resolve<FileSystemInMemory>() : FilesOnDisk.Instance,
+                                                                files.AllowsNonAtomicCommitsWithDatabase,
+                                                                StorageLockTimeout,
                                                                 LoadingThreads));
       _registrar.Register(Singleton.For<ITaggregateJsonFiles, TaggregateJsonFiles>()
                                    .CreatedBy((IRootResolver resolver, TaggregateSnapshotSerializer serializer, TaggregateInstantiator instantiator, ITypeMap typeMap) =>
-                                                 new TaggregateJsonFiles(folderWith(resolver), files.Declarations, typeMap, new SnapshotJson(serializer, DeclaredClasses(instantiator)))));
-      if(files.IsOnAFileSystemInMemory)
-         _registrar.Register(files.FileSystemInMemoryOfAnotherContainer is {} anotherContainers
-                                ? Singleton.For<IFileSystemInMemory, FileSystemInMemory>().Instance(anotherContainers)
+                                                 new TaggregateJsonFiles(resolveFolder(resolver), files.Declarations, typeMap, new SnapshotJson(serializer, GetDeclaredClasses(instantiator)))));
+      if(files.UsesInMemoryFileSystem)
+         _registrar.Register(files.SharedFileSystem is {} sharedFileSystem
+                                ? Singleton.For<IFileSystemInMemory, FileSystemInMemory>().Instance(sharedFileSystem)
                                 : Singleton.For<IFileSystemInMemory, FileSystemInMemory>().CreatedBy((TimeProvider clock) => new FileSystemInMemory(clock)));
       return this;
    }
@@ -251,7 +251,7 @@ public sealed class MemoryImageStateStoreBuilder
       return DeclareStorage((resolver, classes) => new TaggregateTableStorage(resolver.Resolve<IMemoryImageStateStoreSqlLayer>(),
                                                                               new SnapshotJson(resolver.Resolve<TaggregateSnapshotSerializer>(), classes),
                                                                               new TaggregateClassTypeIds(resolver.Resolve<ITypeMap>(), classes),
-                                                                              WaitForAnotherMemoryImageToReleaseTheStorage,
+                                                                              StorageLockTimeout,
                                                                               LoadingThreads,
                                                                               rows.LoadCache));
    }
@@ -268,8 +268,8 @@ public sealed class MemoryImageStateStoreBuilder
    public MemoryImageStateStoreBuilder WaitingForAnotherMemoryImageToReleaseTheStorage(WaitTimeout atMost)
    {
       //review-naming: WaitingForAnotherMemoryImageToReleaseTheStorage, and its parameter atMost.
-      State.Assert(_waitForAnotherMemoryImageToReleaseTheStorage == null, () => "How long the store waits for another memory image to release the storage is declared twice.");
-      _waitForAnotherMemoryImageToReleaseTheStorage = atMost;
+      State.Assert(_storageLockTimeout == null, () => "How long the store waits for another memory image to release the storage is declared twice.");
+      _storageLockTimeout = atMost;
       return this;
    }
 
@@ -302,34 +302,34 @@ public sealed class MemoryImageStateStoreBuilder
    ///<summary>Asserts, once everything is declared, that the declarations fit together: that a store with its storage in files declares the files<br/>
    /// of each class it persists, and of no other, that no two classes share a folder, and that the cache it starts from, if any, can hold each<br/>
    /// class's snapshots.</summary>
-   internal void AssertDeclarationsFitTogether()
+   internal void ValidateDeclarations()
    {
-      AssertTheCacheCanHoldEachClass(_files?.LoadCache ?? _rows?.LoadCache?.Format);
+      AssertCacheSupportsSnapshotTypes(_files?.LoadCache ?? _rows?.LoadCache?.Format);
       if(_files == null) return;
-      var filesDeclared = _files.Declarations.ToList();
-      var keptWithoutFiles = _taggregateClasses.Keys.Where(kept => filesDeclared.None(it => it.TaggregateClass == kept)).Select(it => it.FullName).ToList();
-      State.Assert(keptWithoutFiles.None(), $"The memory image state store has its storage in files, and no files are declared for {string.Join(", ", keptWithoutFiles)}. Declare each class's files where the store is composed.");
-      var filesOfClassesNotKept = filesDeclared.Where(it => !_taggregateClasses.ContainsKey(it.TaggregateClass)).Select(it => it.TaggregateClass.FullName).ToList();
-      State.Assert(filesOfClassesNotKept.None(), $"Files are declared for {string.Join(", ", filesOfClassesNotKept)}, which the memory image state store isn't declared to persist.");
-      var sharingAFolder = filesDeclared.SelectMany(one => filesDeclared.Where(other => other != one && one.HasOverlappingFolder(other)).Select(other => new[] { one, other })).FirstOrDefault();
-      State.Assert(sharingAFolder == null,
-                   $"The files of {sharingAFolder![0].TaggregateClass.FullName}, in \"{sharingAFolder[0].Folder}\", and of {sharingAFolder[1].TaggregateClass.FullName}, in \"{sharingAFolder[1].Folder}\", share a folder. Each class's files need a folder of their own.");
+      var fileDeclarations = _files.Declarations.ToList();
+      var classesWithoutFiles = _taggregateClasses.Keys.Where(taggregateClass => fileDeclarations.None(it => it.TaggregateClass == taggregateClass)).Select(it => it.FullName).ToList();
+      State.Assert(classesWithoutFiles.None(), $"The memory image state store has its storage in files, and no files are declared for {string.Join(", ", classesWithoutFiles)}. Declare each class's files where the store is composed.");
+      var filesForUndeclaredClasses = fileDeclarations.Where(it => !_taggregateClasses.ContainsKey(it.TaggregateClass)).Select(it => it.TaggregateClass.FullName).ToList();
+      State.Assert(filesForUndeclaredClasses.None(), $"Files are declared for {string.Join(", ", filesForUndeclaredClasses)}, which the memory image state store isn't declared to persist.");
+      var overlappingDeclarations = fileDeclarations.SelectMany(one => fileDeclarations.Where(other => other != one && one.HasOverlappingFolder(other)).Select(other => new[] { one, other })).FirstOrDefault();
+      State.Assert(overlappingDeclarations == null,
+                   $"The files of {overlappingDeclarations![0].TaggregateClass.FullName}, in \"{overlappingDeclarations[0].Folder}\", and of {overlappingDeclarations[1].TaggregateClass.FullName}, in \"{overlappingDeclarations[1].Folder}\", share a folder. Each class's files need a folder of their own.");
    }
 
    ///<summary>Declares that the container's <see cref="ITypeMap"/> covers the assembly of each class the storage holds by the class's<br/>
    /// <see cref="TypeId"/>, as that assembly maps its types: every class of a store with its storage in tables, whose rows hold it, and each class of a<br/>
    /// store with its storage in files whose folder is named by the class's GUID.</summary>
-   internal void RequireTheTypeMapToCoverTheClassesKeptByTheirTypeIds()
+   internal void RequireMappingsForClassesStoredByTypeId()
    {
-      foreach(var keptByItsTypeId in ClassesKeptByTheirTypeIds()) _requiringTheTypeMapToCoverEachClass[keptByItsTypeId](_registrar);
+      foreach(var taggregateClass in GetClassesStoredByTypeId()) _typeMappingRequirements[taggregateClass](_registrar);
 
-      IEnumerable<Type> ClassesKeptByTheirTypeIds() =>
+      IEnumerable<Type> GetClassesStoredByTypeId() =>
          _rows != null ? _taggregateClasses.Keys
          : _files != null ? _files.Declarations.Where(it => it.UsesClassGuidFolder).Select(it => it.TaggregateClass)
          : [];
    }
 
-   void AssertTheCacheCanHoldEachClass(ILoadCacheFormat? cache)
+   void AssertCacheSupportsSnapshotTypes(ILoadCacheFormat? cache)
    {
       if(cache == null) return;
       foreach(var snapshotType in _snapshotTypes.Values) cache.AssertCanHold(snapshotType);
@@ -338,10 +338,10 @@ public sealed class MemoryImageStateStoreBuilder
    ///<summary>The store, persisting the classes declared, and building their instances through <paramref name="instantiator"/>.</summary>
    internal TaggregateMemoryImageStateStore Build(TaggregateUnitsOfWork unitsOfWork, IRootResolver resolver, TaggregateInstantiator instantiator)
    {
-      var classes = DeclaredClasses(instantiator);
+      var classes = GetDeclaredClasses(instantiator);
       var storage = _storage?.Invoke(resolver, classes) ?? NoStorage.Instance;
       return new(unitsOfWork, classes, _indexes, storage, LoadingThreads);
    }
 
-   IReadOnlyList<SnapshotableTaggregateClass> DeclaredClasses(TaggregateInstantiator instantiator) => [.._taggregateClasses.Values.Select(declare => declare(instantiator))];
+   IReadOnlyList<SnapshotableTaggregateClass> GetDeclaredClasses(TaggregateInstantiator instantiator) => [.._taggregateClasses.Values.Select(declare => declare(instantiator))];
 }
