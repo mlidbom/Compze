@@ -15,19 +15,31 @@ sealed class Findings
    readonly List<string> _notListed = [];
    readonly List<string> _holdingNoValue = [];
    readonly List<string> _newlyStored = [];
+   readonly HashSet<StoredValueKind> _kindsNotReadBack = [];
 
    internal Findings(DirectoryInfo folder) => _folder = folder;
 
-   internal void TypeNotKnown(Sample sample) =>
+   internal void TypeNotKnown(Sample sample)
+   {
+      _kindsNotReadBack.Add(sample.Kind);
       _notRead.Add(sample.Kind == StoredValueKind.Snapshot
                       ? $"{sample}: no snapshot is listed stored as {sample.StoredAs}. List one, or delete the samples if the class is no longer stored."
                       : $"{sample}: its type id {sample.StoredAs} maps to no type. A type's id stays the same when it is renamed; a type retired is read as another with ReadRetiredTypeAs.");
+   }
 
-   internal void DoesNotRead(Sample sample, Exception exception) => _notRead.Add($"{sample}: {exception.GetType().Name}: {exception.Message}");
+   internal void DoesNotRead(Sample sample, Exception exception)
+   {
+      _kindsNotReadBack.Add(sample.Kind);
+      _notRead.Add($"{sample}: {exception.GetType().Name}: {exception.Message}");
+   }
 
    internal void StoredAtAVersionTheBuildDoesNotRead(Sample sample, string why) => _atVersionsNotRead.Add($"{sample}: {why}");
 
-   internal void Lost(Sample sample, string loss) => _lost.Add($"{sample}: {loss}");
+   internal void Lost(Sample sample, string loss)
+   {
+      _kindsNotReadBack.Add(sample.Kind);
+      _lost.Add($"{sample}: {loss}");
+   }
 
    internal void NoValueListedOf(Type @class) => _notListed.Add(@class.FullName!);
 
@@ -48,15 +60,28 @@ sealed class Findings
       Section(message, "Stored classes, with no value listed, so that nothing guards what is stored of them:", _notListed);
       Section(message, "Members no sample holds a value in, so that nothing guards them. Give each a value in a value you list:", _holdingNoValue);
       Section(message, "Stored new, as no sample had the shape of a value listed. Commit them with the change that made them:", _newlyStored);
-      //todo: recommends [JsonPropertyName] and [RemovedMembers], which work at every version, since nothing yet migrates what was stored
-      //   before a [RenamedFrom] or a [RemovedMember], as does the README's "When a sample fails". Step 6 of the serialized data
-      //   migrations, released with the stores' migrators, has both recommend [RenamedFrom("…", version: n)] and
-      //   [RemovedMember("…", version: n)] instead, with "raise the assembly's SerializedDataVersion and run the migration".
-      if(_notRead.Count + _lost.Count > 0)
-         message.Append("\n\nA member renamed keeps its stored name with [JsonPropertyName(\"…\")] on its property. One removed on purpose is named, on its type, "
-                      + "with [RemovedMembers(\"…\")]. Delete a sample only when nothing stored as it holds needs to be read any longer.");
+      if(_kindsNotReadBack.Count > 0) message.Append("\n\n").Append(WhatToDeclareOfAChangedMember());
 
       throw new SerializationSamplesException(message.ToString());
+   }
+
+   ///<summary>How to declare a member renamed or removed on purpose, so that what was stored before reads: for what a domain database stores,<br/>
+   /// and, when a snapshot doesn't read back, which a memory image state store may store in JSON files, for what is stored there too.</summary>
+   string WhatToDeclareOfAChangedMember()
+   {
+      const string inADomainDatabase =
+         "In what a domain database stores, a member renamed is declared on its property with [RenamedFrom(\"…\", version: n)], and one removed on "
+       + "purpose on its type with [RemovedMember(\"…\", version: n)], where n is the version its assembly's serialized data is raised to for the "
+       + "change: raise the assembly's [assembly: SerializedDataVersion(n)], and run the migration of the application's domain database as the build "
+       + "is deployed.";
+      const string inJsonFiles =
+         " Only a migration of a domain database reads those declarations. A snapshot that a memory image state store stores in JSON files, which "
+       + "no migration rewrites, keeps a renamed member's stored name with [JsonPropertyName(\"…\")] on its property, and names a member removed on "
+       + "purpose on its type with [RemovedMembers(\"…\")]: both hold at every version.";
+      const string whenToDeleteASample =
+         " Delete a sample only when nothing stored as it holds needs to be read any longer: for what a domain database stores, the check says when.";
+
+      return inADomainDatabase + (_kindsNotReadBack.Contains(StoredValueKind.Snapshot) ? inJsonFiles : "") + whenToDeleteASample;
    }
 
    static void Section(StringBuilder message, string heading, List<string> lines)

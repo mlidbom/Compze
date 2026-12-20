@@ -51,6 +51,9 @@
    <ItemGroup>
       <PackageReference Include="Compze.Sql.PostgreSql" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.SerializedData" Version="$(CompzeSerializedDataVersion)" />
+   </ItemGroup>
    <!-- Compze.Abstractions — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
       <PackageReference Include="Compze.Abstractions" Version="*-*" />

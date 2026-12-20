@@ -8,6 +8,8 @@
   href: Compze/Tessaging/Typermedia/_docs/
 - name: Type ids
   href: docs/type-ids.md
+- name: Serialized data
+  href: docs/serialized-data/
 #- name: Hypermedia APIs
 #  href: paradigms/hypermedia-apis/
 - name: News
