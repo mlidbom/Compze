@@ -245,9 +245,9 @@ served. Before this change it waited for the asynchronous loopback. As built:
 - **A taggregate's tevents need synchronous participation handlers** in the taggregate's own endpoint: a taggregate
   publishes synchronously, from its constructors and domain methods, so an asynchronous participation handler of its
   tevents fails the taggregate's publish, and the unit of work rolls back. Handlers on other endpoints, run by their
-  inboxes, may stay asynchronous. In the AccountManagement sample, `EmailToAccountMapper.UpdateMappingWhenEmailChanges`
-  and `AccountStatistics.MaintainStatisticsWhenRelevantTeventsAreReceived` are such handlers, and become synchronous,
-  using the navigator session's `Execute`.
+  inboxes, may stay asynchronous. In the AccountManagement sample, the handlers registered by
+  `EmailToAccountMapper.RegisterEmailMappingUpdateHandler` and `AccountStatistics.RegisterStatisticsUpdateHandler`
+  become synchronous, using the navigator session's `Execute`.
 - **Where a remotable type is served now decides whether a synchronous call may reach an asynchronous handler:** served by
   another endpoint, it may; served by the calling endpoint itself, it may not.
 
