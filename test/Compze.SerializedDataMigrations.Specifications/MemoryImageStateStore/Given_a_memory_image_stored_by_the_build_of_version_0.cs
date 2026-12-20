@@ -14,16 +14,16 @@ namespace Compze.SerializedDataMigrations.Specifications.MemoryImageStateStore;
 
 ///<summary>A memory image of the build of version 0 stores a receipt book, whose receipts have the members that version 1 renamed under<br/>
 /// their names of version 0. A second start of the build loads it, and stores a MemoryPack load cache of it.</summary>
-public class Given_a_memory_image_stored_by_the_build_of_version_0 : AnApplicationsDomainDatabase
+public class Given_a_memory_image_stored_by_the_build_of_version_0 : ApplicationDomainDatabase
 {
    protected DirectoryInfo LoadCache { get; }  = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-migrated-memory-image-cache");
 
    protected override async Task InitializeAsyncInternal()
    {
-      var firstStart = AMemoryImageOfTheBuild(0, LoadCache);
-      StoreTheBookIn(firstStart, version: 0);
+      var firstStart = CreateMemoryImage(0, LoadCache);
+      StoreBook(firstStart, version: 0);
       await EndAsync(firstStart);
-      var secondStart = AMemoryImageOfTheBuild(0, LoadCache);
+      var secondStart = CreateMemoryImage(0, LoadCache);
       secondStart.Resolve<IMemoryImageStateStore>().LoadFromStorage();
       await EndAsync(secondStart);
    }
@@ -34,10 +34,10 @@ public class Given_a_memory_image_stored_by_the_build_of_version_0 : AnApplicati
       if(Directory.Exists(LoadCache.FullName)) Directory.Delete(LoadCache.FullName, recursive: true);
    }
 
-   [PCT] public void the_snapshot_stores_the_receipts_members_under_their_names_of_version_0() => TheStoredSnapshot().Must().Contain("\"WhyRefused\"");
+   [PCT] public void the_snapshot_stores_the_receipts_members_under_their_names_of_version_0() => GetStoredSnapshot().Must().Contain("\"WhyRefused\"");
 
-   [PCT] public async Task a_memory_image_of_the_build_of_version_1_refuses_the_database() =>
-      (await RefusalOfAsync(() => Task.FromResult(TheReceiptsIn(AMemoryImageOfTheBuild(1)))))!.Message.Must().Contain("Run the application's migration");
+   [PCT] public async Task a_memory_image_of_the_build_of_version_1_rejects_the_database() =>
+      (await GetRejectionAsync(() => Task.FromResult(GetReceipts(CreateMemoryImage(1)))))!.Message.Must().Contain("Run the application's migration");
 
    public class after_the_migration_program_migrates_the_database : Given_a_memory_image_stored_by_the_build_of_version_0
    {
@@ -46,31 +46,31 @@ public class Given_a_memory_image_stored_by_the_build_of_version_0 : AnApplicati
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _migration = await TheMigrationProgramsMigrator().MigrateAsync();
+         _migration = await CreateMigrator().MigrateAsync();
       }
 
       [PCT] public void it_rewrote_the_books_snapshot() => _migration.RewrittenValueCount.Must().Be(1L);
 
-      [PCT] public void the_snapshot_stores_the_receipts_members_under_their_names_of_version_1() => TheStoredSnapshot().Must().Contain("\"RefusalReason\"");
+      [PCT] public void the_snapshot_stores_the_receipts_members_under_their_names_of_version_1() => GetStoredSnapshot().Must().Contain("\"RefusalReason\"");
 
-      [PCT] public void the_snapshot_no_longer_stores_their_names_of_version_0() => TheStoredSnapshot().Must().NotContain("\"WhyRefused\"");
+      [PCT] public void the_snapshot_no_longer_stores_their_names_of_version_0() => GetStoredSnapshot().Must().NotContain("\"WhyRefused\"");
 
       public class and_a_memory_image_of_the_build_of_version_1_starts_from_the_load_cache_stored_before_it : after_the_migration_program_migrates_the_database
       {
          IReadOnlyList<Receipt> _receipts = null!;
-         int _timesTheSnapshotWasReadFromItsRow;
+         int _snapshotRowReadCount;
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            ReceiptBookSnapshot.ForgetTheReadsOf(TheBooksId);
-            _receipts = TheReceiptsIn(AMemoryImageOfTheBuild(1, LoadCache));
-            _timesTheSnapshotWasReadFromItsRow = ReceiptBookSnapshot.TimesReadFromJson(TheBooksId);
+            ReceiptBookSnapshot.ForgetTheReadsOf(BookId);
+            _receipts = GetReceipts(CreateMemoryImage(1, LoadCache));
+            _snapshotRowReadCount = ReceiptBookSnapshot.TimesReadFromJson(BookId);
          }
 
-         [PCT] public void it_has_the_receipts() => _receipts.Must().SequenceEqual(TheReceipts);
+         [PCT] public void it_has_the_receipts() => _receipts.Must().SequenceEqual(Receipts);
 
-         [PCT] public void it_reads_the_books_migrated_snapshot_from_its_row_not_the_cache() => _timesTheSnapshotWasReadFromItsRow.Must().Be(1);
+         [PCT] public void it_reads_the_books_migrated_snapshot_from_its_row_not_the_cache() => _snapshotRowReadCount.Must().Be(1);
       }
    }
 }

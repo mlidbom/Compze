@@ -12,15 +12,15 @@ public class When_a_consumer_uses_Option
 {
    [XF] public void a_value_becomes_Some_with_that_value()
    {
-      Option<int> answer = 42;
-      answer.Must().Satisfy(it => it is Option<int>.Some { Value: 42 });
+      Option<int> result = 42;
+      result.Must().Satisfy(it => it is Option<int>.Some { Value: 42 });
    }
 
    [XF] public void an_object_converts_to_Some_holding_the_same_object()
    {
       object value = new();
-      Option<object> answer = value;
-      answer.Must().Satisfy(it => it is Option<object>.Some some && ReferenceEquals(some.Value, value));
+      Option<object> result = value;
+      result.Must().Satisfy(it => it is Option<object>.Some some && ReferenceEquals(some.Value, value));
    }
 
    [XF] public void Option_None_returns_the_same_None_for_the_same_value_type()
@@ -30,11 +30,11 @@ public class When_a_consumer_uses_Option
       first.Must().Satisfy(it => it is Option<int>.None && ReferenceEquals(it, second));
    }
 
-   [XF] public void Some_refuses_a_null_value() =>
+   [XF] public void Some_rejects_a_null_value() =>
       Invoking(() => new Option<string>.Some(null!)).Must().Throw<ArgumentNullException>();
 
-   [XF] public void converting_a_null_string_refuses_the_null_value() =>
-      Invoking(() => { Option<string> answer = (string)null!; return answer; }).Must().Throw<ArgumentNullException>();
+   [XF] public void converting_a_null_string_rejects_the_null_value() =>
+      Invoking(() => { Option<string> result = (string)null!; return result; }).Must().Throw<ArgumentNullException>();
 
    [XF] public void FromNullable_gives_None_for_a_null_reference() =>
       Option.FromNullable((string?)null).Must().Satisfy(it => it is Option<string>.None);

@@ -9,25 +9,25 @@ public class When_the_cats_snapshots_are_known_by_their_classes_TypeId : Given_t
 
    readonly string _failure;
 
-   public When_the_cats_snapshots_are_known_by_their_classes_TypeId() => _failure = TheFailureOfTheCheck(catsStoredAs: null);
+   public When_the_cats_snapshots_are_known_by_their_classes_TypeId() => _failure = GetCheckFailureMessage(catsStoredAs: null);
 
    [XF] public void the_check_fails_storing_a_sample_of_the_snapshot() => _failure.Must().Contain("Stored new").Contain("Snapshots/Cat.");
 
-   [XF] public void the_sample_is_stored_in_a_file_named_by_the_class() => TheSamplesStored().Must().Contain("Snapshots/Cat");
+   [XF] public void the_sample_is_stored_in_a_file_named_by_the_class() => GetStoredSampleNames().Must().Contain("Snapshots/Cat");
 
-   [XF] public void the_sample_is_known_by_the_classes_TypeId() => TheSample("Snapshots/Cat")["StoredAs"]!.GetValue<string>().Must().Be(CatsTypeId);
+   [XF] public void the_sample_is_known_by_the_classes_TypeId() => ReadSample("Snapshots/Cat")["StoredAs"]!.GetValue<string>().Must().Be(CatsTypeId);
 
    public class and_the_check_runs_again : When_the_cats_snapshots_are_known_by_their_classes_TypeId
    {
-      [XF] public void it_passes() => TheCheck(catsStoredAs: null);
+      [XF] public void it_passes() => CheckSamples(catsStoredAs: null);
    }
 
    public class and_the_check_then_lists_the_cats_snapshots_by_a_name : When_the_cats_snapshots_are_known_by_their_classes_TypeId
    {
-      readonly string _failureListingByAName;
+      readonly string _listingByNameFailure;
 
-      public and_the_check_then_lists_the_cats_snapshots_by_a_name() => _failureListingByAName = TheFailureOfTheCheck(catsStoredAs: "cat");
+      public and_the_check_then_lists_the_cats_snapshots_by_a_name() => _listingByNameFailure = GetCheckFailureMessage(catsStoredAs: "cat");
 
-      [XF] public void the_check_fails_as_no_snapshot_is_listed_known_by_the_classes_TypeId() => _failureListingByAName.Must().Contain($"no snapshot is listed stored as {CatsTypeId}");
+      [XF] public void the_check_fails_as_no_snapshot_is_listed_known_by_the_classes_TypeId() => _listingByNameFailure.Must().Contain($"no snapshot is listed stored as {CatsTypeId}");
    }
 }

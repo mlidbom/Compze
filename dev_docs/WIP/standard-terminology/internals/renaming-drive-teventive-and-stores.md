@@ -82,3 +82,24 @@ state lost in a snapshot. A **consumer build** reports SDK warnings and tevent s
 | `Given_a_query_model_of_vocab_notes.VocabQueryModelThatForgetsItsComponent` | `Given_a_query_model_of_vocab_notes.VocabQueryModelWithUnroutedComponent` |
 | `SharedTomponents.Given_an_order_whose_shipping_slot_is_handed_the_billing_slots_adopting_wrapper_tevent_implementation` | `SharedTomponents.Given_an_order_whose_shipping_slot_is_passed_the_billing_slots_adopting_wrapper_tevent_implementation` |
 | `SharedTomponents.OrderWithItsShippingAddressInTheBillingSlot` | `SharedTomponents.OrderWithMisassignedShippingSlot` |
+
+## Utility, sample and migration specifications
+
+- A blocked caller waits for **lock release**. A **completion gate** records work finishing, and a
+  **timeout** bounds a wait. **Failure reporting** distinguishes the first failure from recovery.
+- **Check samples**, **read a sample**, and **update a sample** refer to the serialization fixtures.
+  The store **persists** the class whose samples are being checked.
+- The migration fixtures distinguish a **rejection** from a **failed handling attempt**.
+  The namespace `Specifications.Refusals` becomes `Specifications.Rejections`.
+  The stored receipt keys `Kept`, `WhyRefused` and `RefusalReason` remain part of the migration data.
+
+| Previous type | Current type |
+|---|---|
+| `WithEveryThreadPoolThreadHeld.ABlockedCaller` | `WithEveryThreadPoolThreadHeld.BlockedCaller` |
+| `When_poll_awaiting_a_condition.StateArrivingAfterSomeEvaluations` | `When_poll_awaiting_a_condition.DelayedState` |
+| `Specifications.When_a_class_the_stores_keep_has_no_value_listed` | `Specifications.When_a_class_the_stores_persist_has_no_value_listed` |
+| `TestInfrastructure.TheApplicationsEnvironment` | `TestInfrastructure.ApplicationEnvironment` |
+| `TestInfrastructure.TheApplication` | `TestInfrastructure.MigrationTestApplication` |
+| `TestInfrastructure.AnApplicationsDomainDatabase` | `TestInfrastructure.ApplicationDomainDatabase` |
+| `Given_a_tevent_store_whose_build_of_version_0_persisted_a_tevent_migration.ReplacingEachNotedReceiptWithAnAddedOne` | `Given_a_tevent_store_whose_build_of_version_0_persisted_a_tevent_migration.NotedToAddedReceiptMigration` |
+| `Endpoints.An_application_migrated_after_its_build_of_version_0_stored_tessages_waiting_everywhere` | `Endpoints.An_application_migrated_after_its_build_of_version_0_queued_and_scheduled_tessages` |

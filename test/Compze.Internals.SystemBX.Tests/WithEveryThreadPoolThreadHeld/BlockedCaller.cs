@@ -5,7 +5,7 @@ using Compze.Must;
 namespace Compze.Internals.SystemBX.Tests.WithEveryThreadPoolThreadHeld;
 
 ///<summary>For public operations with no contention counter, waits until the dedicated caller has actually blocked before releasing its holder.</summary>
-static class ABlockedCaller
+static class BlockedCaller
 {
    internal static TResult CompletesAfter<TResult>(Func<TResult> operation, Action releaseHolder)
    {

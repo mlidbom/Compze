@@ -368,7 +368,7 @@ public class AsyncLock_specification : UniversalTestBase
          asyncLock.SetTimeToWaitForStackTrace(WaitTimeout.Seconds(.5));
          var firstTaskTookLockGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "firstTaskTookLockGate");
 
-         var firstTask = Task.RunOnDedicatedThreadAsync(() => HoldLockInMethodSoItWillBeInTheCapturedCallStack(asyncLock, firstTaskTookLockGate));
+         var firstTask = Task.RunOnDedicatedThreadAsync(() => HoldLockForStackTrace(asyncLock, firstTaskTookLockGate));
 
          await firstTaskTookLockGate.AwaitQueueLengthEqualToAsync(1);
 
@@ -388,16 +388,16 @@ public class AsyncLock_specification : UniversalTestBase
          Console.WriteLine(caughtException.Which.Message);
 
          caughtException.Which.Message.Must()
-                        .Contain(nameof(HoldLockInMethodSoItWillBeInTheCapturedCallStack))
+                        .Contain(nameof(HoldLockForStackTrace))
                         .Contain("Blocking thread lock disposal stack trace");
 
          caughtException2.Which.Message.Must()
-                        .Contain(nameof(HoldLockInMethodSoItWillBeInTheCapturedCallStack))
+                        .Contain(nameof(HoldLockForStackTrace))
                         .Contain("Blocking thread lock disposal stack trace");
       }
 
       [MethodImpl(MethodImplOptions.NoInlining)]
-      static void HoldLockInMethodSoItWillBeInTheCapturedCallStack(IAsyncLock asyncLock, IThreadGate gate) => asyncLock.Locked(gate.AwaitPassThrough);
+      static void HoldLockForStackTrace(IAsyncLock asyncLock, IThreadGate gate) => asyncLock.Locked(gate.AwaitPassThrough);
    }
 
    ///<summary>Work started while the lock is held inherits the holder's async flow. While the holder holds the lock, the work
@@ -405,13 +405,13 @@ public class AsyncLock_specification : UniversalTestBase
    public class When_work_started_while_the_lock_was_held_takes_the_lock_after_the_holder_released_it : AsyncLock_specification
    {
       readonly IAsyncLock _asyncLock = IAsyncLock.WithDefaultTimeout();
-      readonly IThreadGate _theLateWorkMayTakeTheLock = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "theLateWorkMayTakeTheLock");
-      readonly IThreadGate _theLateWorkTookTheLock = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "theLateWorkTookTheLock");
+      readonly IThreadGate _lateWorkStartGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "lateWorkStartGate");
+      readonly IThreadGate _lateWorkAcquisitionGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "lateWorkAcquisitionGate");
 
       [XF] public async Task started_inside_Locked_it_waits_while_another_flow_holds_the_lock()
       {
-         var lateWork = _asyncLock.Locked(StartTheLateWork);
-         await TheLateWorkWaitsWhileAnotherFlowHoldsTheLock(lateWork);
+         var lateWork = _asyncLock.Locked(StartLateWork);
+         await AssertLateWorkWaitsForReleaseAsync(lateWork);
       }
 
       [XF] public async Task started_inside_LockedAsync_it_waits_while_another_flow_holds_the_lock()
@@ -419,28 +419,28 @@ public class AsyncLock_specification : UniversalTestBase
          var lateWork = await _asyncLock.LockedAsync(async () =>
          {
             await Task.Yield();
-            return StartTheLateWork();
+            return StartLateWork();
          });
-         await TheLateWorkWaitsWhileAnotherFlowHoldsTheLock(lateWork);
+         await AssertLateWorkWaitsForReleaseAsync(lateWork);
       }
 
-      Task StartTheLateWork() => Task.RunOnDedicatedThreadAsync(() =>
+      Task StartLateWork() => Task.RunOnDedicatedThreadAsync(() =>
       {
-         _theLateWorkMayTakeTheLock.AwaitPassThrough();
-         _asyncLock.Locked(_theLateWorkTookTheLock.AwaitPassThrough);
+         _lateWorkStartGate.AwaitPassThrough();
+         _asyncLock.Locked(_lateWorkAcquisitionGate.AwaitPassThrough);
       });
 
-      async Task TheLateWorkWaitsWhileAnotherFlowHoldsTheLock(Task lateWork)
+      async Task AssertLateWorkWaitsForReleaseAsync(Task lateWork)
       {
-         var theOtherHolderReleases = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "theOtherHolderReleases");
-         var otherHolder = Task.RunOnDedicatedThreadAsync(() => _asyncLock.Locked(theOtherHolderReleases.AwaitPassThrough));
-         await theOtherHolderReleases.AwaitQueueLengthEqualToAsync(1);
+         var releaseGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "releaseGate");
+         var otherHolder = Task.RunOnDedicatedThreadAsync(() => _asyncLock.Locked(releaseGate.AwaitPassThrough));
+         await releaseGate.AwaitQueueLengthEqualToAsync(1);
 
-         _theLateWorkMayTakeTheLock.Open();
-         (await _theLateWorkTookTheLock.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Milliseconds(200))).Must().BeFalse();
+         _lateWorkStartGate.Open();
+         (await _lateWorkAcquisitionGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Milliseconds(200))).Must().BeFalse();
 
-         theOtherHolderReleases.Open();
-         (await _theLateWorkTookTheLock.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(5))).Must().BeTrue();
+         releaseGate.Open();
+         (await _lateWorkAcquisitionGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(5))).Must().BeTrue();
          await Task.WhenAll(otherHolder, lateWork);
       }
    }
