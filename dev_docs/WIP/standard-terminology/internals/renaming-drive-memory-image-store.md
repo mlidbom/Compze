@@ -65,3 +65,26 @@ The store persists taggregates. Its storage is in files or in the domain databas
 by key and stamp. The **load cache format** reads parts, deserializes snapshots and assembles the cache from
 serialized parts. The **snapshot type fingerprint** identifies the field layout, including inherited instance fields
 in base-first order. The serialized types `_private.CachedListing` and `_private.LoadCacheHeader` are unchanged.
+
+## Specifications
+
+Specification classes and facts remain sentences. **Stored in files** and **stored in the domain database** describe
+the location. **Persists** describes the classes a store supports.
+
+| Previous type | Current type |
+|---|---|
+| `MemoryImageStateStore.Given_a_memory_image_of_a_store_kept_in_files_holding_its_folder` | `MemoryImageStateStore.Given_a_memory_image_of_a_store_stored_in_files_holding_its_folder` |
+| `MemoryImageStateStore.Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables` | `MemoryImageStateStore.Given_a_memory_image_of_a_store_stored_in_the_domain_database_holding_its_tables` |
+| `MemoryImageStateStore.Given_a_memory_image_state_store_keeping_vocabs_built_with_two_services_of_the_container` | `MemoryImageStateStore.Given_a_memory_image_state_store_persisting_vocabs_built_with_two_services_of_the_container` |
+| `MemoryImageStateStore.Given_a_memory_image_state_store_kept_in_files` | `MemoryImageStateStore.Given_a_memory_image_state_store_stored_in_files` |
+| `MemoryImageStateStore.Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green` | `MemoryImageStateStore.Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green` |
+| `MemoryImageStateStore.Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs` | `MemoryImageStateStore.Given_a_memory_image_state_store_stored_in_files_holding_2500_vocabs` |
+| `MemoryImageStateStore.Given_a_memory_image_state_store_kept_in_files_starting_from_a_MemoryPack_cache` | `MemoryImageStateStore.Given_a_memory_image_state_store_stored_in_files_starting_from_a_MemoryPack_cache` |
+| `MemoryImageStateStore.Given_a_memory_image_state_store_kept_in_the_domain_database` | `MemoryImageStateStore.Given_a_memory_image_state_store_stored_in_the_domain_database` |
+| `MemoryImageStateStore.Given_a_memory_image_state_store_kept_in_the_domain_database_holding_100_vocabs` | `MemoryImageStateStore.Given_a_memory_image_state_store_stored_in_the_domain_database_holding_100_vocabs` |
+| `MemoryImageStateStore.Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache` | `MemoryImageStateStore.Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache` |
+| `MemoryImageStateStore.Given_the_tables_of_a_memory_image_state_store_kept_in_the_domain_database_holding_a_vocab` | `MemoryImageStateStore.Given_the_tables_of_a_memory_image_state_store_stored_in_the_domain_database_holding_a_vocab` |
+| `MemoryImageStateStore.When_a_memory_image_state_store_kept_in_the_domain_database_keeps_a_class_the_type_map_has_no_TypeId_for` | `MemoryImageStateStore.When_a_memory_image_state_store_stored_in_the_domain_database_persists_a_class_the_type_map_has_no_TypeId_for` |
+| `Serialization.Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database` | `Serialization.Given_a_memory_image_state_store_persisting_shelves_in_the_domain_database` |
+| `Serialization.Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_piles_up_books` | `Serialization.Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_work_piles_up_books` |
+| `WithEveryThreadPoolThreadHeld.The_memory_image_state_store_kept_in_tables` | `WithEveryThreadPoolThreadHeld.The_memory_image_state_store_stored_in_tables` |

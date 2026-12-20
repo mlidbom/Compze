@@ -24,7 +24,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 ///<summary>A memory image state store keeping vocabs and sentences in JSON files, in a fresh folder of its own: vocabs in "vocab", sentences in<br/>
 /// "sentences", each taggregate's file &lt;first two hex digits of the id&gt;/&lt;id&gt;.json in its class's folder. Each store started is a<br/>
 /// container of its own on the same folder, as each start of an application is.</summary>
-public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
+public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBase
 {
    readonly List<IDependencyInjectionContainer> _containers = [];
    readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-in-files");
@@ -99,7 +99,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 
-   public class after_a_unit_of_work_adds_a_vocab : Given_a_memory_image_state_store_kept_in_files
+   public class after_a_unit_of_work_adds_a_vocab : Given_a_memory_image_state_store_stored_in_files
    {
       public after_a_unit_of_work_adds_a_vocab() => AddTheVocab("taberu");
 
@@ -219,13 +219,13 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
                         .Must().Throw<TransactionAbortedException>().Which;
          }
 
-         [PCT(Skip = OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock, SkipType = typeof(Given_a_memory_image_state_store_kept_in_files), SkipUnless = nameof(OnUnix))]
+         [PCT(Skip = OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(OnUnix))]
          public void the_unit_of_work_rolls_back_with_the_disks_exception() => _exception!.InnerException.Must().BeAssignableTo<IOException>();
 
-         [PCT(Skip = OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock, SkipType = typeof(Given_a_memory_image_state_store_kept_in_files), SkipUnless = nameof(OnUnix))]
+         [PCT(Skip = OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(OnUnix))]
          public void the_reader_gets_the_meaning_committed_before() => Reader.Get<StoredVocab>(VocabId).Meaning.Must().Be("");
 
-         [PCT(Skip = OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock, SkipType = typeof(Given_a_memory_image_state_store_kept_in_files), SkipUnless = nameof(OnUnix))]
+         [PCT(Skip = OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(OnUnix))]
          public void the_file_still_holds_the_meaning_committed_before() => File.ReadAllText(VocabFileByDefault).Must().Be(SerializedVocab(VocabId, "taberu", ""));
       }
 
@@ -274,16 +274,16 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
                         .Must().Throw<TransactionAbortedException>().Which;
          }
 
-         [PCT(Skip = OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock, SkipType = typeof(Given_a_memory_image_state_store_kept_in_files), SkipUnless = nameof(OnUnix))]
+         [PCT(Skip = OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(OnUnix))]
          public void the_unit_of_work_rolls_back_with_the_disks_exception() => _exception!.InnerException.Must().BeAssignableTo<IOException>();
 
-         [PCT(Skip = OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock, SkipType = typeof(Given_a_memory_image_state_store_kept_in_files), SkipUnless = nameof(OnUnix))]
+         [PCT(Skip = OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(OnUnix))]
          public void the_reader_gets_the_meaning_committed_before() => Reader.Get<StoredVocab>(VocabId).Meaning.Must().Be("");
 
-         [PCT(Skip = OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock, SkipType = typeof(Given_a_memory_image_state_store_kept_in_files), SkipUnless = nameof(OnUnix))]
+         [PCT(Skip = OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(OnUnix))]
          public void the_file_still_holds_the_meaning_committed_before() => File.ReadAllText(VocabFileByDefault).Must().Be(SerializedVocab(VocabId, "taberu", ""));
 
-         [PCT(Skip = OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock, SkipType = typeof(Given_a_memory_image_state_store_kept_in_files), SkipUnless = nameof(OnUnix))]
+         [PCT(Skip = OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(OnUnix))]
          public void once_the_file_is_gone_a_unit_of_work_changing_it_commits()
          {
             File.Delete(StoresOwnFolder);
@@ -293,7 +293,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       }
    }
 
-   public class whose_folder_a_service_of_the_container_gives : Given_a_memory_image_state_store_kept_in_files
+   public class whose_folder_a_service_of_the_container_gives : Given_a_memory_image_state_store_stored_in_files
    {
       protected whose_folder_a_service_of_the_container_gives() => _folderGivenByAService = true;
 
@@ -307,7 +307,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
    }
 
    ///<summary>A file stands where the store's own folder goes, as it can on a consumer's disk, before any store has started on the folder.</summary>
-   public class when_a_file_stands_where_the_stores_own_folder_goes : Given_a_memory_image_state_store_kept_in_files
+   public class when_a_file_stands_where_the_stores_own_folder_goes : Given_a_memory_image_state_store_stored_in_files
    {
       readonly IOException _exception;
 
@@ -321,7 +321,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       [PCT] public void the_first_use_of_a_store_started_on_the_folder_fails_with_the_disks_exception_naming_the_own_folder() => _exception.Message.Must().Contain(StoresOwnFolder);
    }
 
-   public class when_a_crash_left_a_journal_and_the_temporary_file_it_renames : Given_a_memory_image_state_store_kept_in_files
+   public class when_a_crash_left_a_journal_and_the_temporary_file_it_renames : Given_a_memory_image_state_store_stored_in_files
    {
       public when_a_crash_left_a_journal_and_the_temporary_file_it_renames()
       {
@@ -346,7 +346,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       }
    }
 
-   public class when_a_crash_left_temporary_files_and_no_journal : Given_a_memory_image_state_store_kept_in_files
+   public class when_a_crash_left_temporary_files_and_no_journal : Given_a_memory_image_state_store_stored_in_files
    {
       public when_a_crash_left_temporary_files_and_no_journal()
       {
@@ -364,7 +364,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       }
    }
 
-   public class when_a_vocabs_file_isnt_json : Given_a_memory_image_state_store_kept_in_files
+   public class when_a_vocabs_file_isnt_json : Given_a_memory_image_state_store_stored_in_files
    {
       public when_a_vocabs_file_isnt_json()
       {
@@ -376,7 +376,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
          Invoking(() => Reader.TryGet(VocabId, out StoredVocab? _)).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain(VocabFileByDefault);
    }
 
-   public class when_a_program_wrote_a_vocabs_file_with_a_byte_order_mark_before_its_json : Given_a_memory_image_state_store_kept_in_files
+   public class when_a_program_wrote_a_vocabs_file_with_a_byte_order_mark_before_its_json : Given_a_memory_image_state_store_stored_in_files
    {
       public when_a_program_wrote_a_vocabs_file_with_a_byte_order_mark_before_its_json()
       {
@@ -387,7 +387,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       [PCT] public void a_store_started_on_the_folder_has_the_vocab() => Reader.Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
    }
 
-   public class when_two_files_hold_one_vocab : Given_a_memory_image_state_store_kept_in_files
+   public class when_two_files_hold_one_vocab : Given_a_memory_image_state_store_stored_in_files
    {
       readonly string _otherFile;
 
@@ -403,7 +403,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
          Invoking(() => Reader.TryGet(VocabId, out StoredVocab? _)).Must().Throw<InvalidOperationException>().Which.Message.Must().Satisfy(it => it.Contains(VocabFileByDefault, StringComparison.Ordinal) && it.Contains(_otherFile, StringComparison.Ordinal));
    }
 
-   public class when_composed : Given_a_memory_image_state_store_kept_in_files
+   public class when_composed : Given_a_memory_image_state_store_stored_in_files
    {
       static void Compose(Action<MemoryImageStateStoreBuilder> declare) => TestEnv.DIContainer.CreateTestingContainerBuilder().Registrar.MemoryImageStateStore(declare);
 

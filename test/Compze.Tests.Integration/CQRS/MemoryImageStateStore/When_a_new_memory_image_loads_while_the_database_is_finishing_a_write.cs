@@ -10,7 +10,7 @@ using System.Diagnostics;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-public class When_a_new_memory_image_loads_while_the_database_is_finishing_a_write : Given_a_memory_image_state_store_kept_in_the_domain_database
+public class When_a_new_memory_image_loads_while_the_database_is_finishing_a_write : Given_a_memory_image_state_store_stored_in_the_domain_database
 {
    [PCT] public async Task its_first_read_waits_and_sees_the_committed_deletion()
    {

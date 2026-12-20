@@ -21,7 +21,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 ///<summary>A memory image state store keeping 100 vocabs in the tables of a domain database of the current test's persistence layer, loading on at<br/>
 /// most four threads: more vocabs than a loading thread takes at a time. A unit of work of the first memory image added them, each with a meaning<br/>
 /// of its own. Each vocab's restore tells the container's <see cref="RecordedThreads"/> the thread it runs on.</summary>
-public class Given_a_memory_image_state_store_kept_in_the_domain_database_holding_100_vocabs : UniversalTestBase
+public class Given_a_memory_image_state_store_stored_in_the_domain_database_holding_100_vocabs : UniversalTestBase
 {
    const string DomainDatabase = "memory-image-state-store-loading-threads";
    const int Vocabs = 100;
@@ -32,7 +32,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_holdin
    readonly IReadOnlyList<EntityId> _vocabIds = [..Enumerable.Range(0, Vocabs).Select(_ => new EntityId(Guid.NewGuid()))];
    IDependencyInjectionContainer _theMemoryImage;
 
-   public Given_a_memory_image_state_store_kept_in_the_domain_database_holding_100_vocabs()
+   public Given_a_memory_image_state_store_stored_in_the_domain_database_holding_100_vocabs()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
@@ -67,7 +67,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_holdin
       await _composition.DisposeAsync();
    }
 
-   public class when_the_next_memory_image_starts_with_each_restore_waiting_for_one_on_another_thread_and_loads : Given_a_memory_image_state_store_kept_in_the_domain_database_holding_100_vocabs
+   public class when_the_next_memory_image_starts_with_each_restore_waiting_for_one_on_another_thread_and_loads : Given_a_memory_image_state_store_stored_in_the_domain_database_holding_100_vocabs
    {
       protected override async Task InitializeAsyncInternal()
       {

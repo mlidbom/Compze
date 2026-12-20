@@ -19,25 +19,25 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 ///<summary>A memory image state store keeping vocabs in the tables of a domain database of the current test's persistence layer, with an index of<br/>
 /// the vocabs by question, starting from a MemoryPack cache in a fresh folder of its own. Each memory image is a container of its own on the<br/>
 /// database and the folder, as each start of an application is, one after the other.</summary>
-public class Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache : Given_a_memory_image_state_store_kept_in_the_domain_database
+public class Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache : Given_a_memory_image_state_store_stored_in_the_domain_database
 {
    const string TheTable = "MemoryImageStateStoreTaggregate";
 
    readonly DirectoryInfo _cacheFolder;
 
-   public Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache() : this(TestDatabaseSchemas.SetUpByThePool) {}
+   public Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache() : this(TestDatabaseSchemas.SetUpByThePool) {}
 
    ///<summary>The memory images on a database whose schema is set up as <paramref name="schemas"/> says.</summary>
-   protected Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache(TestDatabaseSchemas schemas)
+   protected Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache(TestDatabaseSchemas schemas)
       : this(schemas, TestProcessDirectory.NotYetCreatedDirectoryIn("compze-memory-image-rows-cache")) {}
 
-   Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache(TestDatabaseSchemas schemas, DirectoryInfo cacheFolder)
+   Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache(TestDatabaseSchemas schemas, DirectoryInfo cacheFolder)
       : base(schemas, store => store.Taggregate(dependencies => new CachedVocab(dependencies))
                                     .Index<CachedVocab, string>(it => [it.Question])
                                     .StoreInDomainDatabase(rows => rows.StartingFromAMemoryPackCache(cacheFolder))) =>
       _cacheFolder = cacheFolder;
 
-   ///<summary>Starts the next memory image, as <see cref="Given_a_memory_image_state_store_kept_in_the_domain_database.TheNextMemoryImageAsync"/> does,<br/>
+   ///<summary>Starts the next memory image, as <see cref="Given_a_memory_image_state_store_stored_in_the_domain_database.TheNextMemoryImageAsync"/> does,<br/>
    /// and has it load, as an application's start does, having forgotten which vocab snapshots were read from their JSON before.</summary>
    protected async Task StartTheNextMemoryImageAsync()
    {
@@ -88,7 +88,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
       if(Directory.Exists(_cacheFolder.FullName)) DeleteTheCacheFolder();
    }
 
-   public class after_a_unit_of_work_adds_a_vocab_and_the_next_memory_image_starts : Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache
+   public class after_a_unit_of_work_adds_a_vocab_and_the_next_memory_image_starts : Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache
    {
       protected override async Task InitializeAsyncInternal()
       {
@@ -216,7 +216,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
    }
 
    public class after_a_backup_of_the_tables_is_taken_and_a_unit_of_work_changes_a_vocabs_meaning_and_the_next_memory_image_starts
-      : Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache
+      : Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache
    {
       ///<summary>What the backup holds of the vocab's row: all a restore of it changes.</summary>
       string _theVocabsRowInTheBackup = null!;
@@ -246,7 +246,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
       }
    }
 
-   public class after_a_memory_image_has_loaded_a_vocab_into_the_cache : Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache
+   public class after_a_memory_image_has_loaded_a_vocab_into_the_cache : Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache
    {
       const string CommittedQuestion = "the question whose acknowledgement was lost";
 

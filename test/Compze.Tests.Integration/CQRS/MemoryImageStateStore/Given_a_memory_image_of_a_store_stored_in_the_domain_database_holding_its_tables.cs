@@ -32,7 +32,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 ///<summary>A memory image of a store keeping vocabs in the tables of a domain database of the current test's persistence layer, which has added a<br/>
 /// vocab, and so has loaded, and holds the tables, when a second memory image starts on the database: each a container of its own, as each<br/>
 /// process is. The store is declared to wait for another memory image to release the storage as long as each nested class says.</summary>
-public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables : UniversalTestBase
+public abstract class Given_a_memory_image_of_a_store_stored_in_the_domain_database_holding_its_tables : UniversalTestBase
 {
 
    ///<summary>The container each memory image is a clone of: clones share its database of the test database pool. It never uses the store itself.</summary>
@@ -49,7 +49,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
 
    protected IDependencyInjectionContainer TheSecond { get; }
 
-   protected Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage, bool captureTheFirstLockConnection = false)
+   protected Given_a_memory_image_of_a_store_stored_in_the_domain_database_holding_its_tables(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage, bool captureTheFirstLockConnection = false)
    {
       _composition = BuildTheComposition(waitingForAnotherMemoryImageToReleaseTheStorage);
       TheFirst = _composition.CloneAndBuild();
@@ -106,7 +106,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       await _composition.DisposeAsync();
    }
 
-   public class when_measuring_single_row_commits() : Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables(WaitTimeout.Zero)
+   public class when_measuring_single_row_commits() : Given_a_memory_image_of_a_store_stored_in_the_domain_database_holding_its_tables(WaitTimeout.Zero)
    {
       [PCT] public void commits_per_second()
       {
@@ -124,7 +124,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       }
    }
 
-   public class when_the_database_session_holding_the_tables_ends() : Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables(WaitTimeout.Seconds(10), captureTheFirstLockConnection: true)
+   public class when_the_database_session_holding_the_tables_ends() : Given_a_memory_image_of_a_store_stored_in_the_domain_database_holding_its_tables(WaitTimeout.Seconds(10), captureTheFirstLockConnection: true)
    {
       void EndTheLockSession() =>
          ServerDatabaseSessions.EndTheSessionOf(_composition.Resolve<IDbPool>().DatabaseFor(DomainDatabase), _firstLockConnection!);
@@ -190,7 +190,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       }
    }
 
-   public class and_the_second_is_declared_to_wait_for_nothing : Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables
+   public class and_the_second_is_declared_to_wait_for_nothing : Given_a_memory_image_of_a_store_stored_in_the_domain_database_holding_its_tables
    {
       readonly TimeoutException _refusal;
 
@@ -289,7 +289,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       }
    }
 
-   public class and_the_second_is_declared_to_wait_half_a_second : Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables
+   public class and_the_second_is_declared_to_wait_half_a_second : Given_a_memory_image_of_a_store_stored_in_the_domain_database_holding_its_tables
    {
       readonly TimeoutException _refusal;
       readonly TimeSpan _waited;
@@ -307,7 +307,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          _refusal.Message.Must().Contain($"which this one waited {TimeSpan.FromMilliseconds(500)} for to release it").Contain(TheHolderAsItRecordsItself);
    }
 
-   public class and_the_second_is_declared_to_wait_ten_seconds_and_the_first_is_disposed_while_it_waits : Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables
+   public class and_the_second_is_declared_to_wait_ten_seconds_and_the_first_is_disposed_while_it_waits : Given_a_memory_image_of_a_store_stored_in_the_domain_database_holding_its_tables
    {
       string? _questionTheSecondRead;
 

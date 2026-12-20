@@ -15,14 +15,14 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>A memory image state store kept in the domain database's tables, keeping vocabs and tagged notes, whose rows hold each taggregate's<br/>
 /// class by its TypeId: the type map has one for the vocabs, and none for the tagged notes.</summary>
-public class When_a_memory_image_state_store_kept_in_the_domain_database_keeps_a_class_the_type_map_has_no_TypeId_for : UniversalTestBase
+public class When_a_memory_image_state_store_stored_in_the_domain_database_persists_a_class_the_type_map_has_no_TypeId_for : UniversalTestBase
 {
    const string DomainDatabase = "memory-image-state-store-keeping-an-unmapped-class";
 
    readonly IDependencyInjectionContainer _container;
    readonly Exception _theFirstLoadsFailure;
 
-   public When_a_memory_image_state_store_kept_in_the_domain_database_keeps_a_class_the_type_map_has_no_TypeId_for()
+   public When_a_memory_image_state_store_stored_in_the_domain_database_persists_a_class_the_type_map_has_no_TypeId_for()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);

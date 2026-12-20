@@ -16,26 +16,26 @@ using Compze.UnitOfWork;
 namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
 ///<summary>The memory image state store kept in the tables of a domain database, as its specification composes it<br/>
-/// (<see cref="Given_a_memory_image_state_store_kept_in_the_domain_database"/>): each synchronous operation runs while every thread-pool<br/>
+/// (<see cref="Given_a_memory_image_state_store_stored_in_the_domain_database"/>): each synchronous operation runs while every thread-pool<br/>
 /// thread is held (<see cref="EveryThreadPoolThreadHeld"/>). One that finishes needs no pool thread. One that waits for one stalls<br/>
 /// whenever the pool is busy, as it is under load.</summary>
 ///<remarks>A memory image's first load takes the storage's lock, a database process lock: a database session of its own, which the<br/>
 /// memory image holds until its container is disposed.</remarks>
-public class The_memory_image_state_store_kept_in_tables : Given_a_memory_image_state_store_kept_in_the_domain_database
+public class The_memory_image_state_store_stored_in_tables : Given_a_memory_image_state_store_stored_in_the_domain_database
 {
    const string QuestionOfTheVocab = "taberu";
 
    static IReadOnlyList<EntityId> IdsOfTheVocabsIn(IDependencyInjectionContainer memoryImage) =>
       [..memoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().GetAllReferences<StoredVocab>().Select(it => it.Id)];
 
-   public The_memory_image_state_store_kept_in_tables() {}
+   public The_memory_image_state_store_stored_in_tables() {}
 
-   protected The_memory_image_state_store_kept_in_tables(TestDatabaseSchemas schemas) : base(schemas) {}
+   protected The_memory_image_state_store_stored_in_tables(TestDatabaseSchemas schemas) : base(schemas) {}
 
    ///<summary>The DbPool has reserved the domain database, and emptied it. The first memory image has started, and not used the store yet.<br/>
    /// The pool leaves the schema to the memory image, as production does, whose creation of the tables this specifies.</summary>
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
-   public class on_an_empty_domain_database : The_memory_image_state_store_kept_in_tables
+   public class on_an_empty_domain_database : The_memory_image_state_store_stored_in_tables
    {
       ///<summary>Longer than <see cref="EveryThreadPoolThreadHeld.PatienceForACallThatNeedsNoPoolThread"/>: creating the tables takes<br/>
       /// seconds on a busy database server.</summary>
@@ -52,7 +52,7 @@ public class The_memory_image_state_store_kept_in_tables : Given_a_memory_image_
    }
 
    ///<summary>A unit of work of the first memory image has added a vocab.</summary>
-   public class holding_a_vocab : The_memory_image_state_store_kept_in_tables
+   public class holding_a_vocab : The_memory_image_state_store_stored_in_tables
    {
       public holding_a_vocab() => InUnitOfWorkOf(TheMemoryImage, taggregates => StoredVocab.Create(taggregates, VocabId, QuestionOfTheVocab));
 

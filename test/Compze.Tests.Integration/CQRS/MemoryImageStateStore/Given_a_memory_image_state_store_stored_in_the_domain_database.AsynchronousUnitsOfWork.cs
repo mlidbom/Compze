@@ -9,11 +9,11 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-public partial class Given_a_memory_image_state_store_kept_in_the_domain_database
+public partial class Given_a_memory_image_state_store_stored_in_the_domain_database
 {
    ///<summary>An asynchronous unit of work, called on a thread of its own, adds a vocab, and the database server holds the store's write of<br/>
    /// the vocab's row, on a lock the specification holds, until the specification releases it.</summary>
-   public class when_the_database_server_holds_the_write_of_an_asynchronous_unit_of_work_that_adds_a_vocab : Given_a_memory_image_state_store_kept_in_the_domain_database
+   public class when_the_database_server_holds_the_write_of_an_asynchronous_unit_of_work_that_adds_a_vocab : Given_a_memory_image_state_store_stored_in_the_domain_database
    {
       static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
 

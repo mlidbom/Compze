@@ -27,7 +27,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 ///<summary>A memory image of a store keeping vocabs in JSON files, which has added a vocab, and so has loaded, and holds the store's folder, when a<br/>
 /// second memory image starts on the same folder: each a container of its own, as each process is. The store is declared to wait for another<br/>
 /// memory image to release the storage as long as each nested class says.</summary>
-public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_folder : UniversalTestBase
+public abstract class Given_a_memory_image_of_a_store_stored_in_files_holding_its_folder : UniversalTestBase
 {
    readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-held");
    bool _theFirstIsDisposed;
@@ -38,7 +38,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
 
    protected IDependencyInjectionContainer TheSecond { get; }
 
-   protected Given_a_memory_image_of_a_store_kept_in_files_holding_its_folder(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage)
+   protected Given_a_memory_image_of_a_store_stored_in_files_holding_its_folder(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage)
    {
       TheFirst = StartAMemoryImage(waitingForAnotherMemoryImageToReleaseTheStorage);
       InUnitOfWorkOf(TheFirst, taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
@@ -87,7 +87,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 
-   public class and_the_second_is_declared_to_wait_for_nothing : Given_a_memory_image_of_a_store_kept_in_files_holding_its_folder
+   public class and_the_second_is_declared_to_wait_for_nothing : Given_a_memory_image_of_a_store_stored_in_files_holding_its_folder
    {
       readonly TimeoutException _refusal;
 
@@ -183,7 +183,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
       }
    }
 
-   public class and_the_second_is_declared_to_wait_half_a_second : Given_a_memory_image_of_a_store_kept_in_files_holding_its_folder
+   public class and_the_second_is_declared_to_wait_half_a_second : Given_a_memory_image_of_a_store_stored_in_files_holding_its_folder
    {
       readonly TimeoutException _refusal;
       readonly TimeSpan _waited;
@@ -201,7 +201,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
          _refusal.Message.Must().Contain($"which this one waited {TimeSpan.FromMilliseconds(500)} for to release it").Contain(TheHolderAsItRecordsItself);
    }
 
-   public class and_the_second_is_declared_to_wait_ten_seconds_and_the_first_is_disposed_while_it_waits : Given_a_memory_image_of_a_store_kept_in_files_holding_its_folder
+   public class and_the_second_is_declared_to_wait_ten_seconds_and_the_first_is_disposed_while_it_waits : Given_a_memory_image_of_a_store_stored_in_files_holding_its_folder
    {
       string? _questionTheSecondRead;
 

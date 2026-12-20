@@ -31,7 +31,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// memory image added before it was disposed, so that nothing holds them. Batches hold the tables through <see cref="ITaggregateTables"/>, from<br/>
 /// a container that never uses the store, and each memory image is a container of its own, as each process is: each declared to wait for the<br/>
 /// tables as long as each nested class says.</summary>
-public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the_domain_database_holding_a_vocab : UniversalTestBase
+public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_the_domain_database_holding_a_vocab : UniversalTestBase
 {
    const string DomainDatabase = "tables-held-for-a-batch";
    const string TheTablesLock = "Compze.Teventive.MemoryImageStateStore";
@@ -50,7 +50,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
    ///<summary>The tables, as the batches' container holds them.</summary>
    protected ITaggregateTables Tables { get; }
 
-   protected Given_the_tables_of_a_memory_image_state_store_kept_in_the_domain_database_holding_a_vocab(WaitTimeout memoryImagesWaitForTheTables)
+   protected Given_the_tables_of_a_memory_image_state_store_stored_in_the_domain_database_holding_a_vocab(WaitTimeout memoryImagesWaitForTheTables)
    {
       _composition = BuildTheComposition(memoryImagesWaitForTheTables);
       _theBatches = _composition.CloneAndBuild();
@@ -122,7 +122,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
       await _composition.DisposeAsync();
    }
 
-   public class when_a_batch_holding_the_tables_counts_their_rows_deletes_them_and_returns_the_count() : Given_the_tables_of_a_memory_image_state_store_kept_in_the_domain_database_holding_a_vocab(WaitTimeout.Zero)
+   public class when_a_batch_holding_the_tables_counts_their_rows_deletes_them_and_returns_the_count() : Given_the_tables_of_a_memory_image_state_store_stored_in_the_domain_database_holding_a_vocab(WaitTimeout.Zero)
    {
       long _theCallsResult;
 
@@ -142,7 +142,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
       [PCT] public void a_memory_image_declared_to_wait_for_nothing_then_loads_no_vocab() => ReaderOf(ANewMemoryImage()).TryGet<StoredVocab>(VocabId, out _).Must().BeFalse();
    }
 
-   public class while_a_batch_holds_the_tables() : Given_the_tables_of_a_memory_image_state_store_kept_in_the_domain_database_holding_a_vocab(WaitTimeout.Zero)
+   public class while_a_batch_holds_the_tables() : Given_the_tables_of_a_memory_image_state_store_stored_in_the_domain_database_holding_a_vocab(WaitTimeout.Zero)
    {
       TimeoutException _theMemoryImagesRefusal = null!;
       TimeoutException _theSecondBatchsRefusal = null!;
@@ -183,7 +183,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
    }
 
    public class when_a_memory_image_declared_to_wait_ten_seconds_starts_while_a_batch_that_has_deleted_the_rows_holds_the_tables()
-      : Given_the_tables_of_a_memory_image_state_store_kept_in_the_domain_database_holding_a_vocab(WaitTimeout.Seconds(10))
+      : Given_the_tables_of_a_memory_image_state_store_stored_in_the_domain_database_holding_a_vocab(WaitTimeout.Seconds(10))
    {
       bool _theMemoryImageLoadedWhileTheBatchHeldTheTables;
       bool _theMemoryImageLoadedTheVocab;
@@ -222,7 +222,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
       [PCT] public void the_memory_image_loads_no_vocab_once_the_batch_has_ended() => _theMemoryImageLoadedTheVocab.Must().BeFalse();
    }
 
-   public class when_a_batch_holding_the_tables_throws() : Given_the_tables_of_a_memory_image_state_store_kept_in_the_domain_database_holding_a_vocab(WaitTimeout.Seconds(10))
+   public class when_a_batch_holding_the_tables_throws() : Given_the_tables_of_a_memory_image_state_store_stored_in_the_domain_database_holding_a_vocab(WaitTimeout.Seconds(10))
    {
       readonly FailureOfTheBatch _thrown = new();
       Exception _comingOut = null!;
@@ -240,7 +240,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
       sealed class FailureOfTheBatch() : Exception("The batch's own failure.");
    }
 
-   public class when_a_batch_declared_to_wait_for_nothing_would_hold_the_tables_while_a_memory_image_holds_them : Given_the_tables_of_a_memory_image_state_store_kept_in_the_domain_database_holding_a_vocab
+   public class when_a_batch_declared_to_wait_for_nothing_would_hold_the_tables_while_a_memory_image_holds_them : Given_the_tables_of_a_memory_image_state_store_stored_in_the_domain_database_holding_a_vocab
    {
       TimeoutException _refusal = null!;
       bool _theBatchRan;
@@ -292,7 +292,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
 
    ///<summary>The memory image's database session holding the tables ends, as when the database becomes unreachable from its process, and a<br/>
    /// batch holds them before the memory image has noticed: its keepalive pings the session every 30 seconds.</summary>
-   public class when_the_session_holding_the_tables_for_a_memory_image_ends_and_a_batch_then_holds_them : Given_the_tables_of_a_memory_image_state_store_kept_in_the_domain_database_holding_a_vocab
+   public class when_the_session_holding_the_tables_for_a_memory_image_ends_and_a_batch_then_holds_them : Given_the_tables_of_a_memory_image_state_store_stored_in_the_domain_database_holding_a_vocab
    {
       readonly IDependencyInjectionContainer _theMemoryImage;
       TransactionAbortedException _theMemoryImagesUnitOfWorkFailure = null!;

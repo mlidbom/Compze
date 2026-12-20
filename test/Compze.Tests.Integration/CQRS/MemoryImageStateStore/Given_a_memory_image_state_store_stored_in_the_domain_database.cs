@@ -29,7 +29,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// persistence layer, with an index of the vocabs by question. Each memory image is a container of its own on the database, as each<br/>
 /// start of an application is, one after the other. The snapshots are written with Compze's serializer of snapshots, which the<br/>
 /// testing container registers.</summary>
-public partial class Given_a_memory_image_state_store_kept_in_the_domain_database : UniversalTestBase
+public partial class Given_a_memory_image_state_store_stored_in_the_domain_database : UniversalTestBase
 {
    const string DomainDatabase = "memory-image-state-store-in-tables";
 
@@ -40,15 +40,15 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
 
    protected EntityId VocabId { get; } = new(Guid.NewGuid());
 
-   public Given_a_memory_image_state_store_kept_in_the_domain_database() : this(TestDatabaseSchemas.SetUpByThePool) {}
+   public Given_a_memory_image_state_store_stored_in_the_domain_database() : this(TestDatabaseSchemas.SetUpByThePool) {}
 
    ///<summary>The memory images on a database whose test database pool sets its schema up, or leaves it to the memory images, as production<br/>
    /// does, as <paramref name="schemas"/> says.</summary>
-   protected Given_a_memory_image_state_store_kept_in_the_domain_database(TestDatabaseSchemas schemas) : this(schemas, KeepingVocabsSentencesAndDecks) {}
+   protected Given_a_memory_image_state_store_stored_in_the_domain_database(TestDatabaseSchemas schemas) : this(schemas, KeepingVocabsSentencesAndDecks) {}
 
    ///<summary>The memory images, on a database whose schema is set up as <paramref name="schemas"/> says, of the store that<br/>
    /// <paramref name="declareTheStore"/> declares, which keeps what it commits in the domain database's tables.</summary>
-   protected Given_a_memory_image_state_store_kept_in_the_domain_database(TestDatabaseSchemas schemas, Action<MemoryImageStateStoreBuilder> declareTheStore) =>
+   protected Given_a_memory_image_state_store_stored_in_the_domain_database(TestDatabaseSchemas schemas, Action<MemoryImageStateStoreBuilder> declareTheStore) =>
       _composition = BuildTheComposition(schemas, declareTheStore);
 
    ///<summary>The memory image started last, starting one if none is.</summary>
@@ -104,7 +104,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
       await _composition.DisposeAsync();
    }
 
-   public class after_a_unit_of_work_adds_a_vocab : Given_a_memory_image_state_store_kept_in_the_domain_database
+   public class after_a_unit_of_work_adds_a_vocab : Given_a_memory_image_state_store_stored_in_the_domain_database
    {
       public after_a_unit_of_work_adds_a_vocab() => InUnitOfWorkOf(TheMemoryImage, taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
 
@@ -183,7 +183,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
       }
    }
 
-   public class after_forty_units_of_work_add_cards_to_one_deck_from_many_threads_at_once : Given_a_memory_image_state_store_kept_in_the_domain_database
+   public class after_forty_units_of_work_add_cards_to_one_deck_from_many_threads_at_once : Given_a_memory_image_state_store_stored_in_the_domain_database
    {
       const int Cards = 40;
       readonly EntityId _deckId = new(Guid.NewGuid());
@@ -207,7 +207,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
       [PCT] public async Task the_next_memory_image_has_every_card() => ReaderOf(await TheNextMemoryImageAsync()).Get<StoredDeck>(_deckId).Cards.InCreationOrder.Count.Must().Be(Cards);
    }
 
-   public class after_forty_units_of_work_each_add_a_sentence_from_many_threads_at_once : Given_a_memory_image_state_store_kept_in_the_domain_database
+   public class after_forty_units_of_work_each_add_a_sentence_from_many_threads_at_once : Given_a_memory_image_state_store_stored_in_the_domain_database
    {
       const int Sentences = 40;
       readonly IReadOnlyList<EntityId> _sentenceIds = [..Enumerable.Range(0, Sentences).Select(_ => new EntityId(Guid.NewGuid()))];

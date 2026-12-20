@@ -22,7 +22,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// snapshot holds its tags, red and green, as an <see cref="ImmutableValueEqualityList{T}"/> declared as the type itself, as a consumer declares<br/>
 /// one, and, to show that the serializer loses nothing even so, as one declared as an <see cref="IReadOnlyList{T}"/>, which hides its equality.<br/>
 /// Each store started is a container of its own on the same folder, as each start of an application is.</summary>
-public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green : UniversalTestBase
+public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green : UniversalTestBase
 {
    static readonly ImmutableValueEqualityList<string> RedAndGreen = ["red", "green"];
 
@@ -39,7 +39,7 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
 
    StoredTaggedNote Note => Reader.Get<StoredTaggedNote>(NoteId);
 
-   public Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green()
+   public Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green()
    {
       _store = StartAStore();
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => StoredTaggedNote.Create(unitOfWork.Resolve<ITaggregateStoreUpdater>(), NoteId, RedAndGreen));
@@ -89,7 +89,7 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
                                              }
                                              """);
 
-   public class and_another_store_is_started_on_the_folder : Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green
+   public class and_another_store_is_started_on_the_folder : Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green
    {
       protected override async Task InitializeAsyncInternal()
       {

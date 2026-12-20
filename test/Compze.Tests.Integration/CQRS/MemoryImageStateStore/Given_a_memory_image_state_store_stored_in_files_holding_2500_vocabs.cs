@@ -26,7 +26,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// vocab's restore tells the container's <see cref="RecordedThreads"/> the thread it runs on. Two indexes file them: one by the keys each<br/>
 /// meaning gives, <see cref="KeysOfTheMeaning"/>, whose key function tells <see cref="_keyFunctionThreads"/> the thread it runs on, and one<br/>
 /// by the length of the meaning.</summary>
-public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs : UniversalTestBase
+public class Given_a_memory_image_state_store_stored_in_files_holding_2500_vocabs : UniversalTestBase
 {
    const int Vocabs = 2_500;
 
@@ -36,7 +36,7 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
    readonly RecordedThreads _keyFunctionThreads = new();
 
    ///<summary>The store, loading on at most <paramref name="loadingOnThreads"/> threads.</summary>
-   protected Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs(int loadingOnThreads)
+   protected Given_a_memory_image_state_store_stored_in_files_holding_2500_vocabs(int loadingOnThreads)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.Register(Singleton.For<RecordedThreads>().CreatedBy(() => new RecordedThreads()));
@@ -122,7 +122,7 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
 
    protected override async Task DisposeAsyncInternal() => await _store.StopTheEngineAndDisposeAsync();
 
-   public class loading_on_four_threads : Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs
+   public class loading_on_four_threads : Given_a_memory_image_state_store_stored_in_files_holding_2500_vocabs
    {
       public loading_on_four_threads() : base(loadingOnThreads: 4) {}
 
@@ -219,7 +219,7 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
       }
    }
 
-   public class loading_on_one_thread : Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs
+   public class loading_on_one_thread : Given_a_memory_image_state_store_stored_in_files_holding_2500_vocabs
    {
       public loading_on_one_thread() : base(loadingOnThreads: 1) {}
 

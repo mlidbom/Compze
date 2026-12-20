@@ -14,7 +14,7 @@ namespace Compze.Tests.Integration.Serialization;
 
 ///<summary>A memory image state store keeping <see cref="Shelf"/>s in the rows of a domain database of the current test's persistence layer:<br/>
 /// each row holds a shelf's snapshot, whose <see cref="ShelfContents"/> are collections declared as the BCL's collection interfaces.</summary>
-public class Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database : Given_a_memory_image_state_store_kept_in_the_domain_database
+public class Given_a_memory_image_state_store_persisting_shelves_in_the_domain_database : Given_a_memory_image_state_store_stored_in_the_domain_database
 {
    const string TheTable = "MemoryImageStateStoreTaggregate";
 
@@ -23,7 +23,7 @@ public class Given_a_memory_image_state_store_keeping_shelves_in_the_domain_data
 
    protected EntityId ShelfId { get; } = EntityId.New();
 
-   protected Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database()
+   protected Given_a_memory_image_state_store_persisting_shelves_in_the_domain_database()
       : base(TestDatabaseSchemas.SetUpByThePool, store => store.Taggregate(dependencies => new Shelf(dependencies))
                                                                .StoreInDomainDatabase()) {}
 
@@ -56,7 +56,7 @@ public class Given_a_memory_image_state_store_keeping_shelves_in_the_domain_data
       return command.ExecuteScalar();
    }
 
-   public class after_a_unit_of_work_stocks_a_shelf_with_lists_sets_and_dictionaries_of_types_no_type_mapper_maps : Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database
+   public class after_a_unit_of_work_stocks_a_shelf_with_lists_sets_and_dictionaries_of_types_no_type_mapper_maps : Given_a_memory_image_state_store_persisting_shelves_in_the_domain_database
    {
       public after_a_unit_of_work_stocks_a_shelf_with_lists_sets_and_dictionaries_of_types_no_type_mapper_maps()
       {
@@ -85,7 +85,7 @@ public class Given_a_memory_image_state_store_keeping_shelves_in_the_domain_data
          (await TheShelfInTheNextMemoryImageAsync()).LabelsByColour.Must().Satisfy(it => it is Dictionary<Colour, Label> { Count: 1 } && it[Colour.Red].Text == "hot");
    }
 
-   public class after_a_unit_of_work_stocks_a_shelf_with_nothing_so_that_each_collection_is_the_empty_collection_expression : Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database
+   public class after_a_unit_of_work_stocks_a_shelf_with_nothing_so_that_each_collection_is_the_empty_collection_expression : Given_a_memory_image_state_store_persisting_shelves_in_the_domain_database
    {
       public after_a_unit_of_work_stocks_a_shelf_with_nothing_so_that_each_collection_is_the_empty_collection_expression() => StockTheShelf(new ShelfContents());
 
@@ -95,7 +95,7 @@ public class Given_a_memory_image_state_store_keeping_shelves_in_the_domain_data
          (await TheShelfInTheNextMemoryImageAsync()).Colours.Must().Satisfy(it => it is List<Colour> { Count: 0 });
    }
 
-   public class after_a_unit_of_work_stocks_a_shelf_with_novels_a_collection_expression_made_as_its_books : Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database
+   public class after_a_unit_of_work_stocks_a_shelf_with_novels_a_collection_expression_made_as_its_books : Given_a_memory_image_state_store_persisting_shelves_in_the_domain_database
    {
       public after_a_unit_of_work_stocks_a_shelf_with_novels_a_collection_expression_made_as_its_books()
       {
@@ -107,7 +107,7 @@ public class Given_a_memory_image_state_store_keeping_shelves_in_the_domain_data
          (await TheShelfInTheNextMemoryImageAsync()).Books.Must().Satisfy(it => it is [Novel { Title: "Dune" }]);
    }
 
-   public class after_a_unit_of_work_stocks_a_shelf_with_a_crate_of_titles : Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database
+   public class after_a_unit_of_work_stocks_a_shelf_with_a_crate_of_titles : Given_a_memory_image_state_store_persisting_shelves_in_the_domain_database
    {
       public after_a_unit_of_work_stocks_a_shelf_with_a_crate_of_titles() => StockTheShelf(new ShelfContents { TitlesInACrate = new Crate<string> { "Dune" } });
 
@@ -117,7 +117,7 @@ public class Given_a_memory_image_state_store_keeping_shelves_in_the_domain_data
          (await TheShelfInTheNextMemoryImageAsync()).TitlesInACrate.Must().Satisfy(it => it is Crate<string> and ["Dune"]);
    }
 
-   public class when_a_unit_of_work_stocks_a_shelf_with_a_crate_of_colours_which_no_type_mapper_maps : Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database
+   public class when_a_unit_of_work_stocks_a_shelf_with_a_crate_of_colours_which_no_type_mapper_maps : Given_a_memory_image_state_store_persisting_shelves_in_the_domain_database
    {
       readonly Exception _failure;
 
@@ -130,7 +130,7 @@ public class Given_a_memory_image_state_store_keeping_shelves_in_the_domain_data
       [PCT] public async Task the_next_memory_image_has_no_shelf() => ReaderOf(await TheNextMemoryImageAsync()).TryGet<Shelf>(ShelfId, out _).Must().BeFalse();
    }
 
-   public class whose_row_holds_each_list_set_and_dictionary_with_its_type_id_as_compze_wrote_them_before : Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database
+   public class whose_row_holds_each_list_set_and_dictionary_with_its_type_id_as_compze_wrote_them_before : Given_a_memory_image_state_store_persisting_shelves_in_the_domain_database
    {
       public whose_row_holds_each_list_set_and_dictionary_with_its_type_id_as_compze_wrote_them_before()
       {

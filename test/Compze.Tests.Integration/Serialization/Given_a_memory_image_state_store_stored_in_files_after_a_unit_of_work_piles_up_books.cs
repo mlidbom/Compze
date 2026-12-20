@@ -23,7 +23,7 @@ namespace Compze.Tests.Integration.Serialization;
 /// the bottom up: the pile's snapshot holds the titles in each collection of <see cref="PiledTitles"/>, which System.Text.Json writes, but<br/>
 /// can't read back as they were by adding the items one by one to an empty one. Each store started is a container of its own on the same<br/>
 /// folder, as each start of an application is.</summary>
-public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_piles_up_books : UniversalTestBase
+public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_work_piles_up_books : UniversalTestBase
 {
    static readonly string[] TitlesFromTheBottomUp = ["Dune", "Emma", "Ulysses"];
    static readonly string[] TitlesFromTheTopDown = ["Ulysses", "Emma", "Dune"];
@@ -32,7 +32,7 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
    readonly EntityId _pileId = EntityId.New();
    IDependencyInjectionContainer _store;
 
-   public Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_piles_up_books()
+   public Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_work_piles_up_books()
    {
       _store = StartAStore();
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => BookPile.PileUp(unitOfWork.Resolve<ITaggregateStoreUpdater>(), _pileId, TitlesFromTheBottomUp));
@@ -137,7 +137,7 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
                                                  }
                                                  """);
 
-   public class when_a_unit_of_work_marks_favourites_held_in_a_FrozenSet : Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_piles_up_books
+   public class when_a_unit_of_work_marks_favourites_held_in_a_FrozenSet : Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_work_piles_up_books
    {
       static readonly string[] FavouriteTitles = ["Dune"];
 
@@ -154,7 +154,7 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
       [XF] public void the_unit_of_work_fails_saying_to_store_the_items_of_the_FrozenSet_instead() => _failure.Message.Must().Contain("Store its items instead");
    }
 
-   public class and_another_store_is_started_on_the_folder : Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_piles_up_books
+   public class and_another_store_is_started_on_the_folder : Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_work_piles_up_books
    {
       ///<summary>Disposes the store started first, as a process does as it ends, and starts another on the folder, as the next process does:<br/>
       /// one memory image at a time uses a store's files.</summary>

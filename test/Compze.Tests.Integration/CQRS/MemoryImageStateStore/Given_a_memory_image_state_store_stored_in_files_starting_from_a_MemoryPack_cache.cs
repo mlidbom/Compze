@@ -22,7 +22,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>A memory image state store keeping vocabs in JSON files, in a fresh folder of its own, starting from a MemoryPack cache. Each store<br/>
 /// started is a container of its own on the same folder, as each start of an application is.</summary>
-public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_MemoryPack_cache : UniversalTestBase
+public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_MemoryPack_cache : UniversalTestBase
 {
    readonly List<IDependencyInjectionContainer> _containers = [];
    readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-memorypack-cache");
@@ -94,7 +94,7 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 
-   public class after_a_store_adds_a_vocab_and_a_second_store_starts_on_the_folder : Given_a_memory_image_state_store_kept_in_files_starting_from_a_MemoryPack_cache
+   public class after_a_store_adds_a_vocab_and_a_second_store_starts_on_the_folder : Given_a_memory_image_state_store_stored_in_files_starting_from_a_MemoryPack_cache
    {
       protected override async Task InitializeAsyncInternal()
       {
@@ -176,7 +176,7 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
       }
    }
 
-   public class after_a_store_adds_a_vocab_and_a_synonym_of_it_and_two_more_stores_start_on_the_folder : Given_a_memory_image_state_store_kept_in_files_starting_from_a_MemoryPack_cache
+   public class after_a_store_adds_a_vocab_and_a_synonym_of_it_and_two_more_stores_start_on_the_folder : Given_a_memory_image_state_store_stored_in_files_starting_from_a_MemoryPack_cache
    {
       readonly EntityId _synonymId = new(Guid.NewGuid());
       readonly ImmutableValueEqualityList<string> _examples = ["pan o taberu", "gohan o taberu", "gohan o taberu"];
@@ -217,7 +217,7 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
       [PCT] public void the_synonyms_deck_ids_are_an_empty_list() => Reader.Get<CachedVocab>(_synonymId).DeckIds.Must().BeEmpty();
    }
 
-   public class composed_to_keep_a_class_whose_snapshot_type_MemoryPack_doesnt_serialize : Given_a_memory_image_state_store_kept_in_files_starting_from_a_MemoryPack_cache
+   public class composed_to_keep_a_class_whose_snapshot_type_MemoryPack_doesnt_serialize : Given_a_memory_image_state_store_stored_in_files_starting_from_a_MemoryPack_cache
    {
       [PCT] public void fails_naming_the_snapshot_type() =>
          Invoking(() => TestEnv.DIContainer.CreateTestingContainerBuilder()

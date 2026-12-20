@@ -13,7 +13,7 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_memory_image_state_store_kept_in_the_domain_database
+public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_memory_image_state_store_stored_in_the_domain_database
 {
    const string CommittedQuestion = "the question whose acknowledgement was lost";
 
