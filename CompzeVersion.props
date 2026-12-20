@@ -3,6 +3,6 @@
        2026-12-18, topic b31487ed146f4a018724239fe21d2bc7). On main it is the version last released. C-Prepare-Release
        raises it for the next release. Imported by src/Directory.Build.props, so every project under src has it. -->
   <PropertyGroup>
-    <Version>0.78.0-alpha</Version>
+    <Version>0.79.0-alpha</Version>
   </PropertyGroup>
 </Project>

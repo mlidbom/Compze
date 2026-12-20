@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.79.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.78.0-alpha
 
 - **Requires Compze.UnitOfWork 0.78.0-alpha, which Compze.Infrastructure releases from now on,** with its package id and

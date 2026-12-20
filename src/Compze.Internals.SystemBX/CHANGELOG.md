@@ -5,6 +5,10 @@ documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.79.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.78.0-alpha
 
 - **The helpers for `System.Transactions` moved to the package Compze.Internals.TransactionsBX,** which
