@@ -19,7 +19,7 @@ interface IPeerLifecycleObserver
    Task<bool> PeerAdvertisementReplacedAsync(KnownPeer previous, KnownPeer current, CancellationToken cancellationToken);
 }
 
-static class PeerLifecycleObserverCE
+static class PeerLifecycleObserverMI
 {
    extension(IReadOnlyList<IPeerLifecycleObserver> @this)
    {

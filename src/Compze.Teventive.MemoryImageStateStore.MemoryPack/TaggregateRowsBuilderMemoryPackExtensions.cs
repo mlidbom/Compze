@@ -6,7 +6,7 @@ namespace Compze.Teventive.MemoryImageStateStore.MemoryPack;
 
 ///<summary>Has a memory image state store with its storage in tables start from a MemoryPack cache:<br/>
 /// <c>rows =&gt; rows.UseMemoryPackCache(new DirectoryInfo(cacheFolder))</c>.</summary>
-public static class TaggregateRowsBuilderMemoryPackCE
+public static class TaggregateRowsBuilderMemoryPackExtensions
 {
    extension(TaggregateRowsBuilder @this)
    {

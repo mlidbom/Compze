@@ -4,7 +4,7 @@ using Compze.Tessaging.TessageTypes;
 namespace Compze.Tessaging.TessageBus;
 
 ///<summary>Registers deferred tommand handlers whose dependencies are resolved from the inbox's unit of work.</summary>
-public static class IDeferredTommandHandlerRegistrarCE
+public static class IDeferredTommandHandlerRegistrarMI
 {
    extension(IDeferredTommandHandlerRegistrar @this)
    {

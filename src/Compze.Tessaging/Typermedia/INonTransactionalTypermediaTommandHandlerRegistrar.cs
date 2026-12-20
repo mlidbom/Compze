@@ -16,7 +16,7 @@ namespace Compze.Tessaging.Typermedia;
 /// the endpoint is forced to stop. That deadline is the time limit of the handler: the caller gets a<br/>
 /// <see cref="TessageOutcomeUnknownException"/> at it, while the handler runs on until it returns.</remarks>
 ///<remarks>The forms that take the handler's dependencies as parameters, resolved from its scope, are the extension methods of<br/>
-/// <see cref="INonTransactionalTypermediaTommandHandlerRegistrarCE"/>.</remarks>
+/// <see cref="INonTransactionalTypermediaTommandHandlerRegistrarMI"/>.</remarks>
 public interface INonTransactionalTypermediaTommandHandlerRegistrar
 {
    //review-naming: INonTransactionalTypermediaTommandHandlerRegistrar, the registrar of INonTransactionalTypermediaTommand's handlers (Claude, 2026-12-11).

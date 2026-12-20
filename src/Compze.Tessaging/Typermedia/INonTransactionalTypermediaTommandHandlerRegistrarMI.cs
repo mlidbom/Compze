@@ -11,7 +11,7 @@ namespace Compze.Tessaging.Typermedia;
 /// <see cref="CancellationToken"/> as the handler's last parameter: the token of the call it serves, cancelled at the call's deadline,<br/>
 /// when its caller cancels or disconnects, or when the endpoint is forced to stop. The forms without the token take up to 15<br/>
 /// dependencies, as the other registrars' do; those with it take up to 14, the most a .NET delegate's 16 parameters leave room for.</remarks>
-public static class INonTransactionalTypermediaTommandHandlerRegistrarCE
+public static class INonTransactionalTypermediaTommandHandlerRegistrarMI
 {
    extension(INonTransactionalTypermediaTommandHandlerRegistrar @this)
    {

@@ -16,6 +16,6 @@ public interface ITaggregateStoreBulkReader : ITaggregateStoreReader
    /// read. A caller that needs an order sorts the collection itself.</remarks>
    ///<remarks>The store as it was at the call. Inside a unit of work, the unit of work's view: the taggregates it has added are included,<br/>
    /// and those it has deleted are left out. Outside one, the committed taggregates. A reference loads nothing until it is read.<br/>
-   /// Enumerate <see cref="ITaggregateReferenceCE.SelectExisting{TTaggregate}"/> on the returned references to skip taggregates deleted since the call.</remarks>
+   /// Enumerate <see cref="ITaggregateReferenceMI.SelectExisting{TTaggregate}"/> on the returned references to skip taggregates deleted since the call.</remarks>
    IReadOnlyCollection<ITaggregateReference<TTaggregate>> GetAllReferences<TTaggregate>() where TTaggregate : class, ITaggregate;
 }

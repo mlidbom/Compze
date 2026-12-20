@@ -80,7 +80,7 @@ handler returns `TommandHandlerResult` and runs on a dedicated thread for its en
 and releases its thread-owned claim there. Resume inbox completion on its worker after the call has joined.
 An asynchronous handler returns `Task<TommandHandlerResult>` and the inbox awaits it. The try keeps its scope
 alive until all work the handler owns has ended. A process it intentionally started can survive it and needs a
-receipt. [Existing registrar overloads](../../TessageBus/IExactlyOnceTommandHandlerRegistrarCE.cs)
+receipt. [Existing registrar overloads](../../TessageBus/IExactlyOnceTommandHandlerRegistrarMI.cs)
 
 **The execution policy** is set once at registration. Its four properties describe different decisions.
 

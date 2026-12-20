@@ -29,7 +29,7 @@ public interface ITeventSubscriber<in TTevent> : IDisposable
    ITeventSubscriber<TTevent> AfterHandlers<THandledTevent>(Action<THandledTevent> action) where THandledTevent : TTevent;
 }
 
-public static class TeventSubscriberCE
+public static class TeventSubscriberMI
 {
    extension<TTevent>(ITeventSubscriber<TTevent> @this) where TTevent : class, ITevent
    {

@@ -4,7 +4,7 @@ using Compze.Tessaging.TessageTypes;
 namespace Compze.Tessaging.Typermedia;
 
 ///<summary>Registers tuery handlers whose parameters are resolved from the scope.</summary>
-public static class ITueryHandlerRegistrarCE
+public static class ITueryHandlerRegistrarMI
 {
    extension(ITueryHandlerRegistrar @this)
    {

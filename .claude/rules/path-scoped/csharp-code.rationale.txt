@@ -17,5 +17,14 @@ marked BX: "CE stands for Compze Extension and BX for Bux is more precize, and d
 a thing is; BX says what it is. The mark on a class whose sname mirrors a BCL type's, `StringBX` beside `String`, keeps the
 two apart in code and in speech. He also said CE was only ever meant for bux: on anything else it is a mistake. So
 IAsyncLock, our own interface over SemaphoreSlim, once IAsyncLockCE, lost its mark rather than taking BX (compze-owner-rep,
-2026-12-14). The mark of extension classes of our own types, such as IDependencyInjectionContainerCE, is still open: he has
-proposed MI, for mixin.
+2026-12-14). The mark of extension classes of our own types was open then: he had proposed MI, for mixin.
+
+# Why a mixin's classes carry MI, and other extension classes Extensions
+
+Magnus decided on 2026-12-20, on the topic 5973a84fa731466da347e3e9308f16ee (the mark for extension classes of Compze's own
+types: `Extensions` or `MI`?): "Where MI fits use MI. If it is not some random extension, but part of the main API of the
+type, I think MI is good". The question put to him had two options, `MI` and .NET's `Extensions`. So a class of extension
+members that are part of a type's main API, declared beside the type, is `{TypeName}MI`. That the others take `Extensions`
+is the reading of the haigent that asked, odd-non-standard-terminology-inventory, from the two options and from his word of
+2026-12-14 that CE is a mistake on anything but a bux: he didn't name a suffix for them. 15 classes took MI and 6 took
+`Extensions` that day. Compze.DependencyInjection's four CE classes are di-head's to take up.

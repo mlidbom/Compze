@@ -3,7 +3,7 @@ using Compze.Abstractions;
 namespace Compze.Teventive.TaggregateStores;
 
 ///<summary>Reads taggregates through references that may outlive them.</summary>
-public static class ITaggregateReferenceCE
+public static class ITaggregateReferenceMI
 {
    extension<TTaggregate>(ITaggregateReference<TTaggregate> @this) where TTaggregate : class, ITaggregate
    {

@@ -4,7 +4,7 @@ using Compze.Tessaging.Endpoints.Discovery;
 namespace Compze.Tests.Integration.AcrossMachines;
 
 ///<summary>What the specifications of <see cref="NetworkEndpointRegistry"/> need of it that it has no reason to offer anyone else.</summary>
-static class NetworkEndpointRegistryCE
+static class NetworkEndpointRegistryTestingExtensions
 {
    static readonly TimeSpan MembershipTimeout = TimeSpan.FromSeconds(20);
    static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(50);

@@ -4,7 +4,7 @@ using Compze.Tessaging.TessageTypes;
 namespace Compze.Tessaging.Typermedia;
 
 ///<summary>Registers tommand handlers whose parameters are resolved from the unit of work.</summary>
-public static class ITypermediaTommandHandlerRegistrarCE
+public static class ITypermediaTommandHandlerRegistrarMI
 {
    extension(ITypermediaTommandHandlerRegistrar @this)
    {

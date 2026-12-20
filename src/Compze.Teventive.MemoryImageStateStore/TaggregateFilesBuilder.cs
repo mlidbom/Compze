@@ -12,7 +12,7 @@ namespace Compze.Teventive.MemoryImageStateStore;
 ///<remarks>Write the options for all the files first, before the folders, so that none reads as an option of the class declared<br/>
 /// before it: <c>files => files.AllowNonAtomicCommitsWithDatabase().UseFolder&lt;VocabNote&gt;("vocab").UseFolder&lt;KanjiNote&gt;("kanji")</c>.<br/>
 /// They are <see cref="AllowNonAtomicCommitsWithDatabase"/>, the in-memory file system for specifications in the<br/>
-/// Compze.Teventive.MemoryImageStateStore.Testing namespace (<see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder)"/>), and a<br/>
+/// Compze.Teventive.MemoryImageStateStore.Testing namespace (<see cref="TaggregateFilesBuilderTestingExtensions.UseInMemoryFileSystem(TaggregateFilesBuilder)"/>), and a<br/>
 /// cache a package of its own plugs in, such as Compze.Teventive.MemoryImageStateStore.MemoryPack's <c>UseMemoryPackCache()</c>.</remarks>
 public sealed class TaggregateFilesBuilder
 {
@@ -35,7 +35,7 @@ public sealed class TaggregateFilesBuilder
       return this;
    }
 
-   ///<summary>Puts the files on an in-memory file system: what <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder)"/> declares.</summary>
+   ///<summary>Puts the files on an in-memory file system: what <see cref="TaggregateFilesBuilderTestingExtensions.UseInMemoryFileSystem(TaggregateFilesBuilder)"/> declares.</summary>
    internal TaggregateFilesBuilder UseInMemoryFileSystem()
    {
       State.Assert(!UsesInMemoryFileSystem, () => "The memory image state store's in-memory file system is declared twice.");
@@ -44,7 +44,7 @@ public sealed class TaggregateFilesBuilder
    }
 
    ///<summary>Puts the files on <paramref name="sharedFileSystem"/>, the in-memory file system of a store composed in another container: what<br/>
-   /// <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder,IInMemoryFileSystem)"/> declares.</summary>
+   /// <see cref="TaggregateFilesBuilderTestingExtensions.UseInMemoryFileSystem(TaggregateFilesBuilder,IInMemoryFileSystem)"/> declares.</summary>
    internal TaggregateFilesBuilder UseInMemoryFileSystem(IInMemoryFileSystem sharedFileSystem)
    {
       Argument.Assert(sharedFileSystem is InMemoryFileSystem,
@@ -54,11 +54,11 @@ public sealed class TaggregateFilesBuilder
       return this;
    }
 
-   ///<summary>Whether <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder)"/>, or its overload, is declared.</summary>
+   ///<summary>Whether <see cref="TaggregateFilesBuilderTestingExtensions.UseInMemoryFileSystem(TaggregateFilesBuilder)"/>, or its overload, is declared.</summary>
    internal bool UsesInMemoryFileSystem { get; private set; }
 
    ///<summary>The in-memory file system of another container that the files are put on, if<br/>
-   /// <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder,IInMemoryFileSystem)"/> is declared.</summary>
+   /// <see cref="TaggregateFilesBuilderTestingExtensions.UseInMemoryFileSystem(TaggregateFilesBuilder,IInMemoryFileSystem)"/> is declared.</summary>
    internal InMemoryFileSystem? SharedFileSystem { get; private set; }
 
    ///<summary>Accepts that a unit of work that writes the files and a database doesn't commit the two atomically: a crash between<br/>

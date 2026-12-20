@@ -19,7 +19,7 @@ public interface ITeventStore : IDisposable
    IEnumerable<EntityId> StreamTaggregateIdsInCreationOrder(Type? teventType = null);
 }
 
-public static class TeventStoreExtensions
+public static class TeventStoreMI
 {
    public static IEnumerable<EntityId> StreamTaggregateIdsInCreationOrder<TTaggregateTevent>(this ITeventStore @this) => @this.StreamTaggregateIdsInCreationOrder(typeof(TTaggregateTevent));
 }

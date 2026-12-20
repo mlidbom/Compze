@@ -4,7 +4,7 @@ using Compze.Tessaging.TessageTypes;
 namespace Compze.Tessaging.TessageBus;
 
 ///<summary>Registers tevent handlers with dependencies resolved from the handling unit of work.</summary>
-public static class IExactlyOnceTeventHandlerRegistrarCE
+public static class IExactlyOnceTeventHandlerRegistrarMI
 {
    extension(IExactlyOnceTeventHandlerRegistrar @this)
    {

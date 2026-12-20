@@ -24,7 +24,7 @@ public interface ITaggregateReference<out TTaggregate> where TTaggregate : class
    /// <see cref="Taggregates.Tevents.ITaggregateDeletedTevent"/> on; everywhere else, once that unit of work has committed, and until<br/>
    /// then the taggregate as last committed is read. As for <see cref="ITaggregateStoreReader.Get{TTaggregate}"/>, the class and the id<br/>
    /// together are the key, so it throws too for an id the store holds as a taggregate of another class.<br/>
-   /// Read <see cref="ITaggregateReferenceCE.get_CurrentOrNone{TTaggregate}">CurrentOrNone</see> when the taggregate may already be gone.<br/>
+   /// Read <see cref="ITaggregateReferenceMI.get_CurrentOrNone{TTaggregate}">CurrentOrNone</see> when the taggregate may already be gone.<br/>
    /// A view that may outlive a deletion, such as a row a UI reads between the commit and the notification that reaches it, retains the<br/>
    /// last instance it got, and refreshes it when notified.</remarks>
    TTaggregate Current { get; }

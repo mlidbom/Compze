@@ -3,7 +3,7 @@ using Compze.Tessaging.Endpoints;
 namespace Compze.Tessaging.Hosting.Testing;
 
 ///<summary>Controls an endpoint's administration queues for repeatable tests of failure observation.</summary>
-public static class EndpointBuilderCE
+public static class EndpointBuilderTestingExtensions
 {
    extension(EndpointBuilder @this)
    {

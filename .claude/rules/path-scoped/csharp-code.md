@@ -34,8 +34,12 @@ and design rules no inspection covers.
 - Cross-cutting helpers, and logic that operates on a type it doesn't own, become extension methods —
   usually on that type or its interface — for discoverability.
 - **A bux's classes carry BX:** the extensions of another library's type, `StringBX`, `TypeBX`, `DbCommandBX`. Our own
-  interface implemented over a BCL type is no bux, and has no mark: `IAsyncLock`. Extension classes of Compze's own types
-  keep the `{TypeName}CE` suffix until Magnus decides their mark: `IDependencyInjectionContainerCE`.
+  interface implemented over a BCL type is no bux, and has no mark: `IAsyncLock`.
+- **A mixin's class carries MI:** extension members that are part of the main API of a type of ours, declared beside the
+  type in its own package, are in `{TypeName}MI`: `ITaggregateReferenceMI`, `IExactlyOnceTommandHandlerRegistrarMI`.
+- **Extensions that another package adds to a type of ours are in `{TypeName}{Feature}Extensions`,** .NET's suffix: a
+  testing package's `EndpointBuilderTestingExtensions`, a storage format's `TaggregateFilesBuilderMemoryPackExtensions`.
+  No class of extensions ends in `CE`.
 - **Use extension blocks, not the old `this T @this` syntax**, and always name the receiver `@this` —
   making it instantly recognizable:
   ```csharp

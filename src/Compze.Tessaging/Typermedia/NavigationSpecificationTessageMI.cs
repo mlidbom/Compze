@@ -5,7 +5,7 @@ using Compze.Tessaging.Typermedia._private;
 namespace Compze.Tessaging.Typermedia;
 
 #pragma warning disable CA1068 // The caller's token precedes the optional deadline on every navigation entry point.
-public static class NavigationSpecificationTessageExtensions
+public static class NavigationSpecificationTessageMI
 {
    public static NavigationSpecification Post(this IRemotableTypermediaTommand tommand) => NavigationSpecification.Post(tommand);
 

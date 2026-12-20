@@ -2,7 +2,7 @@ namespace Compze.Teventive.MemoryImageStateStore.Testing;
 
 ///<summary>Configures an in-memory file system for specifications of a memory image state store.<br/>
 /// <c>files =&gt; files.UseInMemoryFileSystem().UseFolder&lt;VocabNote&gt;("vocab")</c></summary>
-public static class TaggregateFilesBuilderTestingCE
+public static class TaggregateFilesBuilderTestingExtensions
 {
    extension(TaggregateFilesBuilder @this)
    {
@@ -12,7 +12,7 @@ public static class TaggregateFilesBuilderTestingCE
       /// through <see cref="IInMemoryFileSystem"/>, which the container then resolves, and finds a taggregate's file through<br/>
       /// <see cref="ITaggregateJsonFiles"/>, as on the disk.</summary>
       ///<remarks>The file system lives as long as the container, one for each container: a second container is a second store with<br/>
-      /// files of its own, unless it is composed on this one's with <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder,IInMemoryFileSystem)"/>.</remarks>
+      /// files of its own, unless it is composed on this one's with <see cref="TaggregateFilesBuilderTestingExtensions.UseInMemoryFileSystem(TaggregateFilesBuilder,IInMemoryFileSystem)"/>.</remarks>
       public TaggregateFilesBuilder UseInMemoryFileSystem() => @this.UseInMemoryFileSystem();
 
       ///<summary>Puts the files on <paramref name="fileSystem"/>, the in-memory file system of a store composed in another container, for a<br/>

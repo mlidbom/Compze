@@ -3,7 +3,7 @@ using Compze.Tessaging.Endpoints;
 namespace Compze.Tessaging.Hosting.Testing;
 
 ///<summary>Controls an <see cref="Endpoint"/> so a test can observe its peers during downtime.</summary>
-public static class EndpointCE
+public static class EndpointTestingExtensions
 {
    extension(Endpoint endpoint)
    {

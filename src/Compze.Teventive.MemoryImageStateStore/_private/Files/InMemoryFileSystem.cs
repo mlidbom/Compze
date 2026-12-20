@@ -8,7 +8,7 @@ using Compze.Threading.ResourceAccess;
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 
 ///<summary>An in-memory file system, for specifications: a memory image state store composed with<br/>
-/// <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder)"/> writes and reads its files here instead of on the disk, one such<br/>
+/// <see cref="TaggregateFilesBuilderTestingExtensions.UseInMemoryFileSystem(TaggregateFilesBuilder)"/> writes and reads its files here instead of on the disk, one such<br/>
 /// file system for each container. It is also the <see cref="IInMemoryFileSystem"/> through which a specification reads and changes them.</summary>
 ///<remarks>The store's lock is always free: a store composed on another container's in-memory file system, to start again on the same files,<br/>
 /// takes it whether or not that container's store is still open.<br/>

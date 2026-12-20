@@ -405,6 +405,25 @@ Sibling group 7, as decided:
 - **Stay in Compze.DbPool:** `IDbPool.DeclareSchema`, `OpenConnection` and `OpenConnectionAsync`, `WithConnectionSettings`,
   `SharedReservation.Parse`, and `CommitDurability.Fastest`, `Full` and `Delayed`, which are SQL Server's own terms.
 
+## The mark of extension classes of Compze's own types
+
+Decided 2026-12-20 on [The mark for extension classes of Compze's own types: `Extensions` or `MI`?](cloyt:topic?id=5973a84fa731466da347e3e9308f16ee):
+"Where MI fits use MI. If it is not some random extension, but part of the main API of the type, I think MI is good".
+
+- **`{TypeName}MI`, for mixin:** extension members that are part of the main API of a type of ours, declared beside the
+  type in its own package. 15 classes: `PublisherTeventMI`, the nine `…RegistrarMI` classes, `ITaggregateReferenceMI`,
+  `TeventSubscriberMI`, the internal `PeerLifecycleObserverMI`, and two that ended in `Extensions`, `TeventStoreMI` and
+  `NavigationSpecificationTessageMI`.
+- **`{TypeName}{Feature}Extensions`:** extensions that another package adds to a type of ours. 6 classes that ended in
+  `CE`: `EndpointBuilderTestingExtensions`, `EndpointTestingExtensions`, `TaggregateFilesBuilderMemoryPackExtensions`,
+  `TaggregateRowsBuilderMemoryPackExtensions`, `TaggregateFilesBuilderTestingExtensions`, and the specifications'
+  `NetworkEndpointRegistryTestingExtensions`. He named no suffix for these: `Extensions` was the other option of the
+  question, and he had said that `CE` is a mistake on anything but a bux.
+- **Stay:** `EndpointBuilderDocumentDbExtensions`, `PollAwaitExtensions`, `TypeTExtensions` and
+  `TeventStoreTestingExtensions`, which are no mixins.
+- Renamed in the commit "Extension classes: MI for a mixin, Extensions for the rest". The rule
+  `.claude/rules/path-scoped/csharp-code.md` says it. Compze.DependencyInjection's four `CE` classes are di-head's.
+
 ## Package moves in Compze for the sibling groups
 
 Each head's release is taken by Compze in a move of its own, released through compze-head's freeze. A move raises

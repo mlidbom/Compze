@@ -83,7 +83,7 @@ Canonical statements of the model:
   the edge variant publisher identity would be invisible and unrewritable in the one subsystem whose purpose
   is rewriting history, and the store would silently rewrap migration output "in the stream's wrapper" —
   reconstruction-from-context, which invariant 6 bans. Public interfaces: they return the real data as it
-  is; an unwrapping view is a one-line projection (`PublisherTeventCE.SelectTevents()`), not an API's return type. A half-way seam
+  is; an unwrapping view is a one-line projection (`PublisherTeventMI.SelectTevents()`), not an API's return type. A half-way seam
   in production code costs more over time than the one-time test migration.
 - **The subscription API retains its split — it is type safety, not accident.** `For`/`ForWrapped` only
   compile when the subscribed type is statically known to belong to the dispatcher's tevent hierarchy

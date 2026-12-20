@@ -4,7 +4,7 @@ using Compze.Tessaging.TessageTypes;
 namespace Compze.Tessaging.TessageBus;
 
 ///<summary>Registers tevent observers with dependencies resolved from the observation scope.</summary>
-public static class ITeventObservationRegistrarCE
+public static class ITeventObservationRegistrarMI
 {
    extension(ITeventObservationRegistrar @this)
    {
