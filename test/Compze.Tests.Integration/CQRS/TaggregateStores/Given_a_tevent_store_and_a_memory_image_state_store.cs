@@ -229,7 +229,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store : Unive
             InUnitOfWork(taggregates =>
             {
                _gotForUpdate = taggregates.GetForUpdate<User>(_userId);
-               _gotInTheOtherScope = _container.ExecuteInIsolatedScope(scope => scope.TaggregateStoreUpdater().GetForUpdate<User>(_userId));
+               _gotInTheOtherScope = _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TaggregateStoreUpdater().GetForUpdate<User>(_userId));
             });
 
          [PCT] public void the_other_scope_got_the_instance_the_unit_of_work_got_for_update() => _gotInTheOtherScope.Must().ReferenceEqual(_gotForUpdate);

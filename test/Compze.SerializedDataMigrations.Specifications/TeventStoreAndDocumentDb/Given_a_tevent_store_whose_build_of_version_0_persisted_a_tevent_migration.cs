@@ -30,7 +30,7 @@ public class Given_a_tevent_store_whose_build_of_version_0_persisted_a_tevent_mi
       var build0 = ATeventStoreAndADocumentDbOfTheBuild(0, () => migrations);
       build0.ExecuteUnitOfWork(unitOfWork => ReceiptBookAsOfVersion0.CreateNotingTheReceipts(unitOfWork.Resolve<ITaggregateStoreUpdater>(), TheBooksId, TheReceipts));
       migrations = [new ReplacingEachNotedReceiptWithAnAddedOne()];
-      build0.ExecuteInIsolatedScope(scope => scope.Resolve<ITeventStore>().PersistMigrations());
+      build0.ScopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ITeventStore>().PersistMigrations());
       await EndAsync(build0);
 
       _migration = await TheMigrationProgramsMigrator(alsoDeclaring: it => it.TheTeventStoresSqlLayer()).MigrateAsync();

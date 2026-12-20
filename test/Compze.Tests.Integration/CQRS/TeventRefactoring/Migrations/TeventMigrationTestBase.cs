@@ -59,8 +59,8 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
 
       IReadOnlyList<ITaggregateTeventWithIdentity> teventsInStoreAtStart;
       {
-         using var scope = container.BeginScope(); //Why is this needed? It fails without it but I do not understand why...
-         var teventStore = scope.Resolve<ITeventStore>();
+         using var scope = container.ScopeFactory.BeginScope(); //Why is this needed? It fails without it but I do not understand why...
+         var teventStore = scope.Resolver.Resolve<ITeventStore>();
          teventsInStoreAtStart = [.. teventStore.ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize().Tevents()];
       }
 
@@ -115,7 +115,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
          AssertStreamsAreIdenticalExceptForEventIds(expected, migratedHistory, "Loaded taggregate");
 
          Log.Info("  Persisting migrations");
-         using var persistScope = container.BeginScope();
+         using var persistScope = container.ScopeFactory.BeginScope();
          persistScope.Resolver.TeventStore()
                      .PersistMigrations();
 
@@ -181,7 +181,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
 
    protected static void ClearCache(IDependencyInjectionContainer container)
    {
-      container.ExecuteInIsolatedScope(scope =>
+      container.ScopeFactory.ExecuteInIsolatedScope(scope =>
       {
          scope.Resolve<ITeventCache>().Clear();
       });

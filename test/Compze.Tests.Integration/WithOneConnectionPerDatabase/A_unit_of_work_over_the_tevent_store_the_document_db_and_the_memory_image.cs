@@ -97,7 +97,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
 
    ///<summary>The dog's name, the user's email and the vocab's meaning, as the stores hold them once the unit of work has completed: null for<br/>
    /// each the stores don't hold.</summary>
-   (string? DogsName, string? UsersEmail, string? VocabsMeaning) WhatTheStoresHold() => TheApplication.ExecuteInIsolatedScope(scope =>
+   (string? DogsName, string? UsersEmail, string? VocabsMeaning) WhatTheStoresHold() => TheApplication.ScopeFactory.ExecuteInIsolatedScope(scope =>
    {
       var taggregates = scope.Resolve<ITaggregateStoreReader>();
       return (scope.DocumentDbReader().TryGet<Dog>(_dog.Id, out var dog) ? dog.Name : null,

@@ -35,7 +35,7 @@ public class When_persisting_migrations_and_a_migration_throws_an_exception_that
       _container.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), EntityId.New(), EnumerableBX.OfTypes<Ec1, E1>()));
 
       migrations = [_migration];
-      _thrown = Invoking(() => _container.ExecuteInIsolatedScope(scope => scope.TeventStore().PersistMigrations())).Must().Throw<AggregateException>().Which;
+      _thrown = Invoking(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().PersistMigrations())).Must().Throw<AggregateException>().Which;
    }
 
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();

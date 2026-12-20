@@ -219,7 +219,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
    public class outside_any_unit_of_work : Given_a_memory_image_state_store_with_an_index_by_question
    {
       [PCT] public void getting_the_vocab_for_update_through_an_updater_resolved_in_a_scope_throws() =>
-         Invoking(() => Container.ExecuteInIsolatedScope(scope => scope.Resolve<ITaggregateStoreUpdater>().GetForUpdate<StoredVocab>(VocabId))).Must().Throw<Exception>();
+         Invoking(() => Container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ITaggregateStoreUpdater>().GetForUpdate<StoredVocab>(VocabId))).Must().Throw<Exception>();
    }
 
    public partial class when_measuring : Given_a_memory_image_state_store_with_an_index_by_question

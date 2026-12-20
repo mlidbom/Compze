@@ -57,7 +57,7 @@ public class TestingEndpointHost : EndpointHost
       _ownsRootContainer = ownsRootContainer;
 
       _endpointRegistryDirectory = TestProcessDirectory.Subdirectory("TestingHostEndpointRegistries").CreateSubdirectory(Guid.NewGuid().ToString("N"));
-      _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreate(_endpointRegistryDirectory.Name, _endpointRegistryDirectory, rootContainer.Resolve<TimeProvider>());
+      _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreate(_endpointRegistryDirectory.Name, _endpointRegistryDirectory, rootContainer.RootResolver.Resolve<TimeProvider>());
       _environmentWithoutItsEndpointRegistry = new EnvironmentWithoutTheTestingHostsEndpointRegistry(_tessagesInFlightTracker, registerTransport, configureDomainDatabase);
       _environmentInItsEndpointRegistry = new EnvironmentInTheTestingHostsEndpointRegistry(_environmentWithoutItsEndpointRegistry, _endpointRegistry);
       Environment = _environmentInItsEndpointRegistry;
