@@ -6,7 +6,7 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Indexes;
 
 partial class TaggregateIndex<TTaggregate, TKey>
 {
-   ///<summary>The replacement of this index that a load builds, to file exactly the taggregates the load restored.</summary>
+   ///<summary>The replacement index for the taggregates restored by a load.</summary>
    sealed class Replacement : IIndexReplacement
    {
       readonly TaggregateIndex<TTaggregate, TKey> _index;
@@ -21,8 +21,8 @@ partial class TaggregateIndex<TTaggregate, TKey>
          _entriesByPosition = new IndexEntry?[loaded.Count];
       }
 
-      ///<remarks>Takes the taggregate's reference here too, on the loading thread that takes its keys for every index, so that the first index,<br/>
-      /// in the order they are declared, that files it makes its reference, as when the indexes were built one after another.</remarks>
+      ///<remarks>The same loading thread extracts all keys for one taggregate in index declaration order.<br/>
+      /// The first index that includes the taggregate therefore creates its reference, as in a sequential load.</remarks>
       public void ExtractKeys(int position)
       {
          if(_loaded[position] is not TTaggregate taggregate) return;
@@ -39,7 +39,7 @@ partial class TaggregateIndex<TTaggregate, TKey>
 
       public void Install() => _index._committedReferencesByKey = _referencesByKey._assert().NotNull();
 
-      ///<summary>A taggregate the replacement files, with the keys it files it under.</summary>
+      ///<summary>A taggregate reference and the keys under which it belongs in the replacement index.</summary>
       sealed class IndexEntry
       {
          internal IndexEntry(ITaggregateReference<TTaggregate> reference, TKey[] keys)

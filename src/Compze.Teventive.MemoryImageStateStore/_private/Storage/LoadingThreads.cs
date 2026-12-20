@@ -6,15 +6,11 @@ using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Storage;
 
-///<summary>The threads a memory image state store loads on: the thread that loads, and as many more as make at most <see cref="MaxThreads"/>,<br/>
-/// started for each load operation and stopped when it completes. They process the data needed to restore<br/>
-/// taggregates, such as each file to read, deserialize and restore, each row as a query reads it, and the parts of a load cache to read and write.<br/>
-/// They also extract keys from restored taggregates and build the store's indexes.</summary>
-///<remarks>The work is split into batches, which each thread takes one after another until none is left, so that a thread whose items happen<br/>
-/// to be quick takes more of them. Work of one batch runs on the thread that loads alone, starting no thread: so, for a load whose taggregates<br/>
-/// fit in one batch, does the restoring of them, the taking of their keys, and the filing of its indexes (<see cref="GetIndexesPerBatch"/>).<br/>
-/// The threads are started for the work, rather than taken from the thread pool, so that a busy thread pool doesn't slow a<br/>
-/// load, and they run with none of the execution context of the thread that loads, such as its ambient transaction.</remarks>
+///<summary>Loads taggregates using up to <see cref="MaxThreads"/> threads, including the calling thread.<br/>
+/// The threads read files, process rows as they arrive, read and write cache parts, restore taggregates<br/>
+/// and build indexes.</summary>
+///<remarks>Each available thread processes the next queued batch. A single batch runs on the calling thread alone.<br/>
+/// The extra threads are dedicated to this operation and do not inherit the caller's execution context or ambient transaction.</remarks>
 sealed class LoadingThreads
 {
    ///<summary>How many taggregates a thread takes at a time: few enough that the threads finish close together, enough that taking them<br/>
@@ -24,10 +20,9 @@ sealed class LoadingThreads
    ///<summary>How many parts of a load cache a thread takes at a time: one, since each holds many taggregates.</summary>
    internal const int LoadCachePartsPerBatch = 1;
 
-   ///<summary>How many indexes a thread files at a time in a load of <paramref name="taggregates"/>: one, since each index files every<br/>
-   /// taggregate of the load; but every index in one batch when the taggregates fit in one batch of <see cref="TaggregatesPerBatch"/>.<br/>
-   /// So a load whose taggregates the thread that loads restores and takes the keys of alone files its indexes there too, starting no<br/>
-   /// thread: starting one costs more than filing so few taggregates.</summary>
+   ///<summary>The number of indexes per batch when loading <paramref name="taggregates"/> taggregates.<br/>
+   /// If all taggregates fit in one batch, the calling thread builds every index without starting another thread.<br/>
+   /// Otherwise each index is a separate batch.</summary>
    internal static int GetIndexesPerBatch(int taggregates) => taggregates <= TaggregatesPerBatch ? int.MaxValue : 1;
 
    ///<summary>Rejects fewer than one thread.</summary>
@@ -40,8 +35,8 @@ sealed class LoadingThreads
    ///<summary>How many threads a load runs on at most, the thread that loads included.</summary>
    internal int MaxThreads { get; }
 
-   ///<summary>What <paramref name="work"/> gives for each of <paramref name="items"/>, in their order, done in batches of<br/>
-   /// <paramref name="itemsPerBatch"/>: as <see cref="MapAsRead{TItem,TResult}"/> does it for items read already.</summary>
+   ///<summary>Applies <paramref name="work"/> to <paramref name="items"/> in batches of <paramref name="itemsPerBatch"/>.<br/>
+   /// Returns the results in input order.</summary>
    internal IReadOnlyList<TResult> Map<TItem, TResult>(IReadOnlyList<TItem> items, int itemsPerBatch, Func<TItem, TResult> work) =>
       MapAsRead(submitItem =>
                      {
@@ -50,8 +45,7 @@ sealed class LoadingThreads
                      itemsPerBatch,
                      work);
 
-   ///<summary>Does <paramref name="work"/> for each of <paramref name="items"/>, done in batches of <paramref name="itemsPerBatch"/>, as<br/>
-   /// <see cref="Map{TItem,TResult}"/> does: the action can store each result separately.</summary>
+   ///<summary>Runs <paramref name="work"/> for each of <paramref name="items"/> in batches of <paramref name="itemsPerBatch"/>.</summary>
    internal void ForEach<TItem>(IReadOnlyList<TItem> items, int itemsPerBatch, Action<TItem> work) =>
       Map(items, itemsPerBatch, item =>
       {
@@ -59,13 +53,12 @@ sealed class LoadingThreads
          return true;
       });
 
-   ///<summary>What <paramref name="work"/> gives for each item that <paramref name="read"/> submits as it reads it, in the order read, done in<br/>
-   /// batches of <paramref name="itemsPerBatch"/>: such as each row a query returns, as it arrives. <paramref name="read"/> runs on the thread<br/>
-   /// that loads, which enqueues each full batch, starting a thread for each batch after the first, up to<br/>
-   /// <see cref="MaxThreads"/> in all, and once the read is over, works on what is left with them. So the work overlaps the read.</summary>
-   ///<remarks>If <paramref name="work"/> throws for any item, rethrows, once every thread has stopped, what it threw for the first of the items it<br/>
-   /// threw for: no thread takes a batch after the first throw. If <paramref name="read"/> throws, rethrows that, once every thread has<br/>
-   /// stopped.</remarks>
+   ///<summary>Processes items in batches of <paramref name="itemsPerBatch"/> while <paramref name="read"/> supplies them.<br/>
+   /// The calling thread enqueues batches and starts a worker for each batch after the first, up to <see cref="MaxThreads"/><br/>
+   /// threads in total. After reading, it joins the workers in processing pending batches. Results follow input order.</summary>
+   ///<remarks>A failure in <paramref name="work"/> stops workers from dequeuing further batches. After all threads stop,<br/>
+   /// the caller rethrows the exception from the first failed item in input order. A failure in <paramref name="read"/><br/>
+   /// takes precedence.</remarks>
    internal IReadOnlyList<TResult> MapAsRead<TItem, TResult>(Action<Action<TItem>> read, int itemsPerBatch, Func<TItem, TResult> work)
    {
       var batches = new Batches<TItem, TResult>(itemsPerBatch, work);
@@ -168,7 +161,7 @@ sealed class LoadingThreads
          }
       }
 
-      ///<summary>The results, once every thread has stopped: or, if the work threw for any item, what it threw for the first of them.</summary>
+      ///<summary>Returns results in input order after all workers stop. Rethrows the first failure in that order.</summary>
       internal IReadOnlyList<TResult> GetResults()
       {
          _progress.Read(it => it.FirstFailureInInputOrder)?.Throw();
@@ -192,8 +185,7 @@ sealed class LoadingThreads
          internal TResult[] Results { get; }
       }
 
-      ///<summary>How far the threads have got with the batches: those submitted, those still queued, whether more are coming, and what<br/>
-      /// the work threw. Not thread safe: the threads share it under a lock.</summary>
+      ///<summary>The submitted and pending batches, reading status and exceptions, shared under a lock.</summary>
       sealed class Progress
       {
          readonly List<Batch> _submittedBatches = [];
@@ -211,15 +203,15 @@ sealed class LoadingThreads
 
          internal void CompleteReading() => _isReadingComplete = true;
 
-         ///<summary>Whether a thread waiting for a batch is to stop waiting: a batch waits, or none will, the read being over or the work having thrown.</summary>
+         ///<summary>A worker can stop waiting when a batch is available, reading is complete or an item has failed.</summary>
          internal bool CanDequeueOrStop => _pendingBatches.Count > 0 || _isReadingComplete || _thrown.Count > 0;
 
-         ///<summary>The next batch to take: none once the work has thrown for an item, or every batch is taken and none is coming.</summary>
+         ///<summary>Dequeues a pending batch, or returns null when processing has failed or no further work remains.</summary>
          internal Batch? DequeueOrStop() => _thrown.Count == 0 && _pendingBatches.TryDequeue(out var batch) ? batch : null;
 
          internal void Record((int Item, ExceptionDispatchInfo Thrown) thrown) => _thrown.Add(thrown);
 
-         ///<summary>What the work threw for the first of the items it threw for, if it threw for any.</summary>
+         ///<summary>The exception from the first failed item in input order, if any.</summary>
          internal ExceptionDispatchInfo? FirstFailureInInputOrder => _thrown.Count == 0 ? null : _thrown.MinBy(it => it.Item).Thrown;
       }
    }

@@ -1,18 +1,17 @@
 namespace Compze.Teventive.MemoryImageStateStore._private.Indexes;
 
-///<summary>The replacement of one index that a load builds, to file exactly the taggregates the load restored: first it takes the keys of<br/>
-/// each, then files each under its keys, and once every index of the load is built, it takes the index's place.</summary>
-///<remarks>The load builds them all on its <see cref="Storage.LoadingThreads"/>: it takes the keys of many taggregates at once, each one's<br/>
-/// for every index, and has many replacements file at once, each on one thread.</remarks>
+///<summary>A replacement index built from restored taggregates. The store installs it after all the indexes are ready.</summary>
+///<remarks>The <see cref="Storage.LoadingThreads"/> extract keys for multiple taggregates in parallel.<br/>
+/// Once extraction is complete, they can build lookups in parallel. Each lookup is built on a single thread.</remarks>
 interface IIndexReplacement
 {
    ///<summary>Runs the index's key function on the taggregate at <paramref name="position"/> among those the load restored, if it is of the<br/>
    /// index's class, and records the keys it returns. Called once for each position, on any of the loading threads.</summary>
    void ExtractKeys(int position);
 
-   ///<summary>Files each taggregate under the keys taken: called once every position's keys are taken.</summary>
+   ///<summary>Groups taggregate references by key after all loading threads have finished extracting keys.</summary>
    void BuildLookupByKey();
 
-   ///<summary>Puts the replacement in the index's place: called once every index of the load has filed.</summary>
+   ///<summary>Replaces the current index after every replacement lookup has been built.</summary>
    void Install();
 }

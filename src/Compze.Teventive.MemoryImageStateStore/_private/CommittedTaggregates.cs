@@ -11,8 +11,8 @@ using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private;
 
-///<summary>The taggregates a memory image state store holds as committed: read only instances that any thread reads without a lock, and the<br/>
-/// indexes that file them. Whatever changes them installs under one lock: a load, and a unit of work's commit.</summary>
+///<summary>The committed, read-only taggregates and their indexes. Readers can access them without a lock.<br/>
+/// Loads and commits install their changes under the same lock.</summary>
 sealed class CommittedTaggregates
 {
    readonly IReadOnlyList<ITaggregateIndexMaintenance> _indexes;
@@ -55,11 +55,11 @@ sealed class CommittedTaggregates
 
    internal ITaggregate? FindInstance(EntityId id) => _instances.GetValueOrDefault(id);
 
-   ///<summary>The committed instances by id, as they are now. Enumerated, it doesn't copy, nor take every lock of the dictionary, as its<br/>
-   /// <c>Values</c> would; a load that replaces them meanwhile doesn't change what an enumeration begun before it gives.</summary>
+   ///<summary>Committed instances by id. Enumerating this dictionary avoids the copy and locks required by <c>Values</c>.<br/>
+   /// A concurrent load replaces the dictionary without changing an enumeration already in progress.</summary>
    internal IReadOnlyDictionary<EntityId, ITaggregate> Instances => _instances;
 
-   ///<summary>Replaces everything with <paramref name="loaded"/>, what a load restored. The indexes file exactly them.</summary>
+   ///<summary>Replaces the committed instances and their indexes with those built from <paramref name="loaded"/>.</summary>
    internal void ReplaceWith(IReadOnlyList<ITaggregate> loaded)
    {
       var instances = new ConcurrentDictionary<EntityId, ITaggregate>(loaded.Select(it => KeyValuePair.Create(it.Id, it)));
@@ -72,9 +72,8 @@ sealed class CommittedTaggregates
       });
    }
 
-   ///<summary>A replacement of each index, filing exactly <paramref name="loaded"/>, built on the loading threads: they take the keys of many<br/>
-   /// taggregates at once, each one's for every index, then file the replacements, many at once. A load of taggregates that fit in one batch<br/>
-   /// does both on the thread that loads alone.</summary>
+   ///<summary>Builds replacement indexes for <paramref name="loaded"/>. The loading threads first extract all index keys<br/>
+   /// for each taggregate, then build each index on one thread. A single batch needs only the loading thread.</summary>
    IReadOnlyList<IIndexReplacement> BuildIndexReplacements(IReadOnlyList<ITaggregate> loaded)
    {
       var replacements = _indexes.Select(it => it.CreateReplacement(loaded)).ToList();

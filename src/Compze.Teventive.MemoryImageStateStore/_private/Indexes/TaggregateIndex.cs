@@ -7,19 +7,17 @@ using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Indexes;
 
-///<summary>What the memory image state store needs of each of its indexes: to file what it loads, to compute, when a unit of work prepares, how<br/>
-/// the unit of work's taggregates are to be filed, which runs the consumer's function from state to keys and so may fail, and to<br/>
-/// apply that when the unit of work commits, which can't fail.</summary>
+///<summary>Builds a replacement index during a load and prepares index changes for a unit of work.<br/>
+/// The store runs the consumer's key function during preparation so that a failure can still roll back the unit of work.</summary>
 interface ITaggregateIndexMaintenance
 {
-   ///<summary>Creates a replacement index for <paramref name="loaded"/>: every taggregate the load<br/>
-   /// restored.</summary>
+   ///<summary>Creates a replacement index for the taggregates in <paramref name="loaded"/>.</summary>
    IIndexReplacement CreateReplacement(IReadOnlyList<ITaggregate> loaded);
 
    IPreparedIndexChange Prepare(IReadOnlyList<(EntityId Id, ITaggregate? NewState)> changedTaggregates);
 }
 
-///<summary>How an index files the taggregates a unit of work changed, computed when it prepared, and applied when it commits.</summary>
+///<summary>Index changes computed during preparation and applied when the unit of work commits.</summary>
 interface IPreparedIndexChange
 {
    void Apply();
@@ -52,8 +50,8 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
       return GetReferencesWithUnitOfWorkChanges(committed, key, session);
    }
 
-   ///<summary>Read your own writes: what the unit of work holds is filed as its copies now are, not as they were committed.<br/>
-   /// A method of its own, since its lambdas' closure would otherwise be allocated on every lookup, overlay or not.</summary>
+   ///<summary>Uses the unit of work's current copies for lookup so that it sees its own writes.<br/>
+   /// A separate method avoids allocating a closure on lookups that only read committed state.</summary>
    ITaggregateReference<TTaggregate>[] GetReferencesWithUnitOfWorkChanges(ITaggregateReference<TTaggregate>[] committed, TKey key, MemoryImageStateStoreSession session)
    {
       //performance: Recomputes the keys of every copy the unit of work holds at each lookup, so a lookup costs in proportion
@@ -64,9 +62,8 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
 
    public IIndexReplacement CreateReplacement(IReadOnlyList<ITaggregate> loaded) => new Replacement(this, loaded);
 
-   ///<summary>The keys each changed taggregate leaves and gains. The index stores no record of a taggregate's keys: those it leaves are<br/>
-   /// the keys of its committed instance, which stays the old one until the commit, and which no other unit of work can commit<br/>
-   /// meanwhile, since this one holds the taggregate's lock.</summary>
+   ///<summary>The old and new keys of each changed taggregate. The index computes the old keys from the committed instance.<br/>
+   /// The unit of work holds the taggregate's lock, so another unit of work cannot replace that instance before commit.</summary>
    public IPreparedIndexChange Prepare(IReadOnlyList<(EntityId Id, ITaggregate? NewState)> changedTaggregates)
    {
       var keyChanges = changedTaggregates.Select(it => new IndexKeyChange(it.Id,
@@ -81,8 +78,8 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
    ///<summary>The keys <see cref="_getKeys"/> gives <paramref name="taggregate"/>, each once; none for no taggregate.</summary>
    TKey[] GetDistinctKeys(TTaggregate? taggregate) => taggregate == null ? [] : [.._getKeys(taggregate).Distinct()];
 
-   ///<summary>Fails the unit of work, while it can still roll back, if the key function gives the committed instance a key it isn't<br/>
-   /// filed under: a key function that reads anything but the taggregate's own state, which the committed index can't follow.</summary>
+   ///<summary>Fails before commit if the key function returns a key under which the committed instance is missing.<br/>
+   /// This can happen when the key function depends on state outside the taggregate.</summary>
    void AssertIndexedUnderOldKeys(IndexKeyChange keyChange)
    {
       foreach(var oldKey in keyChange.OldKeys)
@@ -106,7 +103,7 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
       }
    });
 
-   ///<summary>How a unit of work's commit refiles one taggregate: from the keys of its committed instance to those of its new state.</summary>
+   ///<summary>The keys of one taggregate before and after a commit.</summary>
    sealed class IndexKeyChange
    {
       internal IndexKeyChange(EntityId id, TKey[] oldKeys, TKey[] newKeys)
@@ -120,7 +117,7 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
       internal TKey[] OldKeys { get; }
       internal TKey[] NewKeys { get; }
 
-      ///<summary>Whether the taggregate is filed, or to be filed, under any key of this index at all.</summary>
+      ///<summary>Whether the taggregate has any keys before or after the change.</summary>
       internal bool HasOldOrNewKeys => OldKeys.Length > 0 || NewKeys.Length > 0;
    }
 
