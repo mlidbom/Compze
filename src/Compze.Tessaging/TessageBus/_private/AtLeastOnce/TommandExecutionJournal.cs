@@ -6,6 +6,7 @@ using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._private.Transport;
 using Compze.UnitOfWork;
+using Compze.Tessaging.TessageBus._internal.AtLeastOnce;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
@@ -32,14 +33,14 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
          {
             if(!await LockUnhandledAsync(id, stopping).caf()) return null;
             var previous = await ReadAsync(id, stopping).caf();
-            if(previous is { Stage: Phase.AwaitingPolicy } || previous is { Stage: Phase.Retry, DueUtc: {} due } && due > now)
+            if(previous is { Phase: Phase.AwaitingPolicy } || previous is { Phase: Phase.Retry, RetryDueUtc: {} due } && due > now)
                return new Claim(previous, null);
 
-            State.Assert(previous is not { Stage: Phase.Began } || previous.Generation != _ownership.Generation,
+            State.Assert(previous is not { Phase: Phase.Began } || previous.Generation != _ownership.Generation,
                          $"This generation already granted attempt {previous!.Number} of tommand {id}. Another attempt cannot start while it might be running.");
             var begun = AttemptState.Begin(_ownership.Generation, previous);
-            await _sql.WriteAttemptAsync(id, begun.Serialize(), creating: previous == null, stopping).caf();
-            return granted = new Claim(begun, previous?.Stage == Phase.Began ? previous.Number : null);
+            await _sql.WriteAttemptAsync(id, begun, stopping).caf();
+            return granted = new Claim(begun, previous?.Phase == Phase.Began ? previous.Number : null);
          }).caf();
       }
       catch(Exception) when(granted != null)
@@ -50,11 +51,7 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
    }
 
    internal Task RecordFailureAsync(TessageId id, AttemptState begun, AttemptState failed) =>
-      TransitionAsync(id, begun, failed, async _ =>
-      {
-         var count = await _sql.RecordFailedTryAsync(id, failed.StackTrace!, failed.Message!, failed.ExceptionType!, failed.FailingTime, CancellationToken.None).caf();
-         State.Assert(count == 1);
-      });
+      TransitionAsync(id, begun, failed, _ => Task.CompletedTask);
 
    internal Task RetryAsync(TessageId id, AttemptState failed, AttemptState retry) =>
       TransitionAsync(id, failed, retry, _ => Task.CompletedTask);
@@ -69,7 +66,6 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
             ? await _sql.MarkAsFailedAsync(input.TessageId, input.TessageTypeId, null, utc, CancellationToken.None).caf()
             : await _sql.ForgetHandledAsync(input.TessageId, CancellationToken.None).caf();
          State.Assert(count == 1);
-         if(markedFailedUtc == null) await _sql.ForgetSucceededAttemptAsync(input.TessageId, CancellationToken.None).caf();
       });
    }
 
@@ -86,9 +82,9 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
             {
                State.Assert(await LockUnhandledAsync(id, CancellationToken.None).caf());
                var current = await ReadAsync(id, CancellationToken.None).caf();
-               State.Assert(expected.IsSameTransitionAs(current), $"Tommand {id} no longer has attempt {expected.Number} in phase {expected.Stage}.");
+               State.Assert(expected.IsSameTransitionAs(current), $"Tommand {id} no longer has attempt {expected.Number} in phase {expected.Phase}.");
                await work(scope).caf();
-               if(next != null) await _sql.WriteAttemptAsync(id, next.Serialize(), creating: false, CancellationToken.None).caf();
+               if(next != null) await _sql.WriteAttemptAsync(id, next, CancellationToken.None).caf();
             }).caf();
             return;
          }
@@ -113,6 +109,5 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
       return await _sql.TryClaimForHandlingAsync(id, token).caf();
    }
 
-   async Task<AttemptState?> ReadAsync(TessageId id, CancellationToken token) =>
-      AttemptState.Read(await _sql.ReadAttemptAsync(id, token).caf());
+   Task<AttemptState?> ReadAsync(TessageId id, CancellationToken token) => _sql.ReadAttemptAsync(id, token);
 }

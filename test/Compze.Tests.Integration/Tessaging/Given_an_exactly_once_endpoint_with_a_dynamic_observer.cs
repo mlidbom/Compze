@@ -66,7 +66,7 @@ public class Given_an_exactly_once_endpoint_with_a_dynamic_observer : UniversalT
          .Which.Message.Must().Contain($"endpoint.{nameof(EndpointBuilder.SubscribeForDynamicObservers)}<{nameof(IMyNumberTevent.Published)}>()");
 
    [PCT] public void creating_a_dynamic_observer_of_each_unit_of_work_of_a_tevent_type_the_endpoint_did_not_subscribe_for_dynamic_observers_throws_naming_the_type() =>
-      Invoking(() => CreateDynamicObservers(observe => observe.ForTeventsOfEachUnitOfWork((IReadOnlyList<IMyNumberTevent.Published> _) => {})))
+      Invoking(() => CreateDynamicObservers(observe => observe.ForTeventsPerUnitOfWork((IReadOnlyList<IMyNumberTevent.Published> _) => {})))
          .Must().Throw<Exception>()
          .Which.Message.Must().Contain(nameof(IMyNumberTevent.Published));
 

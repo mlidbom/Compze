@@ -34,12 +34,12 @@ sealed class ControlledEndpointDiscovery : IDisposable
          if(peers.All(it => it.Tuery != peer.Tuery))
             await AwaitRetiredRouteAsync(observer, peer.Tuery, patience.Token);
       foreach(var peer in peers)
-         await observer.AwaitReadinessAsync(ReadinessTypes.These(peer.Tuery), patience.Token);
+         await observer.AwaitReadinessAsync(ReadinessTypes.From(peer.Tuery), patience.Token);
    }
 
    static async Task AwaitRetiredRouteAsync(IEndpoint observer, Type tuery, CancellationToken patience)
    {
-      var witness = ReadinessTypes.These(tuery);
+      var witness = ReadinessTypes.From(tuery);
       while(true)
       {
          patience.ThrowIfCancellationRequested();

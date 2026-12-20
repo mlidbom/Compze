@@ -66,7 +66,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
       _bindingFails = true;
       _bodyGate.Open();
       await _sender.SendAsync(new OutsideStep(5));
-      var stopped = await _host!.AwaitFatalStopOfAsync(_worker, Patience);
+      var stopped = await _host!.AwaitFatalStopAsync(_worker, Patience);
       stopped.ToString().Must().Contain("Cannot construct the outside method's dependency.");
       var host = _host!;
       _host = null;
@@ -85,7 +85,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
       _committed.Task.IsCompleted.Must().BeFalse();
       _bodyGate.Open();
       (await _committed.Task.WaitAsync(Patience)).Must().Be(-2);
-      await _host!.AwaitHandlingFailureOfAsync<OutsideStep>();
+      await _host!.AwaitHandlingFailureAsync<OutsideStep>();
    }
 
    [PCT] public async Task a_rolled_back_completion_tries_its_original_result_again_without_repeating_the_outside_method()
@@ -174,7 +174,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
          registrar.ForTommand<OutsideStep, BoundDependency>(_specification.DomainMethod, new TommandExecutionPolicy<OutsideStep>
          {
-            CancelHandlingAttemptAfter = Limit, MaximumConcurrentHandlingAttempts = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero),
+            HandlingAttemptTimeout = Limit, MaximumConcurrentHandlingAttempts = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero),
             OnGivingUp = (step, _) => new TommandHandlerResult(new NumberedExactlyOnceTevent(-step.Number))
          });
 

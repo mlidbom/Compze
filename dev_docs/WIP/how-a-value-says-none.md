@@ -487,7 +487,7 @@ public class Probes
                 var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
                 builder.Registrar.RequireMappedTypesFromAssemblyContaining<Mapper>()
                     .CurrentTestsSerializersIfNotClonedContainer()
-                    .MemoryImageStateStore(store=>store.Taggregate(()=>new Note()).StoreInJsonFiles(folder, files=>files.FolderOf<Note>("notes")));
+                    .MemoryImageStateStore(store=>store.Taggregate(()=>new Note()).StoreInJsonFiles(folder, files=>files.UseFolder<Note>("notes")));
                 builder.Registrar.LocalTessagingEngine(_=>{});
                 return builder.Build();
             }

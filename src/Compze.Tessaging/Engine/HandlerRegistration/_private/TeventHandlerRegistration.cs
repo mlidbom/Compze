@@ -6,7 +6,7 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 
-///<summary>One participation handler of tevents, as the <see cref="TessageHandlerRoster"/> holds it: the handler, with the wrapper<br/>
+///<summary>One participation handler of tevents, as the <see cref="TessageHandlerMap"/> holds it: the handler, with the wrapper<br/>
 /// routing key its subscription translates to, and how an exactly-once endpoint's inbox handles the tevents it runs it for. A<br/>
 /// published tevent runs it when the tevent's wrapper type is compatible with that key.</summary>
 ///<remarks>Routing operates on wrapper types only, so a subscription to an inner tevent type is keyed under the wrapper type matching<br/>

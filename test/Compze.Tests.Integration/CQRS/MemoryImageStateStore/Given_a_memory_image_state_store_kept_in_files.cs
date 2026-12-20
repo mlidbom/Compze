@@ -71,8 +71,8 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       return container;
    }
 
-   static void DeclareFiles(TaggregateFilesBuilder files) => files.FolderOf<StoredVocab>("vocab")
-                                                          .FolderOf<StoredSentence>("sentences");
+   static void DeclareFiles(TaggregateFilesBuilder files) => files.UseFolder<StoredVocab>("vocab")
+                                                          .UseFolder<StoredSentence>("sentences");
 
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       Store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
@@ -130,7 +130,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       ///<summary>The store started on an empty folder, so the vocab folder didn't exist when it first loaded.</summary>
       public class and_the_store_reloads_from_its_files : after_a_unit_of_work_adds_a_vocab
       {
-         readonly ChangesFoundInStorage _reloaded;
+         readonly StorageChanges _reloaded;
 
          public and_the_store_reloads_from_its_files() => _reloaded = Store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
@@ -147,7 +147,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
 
          public class and_the_store_then_reloads_from_its_files : and_a_unit_of_work_changes_its_meaning
          {
-            readonly ChangesFoundInStorage _reloaded;
+            readonly StorageChanges _reloaded;
 
             public and_the_store_then_reloads_from_its_files() => _reloaded = Store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
@@ -410,24 +410,24 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       [PCT] public void without_the_files_of_a_class_it_keeps_fails_naming_the_class() =>
          Invoking(() => Compose(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                               .Taggregate(dependencies => new StoredSentence(dependencies))
-                                              .StoreInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab"))))
+                                              .StoreInJsonFiles(_folder, files => files.UseFolder<StoredVocab>("vocab"))))
            .Must().Throw<InvalidOperationException>().Which.Message.Must().Contain(nameof(StoredSentence));
 
       [PCT] public void with_two_classes_in_one_folder_fails() =>
          Invoking(() => Compose(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                               .Taggregate(dependencies => new StoredSentence(dependencies))
-                                              .StoreInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("notes").FolderOf<StoredSentence>("notes"))))
+                                              .StoreInJsonFiles(_folder, files => files.UseFolder<StoredVocab>("notes").UseFolder<StoredSentence>("notes"))))
            .Must().Throw<InvalidOperationException>();
 
       [PCT] public void with_a_classs_folder_inside_another_classs_fails() =>
          Invoking(() => Compose(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                               .Taggregate(dependencies => new StoredSentence(dependencies))
-                                              .StoreInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("notes").FolderOf<StoredSentence>("notes/sentences"))))
+                                              .StoreInJsonFiles(_folder, files => files.UseFolder<StoredVocab>("notes").UseFolder<StoredSentence>("notes/sentences"))))
            .Must().Throw<InvalidOperationException>();
 
       [PCT] public void with_the_stores_own_folder_as_a_classs_folder_fails() =>
          Invoking(() => Compose(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                              .StoreInJsonFiles(_folder, files => files.FolderOf<StoredVocab>(".state-store"))))
+                                              .StoreInJsonFiles(_folder, files => files.UseFolder<StoredVocab>(".state-store"))))
            .Must().Throw<ArgumentException>();
    }
 

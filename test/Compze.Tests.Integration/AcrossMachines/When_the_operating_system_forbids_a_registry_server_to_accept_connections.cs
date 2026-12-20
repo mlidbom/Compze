@@ -44,7 +44,7 @@ public class When_the_operating_system_forbids_a_registry_server_to_accept_conne
 
       _serverProcess = EndpointHostProcessHandle.StartHostingARegistryServer(_workDirectory, canBeForbiddenToAccept: true);
       _serverListensAt = _serverProcess.RegistryServerAddressOnceWritten();
-      _registryOpenedBefore = NetworkEndpointRegistry.OpenOnServerAt("the registry opened before", _serverListensAt);
+      _registryOpenedBefore = NetworkEndpointRegistry.Open("the registry opened before", _serverListensAt);
       _registryOpenedBefore.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _announcedAddress);
       _registryOpenedBefore.AddressesListedOnceTheyAre(_announcedAddress); //By now the server serves the registry.
 

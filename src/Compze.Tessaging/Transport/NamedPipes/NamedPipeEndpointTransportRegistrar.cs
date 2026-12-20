@@ -35,6 +35,6 @@ public static class NamedPipeEndpointTransportRegistrar
    {
       ///<summary>Declares the endpoint's transport protocol: named pipes — the same-machine protocol, with no web stack.<br/>
       /// See <see cref="NamedPipeEndpointTransport(IComponentRegistrar)"/>, to which this delegates.</summary>
-      public Endpoints.EndpointBuilder NamedPipeEndpointTransport() => @this.TransportProtocol(registrar => registrar.NamedPipeEndpointTransport());
+      public Endpoints.EndpointBuilder NamedPipeEndpointTransport() => @this.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransport());
    }
 }

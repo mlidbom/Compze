@@ -42,7 +42,7 @@ static class ReadinessExample
       await host.StartAsync();
 
       //Completes once a handler is reachable for every tommand and tuery in RegisterAccount's namespace.
-      await signup.AwaitReadinessAsync(ReadinessTypes.InNamespaceOf<RegisterAccount>());
+      await signup.AwaitReadinessAsync(ReadinessTypes.FromNamespaceOf<RegisterAccount>());
 
       //Only now open the doors to traffic: no first caller pays for discovery.
       #endregion

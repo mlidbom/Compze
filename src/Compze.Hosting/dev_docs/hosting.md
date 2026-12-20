@@ -124,7 +124,7 @@ tevent store's `HandleTaggregate`, a document db's `HandleDocumentType`) plug in
 like any other. The build closes the roster: the builder exists only inside the build, and any attempt to
 declare afterward explodes. The named environment declarations come from the implementation packages, each
 filling the one parameter it names: the transport protocol (`NamedPipeEndpointTransport()` /
-`TcpEndpointTransport(listenOn)`), and the domain
+`TcpEndpointTransport(listenAddress)`), and the domain
 database, declared through `ConfigurePersistence`: the named domain database (`MsSqlDomainDatabase(...)`,
 `PgSqlDomainDatabase(...)` or `MySqlDomainDatabase(...)`) registers that engine's connection pool, and each sql
 layer the endpoint uses for that engine (`PgSqlTessagingSqlLayer()` and kin) registers itself on it.
@@ -177,7 +177,7 @@ convergence. Two composing mechanisms make that nobody's race to lose (see
   availability a send would not have to wait for. Awaited on a started endpoint, typically at startup
   before opening traffic, it front-loads the discovery wait a waiting send would otherwise make the first
   unlucky caller pay; an orchestrator's readiness probe wires to it. The type sets come from the
-  `ReadinessTypes` reflection factories (`InAssemblyContaining`, `InNamespaceOf`), which admit only the
+  `ReadinessTypes` reflection factories ((`FromAssemblyContaining`, `FromNamespaceOf`)), which admit only the
   remotable single-handler kinds — tevents are multi-subscriber, have no one handler to await, and their
   delivery is fully served by the peer topology's queue-while-down machinery.
 
@@ -282,6 +282,6 @@ addresses and discover each other with zero configuration; the whole story lives
 
 `TestingEndpointHost` in `Compze.Tessaging.Hosting.Testing` builds each production endpoint declaration on a clone of the test root. Select the DI container, serializers and transport when composing the host. Exactly-once endpoints also receive an explicit database binding. The test can supply a built root and retain its pooled databases across restarts, or give the host a builder and let it own the root.
 
-Tests host the same declaration as production and assert its observable behavior. The root's explicit pool registration redirects the declaration's named database lookup. `TestingEndpointHost.DatabaseByEndpointId` keys the reservation by endpoint id, so an endpoint restarted on the same live root opens its previous database. The host provides a private interprocess registry. A test that depends on peer discovery can await `TestingEndpointHost.AwaitEndpointsHaveDiscoveredEachOtherAsync` after starting the host.
+Tests host the same declaration as production and assert its observable behavior. The root's explicit pool registration redirects the declaration's named database lookup. `TestingEndpointHost.UseDatabasePerEndpointId` keys the reservation by endpoint id, so an endpoint restarted on the same live root opens its previous database. The host provides a private interprocess registry. A test that depends on peer discovery can await `TestingEndpointHost.AwaitEndpointsHaveDiscoveredEachOtherAsync` after starting the host.
 
 When there is no specific outcome to await, a test can call `TestingEndpointHost.AwaitNoTessagesInFlightAsync` to wait until no tessage is in flight, check that something did not happen, and go on using the host. Disposal makes the same wait and surfaces unobserved background exceptions. A test that deliberately leaves work in flight can use `TestingEndpointHost.DisposeWithoutAwaitingTessagesInFlightAsync`. A pure client uses the production `TypermediaClient` in its own container. [Testing host examples](../../Compze.Tessaging.Hosting.Testing/README.md)

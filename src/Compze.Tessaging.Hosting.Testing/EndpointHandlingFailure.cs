@@ -4,12 +4,11 @@ namespace Compze.Tessaging.Hosting.Testing;
 
 ///<summary>A tessage's handling that failed for good in an endpoint of a <see cref="TestingEndpointHost"/>: the endpoint gave up<br/>
 /// on the tessage, as its retry policy says, and marked it failed. A test that means a tessage to fail awaits its failure with<br/>
-/// <see cref="TestingEndpointHost.AwaitHandlingFailureOfAsync{TTessage}"/>, which returns it.</summary>
-public sealed class HandlingFailure
+/// <see cref="TestingEndpointHost.AwaitHandlingFailureAsync{TTessage}"/>, which returns it.</summary>
+public sealed class EndpointHandlingFailure
 {
-   internal HandlingFailure(EndpointId endpoint, Exception exception)
+   internal EndpointHandlingFailure(EndpointId endpoint, Exception exception)
    {
-      //review-naming: HandlingFailure, Endpoint and Exception, for a tessage's handling that an endpoint marked failed.
       Endpoint = endpoint;
       Exception = exception;
    }

@@ -38,7 +38,7 @@ public class When_an_exactly_once_endpoint_whose_own_container_holds_the_test_da
    {
       public void Configure(EndpointBuilder endpointBuilder)
       {
-         endpointBuilder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
+         endpointBuilder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>

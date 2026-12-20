@@ -20,7 +20,7 @@ namespace Compze.Tessaging.Specifications.TestingHost;
 ///<summary>
 /// A <see cref="TestingEndpointHost"/> whose subscriber cannot deserialize the best-effort tevent its publisher publishes, which
 /// is a fatal failure of the subscriber's own: it stops on it. A specification that means an endpoint to stop on a fatal failure
-/// awaits the stop with <see cref="TestingEndpointHost.AwaitFatalStopOfAsync"/>, and disposing the host then doesn't throw it. A
+/// awaits the stop with <see cref="TestingEndpointHost.AwaitFatalStopAsync"/>, and disposing the host then doesn't throw it. A
 /// fatal stop no specification awaited, disposing the host throws, so that a test fails when an endpoint stops in a way it didn't
 /// expect.
 ///</summary>
@@ -75,7 +75,7 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _whatAwaitingThrew = (await InvokingAsync(() => Host.AwaitFatalStopOfAsync(TheSubscriber, TimeSpan.FromSeconds(1))).Must().ThrowAsync<TimeoutException>()).Which;
+         _whatAwaitingThrew = (await InvokingAsync(() => Host.AwaitFatalStopAsync(TheSubscriber, TimeSpan.FromSeconds(1))).Must().ThrowAsync<TimeoutException>()).Which;
          await DisposeTheHostAsync();
       }
 
@@ -99,7 +99,7 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _fatalStop = await Host.AwaitFatalStopOfAsync(TheSubscriber);
+            _fatalStop = await Host.AwaitFatalStopAsync(TheSubscriber);
             await DisposeTheHostAsync();
          }
 
@@ -127,8 +127,8 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await Host.AwaitFatalStopOfAsync(TheSubscriber);
-            _whatAwaitingThrew = (await InvokingAsync(() => Host.AwaitFatalStopOfAsync(ThePublisher)).Must().ThrowAsync<InvalidOperationException>()).Which;
+            await Host.AwaitFatalStopAsync(TheSubscriber);
+            _whatAwaitingThrew = (await InvokingAsync(() => Host.AwaitFatalStopAsync(ThePublisher)).Must().ThrowAsync<InvalidOperationException>()).Which;
             await DisposeTheHostAsync();
          }
 

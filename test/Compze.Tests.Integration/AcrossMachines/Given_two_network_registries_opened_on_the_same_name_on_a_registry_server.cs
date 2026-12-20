@@ -28,8 +28,8 @@ public class Given_two_network_registries_opened_on_the_same_name_on_a_registry_
 
    public Given_two_network_registries_opened_on_the_same_name_on_a_registry_server()
    {
-      _announcingRegistry = NetworkEndpointRegistry.OpenOnServerAt(RegistryName, _server.ListensAt);
-      _otherRegistry = NetworkEndpointRegistry.OpenOnServerAt(RegistryName, _server.ListensAt);
+      _announcingRegistry = NetworkEndpointRegistry.Open(RegistryName, _server.Address);
+      _otherRegistry = NetworkEndpointRegistry.Open(RegistryName, _server.Address);
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -42,7 +42,7 @@ public class Given_two_network_registries_opened_on_the_same_name_on_a_registry_
 
    NetworkEndpointRegistry OpenARegistryNamed(string registryName)
    {
-      var registry = NetworkEndpointRegistry.OpenOnServerAt(registryName, _server.ListensAt);
+      var registry = NetworkEndpointRegistry.Open(registryName, _server.Address);
       _registriesOpenedByASpecification.Add(registry);
       return registry;
    }
@@ -151,7 +151,7 @@ public class Given_two_network_registries_opened_on_the_same_name_on_a_registry_
             {
                await base.InitializeAsyncInternal();
                _otherRegistry.AddressesListedOnceTheyAre();
-               _server = EndpointRegistryServer.StartListeningAt(_server.ListensAt);
+               _server = EndpointRegistryServer.StartListeningAt(_server.Address);
             }
 
             [XF] public void the_other_lists_the_address_again() => _otherRegistry.AddressesListedOnceTheyAre(_address).Must().SequenceEqual([_address]);

@@ -31,20 +31,20 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
    readonly IAwaitableThreadShared<NamedRegistries> _registries = IAwaitableThreadShared.New(new NamedRegistries());
    int _disposalStarted;
 
-   ///<summary>Starts a server that listens at <paramref name="listenAt"/>: an IP address of this machine that the other<br/>
-   /// machines can connect to, and a port. Port 0 has the operating system pick a free one, which <see cref="ListensAt"/><br/>
+   ///<summary>Starts a server that listens at <paramref name="address"/>: an IP address of this machine that the other<br/>
+   /// machines can connect to, and a port. Port 0 has the operating system pick a free one, which <see cref="Address"/><br/>
    /// then returns.</summary>
-   public static EndpointRegistryServer StartListeningAt(IPEndPoint listenAt) => new(listenAt);
+   public static EndpointRegistryServer StartListeningAt(IPEndPoint address) => new(address);
 
    EndpointRegistryServer(IPEndPoint listenAt)
    {
       _listeningSocket = TcpListeningSocket.StartListeningAt(listenAt);
-      ListensAt = (IPEndPoint)_listeningSocket.LocalEndPoint._assert().NotNull();
+      Address = (IPEndPoint)_listeningSocket.LocalEndPoint._assert().NotNull();
       Stopped = Task.Run(ServeUntilStoppedAsync).Unwrap();
    }
 
    ///<summary>Where the server listens: what a <see cref="NetworkEndpointRegistry"/> is opened with.</summary>
-   public IPEndPoint ListensAt { get; }
+   public IPEndPoint Address { get; }
 
    ///<summary>Completes when the server has stopped. If accepting a connection fails, the server stops and this task reports<br/>
    /// the failure to its owner. Once <see cref="DisposeAsync"/> has requested the stop, any failure of the accept counts<br/>
@@ -89,7 +89,7 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
       var everythingTheServerRan = Task.WhenAll([accepting, ..participantsBeingServed]);
       await everythingTheServerRan.caf(ConfigureAwaitOptions.SuppressThrowing);
 
-      if(accepting.Exception?.InnerException is {} acceptingFailed) this.Log().Critical(acceptingFailed, $"The registry server at {ListensAt} failed to accept a connection, and has stopped.");
+      if(accepting.Exception?.InnerException is {} acceptingFailed) this.Log().Critical(acceptingFailed, $"The registry server at {Address} failed to accept a connection, and has stopped.");
       return everythingTheServerRan;
    }
 

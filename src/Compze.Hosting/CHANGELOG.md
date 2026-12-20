@@ -4,6 +4,17 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.90.0-alpha
+
+- **Renamed for standard terms, with no change in behavior.** Replace each sname on the left with the one on the right:
+  - `EndpointRegistryServer.ListensAt` → `Address`
+  - The parameter `listenAt` of `EndpointRegistryServer.StartListeningAt` → `address`
+  - `NetworkEndpointRegistry.OpenOnServerAt` → `Open`, and its parameter `registryServerListensAt` → `serverAddress`
+
+## 0.89.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.88.0-alpha
 
 - **Renamed for standard terms, with no change in behavior.** Replace each sname on the left with the one on the right:

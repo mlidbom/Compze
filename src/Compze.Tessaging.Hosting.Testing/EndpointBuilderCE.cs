@@ -10,7 +10,6 @@ public static class EndpointBuilderCE
       ///<summary>Bounds each queue for publishing or observing administration tevents to <paramref name="capacity"/> items.</summary>
       public void LimitAdministrationTeventQueuesTo(int capacity)
       {
-         //review-naming: LimitAdministrationTeventQueuesTo lets a test cause an observable queue overflow.
          @this.LimitAdministrationTeventQueuesTo(capacity);
       }
    }

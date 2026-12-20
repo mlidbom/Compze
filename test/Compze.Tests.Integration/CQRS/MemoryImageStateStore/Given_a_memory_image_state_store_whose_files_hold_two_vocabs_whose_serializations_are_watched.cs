@@ -32,7 +32,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                 .StoreInJsonFiles(_folder, files => files.OnAFileSystemInMemory().FolderOf<StoredVocab>("vocab")));
+                                                 .StoreInJsonFiles(_folder, files => files.UseInMemoryFileSystem().UseFolder<StoredVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
       WriteTheVocabsFile(TaberuId, "taberu", "to eat");
@@ -45,7 +45,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
 
    IMemoryImageStateStore MemoryImageStateStore => _container.RootResolver.Resolve<IMemoryImageStateStore>();
 
-   IFileSystemInMemory Files => _container.RootResolver.Resolve<IFileSystemInMemory>();
+   IInMemoryFileSystem Files => _container.RootResolver.Resolve<IInMemoryFileSystem>();
 
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
@@ -66,7 +66,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
 
    public class when_the_store_reloads_files_that_no_other_program_has_changed : Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_serializations_are_watched
    {
-      readonly ChangesFoundInStorage _reloaded;
+      readonly StorageChanges _reloaded;
 
       public when_the_store_reloads_files_that_no_other_program_has_changed() => _reloaded = MemoryImageStateStore.LoadFromStorage();
 
@@ -76,7 +76,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
 
    public class after_a_unit_of_work_changes_a_vocab_and_the_store_reloads : Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_serializations_are_watched
    {
-      readonly ChangesFoundInStorage _reloaded;
+      readonly StorageChanges _reloaded;
 
       public after_a_unit_of_work_changes_a_vocab_and_the_store_reloads()
       {
@@ -91,7 +91,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
 
    public class after_another_program_changes_one_vocabs_file_and_the_store_reloads : Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_serializations_are_watched
    {
-      readonly ChangesFoundInStorage _reloaded;
+      readonly StorageChanges _reloaded;
 
       public after_another_program_changes_one_vocabs_file_and_the_store_reloads()
       {

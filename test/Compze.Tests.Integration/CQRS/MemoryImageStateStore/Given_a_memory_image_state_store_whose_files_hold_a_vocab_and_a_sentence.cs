@@ -26,7 +26,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>A memory image state store kept in JSON files on a file system in memory, whose files hold one vocab, "taberu", and one sentence, when the container is<br/>
 /// built. The files' folder is given by a service of the container. Another program's changes to the files are files written or<br/>
-/// deleted behind the store's back, through <see cref="IFileSystemInMemory"/>. A sentence's snapshot type has no Equals of its<br/>
+/// deleted behind the store's back, through <see cref="IInMemoryFileSystem"/>. A sentence's snapshot type has no Equals of its<br/>
 /// own, which a reload doesn't need.</summary>
 public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence : UniversalTestBase
 {
@@ -48,9 +48,9 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                  .Taggregate(dependencies => new StoredSentence(dependencies))
                                                  .Index<StoredVocab, string>(vocab => [vocab.Question])
-                                                 .StoreInJsonFiles((TheFilesFolder it) => it.Folder, files => files.OnAFileSystemInMemory()
-                                                                                                                         .FolderOf<StoredVocab>("vocab")
-                                                                                                                         .FolderOf<StoredSentence>("sentences")));
+                                                 .StoreInJsonFiles((TheFilesFolder it) => it.Folder, files => files.UseInMemoryFileSystem()
+                                                                                                                         .UseFolder<StoredVocab>("vocab")
+                                                                                                                         .UseFolder<StoredSentence>("sentences")));
       builder.Registrar.LocalTessagingEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IStoredVocabTevent it) => ObservationLog.Enqueue(it.GetType().Name))));
       _container = builder.Build();
       WriteTheVocabsFile(VocabId, "taberu", "to eat");
@@ -68,7 +68,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    ITaggregateStoreBulkReader BulkReader => _container.RootResolver.Resolve<ITaggregateStoreBulkReader>();
 
-   IFileSystemInMemory Files => _container.RootResolver.Resolve<IFileSystemInMemory>();
+   IInMemoryFileSystem Files => _container.RootResolver.Resolve<IInMemoryFileSystem>();
 
    IReadOnlyList<EntityId> IdsFiledUnder(string question) => [.._container.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>().Lookup(question).Select(it => it.Id)];
 
@@ -269,7 +269,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
    {
       readonly EntityId _addedVocabId = new(Guid.NewGuid());
       ITaggregateReference<StoredVocab> _referenceHeldThroughout = null!;
-      ChangesFoundInStorage _reloaded = null!;
+      StorageChanges _reloaded = null!;
 
       protected override async Task InitializeAsyncInternal()
       {
@@ -294,7 +294,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    public class after_another_program_changes_the_sentences_file_and_the_store_reloads : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      readonly ChangesFoundInStorage _reloaded;
+      readonly StorageChanges _reloaded;
 
       public after_another_program_changes_the_sentences_file_and_the_store_reloads()
       {
@@ -308,7 +308,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    public class after_another_program_rewrites_the_sentences_file_with_the_text_it_held_and_the_store_reloads : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      readonly ChangesFoundInStorage _reloaded;
+      readonly StorageChanges _reloaded;
 
       public after_another_program_rewrites_the_sentences_file_with_the_text_it_held_and_the_store_reloads()
       {
@@ -322,7 +322,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    public class after_another_program_rewrites_the_vocabs_file_with_the_state_the_store_holds_and_the_store_reloads : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      readonly ChangesFoundInStorage _reloaded;
+      readonly StorageChanges _reloaded;
 
       public after_another_program_rewrites_the_vocabs_file_with_the_state_the_store_holds_and_the_store_reloads()
       {
@@ -337,7 +337,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    public class after_another_program_writes_the_state_the_store_holds_in_the_vocabs_file_otherwise_and_the_store_reloads : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      readonly ChangesFoundInStorage _reloaded;
+      readonly StorageChanges _reloaded;
 
       public after_another_program_writes_the_state_the_store_holds_in_the_vocabs_file_otherwise_and_the_store_reloads()
       {
@@ -376,7 +376,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
       public class and_the_store_then_reloads : after_another_program_writes_the_vocabs_file_otherwise_and_the_store_writes_every_taggregate_anew
       {
-         ChangesFoundInStorage _reloaded = null!;
+         StorageChanges _reloaded = null!;
 
          protected override async Task InitializeAsyncInternal()
          {
@@ -431,7 +431,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    public class after_another_program_deletes_the_vocabs_file_and_the_store_reloads : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      readonly ChangesFoundInStorage _reloaded;
+      readonly StorageChanges _reloaded;
 
       public after_another_program_deletes_the_vocabs_file_and_the_store_reloads()
       {
@@ -448,7 +448,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
    public class when_the_store_reloads_while_a_unit_of_work_on_another_thread_changes_the_vocab : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
       readonly ManualResetEventSlim _theUnitOfWorkHasTheVocab = new();
-      ChangesFoundInStorage _reloaded = null!;
+      StorageChanges _reloaded = null!;
 
       protected override async Task InitializeAsyncInternal()
       {
@@ -471,7 +471,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    public class after_the_store_reloads_after_a_change_that_rewrites_the_vocabs_file : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      readonly ChangesFoundInStorage _reloaded;
+      readonly StorageChanges _reloaded;
 
       public after_the_store_reloads_after_a_change_that_rewrites_the_vocabs_file()
       {

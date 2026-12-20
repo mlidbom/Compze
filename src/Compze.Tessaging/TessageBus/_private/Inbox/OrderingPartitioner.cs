@@ -7,7 +7,7 @@ using Compze.Tessaging._private.Transport;
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
 ///<summary>An exactly-once endpoint's ordering partitioner, as its inbox asks it: which ordering partition a tessage keeps its place<br/>
-/// in the handling order in. See <see cref="ExactlyOnceEndpointBuilder.PartitionTheHandlingOrderBy"/>.</summary>
+/// in the handling order in. See <see cref="ExactlyOnceEndpointBuilder.PartitionHandlingOrderBy"/>.</summary>
 sealed class OrderingPartitioner
 {
    readonly Func<IAtLeastOnceTessage, OrderingPartitionId?>? _orderingPartitionOf;

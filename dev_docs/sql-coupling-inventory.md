@@ -146,7 +146,7 @@ Compze.DbPool and Compze.TypeIdentifiers.Interning's SQL layers.
 `Compze.Internals.SystemBX.TransactionsBX.DurableResourcesOfTransactions` is one static, process-wide record of the durable
 resources in each transaction. Compze.Sql's connection pool records each connection there; the memory image state store
 records its files there, as a resource that refuses to share its transaction
-(`Compze.Teventive.MemoryImageStateStore._private.Files.FilesAsADurableParticipant`). So a unit of work that writes both is
+(`Compze.Teventive.MemoryImageStateStore._private.Files.DurableFileParticipant`). So a unit of work that writes both is
 refused with a message that names the store's folder, the database connection, and
 `TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase`, the declaration that allows it.
 

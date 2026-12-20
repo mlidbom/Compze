@@ -30,7 +30,7 @@ public class What_earlier_builds_stored_reads_back
 - **`Snapshot<TTaggregate, TSnapshot>`:** a taggregate's snapshot, as a memory image state store persists it. Its class's
   samples are known by the class's TypeId, `Snapshot<VocabNote, VocabSnapshot>(aVocab)`, which needs the class mapped
   in an assembly declared to the samples, or by a name of the class's own that outlives renaming it, such as the folder
-  `FolderOf` gives it: `Snapshot<VocabNote, VocabSnapshot>("vocab", aVocab)`.
+  `UseFolder` gives it: `Snapshot<VocabNote, VocabSnapshot>("vocab", aVocab)`.
 - **`Tevent<TTaggregate>`:** a tevent, as the tevent store persists it, wrapped as that taggregate class wraps the tevents it
   publishes.
 - **`Tessage`:** an exactly-once tessage, as an endpoint's inbox and outbox store it.

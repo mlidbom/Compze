@@ -93,7 +93,7 @@ public abstract class AnApplicationsDomainDatabase : UniversalTestBase
                                                                      : store.Taggregate(dependencies => new ReceiptBook(dependencies)))
                                                  .StoreInDomainDatabase(rows =>
                                                   {
-                                                     if(loadCache != null) rows.StartingFromAMemoryPackCache(loadCache);
+                                                     if(loadCache != null) rows.UseMemoryPackCache(loadCache);
                                                   }));
       builder.Registrar.LocalTessagingEngine(_ => {});
       var memoryImage = builder.Build();

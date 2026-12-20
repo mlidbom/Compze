@@ -152,7 +152,7 @@ memory. Each cold load composes a fresh store. At `93810d336`, with every optimi
   For a cold load it showed most of the time in deserializing, which the benchmark doesn't leave room for. The cold load allocates
   58 MB beyond the read's, about 12 KB a note; the garbage collections that costs, triggered while deserializing, may be counted
   there. Not followed up.
-- **Not what JAStudio's start costs:** JAStudio's store starts from its MemoryPack cache (`StartingFromAMemoryPackCache`), reading
+- **Not what JAStudio's start costs:** JAStudio's store starts from its MemoryPack cache (`UseMemoryPackCache`), reading
   only the note files changed since, and its files are on a disk, not in memory.
 
 **UTF-8 instead of text where the medium is bytes** (`SystemTextJsonTextVersusUtf8Benchmarks`, threadripper alone at `d3daa514`): a

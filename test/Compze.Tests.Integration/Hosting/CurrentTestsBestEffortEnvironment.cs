@@ -38,7 +38,7 @@ class CurrentTestsBestEffortEnvironment : IEndpointEnvironment
 
    public void Configure(EndpointBuilder endpointBuilder)
    {
-      endpointBuilder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
+      endpointBuilder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
       _declareItsPlaceInTheTopology(endpointBuilder);
    }
 

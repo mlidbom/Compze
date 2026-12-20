@@ -21,7 +21,7 @@ public abstract partial class Endpoint
       internal Wire(Endpoint endpoint)
       {
          _endpoint = endpoint;
-         _teventTypesSubscribedForDynamicObservers = endpoint.ServiceLocator.Resolve<TessageHandlerRoster>().TeventTypesSubscribedForDynamicObservers;
+         _teventTypesSubscribedForDynamicObservers = endpoint.ServiceLocator.Resolve<TessageHandlerMap>().TeventTypesSubscribedForDynamicObservers;
       }
 
       public string WhatItsStopStops => $"Endpoint '{_endpoint._configuration.Name}' ({_endpoint.Id})";

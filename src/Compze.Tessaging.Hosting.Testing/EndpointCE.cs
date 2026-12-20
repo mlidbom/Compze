@@ -11,7 +11,6 @@ public static class EndpointCE
       /// where to send, so a test can observe what happens while delivery is unavailable and after a restart.</summary>
       public Task SimulateDowntimeAsync()
       {
-         //review-naming: SimulateDowntimeAsync describes the scenario a test requests.
          return endpoint.StopListeningAsync();
       }
    }

@@ -39,10 +39,10 @@ class DeliveryEndpoint : ExactlyOnceEndpointDeclaration<DeliveryEndpoint>, IEndp
    public static string Name => "Delivery";
    public static EndpointId Id { get; } = new(Guid.Parse("5A1C7E39-2B84-4D6F-9E03-C8F47B2D15A6"));
 
-   //Each recipient's messages are handled one at a time, in order. The tevents about where a recipient is are declined: they
+   //Each recipient's messages are handled one at a time, in order. The partitioner returns null for the tevents about where a recipient is: they
    //are in no partition, so they are handled while the recipient's partition is offline.
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint
-      .PartitionTheHandlingOrderBy(tessage => tessage is IMessageTevent message ? message.RecipientId : null)
+      .PartitionHandlingOrderBy(tessage => tessage is IMessageTevent message ? message.RecipientId : null)
       //Compze holds nothing of which partitions are offline: the application takes them offline as the endpoint starts.
       .OnClaimed((resolver, _) =>
       {

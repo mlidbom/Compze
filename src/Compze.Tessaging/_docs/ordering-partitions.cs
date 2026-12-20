@@ -27,9 +27,9 @@ class OrderReadModelEndpoint : ExactlyOnceEndpointDeclaration<OrderReadModelEndp
    public static EndpointId Id { get; } = new(Guid.Parse("8B3E5D21-6C4F-4A97-B1E0-2D7F9A6C3E58"));
 
    //Each order's tevents are handled one at a time, in the order they arrived, and different orders' at the same time.
-   //Every other tessage that keeps its place, such as a replaced price list, which changes how every order is priced, is
-   //declined: it keeps its place among all the others.
-   protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.PartitionTheHandlingOrderBy(tessage => tessage switch
+   //For every other ordered tessage, such as a replaced price list, which changes how every order is priced, it returns
+   //null: such a tessage is ordered among all the others.
+   protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.PartitionHandlingOrderBy(tessage => tessage switch
    {
       IOrderTevent tevent => tevent.OrderId,
       _                   => null

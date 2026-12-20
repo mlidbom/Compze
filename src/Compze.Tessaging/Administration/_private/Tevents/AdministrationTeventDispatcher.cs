@@ -14,7 +14,7 @@ namespace Compze.Tessaging.Administration._private.Tevents;
 /// constant time, with no I/O and no await. That queue's pump makes the tevent, turning the exception into text and making the form<br/>
 /// typed by the tessage, and hands it to the queue of each observer of it: a bounded queue of its own, so that a slow observer<br/>
 /// fills only its own. A tevent dropped by either queue is told to the observers of<br/>
-/// <see cref="IAdministrationTeventsMayHaveBeenMissed"/>.</remarks>
+/// <see cref="IAdministrationTeventsDropped"/>.</remarks>
 ///<remarks>The endpoint joins inbox tries before stopping this dispatcher. It drains its queues while the container still<br/>
 /// serves the observers their scopes (<see cref="StopAsync"/>).</remarks>
 sealed partial class AdministrationTeventDispatcher
@@ -91,7 +91,7 @@ sealed partial class AdministrationTeventDispatcher
    //An observer queue too full to take this either tells its own observer once it has room: see ObserverQueue.
    void TellThatTeventsMayHaveBeenMissed(DateTime readFromUtc)
    {
-      var mayHaveBeenMissed = new AdministrationTeventsMayHaveBeenMissed(_endpointId, readFromUtc);
+      var mayHaveBeenMissed = new AdministrationTeventsDropped(_endpointId, readFromUtc);
       foreach(var observerQueue in _observerQueues.Where(it => it.Observes(mayHaveBeenMissed)))
          observerQueue.TryEnqueue(mayHaveBeenMissed, readFromUtc);
    }
