@@ -4,6 +4,14 @@ All notable changes to Compze.DocumentDb will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.100.0-alpha
+
+- **Breaking: `DocumentDbApi`'s tueries and tommands are named for their kind.** Code that names the types renames them.
+  Code that only calls the methods that create them, such as `Tueries.GetForUpdate`, compiles unchanged.
+  - `DocumentDbApi.TueryApi`: `GetDocumentForUpdateTuery`, `TryGetDocumentTuery` and `GetReadOnlyCopyOfDocumentTuery`, where
+    each lacked `Tuery`.
+  - `DocumentDbApi.Tommand`: `SaveDocumentTommand` and `DeleteDocumentTommand`, where each lacked `Tommand`.
+
 ## 0.99.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
