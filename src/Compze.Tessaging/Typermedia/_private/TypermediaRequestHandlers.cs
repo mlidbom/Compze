@@ -91,7 +91,7 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
       try
       {
          var tessage = _serializer.DeserializeTessage(_typeMap.GetId(request.PayloadTypeIdString).Type, request.Body);
-         tessage.AssertExecutableBy(_endpointId);
+         tessage.AssertAddressedTo(_endpointId);
          return tessage is T expected ? expected : throw new InvalidDataException($"The payload of {request.Kind} must implement {typeof(T).Name}.");
       }
       catch(Exception failure) { throw new TypermediaRequestRejectedException(failure); }

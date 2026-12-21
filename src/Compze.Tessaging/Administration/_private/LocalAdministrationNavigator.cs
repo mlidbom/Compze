@@ -33,6 +33,6 @@ class LocalAdministrationNavigator(EndpointUnderAdministration endpoint) : IAdmi
    void AssertNavigable(ITypermediaTessage tessage)
    {
       TessageValidator.AssertValidToSendRemote(tessage);
-      tessage.AssertExecutableBy(_endpoint.Id);
+      tessage.AssertAddressedTo(_endpoint.Id);
    }
 }
