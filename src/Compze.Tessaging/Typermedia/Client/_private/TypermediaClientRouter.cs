@@ -21,7 +21,8 @@ static class TypermediaClientRouterRegistrar
 }
 
 ///<summary>An external client application's typermedia router: it connects explicitly to the one or more endpoint addresses<br/>
-/// the client knows (<see cref="ConnectAsync"/>) and routes typermedia tessages to the endpoint that handles their types.<br/>
+/// the client knows (<see cref="ConnectAsync"/>) and routes typermedia tessages to the endpoint that handles their types, and<br/>
+/// each <see cref="IEndpointAddressedTypermediaTessage"/> to the endpoint it is addressed to.<br/>
 /// An <em>endpoint</em> navigating other endpoints' typermedia does not use this: its typermedia tessages route through the<br/>
 /// endpoint's one router, which discovers endpoints dynamically and routes every tessage kind (see <c>TypermediaRouting</c>).</summary>
 class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
@@ -95,9 +96,21 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
       Interlocked.Exchange(ref _tueryHandlerRoutes, tueryHandlerRoutes.ToDictionary(route => route.Key, route => (IReadOnlyList<TypermediaConnection>)route.Value));
    }
 
-   TypermediaConnection GetHandlerConnection(IRemotableTypermediaTommand tommand) => GetSingleHandlerConnection(tommand.GetType(), _tommandHandlerRoutes);
+   TypermediaConnection GetHandlerConnection(IRemotableTypermediaTommand tommand) => GetHandlerConnection(tommand, _tommandHandlerRoutes);
 
-   TypermediaConnection GetHandlerConnection(IRemotableTuery<object> tuery) => GetSingleHandlerConnection(tuery.GetType(), _tueryHandlerRoutes);
+   TypermediaConnection GetHandlerConnection(IRemotableTuery<object> tuery) => GetHandlerConnection(tuery, _tueryHandlerRoutes);
+
+   static TypermediaConnection GetHandlerConnection(ITypermediaTessage tessage, IReadOnlyDictionary<Type, IReadOnlyList<TypermediaConnection>> handlerRoutes) =>
+      tessage is IEndpointAddressedTypermediaTessage addressed
+         ? GetAddressedEndpointConnection(addressed, handlerRoutes)
+         : GetSingleHandlerConnection(tessage.GetType(), handlerRoutes);
+
+   ///<summary>The connection to the endpoint <paramref name="tessage"/> is addressed to, whichever other connected endpoints handle its<br/>
+   /// type. Without one that handles the type it throws <see cref="NoHandlerForTypermediaTypeException"/> naming the endpoint, at<br/>
+   /// once, as <see cref="GetSingleHandlerConnection"/> does.</summary>
+   static TypermediaConnection GetAddressedEndpointConnection(IEndpointAddressedTypermediaTessage tessage, IReadOnlyDictionary<Type, IReadOnlyList<TypermediaConnection>> handlerRoutes) =>
+      handlerRoutes.GetValueOrDefault(tessage.GetType(), []).SingleOrDefault(connection => connection.EndpointInformation.Id == tessage.Endpoint)
+      ?? throw NoHandlerForTypermediaTypeException.FromClientWithoutConnectionToAddressedEndpoint(tessage.GetType(), tessage.Endpoint);
 
    ///<summary>The one connection a typermedia tessage executes on: no route throws <see cref="NoHandlerForTypermediaTypeException"/>;<br/>
    /// several routes throw <see cref="MultipleHandlersForTypermediaTypeException"/> naming the endpoints — never a silent pick.<br/>

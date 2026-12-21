@@ -25,6 +25,8 @@ static class TessageValidator
       {
          case IStrictlyLocalTessage strictlyLocalTessage:
             throw new StrictlyLocalTessageRemoteSendException(strictlyLocalTessage);
+         case IEndpointAddressedTypermediaTessage { Endpoint: null }:
+            throw new MissingEndpointAddressException(tessage);
          case IMustBeSentTransactionally when Transaction.Current == null:
             throw new MissingTransactionException(tessage);
          case ICannotBeSentRemotelyFromWithinTransaction when Transaction.Current != null:
@@ -51,6 +53,9 @@ static class TessageValidator
 
    class MissingTransactionException(ITessage tessage) :
       TransactionPolicyViolationException($"{tessage.GetType().FullName} is {typeof(IMustBeSentTransactionally).FullName} but there is no transaction.");
+
+   class MissingEndpointAddressException(ITessage tessage) :
+      Exception($"{tessage.GetType().FullName} is {typeof(IEndpointAddressedTypermediaTessage).FullName} but its {nameof(IEndpointAddressedTypermediaTessage.Endpoint)} is null. Whatever creates the tessage must set the endpoint it is addressed to.");
 
    class TransactionPresentException(ITessage tessage) :
       TransactionPolicyViolationException($"{tessage.GetType().FullName} is {typeof(ICannotBeSentRemotelyFromWithinTransaction).FullName} but there is a transaction.");

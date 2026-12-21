@@ -38,6 +38,23 @@ public class When_asserting_the_tessage_type_design_rules
       rejection.Must().Contain(nameof(IStrictlyLocalTessage));
    }
 
+   [XF] public void an_endpoint_addressed_tuery_fulfills_the_rules() =>
+      TessageTypeDesignRules.AssertFulfilledBy(typeof(Remotable.NonTransactional.Tueries.EndpointAddressedTuery<string>));
+
+   [XF] public void endpoint_addressed_tommands_of_both_kinds_fulfill_the_rules()
+   {
+      TessageTypeDesignRules.AssertFulfilledBy(typeof(Remotable.AtMostOnce.EndpointAddressedTypermediaTommand<string>));
+      TessageTypeDesignRules.AssertFulfilledBy(typeof(Remotable.NonTransactional.Tommands.EndpointAddressedTypermediaTommand<string>));
+   }
+
+   [XF] public void an_endpoint_addressed_tessage_that_is_strictly_local_is_rejected() =>
+      Invoking(() => TessageTypeDesignRules.AssertFulfilledBy(typeof(IStrictlyLocalEndpointAddressedTuery)))
+        .Must().Throw<Exception>().Which.Message.Must().Contain(nameof(IStrictlyLocalTessage));
+
+   [XF] public void an_exactly_once_tommand_that_is_endpoint_addressed_typermedia_is_rejected() =>
+      Invoking(() => TessageTypeDesignRules.AssertFulfilledBy(typeof(IExactlyOnceEndpointAddressedTommand)))
+        .Must().Throw<Exception>().Which.Message.Must().Contain(nameof(IMustBeSentTransactionally));
+
    public class sweeping_the_assemblies_declaring_a_tessage_vocabulary : When_asserting_the_tessage_type_design_rules
    {
       readonly string _sweepFailure;
@@ -67,3 +84,9 @@ interface ITommandTevent : ITommand, ITevent;
 ///<summary>Deliberately ill-designed: a typermedia tessage may never be sent remotely from within a transaction, so requiring a
 /// transactional sender without declaring the tessage strictly local is a contradiction.</summary>
 class TransactionRequiredTypermediaTessage : ITypermediaTessage, IMustBeSentTransactionally;
+
+///<summary>Deliberately ill-designed: a strictly local tessage never leaves its process, so it can't be addressed to an endpoint.</summary>
+interface IStrictlyLocalEndpointAddressedTuery : IEndpointAddressedTuery<string>, IStrictlyLocalTessage;
+
+///<summary>Deliberately ill-designed: an exactly-once tommand is sent on the bus, within a transaction, and never navigated.</summary>
+interface IExactlyOnceEndpointAddressedTommand : IEndpointAddressedTypermediaTommand, IExactlyOnceTommand;

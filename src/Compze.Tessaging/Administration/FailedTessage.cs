@@ -24,7 +24,7 @@ public class FailedTessage
       LastFailure = new HandlingFailure(failed.ExceptionType, failed.ExceptionMessage, failed.ExceptionStackTrace);
       var type = failed.TypeId.Type;
       if(!typeof(IAtLeastOnceTommand).IsAssignableFrom(type) || typeof(IExactlyOnceTommand).IsAssignableFrom(type))
-         Retry = new RetryFailedTessage(endpoint, Id);
+         Retry = new RetryFailedTessageTommand(endpoint, Id);
    }
 
    public TessageId Id { get; }

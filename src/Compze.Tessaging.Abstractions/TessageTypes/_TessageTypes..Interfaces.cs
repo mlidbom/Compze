@@ -2,6 +2,8 @@
 
 // ReSharper disable MemberCanBeInternal
 
+using Compze.Tessaging.Endpoints;
+
 #pragma warning disable CA1040 //We define a number of empty marker interfaces here that are vital for framework functionality
 // ReSharper disable UnusedTypeParameter
 
@@ -126,6 +128,32 @@ public interface INonTransactionalTypermediaTommand : IRemotableTypermediaTomman
 
 ///<summary>An <see cref="INonTransactionalTypermediaTommand"/> whose handler returns a <typeparamref name="TResult"/> to its caller.</summary>
 public interface INonTransactionalTypermediaTommand<out TResult> : INonTransactionalTypermediaTommand, IRemotableTypermediaTommand<TResult> where TResult : class;
+
+///<summary>A tuery or typermedia tommand addressed to one particular endpoint. The navigator sends it to <see cref="Endpoint"/>,<br/>
+/// however many endpoints handle its type. For an API that several endpoints serve, such as each running instance of an application.<br/>
+/// Every other remotable typermedia tessage goes to the one endpoint that handles its type.</summary>
+///<remarks>The address is part of the tessage, as the host is part of a URL. The API that creates a tuery or tommand sets it, as it sets<br/>
+/// any other value the tessage carries, and it never changes. So code that navigates the API takes the tuery or tommand from the<br/>
+/// resource it holds, and never needs to know which endpoint serves it.</remarks>
+public interface IEndpointAddressedTypermediaTessage : ITypermediaTessage, IRemotableTessage
+{
+   //review-naming: IEndpointAddressedTypermediaTessage, and IEndpointAddressedTuery, IEndpointAddressedTypermediaTommand and the
+   //   EndpointAddressed... base classes in Remotable after it (Claude, 2026-12-21).
+
+   ///<summary>The only endpoint that executes the tessage. It is set when the tessage is created and never changes.</summary>
+   EndpointId Endpoint { get; }
+}
+
+///<summary>An <see cref="IRemotableTuery{TResult}"/> addressed to one particular endpoint: see <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
+public interface IEndpointAddressedTuery<out TResult> : IEndpointAddressedTypermediaTessage, IRemotableTuery<TResult> where TResult : class;
+
+///<summary>An <see cref="IRemotableTypermediaTommand"/> addressed to one particular endpoint: see <see cref="IEndpointAddressedTypermediaTessage"/>.<br/>
+/// Like any typermedia tommand it also declares its kind, <see cref="IAtMostOnceTypermediaTommand"/> or<br/>
+/// <see cref="INonTransactionalTypermediaTommand"/>.</summary>
+public interface IEndpointAddressedTypermediaTommand : IEndpointAddressedTypermediaTessage, IRemotableTypermediaTommand;
+
+///<summary>An <see cref="IEndpointAddressedTypermediaTommand"/> whose handler returns a <typeparamref name="TResult"/> to its caller.</summary>
+public interface IEndpointAddressedTypermediaTommand<out TResult> : IEndpointAddressedTypermediaTommand, IRemotableTypermediaTommand<TResult> where TResult : class;
 
 ///<summary>A tessage whose handler's transactional effects commit exactly once, in the order it was sent in: guaranteed by<br/>
 /// infrastructure through deduplication, retries and transactions, for as long as the receiving endpoint's retry policy allows.<br/>

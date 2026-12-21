@@ -20,6 +20,9 @@ static class FramedConnectionWire
    ///<summary>The handler returned successfully, as a response frame's code.</summary>
    internal const byte Success = 1;
 
+   ///<summary>The endpoint rejected the request before running a handler, as a response frame's code.</summary>
+   internal const byte RejectedBeforeExecution = 5;
+
    ///<summary>How many outstanding requests an endpoint accepts on a connection.</summary>
    internal const ushort Window = 64;
 

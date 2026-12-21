@@ -4,6 +4,7 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tessaging.TessageBus._private.TessageHandling.Dispatching;
+using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Typermedia.Client;
 
 namespace Compze.Tessaging._private.HandlerAvailability;
@@ -14,14 +15,15 @@ namespace Compze.Tessaging._private.HandlerAvailability;
 /// (<see cref="ITessagingRouter.TryAwaitRoutingConditionAsync"/>).</remarks>
 interface IHandlerAvailability
 {
-   ///<summary>Waits for exactly one connected endpoint handling <paramref name="tessageType"/>.<br/>
+   ///<summary>Waits for the connected endpoint that <paramref name="tessage"/> goes to: the one it is addressed to, for an<br/>
+   /// <see cref="IEndpointAddressedTypermediaTessage"/>, and otherwise the only one handling its type.<br/>
    /// On timeout, <see cref="NoHandlerForTypermediaTypeException"/> distinguishes offline handlers from unknown ones.<br/>
    /// <see cref="MultipleHandlersForTypermediaTypeException"/> identifies conflicting live handlers.</summary>
-   Task<EndpointAddress> AwaitTypermediaHandlerAddressAsync(Type tessageType, CancellationToken cancellationToken);
+   Task<EndpointAddress> AwaitTypermediaHandlerAddressAsync(ITypermediaTessage tessage, CancellationToken cancellationToken);
 
    ///<summary>The synchronous form of <see cref="AwaitTypermediaHandlerAddressAsync"/>, for a synchronous call: it waits on<br/>
    /// the calling thread, which the router's updates wake directly, with no thread-pool thread.</summary>
-   EndpointAddress AwaitTypermediaHandlerAddress(Type tessageType, CancellationToken cancellationToken);
+   EndpointAddress AwaitTypermediaHandlerAddress(ITypermediaTessage tessage, CancellationToken cancellationToken);
 
    ///<summary>Binds a tommand to the live handler or the sole known handler, even if offline.<br/>
    /// With no known handler or multiple offline handlers, the send waits until one becomes available.<br/>
@@ -36,7 +38,8 @@ interface IHandlerAvailability
 
    ///<summary>Readiness (see <see cref="IEndpoint.AwaitReadinessAsync"/>): completes when a handler for every type in<br/>
    /// <paramref name="readinessTypes"/> is available — the endpoint's own handler map serves it, an exactly-once tommand type has
-   /// a bindable receiver, or a request/response type has exactly one live route: precisely the availability a send would<br/>
+   /// a bindable receiver, or a request/response type has exactly one live route, or at least one if it is an<br/>
+   /// <see cref="IEndpointAddressedTypermediaTessage"/>: precisely the availability a send would<br/>
    /// not have to wait for. Waits at most <paramref name="timeout"/> — null means the endpoint's declared<br/>
    /// handler-availability timeout — then throws <see cref="EndpointNotReadyException"/> listing unavailable types<br/>
    /// and any known handlers. <paramref name="cancellationToken"/> ends the wait.</summary>

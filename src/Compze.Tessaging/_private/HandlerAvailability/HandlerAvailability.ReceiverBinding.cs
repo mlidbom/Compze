@@ -43,7 +43,7 @@ partial class HandlerAvailability
       {
          if(isReceiverBindable) return _bindableReceiverId._assert().NotNull();
 
-         //todo: Name the endpoints the registry lists that speak another wire protocol version, as SingleLiveRouteWait's
+         //todo: Name the endpoints the registry lists that speak another wire protocol version, as TypermediaRouteWait's
          //   NoHandlerForTypermediaTypeException does from TessagingRouter.ProtocolIncompatibleEndpoints: the receiver may be one
          //   of theirs. HandlerAvailability.AwaitHandlersAsync's EndpointNotReadyException says nothing of versions either.
          throw _knownHandlerIds.Count == 0

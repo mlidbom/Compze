@@ -3,6 +3,7 @@ using Compze.TypeIdentifiers;
 using Compze.DependencyInjection;
 using Compze.Threading.Tasks;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.Typermedia._internal;
@@ -25,19 +26,21 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
    public static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(
          Singleton.For<TypermediaRequestHandlers>()
-                  .CreatedBy((TypermediaHandlerExecutor executor, TypermediaSerializer serializer, ITypeMap typeMap)
-                                => new TypermediaRequestHandlers(executor, serializer, typeMap)),
+                  .CreatedBy((EndpointId endpointId, TypermediaHandlerExecutor executor, TypermediaSerializer serializer, ITypeMap typeMap)
+                                => new TypermediaRequestHandlers(endpointId, executor, serializer, typeMap)),
          Singleton.ForSet<ITransportRequestHandlerContribution>()
                   .CreatedBy((TypermediaRequestHandlers handlers) => handlers));
 
+   readonly EndpointId _endpointId;
    readonly TypermediaHandlerExecutor _executor;
    readonly TypermediaSerializer _serializer;
    readonly ITypeMap _typeMap;
 
    public IReadOnlyDictionary<TransportRequestKind, TransportRequestHandler> RequestHandlers { get; }
 
-   TypermediaRequestHandlers(TypermediaHandlerExecutor executor, TypermediaSerializer serializer, ITypeMap typeMap)
+   TypermediaRequestHandlers(EndpointId endpointId, TypermediaHandlerExecutor executor, TypermediaSerializer serializer, ITypeMap typeMap)
    {
+      _endpointId = endpointId;
       _executor = executor;
       _serializer = serializer;
       _typeMap = typeMap;
@@ -82,11 +85,14 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
    }
 
 #pragma warning disable CA1031 // These two boundaries classify failures from consumer serializers and type maps by when they occurred.
+   ///<summary>The tessage <paramref name="request"/> carries. The request is rejected, before any handler runs, if it can't be read as<br/>
+   /// a <typeparamref name="T"/> or is addressed to another endpoint.</summary>
    T Deserialize<T>(TransportRequest request) where T : ITypermediaTessage
    {
       try
       {
          var tessage = _serializer.DeserializeTessage(_typeMap.GetId(request.PayloadTypeIdString).Type, request.Body);
+         tessage.AssertExecutableBy(_endpointId);
          return tessage is T expected ? expected : throw new InvalidDataException($"The payload of {request.Kind} must implement {typeof(T).Name}.");
       }
       catch(Exception failure) { throw new TypermediaRequestRejectedException(failure); }

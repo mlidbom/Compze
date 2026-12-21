@@ -8,6 +8,7 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Specifications.ExactlyOnce;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
+using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -119,6 +120,22 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
          [PCT] public void the_receiver_handles_it_once() => HandledTommandNumbers.Must().SequenceEqual([2, 1]);
          [PCT] public void the_receiver_makes_no_more_handling_attempts() => GetTommandHandlingAttempts(1).Count.Must().Be(2);
       }
+   }
+
+   public class when_its_retry_is_posted_to_the_senders_administration : Given_an_exactly_once_tommand_the_receiver_marked_failed
+   {
+      Exception _rejection = null!;
+      FailedTessagesPage _receiverFailuresAfterRejection = null!;
+
+      protected override async Task ActAfterFailureAsync()
+      {
+         await base.ActAfterFailureAsync();
+         _rejection = (await InvokingAsync(() => SendersAdministration.Navigator.PostAsync(FailedTommand.Retry._assert().NotNull())).Must().ThrowAsync<Exception>()).Which;
+         _receiverFailuresAfterRejection = await GetFailedTessagesAsync(ReceiversAdministration);
+      }
+
+      [PCT] public void the_post_fails_naming_the_receiver_as_the_endpoint_the_tommand_is_addressed_to() => _rejection.Message.Must().Contain($"addressed to endpoint {ReceiversId}");
+      [PCT] public void the_receiver_still_lists_the_tommand_as_failed() => _receiverFailuresAfterRejection.FailedTessages.Single().Id.Must().Be(FailedTommand.Id);
    }
 
    public class when_looking_up_one_tessage : Given_an_exactly_once_tommand_the_receiver_marked_failed

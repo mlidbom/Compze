@@ -1,4 +1,6 @@
 using Compze.Abstractions;
+using Compze.Contracts;
+using Compze.Tessaging.Endpoints;
 
 // ReSharper disable RedundantNameQualifier
 // ReSharper disable UnusedTypeParameter
@@ -21,6 +23,29 @@ public static class Remotable
       {
          protected AtMostOnceTypermediaTommand() {}
       }
+
+      ///<summary>The base class of an <see cref="IAtMostOnceTypermediaTommand"/> addressed to one particular endpoint:<br/>
+      /// see <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
+      public abstract class EndpointAddressedTypermediaTommand : AtMostOnceTypermediaTommand, IEndpointAddressedTypermediaTommand
+      {
+         ///<summary>A tommand that only <paramref name="endpoint"/> executes.</summary>
+         protected EndpointAddressedTypermediaTommand(EndpointId endpoint)
+         {
+            Argument.NotNull(endpoint);
+            Endpoint = endpoint;
+         }
+
+         ///<inheritdoc/>
+         public EndpointId Endpoint { get; }
+      }
+
+      ///<summary>The base class of an <see cref="IAtMostOnceTypermediaTommand{TResult}"/> addressed to one particular endpoint, whose<br/>
+      /// handler returns a <typeparamref name="TResult"/> to its caller: see <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
+      public abstract class EndpointAddressedTypermediaTommand<TResult> : EndpointAddressedTypermediaTommand, IAtMostOnceTypermediaTommand<TResult>, IEndpointAddressedTypermediaTommand<TResult> where TResult : class
+      {
+         ///<summary>A tommand that only <paramref name="endpoint"/> executes.</summary>
+         protected EndpointAddressedTypermediaTommand(EndpointId endpoint) : base(endpoint) {}
+      }
    }
 
    public static class NonTransactional
@@ -30,6 +55,21 @@ public static class Remotable
 #pragma warning disable CA1724 //Class name conflicts with namespace name.
          public abstract class Tuery<TResult> : IRemotableTuery<TResult> where TResult : class;
 #pragma warning restore CA1724 //Class name conflicts with namespace name.
+
+         ///<summary>The base class of an <see cref="IRemotableTuery{TResult}"/> addressed to one particular endpoint:<br/>
+         /// see <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
+         public abstract class EndpointAddressedTuery<TResult> : Tuery<TResult>, IEndpointAddressedTuery<TResult> where TResult : class
+         {
+            ///<summary>A tuery that only <paramref name="endpoint"/> executes.</summary>
+            protected EndpointAddressedTuery(EndpointId endpoint)
+            {
+               Argument.NotNull(endpoint);
+               Endpoint = endpoint;
+            }
+
+            ///<inheritdoc/>
+            public EndpointId Endpoint { get; }
+         }
 
          public class TaggregateLink<TResult> : Remotable.NonTransactional.Tueries.Tuery<TResult> where TResult : class
          {
@@ -62,6 +102,29 @@ public static class Remotable
          ///<summary>The base class of an <see cref="INonTransactionalTypermediaTommand{TResult}"/>, whose handler returns<br/>
          /// a <typeparamref name="TResult"/> to its caller.</summary>
          public abstract class TypermediaTommand<TResult> : TypermediaTommand, INonTransactionalTypermediaTommand<TResult> where TResult : class;
+
+         ///<summary>The base class of an <see cref="INonTransactionalTypermediaTommand"/> addressed to one particular endpoint:<br/>
+         /// see <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
+         public abstract class EndpointAddressedTypermediaTommand : TypermediaTommand, IEndpointAddressedTypermediaTommand
+         {
+            ///<summary>A tommand that only <paramref name="endpoint"/> executes.</summary>
+            protected EndpointAddressedTypermediaTommand(EndpointId endpoint)
+            {
+               Argument.NotNull(endpoint);
+               Endpoint = endpoint;
+            }
+
+            ///<inheritdoc/>
+            public EndpointId Endpoint { get; }
+         }
+
+         ///<summary>The base class of an <see cref="INonTransactionalTypermediaTommand{TResult}"/> addressed to one particular endpoint,<br/>
+         /// whose handler returns a <typeparamref name="TResult"/> to its caller: see <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
+         public abstract class EndpointAddressedTypermediaTommand<TResult> : EndpointAddressedTypermediaTommand, INonTransactionalTypermediaTommand<TResult>, IEndpointAddressedTypermediaTommand<TResult> where TResult : class
+         {
+            ///<summary>A tommand that only <paramref name="endpoint"/> executes.</summary>
+            protected EndpointAddressedTypermediaTommand(EndpointId endpoint) : base(endpoint) {}
+         }
       }
    }
 

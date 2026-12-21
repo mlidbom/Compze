@@ -1,5 +1,6 @@
 using Compze.Tessaging.Endpoints;
 using Compze.Internals.SystemBX.ReflectionBX;
+using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Typermedia.Client;
 
@@ -9,7 +10,8 @@ namespace Compze.Tessaging.Typermedia.Client;
 /// For an endpoint navigating remote typermedia this is exclusively the failure of an expired handler-availability timeout: the send first waited,<br/>
 /// bounded, for the ambiguity to resolve — a rolling replacement resolves it the moment the retiring endpoint retracts. An<br/>
 /// external client application's router throws it immediately instead: the client's connections change only by its own<br/>
-/// explicit connects, so there is nothing to wait for.</summary>
+/// explicit connects, so there is nothing to wait for. An <see cref="IEndpointAddressedTypermediaTessage"/> never causes it:<br/>
+/// it names the endpoint it goes to.</summary>
 public class MultipleHandlersForTypermediaTypeException : TessageNotExecutedException
 {
    //review: This exception is public, while its TessageBus counterpart,
@@ -22,8 +24,11 @@ public class MultipleHandlersForTypermediaTypeException : TessageNotExecutedExce
 
    internal static MultipleHandlersForTypermediaTypeException FromHandlerAvailabilityTimeout(Type tessageType, TimeSpan timeout, IReadOnlyList<EndpointId> handlerEndpointIds) => new(
       $"More than one connected endpoint advertises handling the typermedia type {tessageType.GetFullNameCompilable()} ({string.Join(", ", handlerEndpointIds)}), and the ambiguity did not resolve within the endpoint's handler-availability timeout (waited {timeout.TotalSeconds:0.###}s). "
-      + "A typermedia tessage executes on exactly one handler, and with several live handlers there is no way to know which is intended. This happens when a replacement endpoint runs alongside the endpoint it replaces: retire one of them.");
+      + "A typermedia tessage executes on exactly one handler, and with several live handlers there is no way to know which is intended. " + Remedies);
 
    internal static MultipleHandlersForTypermediaTypeException FromClientConnections(Type tessageType, IReadOnlyList<EndpointId> handlerEndpointIds) => new(
-      $"More than one connected endpoint advertises handling the typermedia type {tessageType.GetFullNameCompilable()} ({string.Join(", ", handlerEndpointIds)}). A typermedia tessage executes on exactly one handler, and with several live handlers there is no way to know which is intended. This happens when a replacement endpoint runs alongside the endpoint it replaces: retire one of them.");
+      $"More than one connected endpoint advertises handling the typermedia type {tessageType.GetFullNameCompilable()} ({string.Join(", ", handlerEndpointIds)}). A typermedia tessage executes on exactly one handler, and with several live handlers there is no way to know which is intended. " + Remedies);
+
+   const string Remedies = "This happens when a replacement endpoint runs alongside the endpoint it replaces: retire one of them. "
+                         + $"If several endpoints are meant to serve the type, make it an {nameof(IEndpointAddressedTypermediaTessage)}, so that each tessage names the endpoint it goes to.";
 }

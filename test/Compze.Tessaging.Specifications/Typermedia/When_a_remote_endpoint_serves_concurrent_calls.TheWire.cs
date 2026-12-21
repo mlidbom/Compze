@@ -56,7 +56,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
          await WriteTueryAsync(next, 1, "next");
          await WriteTueryAsync(next, 2, "cancel before execution");
          await next.WriteFrameAsync(3, 0, 2, writer => writer.Write((ushort)0), token);
-         (await next.ReadOutcomeAsync(token)).Must().Be((2UL, (byte)5));
+         (await next.ReadOutcomeAsync(token)).Must().Be((2UL, FramedConnectionWire.RejectedBeforeExecution));
          _server.Call("next").Entered.Task.IsCompleted.Must().BeFalse();
          _server.Call("cancel before execution").Entered.Task.IsCompleted.Must().BeFalse();
 

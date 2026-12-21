@@ -4,7 +4,8 @@ using Compze.Tessaging.TessageTypes;
 namespace Compze.Tessaging.Typermedia;
 
 ///<summary>Navigates remotable typermedia APIs wherever they are served: posts remotable typermedia tommands (<see cref="IRemotableTypermediaTommand"/>) and gets<br/>
-/// remotable tueries' results, each from the one endpoint that serves its type. When that is the navigating endpoint itself,<br/>
+/// remotable tueries' results, each from the one endpoint that serves its type. An <see cref="IEndpointAddressedTypermediaTessage"/><br/>
+/// goes to the endpoint it is addressed to, when several serve its type. When that is the navigating endpoint itself,<br/>
 /// it executes them there, as another endpoint would execute them, only without the wire. The remotable sibling of<br/>
 /// <see cref="ILocalTypermediaNavigatorSession"/> and <see cref="IIndependentLocalTypermediaNavigator"/>, which execute this<br/>
 /// endpoint's strictly-local tueries and tommands.</summary>

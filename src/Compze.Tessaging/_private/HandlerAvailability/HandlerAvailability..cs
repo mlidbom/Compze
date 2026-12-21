@@ -9,7 +9,6 @@ using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._private.Routing;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.Typermedia.Client;
 using Compze.Threading;
 
 namespace Compze.Tessaging._private.HandlerAvailability;
@@ -38,52 +37,20 @@ partial class HandlerAvailability : IHandlerAvailability
       _timeout = timeout;
    }
 
-   //Classify a timeout from the last evaluation. A new lookup could see a handler that connected
-   //after the timeout. The router rechecks the condition on route and advertisement changes.
-   //A lookup during shutdown fails immediately.
-   public async Task<EndpointAddress> AwaitTypermediaHandlerAddressAsync(Type tessageType, CancellationToken cancellationToken)
+   public async Task<EndpointAddress> AwaitTypermediaHandlerAddressAsync(ITypermediaTessage tessage, CancellationToken cancellationToken)
    {
-      var wait = new SingleLiveRouteWait(this, tessageType);
+      var wait = TypermediaRouteWait.Create(this, tessage);
       return await _router.TryAwaitRoutingConditionAsync(wait.IsSatisfied, new WaitTimeout(_timeout.Duration), cancellationToken).caf()
                 ? wait.Address
                 : throw wait.CreateTimeoutException();
    }
 
-   public EndpointAddress AwaitTypermediaHandlerAddress(Type tessageType, CancellationToken cancellationToken)
+   public EndpointAddress AwaitTypermediaHandlerAddress(ITypermediaTessage tessage, CancellationToken cancellationToken)
    {
-      var wait = new SingleLiveRouteWait(this, tessageType);
+      var wait = TypermediaRouteWait.Create(this, tessage);
       return _router.TryAwaitRoutingCondition(wait.IsSatisfied, new WaitTimeout(_timeout.Duration), cancellationToken)
                 ? wait.Address
                 : throw wait.CreateTimeoutException();
-   }
-
-   ///<summary>Tracks the live routes to one typermedia handler for the duration of a send.<br/>
-   /// The final snapshot determines which exception to report on timeout.</summary>
-   sealed class SingleLiveRouteWait
-   {
-      readonly HandlerAvailability _availability;
-      readonly Type _tessageType;
-      IReadOnlyList<TypermediaRoute> _liveRoutes = [];
-      IReadOnlyList<ProtocolIncompatibleEndpoint> _incompatibleEndpoints = [];
-
-      internal SingleLiveRouteWait(HandlerAvailability availability, Type tessageType)
-      {
-         _availability = availability;
-         _tessageType = tessageType;
-      }
-
-      internal bool IsSatisfied()
-      {
-         _incompatibleEndpoints = _availability._router.ProtocolIncompatibleEndpoints;
-         return (_liveRoutes = _availability._router.GetTypermediaRoutes(_tessageType)).Count == 1;
-      }
-
-      internal EndpointAddress Address => _liveRoutes[0].Address;
-
-      internal Exception CreateTimeoutException() =>
-         _liveRoutes.Count == 0
-            ? NoHandlerForTypermediaTypeException.FromHandlerAvailabilityTimeout(_tessageType, _availability._timeout.Duration, _availability._peerRegistry.GetHandlerIds(_tessageType), _incompatibleEndpoints)
-            : MultipleHandlersForTypermediaTypeException.FromHandlerAvailabilityTimeout(_tessageType, _availability._timeout.Duration, [.._liveRoutes.Select(route => route.HandlerEndpointId)]);
    }
 
    public EndpointId AwaitBindableReceiver(Type tommandType, CancellationToken cancellationToken)
@@ -113,13 +80,21 @@ partial class HandlerAvailability : IHandlerAvailability
          + string.Join("; ", stillUnavailable.Select(DescribeHandlerUnavailability)));
    }
 
-   ///<summary>A local handler, a bindable tommand receiver or exactly one live request/response route<br/>
+   ///<summary>A local handler, a bindable tommand receiver or an unambiguous live request/response route<br/>
    /// allows a send to proceed immediately. The outbox queues a tommand for a single known offline receiver.</summary>
    bool IsHandlerAvailable(Type tessageType) =>
       _handlerMap.HasTommandOrTueryHandler(tessageType)
       || (tessageType.Is<IAtLeastOnceTommand>()
              ? _router.FindLiveHandlerConnection(tessageType) != null || _peerRegistry.GetHandlerIds(tessageType).Count == 1
-             : _router.GetTypermediaRoutes(tessageType).Count == 1);
+             : HasUnambiguousTypermediaRoute(tessageType));
+
+   ///<summary>A typermedia tessage routed by its type needs exactly one live route. The type of an<br/>
+   /// <see cref="IEndpointAddressedTypermediaTessage"/> can have many, since each tessage names the endpoint it goes to.</summary>
+   bool HasUnambiguousTypermediaRoute(Type tessageType)
+   {
+      var liveRouteCount = _router.GetTypermediaRoutes(tessageType).Count;
+      return tessageType.Is<IEndpointAddressedTypermediaTessage>() ? liveRouteCount > 0 : liveRouteCount == 1;
+   }
 
    string DescribeHandlerUnavailability(Type tessageType)
    {
