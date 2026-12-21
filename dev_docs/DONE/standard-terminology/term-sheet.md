@@ -6,7 +6,22 @@ The record, for the aigents that make the changes, of what Magnus has decided in
 Compze's snames, doc comments, published pages and rules say everyday words where a standard technical term exists, such
 as "keep" for store, and many snames are phrases. Client fprojs copy them.
 
-Only what is decided is here. A row is added when Magnus has answered its group, with the date and the topic.
+Only what is decided is here. A row was added when Magnus had answered its group, with the date and the topic.
+
+**The work is finished,** on 2026-12-21, with Compze 0.97.0-alpha:
+
+- **Compze's own public API:** 14 groups of renames, all released, in 0.88.0-alpha, 0.90.0-alpha, 0.92.0-alpha and
+  0.93.0-alpha.
+- **The internals,** "the big renaming drive": eight areas, each a child pow, all on main.
+- **The sibling fprojs:** seven groups. Six are released by their heads, and Compze took their packages in four moves,
+  0.94.0-alpha to 0.97.0-alpha. Magnus left Compze.DependencyInjection's group as it is.
+- **The development commands** and **the mark of the classes of extensions:** on main with 0.96.0-alpha.
+- **What others still have of it:** the seven holder classes of Compze.Contracts are decided and wait in
+  utilities-head's backlog for the next break of Compze.Contracts.
+- **Where the guidance lives now:** the skill `standard-snames-and-terms` in the shared catalog, with every decided
+  pair, and for the marks `.claude/rules/path-scoped/csharp-code.md`.
+
+The sections below are the record as the work ran, in the tense they were written in.
 
 ## How the work runs
 
@@ -24,7 +39,7 @@ Only what is decided is here. A row is added when Magnus has answered its group,
 - **Internals and comments follow,** an area at a time, from a main that has the released public snames. Their snames
   are not put to Magnus. He calls this pass "the big renaming drive", and gave the go for it on 2026-12-20: "go :)".
   Each area has a haigent, a child pow of this one, whose brief says what it changes and what it never changes. Each
-  keeps a list of the terms it chose in `dev_docs/WIP/standard-terminology/internals/`. They merge to main in small
+  keeps a list of the terms it chose in `dev_docs/DONE/standard-terminology/internals/`, which was under `WIP` while the work ran. They merge to main in small
   merges through compze-head's review, with no version raised. Three areas run at once: the inbox and outbox, the
   memory image state store, and Compze.Teventive with the stores. Endpoints and hosting, and the engine, typermedia,
   transport and administration, start when the inbox and outbox are on main.
@@ -291,9 +306,9 @@ follows with a package upgrade that moves its callers. Nothing in another fproj 
 | 2, Compze.Infrastructure's stored JSON and serialized data migrations | [Public renames, sibling group 2: Compze.Infrastructure's stored JSON and serialized data migrations](cloyt:topic?id=f4c1a70253234ceaadba7ac86b8267cc) | Decided 2026-12-20: "go", the table below. infra-head makes it together with sibling group 3, as one breaking release of its packages after the lock renames. Compze follows, and Cloyt, which uses both values of `TestDatabaseSchemas` in five files. **Released:** Compze.Internals.Serialization 0.80.0-alpha, Compze.SerializedData 0.2.0-alpha and the Sql packages 0.82.0-alpha, and Compze 0.96.0-alpha on them |
 | 3, Compze.Infrastructure's unit of work participation | [Public renames, sibling group 3: Compze.Infrastructure's unit of work participation](cloyt:topic?id=c9837c863ba046aeb8311c5147451aca) | Decided 2026-12-20: "go", the table below. infra-head makes it in one change with sibling group 2. Compze follows: Compze.Tessaging calls three of the four in 12 places, Compze.Teventive the fourth in 2. **Released:** Compze.UnitOfWork and Compze.Internals.UnitOfWork 0.80.0-alpha, and Compze 0.96.0-alpha on them |
 | 4, Compze.TypeIdentifiers' mapper attribute and interner | [Public renames, sibling group 4: Compze.TypeIdentifiers' mapper attribute and interner](cloyt:topic?id=ca991c8ecc5b4208b4576f44b3f1179d) | Decided 2026-12-20: "go", the table below. ti-head makes it and releases the four together as one breaking release, with a trial pack first. Compze follows in Compze.DocumentDb, two specification classes and the AccountManagement sample. **Released:** Compze.TypeIdentifiers 0.73.0-alpha, its interner 0.74.0-alpha and the backends 0.73.0-alpha, and Compze 0.95.0-alpha on them, on main since 2026-12-20 22:46 UTC |
-| 5, Compze.Threading's locks, awaitables and exceptions | [Public renames, sibling group 5: Compze.Threading's locks, awaitables and exceptions](cloyt:topic?id=44457789af13411f9c47533fcaf47817) | Decided 2026-12-20: "go", the table below. threading-head makes it and releases Compze.Threading, Compze.Threading.Interprocess and Compze.Threading.Testing. Compze follows in the 13 files that use these snames |
+| 5, Compze.Threading's locks, awaitables and exceptions | [Public renames, sibling group 5: Compze.Threading's locks, awaitables and exceptions](cloyt:topic?id=44457789af13411f9c47533fcaf47817) | Decided 2026-12-20: "go", the table below. threading-head makes it and releases Compze.Threading, Compze.Threading.Interprocess and Compze.Threading.Testing. Compze follows in the 13 files that use these snames. **Released:** Compze.Threading 0.32.0, Interprocess 0.33.0-alpha and Threading.Testing 0.30.0-alpha, with `ILockInternals` made internal, and Compze 0.97.0-alpha on their patches 0.32.1 and 0.33.2-alpha |
 | 6, Compze.DependencyInjection's registration chain | [Public renames, sibling group 6: Compze.DependencyInjection's registration chain](cloyt:topic?id=63ace58ee3fd4257bbb3d0fb541c4a1b) | Decided 2026-12-20: "Leave these", and to the question whether that meant only this group: "This group". All eight rows stay as they are, among them `IScopeResolverCE.RequireSynchronousDisposeMethodOfAllResolvedComponents`, the `…RegistrationWithoutInstantiationSpec` types and `InvalidLifeStyleCombinationException`. He gave no reason. di-head makes nothing from the group |
-| 7, Compze.DbPool and Compze.Utilities | [Public renames, sibling group 7: Compze.DbPool and Compze.Utilities](cloyt:topic?id=3728348a10c84d1089816ed04f446a4c) | Decided 2026-12-20: "go", the table below. dbpool-head releases its three rows as Compze.DbPool 0.42.0-alpha. utilities-head released the shared scenario rows as Compze.xUnit 0.18.0-beta and releases the assertion row as Compze.Must 0.21.0. The seven holder classes of Compze.Contracts are decided and wait for the next break of Compze.Contracts |
+| 7, Compze.DbPool and Compze.Utilities | [Public renames, sibling group 7: Compze.DbPool and Compze.Utilities](cloyt:topic?id=3728348a10c84d1089816ed04f446a4c) | Decided 2026-12-20: "go", the table below. dbpool-head releases its three rows as Compze.DbPool 0.42.0-alpha. utilities-head released the shared scenario rows as Compze.xUnit 0.18.0-beta and releases the assertion row as Compze.Must 0.21.0. The seven holder classes of Compze.Contracts are decided and wait for the next break of Compze.Contracts. **Released:** Compze.DbPool 0.42.0-alpha, Compze.xUnit 0.18.0-beta and Compze.Must 0.21.0. Compze takes Compze.xUnit since 0.96.0-alpha and the other two since 0.97.0-alpha |
 | The last group, Compze's development commands | [Renames, last group: Compze's development commands and their parameters](cloyt:topic?id=e174b5425f16481d99dcc2066dae4665) | Decided 2026-12-20, by row: rows 1 to 3 "leave", rows 4 to 8 "rename". **Stay:** `C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders`, `C-Wait-ForReleaseToFinishPublishing` and `C-Run-TestRun`. **Renamed:** `C-VM-ConverseWhileTheLabMachineVanishes` is `C-VM-TestLabEndpointInterruptions`, with `-Interruption`, `-SecondsBeforeInterruption`, `-InterruptionSeconds`, `-SecondsAfterRecovery`, `-UsePermanentGuestNeighborEntry` and `-ShowFullExceptions`; `-KeepResultsIn` on `C-Test` and `C-Run-TestRun` is `-ResultsDirectory`; `-RegistryServerListensAt` on `C-VM-StartLabEndpoint` is `-RegistryServerAddress`. Also stay, as the topic said: `C-Split-Project`'s two reference switches and `-OnThisMachine`. The two CI scripts `Wait-ForTheCiRunItReliesOn.ps1` and `Write-ToADriveUntilStopped.ps1` stay too: the first has the shape of the commands he leaves. Renamed in the commit "Development commands, the last group", on main with Compze 0.96.0-alpha. After it one question is left: the mark for extension classes of Compze's own types |
 
 Sibling group 1, as decided:
@@ -434,7 +449,7 @@ together every package that fails at run time against an earlier version of anot
 | 1 | The Sql packages 0.81.0-alpha and the interner backends 0.72.0-alpha: sibling group 1 | Released as Compze 0.94.0-alpha |
 | 2 | Compze.TypeIdentifiers 0.73.0-alpha, its interner 0.74.0-alpha, the backends 0.73.0-alpha: sibling group 4 | Released as Compze 0.95.0-alpha |
 | 3 | infra-head's Serialization 0.80.0-alpha, SerializedData 0.2.0-alpha, Sql 0.82.0-alpha and UnitOfWork 0.80.0-alpha: sibling groups 2 and 3 | Released as Compze 0.96.0-alpha, on main since 2026-12-20 23:20 UTC, with the development commands and the marks of the classes of extensions |
-| 4 | Compze.Threading 0.32.0, Interprocess 0.33.0-alpha, Threading.Testing 0.30.0-alpha and Compze.Must 0.21.0, which are served, with what releases on them first: Compze.DependencyInjection 0.73.0-alpha, whose four `CE` classes become `MI`, Compze.DbPool 0.42.0-alpha with sibling group 7's renames, and infra-head's and ti-head's releases: sibling groups 5 and 7 | Compze compiles against the trials with 21 edits for Threading's renames. Waits for the four heads' releases. Planned as Compze 0.97.0-alpha |
+| 4 | Compze.Threading 0.32.1, Interprocess 0.33.2-alpha, Threading.Testing 0.30.0-alpha, Compze.Must 0.21.0, Compze.DependencyInjection 0.73.0-alpha, whose four `CE` classes became `MI`, Compze.DbPool 0.42.0-alpha with its service tool, and infra-head's Sql 0.83.0-alpha, Logging 0.76.0-alpha, TransactionsBX 0.79.0-alpha, UnitOfWork 0.81.0-alpha and SerializedData 0.3.0-alpha: sibling groups 5 and 7 | Released as Compze 0.97.0-alpha, on main since 2026-12-21 01:09 UTC. Compze.Threading 0.32.0 was a binary break, so every fproj released on it in turn and Compze took the whole set in one move |
 
 Compze.xUnit 0.18.0-beta, with the shared scenario renames, needs only its version raised: Compze uses neither sname.
 
