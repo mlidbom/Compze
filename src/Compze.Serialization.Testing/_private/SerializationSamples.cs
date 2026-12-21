@@ -22,11 +22,30 @@ sealed class SerializationSamples : ISerializationSamples
    readonly List<ListedValue> _listed = [];
    readonly Dictionary<string, Type> _snapshotTypesByStoredName = [];
 
-   internal SerializationSamples(DirectoryInfo folder, IReadOnlyCollection<Assembly> storedClassAssemblies, Func<TypeMapBuilder, TypeMapBuilder> declareTypes)
+   ///<summary>The samples in <paramref name="folder"/> of the stored classes in the assemblies that <paramref name="declareTypes"/> declares,<br/>
+   /// but for Compze's own, whose stored classes are Compze's to guard.</summary>
+   internal static SerializationSamples FromTypeMappings(DirectoryInfo folder, Func<TypeMapBuilder, TypeMapBuilder> declareTypes)
+   {
+      var typeMap = CreateTypeMap(declareTypes);
+      return new SerializationSamples(folder, typeMap, [..typeMap.Assemblies.Except(CreateCompzeTypeMap().Assemblies)]);
+   }
+
+   ///<summary>The samples in <paramref name="folder"/> of the stored classes in <paramref name="storedClassAssemblies"/>, which are known by<br/>
+   /// names of their own, with no type ids but those of Compze's own types.</summary>
+   internal static SerializationSamples FromAssemblies(DirectoryInfo folder, IReadOnlyCollection<Assembly> storedClassAssemblies) =>
+      new(folder, CreateCompzeTypeMap(), storedClassAssemblies);
+
+   ///<summary>A type map of what the stores' serializers require mapped, and of what <paramref name="declareTypes"/> declares.</summary>
+   static ITypeMap CreateTypeMap(Func<TypeMapBuilder, TypeMapBuilder> declareTypes) => StoredValues.RequireStoreTypeMappings(declareTypes(new TypeMapBuilder())).Build();
+
+   ///<summary>A type map of Compze's own types alone.</summary>
+   static ITypeMap CreateCompzeTypeMap() => CreateTypeMap(types => types);
+
+   SerializationSamples(DirectoryInfo folder, ITypeMap typeMap, IReadOnlyCollection<Assembly> storedClassAssemblies)
    {
       _folder = folder;
+      _typeMap = typeMap;
       _storedClassAssemblies = storedClassAssemblies;
-      _typeMap = StoredValues.RequireStoreTypeMappings(declareTypes(new TypeMapBuilder())).Build();
       _storedValues = new StoredValues(_typeMap);
       _buildDataVersions = new BuildDataVersions(_typeMap);
    }

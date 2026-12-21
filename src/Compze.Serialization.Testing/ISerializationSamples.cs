@@ -15,7 +15,7 @@ namespace Compze.Serialization.Testing;
 ///<remarks>A specification lists a value of each shape your stores persist, and asserts that every sample reads back:<br/>
 /// <code>
 /// [Fact] public void What_earlier_builds_stored_reads_back() =&gt;
-///    ISerializationSamples.FromFolder("SerializationSamples", [typeof(VocabNote).Assembly], types =&gt; types.MapTypesFromAssemblyContaining&lt;VocabNote&gt;())
+///    ISerializationSamples.FromFolder("SerializationSamples", types =&gt; types.MapTypesFromAssemblyContaining&lt;VocabNote&gt;())
 ///                         .Snapshot&lt;VocabNote, VocabSnapshot&gt;(AVocabWithEveryMemberSet())
 ///                         .Tevent&lt;User&gt;(new UserRegistered(userId, "someone@example.com"))
 ///                         .Tessage(new RenameVocab(vocabId, "to eat"))
@@ -24,26 +24,38 @@ namespace Compze.Serialization.Testing;
 public interface ISerializationSamples
 {
    ///<summary>The samples stored in <paramref name="folder"/>, beside the specification's source file, of the classes your stores persist in<br/>
-   /// <paramref name="storedClassAssemblies"/>.</summary>
+   /// the assemblies that <paramref name="declareTypes"/> declares: <see cref="AssertEachReadsBack"/> requires a value listed of each.</summary>
+   ///<param name="folder">The folder of the samples, relative to the folder of the specification's source file.</param>
+   ///<param name="declareTypes">Declares, as your endpoint and the migration of its domain database declare them, the assemblies of the<br/>
+   /// types your stores persist with a type id: a tevent, a tessage, a document, a value behind an interface, and a taggregate class whose<br/>
+   /// snapshots are known by its type id. Pass the method that the migration uses, so that no assembly it reads can be missing here.<br/>
+   /// Compze's own are declared for you, and no value of their classes is required. Also declare each assembly whose serialized data<br/>
+   /// version the samples need to record, even when its mapper maps no types.</param>
+   ///<param name="specificationFile">Leave it out: the compiler gives the path of the calling source file.</param>
+   static ISerializationSamples FromFolder(string folder,
+                                           Func<TypeMapBuilder, TypeMapBuilder> declareTypes,
+                                           [CallerFilePath] string specificationFile = "") =>
+      _private.SerializationSamples.FromTypeMappings(_private.SampleFolder.GetFolder(folder, specificationFile), declareTypes);
+
+   ///<summary>The samples stored in <paramref name="folder"/>, beside the specification's source file, of snapshots known by a name of their<br/>
+   /// class's own, as <see cref="Snapshot{TTaggregate,TSnapshot}(string,TSnapshot)"/> lists them, for stores that persist nothing with a type id<br/>
+   /// of yours, such as a memory image state store that persists its snapshots in JSON files.</summary>
+   ///<remarks>What is stored with a type id needs its assembly's type mappings:<br/>
+   /// see <see cref="FromFolder(string,Func{TypeMapBuilder,TypeMapBuilder},string)"/>.</remarks>
    ///<param name="folder">The folder of the samples, relative to the folder of the specification's source file.</param>
    ///<param name="storedClassAssemblies">The assemblies whose classes your stores persist: <see cref="AssertEachReadsBack"/> requires a<br/>
    /// value listed of each.</param>
-   ///<param name="declareTypes">Declares, as your endpoint declares them, the assemblies of the types the samples hold with a type id: a<br/>
-   /// tevent, a tessage, a document, a value behind an interface, and a taggregate class whose snapshots are known by its type id. Compze's<br/>
-   /// own are declared for you. Also declare each assembly whose serialized data version the samples need to record, even when its<br/>
-   /// mapper maps no types. Omit <paramref name="declareTypes"/> when the samples need neither your type ids nor your versions.</param>
    ///<param name="specificationFile">Leave it out: the compiler gives the path of the calling source file.</param>
    static ISerializationSamples FromFolder(string folder,
                                            IEnumerable<Assembly> storedClassAssemblies,
-                                           Func<TypeMapBuilder, TypeMapBuilder>? declareTypes = null,
                                            [CallerFilePath] string specificationFile = "") =>
-      new _private.SerializationSamples(_private.SampleFolder.GetFolder(folder, specificationFile), [..storedClassAssemblies], declareTypes ?? (types => types));
+      _private.SerializationSamples.FromAssemblies(_private.SampleFolder.GetFolder(folder, specificationFile), [..storedClassAssemblies]);
 
    ///<summary>Lists <paramref name="snapshot"/>, a snapshot of a <typeparamref name="TTaggregate"/>, as a memory image state store persists it,<br/>
    /// among the samples of the class, which are known by the class's <see cref="TypeId"/>: renaming or moving the class changes nothing.<br/>
    /// Its sample files are named by the class's name, which is only for reading them.</summary>
    ///<remarks>The class needs a mapping in the type map, in an assembly declared to it through <c>declareTypes</c> of<br/>
-   /// <see cref="FromFolder"/>: listing the snapshot of a class it has no <see cref="TypeId"/> for throws, naming the class. The samples of a class are<br/>
+   /// <see cref="FromFolder(string,Func{TypeMapBuilder,TypeMapBuilder},string)"/>: listing the snapshot of a class it has no <see cref="TypeId"/> for throws, naming the class. The samples of a class are<br/>
    /// read as the snapshot type the class has when they are read, whatever its type had when they were written.</remarks>
    ISerializationSamples Snapshot<TTaggregate, TSnapshot>(TSnapshot snapshot)
       where TTaggregate : ISnapshotable<TTaggregate, TSnapshot>
@@ -85,7 +97,7 @@ public interface ISerializationSamples
    /// loss. A sample whose file records no versions was stored at version 0 of every assembly. A sample stored at a version of an assembly<br/>
    /// below its <see cref="Compze.SerializedData.SerializedDataVersionAttribute.MinimumSupportedVersion"/>, or above the version the build<br/>
    /// declares, doesn't read back.</remarks>
-   ///<remarks>The classes your stores persist are, in the assemblies of the stored classes, the taggregates that are<br/>
+   ///<remarks>The classes your stores persist are, in the assemblies your type mappings declare, or those you name, the taggregates that are<br/>
    /// <see cref="ISnapshotable{TSelf,TSnapshot}"/>, the <see cref="IAtLeastOnceTessage"/>s, which every <see cref="IExactlyOnceTessage"/> is<br/>
    /// too, and the <see cref="ITaggregateTeventWithIdentity"/>s.</remarks>
    ///<remarks>A member holds no value when it holds null, <see cref="Compze.Abstractions.Option{T}.None"/>, or a collection with no items: a<br/>

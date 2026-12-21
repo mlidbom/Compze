@@ -11,7 +11,7 @@ stored name declared, a type id mapping removed, or a member that no longer gets
 public class What_earlier_builds_stored_reads_back
 {
    [Fact] public void Every_sample_reads_back_with_nothing_lost() =>
-      ISerializationSamples.FromFolder("SerializationSamples", [typeof(VocabNote).Assembly], types => types.MapTypesFromAssemblyContaining<VocabNote>())
+      ISerializationSamples.FromFolder("SerializationSamples", types => types.MapTypesFromAssemblyContaining<VocabNote>())
                            .Snapshot<VocabNote, VocabSnapshot>(AVocabWithEveryMemberSet())
                            .Tevent<User>(new UserRegistered(userId, "someone@example.com"))
                            .Tessage(new RenameVocab(vocabId, "to eat"))
@@ -20,12 +20,18 @@ public class What_earlier_builds_stored_reads_back
 }
 ```
 
-- **The assemblies of the stored classes:** the check fails for each class your stores persist in them with no value listed.
-- **The types:** declare, as your endpoint declares them to its type map, the assemblies of what the samples hold with a
-  type id: tevents, tessages, documents, values behind an interface, and taggregate classes whose snapshots are known by
-  their type ids. Compze's own are declared for you. Also declare each assembly whose serialized data version the
-  samples need to record, even when its mapper maps no types. If the samples need neither your type ids nor your
-  versions, you can omit the third argument and call
+- **The type mappings:** declare, as your endpoint declares them to its type map, the assemblies of what your stores
+  persist with a type id: tevents, tessages, documents, values behind an interface, and taggregate classes whose
+  snapshots are known by their type ids. The check fails for each class your stores persist in those assemblies with no
+  value listed.
+  - **Pass the method that the migration of your domain database declares its types with,** if you have one. The
+    migration refuses to run while a tessage is stored whose type isn't mapped, so an assembly missing there is noticed,
+    and none it reads can be missing here.
+  - **Compze's own assemblies are declared for you,** and no value of their classes is required.
+  - Also declare each assembly whose serialized data version the samples need to record, even when its mapper maps no
+    types.
+- **Without type mappings:** if your stores persist only snapshots known by a name of their class's own, as a memory
+  image state store that persists them in JSON files does, name the assemblies of the classes instead:
   `ISerializationSamples.FromFolder("SerializationSamples", [typeof(VocabNote).Assembly])`.
 - **`Snapshot<TTaggregate, TSnapshot>`:** a taggregate's snapshot, as a memory image state store persists it. Its class's
   samples are known by the class's TypeId, `Snapshot<VocabNote, VocabSnapshot>(aVocab)`, which needs the class mapped
@@ -48,8 +54,8 @@ Give each value something in every member: the check fails for a member that no 
    member its type no longer has, and for each member a sample holds with a value that doesn't come back equal, such as
    one that is now computed. Member order, formatting, members held as null, members only today's build writes, and
    members the type names as removed make no difference.
-3. **Fails for each class your stores persist with no value listed,** in the assemblies of the stored classes: the
-   taggregates that are `ISnapshotable<TSelf, TSnapshot>`, the `IAtLeastOnceTessage`s, which every
+3. **Fails for each class your stores persist with no value listed,** in the assemblies your type mappings declare, or
+   those you name: the taggregates that are `ISnapshotable<TSelf, TSnapshot>`, the `IAtLeastOnceTessage`s, which every
    `IExactlyOnceTessage` is too, and the `ITaggregateTeventWithIdentity`s.
 4. **Fails for each member that no sample holds a value in,** naming it: a member that holds null, `Option<T>.None` or
    a collection with no items guards nothing. A member is its type's wherever the type sits, so one sample may leave it
