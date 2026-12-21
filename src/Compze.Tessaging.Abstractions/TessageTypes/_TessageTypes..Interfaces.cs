@@ -132,9 +132,9 @@ public interface INonTransactionalTypermediaTommand<out TResult> : INonTransacti
 ///<summary>A tuery or typermedia tommand addressed to one particular endpoint. The navigator sends it to <see cref="Endpoint"/>,<br/>
 /// however many endpoints handle its type. For an API that several endpoints serve, such as each running instance of an application.<br/>
 /// Every other remotable typermedia tessage goes to the one endpoint that handles its type.</summary>
-///<remarks>The address is part of the tessage, as the host is part of a URL. The API that creates a tuery or tommand sets it, as it sets<br/>
-/// any other value the tessage carries, and it never changes. So code that navigates the API takes the tuery or tommand from the<br/>
-/// resource it holds, and never needs to know which endpoint serves it.</remarks>
+///<remarks>The tessage carries its endpoint, as a URL carries its host. The API that creates a tuery or tommand sets the endpoint, as it<br/>
+/// sets any other value the tessage carries. So code that navigates the API takes the tuery or tommand from the resource it holds,<br/>
+/// and never needs to know which endpoint executes it.</remarks>
 public interface IEndpointAddressedTypermediaTessage : ITypermediaTessage, IRemotableTessage
 {
    //review-naming: IEndpointAddressedTypermediaTessage, and IEndpointAddressedTuery, IEndpointAddressedTypermediaTommand and the

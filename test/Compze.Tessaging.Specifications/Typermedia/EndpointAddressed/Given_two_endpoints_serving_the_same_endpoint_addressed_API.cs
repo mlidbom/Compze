@@ -22,8 +22,8 @@ namespace Compze.Tessaging.Specifications.Typermedia.EndpointAddressed;
 public abstract class Given_two_endpoints_serving_the_same_endpoint_addressed_API : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
-   readonly EditorEndpointDeclaration<FirstEditor> _firstEditor = new();
-   readonly EditorEndpointDeclaration<SecondEditor> _secondEditor = new();
+   readonly FirstEditor _firstEditor = new();
+   readonly SecondEditor _secondEditor = new();
    readonly BestEffortEndpoint _firstEditorEndpoint;
    readonly BestEffortEndpoint _secondEditorEndpoint;
    readonly BestEffortEndpoint _directoryEndpoint;
@@ -35,8 +35,8 @@ public abstract class Given_two_endpoints_serving_the_same_endpoint_addressed_AP
       _directoryEndpoint = _host.RegisterEndpoint(new EditorDirectoryEndpointDeclaration());
    }
 
-   static EditorResource First => EditorEndpointDeclaration<FirstEditor>.Resource;
-   static EditorResource Second => EditorEndpointDeclaration<SecondEditor>.Resource;
+   static EditorResource First => FirstEditor.Resource;
+   static EditorResource Second => SecondEditor.Resource;
 
    protected IRemotableTypermediaNavigator Navigator { get; private set; } = null!;
 
@@ -140,7 +140,7 @@ public abstract class Given_two_endpoints_serving_the_same_endpoint_addressed_AP
          await _secondEditorEndpoint.StopAsync();
 
          await using var restartedHost = MatrixEndpointHost.Create();
-         var restartedEditor = new EditorEndpointDeclaration<SecondEditor>();
+         var restartedEditor = new SecondEditor();
          var restartedEndpoint = restartedHost.RegisterEndpoint(restartedEditor);
          await restartedHost.StartAsync();
          await _client.ConnectAsync(restartedEndpoint.Address!);

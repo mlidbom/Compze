@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
@@ -8,7 +7,7 @@ using Compze.Tessaging.Typermedia;
 namespace Compze.Tessaging.Specifications.Typermedia.EndpointAddressed;
 
 ///<summary>The endpoint of one running editor. All editors handle the same types. It records what it handles.</summary>
-class EditorEndpointDeclaration<TIdentity> : BestEffortEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
+abstract class EditorEndpointDeclaration<TIdentity> : BestEffortEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
 {
    readonly ConcurrentQueue<string> _handled = new();
 
@@ -43,13 +42,13 @@ class EditorEndpointDeclaration<TIdentity> : BestEffortEndpointDeclaration<TIden
    void Record(string action, string path) => _handled.Enqueue($"{action} {path}");
 }
 
-sealed class FirstEditor : IEndpointIdentity
+sealed class FirstEditor : EditorEndpointDeclaration<FirstEditor>, IEndpointIdentity
 {
    public static string Name => "FirstEditor";
    public static EndpointId Id { get; } = new(Guid.Parse("4b1f0c62-7d3e-4a95-8c28-e06d5f9b1a73"));
 }
 
-sealed class SecondEditor : IEndpointIdentity
+sealed class SecondEditor : EditorEndpointDeclaration<SecondEditor>, IEndpointIdentity
 {
    public static string Name => "SecondEditor";
    public static EndpointId Id { get; } = new(Guid.Parse("c95e2a81-36f4-4d07-b1ea-572d8034cf6b"));
@@ -64,5 +63,5 @@ class EditorDirectoryEndpointDeclaration : BestEffortEndpointDeclaration<EditorD
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
    protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-      .ForTuery((RunningEditorsTuery _) => new RunningEditorsResource([EditorEndpointDeclaration<FirstEditor>.Resource, EditorEndpointDeclaration<SecondEditor>.Resource]));
+      .ForTuery((RunningEditorsTuery _) => new RunningEditorsResource([FirstEditor.Resource, SecondEditor.Resource]));
 }

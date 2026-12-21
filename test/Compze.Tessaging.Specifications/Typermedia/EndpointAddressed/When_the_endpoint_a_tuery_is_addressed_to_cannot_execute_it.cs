@@ -23,7 +23,7 @@ public class When_the_endpoint_a_tuery_is_addressed_to_cannot_execute_it : Unive
 
    readonly FakeTimeProvider _clock = new();
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
-   readonly EditorEndpointDeclaration<FirstEditor> _firstEditor = new();
+   readonly FirstEditor _firstEditor = new();
    readonly BestEffortEndpoint _navigatorEndpoint;
    IRemotableTypermediaNavigator _navigator = null!;
 
@@ -91,7 +91,7 @@ public class When_the_endpoint_a_tuery_is_addressed_to_cannot_execute_it : Unive
       var call = _navigator.GetAsync(new DocumentTuery(SecondEditor.Id, "a.md"));
       call.IsCompleted.Must().BeFalse();
 
-      await _host.RegisterEndpoint(new EditorEndpointDeclaration<SecondEditor>()).StartAsync();
+      await _host.RegisterEndpoint(new SecondEditor()).StartAsync();
 
       (await call.WaitAsync(OutcomeTimeout)).Editor.Must().Be(SecondEditor.Name);
       _firstEditor.Handled.Must().BeEmpty();

@@ -22,7 +22,7 @@ partial class HandlerAvailability
 
       readonly HandlerAvailability _availability;
 
-      TypermediaRouteWait(HandlerAvailability availability, Type tessageType)
+      protected TypermediaRouteWait(HandlerAvailability availability, Type tessageType)
       {
          _availability = availability;
          TessageType = tessageType;
@@ -49,40 +49,40 @@ partial class HandlerAvailability
       protected abstract IReadOnlyList<TypermediaRoute> SelectUsableRoutes(IReadOnlyList<TypermediaRoute> liveRoutes);
 
       internal abstract Exception CreateTimeoutException();
+   }
 
-      ///<summary>Waits for the one endpoint that handles the tessage's type.</summary>
-      sealed class SoleHandlerRouteWait(HandlerAvailability availability, Type tessageType) : TypermediaRouteWait(availability, tessageType)
+   ///<summary>Waits for the one endpoint that handles the tessage's type.</summary>
+   sealed class SoleHandlerRouteWait(HandlerAvailability availability, Type tessageType) : TypermediaRouteWait(availability, tessageType)
+   {
+      protected override IReadOnlyList<TypermediaRoute> SelectUsableRoutes(IReadOnlyList<TypermediaRoute> liveRoutes) => liveRoutes;
+
+      internal override Exception CreateTimeoutException() =>
+         LiveRoutes.Count == 0
+            ? NoHandlerForTypermediaTypeException.FromHandlerAvailabilityTimeout(TessageType, Timeout, KnownHandlerIds, IncompatibleEndpoints)
+            : MultipleHandlersForTypermediaTypeException.FromHandlerAvailabilityTimeout(TessageType, Timeout, [..LiveRoutes.Select(route => route.HandlerEndpointId)]);
+   }
+
+   ///<summary>Waits for the endpoint the tessage is addressed to, whichever other endpoints handle its type.</summary>
+   sealed class AddressedEndpointRouteWait : TypermediaRouteWait
+   {
+      readonly EndpointId _endpoint;
+      bool _isConnected;
+
+      internal AddressedEndpointRouteWait(HandlerAvailability availability, IEndpointAddressedTypermediaTessage tessage) : base(availability, tessage.GetType()) =>
+         _endpoint = tessage.Endpoint;
+
+      internal override bool IsSatisfied()
       {
-         protected override IReadOnlyList<TypermediaRoute> SelectUsableRoutes(IReadOnlyList<TypermediaRoute> liveRoutes) => liveRoutes;
-
-         internal override Exception CreateTimeoutException() =>
-            LiveRoutes.Count == 0
-               ? NoHandlerForTypermediaTypeException.FromHandlerAvailabilityTimeout(TessageType, Timeout, KnownHandlerIds, IncompatibleEndpoints)
-               : MultipleHandlersForTypermediaTypeException.FromHandlerAvailabilityTimeout(TessageType, Timeout, [..LiveRoutes.Select(route => route.HandlerEndpointId)]);
+         _isConnected = Router.HasLiveConnectionTo(_endpoint);
+         return base.IsSatisfied();
       }
 
-      ///<summary>Waits for the endpoint the tessage is addressed to, whichever other endpoints handle its type.</summary>
-      sealed class AddressedEndpointRouteWait : TypermediaRouteWait
-      {
-         readonly EndpointId _endpoint;
-         bool _isConnected;
+      protected override IReadOnlyList<TypermediaRoute> SelectUsableRoutes(IReadOnlyList<TypermediaRoute> liveRoutes) =>
+         [..liveRoutes.Where(route => route.HandlerEndpointId == _endpoint)];
 
-         internal AddressedEndpointRouteWait(HandlerAvailability availability, IEndpointAddressedTypermediaTessage tessage) : base(availability, tessage.GetType()) =>
-            _endpoint = tessage.Endpoint;
-
-         internal override bool IsSatisfied()
-         {
-            _isConnected = Router.HasLiveConnectionTo(_endpoint);
-            return base.IsSatisfied();
-         }
-
-         protected override IReadOnlyList<TypermediaRoute> SelectUsableRoutes(IReadOnlyList<TypermediaRoute> liveRoutes) =>
-            [..liveRoutes.Where(route => route.HandlerEndpointId == _endpoint)];
-
-         internal override Exception CreateTimeoutException() =>
-            _isConnected
-               ? NoHandlerForTypermediaTypeException.FromConnectedAddressedEndpointWithoutHandler(TessageType, _endpoint, Timeout)
-               : NoHandlerForTypermediaTypeException.FromDisconnectedAddressedEndpoint(TessageType, _endpoint, Timeout, isKnownHandler: KnownHandlerIds.Contains(_endpoint), IncompatibleEndpoints);
-      }
+      internal override Exception CreateTimeoutException() =>
+         _isConnected
+            ? NoHandlerForTypermediaTypeException.FromConnectedAddressedEndpointWithoutHandler(TessageType, _endpoint, Timeout)
+            : NoHandlerForTypermediaTypeException.FromDisconnectedAddressedEndpoint(TessageType, _endpoint, Timeout, isKnownHandler: KnownHandlerIds.Contains(_endpoint), IncompatibleEndpoints);
    }
 }

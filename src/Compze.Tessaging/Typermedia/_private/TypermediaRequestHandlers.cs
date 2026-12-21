@@ -6,7 +6,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Transport;
-using Compze.Tessaging.Typermedia._internal;
 
 namespace Compze.Tessaging.Typermedia._private;
 

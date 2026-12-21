@@ -19,7 +19,7 @@ namespace Compze.Tessaging.Specifications.Typermedia.EndpointAddressed;
 public class When_a_tuery_arrives_at_another_endpoint_than_the_one_it_is_addressed_to : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
-   readonly EditorEndpointDeclaration<FirstEditor> _firstEditor = new();
+   readonly FirstEditor _firstEditor = new();
    readonly BestEffortEndpoint _firstEditorEndpoint;
 
    public When_a_tuery_arrives_at_another_endpoint_than_the_one_it_is_addressed_to() => _firstEditorEndpoint = _host.RegisterEndpoint(_firstEditor);
