@@ -29,7 +29,7 @@ dispatcher also allocated an `IMonitor`, ten allocations of its own.
 
 - The Compze primitives' lock timeout is preserved: a thread that waits longer than `LockTimeout.Default` throws a
   `TimeoutException`. No consumer code runs while the lock is held, so it is not expected to happen.
-- The blocking thread's stack trace, which `TakeLockTimeoutException` adds to its message, is lost.
+- The blocking thread's stack trace, which `LockTimeoutException` adds to its message, is lost.
 - `CA2002`, "Do not lock on objects with weak identity", is suppressed where the lock is taken: `Subscriptions` is private
   to the dispatcher, so no code outside it can reach an instance to lock on it.
 

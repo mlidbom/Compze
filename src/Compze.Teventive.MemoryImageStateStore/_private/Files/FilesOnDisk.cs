@@ -47,7 +47,7 @@ sealed class FilesOnDisk : IFileSystem
 
    public IDisposable? TryTakeStoreLock(string metadataFolder, string purpose, WaitTimeout waitTimeout) => CreateStoreLock(metadataFolder).TryTake(purpose, waitTimeout);
 
-   public string? FindStoreLockHolder(string metadataFolder) => CreateStoreLock(metadataFolder).LastHoldersDescription();
+   public string? FindStoreLockHolder(string metadataFolder) => CreateStoreLock(metadataFolder).FindLastHolderDescription();
 
    ///<summary>Disk stamps and machine uptime come from the operating system. Comparing them to a simulated time could<br/>
    /// discard the recovery marker before the operating system has written the files to disk.</summary>

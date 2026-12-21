@@ -35,7 +35,7 @@ public sealed class TemporaryEndpointRegistry : IDisposable
    static FileInfo GetBackingFile(DirectoryInfo directory) => directory.EnumerateFiles("*.mmf", SearchOption.AllDirectories).Single();
 
    ///<summary>The mutex of the registry in <paramref name="directory"/>: the <see cref="IAwaitableMutex"/> over its file's signal, <c>{file}.signal</c>.</summary>
-   public static IAwaitableMutex OpenMutexIn(DirectoryInfo directory) => IAwaitableMutex.Global(new FileInfo($"{GetBackingFile(directory).FullName}.signal"));
+   public static IAwaitableMutex OpenMutexIn(DirectoryInfo directory) => IAwaitableMutex.NewGlobal(new FileInfo($"{GetBackingFile(directory).FullName}.signal"));
 
    ///<summary>Overwrites the start of the registry's file, under its mutex, so that no process can read the registry any more:<br/>
    /// the external failure of a file damaged by something else. Returns the file's bytes as damaged.</summary>

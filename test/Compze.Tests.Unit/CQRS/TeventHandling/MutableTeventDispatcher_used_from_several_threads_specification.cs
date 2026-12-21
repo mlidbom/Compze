@@ -45,7 +45,7 @@ public static class MutableTeventDispatcher_used_from_several_threads_specificat
       protected void DispatchConcurrentlyWithSubscriptions(int numberOfSubscribingThreads)
       {
          var startingLine = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
-         using var taskRunner = TestingTaskRunner.WithTimeout(TimeSpan.FromSeconds(30));
+         using var taskRunner = TestingTaskRunner.Create(TimeSpan.FromSeconds(30));
          taskRunner.Start([..0.Through(NumberOfDispatchingThreads - 1).Select(CreateRotatedDispatchAction)]);
          taskRunner.Start([..Enumerable.Repeat<Action>(RegisterAndDisposeSubscribers, numberOfSubscribingThreads)]);
          startingLine.AwaitQueueLengthEqualTo(NumberOfDispatchingThreads + numberOfSubscribingThreads);
@@ -107,7 +107,7 @@ public static class MutableTeventDispatcher_used_from_several_threads_specificat
 
          public when_one_thread_is_inside_that_handler_and_another_dispatches_and_registers_and_disposes_a_subscriber()
          {
-            using var taskRunner = TestingTaskRunner.WithTimeout(TimeSpan.FromSeconds(10));
+            using var taskRunner = TestingTaskRunner.Create(TimeSpan.FromSeconds(10));
             taskRunner.Start(() => _dispatcher.Dispatch(new Created()));
             _handlerGate.AwaitQueueLengthEqualTo(1);
 

@@ -38,7 +38,7 @@ public class MonitorPerformanceTests : UniversalTestBase
       long Value { get; set; }
 
       readonly IMonitor _monitor = IMonitor.New();
-      readonly IAwaitableMonitor _awaitableLock = IAwaitableMonitor.WithDefaultTimeout();
+      readonly IAwaitableMonitor _awaitableLock = IAwaitableMonitor.New();
 
       internal long Read_Unsafe() => Value;
 

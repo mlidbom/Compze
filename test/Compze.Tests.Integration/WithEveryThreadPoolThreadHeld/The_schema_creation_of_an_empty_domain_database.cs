@@ -47,7 +47,7 @@ public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
       builder.Registrar.DocumentDb();
       builder.Registrar.TeventStore(store => store.Taggregate(dependencies => new CQRS.User(dependencies)));
       _container = builder.Build();
-      _container.RootResolver.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase).Reserve();
+      _container.RootResolver.Resolve<global::Compze.DbPool.IDbPool>().GetDatabase(DomainDatabase).Reserve();
    }
 
    protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();

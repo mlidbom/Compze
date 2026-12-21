@@ -14,7 +14,7 @@ namespace Compze.Tests.CodePolicies;
 /// <see cref="IAsyncEnumerable{T}"/>, and of the <see cref="ConfiguredCancelableAsyncEnumerable{T}"/> that its <c>WithCancellation</c> gives.</summary>
 ///<remarks>Why: <c>ConfigureAwait(false)</c> only declines to resume on a captured <see cref="SynchronizationContext"/>, so the code<br/>
 /// after the await still runs on whatever thread completed the task, which may be a thread outside the thread pool whose owner never<br/>
-/// meant to run it. caf resumes on the thread pool: see <see cref="TaskAwaitableResumingOnTheThreadPool"/>. CA2007 flags an await<br/>
+/// meant to run it. caf resumes on the thread pool: see <see cref="ThreadPoolResumingTaskAwaitable"/>. CA2007 flags an await<br/>
 /// configured by nothing, but accepts <c>ConfigureAwait(false)</c>, and without this policy the gap reopened once.</remarks>
 ///<remarks>How: it reads the compiled IL of every method of the library assemblies, and fails on each call to one of those<br/>
 /// ConfigureAwait methods, naming the member it was written in. So a ConfigureAwait in a doc comment or a string is no call, and a<br/>
@@ -68,11 +68,11 @@ public static class AwaitThroughCafPolicy
    ///<summary>caf's own awaitables, which are built on the BCL's configured awaiters: each calls ConfigureAwait once, as it is constructed.</summary>
    static readonly IReadOnlySet<Type> CafAwaitableTypes = new HashSet<Type>
    {
-      typeof(TaskAwaitableResumingOnTheThreadPool),
-      typeof(TaskAwaitableResumingOnTheThreadPool<>),
-      typeof(ValueTaskAwaitableResumingOnTheThreadPool),
-      typeof(ValueTaskAwaitableResumingOnTheThreadPool<>),
-      typeof(AsyncEnumerableResumingOnTheThreadPool<>)
+      typeof(ThreadPoolResumingTaskAwaitable),
+      typeof(ThreadPoolResumingTaskAwaitable<>),
+      typeof(ThreadPoolResumingValueTaskAwaitable),
+      typeof(ThreadPoolResumingValueTaskAwaitable<>),
+      typeof(ThreadPoolResumingAsyncEnumerable<>)
    };
 
    static bool IsCafAwaitable(Type type) => CafAwaitableTypes.Contains(type);

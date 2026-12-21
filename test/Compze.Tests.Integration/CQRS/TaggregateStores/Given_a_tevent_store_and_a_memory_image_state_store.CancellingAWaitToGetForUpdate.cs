@@ -30,7 +30,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
 
    const string Cancelled = "cancelled, with an OperationCanceledException carrying the cancelled token";
 
-   IReservedDatabase ReservedDatabase => _container.RootResolver.Resolve<IDbPool>().DatabaseFor(DatabaseName);
+   IReservedDatabase ReservedDatabase => _container.RootResolver.Resolve<IDbPool>().GetDatabase(DatabaseName);
 
    ///<summary>How <paramref name="unitOfWork"/> ended, in words, once it has, or that it hadn't within <see cref="CompletionTimeout"/>: <see cref="Cancelled"/><br/>
    /// when its wait ended with an <see cref="OperationCanceledException"/> carrying <paramref name="cancelledToken"/>. Any other exception<br/>

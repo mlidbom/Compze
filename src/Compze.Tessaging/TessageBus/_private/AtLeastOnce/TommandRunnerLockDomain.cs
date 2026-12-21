@@ -46,13 +46,13 @@ sealed class TommandRunnerLockDomain(DirectoryInfo? folder = null)
    internal async Task<Guid> OpenAsync(CancellationToken cancellationToken)
    {
       var directory = GetOrCreateDirectory();
-      using var domainIdLock = await CreateLockFamily(directory).LockNamed(DomainIdLockName).TakeAsync("reading or creating the tommand runner lock domain's id", WaitTimeout.Infinite, cancellationToken).caf();
+      using var domainIdLock = await CreateLockFamily(directory).CreateLock(DomainIdLockName).TakeAsync("reading or creating the tommand runner lock domain's id", WaitTimeout.Infinite, cancellationToken).caf();
       return await ReadOrCreateIdAsync(directory, cancellationToken).caf();
    }
 
    ///<summary>Takes the runner lock <paramref name="name"/> for <paramref name="purpose"/> as soon as no other holder holds it.</summary>
    internal Task<IProcessLockHold> TakeRunnerLockAsync(string name, string purpose, CancellationToken cancellationToken) =>
-      CreateLockFamily(GetOrCreateDirectory()).LockNamed(name).TakeAsync(purpose, WaitTimeout.Infinite, cancellationToken);
+      CreateLockFamily(GetOrCreateDirectory()).CreateLock(name).TakeAsync(purpose, WaitTimeout.Infinite, cancellationToken);
 
    static IProcessLockFamily CreateLockFamily(DirectoryInfo directory) => IProcessLockFamily.New(directory.CreateSubdirectory(LocksFolderName));
 

@@ -52,7 +52,7 @@ public interface ILocalTessagingEngine
    /// <b>No tessage is in flight only while nothing else publishes.</b> A tevent committed during the wait, by code other than the<br/>
    /// observers, may or may not be waited for, and one committed after it returns is in flight again. So it is for code that controls<br/>
    /// what runs, such as a specification or a batch step that has finished its own changes.<br/>
-   /// It waits at most 30 seconds for each observer's queue, and throws <see cref="Compze.Threading.Exceptions.AwaitingConditionTimeoutException"/><br/>
+   /// It waits at most 30 seconds for each observer's queue, and throws <see cref="Compze.Threading.Exceptions.ConditionWaitTimeoutException"/><br/>
    /// when one hasn't emptied by then, such as behind an observer that hangs. Once a failure in the engine's own machinery has stopped<br/>
    /// the engine, it throws that failure, as <see cref="Stopped"/> does.</remarks>
    ///<param name="cancellationToken">Ends the wait. The observers go on observing what was published, and a later wait waits for them.</param>

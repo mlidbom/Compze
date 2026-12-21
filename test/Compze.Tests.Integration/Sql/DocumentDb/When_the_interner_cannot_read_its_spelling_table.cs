@@ -37,7 +37,7 @@ public class When_the_interner_cannot_read_its_spelling_table
       var occupied = Guid.NewGuid();
       container.ScopeFactory.ExecuteUnitOfWork(scope => scope.Resolve<IDocumentDbUpdater>().Save(occupied, "stored by another type"));
 
-      MakeSpellingTableUnavailable(container.RootResolver.Resolve<DbPool.IDbPool>().DatabaseFor(database));
+      MakeSpellingTableUnavailable(container.RootResolver.Resolve<DbPool.IDbPool>().GetDatabase(database));
 
       var cold = TypeIdInterner.For(container.RootResolver.Resolve<ITypeIdInternerPersistence>(), map);
       cold.GetLoadedInternedIds(known).Count.Must().Be(0);

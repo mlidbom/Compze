@@ -97,7 +97,7 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_the_domain_datab
    protected static string ExpectedLockHolderDescription => $"held for the memory image state store with its storage in the domain database's tables, by process {Environment.ProcessId} (";
 
    ///<summary>The domain database the tables are in, and its server, as a connection to it names them.</summary>
-   protected string DatabaseDescription => _composition.RootResolver.Resolve<IDbPool>().DatabaseFor(DomainDatabase).GetDatabaseDescription();
+   protected string DatabaseDescription => _composition.RootResolver.Resolve<IDbPool>().GetDatabase(DomainDatabase).GetDatabaseDescription();
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -127,7 +127,7 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_the_domain_datab
    public class when_the_database_session_holding_the_tables_ends() : Given_a_memory_image_of_a_store_stored_in_the_domain_database_holding_its_tables(WaitTimeout.Seconds(10), captureFirstLockConnection: true)
    {
       void EndLockSession() =>
-         ServerDatabaseSessions.EndSession(_composition.RootResolver.Resolve<IDbPool>().DatabaseFor(DomainDatabase), _firstLockConnection!);
+         ServerDatabaseSessions.EndSession(_composition.RootResolver.Resolve<IDbPool>().GetDatabase(DomainDatabase), _firstLockConnection!);
 
       protected override async Task DisposeAsyncInternal()
       {

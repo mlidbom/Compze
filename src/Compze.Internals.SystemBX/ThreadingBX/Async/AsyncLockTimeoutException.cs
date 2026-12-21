@@ -5,7 +5,7 @@ namespace Compze.Internals.SystemBX.ThreadingBX.Async;
 
 public class AsyncLockTimeoutException : Exception
 {
-   readonly IAwaitableMonitor _monitor = IAwaitableMonitor.WithDefaultTimeout();
+   readonly IAwaitableMonitor _monitor = IAwaitableMonitor.New();
    readonly WaitTimeout _stackTraceFetchTimeout;
    string? _blockingThreadStackTrace;
 

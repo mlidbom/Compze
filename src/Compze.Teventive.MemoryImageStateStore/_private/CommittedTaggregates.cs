@@ -102,7 +102,7 @@ sealed class CommittedTaggregates
    ILock TakeIrrevocableCommitLock()
    {
       try { return _commitInstallationMonitor.TakeLock(); }
-      catch(TakeLockTimeoutException timeout)
+      catch(LockTimeoutException timeout)
       {
          Environment.FailFast("The memory image state store timed out installing an irrevocable commit. The process stops because the memory image is behind the committed state.", timeout);
          throw;

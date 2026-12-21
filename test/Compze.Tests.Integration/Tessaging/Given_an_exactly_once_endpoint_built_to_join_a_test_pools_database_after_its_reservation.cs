@@ -52,9 +52,7 @@ public class Given_an_exactly_once_endpoint_built_to_join_a_test_pools_database_
                   .Must().Throw<Exception>().Which;
 
       var poolFailure = thrown.GetBaseException();
-      //todo: Compze.DbPool 0.41.0-alpha writes the option into its message by the sname it had before Compze.Sql.Testing 0.82.0-alpha
-      //   renamed it to TestDatabaseSchemas.CreatedByUsers. Expect the new sname here when Compze takes the DbPool release whose message says it.
-      poolFailure.Message.Must().Contain("TestDatabaseSchemas.CreatedByTheirUsers");
+      poolFailure.Message.Must().Contain("TestDatabaseSchemas.CreatedByUsers");
    }
 
    class AlphaDeclaration : ExactlyOnceEndpointDeclaration<AlphaDeclaration>, IEndpointIdentity

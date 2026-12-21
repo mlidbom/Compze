@@ -37,7 +37,7 @@ public class Given_an_exactly_once_endpoints_database_shared_with_another_proces
                                                                   .Build();
 
    ///<summary>The endpoint's database: the testing host reserves it by the endpoint's id.</summary>
-   IReservedDatabase EndpointDatabase => _rootContainer.RootResolver.Resolve<IDbPool>().DatabaseFor(EndpointHostProcessEndpointIdentity.Id.ToString());
+   IReservedDatabase EndpointDatabase => _rootContainer.RootResolver.Resolve<IDbPool>().GetDatabase(EndpointHostProcessEndpointIdentity.Id.ToString());
 
    ///<summary>The endpoint that the endpoint host process runs, as this process runs it: no handlers, as it runs here only to hold its lock.</summary>
    class LocalEndpoint : ExactlyOnceEndpointDeclaration<EndpointHostProcessEndpointIdentity>
@@ -61,7 +61,7 @@ public class Given_an_exactly_once_endpoints_database_shared_with_another_proces
    async Task<EndpointHostProcessHandle> StartRemoteEndpointAsync()
    {
       var process = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceTessagingComposition,
-                                                    sharedDatabase: await EndpointDatabase.SharedWithAnotherProcessAsync());
+                                                    sharedDatabase: await EndpointDatabase.ShareReservationAsync());
       try
       {
          using var startupCancellation = new CancellationTokenSource(StartupTimeout);

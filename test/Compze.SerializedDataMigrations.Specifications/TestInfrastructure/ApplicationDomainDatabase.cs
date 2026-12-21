@@ -173,7 +173,7 @@ public abstract class ApplicationDomainDatabase : UniversalTestBase
    }
 
    ///<summary>The domain database, as another program reaches it.</summary>
-   protected IReservedDatabase ExternalDatabase => _root.RootResolver.Resolve<IDbPool>().DatabaseFor(DatabaseName);
+   protected IReservedDatabase ExternalDatabase => _root.RootResolver.Resolve<IDbPool>().GetDatabase(DatabaseName);
 
    ///<summary>The snapshot the book's row stores, as another program reads it.</summary>
    protected string GetStoredSnapshot()

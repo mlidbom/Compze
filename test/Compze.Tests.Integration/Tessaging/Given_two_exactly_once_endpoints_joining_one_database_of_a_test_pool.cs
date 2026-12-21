@@ -51,7 +51,7 @@ public abstract class Given_two_exactly_once_endpoints_joining_one_database_of_a
    protected IReadOnlyList<string> GetInboxTableNames()
    {
       var schemaPredicate = TestEnv.SqlLayer.ValueFor(msSql: "TABLE_SCHEMA = SCHEMA_NAME()", pgSql: "table_schema = current_schema()", mySql: "TABLE_SCHEMA = DATABASE()");
-      using var connection = _rootContainer.RootResolver.Resolve<DbPool.IDbPool>().DatabaseFor(DomainDatabaseName).OpenConnection();
+      using var connection = _rootContainer.RootResolver.Resolve<DbPool.IDbPool>().GetDatabase(DomainDatabaseName).OpenConnection();
       using var command = connection.CreateCommand();
       command.CommandText = $"SELECT LOWER(TABLE_NAME) FROM INFORMATION_SCHEMA.TABLES WHERE {schemaPredicate} AND LOWER(TABLE_NAME) LIKE '%inboxtessages'";
       using var reader = command.ExecuteReader();

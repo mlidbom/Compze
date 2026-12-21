@@ -32,7 +32,7 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
                                                       it => it.RemoveFirstUnobservedHandlingFailure(tessageType),
                                                       timeout: timeout).caf();
       }
-      catch(AwaitingConditionTimeoutException e)
+      catch(ConditionWaitTimeoutException e)
       {
          throw _state.Read(it => new AwaitHandlingFailureTimeoutException(innerException: e, awaitedTessageType: tessageType, timeout: timeout,
                                                                                     unobservedHandlingFailures: it.GetUnobservedHandlingFailures(), tessagesInFlight: it.GetTessagesInFlight()));
@@ -45,7 +45,7 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       {
          await _state.AwaitAsync(it => it.HasNoTessagesInFlight(), timeout: timeoutOverride ?? WaitTimeout.Seconds(10)).caf();
       }
-      catch(AwaitingConditionTimeoutException e)
+      catch(ConditionWaitTimeoutException e)
       {
          throw _state.Read(it => new AwaitNoTessagesInFlightTimeoutException(innerException: e, tessagesInFlight: it.GetTessagesInFlight(), pendingObservations: it.GetPendingObservations(), backlogsBeingLoaded: it.BacklogsBeingLoaded, outboxNumberingsDue: it.OutboxNumberingsDue,
                                                                                       pendingConnectionPeerIds: [..it.PendingConnectionPeerIds]));

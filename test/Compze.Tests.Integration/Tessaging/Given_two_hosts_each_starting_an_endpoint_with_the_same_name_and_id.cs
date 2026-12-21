@@ -86,7 +86,7 @@ public abstract class Given_two_hosts_each_starting_an_endpoint_with_the_same_na
       }
 
       ///<summary>The domain database the endpoints share, and its server, as a connection to it names them.</summary>
-      string DomainDatabase => _rootContainer.RootResolver.Resolve<IDbPool>().DatabaseFor(ContestedEndpointDeclaration.Id.ToString()).GetDatabaseDescription();
+      string DomainDatabase => _rootContainer.RootResolver.Resolve<IDbPool>().GetDatabase(ContestedEndpointDeclaration.Id.ToString()).GetDatabaseDescription();
 
       [PCT] public void its_start_fails_with_an_EndpointAlreadyRunningInAnotherProcessException() =>
          _rejection.Must().BeAssignableTo<EndpointAlreadyRunningInAnotherProcessException>();

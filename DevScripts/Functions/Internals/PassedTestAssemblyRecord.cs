@@ -59,7 +59,7 @@ class PassedTestAssemblyRecord : IDisposable
    {
       var fullPath = Path.GetFullPath(path);
       var mutexName = $"Compze.TestAssembliesThatPassed.{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fullPath.ToUpperInvariant())))}";
-      _file = IProcessShared.Local(mutexName, new PassedTestAssemblyRecordFile(fullPath));
+      _file = IProcessShared.NewLocal(mutexName, new PassedTestAssemblyRecordFile(fullPath));
    }
 
    public void Dispose() => _file.Dispose();

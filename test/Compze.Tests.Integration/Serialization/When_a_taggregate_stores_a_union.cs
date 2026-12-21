@@ -172,7 +172,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
 
    void ChangeStoredCreationTevent(Action<JsonObject> change)
    {
-      using var connection = _teventDatabaseReservation!.RootResolver.Resolve<IDbPool>().DatabaseFor(TeventDatabase).OpenConnection();
+      using var connection = _teventDatabaseReservation!.RootResolver.Resolve<IDbPool>().GetDatabase(TeventDatabase).OpenConnection();
 
       using var read = connection.CreateCommand();
       read.CommandText = "SELECT InsertionOrder, Tevent FROM Tevent";

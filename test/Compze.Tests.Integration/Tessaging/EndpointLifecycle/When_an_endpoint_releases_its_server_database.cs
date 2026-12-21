@@ -87,7 +87,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
          var poolBuilder = TestEnv.DIContainer.CreateTestingContainerBuilder();
          poolBuilder.Registrar.RegisterMatrixDbPoolIfNeeded(AdministrationReservation);
          _pool = poolBuilder.Build();
-         _administrator = _pool.RootResolver.Resolve<IDbPool>().DatabaseFor("database administration").OpenIndependentSession();
+         _administrator = _pool.RootResolver.Resolve<IDbPool>().GetDatabase("database administration").OpenIndependentSession();
          _connectionString = GetApplicationConnectionString(_administrator switch
          {
             SqlConnection sqlServer => new SqlConnectionStringBuilder(sqlServer.ConnectionString) { InitialCatalog = _name, UserID = _name, Password = _password, IntegratedSecurity = false },

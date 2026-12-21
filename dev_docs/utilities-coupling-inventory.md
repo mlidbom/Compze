@@ -85,8 +85,8 @@ No Compze code grants its internals to a utility. The utilities' grants:
 
 | Grant | Internal members used | After the move |
 |---|---|---|
-| Threading → Internals.SystemCE | The constructors of `TaskAwaitableResumingOnTheThreadPool`, `TaskAwaitableResumingOnTheThreadPool<T>`, `ValueTaskAwaitableResumingOnTheThreadPool`, `ValueTaskAwaitableResumingOnTheThreadPool<T>` and `AsyncDisposableResumingOnTheThreadPool`: five, all in `ConfigureAwaitBX.cs`, SystemCE's `caf()`. | **The only grant that crosses the boundary.** Gone with step 1. |
-| Threading → Threading.Interprocess | `StartedWait` (3 files), `AwaitableShared<T>`, `Shared<T>`, `TakeLockTimeoutException`'s constructor, `SetBlockingThreadsDisposeStackTrace` and `WhileRestoringCallerLocks`, Threading's own internal `TimeSpanBX.Min`. | Stays, within the Threading family: Interprocess still requires that exact version of Threading. |
+| Threading → Internals.SystemCE | The constructors of `ThreadPoolResumingTaskAwaitable`, `ThreadPoolResumingTaskAwaitable<T>`, `ThreadPoolResumingValueTaskAwaitable`, `ThreadPoolResumingValueTaskAwaitable<T>` and `ThreadPoolResumingAsyncDisposable`: five, all in `ConfigureAwaitBX.cs`, SystemCE's `caf()`. | **The only grant that crosses the boundary.** Gone with step 1. |
+| Threading → Threading.Interprocess | `StartedWait` (3 files), `AwaitableShared<T>`, `Shared<T>`, `LockTimeoutException`'s constructor, `SetBlockingThreadsDisposeStackTrace` and `WhileRestoringCallerLocks`, Threading's own internal `TimeSpanBX.Min`. | Stays, within the Threading family: Interprocess still requires that exact version of Threading. |
 | Threading, Threading.Interprocess → Threading.InternalSpecifications | Specifications. | Moves along. |
 | xUnit → xUnitBDD, xUnitMatrix | `ConstructorArgumentForwardingTestCase`'s constructor; `TestCaseDetails` (xUnitBDD only). | Stays, within the xUnit family. |
 

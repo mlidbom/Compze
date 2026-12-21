@@ -24,8 +24,8 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var poolRoot = builder.Build();
-      var database = poolRoot.RootResolver.Resolve<DbPool.IDbPool>().DatabaseFor("externally gated tommand worker");
-      var sharedDatabase = await database.SharedWithAnotherProcessAsync();
+      var database = poolRoot.RootResolver.Resolve<DbPool.IDbPool>().GetDatabase("externally gated tommand worker");
+      var sharedDatabase = await database.ShareReservationAsync();
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(55));
       var token = timeout.Token;
       var account = _workDirectory.Directory.CreateSubdirectory("account");

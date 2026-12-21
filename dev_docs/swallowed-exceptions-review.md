@@ -412,7 +412,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
 
 - **Where:** `src/Compze.Teventive.TeventStore/TeventStore.PersistMigrations.cs:99` and `:236`.
 - **What it swallows:** `IsRecoverableSqlException` matches the message text "TIMEOUT" or "DEADLOCK". That takes in
-  Compze's own timeouts (`AwaitingConditionTimeoutException`, a transaction timeout), and misses localized server
+  Compze's own timeouts (`ConditionWaitTimeoutException`, a transaction timeout), and misses localized server
   messages. The retries are bounded, and the failure then surfaces in the aggregate, so this only delays it.
 - **What should happen:** filter by provider error code, per SQL layer.
 
