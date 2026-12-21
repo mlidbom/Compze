@@ -11,6 +11,7 @@ create them stay plain: `editor.OpenDocument(path)` returns an `OpenDocumentTomm
 **Why:** Magnus, 2026-12-21, with the go for endpoint-addressed typermedia: "Make sure to use a naming standard for tapi
 types: *Resource, *Tommand, *Tuery".
 
-**How to apply:** to every new tapi type, and to those I touch when renaming breaks no consumer. The typermedia pages'
-samples follow it since 2026-12-21. Older names that don't: the administration API's public `FailedTessage` and
-`FailedTessagesPage`, the TessageBus pages' samples such as `RegisterAccount`, and the AccountManagement sample.
+**How to apply:** to every new tapi type. Renaming the older ones, 15 public types and several samples, waits for Magnus's
+answer on [Rename the older tapi types to *Resource, *Tuery and *Tommand](cloyt:topic?id=b05a3e1821b448aaa921b3d1c1f75e8f),
+which lists them. To find them all, look for every class that derives from a tuery or tommand type, strictly-local ones
+included: my first list missed `DocumentDbApi`, `TeventStoreApi` and the `...Link` types.
