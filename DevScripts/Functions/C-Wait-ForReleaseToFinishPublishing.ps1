@@ -5,6 +5,8 @@ function C-Wait-ForReleaseToFinishPublishing {
     .DESCRIPTION
     Returns as soon as both jobs succeed, even if nuget-org or website is still running.
     Throws with the run URL if packing or publishing fails, a required job is skipped, or 15 minutes elapse.
+    Throws after 3 minutes if GitHub hasn't started the run. Start Create Releases again then: a run that GitHub starts
+    late finds every package released by then, and releases nothing.
 
     It writes which run it follows, with its URL, at the start, and the reason when it fails, to the information stream,
     which *> captures, never to the output stream.
@@ -41,6 +43,7 @@ function C-Wait-ForReleaseToFinishPublishing {
             }
             if (!$pending) { return }
             if ($run.status -eq 'completed') { throw "$($run.url) completed without success for $($pending -join ', ')." }
+            if (IsGitHubLateToStart $run) { throw "GitHub hasn't started $($run.url) in 3 minutes. Start it again: gh workflow run publish-nuget.yml --repo $repository --ref main -f commit=$($run.headSha)" }
             if ($elapsed.Elapsed.TotalMinutes -ge 15) { throw "Timed out after 15 minutes waiting for $($pending -join ', ') in $($run.url)." }
             Start-Sleep -Seconds 10
             $run = GetCreateReleasesRun $repository $RunId

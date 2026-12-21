@@ -5,9 +5,14 @@
 . "$PSScriptRoot/GitHubReads.ps1"
 
 function GetCreateReleasesRun([string]$Repository, [long]$RunId) {
-    $run = InvokeGitHubRead 'run', 'view', $RunId, '--repo', $Repository, '--json', 'workflowName,url,status,jobs,number,headSha,createdAt' | ConvertFrom-Json
+    $run = InvokeGitHubRead 'run', 'view', $RunId, '--repo', $Repository, '--json', 'workflowName,url,status,jobs,number,headSha,createdAt,startedAt' | ConvertFrom-Json
     if ($run.workflowName -cne 'Create Releases') { throw "$($run.url) is a '$($run.workflowName)' run. Expected Create Releases." }
     return $run
+}
+
+function IsGitHubLateToStart($Run) {
+    # By GitHub's documentation, a run that waits for another in its concurrency group is 'pending', not 'queued': it isn't late.
+    return $Run.status -eq 'queued' -and !$Run.jobs -and ([DateTimeOffset]::UtcNow - [DateTimeOffset]$Run.startedAt).TotalMinutes -ge 3
 }
 
 function GetReleaseJob($Run, [string]$JobName) {
