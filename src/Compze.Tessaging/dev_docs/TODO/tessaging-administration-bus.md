@@ -191,14 +191,14 @@ public static class EndpointAdministration
 ///A page of the tessages an endpoint's inbox has marked failed. No order is promised.
 public sealed class FailedTessagesPage
 {
-   public IReadOnlyCollection<FailedTessage> FailedTessages { get; }
+   public IReadOnlyCollection<FailedTessageResource> FailedTessages { get; }
 
    ///The next page, or null on the last.
    public IAdministrationTuery<FailedTessagesPage>? Next { get; }
 }
 
 ///A tessage the endpoint's inbox marked failed: its retry policy gave up on it, and it waits for an administrator.
-public sealed class FailedTessage
+public sealed class FailedTessageResource
 {
    public TessageId Id { get; }
    ///The endpoint itself, for what it sent itself.
@@ -540,7 +540,7 @@ Each builds with no warnings, passes the full suite on MsSql, PgSql and MySql, a
 alone. Specified through the public API only.
 
 1. **This endpoint's failed tessages, in its own process:** `ITessagingAdministration.Navigator`, navigating
-   `EndpointAdministration.FailedTessages`, `FailedTessagesPage` and `FailedTessage` with its `Retry` tommand, navigated with
+   `EndpointAdministration.FailedTessages`, `FailedTessagesPage` and `FailedTessageResource` with its `Retry` tommand, navigated with
    `IAdministrationNavigator`; `ITessageHandlingAttemptFailed` and `ITessageMarkedFailed`, typed and untyped, published through a
    bounded queue and the administration dispatcher, and observed in the endpoint's own process through
    `ObserveAdministrationTevents`, with the republication at each start; the mark's time on the inbox row. No transport. For

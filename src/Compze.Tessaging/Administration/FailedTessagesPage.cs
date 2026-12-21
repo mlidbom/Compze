@@ -4,13 +4,13 @@ namespace Compze.Tessaging.Administration;
 ///<remarks>A retried tessage marked failed again moves to its new mark time. A reader following <see cref="Next"/> can see it twice.</remarks>
 public sealed class FailedTessagesPage
 {
-   internal FailedTessagesPage(IReadOnlyList<FailedTessage> failedTessages, IAdministrationTuery<FailedTessagesPage>? next)
+   internal FailedTessagesPage(IReadOnlyList<FailedTessageResource> failedTessages, IAdministrationTuery<FailedTessagesPage>? next)
    {
       FailedTessages = failedTessages;
       Next = next;
    }
 
-   public IReadOnlyList<FailedTessage> FailedTessages { get; }
+   public IReadOnlyList<FailedTessageResource> FailedTessages { get; }
 
    ///<summary>The tuery of the next page: null on the last.</summary>
    public IAdministrationTuery<FailedTessagesPage>? Next { get; }

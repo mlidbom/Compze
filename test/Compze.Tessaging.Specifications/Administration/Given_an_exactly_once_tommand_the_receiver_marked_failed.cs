@@ -49,7 +49,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
    ///<summary>What a specification does once the Receiver has marked the first tommand failed, while the host runs.</summary>
    protected virtual Task ActAfterFailureAsync() => Task.CompletedTask;
 
-   protected FailedTessage FailedTommand => _receiversFailedTessages.FailedTessages.Single();
+   protected FailedTessageResource FailedTommand => _receiversFailedTessages.FailedTessages.Single();
 
    protected AggregateException? HostDisposalException => _hostDisposalException;
 
@@ -140,9 +140,9 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
 
    public class when_looking_up_one_tessage : Given_an_exactly_once_tommand_the_receiver_marked_failed
    {
-      Option<FailedTessage> _failed = null!, _handled = null!, _afterRetry = null!;
-      Option<FailedTessage<IExactlyOnceTommand>> _typed = null!, _typedAfterRetry = null!;
-      Option<FailedTessage<IExactlyOnceTevent>> _wrongType = null!;
+      Option<FailedTessageResource> _failed = null!, _handled = null!, _afterRetry = null!;
+      Option<FailedTessageResource<IExactlyOnceTommand>> _typed = null!, _typedAfterRetry = null!;
+      Option<FailedTessageResource<IExactlyOnceTevent>> _wrongType = null!;
 
       protected override async Task ActAfterFailureAsync()
       {
@@ -159,13 +159,13 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
          _typedAfterRetry = await administration.GetAsync(typedById);
       }
 
-      [PCT] public void the_failed_tessage_is_found_by_id() => ((Option<FailedTessage>.Some)_failed).Value.Id.Must().Be(FailedTommand.Id);
+      [PCT] public void the_failed_tessage_is_found_by_id() => ((Option<FailedTessageResource>.Some)_failed).Value.Id.Must().Be(FailedTommand.Id);
       [PCT] public void the_typed_lookup_deserializes_an_assignable_tommand() =>
-         ((NumberedExactlyOnceTommand)((Option<FailedTessage<IExactlyOnceTommand>>.Some)_typed).Value.Tessage).Number.Must().Be(1);
-      [PCT] public void a_tessage_that_succeeded_has_no_failure() => _handled.Must().BeExactType<Option<FailedTessage>.None>();
-      [PCT] public void the_wrong_tessage_type_has_no_match() => _wrongType.Must().BeExactType<Option<FailedTessage<IExactlyOnceTevent>>.None>();
-      [PCT] public void a_successful_retry_removes_the_failure() => _afterRetry.Must().BeExactType<Option<FailedTessage>.None>();
-      [PCT] public void a_successful_retry_removes_the_typed_failure() => _typedAfterRetry.Must().BeExactType<Option<FailedTessage<IExactlyOnceTommand>>.None>();
+         ((NumberedExactlyOnceTommand)((Option<FailedTessageResource<IExactlyOnceTommand>>.Some)_typed).Value.Tessage).Number.Must().Be(1);
+      [PCT] public void a_tessage_that_succeeded_has_no_failure() => _handled.Must().BeExactType<Option<FailedTessageResource>.None>();
+      [PCT] public void the_wrong_tessage_type_has_no_match() => _wrongType.Must().BeExactType<Option<FailedTessageResource<IExactlyOnceTevent>>.None>();
+      [PCT] public void a_successful_retry_removes_the_failure() => _afterRetry.Must().BeExactType<Option<FailedTessageResource>.None>();
+      [PCT] public void a_successful_retry_removes_the_typed_failure() => _typedAfterRetry.Must().BeExactType<Option<FailedTessageResource<IExactlyOnceTommand>>.None>();
    }
 
    public class when_reading_by_tessage_type : Given_an_exactly_once_tommand_the_receiver_marked_failed

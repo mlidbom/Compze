@@ -277,9 +277,9 @@ must find or await that job, use an idempotent request, or return an uncertain r
    operation. Keep the stable business key for any outside action that still needs reconciliation. The original
    failure and its domain outcome remain facts.
 
-**Terminal outcomes.** `FailedTessage.Retry` is absent on a terminally failed nontransactional tommand.
+**Terminal outcomes.** `FailedTessageResource.Retry` is absent on a terminally failed nontransactional tommand.
 The receiver also refuses to reopen it. The domain can resume by sending a fresh request. Transactional failures
-retain their retry action. [Failed resource](../../Administration/FailedTessage.cs)
+retain their retry action. [Failed resource](../../Administration/FailedTessageResource.cs)
 
 ## Delivery order, cost and alternatives
 

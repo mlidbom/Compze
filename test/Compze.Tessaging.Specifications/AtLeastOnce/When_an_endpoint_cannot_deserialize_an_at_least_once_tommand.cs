@@ -81,7 +81,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
    {
       protected override RetryPolicy RetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.FromMinutes(5));
 
-      FailedTessage _failedStep = null!;
+      FailedTessageResource _failedStep = null!;
       string _recordedFailureMessage = null!;
       int _nextHandledStep;
 

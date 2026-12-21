@@ -94,7 +94,7 @@ class AccountManagementEndpointDeclaration : ExactlyOnceEndpointDeclaration<Acco
       .ForTevent(async (IAccountTevent tevent, IUnitOfWorkResolver unitOfWork) => ...);
 
    protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-      .ForTuery((AccountTuery tuery) => ...);
+      .ForTuery((GetAccountTuery tuery) => ...);
 }
 
 class ProductionEnvironment : IEndpointEnvironment

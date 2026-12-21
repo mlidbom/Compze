@@ -393,7 +393,7 @@ Per rung:
   is cancelled (`IEndpoint.StopAsync(CancellationToken)`) stops handling at once, in whichever phase it is,
   and cancels the token passed to the running handlers. A handling attempt that fails once handling has
   stopped doesn't count, and its tessage is left UnHandled the same way.
-- **Retrying a failed tessage handles it exactly once, out of order.** An administrator's retry (`FailedTessage.Retry`) is
+- **Retrying a failed tessage handles it exactly once, out of order.** An administrator's retry (`FailedTessageResource.Retry`) is
   one conditional update from `Failed` to `UnHandled`, with the failing duration back to zero. The update that changed the
   row then reads the row's type and body, which never change, and the inbox enqueues the tessage as any other: at the end
   of the queue for `HandlingOrder.Ordered`, dispatched as soon as it is ready for `HandlingOrder.Unordered`.

@@ -58,7 +58,7 @@ public interface ITessageHandlingAttemptFailed<out TTessage> : ITessageHandlingA
 
 ///<summary>The endpoint's inbox marked a tessage failed: its handling kept failing until the endpoint's<br/>
 /// <see cref="Endpoints.ExactlyOnce.RetryPolicy"/> gave up on it. The inbox doesn't handle it again until it is retried<br/>
-/// (<see cref="FailedTessage.Retry"/>).</summary>
+/// (<see cref="FailedTessageResource.Retry"/>).</summary>
 ///<remarks>Published once the mark has committed and the inbox has released the tessage, so that a retry it prompts takes<br/>
 /// effect. Published again after each start of the endpoint, for each tessage still marked failed, so that a mark whose<br/>
 /// publication the end of the endpoint's process cut short still reaches its observers: an observer must handle the same mark<br/>
@@ -80,7 +80,7 @@ public interface ITessageMarkedFailed : IAdministrationTevent
    ///<summary>How long the tessage's handling had been failing when the endpoint's retry policy gave up on it.</summary>
    TimeSpan FailingDuration { get; }
 
-   ///<summary>When the inbox marked the tessage failed, as its administration lists it: <see cref="FailedTessage.MarkedFailedAt"/>.</summary>
+   ///<summary>When the inbox marked the tessage failed, as its administration lists it: <see cref="FailedTessageResource.MarkedFailedAt"/>.</summary>
    DateTimeOffset MarkedFailedAt { get; }
 
    ///<summary>What the last failed attempt to handle the tessage failed with.</summary>

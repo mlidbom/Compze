@@ -34,7 +34,7 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
       var page = await administration.GetAsync(EndpointAdministration.FailedTessagesOf<UnorderedTevent>());
       page.FailedTessages.Single().Tessage.Number.Must().Be(42);
       var byId = await administration.GetAsync(EndpointAdministration.FailedTessageWithId<UnorderedTevent>(tevent.Id));
-      ((Option<FailedTessage<UnorderedTevent>>.Some)byId).Value.Tessage.Number.Must().Be(42);
+      ((Option<FailedTessageResource<UnorderedTevent>>.Some)byId).Value.Tessage.Number.Must().Be(42);
    }
 
    [PCT] public async Task reopening_without_the_inner_type_mapping_preserves_untyped_reads_and_replay()
@@ -52,10 +52,10 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
       var administration = receiver.ServiceLocator.Resolve<ITessagingAdministration>().Navigator;
       (await administration.GetAsync(EndpointAdministration.FailedTessages)).FailedTessages.Single().Id.Must().Be(tevent.Id);
       var untyped = await administration.GetAsync(EndpointAdministration.FailedTessageWithId(tevent.Id));
-      ((Option<FailedTessage>.Some)untyped).Value.Retry.Must().NotBeNull();
+      ((Option<FailedTessageResource>.Some)untyped).Value.Retry.Must().NotBeNull();
       (await administration.GetAsync(EndpointAdministration.FailedTessagesOf<UnorderedTevent>())).FailedTessages.Must().BeEmpty();
       var typed = await administration.GetAsync(EndpointAdministration.FailedTessageWithId<UnorderedTevent>(tevent.Id));
-      typed.Must().BeExactType<Option<FailedTessage<UnorderedTevent>>.None>();
+      typed.Must().BeExactType<Option<FailedTessageResource<UnorderedTevent>>.None>();
    }
 
    async Task<(IAdministrationNavigator Administration, UnorderedTevent Tevent)> PublishAndAwaitFailureAsync()

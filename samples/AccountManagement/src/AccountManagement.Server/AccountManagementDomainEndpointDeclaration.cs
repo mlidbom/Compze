@@ -47,6 +47,6 @@ public class AccountManagementDomainEndpointDeclaration : ExactlyOnceEndpointDec
               .HandleTaggregate<Account, IAccountTevent>(dependencies => new Account(dependencies));
 
       endpoint.RegisterDocumentDb()
-              .HandleDocumentType<TeventStoreApi.TueryApi.TaggregateLink<Account>>();
+              .HandleDocumentType<TeventStoreApi.TueryApi.GetTaggregateForUpdateTuery<Account>>();
    }
 }

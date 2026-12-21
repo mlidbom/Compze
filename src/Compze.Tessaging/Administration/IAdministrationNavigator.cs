@@ -4,7 +4,7 @@ namespace Compze.Tessaging.Administration;
 /// the administration API's tueries and tommands, so it can't be passed a tessage of the application's typermedia APIs, nor<br/>
 /// the application's navigator one of the administration API's.</summary>
 ///<remarks>Entry tueries are on <see cref="EndpointAdministration"/>; each resource holds the tueries and tommands that go on<br/>
-/// from it, such as <see cref="FailedTessagesPage.Next"/> and <see cref="FailedTessage.Retry"/>. Navigating within a<br/>
+/// from it, such as <see cref="FailedTessagesPage.Next"/> and <see cref="FailedTessageResource.Retry"/>. Navigating within a<br/>
 /// transaction fails, as it does on every navigator of remote APIs.</remarks>
 public interface IAdministrationNavigator
 {

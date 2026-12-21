@@ -11,21 +11,21 @@ public partial class DocumentDbApi
 
    public partial class TueryApi
    {
-      public TryGetDocument<TDocument> TryGet<TDocument>(Guid id) where TDocument : class, IEntity => new(id.ToString());
+      public TryGetDocumentTuery<TDocument> TryGet<TDocument>(Guid id) where TDocument : class, IEntity => new(id.ToString());
 
-      public TryGetDocument<TDocument> TryGet<TDocument>(string id) where TDocument : class => new(id);
+      public TryGetDocumentTuery<TDocument> TryGet<TDocument>(string id) where TDocument : class => new(id);
 
-      public GetDocumentForUpdate<TDocument> GetForUpdate<TDocument>(Guid id) where TDocument : class => new(id);
+      public GetDocumentForUpdateTuery<TDocument> GetForUpdate<TDocument>(Guid id) where TDocument : class => new(id);
 
-      public GetReadOnlyCopyOfDocument<TDocument> GetReadOnlyCopy<TDocument>(Guid id) where TDocument : class => new(id);
+      public GetReadOnlyCopyOfDocumentTuery<TDocument> GetReadOnlyCopy<TDocument>(Guid id) where TDocument : class => new(id);
    }
 
    public partial class Tommand
    {
-      public SaveDocument<TDocument> Save<TDocument>(string key, TDocument account) where TDocument : class => new(key, account);
+      public SaveDocumentTommand<TDocument> Save<TDocument>(string key, TDocument account) where TDocument : class => new(key, account);
 
-      public SaveDocument<TDocument> Save<TDocument>(TDocument account) where TDocument : class, IEntity => new(account.Id.ToString(), account);
+      public SaveDocumentTommand<TDocument> Save<TDocument>(TDocument account) where TDocument : class, IEntity => new(account.Id.ToString(), account);
 
-      public DeleteDocument<TDocument> Delete<TDocument>(string key) where TDocument : class => new(key);
+      public DeleteDocumentTommand<TDocument> Delete<TDocument>(string key) where TDocument : class => new(key);
    }
 }

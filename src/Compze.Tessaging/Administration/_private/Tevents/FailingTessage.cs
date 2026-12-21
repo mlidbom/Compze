@@ -25,7 +25,7 @@ class FailingTessage
    internal int FailedHandlingAttempts { get; }
    internal TimeSpan FailingDuration { get; }
 
-   ///<summary>The full name of the tessage's type, as the endpoint's administration lists it (see <see cref="FailedTessage.TessageTypeName"/>).</summary>
+   ///<summary>The full name of the tessage's type, as the endpoint's administration lists it (see <see cref="FailedTessageResource.TessageTypeName"/>).</summary>
    internal string TypeName => _type.GetFullNameCompilable();
 
    ///<summary>The application tessage, unwrapped for tevents, or null if deserialization failed.</summary>

@@ -8,49 +8,49 @@ public partial class DocumentDbApi
 {
    public partial class TueryApi
    {
-      public class GetDocumentForUpdate<TDocument> : StrictlyLocal.Tueries.StrictlyLocalTuery<GetDocumentForUpdate<TDocument>, TDocument> where TDocument : class
+      public class GetDocumentForUpdateTuery<TDocument> : StrictlyLocal.Tueries.StrictlyLocalTuery<GetDocumentForUpdateTuery<TDocument>, TDocument> where TDocument : class
       {
-         internal GetDocumentForUpdate(Guid id) => Id = id;
+         internal GetDocumentForUpdateTuery(Guid id) => Id = id;
          Guid Id { get; set; }
 
          internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery(
-            (GetDocumentForUpdate<TDocument> tuery, IDocumentDbUpdater updater) => updater.GetForUpdate<TDocument>(tuery.Id));
+            (GetDocumentForUpdateTuery<TDocument> tuery, IDocumentDbUpdater updater) => updater.GetForUpdate<TDocument>(tuery.Id));
       }
 
       ///<summary>Returns <see cref="Option{T}.Some"/> with the requested document, or <see cref="Option{T}.None"/> when its key is absent.</summary>
-      public class TryGetDocument<TDocument> : StrictlyLocal.Tueries.StrictlyLocalTuery<TryGetDocument<TDocument>, Option<TDocument>> where TDocument : class
+      public class TryGetDocumentTuery<TDocument> : StrictlyLocal.Tueries.StrictlyLocalTuery<TryGetDocumentTuery<TDocument>, Option<TDocument>> where TDocument : class
       {
-         internal TryGetDocument(string id) => Id = id;
+         internal TryGetDocumentTuery(string id) => Id = id;
          string Id { get; set; }
 
          internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery(
-            Option<TDocument> (TryGetDocument<TDocument> tuery, IDocumentDbReader reader) => reader.TryGet<TDocument>(tuery.Id, out var document) ? document : Option.None);
+            Option<TDocument> (TryGetDocumentTuery<TDocument> tuery, IDocumentDbReader reader) => reader.TryGet<TDocument>(tuery.Id, out var document) ? document : Option.None);
       }
 
-      public class GetReadOnlyCopyOfDocument<TDocument> : StrictlyLocal.Tueries.StrictlyLocalTuery<GetReadOnlyCopyOfDocument<TDocument>, TDocument> where TDocument : class
+      public class GetReadOnlyCopyOfDocumentTuery<TDocument> : StrictlyLocal.Tueries.StrictlyLocalTuery<GetReadOnlyCopyOfDocumentTuery<TDocument>, TDocument> where TDocument : class
       {
-         internal GetReadOnlyCopyOfDocument(Guid id) => Id = id;
+         internal GetReadOnlyCopyOfDocumentTuery(Guid id) => Id = id;
          Guid Id { get; set; }
 
          internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery(
-            (GetReadOnlyCopyOfDocument<TDocument> tuery, IDocumentDbReader reader) => reader.Get<TDocument>(tuery.Id));
+            (GetReadOnlyCopyOfDocumentTuery<TDocument> tuery, IDocumentDbReader reader) => reader.Get<TDocument>(tuery.Id));
       }
    }
 
    public partial class Tommand
    {
-      public class DeleteDocument<TDocument> : StrictlyLocal.Tommands.StrictlyLocalTommand where TDocument : class
+      public class DeleteDocumentTommand<TDocument> : StrictlyLocal.Tommands.StrictlyLocalTommand where TDocument : class
       {
-         internal DeleteDocument(string key) => Key = key;
+         internal DeleteDocumentTommand(string key) => Key = key;
          string Key { get; }
 
          internal static void RegisterHandler(ITypermediaTommandHandlerRegistrar registrar) => registrar.ForTommand(
-            (DeleteDocument<TDocument> command, IDocumentDbUpdater updater) => updater.Delete<TDocument>(command.Key));
+            (DeleteDocumentTommand<TDocument> command, IDocumentDbUpdater updater) => updater.Delete<TDocument>(command.Key));
       }
 
-      public class SaveDocument<TDocument> : StrictlyLocal.Tommands.StrictlyLocalTommand where TDocument : class
+      public class SaveDocumentTommand<TDocument> : StrictlyLocal.Tommands.StrictlyLocalTommand where TDocument : class
       {
-         internal SaveDocument(string key, TDocument entity)
+         internal SaveDocumentTommand(string key, TDocument entity)
          {
             Key = key;
             Entity = entity;
@@ -60,17 +60,17 @@ public partial class DocumentDbApi
          TDocument Entity { get; }
 
          internal static void RegisterHandler(ITypermediaTommandHandlerRegistrar registrar) => registrar.ForTommand(
-            (SaveDocument<TDocument> command, IDocumentDbUpdater updater) => updater.Save(command.Key, command.Entity));
+            (SaveDocumentTommand<TDocument> command, IDocumentDbUpdater updater) => updater.Save(command.Key, command.Entity));
       }
    }
 
    public static void HandleDocumentType<TDocument>(ITypermediaHandlerRegistrar registrar) where TDocument : class
    {
-      TueryApi.TryGetDocument<TDocument>.RegisterHandler(registrar.Tueries);
-      TueryApi.GetReadOnlyCopyOfDocument<TDocument>.RegisterHandler(registrar.Tueries);
-      TueryApi.GetDocumentForUpdate<TDocument>.RegisterHandler(registrar.Tueries);
-      Tommand.SaveDocument<TDocument>.RegisterHandler(registrar.Tommands);
-      Tommand.DeleteDocument<TDocument>.RegisterHandler(registrar.Tommands);
+      TueryApi.TryGetDocumentTuery<TDocument>.RegisterHandler(registrar.Tueries);
+      TueryApi.GetReadOnlyCopyOfDocumentTuery<TDocument>.RegisterHandler(registrar.Tueries);
+      TueryApi.GetDocumentForUpdateTuery<TDocument>.RegisterHandler(registrar.Tueries);
+      Tommand.SaveDocumentTommand<TDocument>.RegisterHandler(registrar.Tommands);
+      Tommand.DeleteDocumentTommand<TDocument>.RegisterHandler(registrar.Tommands);
    }
 
 }

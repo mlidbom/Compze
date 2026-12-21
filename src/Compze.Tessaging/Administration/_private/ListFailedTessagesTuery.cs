@@ -23,18 +23,18 @@ abstract class FailedTessagesPageTuery<TPage>(FailedTessagesCursor cursor) : Rem
    protected abstract TPage Page(EndpointUnderAdministration endpoint, IEnumerable<ITessagingSqlLayer.FailedTessage> rows, FailedTessagesCursor? next);
 }
 
-sealed class FailedTessagesPageLink(FailedTessagesCursor cursor) : FailedTessagesPageTuery<FailedTessagesPage>(cursor)
+sealed class ListFailedTessagesTuery(FailedTessagesCursor cursor) : FailedTessagesPageTuery<FailedTessagesPage>(cursor)
 {
    protected override Type? TessageType => null;
 
    protected override FailedTessagesPage Page(EndpointUnderAdministration endpoint, IEnumerable<ITessagingSqlLayer.FailedTessage> rows, FailedTessagesCursor? next) =>
-      new([..rows.Select(it => new FailedTessage(it, endpoint.Id))], next == null ? null : new FailedTessagesPageLink(next));
+      new([..rows.Select(it => new FailedTessageResource(it, endpoint.Id))], next == null ? null : new ListFailedTessagesTuery(next));
 }
 
-sealed class FailedTessagesPageLink<TTessage>(FailedTessagesCursor cursor) : FailedTessagesPageTuery<FailedTessagesPage<TTessage>>(cursor) where TTessage : ITessage
+sealed class ListFailedTessagesTuery<TTessage>(FailedTessagesCursor cursor) : FailedTessagesPageTuery<FailedTessagesPage<TTessage>>(cursor) where TTessage : ITessage
 {
    protected override Type TessageType => typeof(TTessage);
 
    protected override FailedTessagesPage<TTessage> Page(EndpointUnderAdministration endpoint, IEnumerable<ITessagingSqlLayer.FailedTessage> rows, FailedTessagesCursor? next) =>
-      new([..rows.Select(it => new FailedTessage<TTessage>(it, endpoint.Id, endpoint.Deserialize<TTessage>(it)))], next == null ? null : new FailedTessagesPageLink<TTessage>(next));
+      new([..rows.Select(it => new FailedTessageResource<TTessage>(it, endpoint.Id, endpoint.Deserialize<TTessage>(it)))], next == null ? null : new ListFailedTessagesTuery<TTessage>(next));
 }

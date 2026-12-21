@@ -16,7 +16,7 @@ public class When_the_receiver_cannot_deserialize_an_exactly_once_tommand() : Ex
 {
    static readonly WaitTimeout TestTimeout = WaitTimeout.Seconds(30);
 
-   FailedTessage _failedTommand = null!;
+   FailedTessageResource _failedTommand = null!;
    string _tommandFailureMessage = null!;
    AggregateException? _hostDisposalException;
 

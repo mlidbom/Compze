@@ -228,7 +228,7 @@ container.Registrar.LocalTessagingEngine(engine => engine
    })
    .RegisterTypermediaHandlers(handle =>
    {
-      handle.Tueries.ForTuery((AccountTuery tuery, IScopeResolver scope) => ...);
+      handle.Tueries.ForTuery((GetAccountTuery tuery, IScopeResolver scope) => ...);
       handle.Tommands.ForTommand((Register tommand, IUnitOfWorkResolver unitOfWork) => new RegistrationResult(...));
    })
    .ObserveTevents(observe => observe

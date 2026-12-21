@@ -215,7 +215,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    ///<summary>Has the Sender send two tommands, whose first's one handling attempt fails, and returns that tommand as the Receiver's<br/>
    /// administration lists it marked failed, once the Receiver has handled the second. For a Receiver whose retry policy<br/>
    /// gives up at once.</summary>
-   protected async Task<FailedTessage> FailFirstTommandAsync()
+   protected async Task<FailedTessageResource> FailFirstTommandAsync()
    {
       FirstTommandFailureCount = 1;
       await SendAsync(1);

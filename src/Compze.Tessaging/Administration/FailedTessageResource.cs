@@ -8,9 +8,9 @@ namespace Compze.Tessaging.Administration;
 
 ///<summary>A tessage an endpoint's inbox marked failed: its handling kept failing until the endpoint's retry policy gave up on<br/>
 /// it, and the inbox doesn't handle it again until it is retried.</summary>
-public class FailedTessage
+public class FailedTessageResource
 {
-   internal FailedTessage(ITessagingSqlLayer.FailedTessage failed, EndpointId endpoint)
+   internal FailedTessageResource(ITessagingSqlLayer.FailedTessage failed, EndpointId endpoint)
    {
       //todo: Before the administration bus carries this resource between processes, give it a constructor
       //   that can restore its resource properties without an inbox SQL row.

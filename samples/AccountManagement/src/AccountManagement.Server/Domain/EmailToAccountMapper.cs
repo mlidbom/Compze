@@ -4,7 +4,7 @@ using Compze.DocumentDb;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Typermedia;
 using JetBrains.Annotations;
-using AccountLink = Compze.Teventive.TeventStore.Typermedia.TeventStoreApi.TueryApi.TaggregateLink<AccountManagement.Domain.Account>;
+using AccountLink = Compze.Teventive.TeventStore.Typermedia.TeventStoreApi.TueryApi.GetTaggregateForUpdateTuery<AccountManagement.Domain.Account>;
 
 namespace AccountManagement.Domain;
 
