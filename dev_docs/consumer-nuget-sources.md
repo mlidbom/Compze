@@ -33,6 +33,6 @@ while nuget.org has locked the account, a pruned version is on neither feed.
 
 For an immediate upgrade, run `dotnet restore --no-http-cache` on the machine or CI runner after Create Releases
 reports a successful shared-feed restore. NuGet normally caches version lists for about 30 minutes. This switch
-bypasses that local HTTP cache. GitHub Pages also serves cached responses, so the workflow checks the public version
-index and runs an isolated restore before announcing availability. Nuget.org serves the release too after validation.
-Trial and migration builds retain their local feed. [NuGet HTTP cache](https://learn.microsoft.com/en-us/nuget/consume-packages/managing-the-global-packages-and-cache-folders#http-cache)
+bypasses that local HTTP cache. The feed itself serves a version as soon as it is published: it is files in Cloudflare R2
+([how it is hosted](https://github.com/mlidbom/nuget-feed#how-it-is-hosted)), which nothing caches. Nuget.org serves the
+release too after validation. [NuGet HTTP cache](https://learn.microsoft.com/en-us/nuget/consume-packages/managing-the-global-packages-and-cache-folders#http-cache)

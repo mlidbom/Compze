@@ -16,7 +16,7 @@ on:
         type: string
         required: false
     secrets:
-      NUGET_FEED_DEPLOY_KEY:
+      NUGET_FEED_KEY:
         required: false
 
 permissions:
@@ -96,11 +96,11 @@ jobs:
   shared-feed:
     needs: pack
     if: ${{ needs.pack.outputs.artifact && !inputs.dry-run }}
-    uses: mlidbom/nuget-feed/.github/workflows/publish.yml@7f030ef9cdb0cb28e14c2392f334aa8098c42aaf
+    uses: mlidbom/nuget-feed/.github/workflows/publish.yml@decbe21f536d99e2d7b8c75cf317938001e0efb5
     with:
       artifact: ${{ needs.pack.outputs.artifact }}
     secrets:
-      deploy-key: ${{ secrets.NUGET_FEED_DEPLOY_KEY }}
+      feed-key: ${{ secrets.NUGET_FEED_KEY }}
 
   # Tags the version, by creating its GitHub release, as soon as the shared feed serves its packages: then the release has
   # finished publishing. Nothing waits for nuget-org.
