@@ -79,3 +79,4 @@
 - [Tabular data in columns, not JSON](feedback_tabular_data_in_columns_not_json.md) — Compze stores its own flat values in typed columns, never as JSON "for convenience"; JSON is for consumers' types (Magnus 2026-12-20)
 - [One-off conversions for Cloyt-only data](feedback_one_off_conversions_for_cloyt_only_data.md) — a stored-data break only Cloyt has gets no conversion code in Compze: walk cloyt-head through a rehearsed one-off script (Magnus 2026-12-20)
 - [NuGet's cached feed index hides a just-served version](project_nugets_cached_feed_index_hides_a_just_served_version.md) — NU1102 minutes after a sibling release is served: restore once with --no-http-cache (2026-12-20)
+- [Tapi type names say their kind](feedback_tapi_type_names_say_their_kind.md) — *Resource, *Tuery, *Tommand for every type of a tapi, samples and specifications included (Magnus 2026-12-21)
