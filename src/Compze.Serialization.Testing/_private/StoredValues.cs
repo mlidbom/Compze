@@ -52,7 +52,7 @@ sealed class StoredValues
    internal string SerializeTevent(ITaggregateTevent<ITaggregateTeventWithIdentity> wrappedTevent) => _currentSerializers.Write(StoredValueKind.Tevent, wrappedTevent.GetType(), wrappedTevent);
 
    ///<summary>What an endpoint's inbox and outbox store of <paramref name="tessage"/>.</summary>
-   internal string SerializeTessage(IExactlyOnceTessage tessage) => _currentSerializers.Write(StoredValueKind.Tessage, tessage.GetType(), tessage);
+   internal string SerializeTessage(IAtLeastOnceTessage tessage) => _currentSerializers.Write(StoredValueKind.Tessage, tessage.GetType(), tessage);
 
    ///<summary>What the document db stores of <paramref name="document"/>.</summary>
    internal string SerializeDocument(object document) => _currentSerializers.Write(StoredValueKind.Document, document.GetType(), document);

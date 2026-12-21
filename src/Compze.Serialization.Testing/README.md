@@ -33,7 +33,7 @@ public class What_earlier_builds_stored_reads_back
   `UseFolder` gives it: `Snapshot<VocabNote, VocabSnapshot>("vocab", aVocab)`.
 - **`Tevent<TTaggregate>`:** a tevent, as the tevent store persists it, wrapped as that taggregate class wraps the tevents it
   publishes.
-- **`Tessage`:** an exactly-once tessage, as an endpoint's inbox and outbox store it.
+- **`Tessage`:** an exactly-once tessage or an at-least-once tommand, as an endpoint's inbox and outbox store it.
 - **`Document`:** a document, as the document db stores it.
 
 Give each value something in every member: the check fails for a member that no sample holds a value in.
@@ -49,8 +49,8 @@ Give each value something in every member: the check fails for a member that no 
    one that is now computed. Member order, formatting, members held as null, members only today's build writes, and
    members the type names as removed make no difference.
 3. **Fails for each class your stores persist with no value listed,** in the assemblies of the stored classes: the
-   taggregates that are `ISnapshotable<TSelf, TSnapshot>`, the `IExactlyOnceTessage`s and the
-   `ITaggregateTeventWithIdentity`s.
+   taggregates that are `ISnapshotable<TSelf, TSnapshot>`, the `IAtLeastOnceTessage`s, which every
+   `IExactlyOnceTessage` is too, and the `ITaggregateTeventWithIdentity`s.
 4. **Fails for each member that no sample holds a value in,** naming it: a member that holds null, `Option<T>.None` or
    a collection with no items guards nothing. A member is its type's wherever the type sits, so one sample may leave it
    empty where another fills it, such as an `Option<T>` holding none in one and a value in another, or a type held in two

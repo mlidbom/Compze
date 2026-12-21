@@ -7,7 +7,8 @@ using Compze.Tests.Infrastructure.FileSystem;
 namespace Compze.Serialization.Testing.Specifications;
 
 ///<summary>A consumer's serialization samples, in a folder of their own, of a value of each class its stores store: a <see cref="Cat"/>'s<br/>
-/// snapshot, the tevents a cat publishes, a tommand an endpoint stores until it is handled, and a document.</summary>
+/// snapshot, the tevents a cat publishes, an exactly-once and an at-least-once tommand, which an endpoint stores until they are<br/>
+/// handled, and a document.</summary>
 public class Given_the_serialization_samples_of_a_consumers_stores : IDisposable
 {
    private protected static readonly EntityId Tom = new(Guid.Parse("6b0c1d39-31cf-4d6f-9b5e-2c8a51c7e0a4"));
@@ -33,6 +34,7 @@ public class Given_the_serialization_samples_of_a_consumers_stores : IDisposable
                                            .Tevent<Cat>(new AnimalTevent.Born(Tom))
                                            .Tevent<Cat>(new AnimalTevent.Named("Tom"))
                                            .Tessage(feeding ?? FeedingTomFish)
+                                           .Tessage(new TakeTheCatToTheVet(Tom, "a sore paw"))
                                            .Document(new CatPhoto("Tom asleep")))
         .AssertEachReadsBack();
 

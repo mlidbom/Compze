@@ -63,8 +63,9 @@ public interface ISerializationSamples
    /// as that taggregate class wraps the tevents it publishes.</summary>
    ISerializationSamples Tevent<TTaggregate>(ITaggregateTeventWithIdentity tevent) where TTaggregate : ITaggregate;
 
-   ///<summary>Lists <paramref name="tessage"/> as an endpoint's inbox and outbox store it.</summary>
-   ISerializationSamples Tessage(IExactlyOnceTessage tessage);
+   ///<summary>Lists <paramref name="tessage"/>, such as an <see cref="IExactlyOnceTevent"/> or an <see cref="IAtLeastOnceTommand"/>, as an<br/>
+   /// endpoint's inbox and outbox store it.</summary>
+   ISerializationSamples Tessage(IAtLeastOnceTessage tessage);
 
    ///<summary>Lists <paramref name="document"/> as the document db stores it.</summary>
    ISerializationSamples Document(object document);
@@ -85,7 +86,8 @@ public interface ISerializationSamples
    /// below its <see cref="Compze.SerializedData.SerializedDataVersionAttribute.MinimumSupportedVersion"/>, or above the version the build<br/>
    /// declares, doesn't read back.</remarks>
    ///<remarks>The classes your stores persist are, in the assemblies of the stored classes, the taggregates that are<br/>
-   /// <see cref="ISnapshotable{TSelf,TSnapshot}"/>, the <see cref="IExactlyOnceTessage"/>s and the <see cref="ITaggregateTeventWithIdentity"/>s.</remarks>
+   /// <see cref="ISnapshotable{TSelf,TSnapshot}"/>, the <see cref="IAtLeastOnceTessage"/>s, which every <see cref="IExactlyOnceTessage"/> is<br/>
+   /// too, and the <see cref="ITaggregateTeventWithIdentity"/>s.</remarks>
    ///<remarks>A member holds no value when it holds null, <see cref="Compze.Abstractions.Option{T}.None"/>, or a collection with no items: a<br/>
    /// sample guards only the members it holds values in. A member is its type's, which stores it under its name wherever the type sits: a<br/>
    /// value in it in any sample guards it, so one sample may leave it without a value where another holds one.</remarks>

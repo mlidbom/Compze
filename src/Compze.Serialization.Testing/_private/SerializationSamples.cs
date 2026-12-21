@@ -61,7 +61,7 @@ sealed class SerializationSamples : ISerializationSamples
       return AddSample(tevent.GetType(), CreateSample(StoredValueKind.Tevent, wrapped.GetType(), _storedValues.SerializeTevent(wrapped)), GetFileName(tevent.GetType()));
    }
 
-   public ISerializationSamples Tessage(IExactlyOnceTessage tessage) =>
+   public ISerializationSamples Tessage(IAtLeastOnceTessage tessage) =>
       AddSample(tessage.GetType(), CreateSample(StoredValueKind.Tessage, tessage.GetType(), _storedValues.SerializeTessage(tessage)), GetFileName(tessage.GetType()));
 
    public ISerializationSamples Document(object document) =>
