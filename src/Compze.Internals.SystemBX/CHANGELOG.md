@@ -5,6 +5,10 @@ documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.98.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.97.0-alpha
 
 - **Requires Compze.Threading 0.32.1 and the packages built on 0.32. Raise them all in one move.** Compze.Threading 0.32.0
