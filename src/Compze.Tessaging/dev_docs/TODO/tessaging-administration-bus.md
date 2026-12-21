@@ -5,20 +5,26 @@
 **Increment 1 is built:** an endpoint's own failed tessages, listed and retried in its own process, and the administration
 tevents for a failed handling attempt and a tessage marked failed, observed in its own process. The published page
 [administration](../../_docs/administration.md) describes it, and [the tevent delivery model](../tevent-delivery-model.md)
-walks through a retry. Increments 2 to 8, below, are designed, and are built when a consumer needs them.
+walks through a retry. Increment 2, endpoint-addressed tessages, is built for the application's bus. Increments 3 to 8,
+below, are designed, and are built when a consumer needs them.
 
 **Decided by Magnus, 2026-11-28:**
 
 - **Every endpoint serves its own administration,** on an administration bus that shares no resources, transports or ports
   with the application's bus. It is not an endpoint of its own.
 - **The administration API is a typermedia API on the administration bus,** with the types a consumer holds public and the
-  great majority internal, addressed with `navigator.At(endpointId)`, which the application's bus needs anyway.
+  great majority internal.
 - **Administration tevents are observed through the administration bus's own API,** not `ObserveTevents`, whose promises
   they don't keep: they may come from a unit of work that rolled back, or while one runs. Publishing one never blocks or
   noticeably slows the handling that raised it.
 - **The administration transport starts as the named pipes,** since no bus has security yet, and must work across the
   network in real applications.
 - **First up, last down.**
+
+**Decided by Magnus, 2026-12-21:** each tuery and tommand carries the endpoint it goes to
+(`IEndpointAddressedTypermediaTessage`). No caller names an endpoint, and no navigator belongs to one. The sketches below
+that have a navigator for each administered endpoint are from before this decision, and are to be redesigned with
+increment 3.
 
 This document calls it the **administration bus**: the bus through which Tessaging's own infrastructure is seen and acted
 on in production, beside **the application's bus**, which carries the tessages of the application's domains. "Admin bus"
@@ -156,8 +162,8 @@ public interface IAdministeredEndpoint
    EndpointId Id { get; }
    string Name { get; }
 
-   ///Navigates this endpoint's administration API on the administration bus. Every tuery and tommand goes to this
-   ///endpoint, since every endpoint serves the same ones.
+   //todo: Redesign with increment 3 (Magnus, 2026-12-21): no navigator belongs to one endpoint. Give this the start of the
+   //   endpoint's administration API instead, whose tueries are addressed to this endpoint, for one navigator to navigate.
    IAdministrationNavigator Navigator { get; }
 }
 
@@ -230,8 +236,8 @@ foreach(var tessage in failed.FailedTessages.Where(it => it.TessageTypeName.Cont
   the administration bus carries them as typermedia carries any. An internal marker, `IAdministrationTessage`, excludes
   them from the application's bus: its navigator rejects one, should a cast get one to it, and no application
   advertisement ever lists one.
-- **Each navigator is addressed to one endpoint:** `ITessagingAdministration.Navigator`, or an `IAdministeredEndpoint`'s `Navigator`. The
-  application's bus needs addressing one endpoint too, with `IRemotableTypermediaNavigator.At(EndpointId)` (below).
+- **Each tuery and tommand is addressed to one endpoint,** the one whose administration API it belongs to. `RetryFailedTessageTommand`
+  already is. The entry tueries of `EndpointAdministration` aren't, since increment 1 reaches only this endpoint.
 - **Parameterized entry tueries,** such as the failed tessages marked failed since a time, come when a consumer needs one:
   a filter on `MarkedFailedUtc` wants the index the inbox table lacks (the `todo:urgent:` in `IInboxSqlLayer`).
 
@@ -252,12 +258,10 @@ navigation on another endpoint can't take part in the caller's transaction.
 - **The administration bus's own format:** the wire format discovery already uses (`EndpointInformationQuerySerializer`),
   renamed for what it then is. So an administration UI administers endpoints whatever serializer each declares.
 - **Addressed by `EndpointId`, a capability both buses need.** Every endpoint serves the same administration tueries and
-  tommands, so routing by type can't pick one. The application's bus has met the same need, several endpoints serving one
-  role such as one per running IDE for Cloyt's IDE plugin, then called Cloyd, and Magnus expects it to be necessary
-  anyway (topic 3, 2026-11-28). So it is built once, as the first option of [addressing one endpoint among
-  several](addressing-one-endpoint-among-several.md) has it: `navigator.At(endpointId)`, a navigator whose every
-  navigation goes to that endpoint. On the application's bus, a navigation that names no endpoint follows the
-  exactly-one-route rule; on the administration bus, every navigation names one.
+  tommands, so routing by type can't pick one. The application's bus has met the same need: several endpoints serving one
+  role, such as one per running IDE for Cloyt's IDE plugin. So it is built once: each administration tuery and tommand is an
+  `IEndpointAddressedTypermediaTessage`, as [An API that several endpoints serve](../../Typermedia/_docs/endpoint-addressed-tessages.md)
+  describes, and every one carries its endpoint.
 - **To the address the router has for that id now,** so a link or form taken from a resource keeps working across the
   endpoint's restart, which moves its generated address. On the administration bus, an endpoint not reachable now fails the
   navigation at once, without the handler-availability timeout: an administrator wants to see that it is down.
@@ -541,8 +545,8 @@ alone. Specified through the public API only.
    bounded queue and the administration dispatcher, and observed in the endpoint's own process through
    `ObserveAdministrationTevents`, with the republication at each start; the mark's time on the inbox row. No transport. For
    the hub. Built.
-2. **Addressing one endpoint, on both buses:** `IRemotableTypermediaNavigator.At(EndpointId)`, which the administration bus
-   needs for every navigation, and the application's bus for several endpoints serving one role.
+2. **Addressing one endpoint:** `IEndpointAddressedTypermediaTessage`, which the administration bus needs for every tuery and
+   tommand, and the application's bus for several endpoints serving one role. Built, 2026-12-21, for the application's bus.
 3. **The administration bus:** the administration transport, its registry and advertisement, the administration API on
    it, `DiscoveredEndpoints`, and authorization's default. For a UI or a tool, such as the hub's.
    - **Required: pin the administration API's wire contract** (Magnus, on topic 5 of this helper, 2026-11-28: "Please

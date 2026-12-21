@@ -36,5 +36,6 @@ decided. Magnus: no significant work on Tessaging for the UI begins now; this re
 
 ## Related
 
-- [Addressing one endpoint among several](addressing-one-endpoint-among-several.md).
+- [An API that several endpoints serve](../../Typermedia/_docs/endpoint-addressed-tessages.md), and
+  [what remains of addressing one endpoint](addressing-one-endpoint-among-several.md).
 - [Native AOT](native-aot.md).

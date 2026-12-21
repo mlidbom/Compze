@@ -1,53 +1,31 @@
-# Addressing one endpoint among several: todo (wanted, nothing designed or built)
+# Addressing one endpoint among several: todo (done for typermedia; the TessageBus's tommands remain)
 
 ## Status
 
-Magnus, 2026-11-20, on the gap: it "probably needs to change no matter what we decide here". He wrote it while
-answering whether Cloyt's UI should communicate over Tessaging, so it's wanted whatever that answer is.
-Nothing is designed, decided or started. This document records the gap and the options that came up, found by reading
-the code.
+**Done for typermedia, 2026-12-21.** A tuery or typermedia tommand carries the endpoint it goes to, by implementing
+`IEndpointAddressedTypermediaTessage`, and the navigators send it there. The published page
+[An API that several endpoints serve](../../Typermedia/_docs/endpoint-addressed-tessages.md) describes it.
 
-## Why
+**Not designed: the same for tommands sent on the TessageBus.** Build it when a consumer needs it.
 
-Several endpoints can serve the same role on one machine, such as one per running IDE instance for Cloyt's UI, then
-a plugin in each JetBrains IDE. A sender has to reach one particular instance: the IDE a given Claude session runs in.
-Deskmancer's black-box specifications already run over the named-pipe transport, and the TCP transport was built for
-them. Cloyt would be the first long-running, everyday use with several instances of one role.
+## Decided by Magnus, 2026-12-21
 
-## What exists today
+- **The tessage carries its endpoint. The caller never names one.** Typermedia is hypermedia: a caller follows the links
+  and forms a resource holds, and a link says where it leads. An earlier idea here, a navigator for one endpoint,
+  `navigator.At(endpointId)`, made every caller know where to send each call, and one navigation could not lead from one
+  endpoint to another: "Absolutely 100% wrong."
+- **The value is read-only and never changes for an existing tessage.** The code that creates the tessage sets it. Nothing
+  in Compze fills it in or alters it, such as from the endpoint that responded: "Absolutely not."
 
-- **A request/response type needs exactly one live route.** `HandlerAvailability.AwaitTypermediaHandlerAddressAsync`
-  waits, for up to the endpoint's handler-availability timeout (`HandlerAvailabilityTimeout`, 30 seconds by default), until
-  `ITessagingRouter.GetTypermediaRoutes(tessageType)` lists exactly one route. With two or more it throws
-  `MultipleHandlersForTypermediaTypeException` once the timeout expires. Routing is by the exact type
-  (`TessagingRouter._typermediaHandlerRoutes`).
-- **An exactly-once tommand binds to one receiver,** the live handler or the sole known one
-  (`IHandlerAvailability.AwaitBindableReceiverAsync`). With several known handlers it throws `MultipleHandlersForTessageTypeException`.
-- **Discovery reports to the sender only who an endpoint is and what it serves:** `EndpointInformation` is
-  `{Name, Id, HandledTessageTypes}`. It carries nothing that distinguishes two instances of one role, such as a process
-  or a workspace.
-- **The `EndpointId` is the application's choice** (`EndpointConfiguration`), and peers remain known by that id indefinitely.
-  An application that creates a fresh id at each start leaves another entry in the known peers at each restart.
-- **`IRemotableTypermediaNavigator`** (`PostAsync`, `Post`, `GetAsync`, `Get`) takes no endpoint to send to.
-- **A connect to a pipe that is gone** waits out the named-pipe client's 10-second connect timeout.
+## What remains
 
-## What can be done today, without changing Compze
-
-Give each instance its own tessage types, or put the target's identity in the tessage, such as the process id and
-start time, and have every other instance's handler reject it. Neither is good: the first needs as many types as
-instances, and the second still fails on exactly-one-route, since every instance advertises the type.
-
-## Options that came up (none chosen)
-
-- **Advertised properties plus addressing by `EndpointId`:** an endpoint advertises properties of its own besides its
-  tessage types, such as the workspace it serves, and a sender picks an endpoint by them, then sends to it, as in
-  `navigator.At(endpointId).GetAsync(...)`. The exactly-one-route rule then applies only to a send that names no
-  endpoint.
-- **A stable `EndpointId` per instance,** such as one derived from the IDE's configuration directory, so that a
-  restarted instance is the same peer and not a new one that remains known indefinitely.
-
-## Related
-
-- [Peers](../peers.md): how the endpoint tracks known peers, and `RequirePeers` and `DoNotQueueTeventsFor`.
-- [A TCP transport and discovery across machines](tcp-transport-and-discovery-across-machines.md): the registry it
-  designs has the same question to answer.
+- **A tommand sent on the TessageBus binds to one receiver,** the live handler or the sole known one
+  (`IHandlerAvailability.AwaitBindableReceiverAsync`). With several known handlers and none live, it throws
+  `MultipleHandlersForTessageTypeException`. A sender can't choose one of several endpoints that handle the type.
+  `IEndpointAddressedTypermediaTessage` can't be used for it: a tommand sent on the bus must be sent within a transaction,
+  and a typermedia tessage never is, so the design rules reject the combination.
+- **Discovery says only who an endpoint is and what it serves.** `EndpointInformation` holds its name, its id and the types
+  it handles, and nothing the application chooses, such as the workspace an instance has open. For typermedia this is no
+  gap: an endpoint that knows the instances returns resources that lead to them.
+- **Known peers accumulate.** An instance that creates a new `EndpointId` at each start leaves another known peer behind in
+  every exactly-once endpoint that discovers it: see [Peers](../peers.md).

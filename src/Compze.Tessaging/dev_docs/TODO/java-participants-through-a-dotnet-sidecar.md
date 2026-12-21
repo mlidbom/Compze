@@ -144,8 +144,8 @@ busiest, about 5 hours on a busy day. See the ephemeral subscriber under "Open d
 compze-rep found most of these by reading. Five of them, from the missing deadline to the retries, are written up in
 [remote typermedia calls: deadlines, cancellation and stopping](remote-typermedia-calls-deadlines-cancellation-and-stopping.md):
 
-- **No way to address one endpoint among several:** [its own document](addressing-one-endpoint-among-several.md).
-  Magnus: it "probably needs to change no matter what we decide here".
+- **No way to address one endpoint among several.** Built for typermedia since, 2026-12-21:
+  [An API that several endpoints serve](../../Typermedia/_docs/endpoint-addressed-tessages.md).
 - **No per-call deadline.** The handler-availability timeout bounds only the wait for a route; the wait for the response has no timeout.
 - **No cancellation,** locally or across the wire.
 - **A request holds one of the 8 pooled connections to its peer for its handler's whole run,** so long requests block
