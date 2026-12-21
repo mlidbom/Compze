@@ -43,11 +43,11 @@ public class AccountApi : IStaticInstancePropertySingleton<AccountApi>
    {
       static NavigationSpecification<StartResource.TommandsResource> Tommands => Instance.Start.Select(start => start.TommandsResources);
 
-      public NavigationSpecification<AccountResource.Tommand.Register> Register() => Tommands.Select(tommands => tommands.Register);
-      public NavigationSpecification<AccountResource.Tommand.Register.RegistrationAttemptResult> Register(EntityId accountId, string email, string password) => Tommands.Post(tommands => tommands.Register.WithValues(accountId, email, password));
+      public NavigationSpecification<AccountResource.RegisterTommand> Register() => Tommands.Select(tommands => tommands.Register);
+      public NavigationSpecification<AccountResource.RegisterTommand.RegistrationAttemptResource> Register(EntityId accountId, string email, string password) => Tommands.Post(tommands => tommands.Register.WithValues(accountId, email, password));
 
-      public NavigationSpecification<AccountResource.Tommand.LogIn> Login() => Tommands.Select(tommands => tommands.Login);
-      public NavigationSpecification<AccountResource.Tommand.LogIn.LoginAttemptResult> Login(string email, string password) => Tommands.Post(tommands => tommands.Login.WithValues(email, password));
+      public NavigationSpecification<AccountResource.LogInTommand> Login() => Tommands.Select(tommands => tommands.Login);
+      public NavigationSpecification<AccountResource.LogInTommand.LoginAttemptResource> Login(string email, string password) => Tommands.Post(tommands => tommands.Login.WithValues(email, password));
    }
 
 }

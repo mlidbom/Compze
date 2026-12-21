@@ -25,7 +25,7 @@ class BillingEndpoint : ExactlyOnceEndpointDeclaration<BillingEndpoint>, IEndpoi
    protected override RetryPolicy? RetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.FromMinutes(30));
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
-      .RequireMappedTypesFromAssemblyContaining<RegisterAccount>();
+      .RequireMappedTypesFromAssemblyContaining<RegisterAccountTommand>();
 }
 #endregion
 
@@ -50,7 +50,7 @@ class InvoiceListEndpoint : BestEffortEndpointDeclaration<InvoiceListEndpoint>, 
 }
 
 #region deferring_a_tommand_handler
-public class SendWelcomeEmail(Guid accountId, string email) : Remotable.ExactlyOnce.Tommand
+public class SendWelcomeEmailTommand(Guid accountId, string email) : Remotable.ExactlyOnce.Tommand
 {
    public Guid AccountId { get; private set; } = accountId;
    public string Email { get; private set; } = email;
@@ -62,19 +62,19 @@ class OnboardingEndpoint : ExactlyOnceEndpointDeclaration<OnboardingEndpoint>, I
    public static EndpointId Id { get; } = new(Guid.Parse("8C2E5F17-4A93-4B6D-9E01-D7B36A58C4F2"));
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
-      .RequireMappedTypesFromAssemblyContaining<RegisterAccount>()
+      .RequireMappedTypesFromAssemblyContaining<RegisterAccountTommand>()
       .Register(Singleton.For<IEmailSender>().CreatedBy(() => new ConsoleEmailSender()));
 
-   //Runs within the unit of work of whoever sends RegisterAccount: the registration and its next step commit together.
+   //Runs within the unit of work of whoever sends RegisterAccountTommand: the registration and its next step commit together.
    protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-      .ForTommand((RegisterAccount tommand, IUnitOfWorkTommandSender tommandSender) =>
-                     tommandSender.SendAsync(new SendWelcomeEmail(tommand.AccountId, tommand.Email)));
+      .ForTommand((RegisterAccountTommand tommand, IUnitOfWorkTommandSender tommandSender) =>
+                     tommandSender.SendAsync(new SendWelcomeEmailTommand(tommand.AccountId, tommand.Email)));
 
    //Never runs within its sender's unit of work: once the registration has committed, the endpoint's inbox runs it in a
    //unit of work of its own, and retries it while it fails. One account's welcome email needn't wait for another's,
    //so it is unordered: one that keeps failing blocks no other.
    protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle
-      .ForTommand((SendWelcomeEmail tommand, IUnitOfWorkResolver unitOfWork) =>
+      .ForTommand((SendWelcomeEmailTommand tommand, IUnitOfWorkResolver unitOfWork) =>
                      unitOfWork.Resolve<IEmailSender>().SendWelcomeEmailAsync(tommand.Email),
                   HandlingOrder.Unordered);
 }

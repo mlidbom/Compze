@@ -30,12 +30,12 @@ public class When_a_tuery_arrives_at_another_endpoint_than_the_one_it_is_address
    async Task<byte> SendToFirstEditorAsync(EndpointId addressedEndpoint)
    {
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-      var typeId = _firstEditorEndpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(DocumentTuery)).CanonicalString;
+      var typeId = _firstEditorEndpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(GetDocumentTuery)).CanonicalString;
       var tuery = JsonSerializer.Serialize(new { Endpoint = addressedEndpoint, Path = "a.md" });
 
       await using var connection = await TestClientConnection.OpenAsync(_firstEditorEndpoint.Address!, timeout.Token);
       await connection.IntroduceAndAwaitAcceptanceAsync(Guid.NewGuid(), connectionNumber: 1, timeout.Token);
-      await connection.Stream.WriteAsync(FramedConnectionWire.EncodeTueryFrame(1, typeId, nameof(DocumentTuery), tuery), timeout.Token);
+      await connection.Stream.WriteAsync(FramedConnectionWire.EncodeTueryFrame(1, typeId, nameof(GetDocumentTuery), tuery), timeout.Token);
       return (await connection.ReadOutcomeAsync(timeout.Token)).Outcome;
    }
 

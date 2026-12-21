@@ -9,11 +9,11 @@ namespace AccountManagement.Tests.Unit.UI.Tommands.UserTommands;
 
 public class RegisterAccountUITommandTests : UniversalTestBase
 {
-   readonly AccountResource.Tommand.Register? _registerAccountUiTommand;
+   readonly AccountResource.RegisterTommand? _registerAccountUiTommand;
 
    public RegisterAccountUITommandTests()
    {
-      _registerAccountUiTommand = AccountResource.Tommand.Register.Create();
+      _registerAccountUiTommand = AccountResource.RegisterTommand.Create();
       _registerAccountUiTommand.Email = "valid.email@google.com";
       _registerAccountUiTommand.Password = "AComplex!1Password";
 

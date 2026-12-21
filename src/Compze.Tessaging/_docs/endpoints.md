@@ -150,9 +150,9 @@ it was given, and starts and disposes them together:
 
 [!code-csharp[](endpoints.cs#hosting)]
 
-The sent `RegisterAccount` is handled at once, within the send's own unit of work, since its handler is in the sending
+The sent `RegisterAccountTommand` is handled at once, within the send's own unit of work, since its handler is in the sending
 endpoint; the `AccountRegistered` that its handler publishes crosses to the WelcomeEmails endpoint, and the
-`RecordWelcomeEmailSent` that WelcomeEmails sends crosses back. [Delivery guarantees](delivery-guarantees.md) explains why the first stays and the
+`RecordWelcomeEmailSentTommand` that WelcomeEmails sends crosses back. [Delivery guarantees](delivery-guarantees.md) explains why the first stays and the
 others cross.
 
 Application code outside any handler reaches an endpoint's components through its `ServiceLocator`, as the sending code

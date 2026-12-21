@@ -25,7 +25,7 @@ class AccountsAdminEndpoint : BestEffortEndpointDeclaration<AccountsAdminEndpoin
    public static EndpointId Id { get; } = new(Guid.Parse("8C1E5A72-3D94-4F0B-A6E8-17B2D9C4E3F5"));
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
-      .RequireMappedTypesFromAssemblyContaining<AccountTuery>();
+      .RequireMappedTypesFromAssemblyContaining<GetAccountTuery>();
 }
 #endregion
 

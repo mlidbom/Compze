@@ -6,7 +6,7 @@ using Compze.Tessaging.TessageTypes;
 namespace Compze.Tessaging.Specifications.Typermedia.EndpointAddressed;
 
 ///<summary>Gets the running editors from the one endpoint that knows them.</summary>
-public class RunningEditorsTuery : Remotable.NonTransactional.Tueries.Tuery<RunningEditorsResource>;
+public class ListRunningEditorsTuery : Remotable.NonTransactional.Tueries.Tuery<RunningEditorsResource>;
 
 public class RunningEditorsResource(IReadOnlyList<EditorResource> editors)
 {
@@ -22,7 +22,7 @@ public class EditorResource(EndpointId endpoint, string name)
    public EndpointId Endpoint { get; } = endpoint;
    public string Name { get; } = name;
 
-   public DocumentTuery Document(string path) => new(Endpoint, path);
+   public GetDocumentTuery Document(string path) => new(Endpoint, path);
    public OpenDocumentTommand OpenDocument(string path) => new(Endpoint, path);
 }
 
@@ -43,7 +43,7 @@ public class PrintedDocumentResource(string editor, string path)
    public string Path { get; } = path;
 }
 
-public class DocumentTuery(EndpointId endpoint, string path) : Remotable.NonTransactional.Tueries.EndpointAddressedTuery<DocumentResource>(endpoint)
+public class GetDocumentTuery(EndpointId endpoint, string path) : Remotable.NonTransactional.Tueries.EndpointAddressedTuery<DocumentResource>(endpoint)
 {
    public string Path { get; } = path;
 }

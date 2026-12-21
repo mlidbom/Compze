@@ -5,7 +5,7 @@ using Compze.Tessaging.Typermedia;
 
 namespace AccountManagement.UserStories.Scenarios;
 
-public class RegisterAccountScenario(IRemotableTypermediaNavigator navigator, string? email = null, string password = TestData.Passwords.ValidPassword) : ScenarioBase<(AccountResource.Tommand.Register.RegistrationAttemptResult Result, AccountResource? Account)>
+public class RegisterAccountScenario(IRemotableTypermediaNavigator navigator, string? email = null, string password = TestData.Passwords.ValidPassword) : ScenarioBase<(AccountResource.RegisterTommand.RegistrationAttemptResource Result, AccountResource? Account)>
 {
    readonly IRemotableTypermediaNavigator _navigator = navigator;
 
@@ -31,7 +31,7 @@ public class RegisterAccountScenario(IRemotableTypermediaNavigator navigator, st
       return this;
    }
 
-   public override (AccountResource.Tommand.Register.RegistrationAttemptResult Result, AccountResource? Account) Execute()
+   public override (AccountResource.RegisterTommand.RegistrationAttemptResource Result, AccountResource? Account) Execute()
    {
       var registrationAttemptResult = _navigator.Navigate(Api.Tommand.Register(AccountId, Email, Password));
 

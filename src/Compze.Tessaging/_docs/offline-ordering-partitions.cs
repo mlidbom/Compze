@@ -58,6 +58,6 @@ class DeliveryEndpoint : ExactlyOnceEndpointDeclaration<DeliveryEndpoint>, IEndp
          unitOfWork.OnCommittedSuccessfully(() => unitOfWork.Resolve<IOrderingPartitions>().BringOnline(back.RecipientId)));
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
-      .RequireMappedTypesFromAssemblyContaining<RegisterAccount>();
+      .RequireMappedTypesFromAssemblyContaining<RegisterAccountTommand>();
 }
 #endregion

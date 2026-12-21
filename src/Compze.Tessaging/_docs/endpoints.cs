@@ -24,7 +24,7 @@ using EndpointBuilder = Compze.Tessaging.Endpoints.EndpointBuilder;
 namespace Compze.Tessaging.Documentation.DeclaringEndpoints;
 
 #region tessages
-public class RegisterAccount(Guid accountId, string email) : Remotable.ExactlyOnce.Tommand
+public class RegisterAccountTommand(Guid accountId, string email) : Remotable.ExactlyOnce.Tommand
 {
    public Guid AccountId { get; private set; } = accountId;
    public string Email { get; private set; } = email;
@@ -43,7 +43,7 @@ public class AccountRegistered(Guid accountId, string email) : IAccountRegistere
    public string Email { get; private set; } = email;
 }
 
-public class RecordWelcomeEmailSent(Guid accountId) : Remotable.ExactlyOnce.Tommand
+public class RecordWelcomeEmailSentTommand(Guid accountId) : Remotable.ExactlyOnce.Tommand
 {
    public Guid AccountId { get; private set; } = accountId;
 }
@@ -56,13 +56,13 @@ class AccountsEndpoint : ExactlyOnceEndpointDeclaration<AccountsEndpoint>, IEndp
    public static EndpointId Id { get; } = new(Guid.Parse("0E4C7B3A-5D21-4F8E-9A6B-2C1D8E7F3A95"));
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
-      .RequireMappedTypesFromAssemblyContaining<RegisterAccount>()
+      .RequireMappedTypesFromAssemblyContaining<RegisterAccountTommand>()
       .Register(Singleton.For<AccountRecords>().CreatedBy(() => new AccountRecords()));
 
    protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-      .ForTommand((RegisterAccount tommand, IUnitOfWorkTeventPublisher publisher) =>
+      .ForTommand((RegisterAccountTommand tommand, IUnitOfWorkTeventPublisher publisher) =>
                      publisher.PublishAsync(new AccountRegistered(tommand.AccountId, tommand.Email)))
-      .ForTommand((RecordWelcomeEmailSent tommand, AccountRecords records) =>
+      .ForTommand((RecordWelcomeEmailSentTommand tommand, AccountRecords records) =>
                      records.RecordWelcomeEmailSentAsync(tommand.AccountId));
 }
 #endregion
@@ -74,14 +74,14 @@ class WelcomeEmailsEndpoint : ExactlyOnceEndpointDeclaration<WelcomeEmailsEndpoi
    public static EndpointId Id { get; } = new(Guid.Parse("7A2F9C14-8B3E-4D6A-B105-E94C2D6F8B37"));
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
-      .RequireMappedTypesFromAssemblyContaining<RegisterAccount>()
+      .RequireMappedTypesFromAssemblyContaining<RegisterAccountTommand>()
       .Register(Singleton.For<IEmailSender>().CreatedBy(() => new ConsoleEmailSender()));
 
    protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
       .ForTevent(async (IAccountRegistered registered, IEmailSender emailSender, IUnitOfWorkTommandSender tommandSender) =>
        {
           await emailSender.SendWelcomeEmailAsync(registered.Email);
-          await tommandSender.SendAsync(new RecordWelcomeEmailSent(registered.AccountId));
+          await tommandSender.SendAsync(new RecordWelcomeEmailSentTommand(registered.AccountId));
        });
 }
 #endregion
@@ -93,7 +93,7 @@ class AccountViewsEndpoint : ExactlyOnceEndpointDeclaration<AccountViewsEndpoint
    public static EndpointId Id { get; } = new(Guid.Parse("190bbc33-1577-4beb-9e53-9c738635adc0"));
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
-      .RequireMappedTypesFromAssemblyContaining<RegisterAccount>();
+      .RequireMappedTypesFromAssemblyContaining<RegisterAccountTommand>();
 
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint
       .SubscribeForDynamicObservers<IAccountRegistered>();
@@ -133,7 +133,7 @@ static class EndpointsExample
       await host.StartAsync();
 
       var tommandSender = accounts.ServiceLocator.Resolve<IIndependentTommandSender>();
-      await tommandSender.SendAsync(new RegisterAccount(Guid.NewGuid(), "ada@example.com"));
+      await tommandSender.SendAsync(new RegisterAccountTommand(Guid.NewGuid(), "ada@example.com"));
       #endregion
 
       await accounts.ServiceLocator.Resolve<AccountRecords>().AwaitWelcomeEmailSentAsync();

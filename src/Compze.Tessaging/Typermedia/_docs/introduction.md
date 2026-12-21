@@ -43,7 +43,7 @@ A developer could write all of that without ever leaving their IDE. Autocomplete
 just at runtime, but as part of writing code. The same goes for all of the functionality of a domain exposed through a
 Typermedia API, not just the simple example above.
 
-Once you've used APIs like this, how would you feel about an API that gives you an `int` instead of an `AccountTuery`?
+Once you've used APIs like this, how would you feel about an API that gives you an `int` instead of a `GetAccountTuery`?
 
 ## The pages, in reading order
 

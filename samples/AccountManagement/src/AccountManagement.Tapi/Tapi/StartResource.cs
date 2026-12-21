@@ -20,7 +20,7 @@ namespace AccountManagement.Tapi;
 
    internal class TommandsResource
    {
-      internal AccountResource.Tommand.LogIn Login { get; private set; } = AccountResource.Tommand.LogIn.Create();
-      internal AccountResource.Tommand.Register Register { get; private set; } = AccountResource.Tommand.Register.Create();
+      internal AccountResource.LogInTommand Login { get; private set; } = AccountResource.LogInTommand.Create();
+      internal AccountResource.RegisterTommand Register { get; private set; } = AccountResource.RegisterTommand.Create();
    }
 }

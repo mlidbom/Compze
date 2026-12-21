@@ -81,7 +81,7 @@ public abstract class Given_two_endpoints_serving_the_same_endpoint_addressed_AP
 
    async Task AssertANavigationFromTheDirectoryReachesTheEditorItChoosesAsync()
    {
-      var openInSecondEditor = NavigationSpecification.Get(new RunningEditorsTuery())
+      var openInSecondEditor = NavigationSpecification.Get(new ListRunningEditorsTuery())
                                                       .Post(running => running.Editor(SecondEditor.Name).OpenDocument("c.md"))
                                                       .Post(document => document.Print());
       var printed = await Navigator.NavigateAsync(openInSecondEditor);
@@ -99,7 +99,7 @@ public abstract class Given_two_endpoints_serving_the_same_endpoint_addressed_AP
       [PCT] public async Task a_navigation_from_the_directory_reaches_the_editor_it_chooses_without_naming_an_endpoint() => await AssertANavigationFromTheDirectoryReachesTheEditorItChoosesAsync();
 
       [PCT] public async Task readiness_for_its_types_does_not_wait_for_all_but_one_of_the_endpoints_to_stop() =>
-         await _directoryEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(DocumentTuery), typeof(OpenDocumentTommand)));
+         await _directoryEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(GetDocumentTuery), typeof(OpenDocumentTommand)));
    }
 
    ///<summary>The navigating endpoint handles the types itself: a type it handles that isn't addressed never leaves it.</summary>

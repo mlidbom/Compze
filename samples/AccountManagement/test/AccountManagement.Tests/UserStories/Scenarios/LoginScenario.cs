@@ -3,7 +3,7 @@ using Compze.Tessaging.Typermedia;
 
 namespace AccountManagement.UserStories.Scenarios;
 
-public class LoginScenario(IRemotableTypermediaNavigator navigator, string email, string password) : ScenarioBase<AccountResource.Tommand.LogIn.LoginAttemptResult>
+public class LoginScenario(IRemotableTypermediaNavigator navigator, string email, string password) : ScenarioBase<AccountResource.LogInTommand.LoginAttemptResource>
 {
    readonly IRemotableTypermediaNavigator _navigator = navigator;
    string Password { get; set; } = password;
@@ -21,5 +21,5 @@ public class LoginScenario(IRemotableTypermediaNavigator navigator, string email
       return this;
    }
 
-   public override AccountResource.Tommand.LogIn.LoginAttemptResult Execute() => _navigator.Navigate(Api.Tommand.Login(Email, Password));
+   public override AccountResource.LogInTommand.LoginAttemptResource Execute() => _navigator.Navigate(Api.Tommand.Login(Email, Password));
 }

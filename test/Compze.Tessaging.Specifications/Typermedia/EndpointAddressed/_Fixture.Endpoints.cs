@@ -19,7 +19,7 @@ abstract class EditorEndpointDeclaration<TIdentity> : BestEffortEndpointDeclarat
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
    protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-      .ForTuery((DocumentTuery tuery, EndpointId endpoint) => HandleReturningDocument("get", endpoint, tuery.Path));
+      .ForTuery((GetDocumentTuery tuery, EndpointId endpoint) => HandleReturningDocument("get", endpoint, tuery.Path));
 
    protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
       .ForTommand((OpenDocumentTommand tommand, EndpointId endpoint) => HandleReturningDocument("open", endpoint, tommand.Path))
@@ -63,5 +63,5 @@ class EditorDirectoryEndpointDeclaration : BestEffortEndpointDeclaration<EditorD
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
    protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-      .ForTuery((RunningEditorsTuery _) => new RunningEditorsResource([FirstEditor.Resource, SecondEditor.Resource]));
+      .ForTuery((ListRunningEditorsTuery _) => new RunningEditorsResource([FirstEditor.Resource, SecondEditor.Resource]));
 }

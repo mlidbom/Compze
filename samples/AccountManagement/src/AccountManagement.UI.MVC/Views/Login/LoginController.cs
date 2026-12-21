@@ -9,7 +9,7 @@ public class LoginController(IRemotableTypermediaNavigator remoteApiNavigator) :
 {
    readonly IRemotableTypermediaNavigator _bus = remoteApiNavigator;
 
-   public IActionResult Login(AccountResource.Tommand.LogIn loginTommand)
+   public IActionResult Login(AccountResource.LogInTommand loginTommand)
    {
       if(!ModelState.IsValid) return View("LoginForm");
 
@@ -20,7 +20,7 @@ public class LoginController(IRemotableTypermediaNavigator remoteApiNavigator) :
       }
 
       ModelState.AddModelError("Something", "Login Failed");
-      ModelState.Remove((AccountResource.Tommand.LogIn model) => model.Id);
+      ModelState.Remove((AccountResource.LogInTommand model) => model.Id);
       return View("LoginForm", loginTommand);
    }
 

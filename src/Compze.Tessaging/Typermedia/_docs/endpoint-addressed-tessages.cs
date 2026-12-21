@@ -75,13 +75,13 @@ public static class EditorsApi
 
 public class EditorsStartResource
 {
-   public RunningEditorsTuery RunningEditors => new();
+   public ListRunningEditorsTuery RunningEditors => new();
 
    //An editor posts this when it has started.
    public AddRunningEditorTommand AddRunningEditor(EndpointId endpoint, string project) => new(new EditorResource(endpoint, project));
 }
 
-public class RunningEditorsTuery : Remotable.NonTransactional.Tueries.Tuery<RunningEditorsResource>;
+public class ListRunningEditorsTuery : Remotable.NonTransactional.Tueries.Tuery<RunningEditorsResource>;
 
 public class RunningEditorsResource(IReadOnlyList<EditorResource> editors)
 {
@@ -106,10 +106,10 @@ class EditorDirectoryEndpoint : BestEffortEndpointDeclaration<EditorDirectoryEnd
    readonly ConcurrentDictionary<string, EditorResource> _runningEditors = new();
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
-      .RequireMappedTypesFromAssemblyContaining<RunningEditorsTuery>();
+      .RequireMappedTypesFromAssemblyContaining<ListRunningEditorsTuery>();
 
    protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-      .ForTuery((RunningEditorsTuery _) => new RunningEditorsResource([.._runningEditors.Values]));
+      .ForTuery((ListRunningEditorsTuery _) => new RunningEditorsResource([.._runningEditors.Values]));
 
    protected override void RegisterNonTransactionalTypermediaTommandHandlers(INonTransactionalTypermediaTommandHandlerRegistrar handle) => handle
       .ForTommand((AddRunningEditorTommand tommand) => { _runningEditors[tommand.Editor.Project] = tommand.Editor; });

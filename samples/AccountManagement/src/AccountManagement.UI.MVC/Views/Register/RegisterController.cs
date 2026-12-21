@@ -11,7 +11,7 @@ public class RegisterController(IRemotableTypermediaNavigator remoteApiNavigator
 {
    readonly IRemotableTypermediaNavigator _bus = remoteApiNavigator;
 
-   public IActionResult Register(AccountResource.Tommand.Register registrationTommand)
+   public IActionResult Register(AccountResource.RegisterTommand registrationTommand)
    {
       if(!ModelState.IsValid) return View("RegistrationForm");
 
@@ -21,8 +21,8 @@ public class RegisterController(IRemotableTypermediaNavigator remoteApiNavigator
          case RegistrationAttemptStatus.Successful:
             return View("ValidateYourEmail", result.RegisteredAccount);
          case RegistrationAttemptStatus.EmailAlreadyRegistered:
-            ModelState.AddModelError((AccountResource.Tommand.Register model) => model.Email, "Email is already registered");
-            ModelState.Remove((AccountResource.Tommand.Register model) => model.Id);
+            ModelState.AddModelError((AccountResource.RegisterTommand model) => model.Email, "Email is already registered");
+            ModelState.Remove((AccountResource.RegisterTommand model) => model.Id);
             return View("RegistrationForm", registrationTommand);
          default:
             throw new UnreachableException($"{result.Status} is not a {nameof(RegistrationAttemptStatus)}.");

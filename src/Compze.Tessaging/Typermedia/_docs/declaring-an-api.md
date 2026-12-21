@@ -19,15 +19,18 @@ caller supplies only what is its to supply. A tommand that declares a result, as
 nothing. `SendPasswordResetEmailTommand` is a non-transactional tommand: its handler sends an email, which no transaction
 could roll back, so it runs outside any: see [Serving the API](#serving-the-api).
 
-The name of each type ends in what it is, `Resource`, `Tuery` or `Tommand`, so that code that uses the API reads clearly.
+The name of each type says what it is. A tuery's or tommand's begins with its verb and ends in `Tuery` or `Tommand`:
+`GetAccountTuery` returns one thing, a `List…Tuery` several, and `OpenAccountTommand` acts. What they return ends in
+`Resource`, or in `Page`. The members that create them are named for where they lead or what they do:
+`AccountsStartResource.Account` and `AccountsStartResource.OpenAccount`.
 
 A resource crosses between endpoints serialized, so its state is properties the serializer can set, as in the
 tessages above. Its links and forms can be methods, which create them from that state.
 
 You can add a member to a result, such as a display name on `AccountResource`. A client whose version of the
 resource lacks it still reads the account id and email. If you add an option to `ChangeEmailTommand` or
-`AccountTuery`, upgrade the serving endpoint before callers send it. An endpoint that cannot read the option rejects the call
-before the handler runs. See [Evolving a tapi](~/Compze/Tessaging/_docs/endpoints.md#evolving-a-tapi).
+`GetAccountTuery`, upgrade the serving endpoint before callers send it. An endpoint that cannot read the option rejects
+the call before the handler runs. See [Evolving a tapi](~/Compze/Tessaging/_docs/endpoints.md#evolving-a-tapi).
 
 ## The kinds of typermedia tessage
 

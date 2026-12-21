@@ -110,20 +110,20 @@ public class AccountClosed(Guid accountId) : IAccountClosed
 #endregion
 
 #region tommand
-public class CloseAccount(Guid accountId) : Remotable.ExactlyOnce.Tommand
+public class CloseAccountTommand(Guid accountId) : Remotable.ExactlyOnce.Tommand
 {
    public Guid AccountId { get; private set; } = accountId;
 }
 #endregion
 
 #region tuery
-public class AccountDetails(Guid accountId, string email)
+public class AccountDetailsResource(Guid accountId, string email)
 {
    public Guid AccountId { get; private set; } = accountId;
    public string Email { get; private set; } = email;
 }
 
-public class AccountDetailsTuery(Guid accountId) : Remotable.NonTransactional.Tueries.Tuery<AccountDetails>
+public class GetAccountDetailsTuery(Guid accountId) : Remotable.NonTransactional.Tueries.Tuery<AccountDetailsResource>
 {
    public Guid AccountId { get; private set; } = accountId;
 }

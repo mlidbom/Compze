@@ -25,7 +25,7 @@ class SignupEndpoint : ExactlyOnceEndpointDeclaration<SignupEndpoint>, IEndpoint
    protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromSeconds(10);
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
-      .RequireMappedTypesFromAssemblyContaining<RegisterAccount>();
+      .RequireMappedTypesFromAssemblyContaining<RegisterAccountTommand>();
 }
 #endregion
 
@@ -41,12 +41,12 @@ static class ReadinessExample
       #region awaiting_readiness
       await host.StartAsync();
 
-      //Completes once a handler is reachable for every tommand and tuery in RegisterAccount's namespace.
-      await signup.AwaitReadinessAsync(ReadinessTypes.FromNamespaceOf<RegisterAccount>());
+      //Completes once a handler is reachable for every tommand and tuery in RegisterAccountTommand's namespace.
+      await signup.AwaitReadinessAsync(ReadinessTypes.FromNamespaceOf<RegisterAccountTommand>());
 
       //Start accepting requests after discovery so the first caller does not have to wait for it.
       #endregion
 
-      await signup.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RegisterAccount(Guid.NewGuid(), "ada@example.com"));
+      await signup.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RegisterAccountTommand(Guid.NewGuid(), "ada@example.com"));
    }
 }

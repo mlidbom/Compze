@@ -61,7 +61,7 @@ public class When_the_endpoint_a_tuery_is_addressed_to_cannot_execute_it : Unive
 
    async Task<string> GetFailureMessageAfterTimeoutAsync(EndpointId endpoint)
    {
-      var call = _navigator.GetAsync(new DocumentTuery(endpoint, "a.md"));
+      var call = _navigator.GetAsync(new GetDocumentTuery(endpoint, "a.md"));
       _clock.Advance(TimeSpan.FromSeconds(59));
       call.IsCompleted.Must().BeFalse();
       _clock.Advance(TimeSpan.FromSeconds(1));
@@ -72,7 +72,7 @@ public class When_the_endpoint_a_tuery_is_addressed_to_cannot_execute_it : Unive
 
    [PCT] public async Task because_it_is_not_running_the_call_fails_after_the_handler_availability_timeout_naming_it_as_not_connected() =>
       (await GetFailureMessageAfterTimeoutAsync(SecondEditor.Id)).Must().Contain(SecondEditor.Id.ToString())
-                                                                 .Contain(typeof(DocumentTuery).FullName!)
+                                                                 .Contain(typeof(GetDocumentTuery).FullName!)
                                                                  .Contain("not connected");
 
    [PCT] public async Task because_it_has_no_handler_for_the_type_the_call_fails_after_the_timeout_naming_it_as_connected_without_one() =>
@@ -80,15 +80,15 @@ public class When_the_endpoint_a_tuery_is_addressed_to_cannot_execute_it : Unive
                                                                                        .Contain("connected but advertises no handler");
 
    [PCT] public async Task because_the_sending_endpoint_itself_has_no_handler_for_the_type_the_call_fails_at_once() =>
-      (await InvokingAsync(() => _navigator.GetAsync(new DocumentTuery(NavigatorEndpointDeclaration.Id, "a.md")).WaitAsync(OutcomeTimeout)).Must().ThrowAsync<NoHandlerForTypermediaTypeException>())
+      (await InvokingAsync(() => _navigator.GetAsync(new GetDocumentTuery(NavigatorEndpointDeclaration.Id, "a.md")).WaitAsync(OutcomeTimeout)).Must().ThrowAsync<NoHandlerForTypermediaTypeException>())
      .Which.Message.Must().Contain("the endpoint that sent it");
 
    [PCT] public void because_the_sending_endpoint_itself_has_no_handler_for_the_type_the_synchronous_call_fails_at_once_too() =>
-      Invoking(() => _navigator.Get(new DocumentTuery(NavigatorEndpointDeclaration.Id, "a.md"))).Must().Throw<NoHandlerForTypermediaTypeException>();
+      Invoking(() => _navigator.Get(new GetDocumentTuery(NavigatorEndpointDeclaration.Id, "a.md"))).Must().Throw<NoHandlerForTypermediaTypeException>();
 
    [PCT] public async Task because_it_has_not_started_yet_the_call_waits_and_succeeds_once_it_has()
    {
-      var call = _navigator.GetAsync(new DocumentTuery(SecondEditor.Id, "a.md"));
+      var call = _navigator.GetAsync(new GetDocumentTuery(SecondEditor.Id, "a.md"));
       call.IsCompleted.Must().BeFalse();
 
       await _host.RegisterEndpoint(new SecondEditor()).StartAsync();

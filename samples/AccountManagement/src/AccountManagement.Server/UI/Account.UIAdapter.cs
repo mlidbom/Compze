@@ -12,7 +12,7 @@ namespace AccountManagement.UI;
 static class AccountUIAdapter
 {
    public static void Login(ITypermediaTommandHandlerRegistrar registrar) => registrar.ForTommand(
-      (AccountResource.Tommand.LogIn logIn, ILocalTypermediaNavigatorSession navigator) =>
+      (AccountResource.LogInTommand logIn, ILocalTypermediaNavigatorSession navigator) =>
       {
          var email = Email.Parse(logIn.Email);
 
@@ -20,32 +20,32 @@ static class AccountUIAdapter
          {
             return found.Account.Login(logIn.Password) switch
             {
-               IAccountTevent.LoggedIn loggedIn => AccountResource.Tommand.LogIn.LoginAttemptResult.Success(loggedIn.AuthenticationToken),
-               IAccountTevent.LoginFailed       => AccountResource.Tommand.LogIn.LoginAttemptResult.Failure(),
+               IAccountTevent.LoggedIn loggedIn => AccountResource.LogInTommand.LoginAttemptResource.Success(loggedIn.AuthenticationToken),
+               IAccountTevent.LoginFailed       => AccountResource.LogInTommand.LoginAttemptResource.Failure(),
                _                                => throw new UnreachableException("Logging in raises either LoggedIn or LoginFailed.")
             };
          } else
          {
-            return AccountResource.Tommand.LogIn.LoginAttemptResult.Failure();
+            return AccountResource.LogInTommand.LoginAttemptResource.Failure();
          }
       });
 
    internal static void ChangePassword(ITypermediaTommandHandlerRegistrar registrar) => registrar.ForTommand(
-      (AccountResource.Tommand.ChangePassword tommand, ILocalTypermediaNavigatorSession navigator) =>
+      (AccountResource.ChangePasswordTommand tommand, ILocalTypermediaNavigatorSession navigator) =>
          navigator.Execute(InternalApi.Tueries.GetForUpdate(tommand.AccountId)).ChangePassword(tommand.OldPassword, new Password(tommand.NewPassword)));
 
    internal static void ChangeEmail(ITypermediaTommandHandlerRegistrar registrar) => registrar.ForTommand(
-      (AccountResource.Tommand.ChangeEmail tommand, ILocalTypermediaNavigatorSession navigator) =>
+      (AccountResource.ChangeEmailTommand tommand, ILocalTypermediaNavigatorSession navigator) =>
          navigator.Execute(InternalApi.Tueries.GetForUpdate(tommand.AccountId)).ChangeEmail(Email.Parse(tommand.Email)));
 
    internal static void Register(ITypermediaTommandHandlerRegistrar registrar) => registrar.ForTommand(
-      (AccountResource.Tommand.Register tommand, ILocalTypermediaNavigatorSession bus) =>
+      (AccountResource.RegisterTommand tommand, ILocalTypermediaNavigatorSession bus) =>
       {
          var (status, account) = Account.Register(tommand.AccountId, Email.Parse(tommand.Email), new Password(tommand.Password), bus);
          return status switch
          {
-            RegistrationAttemptStatus.Successful => new AccountResource.Tommand.Register.RegistrationAttemptResult(status, new AccountResource(account!)),
-            RegistrationAttemptStatus.EmailAlreadyRegistered => new AccountResource.Tommand.Register.RegistrationAttemptResult(status, null),
+            RegistrationAttemptStatus.Successful => new AccountResource.RegisterTommand.RegistrationAttemptResource(status, new AccountResource(account!)),
+            RegistrationAttemptStatus.EmailAlreadyRegistered => new AccountResource.RegisterTommand.RegistrationAttemptResource(status, null),
             _ => throw new UnreachableException($"{status} is not a {nameof(RegistrationAttemptStatus)}.")
          };
       });

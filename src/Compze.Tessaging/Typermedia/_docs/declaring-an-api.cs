@@ -23,7 +23,7 @@ public static class AccountsApi
 public class AccountsStartResource
 {
    //A link: the tuery that gets an account.
-   public AccountTuery Account(Guid accountId) => new(accountId);
+   public GetAccountTuery Account(Guid accountId) => new(accountId);
 
    //A form: the tommand that opens an account.
    public OpenAccountTommand OpenAccount(string email) => new(email);
@@ -31,7 +31,7 @@ public class AccountsStartResource
 #endregion
 
 #region resource
-public class AccountTuery(Guid accountId) : Remotable.NonTransactional.Tueries.Tuery<AccountResource>
+public class GetAccountTuery(Guid accountId) : Remotable.NonTransactional.Tueries.Tuery<AccountResource>
 {
    public Guid AccountId { get; private set; } = accountId;
 }
@@ -75,12 +75,12 @@ class AccountsApiEndpoint : BestEffortEndpointDeclaration<AccountsApiEndpoint>, 
    public static EndpointId Id { get; } = new(Guid.Parse("2F6B9E1D-7C43-4A85-B0D2-93E1C8A54F07"));
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
-      .RequireMappedTypesFromAssemblyContaining<AccountTuery>()
+      .RequireMappedTypesFromAssemblyContaining<GetAccountTuery>()
       .Register(Singleton.For<Accounts>().CreatedBy(() => new Accounts()),
                 Singleton.For<Mailer>().CreatedBy(() => new Mailer()));
 
    protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-      .ForTuery((AccountTuery tuery, Accounts accounts) => accounts.Get(tuery.AccountId));
+      .ForTuery((GetAccountTuery tuery, Accounts accounts) => accounts.Get(tuery.AccountId));
 
    protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
       .ForTommand((OpenAccountTommand tommand, Accounts accounts) => accounts.Open(tommand.Email))

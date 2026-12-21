@@ -36,6 +36,6 @@ class OrderReadModelEndpoint : ExactlyOnceEndpointDeclaration<OrderReadModelEndp
    });
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
-      .RequireMappedTypesFromAssemblyContaining<RegisterAccount>();
+      .RequireMappedTypesFromAssemblyContaining<RegisterAccountTommand>();
 }
 #endregion
