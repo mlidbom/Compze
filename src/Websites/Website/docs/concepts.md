@@ -162,6 +162,12 @@ APIs that are browsed much like a website. A typermedia API's tueries are its li
 the resources they return carry the links and forms that lead on. Start with
 [Typermedia APIs](~/Compze/Tessaging/Typermedia/_docs/introduction.md).
 
+### Endpoint-addressed tuery or tommand
+A typermedia tuery or tommand that carries the id of the one endpoint that executes it, as a URL carries its host. It is
+for an API that several endpoints serve, such as each running instance of an application. Every other one goes to the only
+endpoint that handles its type.
+[An API that several endpoints serve](~/Compze/Tessaging/Typermedia/_docs/endpoint-addressed-tessages.md)
+
 ### Tapi
 The tessaging and typermedia API of one subsystem or domain, as types: the tommands and tueries it handles, the tevents
 it publishes for other parts of the system to subscribe to, and the values they carry, such as the resources its tueries

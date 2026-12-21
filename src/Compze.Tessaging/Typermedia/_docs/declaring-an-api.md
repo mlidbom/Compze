@@ -14,17 +14,19 @@ An account resource, the link that gets it, and the tommands that act on account
 [!code-csharp[](declaring-an-api.cs#tommands)]
 
 `AccountResource.ChangeEmail` is a form returned already filled in with what the resource knows, the account's id: the
-caller supplies only what is its to supply. A tommand that declares a result, as `OpenAccount` and `ChangeEmail` do,
-returns it to its caller; one that declares none, as `SendPasswordResetEmail`, returns nothing. `SendPasswordResetEmail`
-is a non-transactional tommand: its handler sends an email, which no transaction could roll back, so it runs outside any:
-see [Serving the API](#serving-the-api).
+caller supplies only what is its to supply. A tommand that declares a result, as `OpenAccountTommand` and
+`ChangeEmailTommand` do, returns it to its caller; one that declares none, as `SendPasswordResetEmailTommand`, returns
+nothing. `SendPasswordResetEmailTommand` is a non-transactional tommand: its handler sends an email, which no transaction
+could roll back, so it runs outside any: see [Serving the API](#serving-the-api).
+
+The name of each type ends in what it is, `Resource`, `Tuery` or `Tommand`, so that code that uses the API reads clearly.
 
 A resource crosses between endpoints serialized, so its state is properties the serializer can set, as in the
 tessages above. Its links and forms can be methods, which create them from that state.
 
 You can add a member to a result, such as a display name on `AccountResource`. A client whose version of the
-resource lacks it still reads the account id and email. If you add an option to `ChangeEmail` or `AccountLink`,
-upgrade the serving endpoint before callers send it. An endpoint that cannot read the option rejects the call
+resource lacks it still reads the account id and email. If you add an option to `ChangeEmailTommand` or
+`AccountTuery`, upgrade the serving endpoint before callers send it. An endpoint that cannot read the option rejects the call
 before the handler runs. See [Evolving a tapi](~/Compze/Tessaging/_docs/endpoints.md#evolving-a-tapi).
 
 ## The kinds of typermedia tessage
@@ -75,7 +77,8 @@ An endpoint serves an API by handling its tueries and tommands, each kind in an 
   itself, an `IScopeResolver` or an `IUnitOfWorkResolver`, and resolves them from it.
 - **Exactly one handler for each type.** Declaring a second one fails when it is declared. Across endpoints, when two
   connected endpoints serve the same type, navigating to it waits for that to resolve, and fails, naming both, when it
-  doesn't within the navigating endpoint's handler-availability timeout.
+  doesn't within the navigating endpoint's handler-availability timeout. An API that several endpoints are meant to serve
+  addresses each tuery and tommand to one of them: see [An API that several endpoints serve](endpoint-addressed-tessages.md).
 
 Best-effort and exactly-once endpoints serve typermedia alike. A tuery or tommand crosses between endpoints like any
 tessage, so the API's tueries and tommands are mapped to type identities, and both the serving endpoint and the endpoints

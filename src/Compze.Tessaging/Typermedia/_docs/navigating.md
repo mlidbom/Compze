@@ -2,7 +2,9 @@
 
 Code navigates remotable typermedia APIs through `IRemotableTypermediaNavigator`, other endpoints' and its own endpoint's
 alike. It gets remotable tueries' results and posts at-most-once typermedia tommands, each to the one endpoint that serves
-its type, found the way endpoints find each other: no addresses, no routes, nothing to configure.
+its type, found the way endpoints find each other: no addresses, no routes, nothing to configure. When several endpoints
+serve the same API, each tuery and tommand carries the endpoint it goes to, and the code that navigates it stays the same:
+see [An API that several endpoints serve](endpoint-addressed-tessages.md).
 
 ## The navigating endpoint
 
@@ -77,11 +79,11 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   cause. A handler can still finish after its caller gives up waiting.
 - **It waits for a server.** A navigation to a type that no connected endpoint serves waits for one, within the
   navigating endpoint's handler-availability timeout, and a navigation to a type that two connected endpoints serve
-  waits for that to resolve: see [Readiness and waiting sends](~/Compze/Tessaging/_docs/readiness-and-waiting-sends.md).
+  waits for that to resolve. An endpoint-addressed tuery or tommand waits for its own endpoint. See [Readiness and waiting sends](~/Compze/Tessaging/_docs/readiness-and-waiting-sends.md).
 - **Never within a transaction.** Navigating from code within a transaction fails at once: a remote tuery or tommand
   can't take part in the caller's transaction, so it never seems to.
 - **Its own endpoint's API too.** A type the navigating endpoint serves itself is executed there, at once, even when
-  another endpoint serves the type too. It is executed as another endpoint would execute it: serialized, in a scope or
+  another endpoint serves the type too, unless the tuery or tommand is addressed to that other endpoint. It is executed as another endpoint would execute it: serialized, in a scope or
   unit of work of its own, with the same guarantees, and the caller gets copies of what the handler returned. Only the
   wire is skipped. So an API that moves to another endpoint changes nothing for the code that navigates it.
 - **A rejected call can be repeated safely.** A `TessageNotExecutedException` means the request was never sent or was

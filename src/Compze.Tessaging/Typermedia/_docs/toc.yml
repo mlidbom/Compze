@@ -4,5 +4,7 @@
   href: declaring-an-api.md
 - name: Navigating a typermedia API
   href: navigating.md
+- name: An API that several endpoints serve
+  href: endpoint-addressed-tessages.md
 - name: Typermedia in one process
   href: in-one-process.md

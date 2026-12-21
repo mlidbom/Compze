@@ -43,7 +43,7 @@ A developer could write all of that without ever leaving their IDE. Autocomplete
 just at runtime, but as part of writing code. The same goes for all of the functionality of a domain exposed through a
 Typermedia API, not just the simple example above.
 
-Once you've used APIs like this, how would you feel about an API that gives you an `int` instead of an `AccountLink`?
+Once you've used APIs like this, how would you feel about an API that gives you an `int` instead of an `AccountTuery`?
 
 ## The pages, in reading order
 
@@ -55,7 +55,9 @@ pages build on Tessaging's: tueries and tommands are tessages, and remote APIs a
    that serves them.
 2. [Navigating a typermedia API](navigating.md): the remotable navigator, navigation specifications, and what a navigation
    guarantees.
-3. [Typermedia in one process](in-one-process.md): strictly-local tueries and tommands, and the navigators that execute
+3. [An API that several endpoints serve](endpoint-addressed-tessages.md): tueries and tommands addressed to one of the
+   endpoints.
+4. [Typermedia in one process](in-one-process.md): strictly-local tueries and tommands, and the navigators that execute
    them.
 
 Typermedia is part of the Compze.Tessaging package; its tessage types and navigation specifications are in
