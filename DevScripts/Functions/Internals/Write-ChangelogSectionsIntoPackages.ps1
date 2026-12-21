@@ -11,7 +11,7 @@ function Write-ChangelogSectionsIntoPackages {
     (.github/scripts/lib/ReleaseDetails.ps1).
 
     The changelog sections are read as the release scripts read them (.github/scripts/lib/Changelogs.ps1), so a
-    package's release notes are the text of its GitHub release.
+    package's release notes are its part of the GitHub release's notes.
 
     .PARAMETER NupkgsDirectory
     The directory of the package files, as C-Pack -CI leaves them.

@@ -19,14 +19,14 @@ function C-Prepare-Release {
 
     It rejects the release without changing files in these cases.
     - when main has commits that the checkout hasn't merged: the release must come after main's;
-    - when a section of a changelog, for a version that has its release tag, differs from what that release published:
-      an entry there is in no release's notes (Assert-UnchangedReleasedChangelogSections);
+    - when a section of a changelog, for a version already released, differs from what its release published: an entry
+      there is in no release's notes (Assert-UnchangedReleasedChangelogSections);
     - when a package has no changelog;
     - when no package has changelog entries: a release's notes say what it changes;
-    - when the version isn't higher than every version a release has published of a Compze package, as -Version may be.
+    - when the version isn't higher than every version released, as -Version may be.
 
     It needs no release before it to have finished publishing: the version it raises to is above main's, whether main's
-    release has its tags yet or not.
+    release has its tag yet or not.
 
     Returns the version before and after, and the packages with changes of their own: those with changelog entries.
     Review the changes with git diff, then run C-SimulateRelease, which checks them as the release will.
@@ -53,6 +53,7 @@ function C-Prepare-Release {
 
     $ErrorActionPreference = 'Stop'
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/CompzeVersion.ps1")
+    . (Join-Path $script:CompzeRoot ".github/scripts/lib/Changelogs.ps1")
 
     # The helpers come first: PowerShell knows a function only once its definition has run.
 
@@ -65,16 +66,6 @@ function C-Prepare-Release {
         $prerelease = $match.Groups[4].Value
         if ($Patch) { return "$major.$minor.$($patchNumber + 1)$prerelease" }
         return "$major.$($minor + 1).0$prerelease"
-    }
-
-    function Get-NewestReleasedVersion([string[]]$packageIds) {
-        # The highest version that a release tag names of one of the packages, with the package.
-        $releases = @(foreach ($tag in @(git -C $script:CompzeRoot tag --list '*/v*')) {
-            $packageId, $tagVersion = $tag -split '/v', 2
-            $semanticVersion = ConvertTo-ChangelogVersion $tagVersion
-            if ($packageIds -contains $packageId -and $semanticVersion) { [PSCustomObject]@{ PackageId = $packageId; Version = $semanticVersion } }
-        })
-        @($releases | Sort-Object Version) | Select-Object -Last 1
     }
 
     function Get-ReleasePreparation($package, [string]$baselineVersion) {
@@ -105,11 +96,11 @@ function C-Prepare-Release {
     if (-not $Version -and -not $mainVersion) { throw "C-Prepare-Release rejected the release and changed no files. The main branch has no $script:CompzeVersionFile to read the version from. Give the version with -Version." }
     $newVersion = if ($Version) { $Version } else { Get-RaisedVersion $mainVersion }
     if (-not (ConvertTo-ChangelogVersion $newVersion)) { throw "C-Prepare-Release rejected the release and changed no files. '$newVersion' isn't a version." }
-    $newestReleased = Get-NewestReleasedVersion @($packages.PackageId)
-    if ($newestReleased -and [semver]$newVersion -le $newestReleased.Version) { throw "C-Prepare-Release rejected the release and changed no files. $newVersion isn't higher than $($newestReleased.Version), which a release published of $($newestReleased.PackageId)." }
+    $newestReleased = Get-NewestReleasedVersion
+    if ($newestReleased -and [semver]$newVersion -le $newestReleased) { throw "C-Prepare-Release rejected the release and changed no files. $newVersion isn't higher than $newestReleased, the newest version released." }
     if ($mainVersion -and [semver]$newVersion -le [semver]$mainVersion) { throw "C-Prepare-Release rejected the release and changed no files. $newVersion isn't higher than main's version, $mainVersion." }
     # The sections of versions above the newest released are those an earlier run prepared.
-    $baselineVersion = if ($mainVersion) { $mainVersion } elseif ($newestReleased) { "$($newestReleased.Version)" } else { '0.0.0' }
+    $baselineVersion = if ($mainVersion) { $mainVersion } elseif ($newestReleased) { "$newestReleased" } else { '0.0.0' }
 
     $preparations = @(foreach ($package in $packages) { Get-ReleasePreparation $package $baselineVersion })
     $changedPackageIds = @($preparations | Where-Object HasChangesOfItsOwn | ForEach-Object PackageId)

@@ -1,16 +1,11 @@
-using System.Text;
-using System.Text.RegularExpressions;
-using System.Xml;
-using System.Xml.Linq;
-
 namespace ReleaseScripts.Specifications.Scenarios;
 
 /// <summary>
 /// A package in a <see cref="ReleaseRepository"/>, laid out as Compze's are: its project folder, <c>src/&lt;PackageId&gt;</c>, with its<br/>
-/// project file, its <c>CHANGELOG.md</c>, and a source file. Its <see cref="Version"/> is Compze's one version, unless its project file<br/>
-/// states one of its own, as before one version. Its members change those files, as a developer would; the scenario commits the changes.
+/// project file, its <c>CHANGELOG.md</c>, and a source file. It is at Compze's one version, unless its project file states one of its<br/>
+/// own, as before one version. Its members change those files, as a developer would; the scenario commits the changes.
 /// </summary>
-public sealed partial class ScenarioPackage
+public sealed class ScenarioPackage
 {
    readonly ReleaseRepository _repository;
 
@@ -42,15 +37,6 @@ public sealed partial class ScenarioPackage
    /// <summary>The package's changelog, from the repository's root.</summary>
    public string Changelog => $"{ProjectFolder}/CHANGELOG.md";
 
-   /// <summary>Whether the package's project file states a version of its own, as before Compze's one version.</summary>
-   public bool HasIndependentVersion => VersionElement().IsMatch(_repository.ReadFile(ProjectFile));
-
-   /// <summary>The version the package's project file states, or else Compze's one version.</summary>
-   public string Version => HasIndependentVersion ? VersionElement().Match(_repository.ReadFile(ProjectFile)).Groups[1].Value : _repository.Version;
-
-   /// <summary>The release tag of the package's <see cref="Version"/> as Compze tags its releases, <c>&lt;PackageId&gt;/v&lt;Version&gt;</c>.</summary>
-   public string ReleaseTag => $"{Id}/v{Version}";
-
    /// <summary>Changes the package's code: a file it ships.</summary>
    public void ChangeCode() =>
       _repository.WriteFile($"{ProjectFolder}/Code.cs", $"public static class {Id.Replace('.', '_')} {{ public static string Revision => \"{Guid.NewGuid()}\"; }}");
@@ -81,9 +67,6 @@ public sealed partial class ScenarioPackage
       _repository.WriteFile(Changelog, [..lines]);
    }
 
-   /// <summary>Sets the version the package's project file states, which it must state, as before Compze's one version.</summary>
-   public void SetVersion(string version) => ChangeProject(project => project.Descendants("Version").Single().Value = version);
-
    void AddEntryToSection(int heading, string entry)
    {
       if(heading < 0) throw new InvalidOperationException($"The scenario adds an entry to a section {Changelog} doesn't have.");
@@ -98,16 +81,5 @@ public sealed partial class ScenarioPackage
 
    static bool IsHeading(string line) => line.StartsWith("## ", StringComparison.Ordinal);
 
-   void ChangeProject(Action<XDocument> change)
-   {
-      var project = XDocument.Parse(_repository.ReadFile(ProjectFile));
-      change(project);
-      var text = new StringBuilder();
-      using(var writer = XmlWriter.Create(text, new XmlWriterSettings { OmitXmlDeclaration = true, Indent = true, NewLineChars = Environment.NewLine })) project.Save(writer);
-      _repository.WriteFile(ProjectFile, text.ToString());
-   }
-
    List<string> ChangelogLines() => [.._repository.ReadFile(Changelog).TrimEnd('\n').Split('\n')];
-
-   [GeneratedRegex("<Version>([^<]+)</Version>")] private static partial Regex VersionElement();
 }

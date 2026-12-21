@@ -13,8 +13,10 @@ function Get-PackageVersionMismatches($PublishablePackages, [string]$CompzeVersi
     }
 }
 
-function Get-ReleasePackages($PublishablePackages) {
-    # The packages a release publishes: the versions with no release tag yet, each with its changelog section. Exits 1 when
-    # one of them has no changelog entry for its version (see Get-PackageReleaseDetails).
-    return @(Get-PackageReleaseDetails @(Select-UntaggedPackages $PublishablePackages))
+function Get-ReleasePackages($PublishablePackages, [string]$CompzeVersion) {
+    # The packages a release publishes, each with its changelog section: all of them, unless Compze's version has its
+    # release tag already, and so is released. Exits 1 when one has no changelog entry for its version (see
+    # Get-PackageReleaseDetails).
+    if (Test-ReleaseTag (Format-ReleaseTag $CompzeVersion)) { return @() }
+    return @(Get-PackageReleaseDetails $PublishablePackages)
 }

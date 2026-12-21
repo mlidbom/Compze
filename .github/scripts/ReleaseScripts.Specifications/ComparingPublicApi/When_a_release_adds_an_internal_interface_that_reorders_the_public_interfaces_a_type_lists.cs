@@ -26,7 +26,7 @@ public class When_a_release_adds_an_internal_interface_that_reorders_the_public_
                               "internal interface ITellingAnnouncer : IAnnouncer;");
       library.WriteSourceFile("Registry.cs", "namespace Compze.Library;", "public class Registry : IRegistryAndAnnouncer, ICancellableRegistry;");
       repository.Commit("Add the library");
-      repository.Release(library);
+      repository.ReleaseCurrentVersion();
 
       library.WriteSourceFile("Registry.cs", "namespace Compze.Library;", "public class Registry : IRegistryAndAnnouncer, ICancellableRegistry, ITellingAnnouncer;");
       repository.SetVersion("1.1.0");

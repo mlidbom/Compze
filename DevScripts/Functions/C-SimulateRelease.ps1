@@ -8,7 +8,8 @@ function C-SimulateRelease {
     Packs every package at its release version (C-Pack -CI), which builds the whole solution in Release unless given
     -NoBuild or -NoPack, then runs the release's checks, as Create Releases' pack job runs them before it publishes
     anything (.github/scripts/Invoke-ReleaseChecks.ps1). This shows what the release would publish: every Compze package
-    at Compze's one version, each with its changelog section, its release notes.
+    at Compze's one version, and the notes of its GitHub release, the changelog sections of the packages with changes of
+    their own.
 
     It rejects the release before packing and leaves files unchanged in these cases.
     - A released changelog section differs from the published release notes. C-Prepare-Release performs the same
@@ -17,13 +18,13 @@ function C-SimulateRelease {
       src/<PackageId>/changelog-entries, which would be in no release's notes: run C-Prepare-Release again, which moves
       them into the version's section.
 
-    Which packages a release publishes, those whose version has no release tag, is read from the local git tags, so the run
-    first fetches every remote's tags (git fetch --all --tags). If the fetch fails, as offline, the run goes on with a
-    warning that the tags may be stale.
+    Whether the version is released already, and so has its release tag, v<version>, is read from the local git tags, so
+    the run first fetches every remote's tags (git fetch --all --tags). If the fetch fails, as offline, the run goes on with
+    a warning that the tags may be stale.
 
     Use -NoBuild to skip building when only iterating on changelogs or versions.
     Use -NoPack to skip both building and packing, using existing nupkg files.
-    Use -Verbose to show each release's tag and the files it publishes too.
+    Use -Verbose to show the release's tag and the files it publishes too.
     Use -MaxCpuCount for how many MSBuild nodes build and pack, 8 by default, or one for each logical processor on a
     machine with fewer: C-Pack's -MaxCpuCount. MSBuild retains its nodes for later builds unless the environment variable
     MSBUILDDISABLENODEREUSE is 1.
@@ -41,7 +42,7 @@ function C-SimulateRelease {
 
     .EXAMPLE
     C-SimulateRelease -Verbose
-    Shows each release's tag and the files it publishes too.
+    Shows the release's tag and the files it publishes too.
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]
@@ -56,7 +57,7 @@ function C-SimulateRelease {
     Update-CompzeReleaseTags
     Assert-UnchangedReleasedChangelogSections 'C-SimulateRelease'
     $version = Read-CompzeVersion ([System.IO.File]::ReadAllText((Join-Path $script:CompzeRoot $script:CompzeVersionFile)))
-    if (-not @(git -C $script:CompzeRoot tag --list "*/v$version")) { Assert-NoPendingChangelogEntries 'C-SimulateRelease' }
+    if (-not @(git -C $script:CompzeRoot tag --list "v$version")) { Assert-NoPendingChangelogEntries 'C-SimulateRelease' }
 
     if (-not $NoPack) {
         C-Pack -CI -NoBuild:$NoBuild -MaxCpuCount $MaxCpuCount

@@ -26,7 +26,7 @@ Compze.DbPool and Compze.Build.FlexRef keep versions of their own: Compze takes 
 **Raise the minor version when any package changes something a consumer meets, the patch version otherwise**
 (Magnus's rule, kept for one version on 2026-12-18, topic `cc6507e534f142f7a0886379d1036a4e`). "Breaking" is not the
 trigger: narrowing a member nobody outside the type could call, or moving types into `_internal` namespaces, is a patch.
-`C-Compare-PublicApi -SinceRelease` lists every public API change since each package's last release: with none, and no
+`C-Compare-PublicApi -SinceRelease` lists every public API change since the last release: with none, and no
 behavior a consumer meets changed, the release is a patch.
 
 ## Changelog entries are files of their own
@@ -93,17 +93,20 @@ main, memories included: commit them on your branch.
 - Run `C-Wait-ForReleaseToFinishPublishing -RunId <create-releases-run-id>`. When it returns,
   tell `compze-head` immediately so it can notify consumers.
 - The workflow builds Release, runs `C-Pack -CI -NoBuild`, rejects a package packed at another version than Compze's,
-  selects the packages whose version has no release tag, and checks that each has its changelog section. One artifact
-  supplies the same nupkg bytes to the `shared-feed`, `github-releases` and `nuget-org` jobs.
+  stops if the version has its release tag already, and checks that each package has its changelog section. One artifact
+  supplies the same nupkg bytes to the `shared-feed`, `github-release` and `nuget-org` jobs.
 - `shared-feed`, which `gh run view` lists as `shared-feed / publish`, succeeds after an isolated NuGet restore from the
   public feed returns the original bytes of every version. Consumers' machines and CI can restore at this point.
   [Consumer configuration](../../../dev_docs/consumer-nuget-sources.md)
-- `github-releases` starts once `shared-feed` has succeeded, and creates each package's GitHub release at the built
-  commit, which tags its version, `<PackageId>/v<version>`. Once both jobs have succeeded, the release has finished
-  publishing.
+- `github-release` starts once `shared-feed` has succeeded, and creates the version's one GitHub release at the built
+  commit, which tags it, `v<version>`: its notes are the changelog sections of the packages with changes of their own,
+  and every package is attached (Magnus, 2026-12-21, on
+  [One GitHub release per Compze version, instead of 28?](cloyt:topic?id=6cbd44cb95424cbc8aad668f6569daec)). Once both
+  jobs have succeeded, the release has finished publishing. Until 0.99.0-alpha each package had a GitHub release and a
+  tag of its own, `<PackageId>/v<version>`.
 - `nuget-org` uses Trusted Publishing to push the versions to nuget.org, and nothing waits for it. On a partial failure,
-  rerun the failed jobs of the same workflow run so they reuse its packed artifact: a rerun of `github-releases` leaves
-  alone the releases it made, and a rerun of `nuget-org` skips the versions nuget.org already has. Since 2026-12-10
+  rerun the failed jobs of the same workflow run so they reuse its packed artifact: a rerun of `github-release` leaves
+  alone a release it finished, and a rerun of `nuget-org` skips the versions nuget.org already has. Since 2026-12-10
   nuget.org has locked the account, so `nuget-org` is paused: since 2026-12-19 its `if:` starts with `false && `, and
   it doesn't run (Magnus: a paused job neither tries nor fails). Resuming it is deleting that, once the account is
   unlocked.

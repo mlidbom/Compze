@@ -1,7 +1,10 @@
 # A package's changelog (src/<PackageName>/CHANGELOG.md) and its sections, one per version. A version's section is what
-# its release says it changed: the text of its GitHub release and its package's release notes. Used by the release
-# scripts and by DevScripts. DevScripts dot-sources this file into an interactive PowerShell session, so nothing in it
-# may call exit.
+# its release says it changed: its package's release notes, and its part of the GitHub release's notes. Used by the
+# release scripts and by DevScripts. DevScripts dot-sources this file into an interactive PowerShell session, so nothing
+# in it may call exit.
+
+# The section of a package with no changes of its own in a release: every release publishes all of Compze's packages.
+$script:UnchangedPackageEntry = "- No changes of its own: every release publishes all of Compze's packages."
 
 function Find-ProjectChangelogPath([string]$PackageName) {
     # The package's CHANGELOG.md; $null when it has none. Relative to the current directory, which must be the

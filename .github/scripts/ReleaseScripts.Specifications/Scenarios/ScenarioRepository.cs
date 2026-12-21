@@ -59,18 +59,15 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    }
 
    /// <summary>
-   /// Releases the packages at the commit checked out, as a merge to main and Create Releases do: pushes it to <c>origin</c>'s main, and<br/>
-   /// tags each package's version, <c>&lt;PackageId&gt;/v&lt;Version&gt;</c>, as Create Releases does once the shared feed serves them.
+   /// Releases every package at the commit checked out, at Compze's one version, as a merge to main and Create Releases do: pushes the<br/>
+   /// commit to <c>origin</c>'s main, and tags it <c>v&lt;Version&gt;</c>, as Create Releases does once the shared feed serves the packages.
    /// </summary>
-   public void Release(params ScenarioPackage[] packages)
+   public void ReleaseCurrentVersion()
    {
-      foreach(var package in packages) AssertIsCommitted(package);
+      foreach(var package in Packages) AssertIsCommitted(package);
       Git("push", "--quiet", "origin", "HEAD:main");
-      foreach(var package in packages) Git("tag", package.ReleaseTag);
+      Git("tag", $"v{Version}");
    }
-
-   /// <summary>Releases every package at Compze's one version, <see cref="ReleaseRepository.Version"/>, as <see cref="Release"/> does.</summary>
-   public void ReleaseCurrentVersion() => Release([..Packages.Where(package => !package.HasIndependentVersion)]);
 
    /// <summary>Main gains a commit on <c>origin</c> that the commit checked out lacks, as when another branch merges meanwhile.</summary>
    public void AdvanceMainBeyondCheckout()

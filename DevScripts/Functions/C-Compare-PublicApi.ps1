@@ -6,7 +6,7 @@ function C-Compare-PublicApi {
 
     .DESCRIPTION
     What a branch changes in what code outside the repository can compile against: for a review of a branch's public
-    API, and for a release's changelog. With SinceRelease, what a release changes: each package compared with its last
+    API, and for a release's changelog. With SinceRelease, what a release changes: each package compared with the last
     release.
 
     For each revision it builds the selected csprojs and their dependencies together in Debug, with the node count and
@@ -48,16 +48,16 @@ function C-Compare-PublicApi {
     What to compare against. The merge-base of it and Head is used, as git diff Base...Head does. Defaults to main.
 
     .PARAMETER SinceRelease
-    Compare each package with its last release before Head instead of with Base: the most recently created of its release
-    tags, <PackageId>/v<Version>, that Head's history holds, other than one of Head itself, which is the release Head
-    makes. A package never released is compared with nothing, so all of its public API is added.
+    Compare each package with the last release before Head instead of with Base: the most recently created release tag,
+    v<version>, that Head's history holds, other than one of Head itself, which is the release Head makes. All of the
+    public API of a package that release didn't have is added.
 
     .PARAMETER Head
     The commit to compare. Defaults to the working tree, uncommitted changes included.
 
     .PARAMETER Projects
     The projects to compare, by name, wildcards allowed. Defaults to the Compze projects under src with changed files; with
-    SinceRelease, to the packages whose files changed since their last release, and those never released.
+    SinceRelease, to the packages whose files changed since the last release.
 
     .PARAMETER OutFile
     Where to write the report, as markdown. Defaults to writing it to the output.
@@ -112,14 +112,6 @@ function C-Compare-PublicApi {
         $report.Add("# Public API changes: $($comparison.Description)")
         $report.Add('')
         $report.Add("Made by C-Compare-PublicApi, from the declarations DocFX's metadata step gives each public and protected type and member, and, for the members of C# 14 extension blocks, which DocFX skips, from the built assemblies. A method whose parameter types changed is listed as one removed and one added, unless the only change is a paired type's new name. A type that moved to another namespace or project, or was renamed, is listed as moved or renamed, under the project it's in now, with the evidence that pairs it with what it was. A type that nothing pairs is listed as removed, and what replaced it as added.")
-        if ($comparison.Releases.Count -gt 0) {
-            $report.Add('')
-            $report.Add('Each package is compared with its last release:')
-            $report.Add('')
-            foreach ($release in $comparison.Releases.GetEnumerator()) {
-                $report.Add($(if ($release.Value) { "- $($release.Key): ``$($release.Value)``" } else { "- $($release.Key): never released, so all of its public API is added" }))
-            }
-        }
 
         foreach ($project in $comparison.Projects) {
             $report.Add('')
@@ -182,7 +174,7 @@ function C-Compare-PublicApi {
     $comparison = Get-PublicApiComparison @comparisonArguments
     if ($comparison.Projects.Count + $comparison.Unchanged.Count -eq 0) {
         $headDescription = if ($Head) { $Head } else { 'the working tree' }
-        if ($SinceRelease) { Write-Output "No Compze package under src changed since its last release, at $headDescription." }
+        if ($SinceRelease) { Write-Output "No Compze package under src changed since the last release, at $headDescription." }
         else { Write-Output "No Compze project under src changed between $Base and $headDescription." }
         return
     }

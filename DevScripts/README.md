@@ -117,7 +117,7 @@ $encrypted = [Security.Cryptography.ProtectedData]::Protect(
 ### Packing & Releasing
 
 - `C-Verify-ReleaseCommit [-Branch <branch>]` checks whether full CI already passed on the pushed commit or an ancestor that differs only in files CI ignores. Otherwise it waits for a covering run in progress or starts full CI. It reports the release gate's verdict on the pushed commit and checks that the covering run's builds reported no warnings. `C-Verify-ReleaseCommit -RunId <id>` resumes an interrupted wait.
-- `C-Wait-ForReleaseToFinishPublishing [-RunId <id>]` waits for Create Releases to publish to the shared feed and create the GitHub releases. The default is the latest run on main. It fails after 3 minutes if GitHub hasn't started the run: start Create Releases again.
+- `C-Wait-ForReleaseToFinishPublishing [-RunId <id>]` waits for Create Releases to publish to the shared feed and create the GitHub release, which tags it. The default is the latest run on main. It fails after 3 minutes if GitHub hasn't started the run: start Create Releases again.
 
 C-Prepare-Release, C-SimulateRelease and the release checks
 (`.github/scripts/Invoke-ReleaseChecks.ps1`) are specified by scenarios: `.github/scripts/ReleaseScripts.Specifications`, which
@@ -132,7 +132,7 @@ runs a command on it, and asserts what it does. A change to these commands, or t
 - **C-Compare-PublicApi** - Lists the public API changes between two commits, project by project: every public and protected type and member added, removed or changed, from the declarations DocFX's metadata step gives them. For a review of a branch's public API, and for a release's changelog
   - Default: the working tree against its merge-base with `main`, the projects under `src` with changed files
   - `-Base`, `-Head` (a commit, checked out in a temporary worktree), `-Projects` (names, wildcards allowed), `-OutFile` (markdown)
-  - `-SinceRelease` - each package against its last release before `-Head` instead of `-Base`: what a release changes. By default, the packages changed since their last release, and those never released
+  - `-SinceRelease` - each package against the last release before `-Head` instead of `-Base`: what a release changes. By default, the packages changed since that release
   - A type that moved to another namespace or project, or was renamed, is listed once, with its member changes, when evidence pairs it with what it was: its file (git's rename detection, or the file of a type already paired), or its namespace's move (a project's rename, or a type already paired); the report says what each pairing rests on
   - DocFX skips the members of C# 14 extension blocks: they are read from the built assemblies, and listed under their static class as `extension(<receiver>) <member>`
   - DocFX is the version `.config/dotnet-tools.json` names, which it restores
@@ -142,7 +142,7 @@ runs a command on it, and asserts what it does. A change to these commands, or t
   - Running it again is safe: the entries added since join the new section
   - Rejects the release without changing anything when main has commits the checkout hasn't merged, when no changelog has entries, and when a changelog's section for a released version differs from what its release published: an entry there is in no release's notes
 
-- **C-SimulateRelease** - Packs with real versions and runs the release's checks, as Create Releases runs them before publishing (`.github/scripts/Invoke-ReleaseChecks.ps1`): every package at Compze's one version, which packages are new, and their changelog sections; it shows each new package's release notes
+- **C-SimulateRelease** - Packs with real versions and runs the release's checks, as Create Releases runs them before publishing (`.github/scripts/Invoke-ReleaseChecks.ps1`): every package at Compze's one version, not yet released, with a changelog section for it; it shows the notes of the release
   - `-NoBuild`, `-NoPack`
   - Before packing, rejects a changelog's section for a released version that differs from what its release published, as C-Prepare-Release does, and entry files left while the version awaits its release
   - The real release is the Create Releases workflow (`.github/workflows/publish-nuget.yml`), run by hand only after a CI run that covers the commit has passed: see `.claude/rules/02-universal-compze/100-releasing.md`

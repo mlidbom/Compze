@@ -75,7 +75,7 @@ public class When_a_changelog_gained_an_entry_since_the_release : ReleasePrepara
       [XF] public void the_preparation_fails() => Outcome.Run.ExitCode.Must().Be(1);
 
       [XF] public void it_rejects_the_version_and_identifies_the_release_it_must_exceed() =>
-         Printed.Must().Contain("C-Prepare-Release rejected the release and changed no files. 1.0.0 isn't higher than 1.0.0, which a release published of Compze.Library.");
+         Printed.Must().Contain("C-Prepare-Release rejected the release and changed no files. 1.0.0 isn't higher than 1.0.0, the newest version released.");
 
       [XF] public void it_changes_no_file() => Outcome.ChangedFiles.Must().BeEmpty();
    }
@@ -137,7 +137,7 @@ public class When_a_changelog_gained_an_entry_since_the_release : ReleasePrepara
       [XF] public void the_preparation_fails() => Outcome.Run.ExitCode.Must().Be(1);
 
       [XF] public void it_rejects_the_change_and_identifies_the_section_and_unpublished_entry() =>
-         Printed.Must().Contain(Lines("  src/Compze.Library/CHANGELOG.md, its 1.0.0 section, released as Compze.Library/v1.0.0:",
+         Printed.Must().Contain(Lines("  src/Compze.Library/CHANGELOG.md, its 1.0.0 section:",
                                       "    not released: - Adds a wave."));
 
       [XF] public void it_changes_no_file() => Outcome.ChangedFiles.Must().BeEmpty();

@@ -28,7 +28,7 @@ public abstract class When_Compzes_next_version_awaits_release : ReleaseChecksSp
       public and_every_changelog_has_a_section_for_it() => Given(repository =>
       {
          Library.AddChangelogSection("1.1.0", "- Changes the library.");
-         Application.AddChangelogSection("1.1.0", "- No changes of its own.");
+         Application.AddChangelogSection("1.1.0", "- No changes of its own: every release publishes all of Compze's packages.");
          repository.Commit("Prepare the release");
       });
 
@@ -36,12 +36,20 @@ public abstract class When_Compzes_next_version_awaits_release : ReleaseChecksSp
 
       [XF] public void every_package_is_staged_for_publishing_at_the_version() => Outcome.StagedPackages.Must().SequenceEqual(["Compze.Application 1.1.0", "Compze.Library 1.1.0"]);
 
-      [XF] public void the_checks_show_each_release_its_tag_at_the_commit_checked_out_its_files_and_its_changelog_section_as_its_release_notes() =>
-         Printed.Must().Contain(Lines("── Compze.Library v1.1.0 ──",
-                                      $"  Release Compze.Library/v1.1.0 at {Outcome.CommitCheckedOut}",
-                                      "    Files: Compze.Library.1.1.0.nupkg",
-                                      "    ┌──────────────────────────────────",
+      [XF] public void the_checks_show_the_release_its_one_tag_at_the_commit_checked_out_and_every_packages_files() =>
+         Printed.Must().Contain(Lines("── Compze v1.1.0 ──",
+                                      $"  Release v1.1.0 at {Outcome.CommitCheckedOut}",
+                                      "    Files: Compze.Application.1.1.0.nupkg, Compze.Library.1.1.0.nupkg"));
+
+      [XF] public void the_release_notes_are_the_changelog_sections_of_the_packages_with_changes_of_their_own() =>
+         Printed.Must().Contain(Lines("    ┌──────────────────────────────────",
+                                      "    │ ## Compze.Library",
+                                      "    │ ",
                                       "    │ - Changes the library.",
+                                      "    │ ",
+                                      "    │ ---",
+                                      "    │ ",
+                                      "    │ Every Compze package is released at this version. Those not named above have no changes of their own.",
                                       "    └──────────────────────────────────"));
    }
 

@@ -9,7 +9,6 @@ function ConvertFrom-NupkgBaseName([string]$Filename) {
             return [PSCustomObject]@{
                 PackageName = $packageName
                 Version     = $version
-                Tag         = Format-ReleaseTag $packageName $version
             }
         }
     }

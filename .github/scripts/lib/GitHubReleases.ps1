@@ -1,57 +1,58 @@
 . "$PSScriptRoot/GitHubReads.ps1"
 
-function GetReleaseAssets($Package, [string]$NupkgsPath) {
-    @("nupkg", "snupkg") |
-        ForEach-Object { Join-Path $NupkgsPath "$($Package.PackageName).$($Package.Version).$_" } |
-        Where-Object { Test-Path $_ }
+function GetPackageFiles($Packages, [string]$NupkgsPath) {
+    # The nupkg of each package, and its snupkg when it has one.
+    foreach ($package in $Packages) {
+        "nupkg", "snupkg" |
+            ForEach-Object { Join-Path $NupkgsPath "$($package.PackageName).$($package.Version).$_" } |
+            Where-Object { Test-Path $_ }
+    }
 }
 
-function GetOrCreateGitHubRelease($Package, [string]$Commit) {
+function GetOrCreateGitHubRelease($Release) {
     # GitHub's tag lookup in GraphQL includes drafts before their tag exists.
     $lookup = 'query($owner:String!, $repo:String!, $tag:String!) { repository(owner:$owner, name:$repo) { release(tagName:$tag) { isDraft } } }'
-    $exists = InvokeGitHubRead 'api', 'graphql', '-f', "query=$lookup", '-F', 'owner={owner}', '-F', 'repo={repo}', '-f', "tag=$($Package.Tag)", '--jq', '.data.repository.release != null'
+    $exists = InvokeGitHubRead 'api', 'graphql', '-f', "query=$lookup", '-F', 'owner={owner}', '-F', 'repo={repo}', '-f', "tag=$($Release.Tag)", '--jq', '.data.repository.release != null'
     if ($exists -eq 'false') {
-        $isPrerelease = $Package.Version.Contains('-')
+        $isPrerelease = $Release.Version.Contains('-')
         $notes = [IO.Path]::GetTempFileName()
         try {
-            [IO.File]::WriteAllText($notes, $Package.ChangelogContent)
-            $draftUrl = gh release create $Package.Tag --draft --target $Commit --title "$($Package.PackageName) v$($Package.Version)" --notes-file $notes "--prerelease=$isPrerelease"
-            if ($LASTEXITCODE -ne 0) { throw "Failed to create draft $($Package.Tag)" }
-            Write-Host "Created draft $($Package.Tag) at $draftUrl"
+            [IO.File]::WriteAllText($notes, $Release.Notes)
+            $draftUrl = gh release create $Release.Tag --draft --target $Release.Commit --title "Compze v$($Release.Version)" --notes-file $notes "--prerelease=$isPrerelease"
+            if ($LASTEXITCODE -ne 0) { throw "Failed to create draft $($Release.Tag)" }
+            Write-Host "Created draft $($Release.Tag) at $draftUrl"
         } finally {
             Remove-Item -LiteralPath $notes
         }
     }
 
-    $release = InvokeGitHubRead 'release', 'view', $Package.Tag, '--json', 'assets,targetCommitish,isDraft' | ConvertFrom-Json
-    if ($release.targetCommitish -ne $Commit) { throw "Release $($Package.Tag) targets $($release.targetCommitish), expected $Commit." }
-    return $release
+    $gitHubRelease = InvokeGitHubRead 'release', 'view', $Release.Tag, '--json', 'assets,targetCommitish,isDraft' | ConvertFrom-Json
+    if ($gitHubRelease.targetCommitish -ne $Release.Commit) { throw "Release $($Release.Tag) targets $($gitHubRelease.targetCommitish), expected $($Release.Commit)." }
+    return $gitHubRelease
 }
 
-function UploadGitHubReleaseAsset($Tag, $Release, $Path) {
-    $asset = $Release.assets | Where-Object name -eq (Split-Path $Path -Leaf)
-    $uploadOptions = @()
-    if ($asset) {
-        if ($asset.digest -eq "sha256:$((Get-FileHash $Path).Hash)") { return }
-        if ($asset.state -ne 'starter' -or $asset.size -ne 0) { throw "Release asset differs from $Path" }
-        $uploadOptions = @('--clobber') # GitHub's empty placeholder after an interrupted upload.
-    }
-    gh release upload $Tag $Path @uploadOptions
-    if ($LASTEXITCODE -ne 0) { throw "Failed to upload $Path" }
+function IsUploaded($GitHubRelease, [string]$Path) {
+    $asset = $GitHubRelease.assets | Where-Object name -eq (Split-Path $Path -Leaf)
+    if (!$asset) { return $false }
+    if ($asset.digest -eq "sha256:$((Get-FileHash $Path).Hash)") { return $true }
+    $isEmptyPlaceholderOfAnInterruptedUpload = $asset.state -eq 'starter' -and $asset.size -eq 0
+    if (!$isEmptyPlaceholderOfAnInterruptedUpload) { throw "Release asset differs from $Path" }
+    return $false
+}
+
+function UploadGitHubReleaseAssets([string]$Tag, $GitHubRelease, [string[]]$Paths) {
+    $remaining = @($Paths | Where-Object { !(IsUploaded $GitHubRelease $_) })
+    if (!$remaining) { return }
+    gh release upload $Tag @remaining --clobber # Replaces the placeholders of interrupted uploads.
+    if ($LASTEXITCODE -ne 0) { throw "Failed to upload to $Tag" }
 }
 
 # Leave the release in draft status until every asset is present. A retry resumes the same draft with the same artifact.
-function CreateGitHubRelease($Package, [string]$NupkgsPath, [string]$Commit, [switch]$Verbose) {
-    $assets = @(GetReleaseAssets $Package $NupkgsPath)
-    if ($Verbose) {
-        Write-Host "  Create GitHub release $($Package.Tag) at $Commit"
-        Write-Host "    Assets: $(($assets | Split-Path -Leaf) -join ', ')"
-    }
-
-    $release = GetOrCreateGitHubRelease $Package $Commit
-    foreach ($path in $assets) { UploadGitHubReleaseAsset $Package.Tag $release $path }
-    if ($release.isDraft) {
-        gh release edit $Package.Tag --draft=false
-        if ($LASTEXITCODE -ne 0) { throw "Failed to publish draft $($Package.Tag)" }
+function CreateGitHubRelease($Release, [string]$NupkgsPath) {
+    $gitHubRelease = GetOrCreateGitHubRelease $Release
+    UploadGitHubReleaseAssets $Release.Tag $gitHubRelease @(GetPackageFiles $Release.Packages $NupkgsPath)
+    if ($gitHubRelease.isDraft) {
+        gh release edit $Release.Tag --draft=false
+        if ($LASTEXITCODE -ne 0) { throw "Failed to publish draft $($Release.Tag)" }
     }
 }

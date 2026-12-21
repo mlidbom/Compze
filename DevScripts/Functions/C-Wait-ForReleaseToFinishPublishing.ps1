@@ -1,7 +1,7 @@
 function C-Wait-ForReleaseToFinishPublishing {
     <#
     .SYNOPSIS
-    Waits until a Create Releases run has published to the shared feed and created its GitHub releases.
+    Waits until a Create Releases run has published to the shared feed and created its GitHub release, which tags it.
     .DESCRIPTION
     Returns as soon as both jobs succeed, even if nuget-org or website is still running.
     Throws with the run URL if packing or publishing fails, a required job is skipped, or 15 minutes elapse.
@@ -34,7 +34,7 @@ function C-Wait-ForReleaseToFinishPublishing {
         $run = GetCreateReleasesRun $repository $RunId
         Write-Host "Following Create Releases run #$($run.number) of commit $($run.headSha.Substring(0, 12)), created $(([DateTimeOffset]$run.createdAt).ToLocalTime().ToString('yyyy-MM-dd HH:mm'))${whichRun}: $($run.url)"
         while ($true) {
-            $pending = foreach ($jobName in 'pack', 'shared-feed', 'github-releases') {
+            $pending = foreach ($jobName in 'pack', 'shared-feed', 'github-release') {
                 $job = GetReleaseJob $run $jobName
                 if ($job -and $job.status -eq 'completed' -and $job.conclusion -ne 'success') {
                     throw "$($job.name) ended with '$($job.conclusion)' in $($run.url)."

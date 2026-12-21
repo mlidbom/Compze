@@ -12,14 +12,14 @@ function Get-PublicApiComparison {
     What to compare against: its merge-base with Head, as git diff Base...Head does.
 
     .PARAMETER SinceRelease
-    Compares each project with its last release before Head instead of with Base (Find-PreviousReleaseTag).
+    Compares each project with the last release before Head instead of with Base (Find-PreviousReleaseTag).
 
     .PARAMETER Head
     The commit to compare. The working tree, uncommitted changes included, when not given.
 
     .PARAMETER Projects
     The projects to compare, by name, wildcards allowed. Defaults to the Compze projects under src with changed files: since
-    the merge-base, or, with SinceRelease, the packages changed since their last release, and those never released.
+    the merge-base, or, with SinceRelease, the packages changed since the last release.
 
     .PARAMETER MaxCpuCount
     How many MSBuild nodes each revision's build uses, as in C-Build.
@@ -27,7 +27,6 @@ function Get-PublicApiComparison {
     .OUTPUTS
     One object:
     - Description: what was compared with what, as a sentence.
-    - Releases: with SinceRelease, each project's last release tag, $null for one never released, by project.
     - Projects: one object for each project that changed: Project; AddedTypes, each a Type and its Members; RemovedTypes;
       Moves, the types moved or renamed into it, each with its Base and Head type, the Evidence that pairs them, and its
       Changes; ChangedTypes, each a Type, on the head side, and its Changes; ProjectsMovedTo, the projects that its types
@@ -127,21 +126,10 @@ function Get-PublicApiComparison {
         Select-MatchingProjects (@($baseProjects) + @(Get-HeadProjects))
     }
 
-    # The packages changed since their last release, or never released; or those Projects names. Each one's last release
-    # tag goes into releaseTags, $null for one never released.
-    function Get-ReleaseComparisonProjects([string]$headCommit, $releaseTags) {
-        $candidates = if ($Projects) { @(Select-MatchingProjects @(Get-HeadProjects)) } else { @(Get-HeadProjects | Where-Object { $_ -like 'Compze.*' -and (Test-PublishedPackage $_) }) }
-        foreach ($project in $candidates) {
-            $releaseTag = Find-ProjectReleaseTag $project $headCommit
-            if ($Projects -or -not $releaseTag -or @(Get-ChangedPaths $releaseTag @("src/$project")).Count -gt 0) {
-                $releaseTags[$project] = $releaseTag
-                $project
-            }
-        }
-    }
-
-    function Find-ProjectReleaseTag([string]$project, [string]$headCommit) {
-        Find-PreviousReleaseTag -PackageId $project -Commit $headCommit -IncludeCommitTags:(-not $Head)
+    # The packages changed since the release, or those Projects names.
+    function Get-ReleaseComparisonProjects([string]$releaseTag) {
+        if ($Projects) { return @(Select-MatchingProjects @(Get-HeadProjects)) }
+        Get-ChangedProjects $releaseTag | Where-Object { Test-PublishedPackage $_ }
     }
 
     function New-ComparisonWorktree([string]$commit, [string]$folder) {
@@ -632,41 +620,32 @@ function Get-PublicApiComparison {
     $headCommit = (Invoke-Git rev-parse "$headRef^{commit}").Trim()
     $headDescription = if ($Head) { "$Head ($((Invoke-Git rev-parse --short $Head).Trim()))" } else { "the working tree of $((Invoke-Git rev-parse --abbrev-ref HEAD).Trim())" }
 
-    # Each side to compare the head side with: a commit, and the projects compared with it. A project never released has none.
-    $releaseTags = [ordered]@{}
     if ($SinceRelease) {
-        $projectNames = @(Get-ReleaseComparisonProjects $headCommit $releaseTags)
-        $baseSides = @($projectNames | Where-Object { $releaseTags[$_] } | Group-Object { (Invoke-Git rev-parse "$($releaseTags[$_])^{commit}").Trim() } |
-            ForEach-Object { [pscustomobject]@{ Commit = $_.Name; Projects = @($_.Group) } })
-        $description = "$headDescription, against each package's last release"
+        $releaseTag = Find-PreviousReleaseTag -Commit $headCommit -IncludeCommitTags:(-not $Head)
+        if (-not $releaseTag) { throw "No release tag, v<version>, is before $headDescription." }
+        $baseCommit = (Invoke-Git rev-parse "$releaseTag^{commit}").Trim()
+        $projectNames = @(Get-ReleaseComparisonProjects $releaseTag)
+        $description = "$headDescription, against the last release, $releaseTag"
     } else {
-        $mergeBase = (Invoke-Git merge-base $Base $headRef).Trim()
-        $projectNames = @(Get-MergeBaseComparisonProjects $mergeBase)
-        $baseSides = @([pscustomobject]@{ Commit = $mergeBase; Projects = $projectNames })
-        $description = "$headDescription, against its merge-base with $Base ($($mergeBase.Substring(0, 9)))"
+        $baseCommit = (Invoke-Git merge-base $Base $headRef).Trim()
+        $projectNames = @(Get-MergeBaseComparisonProjects $baseCommit)
+        $description = "$headDescription, against its merge-base with $Base ($($baseCommit.Substring(0, 9)))"
     }
-    if ($projectNames.Count -eq 0) { return [pscustomobject]@{ Description = $description; Releases = $releaseTags; Projects = @(); Unchanged = @() } }
+    if ($projectNames.Count -eq 0) { return [pscustomobject]@{ Description = $description; Projects = @(); Unchanged = @() } }
 
     $workRoot = Join-Path ([System.IO.Path]::GetTempPath()) "C-Compare-PublicApi-$PID"
     $headFolder = Join-Path $workRoot 'head'
-    $baseFolders = @(for ($index = 0; $index -lt $baseSides.Count; $index++) { Join-Path $workRoot "base-$index" })
+    $baseFolder = Join-Path $workRoot 'base'
     try {
-        $baseApi = @{}
-        $fileRenames = [System.Collections.Generic.List[object]]::new()
-        for ($index = 0; $index -lt $baseSides.Count; $index++) {
-            $side = $baseSides[$index]
-            $sideApi = Get-RevisionPublicApi (New-ComparisonWorktree $side.Commit $baseFolders[$index]) $side.Projects (Join-Path $workRoot "base-$index-docfx")
-            foreach ($entry in $sideApi.GetEnumerator()) { $baseApi[$entry.Key] = $entry.Value }
-            foreach ($rename in @(Get-FileRenames $side.Commit)) { $fileRenames.Add($rename) }
-        }
+        $baseApi = Get-RevisionPublicApi (New-ComparisonWorktree $baseCommit $baseFolder) $projectNames (Join-Path $workRoot 'base-docfx')
         $headRoot = if ($Head) { New-ComparisonWorktree $headCommit $headFolder } else { $script:CompzeRoot }
         $headApi = Get-RevisionPublicApi $headRoot $projectNames (Join-Path $workRoot 'head-docfx')
 
-        $comparison = Compare-ApiRevisions $baseApi $headApi $projectNames $fileRenames.ToArray()
-        [pscustomobject]@{ Description = $description; Releases = $releaseTags; Projects = $comparison.Projects; Unchanged = $comparison.Unchanged }
+        $comparison = Compare-ApiRevisions $baseApi $headApi $projectNames @(Get-FileRenames $baseCommit)
+        [pscustomobject]@{ Description = $description; Projects = $comparison.Projects; Unchanged = $comparison.Unchanged }
     }
     finally {
-        foreach ($folder in $baseFolders) { Remove-ComparisonWorktree $folder }
+        Remove-ComparisonWorktree $baseFolder
         Remove-ComparisonWorktree $headFolder
         if (Test-Path $workRoot) { Remove-Item -Recurse -Force $workRoot }
         & git -C $script:CompzeRoot worktree prune

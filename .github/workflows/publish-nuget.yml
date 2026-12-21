@@ -102,9 +102,9 @@ jobs:
     secrets:
       deploy-key: ${{ secrets.NUGET_FEED_DEPLOY_KEY }}
 
-  # Tags each version, by creating its GitHub release, as soon as the shared feed serves it: then the release has finished
-  # publishing. Nothing waits for nuget-org.
-  github-releases:
+  # Tags the version, by creating its GitHub release, as soon as the shared feed serves its packages: then the release has
+  # finished publishing. Nothing waits for nuget-org.
+  github-release:
     needs: [pack, shared-feed]
     runs-on: ubuntu-latest
     permissions:
@@ -117,11 +117,11 @@ jobs:
         with:
           name: ${{ needs.pack.outputs.artifact }}
           path: release
-      - name: Create the GitHub releases and their tags
+      - name: Create the GitHub release and its tag
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: .github/scripts/Publish-ReleaseArtifact.ps1 -Directory release -To GitHubReleases
+        run: .github/scripts/Publish-ReleaseArtifact.ps1 -Directory release -To GitHubRelease
 
   nuget-org:
     needs: pack

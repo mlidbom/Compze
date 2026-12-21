@@ -1,5 +1,5 @@
-# What the release says about each package it publishes: the package's changelog section for its version (see
-# Changelogs.ps1), its release notes. Needs Changelogs.ps1 dot-sourced too.
+# What the release says: of each package it publishes, the package's changelog section for its version (see
+# Changelogs.ps1), its release notes; and of them all, the notes of the GitHub release. Needs Changelogs.ps1 dot-sourced too.
 
 function Find-PackageReleaseDetails($Package) {
     # Finds the CHANGELOG.md for a package and extracts the section for its version.
@@ -13,7 +13,6 @@ function Find-PackageReleaseDetails($Package) {
     return [PSCustomObject]@{
         PackageName      = $Package.PackageName
         Version          = $Package.Version
-        Tag              = $Package.Tag
         ChangelogContent = $changelogContent
     }
 }
@@ -44,4 +43,11 @@ function Get-PackageReleaseDetails($Packages) {
     }
 
     return $result
+}
+
+function Format-GitHubReleaseNotes($Packages) {
+    # The notes of the one GitHub release of a Compze version: the changelog section of each package with changes of its own.
+    $changed = @($Packages | Where-Object { $_.ChangelogContent -cne $script:UnchangedPackageEntry })
+    $sections = @($changed | ForEach-Object { "## $($_.PackageName)`n`n$($_.ChangelogContent)" })
+    return (@($sections) + "---`n`nEvery Compze package is released at this version. Those not named above have no changes of their own.") -join "`n`n"
 }

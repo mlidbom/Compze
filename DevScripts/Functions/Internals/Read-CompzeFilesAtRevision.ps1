@@ -12,7 +12,7 @@ function Read-CompzeFilesAtRevision {
     with, garbling the non-ASCII characters of a changelog.
 
     .PARAMETER Revision
-    A release tag, such as Compze.Tessaging/v0.6.1-alpha, or a commit.
+    A release tag, such as v0.100.0-alpha, or a commit.
 
     .PARAMETER Path
     The files' paths from the repository root, such as src/Compze.Tessaging/CHANGELOG.md.

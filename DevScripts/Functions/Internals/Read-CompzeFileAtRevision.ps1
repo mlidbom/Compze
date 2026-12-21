@@ -9,7 +9,7 @@ function Read-CompzeFileAtRevision {
     One file of what Read-CompzeFilesAtRevision reads, which says how.
 
     .PARAMETER Revision
-    A release tag, such as Compze.Tessaging/v0.6.1-alpha, or a commit.
+    A release tag, such as v0.100.0-alpha, or a commit.
 
     .PARAMETER Path
     The file's path from the repository root, such as src/Compze.Tessaging/CHANGELOG.md.

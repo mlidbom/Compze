@@ -67,7 +67,7 @@ public abstract class When_C_SimulateRelease_runs : ScenarioSpecification<Scenar
       [XF] public void it_fails() => Outcome.ExitCode.Must().Be(1);
 
       [XF] public void it_rejects_the_change_and_identifies_the_section_and_unpublished_entry() =>
-         Outcome.PrintedText.Must().Contain(ScriptRun.Lines("  src/Compze.Library/CHANGELOG.md, its 1.0.0 section, released as Compze.Library/v1.0.0:",
+         Outcome.PrintedText.Must().Contain(ScriptRun.Lines("  src/Compze.Library/CHANGELOG.md, its 1.0.0 section:",
                                                             "    not released: - Adds a wave."));
    }
 }

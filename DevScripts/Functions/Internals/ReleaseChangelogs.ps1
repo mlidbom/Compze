@@ -1,7 +1,7 @@
 # A package's changelog, src/<PackageId>/CHANGELOG.md, as the release preparation and its checks read and write it: its
 # preamble, the title and the text above the first section, and the section of each version released, or prepared for
-# release, newest first. A version's section is what its release says it changed: the text of its GitHub release and its
-# package's release notes (.github/scripts/lib/Changelogs.ps1).
+# release, newest first. A version's section is what its release says it changed: its package's release notes, and its
+# part of the GitHub release's notes (.github/scripts/lib/Changelogs.ps1).
 #
 # The entries that await the next release are files of their own, src/<PackageId>/changelog-entries/<any name>.md, each
 # with one entry or more: two branches never change the same file, so their entries merge without conflicts, and none
@@ -9,9 +9,6 @@
 # (Magnus, 2026-12-18, topic b347eb9ea84144e3996b65b4944bce72).
 
 $script:ChangelogEntriesFolder = 'changelog-entries'
-
-# The entry of a package with no changes of its own in a release: every release publishes all of Compze's packages.
-$script:UnchangedPackageEntry = "- No changes of its own: every release publishes all of Compze's packages."
 
 function Read-ReleaseChangelog([string]$Path) {
     # The changelog, as ConvertFrom-ReleaseChangelogLines reads it, with its File (Read-ReleaseTextFile) to write it back to.
