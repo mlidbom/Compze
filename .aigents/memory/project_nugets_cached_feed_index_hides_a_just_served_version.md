@@ -10,7 +10,7 @@ metadata:
 A restore that ran within about half an hour before a package version was served can make the next restore miss that
 version: NuGet's HTTP cache still holds the feed's earlier index for the package. It shows as
 `error NU1102: Unable to find package <id> with version (>= <new version>)` with "Found N version(s) in lidbom-releases
-[ Nearest version: <the one before> ]", while `https://nuget.deskmancer.com/flatcontainer/<id in lower case>/index.json`
+[ Nearest version: <the one before> ]", while `https://nuget.compze.net/flatcontainer/<id in lower case>/index.json`
 lists the new version.
 
 `dotnet restore Compze.AllProjects.slnx --no-http-cache` restores past it, and `C-Build` then builds as usual. It leaves

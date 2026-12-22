@@ -5,7 +5,7 @@ A machine-wide or user-level source also works for local checkouts that inherit 
 `<clear />` needs the line in its own configuration.
 
 ```xml
-<add key="lidbom-releases" value="https://nuget.deskmancer.com/index.json" />
+<add key="lidbom-releases" value="https://nuget.compze.net/index.json" />
 ```
 
 A repository with central package management and more than one feed gets the warning NU1507 (map your package sources)
