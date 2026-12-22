@@ -22,9 +22,5 @@ static class InternalSerializers
       serializer.GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic, parameters)
    ?? throw new MissingMethodException(serializer.FullName, name);
 
-   ///<summary>The generic method <paramref name="name"/> of <paramref name="serializer"/>.</summary>
-   internal static MethodInfo GetGenericMethod(Type serializer, string name) =>
-      serializer.GetMethods(BindingFlags.Instance | BindingFlags.NonPublic).Single(it => it.Name == name && it.IsGenericMethodDefinition);
-
    static Type GetSerializerType(string assemblyQualifiedName) => Type.GetType(assemblyQualifiedName, throwOnError: true)!;
 }

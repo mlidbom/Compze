@@ -41,10 +41,10 @@ class TypermediaLoopback
    }
 
    public async Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, RemoteCallLifetime call) where TResult : class
-      => _requests.DeserializeResult<TResult>(await ExecuteAsync(TransportRequestKind.TypermediaTuery, tuery, call).caf());
+      => _requests.DeserializeResult(tuery, await ExecuteAsync(TransportRequestKind.TypermediaTuery, tuery, call).caf());
 
    public async Task<TResult> PostAsync<TResult>(IRemotableTypermediaTommand<TResult> tommand, RemoteCallLifetime call) where TResult : class
-      => _requests.DeserializeResult<TResult>(await ExecuteAsync(TransportRequestKind.TypermediaTommandWithResult, tommand, call).caf());
+      => _requests.DeserializeResult(tommand, await ExecuteAsync(TransportRequestKind.TypermediaTommandWithResult, tommand, call).caf());
 
    public async Task PostAsync(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
       => await ExecuteAsync(TransportRequestKind.TypermediaVoidTommand, tommand, call).caf();
@@ -52,13 +52,13 @@ class TypermediaLoopback
    public TResult Get<TResult>(IRemotableTuery<TResult> tuery, RemoteCallLifetime call) where TResult : class
    {
       SynchronousCall.Get.AssertSynchronousHandler(tuery.GetType(), _handlerMap.GetRegisteredTueryHandler(tuery.GetType()).IsSynchronous);
-      return _requests.DeserializeResult<TResult>(Execute(TransportRequestKind.TypermediaTuery, tuery, call));
+      return _requests.DeserializeResult(tuery, Execute(TransportRequestKind.TypermediaTuery, tuery, call));
    }
 
    public TResult Post<TResult>(IRemotableTypermediaTommand<TResult> tommand, RemoteCallLifetime call) where TResult : class
    {
       SynchronousCall.Post.AssertSynchronousHandler(tommand.GetType(), _handlerMap.IsTypermediaTommandHandlerWithResultSynchronous(tommand.GetType()));
-      return _requests.DeserializeResult<TResult>(Execute(TransportRequestKind.TypermediaTommandWithResult, tommand, call));
+      return _requests.DeserializeResult(tommand, Execute(TransportRequestKind.TypermediaTommandWithResult, tommand, call));
    }
 
    public void Post(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)

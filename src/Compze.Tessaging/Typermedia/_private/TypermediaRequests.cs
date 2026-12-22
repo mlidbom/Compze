@@ -1,7 +1,6 @@
 using Compze.TypeIdentifiers;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.Typermedia._internal;
 
 namespace Compze.Tessaging.Typermedia._private;
 
@@ -25,5 +24,9 @@ class TypermediaRequests
           _typeMap.GetId(tessage.GetType()),
           _serializer.SerializeTessage(tessage), budget: budget);
 
-   internal TResult DeserializeResult<TResult>(string response) where TResult : class => _serializer.DeserializeResult<TResult>(response);
+   ///<summary>The result of <paramref name="tessage"/> that <paramref name="response"/> holds, read as the result type <paramref name="tessage"/><br/>
+   /// declares, as the serving endpoint wrote it. <typeparamref name="TResult"/> may be a base type of it, since<br/>
+   /// <see cref="ITypermediaTessage{TResult}"/> is covariant.</summary>
+   internal TResult DeserializeResult<TResult>(ITypermediaTessage<TResult> tessage, string response) where TResult : class =>
+      (TResult)_serializer.DeserializeResult(tessage.ResultType, response);
 }
