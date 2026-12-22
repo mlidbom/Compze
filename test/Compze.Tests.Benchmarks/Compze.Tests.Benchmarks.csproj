@@ -19,6 +19,13 @@
    <ItemGroup>
       <PackageReference Include="Compze.Internals.Serialization" Version="$(CompzeInternalsSerializationVersion)" />
    </ItemGroup>
+   <!-- Compze.DocumentDb — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' == 'true'">
+      <PackageReference Include="Compze.DocumentDb" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.DocumentDb\Compze.DocumentDb.csproj" />
+   </ItemGroup>
    <!-- Compze.Internals.SystemBX — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">
       <PackageReference Include="Compze.Internals.SystemBX" Version="*-*" />
@@ -53,5 +60,12 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.PostgreSql\Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive.TeventStore — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore)' == 'true'">
+      <PackageReference Include="Compze.Teventive.TeventStore" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore\Compze.Teventive.TeventStore.csproj" />
    </ItemGroup>
 </Project>
