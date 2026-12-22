@@ -112,6 +112,33 @@ public class LookupTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<Lo
    public bool Exists { get; init; }
 }
 
+public interface IVehicleResource
+{
+   string RegistrationNumber { get; }
+}
+
+public abstract class VehicleResource(string registrationNumber) : IVehicleResource
+{
+   public string RegistrationNumber { get; } = registrationNumber;
+}
+
+public class CarResource(string registrationNumber, int doors) : VehicleResource(registrationNumber)
+{
+   public int Doors { get; } = doors;
+}
+
+///<summary>A result with every kind of base type: an interface, an abstract class and a class with instances of its own.</summary>
+public class TaxiResource(string registrationNumber, int doors, string driver) : CarResource(registrationNumber, doors)
+{
+   public string Driver { get; } = driver;
+}
+
+public class GetTaxiTuery : Remotable.NonTransactional.Tueries.Tuery<TaxiResource>;
+
+public class ListTaxisTuery : Remotable.NonTransactional.Tueries.Tuery<IReadOnlyList<TaxiResource>>;
+
+public class OrderTaxiTommand : Remotable.NonTransactional.Tommands.TypermediaTommand<TaxiResource>;
+
 public class OptionalGreetingTuery : Remotable.NonTransactional.Tueries.Tuery<Option<Greeting>>
 {
    public bool Exists { get; init; }

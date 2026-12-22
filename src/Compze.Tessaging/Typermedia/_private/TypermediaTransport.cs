@@ -40,19 +40,19 @@ class TypermediaTransport : ITypermediaTransport
    }
 
    public async Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, EndpointAddress address, RemoteCallLifetime call) where TResult : class
-      => _requests.DeserializeResult<TResult>(await SendAsync(TransportRequestKind.TypermediaTuery, tuery, address, call).caf());
+      => _requests.DeserializeResult(tuery, await SendAsync(TransportRequestKind.TypermediaTuery, tuery, address, call).caf());
 
    public async Task<TResult> PostAsync<TResult>(IRemotableTypermediaTommand<TResult> command, EndpointAddress address, RemoteCallLifetime call) where TResult : class
-      => _requests.DeserializeResult<TResult>(await SendAsync(TransportRequestKind.TypermediaTommandWithResult, command, address, call).caf());
+      => _requests.DeserializeResult(command, await SendAsync(TransportRequestKind.TypermediaTommandWithResult, command, address, call).caf());
 
    public async Task PostAsync(IRemotableTypermediaTommand command, EndpointAddress address, RemoteCallLifetime call)
       => await SendAsync(TransportRequestKind.TypermediaVoidTommand, command, address, call).caf();
 
    public TResult Get<TResult>(IRemotableTuery<TResult> tuery, EndpointAddress address, RemoteCallLifetime call) where TResult : class
-      => _requests.DeserializeResult<TResult>(Send(TransportRequestKind.TypermediaTuery, tuery, address, call));
+      => _requests.DeserializeResult(tuery, Send(TransportRequestKind.TypermediaTuery, tuery, address, call));
 
    public TResult Post<TResult>(IRemotableTypermediaTommand<TResult> command, EndpointAddress address, RemoteCallLifetime call) where TResult : class
-      => _requests.DeserializeResult<TResult>(Send(TransportRequestKind.TypermediaTommandWithResult, command, address, call));
+      => _requests.DeserializeResult(command, Send(TransportRequestKind.TypermediaTommandWithResult, command, address, call));
 
    public void Post(IRemotableTypermediaTommand command, EndpointAddress address, RemoteCallLifetime call)
       => Send(TransportRequestKind.TypermediaVoidTommand, command, address, call);

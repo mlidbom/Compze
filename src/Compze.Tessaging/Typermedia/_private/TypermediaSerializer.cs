@@ -35,5 +35,5 @@ sealed class TypermediaSerializer
    internal ITypermediaTessage DeserializeTessage(Type tessageType, string json) => (ITypermediaTessage)_serializer.Deserialize(tessageType, json)!;
 
    internal string SerializeResult(object result, Type resultType) => _serializer.Serialize(result, resultType);
-   internal TResult DeserializeResult<TResult>(string json) where TResult : class => _resultReader.Deserialize<TResult>(json);
+   internal object DeserializeResult(Type resultType, string json) => _resultReader.Deserialize(resultType, json)!;
 }

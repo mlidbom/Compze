@@ -33,7 +33,7 @@ public class ContainerStartAndFirstSerializationsBenchmarks
    static readonly MethodInfo SerializeDocument = InternalSerializers.GetMethod(DocumentDbSerializer, "Serialize", typeof(object));
    static readonly MethodInfo DeserializeDocument = InternalSerializers.GetMethod(DocumentDbSerializer, "Deserialize", typeof(Type), typeof(string));
    static readonly MethodInfo SerializeResult = InternalSerializers.GetMethod(TypermediaSerializer, "SerializeResult", typeof(object), typeof(Type));
-   static readonly MethodInfo DeserializeResult = InternalSerializers.GetGenericMethod(TypermediaSerializer, "DeserializeResult").MakeGenericMethod(typeof(NoteContent));
+   static readonly MethodInfo DeserializeResult = InternalSerializers.GetMethod(TypermediaSerializer, "DeserializeResult", typeof(Type), typeof(string));
 
    readonly NoteSnapshot _snapshot = new(EntityId.New(), NoteContents.CreateJAStudioStyleContent(noteIndex: 1, conditions: 3));
    PrivateMemberNotes.NoteSnapshot _privateMemberSnapshot = null!;
@@ -95,7 +95,7 @@ public class ContainerStartAndFirstSerializationsBenchmarks
 
       var typermedia = resolver.Resolve(TypermediaSerializer);
       var result = (string)SerializeResult.Invoke(typermedia, [_snapshot.Content, typeof(NoteContent)])!;
-      DeserializeResult.Invoke(typermedia, [result]);
+      DeserializeResult.Invoke(typermedia, [typeof(NoteContent), result]);
 
       return characters + document.Length + result.Length;
    }
