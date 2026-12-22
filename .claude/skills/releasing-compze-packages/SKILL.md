@@ -111,7 +111,7 @@ main, memories included: commit them on your branch.
   it doesn't run (Magnus: a paused job neither tries nor fails). Resuming it is deleting that, once the account is
   unlocked.
 - `website` starts once `shared-feed` has succeeded, whatever `nuget-org` did, builds DocFX on Windows from the released
-  commit and publishes compze.net.
+  commit and publishes compze.net to Cloudflare.
 - The release doesn't remove its versions from the shared feed. A daily workflow of mlidbom/nuget-feed keeps the last
   week's versions, each package's newest 3, and what those depend on, and deletes the rest, whether nuget.org has them or
   not. [The shared feed's pruning](https://github.com/mlidbom/nuget-feed#pruning)

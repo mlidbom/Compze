@@ -1,0 +1,15 @@
+// How Cloudflare serves compze.net. .github/scripts/Publish-Website.ps1 publishes the site with it.
+// The address compze.net itself is set on the Worker in Cloudflare: the key that publishes can't change it.
+{
+  "name": "compze-net",
+  "account_id": "d4fd8987edef4b2fdf7dbb995e5b2753",
+  "compatibility_date": "2026-12-22",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./_site",
+    // A page keeps its .html: DocFX's script finds the open page in the table of contents by it.
+    "html_handling": "none",
+    "not_found_handling": "404-page"
+  }
+}

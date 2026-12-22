@@ -17,4 +17,6 @@ Look in package.json for details on what these instructions actually execute.
 * the watch task will watch for changes in the site folder and rebuild the site as needed
 * browser-livereload/live-server will serve the site and update the browser when changes are made
 
-Create Releases builds and publishes compze.net from the released commit after nuget.org lists the packages.
+### How compze.net is published
+
+The `website` job of Create Releases builds the site from the released commit and publishes it to Cloudflare with [Publish-Website.ps1](../../../.github/scripts/Publish-Website.ps1). Cloudflare serves it from the Worker `compze-net`, as [wrangler.jsonc](wrangler.jsonc) says.
