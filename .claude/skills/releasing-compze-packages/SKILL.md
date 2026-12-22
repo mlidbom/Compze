@@ -72,11 +72,10 @@ main, memories included: commit them on your branch.
    local check again while it runs. Merged over a preparation, a release main made meanwhile would conflict with it in
    every changelog.
 3. Push the branch, then run `C-Verify-ReleaseCommit -Branch <branch>` from its DevScripts module: the whole
-   verification, run on GitHub alone. A Codex haigent asks its Claude peer to run the command. It uses full CI that
-   passed on the pushed commit or an ancestor that differs only in files CI ignores. Otherwise it waits for a covering
-   run in progress or starts full CI. Verification requires the same full matrix as `Assert-CiPassedForCommit.ps1`,
-   including Release on Linux, and no warnings in the covering run's builds. Investigate failures
-   with the diagnosing-ci-flakiness skill. If the wait itself is interrupted, `C-Verify-ReleaseCommit -RunId <id>` waits
+   verification, run on GitHub alone. It uses full CI that passed on the pushed commit or an ancestor that differs only
+   in files CI ignores. Otherwise it waits for a covering run in progress or starts full CI. Verification requires the
+   same full matrix as `Assert-CiPassedForCommit.ps1`, including Release on Linux, and no warnings in the covering run's
+   builds. Investigate failures with the diagnosing-ci-flakiness skill. If the wait itself is interrupted, `C-Verify-ReleaseCommit -RunId <id>` waits
    for that run again rather than starting another.
 4. Send `compze-head` the SHA, the version and verification results. On its go, fast-forward main in
    `C:\Dev\Compze` to that SHA and push main from there. First check that the checkout's main is origin/main, and push
@@ -85,8 +84,7 @@ main, memories included: commit them on your branch.
    (Magnus, 2026-12-14). If main has advanced away from the branch, prepare again on it, as in step 2, verify and get the
    go for the new commit.
 5. For a release, start Create Releases immediately with `gh workflow run publish-nuget.yml --ref main -f commit=<full-sha>`.
-   A Codex haigent has its Claude peer dispatch it. The workflow checks both the approved SHA and the release gate.
-   A merge that doesn't raise the version ends at the push to main.
+   The workflow checks both the approved SHA and the release gate. A merge that doesn't raise the version ends at the push to main.
 
 ## Follow Create Releases
 
