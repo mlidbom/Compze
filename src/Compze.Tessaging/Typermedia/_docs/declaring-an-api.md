@@ -75,9 +75,11 @@ An endpoint serves an API by handling its tueries and tommands, each kind in an 
   [What a navigation guarantees](navigating.md#what-a-navigation-guarantees). To record something before it acts, it
   executes a strictly-local tommand through `IIndependentLocalTypermediaNavigator`, which commits in a unit of work of its
   own: see [Typermedia in one process](in-one-process.md).
-- **Dependencies are parameters,** up to fifteen, each resolved from the handler's scope. A non-transactional tommand's
-  handler may also take the call's `CancellationToken` as its last parameter. A handler that needs more takes the scope
-  itself, an `IScopeResolver` or an `IUnitOfWorkResolver`, and resolves them from it.
+- **Dependencies are parameters,** up to fifteen, each resolved from the handler's scope. What the handler runs in can be
+  one of them: an `IUnitOfWorkResolver` for a handler that runs in a unit of work, an `IScopeResolver` for any handler. One
+  that needs more than fifteen resolves the others from it. A non-transactional tommand's handler may also take the
+  call's `CancellationToken` as its last parameter. An endpoint checks them all when it is built: see
+  [What handlers depend on](~/Compze/Tessaging/_docs/endpoints.md#what-handlers-depend-on).
 - **Exactly one handler for each type.** Declaring a second one fails when it is declared. Across endpoints, when two
   connected endpoints serve the same type, navigating to it waits for that to resolve, and fails, naming both, when it
   doesn't within the navigating endpoint's handler-availability timeout. An API that several endpoints are meant to serve

@@ -22,9 +22,9 @@ Typermedia handlers are declared in the engine's composition block, under a verb
 [!code-csharp[](in-one-process.cs#composing)]
 
 After the tuery or tommand, a synchronous or asynchronous handler can take up to 15 dependencies. The engine resolves
-them from the tuery's scope or the tommand's unit of work. For more dependencies, take an `IScopeResolver` for a tuery
-or an `IUnitOfWorkResolver` for a tommand as the second parameter and resolve them there. In an endpoint, declare the
-same handlers in the `RegisterTueryHandlers` and `RegisterTypermediaTommandHandlers` overrides.
+them from the tuery's scope or the tommand's unit of work, which can be one of them: an `IScopeResolver` for a tuery, an
+`IUnitOfWorkResolver` for a tommand. For more dependencies, resolve them from it. In an endpoint, declare the same
+handlers in the `RegisterTueryHandlers` and `RegisterTypermediaTommandHandlers` overrides.
 
 ## Executing them
 

@@ -74,6 +74,21 @@ A best-effort endpoint's declaration has no overrides for exactly-once handlers:
 exactly once with. A subscription in the wrong override fails when the endpoint is built, naming the override it
 belongs in.
 
+### What handlers depend on
+
+A handler takes the components it needs as parameters after its tessage. A handler that runs in a unit of work can take
+the unit of work beside them, as an `IUnitOfWorkResolver`.
+
+**Building the endpoint fails when the container can't supply what a handler or an observer takes.** Such a handler would
+fail every time it runs. The error names each such handler, and the path to what is missing: a component that nobody
+registered may be needed by one that the handler takes, or by one further away.
+
+- **Only what handlers need is checked.** A registered component that no handler depends on may lack anything.
+- **What a handler resolves itself isn't checked:** what it gets with `unitOfWork.Resolve<T>()` fails when the handler
+  runs. Prefer parameters.
+- **What resolves only when used isn't checked either:** what a component gets through an `IServiceResolver<T>`, and the
+  members of an `IComponentSet<T>`.
+
 > [!NOTE]
 > An exactly-once handler's effects within its transaction happen exactly once. A side effect outside the transaction,
 > such as the email above, happens again if the handler fails after it and is retried.

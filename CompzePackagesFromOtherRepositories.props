@@ -20,7 +20,7 @@
     <CompzeThreadingInterprocessVersion>0.33.2-alpha</CompzeThreadingInterprocessVersion>
     <CompzeThreadingTestingVersion>0.30.0-alpha</CompzeThreadingTestingVersion>
     <!-- mlidbom/Compze.DependencyInjection: one version for the core, both adapters and their hosting packages. -->
-    <CompzeDependencyInjectionVersion>0.73.0-alpha</CompzeDependencyInjectionVersion>
+    <CompzeDependencyInjectionVersion>0.74.0-alpha</CompzeDependencyInjectionVersion>
     <!-- mlidbom/Compze.TypeIdentifiers supplies the core and DI, and the interner with its three SQL backends. The interner
          requires the core's exact version, so the two move together; its backends have a version of their own. -->
     <CompzeTypeIdentifiersVersion>0.73.0-alpha</CompzeTypeIdentifiersVersion>

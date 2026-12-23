@@ -385,15 +385,17 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       await container.DisposeAsync().caf();
    }
 
-   ///<summary>The endpoint <paramref name="createEndpoint"/> creates in <paramref name="container"/>, once the endpoint's type map, handler map and<br/>
-   /// advertisement have proven sound. A composition that fails leaves no endpoint to dispose the container, so its build does.</summary>
+   ///<summary>The endpoint <paramref name="createEndpoint"/> creates in <paramref name="container"/>, once the endpoint's type map, handler map,<br/>
+   /// what its handlers depend on and advertisement have proven sound. A composition that fails leaves no endpoint to dispose the container, so its build does.</summary>
    TBuiltEndpoint CreateConfiguredEndpoint<TBuiltEndpoint>(IDependencyInjectionContainer container, Func<IDependencyInjectionContainer, TBuiltEndpoint> createEndpoint) where TBuiltEndpoint : Endpoint
    {
       //Compose the type map here, at composition, so a missing or contradicting type-mapping requirement fails while the
       //composition is still on the stack rather than when the endpoint first serializes something.
       container.RootResolver.Resolve<ITypeMap>();
+      var handlerMap = container.RootResolver.Resolve<TessageHandlerMap>();
+      handlerMap.AssertContainerSuppliesHandlerDependencies(container);
       //The discovery response includes the endpoint identity and the advertisement from its handler map.
-      var advertised = ValidateHandlerMapAndGetAdvertisedTypeIds(container.RootResolver.Resolve<TessageHandlerMap>());
+      var advertised = ValidateHandlerMapAndGetAdvertisedTypeIds(handlerMap);
       var discovery = container.RootResolver.Resolve<EndpointInformationQueryExecutor>();
       var handlers = container.RootResolver.Resolve<SubscriptionNotificationHandlers>();
       var advertisement = new EndpointInformation(Configuration.Name, Configuration.Id,

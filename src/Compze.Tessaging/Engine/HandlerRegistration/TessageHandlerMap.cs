@@ -177,6 +177,30 @@ public class TessageHandlerMap
    /// tommands and tueries as they stand. Computed once; asserts that every advertised type has a type-id mapping.</summary>
    internal ISet<TypeId> GetAdvertisedRemoteTessageTypeIds() => _handledRemoteTessageBusTypeIds.Value.Union(_handledRemoteTypermediaTypeIds.Value).ToHashSet();
 
+   ///<summary>Asserts that <paramref name="container"/> can supply what every handler and observer in this handler map takes as<br/>
+   /// parameters. One that it can't supply would fail every time it runs, so the assertion fails naming each of them.</summary>
+   ///<remarks>What a handler resolves itself, from an <see cref="IScopeResolver"/> or <see cref="IUnitOfWorkResolver"/> it takes, isn't known here.</remarks>
+   internal void AssertContainerSuppliesHandlerDependencies(IDependencyInjectionContainer container)
+   {
+      IReadOnlyList<string> missingServices = [..GetHandlerDependencies().SelectMany(it => it.DescribeMissingServices(container))];
+      State.Assert(missingServices.Count == 0,
+                   () => $"These handlers would fail every time they run, because the container can't supply what they depend on:{string.Concat(missingServices.Select(it => $"{Environment.NewLine}- {it}"))}");
+   }
+
+   IEnumerable<HandlerDependencies> GetHandlerDependencies() =>
+   [
+      .._teventHandlers.Select(it => new HandlerDependencies($"The handler of the tevent {it.SubscribedTeventType.FullName}", it.Handler.Dependencies)),
+      ..TeventObserverRegistrations.Select(it => new HandlerDependencies($"The observer of the tevent {it.SubscribedTeventType.FullName}", it.Dependencies)),
+      .._nonTransactionalTommands.Select(it => TommandHandlerDependencies(it.Key, it.Value.Dependencies)),
+      .._voidTommandHandlers.Select(it => TommandHandlerDependencies(it.Key, it.Value.Handler.Dependencies)),
+      .._tommandHandlersWithResults.Select(it => TommandHandlerDependencies(it.Key, it.Value.Handler.Dependencies)),
+      .._nonTransactionalTypermediaVoidTommandHandlers.Select(it => TommandHandlerDependencies(it.Key, it.Value.Dependencies)),
+      .._nonTransactionalTypermediaTommandHandlersWithResults.Select(it => TommandHandlerDependencies(it.Key, it.Value.Handler.Dependencies)),
+      .._tueryHandlers.Select(it => new HandlerDependencies($"The handler of the tuery {it.Key.FullName}", it.Value.Dependencies))
+   ];
+
+   static HandlerDependencies TommandHandlerDependencies(Type tommandType, IReadOnlyList<Type> dependencies) => new($"The handler of the tommand {tommandType.FullName}", dependencies);
+
    ///<summary>Registered tessage types that require an exactly-once endpoint. Observation subscriptions count too,<br/>
    /// since the inbox must receive the tevent exactly once even if only observers subscribe to it.</summary>
    internal IReadOnlyList<Type> GetRegisteredTypesRequiringExactlyOnceDelivery()

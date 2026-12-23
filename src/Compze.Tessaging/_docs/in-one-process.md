@@ -17,8 +17,8 @@ The engine is composed into a container in one block, which declares every handl
 - **The declaration is the only way in.** The engine's handlers are fixed when the container is built: nothing can
   register a handler later.
 - **Handlers take what they need.** After the tevent, a handler can take up to 15 dependencies resolved from the unit
-  of work delivering it. For more dependencies, take an `IUnitOfWorkResolver` as the second parameter and resolve them
-  there. A handler can be synchronous or return a `Task`: see [what publishing does](#what-publishing-does) for which
+  of work delivering it, and the unit of work itself, an `IUnitOfWorkResolver`, can be one of them. For more
+  dependencies, resolve them from it. A handler can be synchronous or return a `Task`: see [what publishing does](#what-publishing-does) for which
   publish runs which.
 
 The block declares through an `ILocalTessagingEngineBuilder`, and an [endpoint](endpoints.md)'s builder is one too.
