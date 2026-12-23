@@ -44,6 +44,10 @@ partial class Inbox
             void ScheduleNextWakeup()
             {
                if(_alarm == null) return;
+               //bug: A fake clock advanced between the reading of UtcNow and the setting of the timer makes the alarm ring late, up to
+               //   MaxClockCheckInterval, and a fake clock doesn't go on by itself: the due tessage never comes. Read the clock again once
+               //   the timer is set, and set it anew if the clock has moved. TommandHandlingAttemptLifetime.StartInvocation and
+               //   RemoteCallTimer.CheckDeadline read a clock and then set a timer in the same way, so InboxClock.Alarm may be the place.
                if(_waiting.TryPeek(out _, out var earliest)) _alarm.Schedule(earliest - _clock.UtcNow, MaxClockCheckInterval);
                else _alarm.Cancel();
             }
