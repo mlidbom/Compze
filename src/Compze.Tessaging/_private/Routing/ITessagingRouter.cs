@@ -18,16 +18,21 @@ interface ITessagingRouter
     /// instance stops and the newer repeats <paramref name="ownAnnouncement"/>.</remarks>
     Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, EndpointAddressAnnouncement ownAnnouncement, CancellationToken cancellationToken);
     void Stop();
+    ///<summary>True once the endpoint's stop has stopped the router: it discovers and connects to no endpoint any more. Becoming true<br/>
+    /// ends no wait by itself, but has each wait's condition checked again, as a route update does.</summary>
+    bool IsStopped { get; }
     void StartDelivery();
     Task StopDeliveryAsync(Action<string> reportStopPhase);
     ///<summary>Finds a live handler connection for <paramref name="tommandType"/> or returns null.<br/>
     /// A send may still bind to a sole known offline handler via <see cref="IPeerRegistry.GetHandlerIds"/>.</summary>
+    ///<remarks>Once the router has stopped, it returns the connection that was live then: a send from a handler that the endpoint's<br/>
+    /// stop waits for binds to the same receiver as before the stop, and the endpoint's next start delivers the tommand.</remarks>
     ITessagingInboxConnection? FindLiveHandlerConnection(Type tommandType);
     ///<summary>Whether a live connection to the endpoint currently exists — the router's definition of the peer being up,<br/>
     /// which the internal specifications observe to script downtime and return deterministically.</summary>
     bool HasLiveConnectionTo(EndpointId endpointId);
     ///<summary>Returns all live routes for <paramref name="tessageType"/>. A send requires a single route.<br/>
-    /// Throws if the endpoint has no discovery registry.</summary>
+    /// Throws if the endpoint has no discovery registry, or once the router has stopped.</summary>
     IReadOnlyList<TypermediaRoute> GetTypermediaRoutes(Type tessageType);
 
     ///<summary>Waits without blocking a thread for <paramref name="condition"/> to hold under the router lock.<br/>

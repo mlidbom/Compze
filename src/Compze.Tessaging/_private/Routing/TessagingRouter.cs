@@ -395,17 +395,17 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
       advertisement.DurableTommands.ForEach(tommandType => _tommandHandlerRoutes.Add(tommandType, connection));
    }
 
-   //Update, not Read, deliberately: waiters must wake to observe the stop - their conditions' lookups assert against it, which
-   //is how a shutdown propagates out of a wait immediately.
+   //Update, not Read, deliberately: waiters must wake to observe the stop. A tommand's send then ends its wait, and the condition of
+   //a typermedia call's wait throws, since its lookup asserts against the stop.
    public void Stop() => _monitor.Update(() => _stopped = true);
+
+   public bool IsStopped => _monitor.Read(() => _stopped);
 
    ContractAsserter AssertNotStopped() => State.Assert(!_stopped, () => "router is stopped");
 
    public bool HasLiveConnectionTo(EndpointId endpointId) => _monitor.Read(() => _connections.ContainsKey(endpointId));
 
-   public ITessagingInboxConnection? FindLiveHandlerConnection(Type tommandType) =>
-      _monitor.Read(() =>
-         AssertNotStopped().__(() => _tommandHandlerRoutes.GetValueOrDefault(tommandType)));
+   public ITessagingInboxConnection? FindLiveHandlerConnection(Type tommandType) => _monitor.Read(() => _tommandHandlerRoutes.GetValueOrDefault(tommandType));
 
    public IReadOnlyList<TypermediaRoute> GetTypermediaRoutes(Type tessageType) =>
       _monitor.Read(() =>

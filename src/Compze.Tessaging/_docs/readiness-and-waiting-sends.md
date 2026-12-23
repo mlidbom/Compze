@@ -31,6 +31,28 @@ endpoint not deployed or not configured to find this one.
 
 A send that could never succeed fails at once instead, such as one of a type that isn't remotable.
 
+## Sending while the endpoint stops
+
+An endpoint that stops first ends its discovery of other endpoints and its deliveries to them, and then finishes
+handling the tessages it has begun to handle. A handler can still send a tommand to another endpoint meanwhile:
+
+- **The endpoint knows the endpoint that handles it:** the tommand is stored in the outbox when the handler's unit of work
+  commits, as always, and delivered once the endpoint has started again. It arrives exactly once, after everything sent to
+  that endpoint before it. If the endpoint knows several that handle it, the tommand goes to the one that was connected when
+  the endpoint stopped.
+- **The endpoint knows none that handles it:** the send throws `NoHandlerForTessageTypeException` at once, even if it was
+  already waiting, since the endpoint can't discover one any more. It also fails at once when several are known and none of
+  them was connected.
+
+What a failed send leads to is the same as while the endpoint runs. In a transactional handler, the handling attempt
+fails, and the endpoint's retry policy decides what happens next. In the handler of a tevent that a nontransactional handler
+returned, it is fatal: the endpoint stops on the failure, and once it has started again, it runs the nontransactional
+handler again.
+
+So let an endpoint discover its peers before you stop it. Its start completes before it necessarily has, and awaiting its
+readiness, below, waits for that. An exactly-once endpoint stores which endpoints it has discovered, so it has to
+discover each of them only once. An endpoint with an empty database, as in a test, knows none yet.
+
 ## Readiness
 
 Waiting sends make the first callers after a start pay for the endpoints finding each other. An application that would

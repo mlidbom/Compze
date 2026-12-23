@@ -103,6 +103,10 @@ public interface IEndpoint : IAsyncDisposable
    /// that work resumed on. Stopping first, then disposing from the thread that owns those components, begins the<br/>
    /// container's disposal on that thread instead, without awaiting anything before it. This requires the stop to have<br/>
    /// finished. If disposal times out, even components bound to one thread are disposed on the thread pool.</remarks>
+   ///<remarks>A handler that the stop waits for can still send tommands to other endpoints. A tommand whose handler the endpoint knows<br/>
+   /// is stored, and delivered at the endpoint's next start. Any other throws a<br/>
+   /// <see cref="TessageBus.Exceptions.NoHandlerForTessageTypeException"/> at once, since the endpoint discovers no other endpoint any<br/>
+   /// more. So let the endpoint discover the endpoints it sends to before stopping it: <see cref="AwaitReadinessAsync"/>.</remarks>
    ///<remarks>Once its inbox has drained, the stop closes the endpoint to every unit of work that would begin publishing a tevent<br/>
    /// or sending a tommand through it, and waits for those that began before to commit or roll back: what they commit is observed,<br/>
    /// and written before the endpoint gives up its process lock. From then on, such a unit of work is rejected with an<br/>

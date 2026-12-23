@@ -1,3 +1,4 @@
+using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemBX.ReflectionBX;
@@ -55,14 +56,16 @@ partial class HandlerAvailability : IHandlerAvailability
 
    public EndpointId AwaitBindableReceiver(Type tommandType, CancellationToken cancellationToken)
    {
-      var bind = new ReceiverBinding(this, tommandType);
-      return bind.GetBoundReceiverId(_router.TryAwaitRoutingCondition(bind.TryBind, new WaitTimeout(_timeout.Duration), cancellationToken));
+      var binding = new ReceiverBinding(this, tommandType);
+      _router.TryAwaitRoutingCondition(binding.IsSettled, new WaitTimeout(_timeout.Duration), cancellationToken);
+      return binding.GetReceiverIdOrThrow();
    }
 
    public async Task<EndpointId> AwaitBindableReceiverAsync(Type tommandType, CancellationToken cancellationToken)
    {
-      var bind = new ReceiverBinding(this, tommandType);
-      return bind.GetBoundReceiverId(await _router.TryAwaitRoutingConditionAsync(bind.TryBind, new WaitTimeout(_timeout.Duration), cancellationToken).caf());
+      var binding = new ReceiverBinding(this, tommandType);
+      await _router.TryAwaitRoutingConditionAsync(binding.IsSettled, new WaitTimeout(_timeout.Duration), cancellationToken).caf();
+      return binding.GetReceiverIdOrThrow();
    }
 
    public async Task AwaitHandlersAsync(ReadinessTypes readinessTypes, TimeSpan? timeout, CancellationToken cancellationToken)
@@ -85,8 +88,14 @@ partial class HandlerAvailability : IHandlerAvailability
    bool IsHandlerAvailable(Type tessageType) =>
       _handlerMap.HasTommandOrTueryHandler(tessageType)
       || (tessageType.Is<IAtLeastOnceTommand>()
-             ? _router.FindLiveHandlerConnection(tessageType) != null || _peerRegistry.GetHandlerIds(tessageType).Count == 1
+             ? HasBindableReceiver(tessageType)
              : HasUnambiguousTypermediaRoute(tessageType));
+
+   bool HasBindableReceiver(Type tommandType)
+   {
+      State.Assert(!_router.IsStopped, () => "The endpoint is stopping, so it discovers no other endpoint any more: a wait for its readiness ends here.");
+      return _router.FindLiveHandlerConnection(tommandType) != null || _peerRegistry.GetHandlerIds(tommandType).Count == 1;
+   }
 
    ///<summary>A typermedia tessage routed by its type needs exactly one live route. The type of an<br/>
    /// <see cref="IEndpointAddressedTypermediaTessage"/> can have many, since each tessage names the endpoint it goes to.</summary>

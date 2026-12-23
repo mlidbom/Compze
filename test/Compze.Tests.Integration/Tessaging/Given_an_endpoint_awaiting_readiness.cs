@@ -94,6 +94,15 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
       message.Must().Contain("nothing this endpoint has ever discovered serves it");
    }
 
+   [PCT] public async Task readiness_that_waits_for_a_tommands_handler_fails_when_the_endpoint_stops_without_waiting_out_its_timeout()
+   {
+      var readinessTask = _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(LateEndpointExactlyOnceTommand)), timeout: TimeSpan.FromHours(1));
+
+      await _awaitingEndpoint.StopAsync();
+
+      await InvokingAsync(() => readinessTask.WaitAsync(TimeSpan.FromSeconds(30))).Must().ThrowAsync<InvalidOperationException>();
+   }
+
    ///<summary>Composes and starts the endpoint serving the late-handled types — after the host's phase barrier already ran,<br/>
    /// so the specification drives the late endpoint's own lifecycle phases: the same phases, in the same order. Its<br/>
    /// announcement is what the readiness await is spent waiting for.</summary>
