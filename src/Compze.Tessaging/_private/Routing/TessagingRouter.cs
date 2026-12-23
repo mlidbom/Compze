@@ -77,6 +77,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
 
    bool _deliveryStarted;
    bool _stopped;
+   bool _typermediaRoutesClosed;
    bool _disposed;
 
    readonly Dictionary<EndpointId, TessagingConnection> _connections = new();
@@ -395,13 +396,12 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
       advertisement.DurableTommands.ForEach(tommandType => _tommandHandlerRoutes.Add(tommandType, connection));
    }
 
-   //Update, not Read, deliberately: waiters must wake to observe the stop. A tommand's send then ends its wait, and the condition of
-   //a typermedia call's wait throws, since its lookup asserts against the stop.
+   //Update, not Read, deliberately: waiters must wake to observe the stop, and end their waits.
    public void Stop() => _monitor.Update(() => _stopped = true);
 
    public bool IsStopped => _monitor.Read(() => _stopped);
 
-   ContractAsserter AssertNotStopped() => State.Assert(!_stopped, () => "router is stopped");
+   public void CloseTypermediaRoutes() => _monitor.Update(() => _typermediaRoutesClosed = true);
 
    public bool HasLiveConnectionTo(EndpointId endpointId) => _monitor.Read(() => _connections.ContainsKey(endpointId));
 
@@ -410,7 +410,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
    public IReadOnlyList<TypermediaRoute> GetTypermediaRoutes(Type tessageType) =>
       _monitor.Read(() =>
       {
-         AssertNotStopped();
+         State.Assert(!_typermediaRoutesClosed, () => "The endpoint has stopped, so it sends no tuery or typermedia tommand to another endpoint any more.");
          State.Assert(_endpointRegistry is not null,
                       () => "Remote typermedia navigation requires the registry the endpoint discovers other endpoints through — declare DiscoverEndpointsThrough/ParticipateIn on the endpoint's distributed feature. (An external client application navigates explicitly known addresses through the typermedia client router instead.)");
          return _typermediaHandlerRoutes.TryGetValue(tessageType, out var connections)
@@ -435,6 +435,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
          alreadyDisposed = _disposed;
          _disposed = true;
          _stopped = true;
+         _typermediaRoutesClosed = true;
       });
       if(alreadyDisposed) return;
 

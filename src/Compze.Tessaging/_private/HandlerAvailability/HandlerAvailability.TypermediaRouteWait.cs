@@ -9,10 +9,10 @@ namespace Compze.Tessaging._private.HandlerAvailability;
 partial class HandlerAvailability
 {
    ///<summary>Tracks the live routes one typermedia tessage could travel, for the duration of its send. Each router update<br/>
-   /// evaluates <see cref="IsSatisfied"/> again, until one route is found or the handler-availability timeout expires.</summary>
-   ///<remarks>The last evaluation determines which exception to report on timeout: a new lookup could see a handler that connected<br/>
-   /// after the timeout. The router rechecks the condition on route and advertisement changes. A lookup during shutdown fails<br/>
-   /// immediately.</remarks>
+   /// evaluates <see cref="IsSettled"/> again, until one route is found, the endpoint's stop stops the router, or the<br/>
+   /// handler-availability timeout expires.</summary>
+   ///<remarks>The last evaluation determines which exception to report: a new lookup could see a handler that connected<br/>
+   /// after the timeout. The router rechecks the condition on route and advertisement changes.</remarks>
    abstract class TypermediaRouteWait
    {
       internal static TypermediaRouteWait Create(HandlerAvailability availability, ITypermediaTessage tessage) =>
@@ -21,6 +21,7 @@ partial class HandlerAvailability
             : new SoleHandlerRouteWait(availability, tessage.GetType());
 
       readonly HandlerAvailability _availability;
+      bool _isRouterStopped;
 
       protected TypermediaRouteWait(HandlerAvailability availability, Type tessageType)
       {
@@ -31,24 +32,29 @@ partial class HandlerAvailability
       protected Type TessageType { get; }
       protected IReadOnlyList<TypermediaRoute> LiveRoutes { get; private set; } = [];
       protected IReadOnlyList<ProtocolIncompatibleEndpoint> IncompatibleEndpoints { get; private set; } = [];
-      protected TimeSpan Timeout => _availability._timeout.Duration;
       protected ITessagingRouter Router => _availability._router;
 
       ///<summary>The known peers whose last-known advertisement serves the tessage's type.</summary>
       protected IReadOnlyList<EndpointId> KnownHandlerIds => _availability._peerRegistry.GetHandlerIds(TessageType);
 
-      internal virtual bool IsSatisfied()
+      ///<summary>Whether waiting longer can change nothing: the one route is found, or the router has stopped, so that no endpoint can<br/>
+      /// connect any more.</summary>
+      internal virtual bool IsSettled()
       {
+         _isRouterStopped = Router.IsStopped;
          IncompatibleEndpoints = Router.ProtocolIncompatibleEndpoints;
          LiveRoutes = SelectUsableRoutes(Router.GetTypermediaRoutes(TessageType));
-         return LiveRoutes.Count == 1;
+         return LiveRoutes.Count == 1 || _isRouterStopped;
       }
 
-      internal EndpointAddress Address => LiveRoutes[0].Address;
+      ///<summary>Returns the address of the one route, once the wait for <see cref="IsSettled"/> has ended, or throws an exception that says<br/>
+      /// why there is none.</summary>
+      internal EndpointAddress GetAddressOrThrow() =>
+         LiveRoutes.Count == 1 ? LiveRoutes[0].Address : throw CreateException(_availability.GetWaitEndReason(_isRouterStopped));
 
       protected abstract IReadOnlyList<TypermediaRoute> SelectUsableRoutes(IReadOnlyList<TypermediaRoute> liveRoutes);
 
-      internal abstract Exception CreateTimeoutException();
+      protected abstract Exception CreateException(HandlerWaitEndReason waitEndReason);
    }
 
    ///<summary>Waits for the one endpoint that handles the tessage's type.</summary>
@@ -56,10 +62,10 @@ partial class HandlerAvailability
    {
       protected override IReadOnlyList<TypermediaRoute> SelectUsableRoutes(IReadOnlyList<TypermediaRoute> liveRoutes) => liveRoutes;
 
-      internal override Exception CreateTimeoutException() =>
+      protected override Exception CreateException(HandlerWaitEndReason waitEndReason) =>
          LiveRoutes.Count == 0
-            ? NoHandlerForTypermediaTypeException.FromHandlerAvailabilityTimeout(TessageType, Timeout, KnownHandlerIds, IncompatibleEndpoints)
-            : MultipleHandlersForTypermediaTypeException.FromHandlerAvailabilityTimeout(TessageType, Timeout, [..LiveRoutes.Select(route => route.HandlerEndpointId)]);
+            ? NoHandlerForTypermediaTypeException.FromEndpointWithoutRoute(TessageType, KnownHandlerIds, IncompatibleEndpoints, waitEndReason)
+            : MultipleHandlersForTypermediaTypeException.FromAmbiguousRoutes(TessageType, [..LiveRoutes.Select(route => route.HandlerEndpointId)], waitEndReason);
    }
 
    ///<summary>Waits for the endpoint the tessage is addressed to, whichever other endpoints handle its type.</summary>
@@ -71,18 +77,18 @@ partial class HandlerAvailability
       internal AddressedEndpointRouteWait(HandlerAvailability availability, IEndpointAddressedTypermediaTessage tessage) : base(availability, tessage.GetType()) =>
          _endpoint = tessage.Endpoint;
 
-      internal override bool IsSatisfied()
+      internal override bool IsSettled()
       {
          _isConnected = Router.HasLiveConnectionTo(_endpoint);
-         return base.IsSatisfied();
+         return base.IsSettled();
       }
 
       protected override IReadOnlyList<TypermediaRoute> SelectUsableRoutes(IReadOnlyList<TypermediaRoute> liveRoutes) =>
          [..liveRoutes.Where(route => route.HandlerEndpointId == _endpoint)];
 
-      internal override Exception CreateTimeoutException() =>
+      protected override Exception CreateException(HandlerWaitEndReason waitEndReason) =>
          _isConnected
-            ? NoHandlerForTypermediaTypeException.FromConnectedAddressedEndpointWithoutHandler(TessageType, _endpoint, Timeout)
-            : NoHandlerForTypermediaTypeException.FromDisconnectedAddressedEndpoint(TessageType, _endpoint, Timeout, isKnownHandler: KnownHandlerIds.Contains(_endpoint), IncompatibleEndpoints);
+            ? NoHandlerForTypermediaTypeException.FromConnectedAddressedEndpointWithoutHandler(TessageType, _endpoint, waitEndReason)
+            : NoHandlerForTypermediaTypeException.FromDisconnectedAddressedEndpoint(TessageType, _endpoint, isKnownHandler: KnownHandlerIds.Contains(_endpoint), IncompatibleEndpoints, waitEndReason);
    }
 }

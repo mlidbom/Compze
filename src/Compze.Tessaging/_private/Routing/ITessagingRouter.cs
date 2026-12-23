@@ -21,6 +21,9 @@ interface ITessagingRouter
     ///<summary>True once the endpoint's stop has stopped the router: it discovers and connects to no endpoint any more. Becoming true<br/>
     /// ends no wait by itself, but has each wait's condition checked again, as a route update does.</summary>
     bool IsStopped { get; }
+    ///<summary>Closes the routes that tueries and typermedia tommands take to other endpoints: <see cref="GetTypermediaRoutes"/> throws from now<br/>
+    /// on. The endpoint's stop calls it once all the work that it waits for has ended, or has outlived the stop's final join.</summary>
+    void CloseTypermediaRoutes();
     void StartDelivery();
     Task StopDeliveryAsync(Action<string> reportStopPhase);
     ///<summary>Finds a live handler connection for <paramref name="tommandType"/> or returns null.<br/>
@@ -32,7 +35,10 @@ interface ITessagingRouter
     /// which the internal specifications observe to script downtime and return deterministically.</summary>
     bool HasLiveConnectionTo(EndpointId endpointId);
     ///<summary>Returns all live routes for <paramref name="tessageType"/>. A send requires a single route.<br/>
-    /// Throws if the endpoint has no discovery registry, or once the router has stopped.</summary>
+    /// Throws if the endpoint has no discovery registry, or once <see cref="CloseTypermediaRoutes"/> has been called.</summary>
+    ///<remarks>Between <see cref="Stop"/> and <see cref="CloseTypermediaRoutes"/>, it returns the routes that were live as the router stopped,<br/>
+    /// so that work the endpoint's stop waits for can still call the endpoints that were connected. The connections that carry the<br/>
+    /// calls stay open until the endpoint's container is disposed.</remarks>
     IReadOnlyList<TypermediaRoute> GetTypermediaRoutes(Type tessageType);
 
     ///<summary>Waits without blocking a thread for <paramref name="condition"/> to hold under the router lock.<br/>

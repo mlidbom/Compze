@@ -49,6 +49,17 @@ fails, and the endpoint's retry policy decides what happens next. In the handler
 returned, it is fatal: the endpoint stops on the failure, and once it has started again, it runs the nontransactional
 handler again.
 
+A tevent observer that runs while the endpoint stops, and the endpoint's other work outside transactions, can still send
+tueries and typermedia tommands to other endpoints too. The caller waits for the result, so these can't be stored for
+later:
+
+- **The endpoint that handles it was connected when the stop ended the discovery:** the call goes through, and the stop
+  waits for it, within its 30 seconds. If the other endpoint has stopped too, the call fails at once.
+- **None was:** the call throws `NoHandlerForTypermediaTypeException` at once, even if it was already waiting. When several
+  were, and the call isn't addressed to one of them, it throws `MultipleHandlersForTypermediaTypeException`.
+
+Once the stop has ended, every such call throws an `InvalidOperationException`.
+
 So let an endpoint discover its peers before you stop it. Its start completes before it necessarily has, and awaiting its
 readiness, below, waits for that. An exactly-once endpoint stores which endpoints it has discovered, so it has to
 discover each of them only once. An endpoint with an empty database, as in a test, knows none yet.

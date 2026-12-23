@@ -55,17 +55,10 @@ partial class HandlerAvailability
          //todo: Name the endpoints the registry lists that speak another wire protocol version, as TypermediaRouteWait's
          //   NoHandlerForTypermediaTypeException does from TessagingRouter.ProtocolIncompatibleEndpoints: the receiver may be one
          //   of theirs. HandlerAvailability.AwaitHandlersAsync's EndpointNotReadyException says nothing of versions either.
-         throw _isRouterStopped ? CreateEndpointStopException() : CreateTimeoutException();
+         var waitEndReason = _availability.GetWaitEndReason(_isRouterStopped);
+         throw _knownHandlerIds.Count == 0
+                  ? NoHandlerForTessageTypeException.Create(_tommandType, waitEndReason)
+                  : MultipleHandlersForTessageTypeException.Create(_tommandType, _knownHandlerIds, waitEndReason);
       }
-
-      Exception CreateEndpointStopException() =>
-         _knownHandlerIds.Count == 0
-            ? NoHandlerForTessageTypeException.CreateForEndpointStop(_tommandType)
-            : MultipleHandlersForTessageTypeException.CreateForEndpointStop(_tommandType, _knownHandlerIds);
-
-      Exception CreateTimeoutException() =>
-         _knownHandlerIds.Count == 0
-            ? NoHandlerForTessageTypeException.CreateForHandlerAvailabilityTimeout(_tommandType, _availability._timeout.Duration)
-            : MultipleHandlersForTessageTypeException.CreateForHandlerAvailabilityTimeout(_tommandType, _availability._timeout.Duration, _knownHandlerIds);
    }
 }

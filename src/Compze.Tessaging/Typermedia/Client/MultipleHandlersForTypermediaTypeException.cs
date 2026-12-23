@@ -1,3 +1,4 @@
+using Compze.Tessaging._private.HandlerAvailability;
 using Compze.Tessaging.Endpoints;
 using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.TessageTypes;
@@ -7,8 +8,9 @@ namespace Compze.Tessaging.Typermedia.Client;
 ///<summary>Thrown when a typermedia tessage is executed while more than one connected endpoint advertises handling its type.<br/>
 /// A typermedia tessage executes on exactly one handler, and with several live handlers there is no way to know which is<br/>
 /// intended, so the send fails loud naming the endpoints — never a crash of the topology machinery and never a silent pick.<br/>
-/// For an endpoint navigating remote typermedia this is exclusively the failure of an expired handler-availability timeout: the send first waited,<br/>
-/// bounded, for the ambiguity to resolve — a rolling replacement resolves it the moment the retiring endpoint retracts. An<br/>
+/// For an endpoint navigating remote typermedia, the send first waits for the ambiguity to resolve, up to the endpoint's<br/>
+/// handler-availability timeout: a rolling replacement resolves it the moment the retiring endpoint retracts. It throws this once the<br/>
+/// timeout has expired, or at once when the endpoint is stopping, since the ambiguity then can't resolve any more. An<br/>
 /// external client application's router throws it immediately instead: the client's connections change only by its own<br/>
 /// explicit connects, so there is nothing to wait for. An <see cref="IEndpointAddressedTypermediaTessage"/> never causes it:<br/>
 /// it names the endpoint it goes to.</summary>
@@ -22,8 +24,8 @@ public class MultipleHandlersForTypermediaTypeException : TessageNotExecutedExce
 
    MultipleHandlersForTypermediaTypeException(string message) : base(message) {}
 
-   internal static MultipleHandlersForTypermediaTypeException FromHandlerAvailabilityTimeout(Type tessageType, TimeSpan timeout, IReadOnlyList<EndpointId> handlerEndpointIds) => new(
-      $"More than one connected endpoint advertises handling the typermedia type {tessageType.GetFullNameCompilable()} ({string.Join(", ", handlerEndpointIds)}), and the ambiguity did not resolve within the endpoint's handler-availability timeout (waited {timeout.TotalSeconds:0.###}s). "
+   internal static MultipleHandlersForTypermediaTypeException FromAmbiguousRoutes(Type tessageType, IReadOnlyList<EndpointId> handlerEndpointIds, HandlerWaitEndReason waitEndReason) => new(
+      $"More than one connected endpoint advertises handling the typermedia type {tessageType.GetFullNameCompilable()} ({string.Join(", ", handlerEndpointIds)}). {waitEndReason.Description} "
       + "A typermedia tessage executes on exactly one handler, and with several live handlers there is no way to know which is intended. " + Remedies);
 
    internal static MultipleHandlersForTypermediaTypeException FromClientConnections(Type tessageType, IReadOnlyList<EndpointId> handlerEndpointIds) => new(

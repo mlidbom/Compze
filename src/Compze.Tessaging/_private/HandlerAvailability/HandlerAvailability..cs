@@ -41,17 +41,15 @@ partial class HandlerAvailability : IHandlerAvailability
    public async Task<EndpointAddress> AwaitTypermediaHandlerAddressAsync(ITypermediaTessage tessage, CancellationToken cancellationToken)
    {
       var wait = TypermediaRouteWait.Create(this, tessage);
-      return await _router.TryAwaitRoutingConditionAsync(wait.IsSatisfied, new WaitTimeout(_timeout.Duration), cancellationToken).caf()
-                ? wait.Address
-                : throw wait.CreateTimeoutException();
+      await _router.TryAwaitRoutingConditionAsync(wait.IsSettled, new WaitTimeout(_timeout.Duration), cancellationToken).caf();
+      return wait.GetAddressOrThrow();
    }
 
    public EndpointAddress AwaitTypermediaHandlerAddress(ITypermediaTessage tessage, CancellationToken cancellationToken)
    {
       var wait = TypermediaRouteWait.Create(this, tessage);
-      return _router.TryAwaitRoutingCondition(wait.IsSatisfied, new WaitTimeout(_timeout.Duration), cancellationToken)
-                ? wait.Address
-                : throw wait.CreateTimeoutException();
+      _router.TryAwaitRoutingCondition(wait.IsSettled, new WaitTimeout(_timeout.Duration), cancellationToken);
+      return wait.GetAddressOrThrow();
    }
 
    public EndpointId AwaitBindableReceiver(Type tommandType, CancellationToken cancellationToken)
@@ -67,6 +65,8 @@ partial class HandlerAvailability : IHandlerAvailability
       await _router.TryAwaitRoutingConditionAsync(binding.IsSettled, new WaitTimeout(_timeout.Duration), cancellationToken).caf();
       return binding.GetReceiverIdOrThrow();
    }
+
+   HandlerWaitEndReason GetWaitEndReason(bool isRouterStopped) => isRouterStopped ? HandlerWaitEndReason.EndpointStop : HandlerWaitEndReason.FromTimeout(_timeout.Duration);
 
    public async Task AwaitHandlersAsync(ReadinessTypes readinessTypes, TimeSpan? timeout, CancellationToken cancellationToken)
    {
@@ -86,16 +86,17 @@ partial class HandlerAvailability : IHandlerAvailability
    ///<summary>A local handler, a bindable tommand receiver or an unambiguous live request/response route<br/>
    /// allows a send to proceed immediately. The outbox queues a tommand for a single known offline receiver.</summary>
    bool IsHandlerAvailable(Type tessageType) =>
-      _handlerMap.HasTommandOrTueryHandler(tessageType)
-      || (tessageType.Is<IAtLeastOnceTommand>()
-             ? HasBindableReceiver(tessageType)
-             : HasUnambiguousTypermediaRoute(tessageType));
+      _handlerMap.HasTommandOrTueryHandler(tessageType) || IsRemoteHandlerAvailable(tessageType);
 
-   bool HasBindableReceiver(Type tommandType)
+   bool IsRemoteHandlerAvailable(Type tessageType)
    {
       State.Assert(!_router.IsStopped, () => "The endpoint is stopping, so it discovers no other endpoint any more: a wait for its readiness ends here.");
-      return _router.FindLiveHandlerConnection(tommandType) != null || _peerRegistry.GetHandlerIds(tommandType).Count == 1;
+      return tessageType.Is<IAtLeastOnceTommand>()
+                ? HasBindableReceiver(tessageType)
+                : HasUnambiguousTypermediaRoute(tessageType);
    }
+
+   bool HasBindableReceiver(Type tommandType) => _router.FindLiveHandlerConnection(tommandType) != null || _peerRegistry.GetHandlerIds(tommandType).Count == 1;
 
    ///<summary>A typermedia tessage routed by its type needs exactly one live route. The type of an<br/>
    /// <see cref="IEndpointAddressedTypermediaTessage"/> can have many, since each tessage names the endpoint it goes to.</summary>

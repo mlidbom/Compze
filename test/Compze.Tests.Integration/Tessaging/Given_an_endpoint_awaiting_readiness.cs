@@ -94,9 +94,15 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
       message.Must().Contain("nothing this endpoint has ever discovered serves it");
    }
 
-   [PCT] public async Task readiness_that_waits_for_a_tommands_handler_fails_when_the_endpoint_stops_without_waiting_out_its_timeout()
+   [PCT] public async Task readiness_that_waits_for_a_tommands_handler_fails_when_the_endpoint_stops_without_waiting_out_its_timeout() =>
+      await AssertStopEndsWaitForReadinessAsync(typeof(LateEndpointExactlyOnceTommand));
+
+   [PCT] public async Task readiness_that_waits_for_a_tueries_handler_fails_when_the_endpoint_stops_without_waiting_out_its_timeout() =>
+      await AssertStopEndsWaitForReadinessAsync(typeof(LateEndpointTuery));
+
+   async Task AssertStopEndsWaitForReadinessAsync(Type awaitedType)
    {
-      var readinessTask = _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(LateEndpointExactlyOnceTommand)), timeout: TimeSpan.FromHours(1));
+      var readinessTask = _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(awaitedType), timeout: TimeSpan.FromHours(1));
 
       await _awaitingEndpoint.StopAsync();
 

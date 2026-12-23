@@ -171,18 +171,22 @@ window with no route, and calls in that window wait it out.
   composition declares otherwise (`EndpointBuilder.SetHandlerAvailabilityTimeout`).
 - **The no-handler exception family says that waiting failed, or could not help**
   (`NoHandlerForTessageTypeException` / `NoHandlerForTypermediaTypeException` /
-  `MultipleHandlersForTessageTypeException`, the last internal on purpose): it is thrown when the timeout expires, and,
-  for an exactly-once tommand, at once when the endpoint is stopping. The failure is classified from the same snapshot
-  whose check ended the wait, distinguishing **known-but-down** (naming the
+  `MultipleHandlersForTessageTypeException`, the last internal on purpose): it is thrown when the timeout expires, and
+  at once when the endpoint is stopping. The failure is classified from the same snapshot whose check ended the wait,
+  distinguishing **known-but-down** (naming the
   known peer that serves the type and is down) from **never-seen** (nothing this endpoint has discovered
   serves the type — naming the probable deployment error).
 - What still throws immediately is *different exception types entirely*: programming-error-shaped failures
   (a non-remotable type, an unmapped type, a message-type-rule violation — waiting only delays the stack
-  trace) and request/response sends during shutdown.
+  trace) and request/response sends once the endpoint has stopped.
 - **An exactly-once tommand sent during shutdown binds as before it.** The stop drains the inbox after it has stopped the
   router, so a handler can send one then. It binds to the handler that was connected as the router stopped, otherwise to
   the sole known one, and is only stored: the next start numbers it, after everything committed to that receiver before
   it, and delivers it. With no such receiver the send throws at once, since the endpoint can't discover one any more.
+- **A request/response send during shutdown takes the routes that were live as the router stopped.** The connections that
+  carry it stay open until the container is disposed, so what the stop waits for, such as a tevent observer, can still call
+  other endpoints. The stop closes the routes (`ITessagingRouter.CloseTypermediaRoutes`) when it closes the typermedia
+  loopback: once the last work that it waits for has ended, or has outlived its final join.
 - **The exactly-once cold-start bind waits too**: a tommand sent before its handler was discovered waits for
   the first contact and *then* binds — the wait strictly precedes the one bind-at-send, so the pair's
   single ordered receiver-deduped stream is untouched and exactly-once in-order holds unchanged.

@@ -29,7 +29,11 @@ public abstract partial class Endpoint
 
       public void OnStopRequested() => _endpoint._requestHandlers.CloseRemoteAdmission();
 
-      public void OnFinalJoinTimeout() => _endpoint._requestHandlers.CloseLoopbackAdmission();
+      public void OnFinalJoinTimeout()
+      {
+         _endpoint._requestHandlers.CloseLoopbackAdmission();
+         _endpoint._router.CloseTypermediaRoutes();
+      }
 
       public string DescribeRetainedResources(IReadOnlyList<Exception> fatalFailures) => _endpoint.DescribeProcessLock(fatalFailures);
 
@@ -84,6 +88,8 @@ public abstract partial class Endpoint
          finally
          {
             await stop.RunPhaseAsync("draining admitted loopback executions", handlers.CloseLoopbackAndDrainAsync).caf();
+            //Last of the work that can call other endpoints. Such calls went through until here.
+            endpoint._router.CloseTypermediaRoutes();
             stop.ReportPhase("unregistering cancellation for admitted calls");
             await calls.DisposeAsync().caf();
             stop.ReportPhase("unregistering cancellation for inbox handlers");

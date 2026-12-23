@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
-using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
@@ -16,7 +15,6 @@ using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.Underscore;
 using Compze.UnitOfWork;
-using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
@@ -100,16 +98,9 @@ public abstract class SendDuringStopSpecification : UniversalTestBase
       Task[] waitingSends = [sender.SendAsync(new UnhandledTommand()), Task.Run(() => sender.Send(new UnhandledTommand()))];
 
       var ending = endWorker();
-      WaitingSendFailures = [await GetFailureAsync(waitingSends[0]), await GetFailureAsync(waitingSends[1])];
+      WaitingSendFailures = [await StopEndedWait.GetFailureAsync(waitingSends[0]), await StopEndedWait.GetFailureAsync(waitingSends[1])];
       SendingGate.Open();
       await ending;
-   }
-
-   static async Task<Exception> GetFailureAsync(Task send)
-   {
-      await send.WaitAsync(TestTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-      send.IsCompleted.Must().BeTrue(); //Otherwise the Worker still discovers other endpoints.
-      return (await InvokingAsync(() => send).Must().ThrowAsync<Exception>()).Which;
    }
 
    protected override async Task DisposeAsyncInternal()

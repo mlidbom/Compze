@@ -17,7 +17,8 @@ interface IHandlerAvailability
 {
    ///<summary>Waits for the connected endpoint that <paramref name="tessage"/> goes to: the one it is addressed to, for an<br/>
    /// <see cref="IEndpointAddressedTypermediaTessage"/>, and otherwise the only one handling its type.<br/>
-   /// On timeout, <see cref="NoHandlerForTypermediaTypeException"/> distinguishes offline handlers from unknown ones.<br/>
+   /// On timeout, and at once when the endpoint's stop has ended its discovery of other endpoints, it throws. A<br/>
+   /// <see cref="NoHandlerForTypermediaTypeException"/> distinguishes offline handlers from unknown ones. A<br/>
    /// <see cref="MultipleHandlersForTypermediaTypeException"/> identifies conflicting live handlers.</summary>
    Task<EndpointAddress> AwaitTypermediaHandlerAddressAsync(ITypermediaTessage tessage, CancellationToken cancellationToken);
 

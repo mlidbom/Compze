@@ -110,6 +110,10 @@ public interface IEndpoint : IAsyncDisposable
    /// is stored, and delivered at the endpoint's next start. Any other throws a<br/>
    /// <see cref="TessageBus.Exceptions.NoHandlerForTessageTypeException"/> at once, since the endpoint discovers no other endpoint any<br/>
    /// more. So let the endpoint discover the endpoints it sends to before stopping it: <see cref="AwaitReadinessAsync"/>.</remarks>
+   ///<remarks>Work that the stop waits for outside a transaction, such as a tevent observer, can still send tueries and typermedia<br/>
+   /// tommands to the endpoints that were connected as the stop ended the discovery of others. The stop waits for their results. A call<br/>
+   /// that no such endpoint handles throws a <see cref="Typermedia.Client.NoHandlerForTypermediaTypeException"/> at once. Once the stop<br/>
+   /// has ended, every call to another endpoint throws an <see cref="InvalidOperationException"/>.</remarks>
    ///<remarks>Once its inbox has drained, the stop closes the endpoint to every unit of work that would begin publishing a tevent<br/>
    /// or sending a tommand through it, and waits for those that began before to commit or roll back: what they commit is observed,<br/>
    /// and written before the endpoint gives up its process lock. From then on, such a unit of work is rejected with an<br/>

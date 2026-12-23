@@ -1,4 +1,5 @@
 using Compze.Internals.SystemBX.ReflectionBX;
+using Compze.Tessaging._private.HandlerAvailability;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Peers._internal;
 
@@ -17,11 +18,7 @@ public class NoHandlerForTessageTypeException : Exception
 {
    NoHandlerForTessageTypeException(string message) : base(message) {}
 
-   internal static NoHandlerForTessageTypeException CreateForHandlerAvailabilityTimeout(Type tommandType, TimeSpan timeout) => new(
-      $"Nothing handles the tommand type {tommandType.GetFullNameCompilable()}: neither this endpoint's own handlers nor any known peer's advertisement, and no first contact with an endpoint handling it occurred within the endpoint's handler-availability timeout (waited {timeout.TotalSeconds:0.###}s). "
-      + "An endpoint that handles the type must be discovered at least once before sends can bind to it: almost certainly a deployment or configuration error — the handling endpoint is not deployed, does not announce to this endpoint's registry, or does not advertise the type.");
-
-   internal static NoHandlerForTessageTypeException CreateForEndpointStop(Type tommandType) => new(
-      $"Nothing handles the tommand type {tommandType.GetFullNameCompilable()}: neither this endpoint's own handlers nor any known peer's advertisement, and the endpoint was stopping, so it could no longer discover an endpoint handling it. "
-      + $"An endpoint that handles the type must be discovered at least once before sends can bind to it. Either this endpoint was stopped before it had discovered that endpoint, which awaiting {nameof(IEndpoint)}.{nameof(IEndpoint.AwaitReadinessAsync)} before the stop prevents, or it is a deployment or configuration error: the handling endpoint is not deployed, does not announce to this endpoint's registry, or does not advertise the type.");
+   internal static NoHandlerForTessageTypeException Create(Type tommandType, HandlerWaitEndReason waitEndReason) => new(
+      $"Nothing handles the tommand type {tommandType.GetFullNameCompilable()}: neither this endpoint's own handlers nor any known peer's advertisement. {waitEndReason.Description} "
+      + "An endpoint that handles the type must be discovered at least once before sends can bind to it. If none ever is, that is almost certainly a deployment or configuration error: the handling endpoint is not deployed, does not announce to this endpoint's registry, or does not advertise the type.");
 }
