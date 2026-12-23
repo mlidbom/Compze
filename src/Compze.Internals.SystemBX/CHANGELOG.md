@@ -5,6 +5,12 @@ documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.104.0-alpha
+
+- **Fixed: `Type.GetFullNameCompilable()` writes arrays as C# does.** It wrote .NET's own name for them: an array of a
+  generic type had the versions of assemblies in its name, where it is now
+  `System.Collections.Generic.List<System.String>[]`, and an array of arrays had its dimensions in reverse order.
+
 ## 0.103.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

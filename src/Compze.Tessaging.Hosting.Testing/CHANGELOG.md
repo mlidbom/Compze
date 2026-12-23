@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.104.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.103.0-alpha
 
 - **`EndpointBuilder.AllowHandlersWithMissingDependencies()` lets a test build an endpoint whose container can't supply what

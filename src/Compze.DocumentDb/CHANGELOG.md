@@ -4,6 +4,11 @@ All notable changes to Compze.DocumentDb will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.104.0-alpha
+
+- Requires Compze.SerializedData 0.4.0-alpha (was 0.3.0-alpha), whose `ISerializedDataMigrator` fails when the database records the
+  version of an assembly that the migration's container doesn't map.
+
 ## 0.103.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
