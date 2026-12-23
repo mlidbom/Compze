@@ -20,7 +20,7 @@ public class FailedTessageResource
       FailingDuration = failed.FailingDuration;
       MarkedFailedAt = failed.MarkedFailedUtc;
       LastFailure = new HandlingFailure(failed.ExceptionType, failed.ExceptionMessage, failed.ExceptionStackTrace);
-      if(failed.Type.CanBeRetried) Retry = new RetryFailedTessageTommand(endpoint, Id);
+      if(failed.CanBeRetried) Retry = new RetryFailedTessageTommand(endpoint, Id);
    }
 
    public TessageId Id { get; }
@@ -51,8 +51,8 @@ public class FailedTessageResource
    /// it as it does a tessage just received, its retry policy starting over, out of the order its sender sent it in. Posting<br/>
    /// it while the tessage isn't marked failed, as once it has been retried, does nothing. A terminally failed<br/>
    /// nontransactional tommand has already committed its failure outcome and exposes no retry action.</summary>
-   ///<remarks>Null while the tessage's type is gone from the endpoint's code, since nothing there could handle the tessage. Posting a<br/>
-   /// retry taken before then throws an <see cref="InvalidOperationException"/>, and leaves the tessage marked failed. Once the<br/>
-   /// endpoint has the type again, the tessage can be retried.</remarks>
+   ///<remarks>Null while the endpoint's code lacks the type that the tessage had when it was marked failed, since nothing there could<br/>
+   /// handle the tessage. Posting a retry taken earlier then throws an <see cref="InvalidOperationException"/>, and leaves the tessage<br/>
+   /// marked failed. Once the endpoint has the type again, the tessage can be retried again.</remarks>
    public IAdministrationTommand? Retry { get; }
 }

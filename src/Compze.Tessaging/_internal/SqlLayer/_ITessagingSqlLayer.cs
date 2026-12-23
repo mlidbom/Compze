@@ -270,6 +270,10 @@ interface ITessagingSqlLayer
 
       internal InboxTessageTypes.FailedTessageType Type => _types.GetFailedTessageType(_storedTypeId, _wrappedTypeId);
 
+      ///<summary>Whether the inbox can handle the tessage again. It can't while its <see cref="Type"/> is gone. A nontransactional tommand<br/>
+      /// is never handled again: its terminal failure has already committed its outcome.</summary>
+      internal bool CanBeRetried => !Type.IsGone && !Type.IsNonTransactionalTommand;
+
       ///<summary>Reads the stored body with the endpoint's serializer and the same identity check as inbox handling.<br/>
       /// Returns the validated inner tevent when the body is a publisher wrapper. Only for a <see cref="Type"/> that isn't gone.</summary>
       internal ITessage DeserializeApplicationTessage(ITypeMap typeMap, TessagingSerializer serializer)

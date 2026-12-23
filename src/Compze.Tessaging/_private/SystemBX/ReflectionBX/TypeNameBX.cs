@@ -11,7 +11,21 @@ static class TypeNameBX
       ///<summary>The name that <see cref="TypeBX.GetFullNameCompilable"/> gives the type that <paramref name="this"/> names.</summary>
       internal string GetFullNameCompilable()
       {
-         if(@this.IsArray) return $"{@this.GetElementType().GetFullNameCompilable()}[{new string(',', @this.GetArrayRank() - 1)}]";
+         //refactor: TypeBX.GetFullNameCompilable writes a Type's name by the same rules, and the two must always agree. This class
+         //   belongs beside it, in Compze.Internals.SystemBX, which takes a new public class there.
+         if(@this.IsArray)
+         {
+            var elementType = @this;
+            var ranks = "";
+            while(elementType.IsArray)
+            {
+               ranks += $"[{new string(',', elementType.GetArrayRank() - 1)}]";
+               elementType = elementType.GetElementType();
+            }
+
+            return $"{elementType.GetFullNameCompilable()}{ranks}";
+         }
+
          if(!@this.IsConstructedGenericType) return @this.FullName.ReplaceOrdinal("+", ".");
 
          var typeArguments = @this.GetGenericArguments();

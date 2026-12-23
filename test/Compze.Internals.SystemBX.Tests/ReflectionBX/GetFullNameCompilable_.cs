@@ -35,6 +35,9 @@ public class GetFullNameCompilable_
       [XF] public void has_a_comma_between_the_dimensions_of_a_multidimensional_array() =>
          typeof(string[,,]).GetFullNameCompilable().Must().Be("System.String[,,]");
 
+      [XF] public void writes_the_dimensions_of_the_outer_array_first() =>
+         typeof(string[][,]).GetFullNameCompilable().Must().Be("System.String[][,]");
+
       [XF] public void handles_arrays_of_generic_types() =>
          typeof(List<string>[]).GetFullNameCompilable().Must().Be("System.Collections.Generic.List<System.String>[]");
    }

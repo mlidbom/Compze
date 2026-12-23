@@ -2,7 +2,6 @@ using Compze.Tessaging.Administration;
 using Compze.Tessaging.TessageBus._private.AtLeastOnce;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Administration._private.Tevents;
 using Compze.Tessaging.Endpoints;
@@ -332,7 +331,7 @@ partial class Inbox
 
             ///<summary>Captures the failure details used to create the administration tevent asynchronously.</summary>
             FailingTessage AsFailingTessage() =>
-               new(TessageId, Sender, TransportTessage.TessageTypeId.Type.GetFullNameCompilable, TransportTessage.DeserializedApplicationTessage, _failureHistory.FailedHandlingAttempts, _failureHistory.FailingDuration);
+               new(TessageId, Sender, TransportTessage.TessageTypeId.Type, TransportTessage.DeserializedApplicationTessage, _failureHistory.FailedHandlingAttempts, _failureHistory.FailingDuration);
 
             internal HandlerExecutionTask(TransportTessage.Incoming transportTessage, EndpointId sender, HandlingFailureHistory failureHistory, InboxHandlingChoices inboxHandling, HandlingOrderScope orderScope, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, NonTransactionalTommandRegistration? nonTransactionalHandler, CancellationToken stopping)
             {

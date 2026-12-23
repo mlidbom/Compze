@@ -15,6 +15,13 @@ public static class Library
    }
 }
 
+///<summary>A tevent class merged into <see cref="RegularArrived"/>: see <see cref="MergedTeventMappings"/>.</summary>
+public class PatronArrived : IGuestTevent.Arrived
+{
+   public TessageId Id { get; set; } = TessageId.New();
+   public string Name { get; set; } = "";
+}
+
 ///<summary>A tevent class of this assembly that implements a tevent interface of another, so that an endpoint can have either type without the other.</summary>
 public class RegularArrived : IGuestTevent.Arrived
 {

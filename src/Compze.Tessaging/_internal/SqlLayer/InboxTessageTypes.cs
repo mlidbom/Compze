@@ -12,8 +12,8 @@ namespace Compze.Tessaging._internal.SqlLayer;
 /// carry a more specific tevent than its declared type. Its mark records that tevent's type when known. All other marks use the type<br/>
 /// declared in the stored tessage.</summary>
 ///<remarks>A type can be gone: deleted from this deployment's code since the tessage was stored, or no longer mapped. Resolving the ID<br/>
-/// of such a type reads every type ID in the database, so each is resolved once, however many failed tessages are of the type.<br/>
-/// <see cref="IncludeExisting"/> resolves it again.</remarks>
+/// of such a type reads every type ID in the database, so the type IDs of a row are resolved once, however many rows hold the same.<br/>
+/// <see cref="IncludeExisting"/> resolves them again.</remarks>
 sealed partial class InboxTessageTypes(InboxTessageTypes.TryResolve tryResolve, Func<int, string?> findLastKnownName)
 {
    internal delegate bool TryResolve(int internedId, [NotNullWhen(true)] out TypeId? typeId);
@@ -63,13 +63,21 @@ sealed partial class InboxTessageTypes(InboxTessageTypes.TryResolve tryResolve, 
    internal string SqlCondition(Type? tessageType)
    {
       if(tessageType == null) return "";
-      var matches = _known.Locked(it => it.Where(known => tessageType.IsAssignableFrom(known.Value.ApplicationType)).Select(known => known.Key).ToList());
-      var unwrapped = matches.Where(it => it.Wrapped == null).ToList();
-      var wrapped = matches.Where(it => it.Wrapped != null).ToList();
+      var known = _known.Locked(it => it.ToList());
+      var matches = known.Where(it => tessageType.IsAssignableFrom(it.Value.ApplicationType)).Select(it => it.Key).ToList();
+      var stored = matches.Where(it => it.Wrapped == null).Select(it => it.Stored).ToList();
+      var wrapped = matches.Where(it => it.Wrapped != null).Select(it => it.Wrapped!.Value).ToList();
+      if(stored.Count == 0 && wrapped.Count == 0) return "AND 1 = 0";
+
       var conditions = new List<string>(2);
-      if(unwrapped.Count > 0) conditions.Add($"({Tessage.FailedWrappedTeventTypeId} IS NULL AND {Tessage.TypeId} IN ({SqlList(unwrapped.Select(it => it.Stored))}))");
-      if(wrapped.Count > 0) conditions.Add($"({Tessage.FailedWrappedTeventTypeId} IN ({SqlList(wrapped.Select(it => it.Wrapped!.Value))}) AND {Tessage.TypeId} IN ({SqlList(wrapped.Select(it => it.Stored))}))");
-      return conditions.Count == 0 ? "AND 1 = 0" : $"AND ({string.Join(" OR ", conditions)})";
+      if(stored.Count > 0) conditions.Add($"({Tessage.FailedWrappedTeventTypeId} IS NULL AND {Tessage.TypeId} IN ({SqlList(stored)}))");
+      if(wrapped.Count > 0) conditions.Add($"{Tessage.FailedWrappedTeventTypeId} IN ({SqlList(wrapped)})");
+      var typeCondition = $"AND ({string.Join(" OR ", conditions)})";
+
+      //Excludes the wrappers that are gone, rather than select those of the matches: a recovered row may hold an older interned ID
+      //for its wrapper's type than the one its mark included.
+      var gone = known.Where(it => it.Value.IsStoredTypeGone).Select(it => it.Key.Stored).ToList();
+      return gone.Count == 0 ? typeCondition : $"{typeCondition} AND {Tessage.TypeId} NOT IN ({SqlList(gone)})";
 
       static string SqlList(IEnumerable<int> ids) => string.Join(", ", ids.Distinct().Select(it => it.ToString(CultureInfo.InvariantCulture)));
    }

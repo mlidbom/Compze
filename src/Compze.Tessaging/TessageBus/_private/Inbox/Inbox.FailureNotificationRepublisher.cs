@@ -87,7 +87,7 @@ partial class Inbox
 
       async Task RepublishAsync(ITessagingSqlLayer.FailedTessage failed) =>
          await _administrationTevents.RepublishTessageMarkedFailedAsync(
-            new FailingTessage(failed.TessageId, failed.SenderEndpointId, () => failed.Type.Name, TryDeserialize(failed), failed.FailedHandlingAttempts, failed.FailingDuration),
+            FailingTessage.FromFailedTessage(failed, TryDeserialize(failed)),
             failed.MarkedFailedUtc,
             new HandlingFailure(failed.ExceptionType, failed.ExceptionMessage, failed.ExceptionStackTrace),
             _stopping.Token).caf();

@@ -71,7 +71,21 @@ public static partial class TypeBX
          return baseName.ReplaceOrdinal($"`{arity}", $"<{commas}>");
       }
 
-      if(@this.IsArray) return $"{@this.GetElementType()!.GetFullNameCompilable()}[{new string(',', @this.GetArrayRank() - 1)}]";
+      //refactor: Compze.Tessaging's TypeNameBX.GetFullNameCompilable writes the name of a type that is gone by the same rules, and the two
+      //   must always agree. TypeNameBX belongs beside this class.
+      if(@this.IsArray)
+      {
+         var elementType = @this;
+         var ranks = "";
+         while(elementType.IsArray)
+         {
+            ranks += $"[{new string(',', elementType.GetArrayRank() - 1)}]";
+            elementType = elementType.GetElementType()!;
+         }
+
+         return $"{elementType.GetFullNameCompilable()}{ranks}";
+      }
+
       if(!@this.IsConstructedGenericType) return @this.FullName!.ReplaceOrdinal("+", ".");
 
       var typeArguments = @this.GenericTypeArguments;

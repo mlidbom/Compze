@@ -13,6 +13,7 @@ using Compze.Tessaging.TessageTypes;
 using Compze.Tests.AbstractionsOnlyTapi;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
+using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
 using Compze.Underscore;
 using Compze.UnitOfWork;
@@ -34,6 +35,7 @@ public abstract class RestartedReceiverSpecification : UniversalTestBase
    readonly Channel<ITessageMarkedFailed> _marks = Channel.CreateUnbounded<ITessageMarkedFailed>();
    readonly Channel<TessageId> _handled = Channel.CreateUnbounded<TessageId>();
    readonly Channel<TessageId> _failedHandlingAttempts = Channel.CreateUnbounded<TessageId>();
+   IDependencyInjectionContainer? _remappedRootContainer;
    TestingEndpointHost? _host;
    ExactlyOnceEndpoint? _sender;
    ExactlyOnceEndpoint? _receiver;
@@ -69,10 +71,21 @@ public abstract class RestartedReceiverSpecification : UniversalTestBase
    }
 
    ///<summary>Stops the Receiver, if it runs, and starts it again with <paramref name="types"/>.</summary>
-   protected async Task RestartReceiverAsync(AvailableTypes types)
+   protected Task RestartReceiverAsync(AvailableTypes types) => RestartReceiverAsync(types, _rootContainer);
+
+   ///<summary>Stops the Receiver, if it runs, and starts it again with every type, mapped by <paramref name="typeMap"/>.</summary>
+   protected async Task RestartReceiverAsync(ITypeMap typeMap)
+   {
+      var builder = _rootContainer.CreateCloneContainerBuilder();
+      builder.Registrar.Register(Singleton.For<ITypeMap>().Instance(typeMap));
+      _remappedRootContainer = builder.Build();
+      await RestartReceiverAsync(AvailableTypes.All, _remappedRootContainer);
+   }
+
+   async Task RestartReceiverAsync(AvailableTypes types, IDependencyInjectionContainer rootContainer)
    {
       await DisposeHostAsync();
-      _host = MatrixEndpointHost.Create(_rootContainer);
+      _host = MatrixEndpointHost.Create(rootContainer);
       _receiver = _host.RegisterEndpoint(new ReceiverDeclaration(this, types));
       await _host.StartAsync();
    }
@@ -120,6 +133,7 @@ public abstract class RestartedReceiverSpecification : UniversalTestBase
       }
       finally
       {
+         if(_remappedRootContainer != null) await _remappedRootContainer.DisposeAsync();
          await _rootContainer.DisposeAsync();
       }
    }

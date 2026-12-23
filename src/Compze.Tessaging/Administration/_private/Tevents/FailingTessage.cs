@@ -1,3 +1,5 @@
+using Compze.Internals.SystemBX.ReflectionBX;
+using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageTypes;
 
@@ -9,7 +11,14 @@ class FailingTessage
 {
    readonly Func<string> _getTypeName;
 
-   internal FailingTessage(TessageId id, EndpointId sender, Func<string> getTypeName, ITessage? applicationTessage, int failedHandlingAttempts, TimeSpan failingDuration)
+   internal FailingTessage(TessageId id, EndpointId sender, Type type, ITessage? applicationTessage, int failedHandlingAttempts, TimeSpan failingDuration)
+      : this(id, sender, type.GetFullNameCompilable, applicationTessage, failedHandlingAttempts, failingDuration) {}
+
+   ///<summary>A tessage that the inbox marked failed earlier, whose type can be gone from the endpoint's code.</summary>
+   internal static FailingTessage FromFailedTessage(ITessagingSqlLayer.FailedTessage failed, ITessage? applicationTessage) =>
+      new(failed.TessageId, failed.SenderEndpointId, () => failed.Type.Name, applicationTessage, failed.FailedHandlingAttempts, failed.FailingDuration);
+
+   FailingTessage(TessageId id, EndpointId sender, Func<string> getTypeName, ITessage? applicationTessage, int failedHandlingAttempts, TimeSpan failingDuration)
    {
       Id = id;
       Sender = sender;

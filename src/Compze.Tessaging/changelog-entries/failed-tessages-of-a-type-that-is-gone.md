@@ -10,5 +10,5 @@
   - You no longer need to delete such tessages from the inbox table before you delete their type.
   - An endpoint still refuses to start while its inbox holds a tessage of such a type that it hasn't handled yet. The error
     names the type.
-- **`FailedTessageResource.Retry` is also null for a failed tevent whose own type is gone while its publisher wrapper's
-  type is not.** It had a retry, which could only fail again.
+- **`FailedTessageResource.Retry` is also null for a failed tevent whose own type has gone since it was marked failed, while
+  its publisher wrapper's type has not.** It had a retry, which could only fail again.

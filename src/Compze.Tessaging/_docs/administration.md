@@ -40,8 +40,8 @@ resource holds the tueries and tommands that go on from it, such as the next pag
   already, does nothing.
 - A terminally failed nontransactional at-least-once tommand exposes a null `Retry`. Its guaranteed failure result
   has already committed. Resume the domain operation by sending another tommand with a new identity.
-- **A failed tessage is still listed when its type is gone from the endpoint's code:** deleted, or without its
-  [type id](~/docs/type-ids.md). The same goes for a tevent when the type of its publisher wrapper is gone.
+- **A failed tessage is still listed when its type has gone from the endpoint's code since it was marked failed:** deleted,
+  or without its [type id](~/docs/type-ids.md). The same goes for a tevent when the type of its publisher wrapper has gone.
   - It is listed under the last name its type had, and `ITessageMarkedFailed` reports it under that name after each start
     of the endpoint, without the tessage itself.
   - It has no retry, since nothing could handle it: its `Retry` is null. Posting a retry taken while the endpoint still had
@@ -50,7 +50,9 @@ resource holds the tueries and tommands that go on from it, such as the next pag
   - Once the endpoint has the type again, the tessage is read, reported and retried as any other.
 - **An endpoint doesn't start while its inbox holds a tessage it hasn't handled yet whose type is gone.** The tessage's
   sender was promised that it would be handled. The error names the type. Start the endpoint with the type again, and
-  remove the type once those tessages are handled.
+  remove the type once those tessages are handled. A tevent published in a wrapper of another type than its own, such as an
+  interface it implements, doesn't prevent the start when only its own type is gone: it is marked failed, as a tessage
+  the endpoint can't deserialize.
 - **Retry while the endpoint runs.** A retry posted before the endpoint has started, or after its stop has ended, is
   rejected.
 - **Not within a transaction.** As with every navigator of remote APIs, navigating within a transaction fails.

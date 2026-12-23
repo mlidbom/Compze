@@ -1,7 +1,6 @@
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.Administration._private.Tevents;
@@ -114,5 +113,5 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       }
    }
 
-   FailingTessage CreateFailureDescription(AttemptState failed) => new(_input.TessageId, _sender, _input.TessageTypeId.Type.GetFullNameCompilable, _tommand, failed.FailedHandlingAttempts, failed.FailingDuration);
+   FailingTessage CreateFailureDescription(AttemptState failed) => new(_input.TessageId, _sender, _input.TessageTypeId.Type, _tommand, failed.FailedHandlingAttempts, failed.FailingDuration);
 }
