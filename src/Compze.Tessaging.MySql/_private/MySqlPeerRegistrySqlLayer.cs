@@ -1,5 +1,5 @@
+using System.Text.Json;
 using Compze.Tessaging.Endpoints;
-using Compze.Internals.SystemBX.LinqBX;
 using Compze.Internals.Sql.Common.Commands;
 using Compze.Internals.Sql.MySql.Commands;
 using Compze.Internals.Sql.MySql.Connections;
@@ -30,18 +30,13 @@ partial class MySqlPeerRegistrySqlLayer(IMySqlConnectionPool connectionFactory, 
 
                    DELETE FROM {_tables.PeerHandledTessageTypes} WHERE {Types.EndpointId} = @{Types.EndpointId};
 
+                   INSERT INTO {_tables.PeerHandledTessageTypes} ({Types.EndpointId}, {Types.HandledTessageType})
+                       SELECT @{Types.EndpointId}, HandledTessageType
+                       FROM JSON_TABLE(@HandledTessageTypes, '$[*]' COLUMNS (HandledTessageType MEDIUMTEXT PATH '$')) AS handled;
+
                    """)
-              .AddParameter(PeersSchema.EndpointId, peerId.Value);
-
-            handledTessageTypes.ForEach(
-               (handledTessageType, index)
-                  => command.AppendCommandText($"""
-
-                                                INSERT INTO {_tables.PeerHandledTessageTypes}
-                                                            ({Types.EndpointId},  {Types.HandledTessageType})
-                                                    VALUES (@{Types.EndpointId}, @{Types.HandledTessageType}_{index});
-
-                                                """).AddMediumTextParameter($"{Types.HandledTessageType}_{index}", handledTessageType));
+              .AddParameter(PeersSchema.EndpointId, peerId.Value)
+              .AddMediumTextParameter("HandledTessageTypes", JsonSerializer.Serialize(handledTessageTypes));
 
             return await command.ExecuteNonQueryAsync(cancellationToken).caf();
          }, cancellationToken).caf();
