@@ -28,7 +28,8 @@ public class FailedTessageResource
    ///<summary>The endpoint that sent the tessage: the endpoint itself, for a tessage it sent itself.</summary>
    public EndpointId Sender { get; }
 
-   ///<summary>The full name of the tessage's type, as text: whoever administers the endpoint need not have the type.</summary>
+   ///<summary>The full name of the tessage's type, as text: whoever administers the endpoint need not have the type. When the type is<br/>
+   /// gone from the endpoint's own code, deleted or without its type mapping, this is the last name it had there.</summary>
    public string TessageTypeName { get; }
 
    ///<summary>The tessage, as the endpoint's serializer wrote it.</summary>
@@ -48,7 +49,10 @@ public class FailedTessageResource
 
    ///<summary>The tommand that retries the tessage, if it is still marked failed: the inbox makes it unhandled again, and handles<br/>
    /// it as it does a tessage just received, its retry policy starting over, out of the order its sender sent it in. Posting<br/>
-   /// it while the tessage isn't marked failed, as once it has been retried, does nothing. A terminally failed
+   /// it while the tessage isn't marked failed, as once it has been retried, does nothing. A terminally failed<br/>
    /// nontransactional tommand has already committed its failure outcome and exposes no retry action.</summary>
+   ///<remarks>Null while the tessage's type is gone from the endpoint's code, since nothing there could handle the tessage. Posting a<br/>
+   /// retry taken before then throws an <see cref="InvalidOperationException"/>, and leaves the tessage marked failed. Once the<br/>
+   /// endpoint has the type again, the tessage can be retried.</remarks>
    public IAdministrationTommand? Retry { get; }
 }

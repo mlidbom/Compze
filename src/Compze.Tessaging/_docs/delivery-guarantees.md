@@ -201,6 +201,3 @@ endpoint stops is handled when it next starts.
 - **Forgetting an endpoint.** An endpoint knows every endpoint it has discovered, and nothing yet makes it forget one. What
   is owed an endpoint that never returns waits for it: exactly-once tessages in the outbox, and best-effort tevents in
   memory until the queue's bound fails the publishes.
-- **Administering failed tessages.** A tessage marked failed stays recorded as failed in the inbox, with its last
-  failure, and nothing yet shows or retries it. Retrying it will handle it out of order: marking it failed gave up its
-  place.

@@ -27,7 +27,8 @@ public static class EndpointAdministration
    ///<remarks>Mark times precede commit. Polling from the last mark seen can skip an earlier timestamp that commits later.<br/>
    /// Observe <see cref="ITessageMarkedFailed{TTessage}"/> and use <see cref="IAdministrationTeventsDropped.EarliestDroppedAt"/> to recover missed marks.</remarks>
    ///<remarks>While this endpoint does not own its inbox, each typed page refreshes its type catalog to include failures marked by the running owner.<br/>
-   /// If a matching tessage cannot be deserialized, reading its page fails. <see cref="FailedTessages"/> still provides its stored body and retry tommand.</remarks>
+   /// If a matching tessage cannot be deserialized, reading its page fails. <see cref="FailedTessages"/> still provides its stored body and retry tommand.<br/>
+   /// A tessage whose type is gone from the endpoint's code matches no type, and is only in untyped reads such as <see cref="FailedTessages"/>.</remarks>
    public static IAdministrationTuery<FailedTessagesPage<TTessage>> FailedTessagesOf<TTessage>(DateTimeOffset? markedSince = null) where TTessage : ITessage =>
       new ListFailedTessagesTuery<TTessage>(markedSince is {} time ? FailedTessagesCursor.MarkedSince(time.UtcDateTime) : FailedTessagesCursor.First);
 

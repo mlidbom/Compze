@@ -70,7 +70,8 @@ public interface ITessageMarkedFailed : IAdministrationTevent
    ///<summary>The endpoint that sent the tessage: the endpoint itself, for a tessage it sent itself.</summary>
    EndpointId Sender { get; }
 
-   ///<summary>The full name of the tessage's type, as text: whoever observes need not have the type.</summary>
+   ///<summary>The full name of the tessage's type, as the endpoint's administration lists it:<br/>
+   /// <see cref="FailedTessageResource.TessageTypeName"/>.</summary>
    string TessageTypeName { get; }
 
    ///<summary>How many attempts to handle the tessage failed, those of the endpoint's earlier processes and those before a<br/>
@@ -89,6 +90,7 @@ public interface ITessageMarkedFailed : IAdministrationTevent
 
 ///<summary>An <see cref="ITessageMarkedFailed"/> with the tessage marked failed, for observers that know its type, as<br/>
 /// <see cref="ITessageHandlingAttemptFailed{TTessage}"/> is.</summary>
+///<remarks>The endpoint publishes only the untyped form of a tessage whose type is gone from its code.</remarks>
 public interface ITessageMarkedFailed<out TTessage> : ITessageMarkedFailed where TTessage : ITessage
 {
    ///<summary>The tessage marked failed: for a tevent, the tevent itself, not the <see cref="IPublisherTevent{TTevent}"/> that<br/>

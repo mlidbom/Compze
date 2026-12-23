@@ -25,8 +25,9 @@ resource holds the tueries and tommands that go on from it, such as the next pag
 - **Read the application tessage** with `EndpointAdministration.FailedTessagesOf<TTessage>(markedSince)`. The time is
   optional. The endpoint selects matching tessages, including derived types, before it takes a page. Each entry's
   `Tessage` is deserialized by the endpoint. For a publisher tevent it is the wrapped tevent. If a matching stored body
-  cannot be deserialized, the typed read fails. Reading a typed page from an endpoint that does not own its inbox first
-  refreshes its type catalog to include types marked by the running owner. The untyped read still gives its stored body and retry tommand. When a previously recorded inner tevent type no longer maps in this deployment, typed reads skip it. The untyped read and restart notification remain available if the stored wrapper type still resolves.
+  cannot be deserialized, the typed read fails. The untyped read still gives its stored body and retry tommand. Reading a
+  typed page from an endpoint that does not own its inbox first refreshes its type catalog to include types marked by the
+  running owner.
 - **Look up a known ID** with `EndpointAdministration.FailedTessageWithId(id)` or `FailedTessageWithId<TTessage>(id)`.
   Each returns `Option.None` when the inbox has no current failure for that ID. The typed lookup also returns
   `Option.None` when the type differs.
@@ -39,6 +40,17 @@ resource holds the tueries and tommands that go on from it, such as the next pag
   already, does nothing.
 - A terminally failed nontransactional at-least-once tommand exposes a null `Retry`. Its guaranteed failure result
   has already committed. Resume the domain operation by sending another tommand with a new identity.
+- **A failed tessage is still listed when its type is gone from the endpoint's code:** deleted, or without its
+  [type id](~/docs/type-ids.md). The same goes for a tevent when the type of its publisher wrapper is gone.
+  - It is listed under the last name its type had, and `ITessageMarkedFailed` reports it under that name after each start
+    of the endpoint, without the tessage itself.
+  - It has no retry, since nothing could handle it: its `Retry` is null. Posting a retry taken while the endpoint still had
+    the type throws an `InvalidOperationException`, and leaves the tessage marked failed.
+  - Typed reads skip it.
+  - Once the endpoint has the type again, the tessage is read, reported and retried as any other.
+- **An endpoint doesn't start while its inbox holds a tessage it hasn't handled yet whose type is gone.** The tessage's
+  sender was promised that it would be handled. The error names the type. Start the endpoint with the type again, and
+  remove the type once those tessages are handled.
 - **Retry while the endpoint runs.** A retry posted before the endpoint has started, or after its stop has ended, is
   rejected.
 - **Not within a transaction.** As with every navigator of remote APIs, navigating within a transaction fails.
@@ -64,7 +76,7 @@ tevents*. Only Compze publishes them. An endpoint declares their observers by ov
   an observer must handle the same mark more than once safely.
 - **Typed by the tessage:** `ITessageHandlingAttemptFailed<TTessage>` and `ITessageMarkedFailed<TTessage>` come with the tessage
   itself, so that an observer of the marks of one kind of tommand gets only those. For a tevent, the tessage is the tevent
-  itself. A tessage whose body can't be deserialized comes only untyped.
+  itself. A tessage whose body can't be deserialized, or whose type is gone, comes only untyped.
 - **`IAdministrationTeventsDropped`:** some administration tevents were dropped on their way. An observer that
   builds state from them reads from `EarliestDroppedAt`, passing it to `FailedTessagesMarkedSince` or
   `FailedTessagesOf<TTessage>`. The notice includes the original mark time of a dropped mark republished on restart.
