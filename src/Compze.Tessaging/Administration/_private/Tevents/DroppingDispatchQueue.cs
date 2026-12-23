@@ -52,17 +52,7 @@ sealed class DroppingDispatchQueue<TItem>
    /// <paramref name="timeout"/>, as when a call the pump made hangs.</summary>
    internal async Task AwaitDrainedAsync(WaitTimeout timeout) => await _state.AwaitAsync(it => !it.IsPumping, timeout: timeout).caf();
 
-   void StartPumpWithoutExecutionContext()
-   {
-      if(ExecutionContext.IsFlowSuppressed())
-      {
-         _taskRunner.Run(_pumpTaskName, PumpUntilEmptyAsync);
-         return;
-      }
-
-      using(ExecutionContext.SuppressFlow())
-         _taskRunner.Run(_pumpTaskName, PumpUntilEmptyAsync);
-   }
+   void StartPumpWithoutExecutionContext() => _ = ExecutionContext.RunWithFlowSuppressedAsync(() => _taskRunner.RunAsync(_pumpTaskName, PumpUntilEmptyAsync));
 
    async Task PumpUntilEmptyAsync()
    {

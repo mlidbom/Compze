@@ -71,7 +71,7 @@ sealed partial class TeventObservationDispatcher
 
          switch(outcome)
          {
-            case EnqueueOutcome.QueuedWithPumpStartRequired: StartPumpWithoutExecutionContextFlow(); break;
+            case EnqueueOutcome.QueuedWithPumpStartRequired: StartPumpWithoutExecutionContext(); break;
             case EnqueueOutcome.DroppedAfterObserverEnd:
                foreach(var observation in observations) ReportDispatched(observation);
                break;
@@ -117,14 +117,14 @@ sealed partial class TeventObservationDispatcher
       void Commit(CommitOrderedQueue<IReadOnlyList<IPublisherTevent<ITevent>>>.Position position)
       {
          //A position the queue dropped as it ended was reported dispatched then.
-         if(_state.Update(it => it.PendingObservations.Commit(position) && it.TryStartPump())) StartPumpWithoutExecutionContextFlow();
+         if(_state.Update(it => it.PendingObservations.Commit(position) && it.TryStartPump())) StartPumpWithoutExecutionContext();
       }
 
       void Withdraw(CommitOrderedQueue<IReadOnlyList<IPublisherTevent<ITevent>>>.Position position)
       {
          var (withdrawn, startPump) = _state.Update(it => (it.PendingObservations.Withdraw(position), it.TryStartPump()));
          foreach(var observation in withdrawn) ReportDispatched(observation);
-         if(startPump) StartPumpWithoutExecutionContextFlow();
+         if(startPump) StartPumpWithoutExecutionContext();
       }
 
       ///<summary>The observations <paramref name="tevents"/> give this queue's observer, null if none.</summary>
@@ -173,17 +173,7 @@ sealed partial class TeventObservationDispatcher
       /// both directions, and a local publish enqueues from within the just-committed transaction's completion callback, whose<br/>
       /// ambient transaction would otherwise flow into the pump and enlist every observer's database work. Suppressing<br/>
       /// <see cref="ExecutionContext"/> flow starts the pump context-free; the pump asserts the resulting guarantee.</summary>
-      void StartPumpWithoutExecutionContextFlow()
-      {
-         if(ExecutionContext.IsFlowSuppressed())
-         {
-            _taskRunner.Run(PumpTaskName, PumpUntilEmptyAsync);
-            return;
-         }
-
-         using(ExecutionContext.SuppressFlow())
-            _taskRunner.Run(PumpTaskName, PumpUntilEmptyAsync);
-      }
+      void StartPumpWithoutExecutionContext() => _ = ExecutionContext.RunWithFlowSuppressedAsync(() => _taskRunner.RunAsync(PumpTaskName, PumpUntilEmptyAsync));
 
       const string PumpTaskName = "Tevent observation dispatch";
 

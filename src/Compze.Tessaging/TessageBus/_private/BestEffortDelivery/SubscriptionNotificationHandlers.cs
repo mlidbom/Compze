@@ -3,9 +3,9 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
-using Compze.Internals.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints._private;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Threading;
 using Compze.Threading.Tasks;
 
@@ -96,9 +96,11 @@ sealed class SubscriptionNotificationHandlers : IDisposable
          _invocationFailures = IDeduplicatingFailureReporter.New(
             onFailure: failure => this.Log().Error(failure, "A best-effort subscription notification handler failed. Its invocation will be retried, and the log reports again only a failure that differs, and the invocation that succeeds."),
             onRecovery: () => this.Log().Info("A best-effort subscription notification handler that failed succeeds again."));
-         Stopped = TransactionScopeBX.SuppressAmbientAsync(RunAsync);
+         Stopped = ExecutionContext.RunWithFlowSuppressedAsync(() => Task.Run(RunAsync));
       }
 
+      ///<summary>Completes once the handler runs no more. The handler, and whatever it starts and leaves running, inherits nothing from<br/>
+      /// what built the endpoint, and is inside no <see cref="System.Transactions.TransactionScope"/>.</summary>
       internal Task Stopped { get; }
       internal void Request() => _pending.Writer.TryWrite(true);
 

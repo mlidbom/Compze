@@ -15,5 +15,7 @@ public interface IBestEffortSubscriptionNotifications
    ///<remarks>Each invocation runs in a fresh scope outside a transaction. Compze runs one invocation at a time
    /// per registration, coalesces notifications and retries a failed handler. A notification received during an
    /// invocation leaves another pending. The handler must be safe to repeat. Endpoint shutdown cancels its token.</remarks>
+   ///<remarks>A handler can start work and leave it running, such as a monitor. The work runs outside a transaction too, and<br/>
+   /// the endpoint's stop doesn't wait for it: end it before the endpoint is disposed, if it uses the endpoint's container.</remarks>
    void OnDeliveryStartedOrResumedFrom(EndpointId publisher, Func<IScopeResolver, CancellationToken, Task> handler);
 }

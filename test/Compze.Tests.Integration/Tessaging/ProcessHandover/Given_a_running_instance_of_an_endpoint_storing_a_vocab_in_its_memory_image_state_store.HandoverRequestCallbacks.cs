@@ -1,3 +1,5 @@
+using System.Transactions;
+using Compze.Internals.TransactionsBX;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tests.Infrastructure;
@@ -71,6 +73,51 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
          [PCT] public async Task the_firsts_stop_completes_without_failure() => await First.Endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(10));
 
          [PCT] public void the_second_runs() => _second.Endpoint.IsRunning.Must().BeTrue();
+      }
+
+      ///<summary>The first's handover request callback starts work, and returns without waiting for it. Another instance that hands over then<br/>
+      /// starts. Once the first has stopped, the work goes on, and runs a <see cref="TransactionScope"/> of its own.</summary>
+      public class when_another_instance_that_hands_over_starts_and_the_firsts_handover_request_callback_leaves_work_running : that_hands_over_between_processes
+      {
+         readonly VocabEndpointInstance _second;
+         static readonly AsyncLocal<string?> StartersAsyncLocal = new();
+         readonly TaskCompletionSource _firstStopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+         Task _work = Task.CompletedTask;
+         string? _asyncLocalInCallback;
+         Transaction? _transactionInCallback;
+
+         public when_another_instance_that_hands_over_starts_and_the_firsts_handover_request_callback_leaves_work_running()
+         {
+            _second = CreateInstance(WaitTimeout.Seconds(30));
+            First.HandoverRequestCallback = _ =>
+            {
+               _asyncLocalInCallback = StartersAsyncLocal.Value;
+               _transactionInCallback = Transaction.Current;
+               _work = RunWorkAsync();
+               return Task.CompletedTask;
+            };
+         }
+
+         protected override async Task InitializeAsyncInternal()
+         {
+            StartersAsyncLocal.Value = "set by what starts the first";
+            await base.InitializeAsyncInternal();
+            await _second.Endpoint.StartAsync();
+            await First.Endpoint.Stopped;
+            _firstStopped.SetResult();
+         }
+
+         async Task RunWorkAsync()
+         {
+            await _firstStopped.Task;
+            await TransactionScopeBX.ExecuteAsync(() => Task.CompletedTask);
+         }
+
+         [PCT] public async Task the_work_can_run_a_transaction_of_its_own() => await _work.WaitAsync(TimeSpan.FromSeconds(10));
+
+         [PCT] public void the_callback_runs_outside_any_transaction() => _transactionInCallback.Must().BeNull();
+
+         [PCT] public void the_callback_does_not_inherit_the_async_local_values_of_what_started_the_first() => _asyncLocalInCallback.Must().BeNull();
       }
 
       ///<summary>The first's handover request callback throws, and a component of the first's container is slow to dispose: as the first<br/>
