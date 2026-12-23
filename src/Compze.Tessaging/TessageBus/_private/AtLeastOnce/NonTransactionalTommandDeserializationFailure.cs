@@ -1,4 +1,5 @@
 using Compze.Internals.Logging;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.Administration._private.Tevents;
@@ -69,5 +70,5 @@ sealed class NonTransactionalTommandDeserializationFailure
       return new Outcome(retry.RetryDueUtc);
    }
 
-   FailingTessage CreateFailureDescription(AttemptState failed) => new(_input.TessageId, _sender, _input.TessageTypeId.Type, applicationTessage: null, failed.FailedHandlingAttempts, failed.FailingDuration);
+   FailingTessage CreateFailureDescription(AttemptState failed) => new(_input.TessageId, _sender, _input.TessageTypeId.Type.GetFullNameCompilable, applicationTessage: null, failed.FailedHandlingAttempts, failed.FailingDuration);
 }

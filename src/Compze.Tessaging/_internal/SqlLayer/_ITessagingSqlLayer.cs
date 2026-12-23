@@ -268,14 +268,13 @@ interface ITessagingSqlLayer
       readonly int _storedTypeId = storedTypeId;
       readonly int? _wrappedTypeId = wrappedTypeId;
 
-      internal TypeId TypeId => _types.StoredType(_storedTypeId);
-      internal Type? ApplicationType => _types.ApplicationType(_storedTypeId, _wrappedTypeId);
+      internal InboxTessageTypes.FailedTessageType Type => _types.GetFailedTessageType(_storedTypeId, _wrappedTypeId);
 
       ///<summary>Reads the stored body with the endpoint's serializer and the same identity check as inbox handling.<br/>
-      /// Returns the validated inner tevent when the body is a publisher wrapper.</summary>
+      /// Returns the validated inner tevent when the body is a publisher wrapper. Only for a <see cref="Type"/> that isn't gone.</summary>
       internal ITessage DeserializeApplicationTessage(ITypeMap typeMap, TessagingSerializer serializer)
       {
-         var incoming = new TransportTessage.Incoming(SerializedTessage, TypeId.CanonicalString, TessageId, typeMap, serializer);
+         var incoming = new TransportTessage.Incoming(SerializedTessage, Type.StoredType.CanonicalString, TessageId, typeMap, serializer);
          incoming.GetOrDeserializeTessage();
          return incoming.DeserializedApplicationTessage._assert().NotNull();
       }

@@ -22,7 +22,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
    readonly MySqlSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly EndpointTableSet _tables = tables;
-   readonly InboxTessageTypes _tessageTypes = new(typeIdInterner.GetTypeId, typeIdInterner.TryGetTypeId);
+   readonly InboxTessageTypes _tessageTypes = new(typeIdInterner.TryGetTypeId, typeIdInterner.FindLastKnownName);
 
    public async Task OpenSelfSendStreamAsync(EndpointId endpointId) =>
       await _connectionFactory.UseCommandAsync(
@@ -214,7 +214,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
    public async Task<int> MarkAsFailedAsync(TessageId tessageId, TypeId storedType, TypeId? wrappedTeventType, DateTime markedFailedUtc, CancellationToken cancellationToken)
    {
       int? wrappedId = wrappedTeventType == null ? null : _typeIdInterner.GetOrInternId(wrappedTeventType);
-      _tessageTypes.Include(_typeIdInterner.GetOrInternId(storedType), storedType.Type, wrappedId, wrappedTeventType?.Type);
+      _tessageTypes.Include(_typeIdInterner.GetOrInternId(storedType), storedType, wrappedId, wrappedTeventType);
       return await _connectionFactory.UseCommandAsync(
          async command => await command
                    .SetCommandText(

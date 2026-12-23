@@ -87,14 +87,20 @@ partial class Inbox
 
       async Task RepublishAsync(ITessagingSqlLayer.FailedTessage failed) =>
          await _administrationTevents.RepublishTessageMarkedFailedAsync(
-            new FailingTessage(failed.TessageId, failed.SenderEndpointId, failed.TypeId.Type, TryDeserialize(failed), failed.FailedHandlingAttempts, failed.FailingDuration),
+            new FailingTessage(failed.TessageId, failed.SenderEndpointId, () => failed.Type.Name, TryDeserialize(failed), failed.FailedHandlingAttempts, failed.FailingDuration),
             failed.MarkedFailedUtc,
             new HandlingFailure(failed.ExceptionType, failed.ExceptionMessage, failed.ExceptionStackTrace),
             _stopping.Token).caf();
 
-      ///<summary>Returns the deserialized tessage for a typed notification or null if deserialization fails.</summary>
+      ///<summary>Returns the deserialized tessage for a typed notification or null if its type is gone or deserialization fails.</summary>
       ITessage? TryDeserialize(ITessagingSqlLayer.FailedTessage failed)
       {
+         if(failed.Type.IsGone)
+         {
+            this.Log().Warning($"Republishing that tessage {failed.TessageId} was marked failed only untyped: this endpoint's code doesn't have, or doesn't map, the type {failed.Type.GoneTypeName}.");
+            return null;
+         }
+
          try
          {
             return failed.DeserializeApplicationTessage(_typeMap, _serializer);

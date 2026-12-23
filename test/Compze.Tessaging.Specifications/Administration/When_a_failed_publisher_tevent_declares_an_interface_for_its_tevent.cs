@@ -52,7 +52,7 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
       var administration = receiver.ServiceLocator.Resolve<ITessagingAdministration>().Navigator;
       (await administration.GetAsync(EndpointAdministration.FailedTessages)).FailedTessages.Single().Id.Must().Be(tevent.Id);
       var untyped = await administration.GetAsync(EndpointAdministration.FailedTessageWithId(tevent.Id));
-      ((Option<FailedTessageResource>.Some)untyped).Value.Retry.Must().NotBeNull();
+      ((Option<FailedTessageResource>.Some)untyped).Value.Retry.Must().BeNull();
       (await administration.GetAsync(EndpointAdministration.FailedTessagesOf<UnorderedTevent>())).FailedTessages.Must().BeEmpty();
       var typed = await administration.GetAsync(EndpointAdministration.FailedTessageWithId<UnorderedTevent>(tevent.Id));
       typed.Must().BeExactType<Option<FailedTessageResource<UnorderedTevent>>.None>();

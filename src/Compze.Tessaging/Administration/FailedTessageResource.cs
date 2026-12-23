@@ -1,8 +1,6 @@
-using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.Administration._private;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.Endpoints;
-using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Administration;
 
@@ -16,15 +14,13 @@ public class FailedTessageResource
       //   that can restore its resource properties without an inbox SQL row.
       Id = failed.TessageId;
       Sender = failed.SenderEndpointId;
-      TessageTypeName = failed.TypeId.Type.GetFullNameCompilable();
+      TessageTypeName = failed.Type.Name;
       Body = failed.SerializedTessage;
       FailedHandlingAttempts = failed.FailedHandlingAttempts;
       FailingDuration = failed.FailingDuration;
       MarkedFailedAt = failed.MarkedFailedUtc;
       LastFailure = new HandlingFailure(failed.ExceptionType, failed.ExceptionMessage, failed.ExceptionStackTrace);
-      var type = failed.TypeId.Type;
-      if(!typeof(IAtLeastOnceTommand).IsAssignableFrom(type) || typeof(IExactlyOnceTommand).IsAssignableFrom(type))
-         Retry = new RetryFailedTessageTommand(endpoint, Id);
+      if(failed.Type.CanBeRetried) Retry = new RetryFailedTessageTommand(endpoint, Id);
    }
 
    public TessageId Id { get; }

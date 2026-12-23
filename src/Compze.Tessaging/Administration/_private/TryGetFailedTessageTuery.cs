@@ -33,7 +33,7 @@ sealed class TryGetFailedTessageTuery<TTessage> : Remotable.NonTransactional.Tue
    async Task<Option<FailedTessageResource<TTessage>>> IAdministrationTuery<Option<FailedTessageResource<TTessage>>>.ExecuteAsync(EndpointUnderAdministration endpoint, CancellationToken cancellationToken)
    {
       var failed = (await endpoint.Inbox.GetFailedTessagesAsync(FailedTessagesQuery.WithId(Id), cancellationToken).caf()).SingleOrDefault();
-      if(failed == null || !typeof(TTessage).IsAssignableFrom(failed.ApplicationType)) return Option.None;
+      if(failed == null || !typeof(TTessage).IsAssignableFrom(failed.Type.ApplicationType)) return Option.None;
       return new FailedTessageResource<TTessage>(failed, endpoint.Id, endpoint.Deserialize<TTessage>(failed));
    }
 }

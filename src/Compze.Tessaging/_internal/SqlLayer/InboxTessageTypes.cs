@@ -9,38 +9,30 @@ using Tessage = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTess
 
 namespace Compze.Tessaging._internal.SqlLayer;
 
-///<summary>The database-local type IDs of failed tessages. A failed publisher wrapper may carry a more specific tevent than its<br/>
-/// declared type. Its mark records that tevent's type when known. All other marks use the type declared in the stored tessage.</summary>
-sealed class InboxTessageTypes(Func<int, TypeId> resolve, InboxTessageTypes.TryResolve tryResolve)
+///<summary>The types of the inbox's failed tessages, by the database-local type IDs their rows hold. A failed publisher wrapper may<br/>
+/// carry a more specific tevent than its declared type. Its mark records that tevent's type when known. All other marks use the type<br/>
+/// declared in the stored tessage.</summary>
+///<remarks>A type can be gone: deleted from this deployment's code since the tessage was stored, or no longer mapped. Resolving the ID<br/>
+/// of such a type reads every type ID in the database, so each is resolved once, however many failed tessages are of the type.<br/>
+/// <see cref="IncludeExisting"/> resolves it again.</remarks>
+sealed partial class InboxTessageTypes(InboxTessageTypes.TryResolve tryResolve, Func<int, string?> findLastKnownName)
 {
    internal delegate bool TryResolve(int internedId, [NotNullWhen(true)] out TypeId? typeId);
-   readonly Func<int, TypeId> _resolve = resolve;
    readonly TryResolve _tryResolve = tryResolve;
+   readonly Func<int, string?> _findLastKnownName = findLastKnownName;
 
-   internal TypeId StoredType(int id) => _resolve(id);
+   readonly IThreadShared<Dictionary<(int Stored, int? Wrapped), FailedTessageType>> _known = IThreadShared.New(new Dictionary<(int Stored, int? Wrapped), FailedTessageType>());
 
-   internal Type? ApplicationType(int storedId, int? wrappedId)
+   internal FailedTessageType GetFailedTessageType(int storedId, int? wrappedId)
    {
-      if(!_tryResolve(wrappedId ?? storedId, out var type)) return null;
-      return wrappedId == null ? DeclaredApplicationType(type.Type) : type.Type;
+      if(_known.Locked(it => it.GetValueOrDefault((storedId, wrappedId))) is {} known) return known;
+      var resolved = Resolve(storedId, wrappedId);
+      _known.Locked(it => it[(storedId, wrappedId)] = resolved);
+      return resolved;
    }
 
-   sealed class KnownTypes
-   {
-      internal Dictionary<int, Type> Stored { get; } = [];
-      internal Dictionary<int, Type> Wrapped { get; } = [];
-
-      internal void Include(int storedId, int? wrappedId, Type applicationType)
-      {
-         if(wrappedId is {} id) Wrapped[id] = applicationType;
-         else Stored[storedId] = applicationType;
-      }
-   }
-
-   readonly IThreadShared<KnownTypes> _known = IThreadShared.New(new KnownTypes());
-
-   internal void Include(int storedId, Type storedType, int? wrappedId, Type? wrappedType) =>
-      _known.Locked(it => it.Include(storedId, wrappedId, wrappedType ?? DeclaredApplicationType(storedType)));
+   internal void Include(int storedId, TypeId storedType, int? wrappedId, TypeId? wrappedType) =>
+      _known.Locked(it => it[(storedId, wrappedId)] = FailedTessageType.Create(storedType, wrappedType));
 
    ///<summary>Sets <paramref name="command"/> up to query the distinct interned type IDs of the inbox's rows that are marked failed, and, with<br/>
    /// <paramref name="includeUnhandledTypes"/>, of those still unhandled: each row of its result is read by <see cref="ReadInternedTypeIds"/>.</summary>
@@ -57,30 +49,41 @@ sealed class InboxTessageTypes(Func<int, TypeId> resolve, InboxTessageTypes.TryR
    internal static (int Stored, int? Wrapped) ReadInternedTypeIds(DbDataReader reader) => (reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetInt32(1));
 
    ///<summary>Resolves the inbox's distinct type IDs after its reader and connection have closed. The interner may need a<br/>
-   /// connection of its own. An identity that does not resolve in this deployment matches no typed tuery.</summary>
+   /// connection of its own.</summary>
    internal void IncludeExisting(IEnumerable<(int Stored, int? Wrapped)> ids)
    {
-      var resolved = ids.Select(id => (id.Stored, id.Wrapped, Type: ApplicationType(id.Stored, id.Wrapped))).ToList();
+      var resolved = ids.Select(id => (Ids: id, Type: Resolve(id.Stored, id.Wrapped))).ToList();
       _known.Locked(it =>
       {
-         foreach(var id in resolved)
-            if(id.Type is {} type) it.Include(id.Stored, id.Wrapped, type);
+         foreach(var (id, type) in resolved) it[id] = type;
       });
    }
 
+   ///<summary>The condition that selects the failed tessages assignable to <paramref name="tessageType"/>, or every one when it is null.<br/>
+   /// A tessage of a type that is gone is assignable to none.</summary>
    internal string SqlCondition(Type? tessageType)
    {
       if(tessageType == null) return "";
-      var matches = _known.Locked(it => (Stored: MatchingIds(it.Stored), Wrapped: MatchingIds(it.Wrapped)));
+      var matches = _known.Locked(it => it.Where(known => tessageType.IsAssignableFrom(known.Value.ApplicationType)).Select(known => known.Key).ToList());
+      var unwrapped = matches.Where(it => it.Wrapped == null).ToList();
+      var wrapped = matches.Where(it => it.Wrapped != null).ToList();
       var conditions = new List<string>(2);
-      if(matches.Stored.Length > 0) conditions.Add($"({Tessage.FailedWrappedTeventTypeId} IS NULL AND {Tessage.TypeId} IN ({matches.Stored}))");
-      if(matches.Wrapped.Length > 0) conditions.Add($"{Tessage.FailedWrappedTeventTypeId} IN ({matches.Wrapped})");
+      if(unwrapped.Count > 0) conditions.Add($"({Tessage.FailedWrappedTeventTypeId} IS NULL AND {Tessage.TypeId} IN ({SqlList(unwrapped.Select(it => it.Stored))}))");
+      if(wrapped.Count > 0) conditions.Add($"({Tessage.FailedWrappedTeventTypeId} IN ({SqlList(wrapped.Select(it => it.Wrapped!.Value))}) AND {Tessage.TypeId} IN ({SqlList(wrapped.Select(it => it.Stored))}))");
       return conditions.Count == 0 ? "AND 1 = 0" : $"AND ({string.Join(" OR ", conditions)})";
 
-      string MatchingIds(Dictionary<int, Type> known) =>
-         string.Join(", ", known.Where(it => tessageType.IsAssignableFrom(it.Value)).Select(it => it.Key.ToString(CultureInfo.InvariantCulture)));
+      static string SqlList(IEnumerable<int> ids) => string.Join(", ", ids.Distinct().Select(it => it.ToString(CultureInfo.InvariantCulture)));
    }
 
-   static Type DeclaredApplicationType(Type storedType) =>
-      storedType.GetInterfaces().FirstOrDefault(it => it.IsGenericType && it.GetGenericTypeDefinition() == typeof(IPublisherTevent<>))?.GenericTypeArguments[0] ?? storedType;
+   FailedTessageType Resolve(int storedId, int? wrappedId)
+   {
+      if(!_tryResolve(storedId, out var storedType)) return FailedTessageType.CreateGone(GetLastKnownName(storedId));
+      if(wrappedId is not {} id) return FailedTessageType.Create(storedType, wrappedType: null);
+      return _tryResolve(id, out var wrappedType)
+                ? FailedTessageType.Create(storedType, wrappedType)
+                : FailedTessageType.CreateWithGoneWrappedType(storedType, GetLastKnownName(id));
+   }
+
+   string GetLastKnownName(int internedId) =>
+      _findLastKnownName(internedId) ?? throw new InvalidOperationException($"The inbox stores a tessage of the type interned as {internedId}, and its database has no record of that type.");
 }

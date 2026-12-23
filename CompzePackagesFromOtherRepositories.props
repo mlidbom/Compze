@@ -25,7 +25,7 @@
          requires the core's exact version, so the two move together; its backends have a version of their own. -->
     <CompzeTypeIdentifiersVersion>0.73.0-alpha</CompzeTypeIdentifiersVersion>
     <CompzeTypeIdentifiersDependencyInjectionVersion>0.70.1-alpha</CompzeTypeIdentifiersDependencyInjectionVersion>
-    <CompzeTypeIdentifiersInterningVersion>0.74.0-alpha</CompzeTypeIdentifiersInterningVersion>
+    <CompzeTypeIdentifiersInterningVersion>0.75.0-alpha</CompzeTypeIdentifiersInterningVersion>
     <CompzeTypeIdentifiersInterningBackendsVersion>0.73.1-alpha</CompzeTypeIdentifiersInterningBackendsVersion>
     <!-- mlidbom/Compze.Infrastructure releases the SQL plumbing, domain database declarations and testing packages together.
          Logging and its Serilog backend have their own version, and so does Compze's serializer, which Compze released last

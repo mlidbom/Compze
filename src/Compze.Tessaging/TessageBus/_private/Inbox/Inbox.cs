@@ -118,15 +118,23 @@ static class InboxRegistrar
       await _storage.GetFailedTessagesAsync(query, cancellationToken).caf();
 
    ///<summary>Serializes the row update with the ready queue update. Only the retry that changes the row to unhandled<br/>
-   /// enqueues it. Subsequent retries skip a queued tessage or a row no longer marked failed.</summary>
+   /// enqueues it. Subsequent retries skip a queued tessage or a row no longer marked failed. The retry of a tessage whose type is<br/>
+   /// gone from the endpoint's code throws, and leaves the tessage marked failed.</summary>
    public async Task RetryAsync(TessageId tessageId, CancellationToken cancellationToken) =>
       await _handlerExecutionEngine.RetryExclusivelyAsync(tessageId, async linkedCancellation =>
       {
+         await AssertTypeOfFailedTessageIsNotGoneAsync(tessageId, linkedCancellation).caf();
          if(await _storage.TryMarkForRetryAsync(tessageId, linkedCancellation).caf() is not {} retried) return;
 
          this.Log().Info($"Retrying tessage {tessageId}, which was marked failed.");
          _handlerExecutionEngine.EnqueueRetried(AsTransportTessage(retried), retried.SenderEndpointId, HandlingFailureHistory.FromStoredTessage(retried));
       }, cancellationToken).caf();
+
+   async Task AssertTypeOfFailedTessageIsNotGoneAsync(TessageId tessageId, CancellationToken cancellationToken)
+   {
+      if((await _storage.GetFailedTessagesAsync(FailedTessagesQuery.WithId(tessageId), cancellationToken).caf()).SingleOrDefault() is not {} failed) return;
+      State.Assert(!failed.Type.IsGone, $"Tessage {tessageId} can't be retried: this endpoint's code doesn't have, or doesn't map, the type {failed.Type.GoneTypeName}. The tessage is still marked failed, and can be retried once the endpoint has the type again.");
+   }
 
    TransportTessage.Incoming AsTransportTessage(ITessagingSqlLayer.UnhandledTessage tessage) =>
       new(tessage.SerializedTessage, tessage.TypeId.CanonicalString, tessage.TessageId, _typeMap, _serializer);
