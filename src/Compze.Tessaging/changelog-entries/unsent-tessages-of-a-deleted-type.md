@@ -7,11 +7,14 @@
     you upgrade, look for such tessages with the queries in
     [Deleting a tessage type](https://compze.net/Compze/Tessaging/_docs/administration.html#deleting-a-tessage-type).
   - The error names each type, says how many tessages wait and for which endpoints, and what you can do: go back to the
-    earlier version and let it send them, put the type back, or delete them, with the SQL that the error gives.
-  - The endpoint sends and handles nothing before the check, so the earlier version can go on where it was.
+    earlier version and let it send them, put the type back, or delete them, with the SQL that the error gives. For a tevent
+    scheduled before you upgrade, it can have the type's id in place of the name.
+  - The endpoint sends and handles nothing before the check, so the earlier version can go on where it was. If the new
+    process took the endpoint over from the earlier version's, that one has stopped: start it again.
   - The error also covers the received tessages that the endpoint hasn't handled yet, for whose types it already refused to start.
     It now names all that is missing at once.
-  - A tessage marked failed, and one that is never sent since its receiver no longer handles its type, don't prevent the start.
+  - A tessage marked failed doesn't prevent the start, nor does one that the endpoint has already given up sending, since its
+    receiver came back no longer handling its type.
 - **An endpoint goes on sending when a tessage that its receiver already has is missing from its outbox,** as after someone
   deleted it. That can happen when the connection broke before the receiver could confirm that it had got the tessage. The
   endpoint used to stop itself at the next tessage for that receiver, at every start. It now logs a warning, and sends what

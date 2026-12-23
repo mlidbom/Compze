@@ -10,12 +10,15 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 /// The retry policy determines when to mark a tessage failed. An administrator can retry it later.</summary>
 interface IInbox : IInboxAdministration
 {
-   ///<summary>Opens storage and the tommand runner, and returns the admitted tessages whose handling did not commit, in admission order, for<br/>
-   /// <see cref="Recover"/>.</summary>
-   Task<IReadOnlyList<ITessagingSqlLayer.UnhandledTessage>> OpenAsync(CancellationToken cancellationToken);
+   ///<summary>Opens storage and the tommand runner.</summary>
+   Task OpenAsync(CancellationToken cancellationToken);
 
-   ///<summary>Queues <paramref name="unhandled"/>, what <see cref="OpenAsync"/> returned, before admitting self-sent tommands. The type of none of<br/>
-   /// them can be gone. Dispatch waits for <see cref="StartHandling"/>.</summary>
+   ///<summary>The admitted tessages whose handling did not commit, in admission order, for <see cref="Recover"/>. Only after <see cref="OpenAsync"/>:<br/>
+   /// until this process owns the tommand runner, an earlier one can still finish handling some of them.</summary>
+   Task<IReadOnlyList<ITessagingSqlLayer.UnhandledTessage>> GetUnhandledTessagesAsync(CancellationToken cancellationToken);
+
+   ///<summary>Queues <paramref name="unhandled"/>, before admitting self-sent tommands. The type of none of them can be gone.<br/>
+   /// Dispatch waits for <see cref="StartHandling"/>.</summary>
    void Recover(IReadOnlyList<ITessagingSqlLayer.UnhandledTessage> unhandled);
 
    ///<summary>Starts dispatch after <see cref="Recover"/> and <see cref="ExactlyOnceEndpointBuilder.OnClaimed"/>.</summary>

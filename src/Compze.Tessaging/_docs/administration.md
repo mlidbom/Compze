@@ -70,12 +70,15 @@ without its [type id](~/docs/type-ids.md). That is:
 - **a [scheduled tevent](scheduled-tevents.md)** that it has yet to publish.
 
 It has promised to deliver or handle each of them, and it can't without the type. The start fails before the endpoint
-sends or handles anything, so the earlier version can go on where it was. The error names each type, says how many
-tessages wait, and for which endpoints, and what you can do.
+sends or handles anything, so the earlier version can go on where it was. If the endpoint
+[hands over between processes](endpoints.md#the-lifecycle), the earlier version has stopped by then, and you start it again. The
+error names each type, says how many tessages wait, and for which endpoints, and what you can do. For a tevent scheduled
+with Compze 0.104.0-alpha or earlier, it can have the type's id in place of the name.
 
 To delete a type without meeting that error:
 
-1. **Release a version that has the type, but no longer publishes, sends or schedules it.**
+1. **Release a version that has the type, but no longer publishes, sends or schedules it.** The endpoints that receive it
+   still handle it.
 2. **Wait until nothing of the type is left.** This lists what is left, for an endpoint named `Orders`, in its domain
    database. PostgreSQL has `false` in place of the zeros after `IsReceived` and `IsStranded`:
 
@@ -105,7 +108,8 @@ tessages in memory, and may still send or handle them. What the endpoint sends a
 These don't prevent the start:
 
 - **A tessage marked failed.** It is listed without its type, as described [above](#listing-and-retrying-failed-tessages).
-- **A tessage that will never be sent,** since the endpoint it was for no longer handles its type.
+- **A tessage that the endpoint has given up sending:** it ran when the endpoint that the tessage was for came back no
+  longer handling its type.
 - **A tevent whose own type is gone, but not the type of the wrapper it was published in,** such as a wrapper of an
   interface it implements. It is sent as any other. One that was received is marked failed, as a tessage the endpoint can't
   deserialize.

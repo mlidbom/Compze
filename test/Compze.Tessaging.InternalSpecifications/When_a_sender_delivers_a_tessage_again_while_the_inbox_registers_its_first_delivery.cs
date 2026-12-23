@@ -112,7 +112,8 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
          resolver.Resolve<RetryPolicy>(), _administration, Receiver.Id, resolver.Resolve<InboxClock>());
       _inbox = new Inbox(_engine, storage, resolver.Resolve<TeventObservationDispatcher>(), _administration, runner, _typeMap, _serializer,
          resolver.Resolve<FatalFailures>(), resolver.Resolve<EndpointConfiguration>());
-      _inbox.Recover(await _inbox.OpenAsync(CancellationToken.None));
+      await _inbox.OpenAsync(CancellationToken.None);
+      _inbox.Recover(await _inbox.GetUnhandledTessagesAsync(CancellationToken.None));
       _inbox.StartHandling();
    }
 

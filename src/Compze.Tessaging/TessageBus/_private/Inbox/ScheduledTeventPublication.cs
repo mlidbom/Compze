@@ -1,5 +1,4 @@
 using Compze.DependencyInjection;
-using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
@@ -26,6 +25,9 @@ sealed class ScheduledTeventPublication(string teventTypeId, string serializedTe
 
    ///<summary>Updates the serialized tevent during an inbox data migration.</summary>
    internal void SetSerializedTevent(string serializedTevent) => SerializedTevent = serializedTevent;
+
+   ///<summary>Whether the tevent's type is gone from the endpoint's code, whose types <paramref name="typeMap"/> has, so that it can't be published.</summary>
+   internal bool IsTeventTypeGone(ITypeMap typeMap) => !typeMap.TryGetId(TeventTypeId, out _);
 
    internal Task PublishAsync(IUnitOfWorkResolver scope, CancellationToken cancellationToken)
    {

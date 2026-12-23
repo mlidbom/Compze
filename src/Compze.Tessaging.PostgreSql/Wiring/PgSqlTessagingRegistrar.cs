@@ -36,10 +36,11 @@ public static class PgSqlTessagingRegistrar
          Singleton.ForSet<ITessagingSqlLayer.IDomainDatabaseFailures>().CreatedBy(() => new PgSqlDomainDatabaseFailures()),
          Singleton.For<ITessagingSqlLayer.IEndpointCatalogSqlLayer>()
                   .CreatedBy((IPgSqlConnectionPool endpointSqlConnection, PgSqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks) => new PgSqlEndpointCatalogSqlLayer(endpointSqlConnection, schemaManager, processLocks)),
+         Singleton.For<DeletionSqlDialect>().Instance(new DeletionSqlDialect(falseLiteral: "false", sessionSettings: [])),
          Singleton.For<StoredTypes>()
                   .CreatedBy((ITypeIdInterner interner, ITypeIdInternerPersistence interned) => new StoredTypes(interner.TryGetTypeId, interner.FindLastKnownName, interner.GetOrInternId, interned.FindIdBySpelling)),
          Singleton.For<ITessagingSqlLayer.IOutboxSqlLayer>()
-                  .CreatedBy((IPgSqlConnectionPool endpointSqlConnection, PgSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, StoredTypes storedTypes, EndpointTableSet tables) => new PgSqlOutboxSqlLayer(endpointSqlConnection, schemaManager, typeIdInterner, storedTypes, tables)),
+                  .CreatedBy((IPgSqlConnectionPool endpointSqlConnection, PgSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, StoredTypes storedTypes, DeletionSqlDialect dialect, EndpointTableSet tables) => new PgSqlOutboxSqlLayer(endpointSqlConnection, schemaManager, typeIdInterner, storedTypes, dialect, tables)),
          Singleton.For<ITessagingSqlLayer.IInboxSqlLayer>()
                   .CreatedBy((IPgSqlConnectionPool endpointSqlConnection, PgSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, StoredTypes storedTypes, EndpointTableSet tables) => new PgSqlInboxSqlLayer(endpointSqlConnection, schemaManager, typeIdInterner, storedTypes, tables)),
          Singleton.For<ITessagingSqlLayer.IPeerRegistrySqlLayer>()

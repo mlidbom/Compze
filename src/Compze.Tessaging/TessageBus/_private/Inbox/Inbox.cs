@@ -14,7 +14,6 @@ using Compze.Tessaging.Engine._private;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._internal.SqlLayer;
-using Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading;
@@ -82,27 +81,21 @@ static class InboxRegistrar
       _failureNotificationRepublisher = new FailureNotificationRepublisher(tessageStorage, typeMap, serializer, administrationTevents, taskRunner);
    }
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.UnhandledTessage>> OpenAsync(CancellationToken cancellationToken)
+   public async Task OpenAsync(CancellationToken cancellationToken)
    {
       this.Log().Info("Opening");
       _handlerExecutionEngine.Start();
       await _storage.StartAsync().caf();
       await _handlerExecutionEngine.OpenTommandRunnerAsync(cancellationToken).caf();
-      return await _storage.GetUnhandledTessagesAsync(cancellationToken).caf();
+      this.Log().Info("Opened");
    }
 
-   public void StartHandling()
-   {
-      _handlerExecutionEngine.StartHandling();
-      _failureNotificationRepublisher.Start();
-      this.Log().Info("Handling");
-   }
+   public async Task<IReadOnlyList<ITessagingSqlLayer.UnhandledTessage>> GetUnhandledTessagesAsync(CancellationToken cancellationToken) => await _storage.GetUnhandledTessagesAsync(cancellationToken).caf();
 
    public void Recover(IReadOnlyList<ITessagingSqlLayer.UnhandledTessage> unhandled)
    {
       RequeueUnhandledTessages(unhandled);
       _handlerExecutionEngine.OpenSelfSendAdmission();
-      this.Log().Info("Opened");
    }
 
    ///<summary>Recovers admitted tessages whose handling did not commit. The sender can already have an acknowledgement<br/>
@@ -117,6 +110,13 @@ static class InboxRegistrar
       this.Log().Info($"Recovery scan: re-enqueueing {unhandled.Count} admitted but unhandled tessage(s) for handling.");
       foreach(var tessage in unhandled)
          _handlerExecutionEngine.Enqueue(AsTransportTessage(tessage), tessage.SenderEndpointId, HandlingFailureHistory.FromStoredTessage(tessage));
+   }
+
+   public void StartHandling()
+   {
+      _handlerExecutionEngine.StartHandling();
+      _failureNotificationRepublisher.Start();
+      this.Log().Info("Handling");
    }
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken) =>

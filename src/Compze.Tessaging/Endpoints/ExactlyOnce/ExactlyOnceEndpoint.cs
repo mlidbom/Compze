@@ -34,7 +34,7 @@ public class ExactlyOnceEndpoint : Endpoint
 {
    readonly IInbox _inbox;
    readonly IOutbox _outbox;
-   readonly PendingTessages _pendingTessages;
+   readonly GoneTypesGuard _goneTypesGuard;
    readonly EndpointProcessLock _processLock;
    readonly IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> _claimCallbacks;
    readonly IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> _handoverRequestCallbacks;
@@ -63,7 +63,7 @@ public class ExactlyOnceEndpoint : Endpoint
    {
       _inbox = ServiceLocator.Resolve<IInbox>();
       _outbox = ServiceLocator.Resolve<IOutbox>();
-      _pendingTessages = ServiceLocator.Resolve<PendingTessages>();
+      _goneTypesGuard = ServiceLocator.Resolve<GoneTypesGuard>();
       _processLock = ServiceLocator.Resolve<EndpointProcessLock>();
       _claimCallbacks = claimCallbacks;
       _handoverRequestCallbacks = handoverRequestCallbacks;
@@ -245,11 +245,12 @@ public class ExactlyOnceEndpoint : Endpoint
    ///<summary>The inbox opens, handling nothing yet, and the outbox's durable storage initializes, in the listening phase — before any<br/>
    /// endpoint in the host starts sending, so the sending phase's connection delivery streams can load their recovery backlogs from it.<br/>
    /// The start fails before the endpoint does anything with the tessages it still has to send, handle or publish, if the type of any of<br/>
-   /// them is gone from its code (<see cref="PendingTessages.AssertNoTypeIsGoneAsync"/>): the earlier version can then go on with them.</summary>
+   /// them is gone from its code (<see cref="GoneTypesGuard"/>): the earlier version can then go on with them.</summary>
    private protected override async Task OpenInboxAndStartOutboxAsync(CancellationToken cancellationToken)
    {
-      var unhandled = await _inbox.OpenAsync(cancellationToken).caf();
-      await _pendingTessages.AssertNoTypeIsGoneAsync(unhandled, cancellationToken).caf();
+      await _inbox.OpenAsync(cancellationToken).caf();
+      var unhandled = await _inbox.GetUnhandledTessagesAsync(cancellationToken).caf();
+      await _goneTypesGuard.AssertNoPendingTessageTypeIsGoneAsync(unhandled, cancellationToken).caf();
       _inbox.Recover(unhandled);
       await _outbox.StartAsync().caf();
    }

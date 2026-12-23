@@ -8,14 +8,14 @@ namespace Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 
 ///<summary>The SQL that finds and deletes the tessages an outbox still has to deliver, for any receiver, though their types are gone from this<br/>
 /// deployment: those that <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetUndeliveredTessagesForEndpointAsync"/> selects for one<br/>
-/// receiver. The database engines share it, except how each writes false.</summary>
-sealed class OutboxGoneTypesSql(EndpointTableSet tables, string falseLiteral)
+/// receiver.</summary>
+sealed class UndeliveredTessagesOfGoneTypesSql(EndpointTableSet tables, DeletionSqlDialect dialect)
 {
    readonly EndpointTableSet _tables = tables;
-   readonly string _falseLiteral = falseLiteral;
+   readonly string _falseLiteral = dialect.FalseLiteral;
 
-   ///<summary>Selects the interned ID of the type of every tessage in the outbox. It reads the tessages alone, whatever became of them: that costs<br/>
-   /// less than half of what it does to leave out those already delivered.</summary>
+   ///<summary>Selects the interned ID of the type of every tessage in the outbox. It reads the tessages alone, whatever became of them:<br/>
+   /// reading their deliveries too, to leave out the received ones, takes several times as long.</summary>
    internal string InternedTypeIdsQuery => $"SELECT DISTINCT {Tessage.TypeId} FROM {_tables.OutboxTessages}";
 
    ///<summary>Counts the undelivered tessages of each of <paramref name="goneTypes"/>, by receiver. <see cref="ReadUndeliveredTessageCount"/> reads its rows.</summary>
@@ -24,7 +24,7 @@ sealed class OutboxGoneTypesSql(EndpointTableSet tables, string falseLiteral)
        SELECT t.{Tessage.TypeId}, d.{Dispatching.EndpointId}, COUNT(*)
        FROM {_tables.OutboxTessages} t
        INNER JOIN {_tables.OutboxTessageDispatching} d ON d.{Dispatching.TessageId} = t.{Tessage.TessageId}
-       WHERE t.{Tessage.TypeId} IN ({SqlList(goneTypes)})
+       WHERE t.{Tessage.TypeId} IN ({GoneType.SqlListOfInternedIds(goneTypes)})
          AND d.{Dispatching.IsReceived} = {_falseLiteral}
          AND d.{Dispatching.IsStranded} = {_falseLiteral}
        GROUP BY t.{Tessage.TypeId}, d.{Dispatching.EndpointId}
@@ -39,10 +39,8 @@ sealed class OutboxGoneTypesSql(EndpointTableSet tables, string falseLiteral)
    internal IReadOnlyList<string> DeletionStatements(IReadOnlyList<GoneType> goneTypes) =>
    [
       $"DELETE FROM {_tables.OutboxTessageDispatching} WHERE {Dispatching.IsReceived} = {_falseLiteral} AND {Dispatching.IsStranded} = {_falseLiteral} "
-    + $"AND {Dispatching.TessageId} IN (SELECT {Tessage.TessageId} FROM {_tables.OutboxTessages} WHERE {Tessage.TypeId} IN ({SqlList(goneTypes)}));",
-      $"DELETE FROM {_tables.OutboxTessages} WHERE {Tessage.TypeId} IN ({SqlList(goneTypes)}) "
+    + $"AND {Dispatching.TessageId} IN (SELECT {Tessage.TessageId} FROM {_tables.OutboxTessages} WHERE {Tessage.TypeId} IN ({GoneType.SqlListOfInternedIds(goneTypes)}));",
+      $"DELETE FROM {_tables.OutboxTessages} WHERE {Tessage.TypeId} IN ({GoneType.SqlListOfInternedIds(goneTypes)}) "
     + $"AND NOT EXISTS (SELECT 1 FROM {_tables.OutboxTessageDispatching} d WHERE d.{Dispatching.TessageId} = {_tables.OutboxTessages}.{Tessage.TessageId});"
    ];
-
-   static string SqlList(IReadOnlyList<GoneType> types) => string.Join(", ", types.Select(it => it.InternedId.ToString(CultureInfo.InvariantCulture)));
 }

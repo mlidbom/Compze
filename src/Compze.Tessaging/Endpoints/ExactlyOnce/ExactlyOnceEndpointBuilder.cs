@@ -237,7 +237,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       Registrar.EndpointProcessLock(_handoverTimeout)
                .Outbox()
                .Inbox()
-               .PendingTessages()
+               .GoneTypesGuard()
                .UnitOfWorkTommandSender()
                .IndependentTommandSender()
                .ExactlyOnceTessagingRequestHandlers();

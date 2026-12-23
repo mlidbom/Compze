@@ -15,15 +15,10 @@ public class When_a_sender_is_restarted_without_the_type_of_a_tevent_but_with_th
    {
       await StartAsync(AvailableTypes.All);
       await Receiver.StopAsync();
-      await OtherReceiver.StopAsync();
       await PublishAsync(new PublisherTevent<IGuestTevent.Arrived>(new RegularArrived { Name = "Ada" }));
       await StartAsync(AvailableTypes.Tapi);
       await PublishAsync(Guest("Grace"));
    }
 
-   [PCT] public async Task it_sends_the_tevent_and_what_follows_it()
-   {
-      (await Receiver.NextHandledAsync(2)).Must().SequenceEqual(["Ada", "Grace"]);
-      (await OtherReceiver.NextHandledAsync(2)).Must().SequenceEqual(["Ada", "Grace"]);
-   }
+   [PCT] public async Task it_sends_the_tevent_and_what_follows_it() => (await Receiver.NextHandledAsync(2)).Must().SequenceEqual(["Ada", "Grace"]);
 }

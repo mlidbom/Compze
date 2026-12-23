@@ -8,6 +8,7 @@ using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.TessageBus._internal;
+using Compze.Tessaging.TessageBus._private.GoneTypes;
 using Compze.Contracts;
 using Compze.Threading;
 
@@ -80,8 +81,8 @@ interface ITessagingSqlLayer
       /// waits for explicit resolution (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>), never for delivery.</summary>
       Task<IReadOnlyList<UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken);
 
-      ///<summary>The tessages that <see cref="GetUndeliveredTessagesForEndpointAsync"/> selects for one receiver, for every receiver, whose types are gone<br/>
-      /// from this deployment. None of them can be sent: loading the receiver's backlog fails on the first.</summary>
+      ///<summary>How many undelivered tessages of each type that is gone from this deployment there are for each receiver, stranded ones not counted,<br/>
+      /// and the SQL that deletes them. None of them can be sent: loading the receiver's backlog fails on the first.</summary>
       Task<UndeliveredTessagesOfGoneTypes> GetUndeliveredTessagesOfGoneTypesAsync(CancellationToken cancellationToken);
 
       ///<summary>Marks these undelivered tessages bound to <paramref name="endpointId"/> stranded, stored and visible, but<br/>
@@ -244,6 +245,7 @@ interface ITessagingSqlLayer
       ///<summary>The endpoint that sent the tessage: the endpoint itself, for a tessage it sent itself.</summary>
       internal EndpointId SenderEndpointId { get; } = senderEndpointId;
 
+      ///<summary>Gone only until the endpoint's start has checked it, which then fails (<see cref="GoneTypesGuard"/>).</summary>
       internal InboxTessageTypes.TessageType Type { get; } = type;
       internal string SerializedTessage { get; } = serializedTessage;
 

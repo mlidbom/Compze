@@ -202,8 +202,8 @@ bound first, and doesn't number past it.
 - **A row written and not yet committed** is invisible to the round. If its write order is below the bound, the rows
   numbered past it overlapped it, and it gets the next numbers once it commits.
 - **A row rolled back** leaves no row at all: a gap in the write orders, never in the numbers.
-- **The numbers have no gaps,** except where a row was stranded after it was numbered, which the declared predecessor
-  crosses.
+- **The numbers have no gaps,** except where a row was stranded, or deleted by someone, after it was numbered. The declared
+  predecessor crosses both.
 
 ### What it costs per tessage
 

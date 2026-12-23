@@ -323,8 +323,8 @@ On the exactly-once rung the order is enforced by construction, at both ends of 
 - **The receiver's inbox admits only in stream order.** Each delivery attempt declares its predecessor —
   the pair's previous still-deliverable-or-received stream member, freshly computed from the sender's durable
   dispatching rows, so a hole punched by sender-side stranding (an undelivered tessage whose type the
-  receiver's updated advertisement no longer includes), or by someone deleting undelivered rows (with the SQL that
-  `PendingTessages.AssertNoTypeIsGoneAsync` gives for tessages whose type is gone), is
+  receiver's updated advertisement no longer includes), or by someone deleting undelivered rows (with the SQL that a
+  `PendingTessageTypesGoneException` gives for tessages whose type is gone), is
   crossed exactly when the rows say it is real. The inbox admits a tessage iff the pair's admission high-water
   mark equals that declared predecessor; a tessage at or below the mark is acknowledged as a redelivered
   duplicate, and the inbox rejects anything else. The sender retries, restoring the stream by leading
@@ -341,11 +341,14 @@ On the exactly-once rung the order is enforced by construction, at both ends of 
     only that last tessage is recorded so: the sender can't distinguish the others from stranded rows it never delivered,
     and they stay recorded as stranded.
   - **The sender has no row there:** someone deleted it. The sender logs a warning, and its next attempts to deliver the
-    rejected tessage declare the position the receiver reported (`AdmissionWithoutTessage`). It accepts only that: a
-    position the receiver itself reported, between the declared predecessor and the rejected tessage, with no row at it,
-    and for that tessage alone, so that nothing of it is left once the tessage is delivered. The order holds, since the receiver still admits only
-    what declares its own mark, and no tessage gets a number between the two later: numbers only count up. A position that
-    isn't between the two is impossible, and stops the endpoint.
+    rejected tessage declare the position the receiver reported (`ExactlyOnceDeliveryStream.UnrecordedAdmission`). It accepts
+    only that: a position the receiver itself reported, between the declared predecessor and the rejected tessage, with no
+    row at it, and for that tessage alone, so that nothing of it is left once the tessage is delivered. The order holds,
+    since the receiver still admits only what declares its own mark, and no tessage gets a number between the two later:
+    numbers only count up.
+
+  A mark at or above the rejected tessage is impossible, and stops the endpoint: the receiver never rejects what it has. A
+  mark below the declared predecessor is retried, backing off, as any delivery that the receiver rejects.
 - **The inbox takes a pair's tessages into its handling order, and its observers' queues, in the order it
   admitted them.** It registers one exchange of a sender at a time, in the sender's turn: from before its
   tessages are saved until they have taken their places. A redelivery that arrives meanwhile, such as on a new

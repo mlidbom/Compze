@@ -2,18 +2,13 @@ using System.Threading.Channels;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.Testing;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
-using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.Specifications.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.TypeIdentifiers;
-using Compze.Underscore;
 using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
@@ -23,18 +18,14 @@ using BookArchive = Library.ArchiveTommand<Dictionary<string, Dictionary<string,
 ///<summary>A Receiver that a specification starts, stops and starts again on the same database, with the tessage types its code has at each<br/>
 /// start: a type it doesn't map is gone from its code. Its handlers fail until <see cref="HandlingSucceeds"/>, and it marks a<br/>
 /// tessage failed at its first failed handling attempt, unless the specification gives it another <see cref="RetryPolicy"/>.</summary>
-public abstract class RestartedReceiverSpecification : UniversalTestBase
+public abstract class RestartedReceiverSpecification : RestartedHostSpecification
 {
    static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
-   readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                 ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
-                                                                 .Build();
    readonly Channel<ITessageMarkedFailed> _marks = Channel.CreateUnbounded<ITessageMarkedFailed>();
    readonly Channel<TessageId> _handled = Channel.CreateUnbounded<TessageId>();
    readonly Channel<TessageId> _failedHandlingAttempts = Channel.CreateUnbounded<TessageId>();
    IDependencyInjectionContainer? _remappedRootContainer;
-   TestingEndpointHost? _host;
    ExactlyOnceEndpoint? _sender;
    ExactlyOnceEndpoint? _receiver;
 
@@ -49,20 +40,20 @@ public abstract class RestartedReceiverSpecification : UniversalTestBase
    ///<summary>Starts the Receiver with every type, beside a Sender that has discovered it.</summary>
    protected async Task StartWithSenderAsync()
    {
-      _host = MatrixEndpointHost.Create(_rootContainer);
-      _receiver = _host.RegisterEndpoint(new ReceiverDeclaration(this, AvailableTypes.All));
-      _sender = _host.RegisterEndpoint(new SenderDeclaration());
-      await _host.StartAsync();
-      await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
+      var host = await BuildNextHostAsync();
+      _receiver = host.RegisterEndpoint(new ReceiverDeclaration(this, AvailableTypes.All));
+      _sender = host.RegisterEndpoint(new SenderDeclaration());
+      await host.StartAsync();
+      await host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
    ///<summary>Stops the Receiver, if it runs, and starts it again with <paramref name="types"/>.</summary>
-   protected Task RestartReceiverAsync(AvailableTypes types) => RestartReceiverAsync(types, _rootContainer);
+   protected Task RestartReceiverAsync(AvailableTypes types) => RestartReceiverAsync(types, RootContainer);
 
    ///<summary>Stops the Receiver, if it runs, and starts it again with every type, mapped by <paramref name="typeMap"/>.</summary>
    protected async Task RestartReceiverAsync(ITypeMap typeMap)
    {
-      var builder = _rootContainer.CreateCloneContainerBuilder();
+      var builder = RootContainer.CreateCloneContainerBuilder();
       builder.Registrar.Register(Singleton.For<ITypeMap>().Instance(typeMap));
       _remappedRootContainer = builder.Build();
       await RestartReceiverAsync(AvailableTypes.All, _remappedRootContainer);
@@ -70,10 +61,9 @@ public abstract class RestartedReceiverSpecification : UniversalTestBase
 
    async Task RestartReceiverAsync(AvailableTypes types, IDependencyInjectionContainer rootContainer)
    {
-      await DisposeHostAsync();
-      _host = MatrixEndpointHost.Create(rootContainer);
-      _receiver = _host.RegisterEndpoint(new ReceiverDeclaration(this, types));
-      await _host.StartAsync();
+      var host = await BuildNextHostAsync(rootContainer);
+      _receiver = host.RegisterEndpoint(new ReceiverDeclaration(this, types));
+      await host.StartAsync();
    }
 
    protected async Task SendAsync(IExactlyOnceTommand tommand) => await _sender!.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(tommand);
@@ -82,7 +72,7 @@ public abstract class RestartedReceiverSpecification : UniversalTestBase
    ///<summary>Awaits the Receiver observing its next mark of a tessage that a handler has just failed, and declares the failure expected to the host.</summary>
    protected async Task<ITessageMarkedFailed> NextNewMarkAsync()
    {
-      await _host!.AwaitHandlingFailureAsync<ITessage>(Timeout);
+      await Host.AwaitHandlingFailureAsync<ITessage>(Timeout);
       return await NextMarkAsync();
    }
 
@@ -104,23 +94,16 @@ public abstract class RestartedReceiverSpecification : UniversalTestBase
 
    protected async Task<IReadOnlyList<FailedTessageResource>> ListFailedTessagesAsync() => (await Administration.GetAsync(EndpointAdministration.FailedTessages)).FailedTessages;
 
-   protected async Task DisposeHostAsync()
-   {
-      if(_host is not {} host) return;
-      _host = null;
-      await host.DisposeWithoutAwaitingTessagesInFlightAsync();
-   }
-
    protected override async Task DisposeAsyncInternal()
    {
       try
       {
-         await DisposeHostAsync();
+         await StopHostAsync();
       }
       finally
       {
          if(_remappedRootContainer != null) await _remappedRootContainer.DisposeAsync();
-         await _rootContainer.DisposeAsync();
+         await base.DisposeAsyncInternal();
       }
    }
 

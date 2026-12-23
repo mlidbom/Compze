@@ -11,7 +11,7 @@ sealed class UndeliveredTessagesOfGoneTypes
    ///<param name="goneTypes">The types that are gone, of tessages the outbox stores: also of those it has delivered already.</param>
    ///<param name="counts">How many undelivered tessages there are of them, by receiver.</param>
    ///<param name="sql">The SQL of the outbox.</param>
-   internal static UndeliveredTessagesOfGoneTypes Create(IReadOnlyList<GoneType> goneTypes, IReadOnlyList<(int InternedTypeId, EndpointId ReceiverId, long Count)> counts, OutboxGoneTypesSql sql)
+   internal static UndeliveredTessagesOfGoneTypes Create(IReadOnlyList<GoneType> goneTypes, IReadOnlyList<(int InternedTypeId, EndpointId ReceiverId, long Count)> counts, UndeliveredTessagesOfGoneTypesSql sql)
    {
       var undeliveredTypes = goneTypes.Where(type => counts.Any(it => it.InternedTypeId == type.InternedId)).ToList();
       if(undeliveredTypes.Count == 0) return None;
@@ -27,6 +27,6 @@ sealed class UndeliveredTessagesOfGoneTypes
 
    internal IReadOnlyList<(GoneType Type, EndpointId ReceiverId, long Count)> Counts { get; }
 
-   ///<summary>As <see cref="OutboxGoneTypesSql.DeletionStatements"/>: none when there are no such tessages.</summary>
+   ///<summary>As <see cref="UndeliveredTessagesOfGoneTypesSql.DeletionStatements"/>: none when there are no such tessages.</summary>
    internal IReadOnlyList<string> DeletionStatements { get; }
 }

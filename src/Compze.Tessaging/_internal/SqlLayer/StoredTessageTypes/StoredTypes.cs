@@ -29,7 +29,7 @@ sealed class StoredTypes(StoredTypes.TryGetTypeId tryGetTypeId, Func<int, string
    }
 
    ///<summary>The types interned as <paramref name="internedIds"/> that are gone.</summary>
-   internal IReadOnlyList<GoneType> FindGone(IEnumerable<int> internedIds)
+   internal IReadOnlyList<GoneType> FindGoneTypes(IEnumerable<int> internedIds)
    {
       var goneTypes = new List<GoneType>();
       foreach(var internedId in internedIds)
@@ -37,12 +37,12 @@ sealed class StoredTypes(StoredTypes.TryGetTypeId tryGetTypeId, Func<int, string
       return goneTypes;
    }
 
-   ///<summary>Has the database store the name of <paramref name="type"/>, for <see cref="FindLastKnownName"/> to find once the type is gone.<br/>
-   /// For a type that the database stores only as text, inside the body of a tessage.</summary>
+   ///<summary>Has the database store the name of <paramref name="type"/>, for <see cref="FindGoneType"/> to find once the type is gone.<br/>
+   /// For a type that the database otherwise stores only as text, inside the body of a tessage.</summary>
    internal void StoreName(TypeId type) => _getOrInternId(type);
 
-   ///<summary>The name last stored of the type whose <see cref="TypeId.CanonicalString"/> is <paramref name="canonicalTypeId"/>, in the form of<br/>
-   /// <see cref="GoneType.Name"/>: null when none was.</summary>
-   internal string? FindLastKnownName(string canonicalTypeId) =>
-      _findInternedId(canonicalTypeId) is {} internedId && _findLastKnownName(internedId) is {} name ? new GoneType(internedId, name).Name : null;
+   ///<summary>The type that is gone and whose <see cref="TypeId.CanonicalString"/> was <paramref name="canonicalTypeId"/>: null when the database never<br/>
+   /// stored its name.</summary>
+   internal GoneType? FindGoneType(string canonicalTypeId) =>
+      _findInternedId(canonicalTypeId) is {} internedId && _findLastKnownName(internedId) is {} name ? new GoneType(internedId, name) : null;
 }

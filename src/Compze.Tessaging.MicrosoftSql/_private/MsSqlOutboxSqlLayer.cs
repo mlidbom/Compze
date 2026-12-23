@@ -16,14 +16,14 @@ using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.Outb
 
 namespace Compze.Tessaging.MicrosoftSql._private;
 
-partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, StoredTypes storedTypes, EndpointTableSet tables) : ITessagingSqlLayer.IOutboxSqlLayer
+partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, StoredTypes storedTypes, DeletionSqlDialect dialect, EndpointTableSet tables) : ITessagingSqlLayer.IOutboxSqlLayer
 {
    readonly IMsSqlConnectionPool _connectionFactory = connectionFactory;
    readonly MsSqlSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly StoredTypes _storedTypes = storedTypes;
    readonly EndpointTableSet _tables = tables;
-   readonly OutboxGoneTypesSql _goneTypesSql = new(tables, falseLiteral: "0");
+   readonly UndeliveredTessagesOfGoneTypesSql _goneTypesSql = new(tables, dialect);
 
    public void SaveTessage(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
    {
@@ -223,8 +223,9 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
          },
          reader => (Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture), Convert.ToInt64(reader.GetValue(1), CultureInfo.InvariantCulture)),
          cancellationToken).caf()).Single();
-      Contract.State.Assert(tessages == recordedTessages, $"The tessage at sequence number {sequenceNumber} of the delivery stream to endpoint {receiverId.Value} isn't stranded, so its receipt can't be recorded as that of a stranded tessage.");
-      return recordedTessages == 1;
+      if(tessages == 0) return false;
+      Contract.State.Assert(recordedTessages == 1, $"The tessage at sequence number {sequenceNumber} of the delivery stream to endpoint {receiverId.Value} isn't stranded, so its receipt can't be recorded as that of a stranded tessage.");
+      return true;
    }
 
    public async Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, DateTime lastAttemptUtc, CancellationToken cancellationToken)
@@ -288,10 +289,10 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
    {
       //The types are resolved once the reader has closed: resolving could open a second connection.
       var internedTypeIds = await _connectionFactory.ReadRowsAsync(command => command.SetCommandText(_goneTypesSql.InternedTypeIdsQuery), reader => reader.GetInt32(0), cancellationToken).caf();
-      var goneTypes = _storedTypes.FindGone(internedTypeIds);
+      var goneTypes = _storedTypes.FindGoneTypes(internedTypeIds);
       if(goneTypes.Count == 0) return UndeliveredTessagesOfGoneTypes.None;
 
-      var counts = await _connectionFactory.ReadRowsAsync(command => command.SetCommandText(_goneTypesSql.UndeliveredTessageCountsQuery(goneTypes)), OutboxGoneTypesSql.ReadUndeliveredTessageCount, cancellationToken).caf();
+      var counts = await _connectionFactory.ReadRowsAsync(command => command.SetCommandText(_goneTypesSql.UndeliveredTessageCountsQuery(goneTypes)), UndeliveredTessagesOfGoneTypesSql.ReadUndeliveredTessageCount, cancellationToken).caf();
       return UndeliveredTessagesOfGoneTypes.Create(goneTypes, counts, _goneTypesSql);
    }
 
