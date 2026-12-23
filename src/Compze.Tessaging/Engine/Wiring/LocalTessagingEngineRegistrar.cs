@@ -4,11 +4,13 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Engine.HandlerRegistration;
+using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging._private.TessagesInFlight;
 using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging.Typermedia._private;
+using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.Engine.Wiring;
 
@@ -38,11 +40,20 @@ public static class LocalTessagingEngineRegistrar
 
       //A plain container has no testing host to await its at-rest, so the engine's observation bookkeeping reports to the null device.
       @this.RegisterLocalTessagingEngineCore(engineBuilder.HandlerRegistrations, new NullOpTessagesInFlightTracker());
-      @this.Register(Singleton.For<ILocalTessagingEngine>().CreatedBy((LocalTessagingEngine engine) => engine));
+      @this.Register(Singleton.For<TessageHandlerMap>().CreatedBy((TessageHandlerRegistrations registrations, ITypeMap typeMap, IDependencyInjectionContainer container) => BuildCheckedHandlerMap(registrations, typeMap, container)),
+                     Singleton.For<ILocalTessagingEngine>().CreatedBy((LocalTessagingEngine engine) => engine));
       return @this.UnitOfWorkTeventPublisher()
                   .IndependentTeventPublisher()
                   .LocalTypermediaNavigatorSession()
                   .IndependentLocalTypermediaNavigator();
    }
 
+   ///<summary>The application builds the container, so the engine has no build of its own in which to check that the container can supply<br/>
+   /// what the handlers take. Creating the handler map checks it instead: every use of the engine needs the map first.</summary>
+   static TessageHandlerMap BuildCheckedHandlerMap(TessageHandlerRegistrations registrations, ITypeMap typeMap, IDependencyInjectionContainer container)
+   {
+      var handlerMap = registrations.BuildHandlerMap(typeMap);
+      handlerMap.AssertContainerSuppliesHandlerDependencies(container);
+      return handlerMap;
+   }
 }

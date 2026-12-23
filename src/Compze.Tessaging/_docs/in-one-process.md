@@ -30,6 +30,22 @@ alike, and they run unchanged when the application later becomes several endpoin
 A container composes the engine from it with `LocalTessagingEngine(AccountHandlers.Declare)`, and an endpoint
 declaration calls it from its `Declare` override.
 
+### When the container can't supply what a handler takes
+
+A handler that takes a component nobody registered would fail every time it runs. So the engine checks what every handler
+and observer takes, and doesn't run if anything is missing. The error names each such handler, and the path to what is
+missing.
+
+- **The check runs the first time the engine is used:** when anything in the container publishes a tevent, navigates,
+  creates a dynamic observer or resolves the `ILocalTessagingEngine`, whichever handler that concerns. Building the
+  container doesn't run it. An [endpoint](endpoints.md#what-handlers-depend-on) checks the same when it is built.
+- **An application finds out as it starts, if it resolves its `ILocalTessagingEngine` there.** It needs it anyway, to stop
+  the engine.
+- **What isn't checked is the same as for an [endpoint](endpoints.md#what-handlers-depend-on),** such as what a handler
+  resolves itself.
+- **A test can turn the check off,** when it declares all of an application's handlers to test a part of it: with
+  `AllowHandlersWithMissingDependencies()` from Compze.Tessaging.Hosting.Testing, on the engine's builder.
+
 ## Publishing tevents
 
 Two interfaces publish tevents. Which one depends on whether the code runs inside a *unit of work*: a scope of the
