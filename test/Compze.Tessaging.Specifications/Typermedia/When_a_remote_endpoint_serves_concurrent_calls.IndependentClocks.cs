@@ -4,6 +4,7 @@ using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.Clock;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Microsoft.Extensions.Time.Testing;
@@ -15,7 +16,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
 {
    public class with_independent_clocks : UniversalTestBase
    {
-      readonly FakeTimeProvider _caller = new(new DateTimeOffset(2031, 1, 1, 0, 0, 0, TimeSpan.Zero));
+      readonly TimerRacingFakeTimeProvider _caller = new(new DateTimeOffset(2031, 1, 1, 0, 0, 0, TimeSpan.Zero));
       readonly FakeTimeProvider _receiver = new(new DateTimeOffset(2040, 1, 1, 0, 0, 0, TimeSpan.Zero));
       readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
       Server _server = null!;
@@ -70,6 +71,26 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
             var failure = (await InvokingAsync(() => result.WaitAsync(CallTimeout)).Must().ThrowAsync<TessageOutcomeUnknownException>()).Which;
             (failure.InnerException is TimeoutException).Must().BeTrue();
             await held.CancellationObserved.Task.WaitAsync(CallTimeout);
+         }
+         finally { held.Release.TrySetResult(); }
+      }
+
+      [PCT] public async Task a_call_whose_deadline_the_callers_clock_comes_closer_to_as_the_calls_timer_is_set_ends_at_the_very_tick_of_its_deadline()
+      {
+         var remaining = TimeSpan.FromSeconds(40);
+         var deadline = new RemoteCallDeadline(remaining, _caller);
+         var advanced = _caller.AdvanceBeforeTimerCounts(remaining, TimeSpan.FromSeconds(15));
+         var held = _server.Call("closer");
+         var result = _client.Navigator.GetAsync(new GreetingTuery { Name = "closer" }, deadline: deadline);
+         try
+         {
+            await advanced.WaitAsync(CallTimeout);
+            await held.Entered.Task.WaitAsync(CallTimeout);
+            _caller.SetUtcNow(deadline.Instant.AddTicks(-1));
+            result.IsCompleted.Must().BeFalse();
+            _caller.SetUtcNow(deadline.Instant);
+            var failure = (await InvokingAsync(() => result.WaitAsync(CallTimeout)).Must().ThrowAsync<TessageOutcomeUnknownException>()).Which;
+            (failure.InnerException is TimeoutException).Must().BeTrue();
          }
          finally { held.Release.TrySetResult(); }
       }

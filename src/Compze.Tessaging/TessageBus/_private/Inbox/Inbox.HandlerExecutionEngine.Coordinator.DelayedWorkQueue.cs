@@ -1,3 +1,5 @@
+using Compze.Tessaging._private.Clocks;
+
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
 partial class Inbox
@@ -10,12 +12,9 @@ partial class Inbox
          /// coordinator when work is due. This queue and the ready queue share the coordinator's lock.</summary>
          sealed class DelayedWorkQueue(InboxClock clock) : IDisposable
          {
-            ///<summary>Maximum interval between clock checks to account for adjustments to the machine clock.</summary>
-            static readonly TimeSpan MaxClockCheckInterval = TimeSpan.FromMinutes(1);
-
             readonly InboxClock _clock = clock;
             readonly PriorityQueue<HandlerExecutionTask, DateTime> _waiting = new();
-            InboxClock.Alarm? _alarm;
+            AlarmClock.Alarm? _alarm;
 
             ///<summary>From now on, <paramref name="wakeForDueWork"/> is called when the earliest work waiting comes due.</summary>
             internal void Start(Action wakeForDueWork)
@@ -44,11 +43,7 @@ partial class Inbox
             void ScheduleNextWakeup()
             {
                if(_alarm == null) return;
-               //bug: A fake clock advanced between the reading of UtcNow and the setting of the timer makes the alarm ring late, up to
-               //   MaxClockCheckInterval, and a fake clock doesn't go on by itself: the due tessage never comes. Read the clock again once
-               //   the timer is set, and set it anew if the clock has moved. TommandHandlingAttemptLifetime.StartInvocation and
-               //   RemoteCallTimer.CheckDeadline read a clock and then set a timer in the same way, so InboxClock.Alarm may be the place.
-               if(_waiting.TryPeek(out _, out var earliest)) _alarm.Schedule(earliest - _clock.UtcNow, MaxClockCheckInterval);
+               if(_waiting.TryPeek(out _, out var earliest)) _alarm.Set(() => earliest - _clock.UtcNow);
                else _alarm.Cancel();
             }
 
