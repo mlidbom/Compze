@@ -97,7 +97,7 @@ partial class Inbox
       {
          if(failed.Type.IsGone)
          {
-            this.Log().Warning($"Republishing that tessage {failed.TessageId} was marked failed only untyped: this endpoint's code doesn't have, or doesn't map, the type {failed.Type.GoneTypeName}.");
+            this.Log().Warning($"Republishing that tessage {failed.TessageId} was marked failed only untyped: this endpoint's code doesn't have, or doesn't map, the type {failed.Type.GoneType.Name}.");
             return null;
          }
 

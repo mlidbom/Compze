@@ -79,6 +79,10 @@ interface ITessagingSqlLayer
       /// waits for explicit resolution (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>), never for delivery.</summary>
       Task<IReadOnlyList<UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken);
 
+      ///<summary>The tessages that <see cref="GetUndeliveredTessagesForEndpointAsync"/> selects for one receiver, for every receiver, whose types are gone<br/>
+      /// from this deployment. None of them can be sent: loading the receiver's backlog fails on the first.</summary>
+      Task<UndeliveredTessagesOfGoneTypes> GetUndeliveredTessagesOfGoneTypesAsync(CancellationToken cancellationToken);
+
       ///<summary>Marks these undelivered tessages bound to <paramref name="endpointId"/> stranded, stored and visible, but<br/>
       /// excluded from the recovery backlog — the fate of every undelivered tessage whose bound receiver's shrunk advertisement<br/>
       /// no longer serves its type. A stranded tessage awaits explicit resolution<br/>
@@ -232,14 +236,14 @@ interface ITessagingSqlLayer
    /// start (see <see cref="IInboxSqlLayer.GetUnhandledTessagesAsync"/>), or made unhandled again by a retry (see<br/>
    /// <see cref="IInboxSqlLayer.TryMarkForRetryAsync"/>): exactly what enqueueing for handling needs — identity, sender, type<br/>
    /// for deserialization, the serialized body, and how its handling has failed so far.</summary>
-   public class UnhandledTessage(TessageId tessageId, EndpointId senderEndpointId, TypeId typeId, string serializedTessage, int failedHandlingAttempts, TimeSpan failingDuration)
+   public class UnhandledTessage(TessageId tessageId, EndpointId senderEndpointId, InboxTessageTypes.TessageType type, string serializedTessage, int failedHandlingAttempts, TimeSpan failingDuration)
    {
       internal TessageId TessageId { get; } = tessageId;
 
       ///<summary>The endpoint that sent the tessage: the endpoint itself, for a tessage it sent itself.</summary>
       internal EndpointId SenderEndpointId { get; } = senderEndpointId;
 
-      internal TypeId TypeId { get; } = typeId;
+      internal InboxTessageTypes.TessageType Type { get; } = type;
       internal string SerializedTessage { get; } = serializedTessage;
 
       ///<summary>Failed handling attempts recorded across processes and administrative retries<br/>
@@ -268,7 +272,7 @@ interface ITessagingSqlLayer
       readonly int _storedTypeId = storedTypeId;
       readonly int? _wrappedTypeId = wrappedTypeId;
 
-      internal InboxTessageTypes.FailedTessageType Type => _types.GetFailedTessageType(_storedTypeId, _wrappedTypeId);
+      internal InboxTessageTypes.TessageType Type => _types.GetTessageType(_storedTypeId, _wrappedTypeId);
 
       ///<summary>Whether the inbox can handle the tessage again. It can't while its <see cref="Type"/> is gone. A nontransactional tommand<br/>
       /// is never handled again: its terminal failure has already committed its outcome.</summary>

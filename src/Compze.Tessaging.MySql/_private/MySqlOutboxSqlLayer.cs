@@ -13,12 +13,14 @@ using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.Outb
 
 namespace Compze.Tessaging.MySql._private;
 
-partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, EndpointTableSet tables) : ITessagingSqlLayer.IOutboxSqlLayer
+partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, StoredTypes storedTypes, EndpointTableSet tables) : ITessagingSqlLayer.IOutboxSqlLayer
 {
    readonly IMySqlConnectionPool _connectionFactory = connectionFactory;
    readonly MySqlSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
+   readonly StoredTypes _storedTypes = storedTypes;
    readonly EndpointTableSet _tables = tables;
+   readonly OutboxGoneTypesSql _goneTypesSql = new(tables, falseLiteral: "0");
 
    public void SaveTessage(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
    {
@@ -279,6 +281,17 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
                               deliveryStreamSequenceNumber: row.SequenceNumber,
                               typeId: _typeIdInterner.GetTypeId(row.TypeId),
                               serializedTessage: row.Body))];
+   }
+
+   public async Task<UndeliveredTessagesOfGoneTypes> GetUndeliveredTessagesOfGoneTypesAsync(CancellationToken cancellationToken)
+   {
+      //The types are resolved once the reader has closed: resolving could open a second connection.
+      var internedTypeIds = await _connectionFactory.ReadRowsAsync(command => command.SetCommandText(_goneTypesSql.InternedTypeIdsQuery), reader => reader.GetInt32(0), cancellationToken).caf();
+      var goneTypes = _storedTypes.FindGone(internedTypeIds);
+      if(goneTypes.Count == 0) return UndeliveredTessagesOfGoneTypes.None;
+
+      var counts = await _connectionFactory.ReadRowsAsync(command => command.SetCommandText(_goneTypesSql.UndeliveredTessageCountsQuery(goneTypes)), OutboxGoneTypesSql.ReadUndeliveredTessageCount, cancellationToken).caf();
+      return UndeliveredTessagesOfGoneTypes.Create(goneTypes, counts, _goneTypesSql);
    }
 
    public async Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)

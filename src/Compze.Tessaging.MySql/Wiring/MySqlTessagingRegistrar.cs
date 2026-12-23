@@ -35,10 +35,12 @@ public static class MySqlTessagingRegistrar
          Singleton.ForSet<ITessagingSqlLayer.IDomainDatabaseFailures>().CreatedBy(() => new MySqlDomainDatabaseFailures()),
          Singleton.For<ITessagingSqlLayer.IEndpointCatalogSqlLayer>()
                   .CreatedBy((IMySqlConnectionPool endpointSqlConnection, MySqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks) => new MySqlEndpointCatalogSqlLayer(endpointSqlConnection, schemaManager, processLocks)),
+         Singleton.For<StoredTypes>()
+                  .CreatedBy((ITypeIdInterner interner, ITypeIdInternerPersistence interned) => new StoredTypes(interner.TryGetTypeId, interner.FindLastKnownName, interner.GetOrInternId, interned.FindIdBySpelling)),
          Singleton.For<ITessagingSqlLayer.IOutboxSqlLayer>()
-                  .CreatedBy((IMySqlConnectionPool endpointSqlConnection, MySqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, EndpointTableSet tables) => new MySqlOutboxSqlLayer(endpointSqlConnection, schemaManager, typeIdInterner, tables)),
+                  .CreatedBy((IMySqlConnectionPool endpointSqlConnection, MySqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, StoredTypes storedTypes, EndpointTableSet tables) => new MySqlOutboxSqlLayer(endpointSqlConnection, schemaManager, typeIdInterner, storedTypes, tables)),
          Singleton.For<ITessagingSqlLayer.IInboxSqlLayer>()
-                  .CreatedBy((IMySqlConnectionPool endpointSqlConnection, MySqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, EndpointTableSet tables) => new MySqlInboxSqlLayer(endpointSqlConnection, schemaManager, typeIdInterner, tables)),
+                  .CreatedBy((IMySqlConnectionPool endpointSqlConnection, MySqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, StoredTypes storedTypes, EndpointTableSet tables) => new MySqlInboxSqlLayer(endpointSqlConnection, schemaManager, typeIdInterner, storedTypes, tables)),
          Singleton.For<ITessagingSqlLayer.IPeerRegistrySqlLayer>()
                   .CreatedBy((IMySqlConnectionPool endpointSqlConnection, MySqlSqlLayerSchemaManager schemaManager, EndpointTableSet tables) => new MySqlPeerRegistrySqlLayer(endpointSqlConnection, schemaManager, tables)))
                .EndpointTessagesMigration((ITypeIdInterner interner, int internedId) => interner.TryGetTypeId(internedId, out var typeId) ? typeId : null)

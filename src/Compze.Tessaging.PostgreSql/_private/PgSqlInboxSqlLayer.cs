@@ -16,13 +16,13 @@ using Compze.Tessaging._private.SqlLayer;
 
 namespace Compze.Tessaging.PostgreSql._private;
 
-partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, EndpointTableSet tables) : ITessagingSqlLayer.IInboxSqlLayer
+partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, StoredTypes storedTypes, EndpointTableSet tables) : ITessagingSqlLayer.IInboxSqlLayer
 {
    readonly IPgSqlConnectionPool _connectionFactory = connectionFactory;
    readonly PgSqlSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly EndpointTableSet _tables = tables;
-   readonly InboxTessageTypes _tessageTypes = new(typeIdInterner.TryGetTypeId, typeIdInterner.FindLastKnownName);
+   readonly InboxTessageTypes _tessageTypes = new(storedTypes);
 
    public async Task OpenSelfSendStreamAsync(EndpointId endpointId) =>
       await _connectionFactory.UseCommandAsync(
@@ -162,7 +162,7 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
       return [..raw.Select(row => new ITessagingSqlLayer.UnhandledTessage(
                               tessageId: row.TessageId,
                               senderEndpointId: row.SenderEndpointId,
-                              typeId: _typeIdInterner.GetTypeId(row.TypeId),
+                              type: _tessageTypes.GetTessageType(row.TypeId),
                               serializedTessage: row.Body,
                               failedHandlingAttempts: row.ExceptionCount,
                               failingDuration: TimeSpan.FromMilliseconds(row.FailingDurationMilliseconds)))];
@@ -300,7 +300,7 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
 
       // The TypeId column holds an interned int, resolved once the reader has closed: resolving could open a second
       // connection on a cache miss.
-      return new ITessagingSqlLayer.UnhandledTessage(tessageId, senderEndpointId, _typeIdInterner.GetTypeId(typeId), body, failedHandlingAttempts: exceptionCount, failingDuration: TimeSpan.Zero);
+      return new ITessagingSqlLayer.UnhandledTessage(tessageId, senderEndpointId, _tessageTypes.GetTessageType(typeId), body, failedHandlingAttempts: exceptionCount, failingDuration: TimeSpan.Zero);
    }
 
    async Task<bool> TryMarkRowForRetryAsync(TessageId tessageId, CancellationToken cancellationToken) =>

@@ -40,18 +40,6 @@ public abstract class RestartedReceiverSpecification : UniversalTestBase
    ExactlyOnceEndpoint? _sender;
    ExactlyOnceEndpoint? _receiver;
 
-   ///<summary>The assemblies whose tessage types the Receiver's code has.</summary>
-   [Flags]
-   protected enum AvailableTypes
-   {
-      ///<summary>The tessage types of this specification assembly.</summary>
-      Specifications = 1,
-
-      ///<summary>The tessage types of Compze.Tests.AbstractionsOnlyTapi.</summary>
-      Tapi = 2,
-      All = Specifications | Tapi
-   }
-
    protected ExactlyOnceEndpoint Receiver => _receiver._assert().NotNull();
    protected IAdministrationNavigator Administration => Receiver.ServiceLocator.Resolve<ITessagingAdministration>().Navigator;
 
@@ -150,8 +138,7 @@ public abstract class RestartedReceiverSpecification : UniversalTestBase
       public static string Name => "Sender";
       public static EndpointId Id { get; } = new(Guid.Parse("a35b3c5e-9a05-4cc4-b2f5-2f1d9f0be2a7"));
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings()
-                                                                                            .RequireMappedTypesFromAssemblyContaining<GuestArrived>();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappingsOf(AvailableTypes.All);
    }
 
    sealed class ReceiverDeclaration : ExactlyOnceEndpointDeclaration<ReceiverDeclaration>, IEndpointIdentity
@@ -170,11 +157,7 @@ public abstract class RestartedReceiverSpecification : UniversalTestBase
 
       protected override RetryPolicy RetryPolicy => _specification.ReceiversRetryPolicy;
 
-      protected override void RegisterComponents(IComponentRegistrar registrar)
-      {
-         if(_types.HasFlag(AvailableTypes.Specifications)) registrar.RequireTessagingSpecificationTypeMappings();
-         if(_types.HasFlag(AvailableTypes.Tapi)) registrar.RequireMappedTypesFromAssemblyContaining<GuestArrived>();
-      }
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappingsOf(_types);
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle)
       {

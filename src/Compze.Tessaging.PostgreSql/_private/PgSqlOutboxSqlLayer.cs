@@ -14,12 +14,14 @@ using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.Outb
 
 namespace Compze.Tessaging.PostgreSql._private;
 
-partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, EndpointTableSet tables) : ITessagingSqlLayer.IOutboxSqlLayer
+partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, StoredTypes storedTypes, EndpointTableSet tables) : ITessagingSqlLayer.IOutboxSqlLayer
 {
    readonly IPgSqlConnectionPool _connectionFactory = connectionFactory;
    readonly PgSqlSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
+   readonly StoredTypes _storedTypes = storedTypes;
    readonly EndpointTableSet _tables = tables;
+   readonly OutboxGoneTypesSql _goneTypesSql = new(tables, falseLiteral: "false");
 
    //Each statement is a command of its own, on both paths: Npgsql sends a command's statements after the first from the thread pool,
    //so a synchronous command of several statements would wait for a free pool thread. The rows are the same, written in the same
@@ -277,6 +279,17 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                               deliveryStreamSequenceNumber: row.SequenceNumber,
                               typeId: _typeIdInterner.GetTypeId(row.TypeId),
                               serializedTessage: row.Body))];
+   }
+
+   public async Task<UndeliveredTessagesOfGoneTypes> GetUndeliveredTessagesOfGoneTypesAsync(CancellationToken cancellationToken)
+   {
+      //The types are resolved once the reader has closed: resolving could open a second connection.
+      var internedTypeIds = await _connectionFactory.ReadRowsAsync(command => command.SetCommandText(_goneTypesSql.InternedTypeIdsQuery), reader => reader.GetInt32(0), cancellationToken).caf();
+      var goneTypes = _storedTypes.FindGone(internedTypeIds);
+      if(goneTypes.Count == 0) return UndeliveredTessagesOfGoneTypes.None;
+
+      var counts = await _connectionFactory.ReadRowsAsync(command => command.SetCommandText(_goneTypesSql.UndeliveredTessageCountsQuery(goneTypes)), OutboxGoneTypesSql.ReadUndeliveredTessageCount, cancellationToken).caf();
+      return UndeliveredTessagesOfGoneTypes.Create(goneTypes, counts, _goneTypesSql);
    }
 
    public async Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)

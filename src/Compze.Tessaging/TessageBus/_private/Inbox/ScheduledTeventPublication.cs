@@ -1,4 +1,5 @@
 using Compze.DependencyInjection;
+using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
@@ -15,8 +16,12 @@ sealed class ScheduledTeventPublication(string teventTypeId, string serializedTe
    public string SerializedTevent { get; private set; } = serializedTevent;
    public DateTime EarliestHandlingTimeUtc { get; } = earliestHandlingTimeUtc;
 
-   internal static ScheduledTeventPublication Create(IExactlyOnceTevent tevent, DateTime earliest, IUnitOfWorkResolver scope) =>
-      new(scope.Resolve<ITypeMap>().GetId(tevent.GetType()).CanonicalString, scope.Resolve<TessagingSerializer>().SerializeTessage(tevent), earliest);
+   internal static ScheduledTeventPublication Create(IExactlyOnceTevent tevent, DateTime earliest, IUnitOfWorkResolver scope)
+   {
+      var type = scope.Resolve<ITypeMap>().GetId(tevent.GetType());
+      scope.Resolve<StoredTypes>().StoreName(type);
+      return new ScheduledTeventPublication(type.CanonicalString, scope.Resolve<TessagingSerializer>().SerializeTessage(tevent), earliest);
+   }
 
    ///<summary>Updates the serialized tevent during an inbox data migration.</summary>
    internal void SetSerializedTevent(string serializedTevent) => SerializedTevent = serializedTevent;

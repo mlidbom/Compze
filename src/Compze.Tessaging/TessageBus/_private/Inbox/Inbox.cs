@@ -81,15 +81,13 @@ static class InboxRegistrar
       _failureNotificationRepublisher = new FailureNotificationRepublisher(tessageStorage, typeMap, serializer, administrationTevents, taskRunner);
    }
 
-   public async Task OpenAsync(CancellationToken cancellationToken)
+   public async Task<IReadOnlyList<ITessagingSqlLayer.UnhandledTessage>> OpenAsync(CancellationToken cancellationToken)
    {
       this.Log().Info("Opening");
       _handlerExecutionEngine.Start();
       await _storage.StartAsync().caf();
       await _handlerExecutionEngine.OpenTommandRunnerAsync(cancellationToken).caf();
-      await RequeueUnhandledTessagesAsync(cancellationToken).caf();
-      _handlerExecutionEngine.OpenSelfSendAdmission();
-      this.Log().Info("Opened");
+      return await _storage.GetUnhandledTessagesAsync(cancellationToken).caf();
    }
 
    public void StartHandling()
@@ -99,14 +97,20 @@ static class InboxRegistrar
       this.Log().Info("Handling");
    }
 
+   public void Recover(IReadOnlyList<ITessagingSqlLayer.UnhandledTessage> unhandled)
+   {
+      RequeueUnhandledTessages(unhandled);
+      _handlerExecutionEngine.OpenSelfSendAdmission();
+      this.Log().Info("Opened");
+   }
+
    ///<summary>Recovers admitted tessages whose handling did not commit. The sender can already have an acknowledgement<br/>
    /// and therefore has no reason to redeliver. Recovery runs before the transport starts serving, so older<br/>
    /// tessages precede new arrivals. The handling transaction prevents duplicate execution.<br/>
    /// Observers receive only first registrations. Recovery resumes the stored failed handling attempt count<br/>
    /// and failing duration, excluding downtime.</summary>
-   async Task RequeueUnhandledTessagesAsync(CancellationToken cancellationToken)
+   void RequeueUnhandledTessages(IReadOnlyList<ITessagingSqlLayer.UnhandledTessage> unhandled)
    {
-      var unhandled = await _storage.GetUnhandledTessagesAsync(cancellationToken).caf();
       if(unhandled.Count == 0) return;
 
       this.Log().Info($"Recovery scan: re-enqueueing {unhandled.Count} admitted but unhandled tessage(s) for handling.");
@@ -133,11 +137,11 @@ static class InboxRegistrar
    async Task AssertTypeOfFailedTessageIsNotGoneAsync(TessageId tessageId, CancellationToken cancellationToken)
    {
       if((await _storage.GetFailedTessagesAsync(FailedTessagesQuery.WithId(tessageId), cancellationToken).caf()).SingleOrDefault() is not {} failed) return;
-      State.Assert(!failed.Type.IsGone, $"Tessage {tessageId} can't be retried: this endpoint's code doesn't have, or doesn't map, the type {failed.Type.GoneTypeName}. The tessage is still marked failed, and can be retried once the endpoint has the type again.");
+      State.Assert(!failed.Type.IsGone, $"Tessage {tessageId} can't be retried: this endpoint's code doesn't have, or doesn't map, the type {failed.Type.GoneType.Name}. The tessage is still marked failed, and can be retried once the endpoint has the type again.");
    }
 
    TransportTessage.Incoming AsTransportTessage(ITessagingSqlLayer.UnhandledTessage tessage) =>
-      new(tessage.SerializedTessage, tessage.TypeId.CanonicalString, tessage.TessageId, _typeMap, _serializer);
+      new(tessage.SerializedTessage, tessage.Type.StoredType.CanonicalString, tessage.TessageId, _typeMap, _serializer);
 
    public Task ReceiveAsync(IReadOnlyList<TransportTessage.Incoming> tessages) => _incomingTessageRegistration.RegisterAsync(tessages);
 

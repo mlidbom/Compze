@@ -9,6 +9,7 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Tessaging.Engine._private;
+using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging.Typermedia;
@@ -33,6 +34,7 @@ public class ExactlyOnceEndpoint : Endpoint
 {
    readonly IInbox _inbox;
    readonly IOutbox _outbox;
+   readonly PendingTessages _pendingTessages;
    readonly EndpointProcessLock _processLock;
    readonly IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> _claimCallbacks;
    readonly IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> _handoverRequestCallbacks;
@@ -61,6 +63,7 @@ public class ExactlyOnceEndpoint : Endpoint
    {
       _inbox = ServiceLocator.Resolve<IInbox>();
       _outbox = ServiceLocator.Resolve<IOutbox>();
+      _pendingTessages = ServiceLocator.Resolve<PendingTessages>();
       _processLock = ServiceLocator.Resolve<EndpointProcessLock>();
       _claimCallbacks = claimCallbacks;
       _handoverRequestCallbacks = handoverRequestCallbacks;
@@ -240,8 +243,16 @@ public class ExactlyOnceEndpoint : Endpoint
     + "that tessage's row is written or rolled back. Stop that work, or wait for it to end, before stopping the endpoint";
 
    ///<summary>The inbox opens, handling nothing yet, and the outbox's durable storage initializes, in the listening phase — before any<br/>
-   /// endpoint in the host starts sending, so the sending phase's connection delivery streams can load their recovery backlogs from it.</summary>
-   private protected override async Task OpenInboxAndStartOutboxAsync(CancellationToken cancellationToken) => await Task.WhenAll(_inbox.OpenAsync(cancellationToken), _outbox.StartAsync()).caf();
+   /// endpoint in the host starts sending, so the sending phase's connection delivery streams can load their recovery backlogs from it.<br/>
+   /// The start fails before the endpoint does anything with the tessages it still has to send, handle or publish, if the type of any of<br/>
+   /// them is gone from its code (<see cref="PendingTessages.AssertNoTypeIsGoneAsync"/>): the earlier version can then go on with them.</summary>
+   private protected override async Task OpenInboxAndStartOutboxAsync(CancellationToken cancellationToken)
+   {
+      var unhandled = await _inbox.OpenAsync(cancellationToken).caf();
+      await _pendingTessages.AssertNoTypeIsGoneAsync(unhandled, cancellationToken).caf();
+      _inbox.Recover(unhandled);
+      await _outbox.StartAsync().caf();
+   }
 
    private protected override void StartHandling() => _inbox.StartHandling();
 
