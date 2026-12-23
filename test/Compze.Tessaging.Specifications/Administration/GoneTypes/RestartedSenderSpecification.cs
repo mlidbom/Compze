@@ -13,6 +13,7 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tests.AbstractionsOnlyTapi;
 using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.Clock;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Underscore;
 using Compze.UnitOfWork;
@@ -20,10 +21,13 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
 
+using ArchiveBookTommand = Library.ArchiveTommand<Library.Book>;
+
 ///<summary>A Sender that a specification starts, stops and starts again on the same database, with the tessage types its code has at each<br/>
 /// start: a type it doesn't map is gone from its code. Two other endpoints receive what it publishes: <see cref="Receiver"/>, which has<br/>
 /// joined the same domain database, and <see cref="OtherReceiver"/>, which hasn't. The first also receives what it sends. The<br/>
-/// specification stops them to have tessages wait for them.</summary>
+/// specification stops them to have tessages wait for them. The Sender also schedules tevents, on a clock that the specification<br/>
+/// advances, and sends itself a tommand whose handling fails until the specification ends.</summary>
 public abstract class RestartedSenderSpecification : UniversalTestBase
 {
    const string SendersDatabase = nameof(SendersDatabase);
@@ -32,6 +36,7 @@ public abstract class RestartedSenderSpecification : UniversalTestBase
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                                                                  ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                                                                  .Build();
+   readonly RunningFakeTimeProvider _sendersClock = new();
    TestingEndpointHost? _host;
    ExactlyOnceEndpoint? _sender;
 
@@ -47,7 +52,7 @@ public abstract class RestartedSenderSpecification : UniversalTestBase
    {
       await StopAsync();
       var host = _host = MatrixEndpointHost.Create(_rootContainer);
-      _sender = host.RegisterEndpoint(new SenderDeclaration(sendersTypes), JoinSendersDatabaseIn(host));
+      _sender = host.RegisterEndpoint(new SenderDeclaration(sendersTypes, _sendersClock), JoinSendersDatabaseIn(host));
       Receiver.RegisterIn(host);
       OtherReceiver.RegisterIn(host);
       await host.StartAsync();
@@ -80,24 +85,32 @@ public abstract class RestartedSenderSpecification : UniversalTestBase
 
    protected async Task SendAsync(IExactlyOnceTommand tommand) => await Sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(tommand);
 
+   ///<summary>Has the Sender send itself a tommand that its handler fails to handle, however often it is retried.</summary>
+   protected Task SendUnhandleableTommandToSenderAsync() => SendAsync(new ArchiveBookTommand { Contents = new Library.Book() });
+
+   ///<summary>Has the Sender schedule <paramref name="tevent"/> for publication <paramref name="days"/> days from now, by its clock.</summary>
+   protected async Task ScheduleAsync(IExactlyOnceTevent tevent, int days) =>
+      await Sender.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAtAsync(tevent, _sendersClock.GetUtcNow().AddDays(days)));
+
+   protected void AdvanceSendersClock(int days) => _sendersClock.Advance(TimeSpan.FromDays(days));
+
    protected static NumberedExactlyOnceTevent Number(int number) => new(number);
    protected static GuestArrived Guest(string name) => new() { Name = name };
 
    ///<summary>Executes the SQL that ends <paramref name="refusal"/>, a refused start's message, in the Sender's database, and returns how many<br/>
    /// rows each of its statements deleted.</summary>
-   protected IReadOnlyList<int> ExecuteSqlOf(string refusal)
+   protected IReadOnlyList<int> ExecuteSqlOf(string refusal) =>
+      [..refusal[refusal.IndexOf("DELETE", StringComparison.Ordinal)..].Split(Environment.NewLine).Select(ExecuteInSendersDatabase)];
+
+   ///<summary>Executes <paramref name="statement"/> in the Sender's database, and returns how many rows it changed.</summary>
+   protected int ExecuteInSendersDatabase(string statement)
    {
       using var connection = _rootContainer.RootResolver.Resolve<IDbPool>().GetDatabase(SendersDatabase).OpenConnection();
-      return [..refusal[refusal.IndexOf("DELETE", StringComparison.Ordinal)..].Split(Environment.NewLine).Select(Execute)];
-
-      int Execute(string statement)
-      {
-         using var command = connection.CreateCommand();
-#pragma warning disable CA2100 // The statement is one Compze gives its users to execute.
-         command.CommandText = statement;
+      using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // Statements of the specifications' own, and those Compze gives its users to execute.
+      command.CommandText = statement;
 #pragma warning restore CA2100
-         return command.ExecuteNonQuery();
-      }
+      return command.ExecuteNonQuery();
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -108,6 +121,7 @@ public abstract class RestartedSenderSpecification : UniversalTestBase
       }
       finally
       {
+         _sendersClock.Dispose();
          await _rootContainer.DisposeAsync();
       }
    }
@@ -160,13 +174,28 @@ public abstract class RestartedSenderSpecification : UniversalTestBase
       }
    }
 
-   sealed class SenderDeclaration(AvailableTypes types) : ExactlyOnceEndpointDeclaration<SenderDeclaration>, IEndpointIdentity
+   sealed class SenderDeclaration(AvailableTypes types, TimeProvider clock) : ExactlyOnceEndpointDeclaration<SenderDeclaration>, IEndpointIdentity
    {
       public static string Name => "RestartedSender";
       public static EndpointId Id { get; } = new(Guid.Parse("c1f7a0e2-83d5-4b0e-9d57-6a4b1f2c8e30"));
 
       readonly AvailableTypes _types = types;
+      readonly TimeProvider _clock = clock;
+
+      protected override RetryPolicy RetryPolicy => RetryPolicy.RetryForever;
+
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
+      {
+         endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
+         base.Declare(endpoint);
+      }
+
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappingsOf(_types);
+
+      protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle)
+      {
+         if(_types.HasFlag(AvailableTypes.Specifications)) handle.ForTommand<ArchiveBookTommand>((_, _) => throw new IntentionalHandlerFailureException(1, 1));
+      }
    }
 
    sealed class ReceiverDeclaration(ReceivingEndpoint receiver) : ExactlyOnceEndpointDeclaration<ReceiverDeclaration>, IEndpointIdentity

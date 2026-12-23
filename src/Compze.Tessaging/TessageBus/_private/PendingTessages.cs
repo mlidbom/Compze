@@ -88,7 +88,7 @@ sealed class PendingTessages
                                   .ToList();
       return new OfGoneTypes("Scheduled tevents to publish",
                              publications.GroupBy(it => it.TeventTypeId)
-                                         .Select(it => $"{_storedTypes.FindLastKnownName(it.Key) ?? $"The type with the type ID {it.Key}, which the earlier version's type mappings name"}: {Format(it.Count())}"),
+                                         .Select(it => $"{_storedTypes.FindLastKnownName(it.Key) ?? $"The type that the earlier version's type mappings map to the ID '{it.Key}'"}: {Format(it.Count())}"),
                              _unhandledTessagesSql.DeleteWithIds(publications.Select(it => it.Id)));
    }
 

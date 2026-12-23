@@ -17,6 +17,8 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
             .Map<IGreeterTevent.Greeted>("4f91b06c-d825-4e3a-97c1-28a5e7f0b6d4")
             .Map<IGuestTevent>("d42c614c-7fce-419e-b2d8-6fea75c6a724")
             .Map<IGuestTevent.Arrived>("bdac25c1-55e3-4056-89fa-60ffc5711bb5")
-            .Map<GuestArrived>("1e510809-70c8-4277-a477-54684e2ead9c");
+            .Map<GuestArrived>("1e510809-70c8-4277-a477-54684e2ead9c")
+            .Map<IGuestTevent.Left>("5c1d9e37-6b0a-4f28-8e4d-92a7f3c05b16")
+            .Map<GuestLeft>("c86f2a90-3d57-4e1b-b7a2-0f4e6d8c1a35");
 }
 #pragma warning restore CA1812

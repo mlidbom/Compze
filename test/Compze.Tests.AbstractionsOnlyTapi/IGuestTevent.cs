@@ -10,4 +10,10 @@ public interface IGuestTevent : IExactlyOnceTevent
    {
       string Name { get; }
    }
+
+   ///<summary>The guest <see cref="Name"/> names left.</summary>
+   interface Left : IGuestTevent
+   {
+      string Name { get; }
+   }
 }
