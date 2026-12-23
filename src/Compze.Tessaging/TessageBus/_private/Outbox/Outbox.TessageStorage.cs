@@ -74,11 +74,11 @@ partial class Outbox
             return deletableTessageIds.Count;
          }), cancellationToken);
 
-      public async Task MarkStrandedTessageAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
+      public async Task<bool> TryMarkStrandedTessageAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
       {
-         var recorded = await _sqlLayer.MarkStrandedTessageAsReceivedAsync(receiverId, sequenceNumber, cancellationToken).caf();
-         State.Assert(recorded, $"Endpoint {receiverId.Value} said that it admitted the tessage at sequence number {sequenceNumber} of the delivery stream to it, a tessage this endpoint has not recorded as received, but no stranded tessage is there: this endpoint's record of the stream and the receiver's disagree.");
+         if(!await _sqlLayer.TryMarkStrandedTessageAsReceivedAsync(receiverId, sequenceNumber, cancellationToken).caf()) return false;
          this.Log().Warning($"Endpoint {receiverId.Value} said that it admitted the tessage at sequence number {sequenceNumber} of the delivery stream to it, which this endpoint stranded before it recorded its delivery: it is recorded as received now, and the stream goes on.");
+         return true;
       }
 
       public async Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId receiverId, Exception? exception, CancellationToken cancellationToken)

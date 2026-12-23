@@ -1,6 +1,7 @@
 using Compze.Contracts;
 using Compze.Tessaging.Endpoints;
 using Compze.Internals.Logging;
+using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Threading.ResourceAccess;
 using Compze.Tessaging._private.Transport;
@@ -62,6 +63,11 @@ partial class TessagingConnection
       readonly AutoResetEvent _signal = new(false);
       Task? _sendLoop;
       int _consecutiveFailures;
+
+      ///<summary>What the receiver has admitted that this endpoint has no tessage for, when that is what it rejected the head of the queue for: null<br/>
+      /// otherwise, and again once that head is delivered.</summary>
+      AdmissionWithoutTessage? _admissionWithoutTessage;
+
       ///<summary>What the stream is doing, for the tessages-in-flight tracker to show when the testing host's wait for no tessages in flight<br/>
       /// times out.</summary>
       readonly TessageHolderStep _step = new("waiting for its send loop to start");
@@ -242,7 +248,9 @@ partial class TessagingConnection
          //Stranding can change the predecessor between delivery attempts. Recompute it from storage
          //so a retry after rejection declares the current predecessor.
          _step.StartStep("reading the delivery stream sequence number of its predecessor", pending.TessageId);
-         var predecessorSequenceNumber = _tessageStorage.GetDeliveryStreamPredecessorSequenceNumberAsync(_connection.EndpointInformation.Id, pending.DeliveryStreamSequenceNumber._assert().NotNull().Value, _connection._cancellationSource.Token).GetAwaiter().GetResult();
+         var sequenceNumber = pending.DeliveryStreamSequenceNumber._assert().NotNull().Value;
+         var storedPredecessorSequenceNumber = _tessageStorage.GetDeliveryStreamPredecessorSequenceNumberAsync(_connection.EndpointInformation.Id, sequenceNumber, _connection._cancellationSource.Token).GetAwaiter().GetResult();
+         var predecessorSequenceNumber = Math.Max(storedPredecessorSequenceNumber, _admissionWithoutTessage?.GetPredecessorOf(sequenceNumber) ?? 0);
          _step.StartStep(batch.Count == 1 ? "posting it to the receiver" : $"posting it to the receiver, with the {batch.Count - 1} tessages after it", pending.TessageId);
          try
          {
@@ -259,15 +267,18 @@ partial class TessagingConnection
             _deliveryFailures.Report(pending.TessageId, exception);
             _step.StartStep("recording that its delivery failed", pending.TessageId);
             _tessageStorage.RecordDeliveryFailureAsync(pending.TessageId, _connection.EndpointInformation.Id, exception, _connection._cancellationSource.Token).GetAwaiter().GetResult();
-            if(!HasReceiverAdmittedStrandedTessage(exception, predecessorSequenceNumber, out var lastAdmitted)) return DeliveryAttemptResult.RetryWithBackoff;
+            if(!HasReceiverAdmittedMoreThanDeclared(exception, predecessorSequenceNumber, out var lastAdmitted)) return DeliveryAttemptResult.RetryWithBackoff;
 
+            State.Assert(lastAdmitted < sequenceNumber, $"Endpoint {_connection.EndpointInformation.Id} rejected the tessage at sequence number {sequenceNumber} of the delivery stream to it, and said that the last it admitted is at {lastAdmitted}: it then has this tessage already, and never rejects one that it has.");
             _step.StartStep("recording as received the stranded tessage that its receiver said it admitted", pending.TessageId);
-            _tessageStorage.MarkStrandedTessageAsReceivedAsync(_connection.EndpointInformation.Id, lastAdmitted, _connection._cancellationSource.Token).GetAwaiter().GetResult();
+            if(!_tessageStorage.TryMarkStrandedTessageAsReceivedAsync(_connection.EndpointInformation.Id, lastAdmitted, _connection._cancellationSource.Token).GetAwaiter().GetResult())
+               AcceptAdmissionWithoutTessage(new AdmissionWithoutTessage(lastAdmitted, sequenceNumber));
             return DeliveryAttemptResult.RetryImmediately;
          }
 
          this.Log().Debug($"Delivered {batch.Count} tessage(s), the first {pending.TessageId}, to endpoint {_connection.EndpointInformation.Id}");
          _deliveryFailures.ReportSuccess(pending.TessageId);
+         _admissionWithoutTessage = null;
          //The peer confirmed durable admission. Settle these exact receiver rows before retiring the stream.
          _step.StartStep(batch.Count == 1 ? "marking it as received" : $"marking it as received, with the {batch.Count - 1} tessages after it", pending.TessageId);
          _tessageStorage.MarkAsReceivedAsync([..batch.Select(it => it.TessageId)], _connection.EndpointInformation.Id).GetAwaiter().GetResult();
@@ -277,15 +288,18 @@ partial class TessagingConnection
       }
 
       ///<summary>Whether the receiver rejected the delivery that <paramref name="failure"/> failed since it admitted a tessage this<br/>
-      /// endpoint had not recorded as received, and then stranded: the last it admitted, <paramref name="lastAdmitted"/>, lies above<br/>
+      /// endpoint has not recorded as received, and will not send again: the last it admitted, <paramref name="lastAdmitted"/>, lies above<br/>
       /// the predecessor the delivery declared, <paramref name="declaredPredecessor"/>.</summary>
-      ///<remarks>Every row between the declared predecessor and the tessage delivered is stranded and unreceived: that is what the<br/>
-      /// declared predecessor skips. Those of them the receiver admitted were delivered in a batch whose acknowledgement was lost, as when this<br/>
-      /// endpoint crashed or the connection broke, before the receiver's advertisement dropped their types and the rows were stranded.<br/>
-      /// Once the last the receiver admitted is recorded as received, the next attempt declares it, and the receiver admits by the rule<br/>
-      /// it always does. The other stranded rows stay as they are: this endpoint can't distinguish those that the receiver admitted<br/>
-      /// from those that were never delivered.</remarks>
-      static bool HasReceiverAdmittedStrandedTessage(PeerExchangeFailedException failure, long declaredPredecessor, out long lastAdmitted)
+      ///<remarks>
+      ///<para>Every row between the declared predecessor and the tessage delivered is stranded and unreceived, or has been deleted: that is what the<br/>
+      /// declared predecessor skips. Those of the tessages there that the receiver admitted were delivered in a batch whose acknowledgement was<br/>
+      /// lost, as when this endpoint crashed or the connection broke. After that, the receiver's advertisement dropped their types, and the<br/>
+      /// rows were stranded, or someone deleted them, as with the SQL of <see cref="PendingTessages.AssertNoTypeIsGoneAsync"/>.</para>
+      ///<para>Once the last the receiver admitted is recorded as received, or accepted as an <see cref="AdmissionWithoutTessage"/>, the next attempt<br/>
+      /// declares it, and the receiver admits by the rule it always does. The other stranded rows stay as they are: this endpoint can't<br/>
+      /// distinguish those that the receiver admitted from those that were never delivered.</para>
+      ///</remarks>
+      static bool HasReceiverAdmittedMoreThanDeclared(PeerExchangeFailedException failure, long declaredPredecessor, out long lastAdmitted)
       {
          //bug: of a batch the receiver admitted, whose acknowledgement was lost, and whose rows were then stranded, only the last is recorded as
          //   received: the others stay recorded as stranded and never delivered, though the receiver has them. The guarantee holds, since
@@ -293,6 +307,29 @@ partial class TessagingConnection
          //   admitted, so a fix needs it to say which of this endpoint's stranded sequence numbers it holds.
          lastAdmitted = failure.CallerException is DeliveryRejectedAwaitingPredecessorException rejection ? rejection.LastAdmittedSequenceNumber : 0;
          return lastAdmitted > declaredPredecessor;
+      }
+
+      ///<summary>The last position in the pair's delivery stream that the receiver has admitted, <paramref name="lastAdmitted"/>, where this endpoint's outbox<br/>
+      /// has no tessage, as after someone deleted it. The receiver said so as it rejected the tessage at <paramref name="rejected"/>, which<br/>
+      /// can declare it as its predecessor: no tessage lies between them that is still to be delivered.</summary>
+      ///<remarks>The order holds, since it is still the receiver's own last admitted position that the delivery declares. No tessage gets a number<br/>
+      /// between the two later: the outbox's numbering only counts up.</remarks>
+      sealed class AdmissionWithoutTessage(long lastAdmitted, long rejected)
+      {
+         readonly long _rejected = rejected;
+         internal long LastAdmitted { get; } = lastAdmitted;
+
+         ///<summary>The predecessor that the tessage at <paramref name="sequenceNumber"/> can declare: null unless it is the one that was rejected.</summary>
+         internal long? GetPredecessorOf(long sequenceNumber) => sequenceNumber == _rejected ? LastAdmitted : null;
+      }
+
+      ///<summary>Has the next attempt to deliver the rejected tessage declare <paramref name="admission"/>, and logs that this endpoint has no record<br/>
+      /// of what the receiver admitted there.</summary>
+      void AcceptAdmissionWithoutTessage(AdmissionWithoutTessage admission)
+      {
+         _admissionWithoutTessage = admission;
+         this.Log().Warning($"Endpoint {_connection.EndpointInformation.Id} says that it has already received the tessage numbered {admission.LastAdmitted} of those that this endpoint sends it, but this endpoint has no record of a tessage with that number, as after someone deleted it from the outbox. "
+                          + "Delivery goes on with the tessages after it, once each and in order.");
       }
 
       ///<summary>Pairs each tessage of <paramref name="batch"/> with the predecessor it declares: the first, <paramref name="firstPredecessorSequenceNumber"/>,<br/>

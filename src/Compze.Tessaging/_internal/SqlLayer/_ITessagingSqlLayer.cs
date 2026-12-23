@@ -67,9 +67,9 @@ interface ITessagingSqlLayer
 
       ///<summary>Records the stranded tessage at <paramref name="sequenceNumber"/> in the delivery stream to <paramref name="receiverId"/> as<br/>
       /// received, as the receiver said it is: the receiver admitted it before this endpoint recorded its delivery, and the stranding<br/>
-      /// followed. Returns whether a stranded tessage there is recorded as received now, by this call or an earlier one: false when<br/>
-      /// no stranded tessage is there.</summary>
-      Task<bool> MarkStrandedTessageAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken);
+      /// followed. Returns whether a stranded tessage there is recorded as received now, by this call or an earlier one: false when the<br/>
+      /// outbox has no tessage there. Throws when it has one that isn't stranded.</summary>
+      Task<bool> TryMarkStrandedTessageAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken);
 
       Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, DateTime lastAttemptUtc, CancellationToken cancellationToken);
 

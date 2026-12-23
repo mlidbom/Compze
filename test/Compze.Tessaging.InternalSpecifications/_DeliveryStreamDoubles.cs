@@ -78,7 +78,7 @@ sealed class OutboxStorage : Outbox.ITessageStorage
    }
 
    public Task<int> DeleteReceivedTessagesExceptRequiredPredecessorsAsync(EndpointId peer, int maxCount, CancellationToken cancellationToken) => _inner.DeleteReceivedTessagesExceptRequiredPredecessorsAsync(peer, maxCount, cancellationToken);
-   public Task MarkStrandedTessageAsReceivedAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => _inner.MarkStrandedTessageAsReceivedAsync(peer, sequence, cancellationToken);
+   public Task<bool> TryMarkStrandedTessageAsReceivedAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => _inner.TryMarkStrandedTessageAsReceivedAsync(peer, sequence, cancellationToken);
    public Task StartAsync() => _inner.StartAsync();
    public TransportTessage.Outgoing CreateWireRepresentation(ITessage tessage, TessageId deduplicationId) => _inner.CreateWireRepresentation(tessage, deduplicationId);
    public void SaveTessage(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> peers) => _inner.SaveTessage(tessage, peers);

@@ -1,3 +1,5 @@
+using System.Globalization;
+using Compze.Contracts;
 using Compze.Tessaging.Endpoints;
 using MySqlConnector;
 using Compze.Internals.SystemBX.LinqBX;
@@ -187,7 +189,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
          }, cancellationToken).caf();
    }
 
-   public async Task<bool> MarkStrandedTessageAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
+   public async Task<bool> TryMarkStrandedTessageAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
    {
       await _connectionFactory.UseCommandAsync(
          async command => await command
@@ -207,23 +209,26 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
                    .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
 
       //Read rather than counted from the update: an earlier call may have recorded it, which the update then leaves as it is.
-      var recordedAsReceived = await _connectionFactory.UseCommandAsync(
-         async command => Convert.ToInt64(await command
-                   .SetCommandText(
+      var (tessages, recordedTessages) = (await _connectionFactory.ReadRowsAsync(
+         command =>
+         {
+            command.SetCommandText(
                        $"""
 
-                        SELECT COUNT(*)
+                        SELECT COUNT(*),
+                               COUNT(CASE WHEN {DispatchingTable.IsStranded} = 1 AND {DispatchingTable.IsReceived} = 1 THEN 1 END)
                         FROM {_tables.OutboxTessageDispatching}
                         WHERE {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
-                            AND {DispatchingTable.DeliveryStreamSequenceNumber} = @{DispatchingTable.DeliveryStreamSequenceNumber}
-                            AND {DispatchingTable.IsStranded} = 1
-                            AND {DispatchingTable.IsReceived} = 1;
+                            AND {DispatchingTable.DeliveryStreamSequenceNumber} = @{DispatchingTable.DeliveryStreamSequenceNumber};
 
                         """)
                    .AddParameter(DispatchingTable.EndpointId, receiverId.Value)
-                   .AddParameter(DispatchingTable.DeliveryStreamSequenceNumber, sequenceNumber)
-                   .ExecuteScalarAsync(cancellationToken).caf(), System.Globalization.CultureInfo.InvariantCulture), cancellationToken).caf();
-      return recordedAsReceived == 1;
+                   .AddParameter(DispatchingTable.DeliveryStreamSequenceNumber, sequenceNumber);
+         },
+         reader => (Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture), Convert.ToInt64(reader.GetValue(1), CultureInfo.InvariantCulture)),
+         cancellationToken).caf()).Single();
+      Contract.State.Assert(tessages == recordedTessages, $"The tessage at sequence number {sequenceNumber} of the delivery stream to endpoint {receiverId.Value} isn't stranded, so its receipt can't be recorded as that of a stranded tessage.");
+      return recordedTessages == 1;
    }
 
    public async Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, DateTime lastAttemptUtc, CancellationToken cancellationToken)
