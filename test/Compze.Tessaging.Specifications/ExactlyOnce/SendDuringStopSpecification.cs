@@ -162,7 +162,7 @@ public abstract class SendDuringStopSpecification : UniversalTestBase
          .ForTommand((DeferredStep _, IUnitOfWorkResolver unitOfWork) => _specification.HandleStepAsync(unitOfWork));
 
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((OutsideStep _) => _specification.HandleOutsideStep(), new TommandExecutionPolicy<OutsideStep>
+         .ForTommand(_ => _specification.HandleOutsideStep(), new TommandExecutionPolicy<OutsideStep>
           {
              HandlingAttemptTimeout = TimeSpan.FromMinutes(1), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
           });
