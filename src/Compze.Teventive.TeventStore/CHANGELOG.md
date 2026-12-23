@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.105.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.104.0-alpha
 
 - Requires Compze.SerializedData 0.4.0-alpha (was 0.3.0-alpha), whose `ISerializedDataMigrator` fails when the database records the

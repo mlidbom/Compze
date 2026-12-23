@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.TeventStore.MySql will be documented in 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.105.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.104.0-alpha
 
 - **A migration of a domain database's serialized data fails, changing nothing, when the database records the version of an

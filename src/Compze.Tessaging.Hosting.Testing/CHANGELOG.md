@@ -4,6 +4,13 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.105.0-alpha
+
+- **`AllowHandlersWithMissingDependencies()` now works on every `ILocalTessagingEngineBuilder`:** that of a container without an
+  endpoint, whose `LocalTessagingEngine` checks its handlers' dependencies since this version, and an `EndpointBuilder`, as
+  before. It moved from `EndpointBuilderTestingExtensions` to `LocalTessagingEngineBuilderTestingExtensions`. Calls on an
+  endpoint's builder stay as they are, and need to be recompiled.
+
 ## 0.104.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

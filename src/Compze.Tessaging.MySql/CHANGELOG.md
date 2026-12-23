@@ -4,6 +4,12 @@ All notable changes to Compze.Tessaging.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.105.0-alpha
+
+- **An exactly-once endpoint doesn't start while it still has to send a tessage whose type is gone from its code, and one goes on
+  sending when a tessage that its receiver already has is missing from its outbox.** Compze.Tessaging's changelog says what
+  changes, and what to look for before you upgrade.
+
 ## 0.104.0-alpha
 
 - **Fixed: a failed tessage whose type was gone from the code could stop its endpoint, or prevent its failed tessages from
