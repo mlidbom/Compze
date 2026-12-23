@@ -1,7 +1,7 @@
 #:property Nullable=enable
 #:property NuGetAuditMode=direct
 #:property PublishAot=false
-#:package Compze.Threading.Interprocess@0.11.3-alpha
+#:package Compze.Threading.Interprocess@$(CompzeThreadingInterprocessVersion)
 
 // Stores, for C-Test, the record of the test assemblies that passed: for each, the hashes of its inputs, what it loaded,
 // when it passed. C-Test skips a test assembly whose inputs hash the same now: a run of it would run the same code on the
