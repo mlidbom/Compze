@@ -1,5 +1,5 @@
+using System.Text.Json;
 using Compze.Tessaging.Endpoints;
-using Compze.Internals.SystemBX.LinqBX;
 using Compze.Internals.Sql.Common.Commands;
 using Compze.Internals.Sql.MicrosoftSql.Commands;
 using Compze.Internals.Sql.MicrosoftSql.Connections;
@@ -31,18 +31,13 @@ partial class MsSqlPeerRegistrySqlLayer(IMsSqlConnectionPool connectionFactory, 
 
                    DELETE FROM {_tables.PeerHandledTessageTypes} WHERE {Types.EndpointId} = @{Types.EndpointId};
 
+                   INSERT INTO {_tables.PeerHandledTessageTypes} ({Types.EndpointId}, {Types.HandledTessageType})
+                       SELECT @{Types.EndpointId}, HandledTessageType
+                       FROM OPENJSON(@HandledTessageTypes) WITH (HandledTessageType nvarchar(max) '$');
+
                    """)
-              .AddParameter(PeersSchema.EndpointId, peerId.Value);
-
-            handledTessageTypes.ForEach(
-               (handledTessageType, index)
-                  => command.AppendCommandText($"""
-
-                                                INSERT INTO {_tables.PeerHandledTessageTypes}
-                                                            ({Types.EndpointId},  {Types.HandledTessageType})
-                                                    VALUES (@{Types.EndpointId}, @{Types.HandledTessageType}_{index});
-
-                                                """).AddNVarcharMaxParameter($"{Types.HandledTessageType}_{index}", handledTessageType));
+              .AddParameter(PeersSchema.EndpointId, peerId.Value)
+              .AddNVarcharMaxParameter("HandledTessageTypes", JsonSerializer.Serialize(handledTessageTypes));
 
             return await command.ExecuteNonQueryAsync(cancellationToken).caf();
          }, cancellationToken).caf();
