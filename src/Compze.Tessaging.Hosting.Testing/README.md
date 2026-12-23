@@ -26,6 +26,16 @@ Add the SQL layer of each persistence feature the declaration uses. A best-effor
 
 The builder overload builds and owns the root. Give the host an already built container to reuse the root and its databases across host restarts. Dispose it after the last host. Normal host disposal waits for tessages in flight and surfaces background failures. Use `DisposeWithoutAwaitingTessagesInFlightAsync()` for a test deliberately leaving work in flight. To wait for discovery among the host's endpoints, call `AwaitEndpointsHaveDiscoveredEachOtherAsync()` after starting.
 
+## Build only the part of an endpoint a test needs
+
+Building an endpoint fails when its container can't supply what one of its handlers takes as parameters. A test of one part of a large endpoint may register only the components that part needs. It says so in the endpoint's declaration or environment, and the endpoint is built with the other handlers as they are:
+
+```csharp
+endpointBuilder.AllowHandlersWithMissingDependencies();
+```
+
+A handler that lacks something fails when it runs. Such a test doesn't notice a component that the application forgot to register, so have another test build the endpoint as production does.
+
 ## Check that something did not happen
 
 When there is a specific outcome to await, awaiting it is the stronger test. To check that an offline ordering partition's handler was never run, there is no such outcome. After sending the tommand, wait until no tessage is in flight, check the handler's attempt count, then bring the partition back online in the same host.

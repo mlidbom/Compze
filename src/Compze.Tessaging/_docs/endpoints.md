@@ -88,6 +88,8 @@ registered may be needed by one that the handler takes, or by one further away.
   runs. Prefer parameters.
 - **What resolves only when used isn't checked either:** what a component gets through an `IServiceResolver<T>`, and the
   members of an `IComponentSet<T>`.
+- **A test can turn the check off,** when it builds a large endpoint to test a part of it: with
+  `AllowHandlersWithMissingDependencies()` from Compze.Tessaging.Hosting.Testing.
 
 > [!NOTE]
 > An exactly-once handler's effects within its transaction happen exactly once. A side effect outside the transaction,

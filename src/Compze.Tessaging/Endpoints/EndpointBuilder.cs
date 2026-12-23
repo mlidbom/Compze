@@ -80,6 +80,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    bool _handlerAvailabilityTimeoutDeclared;
    Action<IComponentRegistrar>? _registerTransportProtocol;
    ITessagesInFlightTracker? _tessagesInFlightTracker;
+   bool _allowsHandlersWithMissingDependencies;
    bool _composed;
 
    private protected EndpointBuilder(IContainerBuilder containerBuilder, EndpointConfiguration configuration)
@@ -276,6 +277,14 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       _administration.TeventQueueCapacity = capacity;
    }
 
+   ///<summary>Lets the endpoint be built with handlers whose dependencies its container can't supply, for a test that composes only the<br/>
+   /// part of an application it tests. Such a handler fails when it runs.</summary>
+   internal void AllowHandlersWithMissingDependencies()
+   {
+      AssertStillComposing();
+      _allowsHandlersWithMissingDependencies = true;
+   }
+
    ///<summary>Supplies the endpoint with the tessages-in-flight tracker its testing composition awaits quiescence through — the<br/>
    /// testing device behind "a test cannot pass with work silently in flight". Production compositions declare none and get<br/>
    /// the do-nothing tracker.</summary>
@@ -393,7 +402,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       //composition is still on the stack rather than when the endpoint first serializes something.
       container.RootResolver.Resolve<ITypeMap>();
       var handlerMap = container.RootResolver.Resolve<TessageHandlerMap>();
-      handlerMap.AssertContainerSuppliesHandlerDependencies(container);
+      if(!_allowsHandlersWithMissingDependencies) handlerMap.AssertContainerSuppliesHandlerDependencies(container);
       //The discovery response includes the endpoint identity and the advertisement from its handler map.
       var advertised = ValidateHandlerMapAndGetAdvertisedTypeIds(handlerMap);
       var discovery = container.RootResolver.Resolve<EndpointInformationQueryExecutor>();

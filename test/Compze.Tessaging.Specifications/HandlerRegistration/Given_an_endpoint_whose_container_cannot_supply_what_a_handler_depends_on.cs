@@ -130,6 +130,28 @@ public class Given_an_endpoint_whose_container_cannot_supply_what_a_handler_depe
       }
    }
 
+   public class but_it_allows_handlers_with_missing_dependencies : Given_an_endpoint_whose_container_cannot_supply_what_a_handler_depends_on
+   {
+      IRemotableTypermediaNavigator _navigator = null!;
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         var endpoint = _host.RegisterEndpoint(new TestEndpoint(it =>
+         {
+            it.AllowHandlersWithMissingDependencies();
+            it.RegisterTypermediaHandlers(handle => handle.Tueries.ForTuery((NumberTuery _, Complete _) => new NumberResource { Value = 1 })
+                                                                  .ForTuery((AddTuery _, Incomplete _) => new NumberResource()));
+         }));
+         await _host.StartAsync();
+         _navigator = endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
+      }
+
+      [PCT] public async Task it_starts_and_a_handler_that_lacks_nothing_runs() => (await _navigator.GetAsync(new NumberTuery())).Value.Must().Be(1);
+
+      [PCT] public async Task a_handler_that_lacks_something_fails_when_it_runs() =>
+         await InvokingAsync(() => _navigator.GetAsync(new AddTuery())).Must().ThrowAsync<TessageHandlerFailedException>();
+   }
+
    sealed class TestEndpoint(Action<ExactlyOnceEndpointBuilder> declare) : ExactlyOnceEndpointDeclaration<TestEndpoint>, IEndpointIdentity
    {
       readonly Action<ExactlyOnceEndpointBuilder> _declare = declare;
