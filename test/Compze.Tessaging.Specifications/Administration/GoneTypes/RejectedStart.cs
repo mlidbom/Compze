@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Compze.DbPool;
+using Compze.Internals.Sql.Common.Commands;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tests.Infrastructure.Matrix;
@@ -58,9 +59,6 @@ public sealed class RejectedStart
    static int Execute(DbConnection connection, string sql)
    {
       using var command = connection.CreateCommand();
-#pragma warning disable CA2100 // The SQL is what Compze gives its users to execute.
-      command.CommandText = sql;
-#pragma warning restore CA2100
-      return command.ExecuteNonQuery();
+      return command.SetCommandText(sql).ExecuteNonQuery();
    }
 }

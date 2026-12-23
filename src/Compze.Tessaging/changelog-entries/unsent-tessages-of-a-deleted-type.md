@@ -15,7 +15,10 @@
     It now names all that is missing at once.
   - A tessage marked failed doesn't prevent the start, nor does one that the endpoint has already given up sending, since its
     receiver came back no longer handling its type.
-- **An endpoint goes on sending when a tessage that its receiver already has is missing from its outbox,** as after someone
-  deleted it. That can happen when the connection broke before the receiver could confirm that it had got the tessage. The
-  endpoint used to stop itself at the next tessage for that receiver, at every start. It now logs a warning, and sends what
-  follows. Each tessage still arrives once, and in order.
+- **An endpoint goes on sending when a tessage that its receiver already has is missing from its outbox,** since someone deleted
+  it. It used to stop itself at the next tessage for that receiver, at every start. It now logs a warning, and sends what
+  follows. Each tessage still arrives once, and in order. This concerned:
+  - tessages that were delivered. The error of a
+    [migration of a domain database](https://compze.net/docs/serialized-data/migrating-a-domain-database.html) suggests deleting
+    those whose type is no longer mapped, and that could stop the endpoint;
+  - tessages that the receiver had got, while the connection broke before it could confirm that.

@@ -1,4 +1,5 @@
 using Compze.DependencyInjection;
+using Compze.Internals.Sql.Common.Commands;
 using Compze.Must;
 using Compze.Tessaging.Specifications.ExactlyOnce;
 using Compze.Tests.Infrastructure.XUnit;
@@ -66,8 +67,7 @@ public class Given_a_sender_restarted_without_the_type_of_a_tevent_it_has_schedu
          _typeId = Sender.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(NumberedExactlyOnceTevent)).CanonicalString;
          using var connection = Database.OpenConnection();
          using var command = connection.CreateCommand();
-         command.CommandText = $"UPDATE TypeStrings SET TypeString = '{Guid.NewGuid()}, 0' WHERE TypeString = '{_typeId}'";
-         command.ExecuteNonQuery().Must().Be(1);
+         command.SetCommandText($"UPDATE TypeStrings SET TypeString = '{Guid.NewGuid()}, 0' WHERE TypeString = '{_typeId}'").ExecuteNonQuery().Must().Be(1);
       }
 
       [PCT] public void the_failure_gives_the_types_id_instead() =>
