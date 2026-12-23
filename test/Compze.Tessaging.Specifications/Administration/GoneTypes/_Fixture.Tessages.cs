@@ -9,8 +9,10 @@ public static class Library
    public class Book;
 
    ///<summary>A tommand whose type's name includes the names of its type arguments.</summary>
-   // ReSharper disable once UnusedTypeParameter The name of the closed type is what is specified.
-   public class ArchiveTommand<TContents> : Remotable.ExactlyOnce.Tommand;
+   public class ArchiveTommand<TContents> : Remotable.ExactlyOnce.Tommand
+   {
+      public required TContents Contents { get; set; }
+   }
 }
 
 ///<summary>A tevent class of this assembly that implements a tevent interface of another, so that an endpoint can have either type without the other.</summary>

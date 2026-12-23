@@ -19,7 +19,7 @@ using BookArchive = Library.ArchiveTommand<Dictionary<string, Dictionary<string,
 public class Given_a_receiver_restarted_without_the_types_of_tommands_it_marked_failed : RestartedReceiverSpecification
 {
    readonly NumberedExactlyOnceTommand _tommand = new(1);
-   readonly BookArchive _genericTommand = new();
+   readonly BookArchive _genericTommand = new() { Contents = [] };
    readonly GuestArrived _tevent = new() { Name = "Ada" };
 
    ///<summary>What the Receiver listed while its code had every type.</summary>
