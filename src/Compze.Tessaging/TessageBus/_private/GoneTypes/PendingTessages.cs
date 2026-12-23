@@ -2,6 +2,7 @@ using System.Globalization;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging._internal.SqlLayer;
+using Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 using Compze.Tessaging._private.SqlLayer;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageBus._internal;
@@ -9,16 +10,16 @@ using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Threading.Tasks;
 using Compze.TypeIdentifiers;
 
-namespace Compze.Tessaging.TessageBus._private;
+namespace Compze.Tessaging.TessageBus._private.GoneTypes;
 
 static class PendingTessagesRegistrar
 {
-   public static IComponentRegistrar PendingTessages(this IComponentRegistrar registrar) => registrar.Register(_private.PendingTessages.RegisterWith);
+   public static IComponentRegistrar PendingTessages(this IComponentRegistrar registrar) => registrar.Register(GoneTypes.PendingTessages.RegisterWith);
 }
 
 ///<summary>What an exactly-once endpoint still has to do as it starts: the tessages its outbox has yet to deliver, those its inbox has yet to<br/>
 /// handle, and the tevents it has scheduled for later publication.</summary>
-sealed class PendingTessages
+sealed partial class PendingTessages
 {
    internal static void RegisterWith(IComponentRegistrar registrar) => registrar.Register(
       Singleton.For<PendingTessages>()
@@ -51,16 +52,8 @@ sealed class PendingTessages
    internal async Task AssertNoTypeIsGoneAsync(IReadOnlyList<ITessagingSqlLayer.UnhandledTessage> unhandled, CancellationToken cancellationToken)
    {
       IReadOnlyList<OfGoneTypes> pending = [await FindTessagesToSendAsync(cancellationToken).caf(), FindTessagesToHandle(unhandled), FindTeventsToPublish(unhandled)];
-      if(pending.All(it => it.Descriptions.Count == 0)) return;
-      throw new InvalidOperationException(DescribeWithRemedies([..pending.Where(it => it.Descriptions.Count > 0)], await _catalog.GetDatabaseDescriptionAsync().caf()));
-   }
-
-   ///<summary>Those pending tessages of one kind whose types are gone: a line that describes each type's, and the SQL that deletes them.</summary>
-   sealed class OfGoneTypes(string kind, IEnumerable<string> descriptions, IReadOnlyList<string> deletionStatements)
-   {
-      internal string Kind { get; } = kind;
-      internal IReadOnlyList<string> Descriptions { get; } = [..descriptions.Order(StringComparer.Ordinal)];
-      internal IReadOnlyList<string> DeletionStatements { get; } = deletionStatements;
+      if(pending.All(it => it.IsEmpty)) return;
+      throw new InvalidOperationException(new EndpointStartRefusal(_configuration, await _catalog.GetDatabaseDescriptionAsync().caf(), [..pending.Where(it => !it.IsEmpty)]).Message);
    }
 
    async Task<OfGoneTypes> FindTessagesToSendAsync(CancellationToken cancellationToken)
@@ -93,19 +86,4 @@ sealed class PendingTessages
    }
 
    static string Format(long count) => count.ToString(CultureInfo.InvariantCulture);
-
-   string DescribeWithRemedies(IReadOnlyList<OfGoneTypes> pending, string database) =>
-      $"""
-       The endpoint {_configuration.Name} ({_configuration.Id}) can't start: it still has tessages to send, handle or publish whose types its code no longer has, or no longer maps.
-
-       {string.Join($"{Environment.NewLine}{Environment.NewLine}", pending.Select(it => $"{it.Kind}:{Environment.NewLine}{string.Join(Environment.NewLine, it.Descriptions.Select(description => $"- {description}"))}"))}
-
-       The endpoint has done nothing with them. What you can do:
-
-       - To have them sent, handled and published, go back to the earlier version of the application, which has the types. This version can start once none of them is left. A tessage is sent only while the endpoint it goes to runs.
-       - If a type was removed by mistake, put it back, or its type mapping.
-       - If nobody needs the tessages any more, delete them with the SQL below, in the database {database}. First stop every process that runs the endpoint, whatever its version: one that runs has the tessages in memory, and may still send or handle them.
-
-       {string.Join(Environment.NewLine, pending.SelectMany(it => it.DeletionStatements))}
-       """.ReplaceLineEndings();
 }

@@ -1,5 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.Tessaging._internal.SqlLayer;
+using Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;

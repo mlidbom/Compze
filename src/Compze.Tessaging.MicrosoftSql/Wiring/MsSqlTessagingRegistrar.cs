@@ -8,6 +8,7 @@ using Compze.Internals.Sql.MicrosoftSql.Connections;
 using Compze.Internals.Sql.MicrosoftSql.Schema;
 using Compze.Internals.Sql.MicrosoftSql.Wiring;
 using Compze.Tessaging._internal.SqlLayer;
+using Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.MicrosoftSql._private;
 using Compze.Internals.TypeIdentifiers.Interning;

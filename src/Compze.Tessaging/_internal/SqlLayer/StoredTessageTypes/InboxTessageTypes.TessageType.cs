@@ -3,7 +3,7 @@ using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
 
-namespace Compze.Tessaging._internal.SqlLayer;
+namespace Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 
 partial class InboxTessageTypes
 {

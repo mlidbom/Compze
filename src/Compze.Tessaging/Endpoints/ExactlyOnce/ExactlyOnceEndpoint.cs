@@ -9,7 +9,7 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Tessaging.Engine._private;
-using Compze.Tessaging.TessageBus._private;
+using Compze.Tessaging.TessageBus._private.GoneTypes;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging.Typermedia;

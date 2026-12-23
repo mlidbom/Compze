@@ -8,6 +8,7 @@ using Compze.Internals.Sql.MySql.Commands;
 using Compze.Internals.Sql.MySql.Connections;
 using Compze.Internals.Sql.MySql.Schema;
 using Compze.Tessaging._internal.SqlLayer;
+using Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 using Compze.TypeIdentifiers;
 using Compze.Internals.TypeIdentifiers.Interning;
 using TessageTable =  Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;

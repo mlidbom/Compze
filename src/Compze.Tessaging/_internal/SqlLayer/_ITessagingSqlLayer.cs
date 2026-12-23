@@ -1,3 +1,4 @@
+using Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._internal.Transport;

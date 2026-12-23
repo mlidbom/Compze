@@ -1,6 +1,6 @@
 using Compze.Tessaging.Endpoints;
 
-namespace Compze.Tessaging._internal.SqlLayer;
+namespace Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 
 ///<summary>The tessages an outbox still has to deliver though their types are gone from this deployment: how many of each type wait for each<br/>
 /// receiver, and the SQL that deletes them.</summary>

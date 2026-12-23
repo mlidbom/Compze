@@ -10,11 +10,9 @@ using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.Specifications.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tests.AbstractionsOnlyTapi;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.TypeIdentifiers;
-using Compze.TypeIdentifiers.DependencyInjection;
 using Compze.Underscore;
 using Compze.UnitOfWork;
 

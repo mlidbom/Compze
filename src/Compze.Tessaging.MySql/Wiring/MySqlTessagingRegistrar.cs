@@ -8,6 +8,7 @@ using Compze.Internals.Sql.MySql.Connections;
 using Compze.Internals.Sql.MySql.Schema;
 using Compze.Internals.Sql.MySql.Wiring;
 using Compze.Tessaging._internal.SqlLayer;
+using Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.MySql._private;
 using Compze.Internals.TypeIdentifiers.Interning;

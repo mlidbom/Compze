@@ -4,7 +4,7 @@ using Compze.Tessaging.Endpoints;
 using Dispatching = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxTessageDispatchingTableSchemaStrings;
 using Tessage = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxTessagesDatabaseSchemaStrings;
 
-namespace Compze.Tessaging._internal.SqlLayer;
+namespace Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 
 ///<summary>The SQL that finds and deletes the tessages an outbox still has to deliver, for any receiver, though their types are gone from this<br/>
 /// deployment: those that <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetUndeliveredTessagesForEndpointAsync"/> selects for one<br/>

@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Compze.TypeIdentifiers;
 
-namespace Compze.Tessaging._internal.SqlLayer;
+namespace Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 
 ///<summary>The types whose IDs the domain database stores, as the database's type ID interner knows them. A type can be gone: deleted from this<br/>
 /// deployment's code since its ID was stored, or no longer mapped. The interner still has the name it last had.</summary>

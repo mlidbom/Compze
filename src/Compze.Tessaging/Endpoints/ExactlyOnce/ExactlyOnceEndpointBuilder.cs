@@ -4,6 +4,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
+using Compze.Tessaging.TessageBus._private.GoneTypes;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging._internal.SqlLayer;

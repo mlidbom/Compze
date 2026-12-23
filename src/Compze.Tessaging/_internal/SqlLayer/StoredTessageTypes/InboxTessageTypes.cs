@@ -5,7 +5,7 @@ using Compze.Threading.ResourceAccess;
 using Compze.TypeIdentifiers;
 using Tessage = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;
 
-namespace Compze.Tessaging._internal.SqlLayer;
+namespace Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 
 ///<summary>The types of the inbox's tessages, by the database-local type IDs their rows hold. A failed publisher wrapper may<br/>
 /// carry a more specific tevent than its declared type. Its mark records that tevent's type when known. All other rows have only the<br/>
