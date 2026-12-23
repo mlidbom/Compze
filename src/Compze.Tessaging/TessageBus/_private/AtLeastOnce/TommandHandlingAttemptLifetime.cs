@@ -1,4 +1,5 @@
 using Compze.Threading.Tasks;
+using Compze.Tessaging._private.Clocks;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Threading;
 
@@ -13,7 +14,7 @@ sealed class TommandHandlingAttemptLifetime : IAsyncDisposable
    readonly CancellationToken _stopping;
    readonly CancellationTokenSource _cancel = new();
    readonly CancellationTokenRegistration _stopRegistration;
-   readonly InboxClock.Alarm _timeoutAlarm;
+   readonly AlarmClock.Alarm _timeoutAlarm;
    readonly IMonitor _monitor = IMonitor.New();
    readonly TaskCompletionSource<End> _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
    Task _notifying = Task.CompletedTask;
@@ -40,7 +41,7 @@ sealed class TommandHandlingAttemptLifetime : IAsyncDisposable
    {
       _stopping.ThrowIfCancellationRequested();
       _invocationStartedAt = _clock.Timestamp();
-      _timeoutAlarm.Schedule(_timeout, MaxAlarmDelay);
+      _timeoutAlarm.Set(() => _timeout - InvocationDuration);
    });
 
    ///<summary>Called as the bound method returns or throws, or when preparing to call it failed.</summary>
@@ -54,17 +55,7 @@ sealed class TommandHandlingAttemptLifetime : IAsyncDisposable
 
    TimeSpan InvocationDuration => _invocationStartedAt is not {} start ? TimeSpan.Zero : _clock.ElapsedSince(start);
 
-   ///<summary>The longest a timer can be set for, about 24 days: a longer limit sets it again when it rings.</summary>
-   static readonly TimeSpan MaxAlarmDelay = TimeSpan.FromMilliseconds(int.MaxValue);
-
-   void OnTimeoutAlarm() => _monitor.Locked(() =>
-   {
-      if(_invocationStartedAt == null || _ended.Task.IsCompleted) return;
-      if(_stopping.IsCancellationRequested) { Finish(End.Stopped); return; }
-      var remaining = _timeout - InvocationDuration;
-      if(remaining <= TimeSpan.Zero) Finish(End.TimedOut);
-      else _timeoutAlarm.Schedule(remaining, MaxAlarmDelay);
-   });
+   void OnTimeoutAlarm() => _monitor.Locked(() => Finish(_stopping.IsCancellationRequested ? End.Stopped : End.TimedOut));
 
    void Finish(End end)
    {

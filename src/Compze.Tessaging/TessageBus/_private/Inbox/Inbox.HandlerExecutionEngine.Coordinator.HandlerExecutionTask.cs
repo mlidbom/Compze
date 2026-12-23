@@ -52,6 +52,9 @@ partial class Inbox
             ///<summary>Timestamp from <see cref="InboxClock"/> when execution started or the last failed handling attempt was recorded.</summary>
             long _failingClockStartedAt;
 
+            ///<summary>When the last failed handling attempt was recorded. The retry delay of a scheduled publication counts from it.</summary>
+            DateTime _failureRecordedUtc;
+
             ///<summary>Failing duration outside the current timing interval. Includes delayed publication retries and elapsed<br/>
             /// handling time before a partition went offline. Excludes time held offline.</summary>
             TimeSpan _accumulatedFailingDuration;
@@ -136,7 +139,7 @@ partial class Inbox
                         return;
                      }
 
-                     if(!await WaitForRetryAsync(retryAt - _coordinator.UtcNow).caf()) return;
+                     if(!await WaitForRetryAsync(() => retryAt - _coordinator.UtcNow).caf()) return;
                   }
                }
                catch(OperationCanceledException) when(stopHandlingAttempts.IsCancellationRequested || _stopping.IsCancellationRequested)
@@ -183,13 +186,14 @@ partial class Inbox
                   {
                      _accumulatedFailingDuration = delay;
                      //A clock rewind during a failed handling attempt can put even an immediate retry before the original deadline.
-                     var retryAt = _coordinator.UtcNow + delay;
+                     var retryAt = _failureRecordedUtc + delay;
                      EarliestHandlingTimeUtc = retryAt > earliest ? retryAt : earliest;
                      Step.StartStep("waiting for a scheduled retry");
                      _coordinator.ScheduleRetry(this);
                      return;
                   }
-                  if(!await WaitForRetryAsync(delay).caf()) return;
+                  var failureRecordedAt = _failingClockStartedAt;
+                  if(!await WaitForRetryAsync(() => delay - _coordinator._clock.ElapsedSince(failureRecordedAt)).caf()) return;
                }
             }
 
@@ -268,6 +272,7 @@ partial class Inbox
                _failureHistory = updatedHistory;
                _accumulatedFailingDuration = TimeSpan.Zero;
                _failingClockStartedAt = _coordinator._clock.Timestamp();
+               _failureRecordedUtc = _coordinator.UtcNow;
                _coordinator.OnHandlingAttemptFailed(this, failure);
                _administrationTevents.PublishTessageHandlingAttemptFailed(AsFailingTessage(), failure);
                return true;
@@ -286,18 +291,18 @@ partial class Inbox
                return delay;
             }
 
-            ///<summary>Waits <paramref name="delay"/> before retrying. During the delay, ordering dependencies remain in effect<br/>
+            ///<summary>Waits until <paramref name="getTimeLeft"/> returns zero or less. During the delay, ordering dependencies remain in effect<br/>
             /// and the handling slot is available to other tessages. Once due, a retry has priority over the ready queue.<br/>
             /// Taking the partition offline interrupts the delay. Returns false if the tessage is held offline. If the<br/>
             /// partition is already online again, the retry proceeds without another delay.</summary>
-            async Task<bool> WaitForRetryAsync(TimeSpan delay)
+            async Task<bool> WaitForRetryAsync(Func<TimeSpan> getTimeLeft)
             {
                //An immediate retry retains the current handling slot.
-               if(delay <= TimeSpan.Zero) return !_coordinator.TryHoldOffline(this);
+               if(getTimeLeft() <= TimeSpan.Zero) return !_coordinator.TryHoldOffline(this);
 
                _partitionOffline = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                //Start the delay before releasing capacity so another handling attempt cannot postpone the retry.
-               var retryDelay = _coordinator._clock.DelayAsync(delay, _stopping);
+               var retryDelay = _coordinator._clock.DelayAsync(getTimeLeft, _stopping);
                if(!_coordinator.TryStartRetryDelay(this)) return false;
 
                Step.StartStep("waiting to be retried");

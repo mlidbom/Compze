@@ -8,7 +8,8 @@ namespace Compze.Tessaging._private.Transport;
 /// arrives while the waiting caller resumes. Its <see cref="Token"/> is cancelled when the call ends: by its caller, by its<br/>
 /// deadline, or by the endpoint stopping.</summary>
 ///<remarks>On system time <see cref="DedicatedThreadTimer"/> ends the call on time even while every thread-pool<br/>
-/// thread is busy. Time is measured from when the lifetime is created, monotonically.</remarks>
+/// thread is busy. Time is measured from when the lifetime is created, monotonically. On any other clock the call ends<br/>
+/// when that clock reaches the deadline's instant.</remarks>
 ///<remarks><see cref="CreateForCaller"/> cancels inline so a synchronous caller can resume even when all pool threads<br/>
 /// are busy. Handler callbacks must run off the timer thread. <see cref="CreateForExecution"/> uses the thread pool<br/>
 /// and <see cref="CreateForSynchronousExecution"/> uses a dedicated thread.</remarks>
