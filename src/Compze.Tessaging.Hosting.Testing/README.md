@@ -26,7 +26,7 @@ Add the SQL layer of each persistence feature the declaration uses. A best-effor
 
 The builder overload builds and owns the root. Give the host an already built container to reuse the root and its databases across host restarts. Dispose it after the last host. Normal host disposal waits for tessages in flight and surfaces background failures. Use `DisposeWithoutAwaitingTessagesInFlightAsync()` for a test deliberately leaving work in flight. To wait for discovery among the host's endpoints, call `AwaitEndpointsHaveDiscoveredEachOtherAsync()` after starting.
 
-## Build only the part of an endpoint a test needs
+## Register only the components a test needs
 
 Building an endpoint fails when its container can't supply what one of its handlers takes as parameters. A test of one part of a large endpoint may register only the components that part needs. It says so in the endpoint's declaration or environment, and the endpoint is built with the other handlers as they are:
 
@@ -34,7 +34,17 @@ Building an endpoint fails when its container can't supply what one of its handl
 endpointBuilder.AllowHandlersWithMissingDependencies();
 ```
 
-A handler that lacks something fails when it runs. Such a test doesn't notice a component that the application forgot to register, so have another test build the endpoint as production does.
+A container without an endpoint makes the same check the first time its `LocalTessagingEngine` is used, and its builder has the same method:
+
+```csharp
+builder.Registrar.LocalTessagingEngine(engine =>
+{
+   engine.AllowHandlersWithMissingDependencies();
+   AccountHandlers.Declare(engine);
+});
+```
+
+A handler that lacks something fails when it runs. Such a test doesn't notice a component that the application forgot to register, so have another test compose the application as production does.
 
 ## Check that something did not happen
 

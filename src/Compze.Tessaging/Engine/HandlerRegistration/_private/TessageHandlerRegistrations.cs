@@ -20,6 +20,7 @@ sealed class TessageHandlerRegistrations
 {
    readonly IMonitor _monitor = IMonitor.New();
    bool _isHandlerMapBuilt;
+   bool _allowsMissingDependencies;
 
    readonly List<TeventHandlerRegistration> _teventHandlers = [];
    readonly List<TeventObserverRegistration> _teventObservers = [];
@@ -154,6 +155,14 @@ sealed class TessageHandlerRegistrations
       _tueryHandlers.Add(typeof(TTuery), handler.Adapt<ITuery, object>(tuery => (TTuery)tuery, (tuery, result) => TessageValidator.RequireResult(tuery, result)));
    });
 
+   ///<summary>Makes <see cref="TessageHandlerMap.AssertContainerSuppliesHandlerDependencies"/> accept handlers whose dependencies the<br/>
+   /// container can't supply. Such a handler fails when it runs.</summary>
+   internal void AllowMissingDependencies() => _monitor.Locked(() =>
+   {
+      AssertRegistrationOpen();
+      _allowsMissingDependencies = true;
+   });
+
    ///<summary>Builds the immutable <see cref="TessageHandlerMap"/> and closes registration.<br/>
    /// Each container built from the same composition builds its own handler map from the same registrations.</summary>
    internal TessageHandlerMap BuildHandlerMap(ITypeMap typeMap) => _monitor.Locked(() =>
@@ -169,6 +178,7 @@ sealed class TessageHandlerRegistrations
                                       nonTransactionalTypermediaTommandHandlersWithResults: new Dictionary<Type, TessageHandlerMap.TommandHandlerWithResult<IScopeResolver>>(_nonTransactionalTypermediaTommandHandlersWithResults),
                                       tueryHandlers: new Dictionary<Type, TessageHandlerWithResult<ITuery, IScopeResolver, object>>(_tueryHandlers),
                                       subscribedTeventTypes: [.._subscribedTeventTypes],
+                                      allowsMissingDependencies: _allowsMissingDependencies,
                                       typeMap: typeMap);
    });
 

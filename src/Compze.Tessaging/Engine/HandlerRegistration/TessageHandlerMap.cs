@@ -31,6 +31,7 @@ public class TessageHandlerMap
    readonly IReadOnlyDictionary<Type, TommandHandlerWithResult<IScopeResolver>> _nonTransactionalTypermediaTommandHandlersWithResults;
    readonly IReadOnlyDictionary<Type, TessageHandlerWithResult<ITuery, IScopeResolver, object>> _tueryHandlers;
    readonly IReadOnlyList<Type> _subscribedTeventTypes;
+   readonly bool _allowsMissingDependencies;
    readonly ITypeMap _typeMap;
 
    readonly Lazy<ISet<TypeId>> _handledRemoteTessageBusTypeIds;
@@ -46,6 +47,7 @@ public class TessageHandlerMap
                                  IReadOnlyDictionary<Type, TommandHandlerWithResult<IScopeResolver>> nonTransactionalTypermediaTommandHandlersWithResults,
                                  IReadOnlyDictionary<Type, TessageHandlerWithResult<ITuery, IScopeResolver, object>> tueryHandlers,
                                  IReadOnlyList<Type> subscribedTeventTypes,
+                                 bool allowsMissingDependencies,
                                  ITypeMap typeMap)
    {
       _teventHandlers = teventHandlers;
@@ -58,6 +60,7 @@ public class TessageHandlerMap
       _nonTransactionalTypermediaTommandHandlersWithResults = nonTransactionalTypermediaTommandHandlersWithResults;
       _tueryHandlers = tueryHandlers;
       _subscribedTeventTypes = subscribedTeventTypes;
+      _allowsMissingDependencies = allowsMissingDependencies;
       _typeMap = typeMap;
       //Computed once, lazily: the projections assert that every advertised type has a type-id mapping, and a strictly-local
       //composition - which never advertises - must not be forced to map types it never sends anywhere.
@@ -178,10 +181,12 @@ public class TessageHandlerMap
    internal ISet<TypeId> GetAdvertisedRemoteTessageTypeIds() => _handledRemoteTessageBusTypeIds.Value.Union(_handledRemoteTypermediaTypeIds.Value).ToHashSet();
 
    ///<summary>Asserts that <paramref name="container"/> can supply what every handler and observer in this handler map takes as<br/>
-   /// parameters. One that it can't supply would fail every time it runs, so the assertion fails naming each of them.</summary>
+   /// parameters. One that it can't supply would fail every time it runs, so the assertion fails naming each of them, unless the<br/>
+   /// composition allowed it: <see cref="ITessageBusHandlerRegistrar.AllowMissingDependencies"/>.</summary>
    ///<remarks>What a handler resolves itself, from an <see cref="IScopeResolver"/> or <see cref="IUnitOfWorkResolver"/> it takes, isn't known here.</remarks>
    internal void AssertContainerSuppliesHandlerDependencies(IDependencyInjectionContainer container)
    {
+      if(_allowsMissingDependencies) return;
       IReadOnlyList<string> missingServices = [..GetHandlerDependencies().SelectMany(it => it.DescribeMissingServices(container))];
       State.Assert(missingServices.Count == 0,
                    () => $"These handlers would fail every time they run, because the container can't supply what they depend on:{string.Concat(missingServices.Select(it => $"{Environment.NewLine}- {it}"))}");

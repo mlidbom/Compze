@@ -16,6 +16,12 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
    public IExactlyOnceTeventHandlerRegistrar ExactlyOnceTevents => this;
    public IBestEffortTeventHandlerRegistrar BestEffortTevents => this;
 
+   public void AllowMissingDependencies()
+   {
+      AssertCallbackActive();
+      _registrations.AllowMissingDependencies();
+   }
+
    public IExactlyOnceTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTommand : IExactlyOnceTommand =>
       ExactlyOnceTommands.Register(TessageHandler<TTommand, IUnitOfWorkResolver>.Asynchronous(handler), order, transactionTimeout);
 
