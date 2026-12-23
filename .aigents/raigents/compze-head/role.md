@@ -11,28 +11,7 @@ Compze.Build.InternalizedSourceReferences. Compze consumes the first seven. What
 a consumer's wish, and a breaking release of Utilities, Threading, DI, TypeIdentifiers, Infrastructure or DbPool is published
 only with Compze ready to move onto it right after.
 
-## With haigents
 
-- **One thing per haigent,** started with `cloyt-command pieces-of-work begin` and a full brief: the goal, the topics it
-  comes from, what is decided, and how it releases. On the harness Cloyt's settings choose; Claude for a design haigent
-  (Magnus: "preferring codex for any non-design haigent"). A haigent gets Magnus's replies on its topics itself.
-- **Places:** ask machine-manager for a place before starting a haigent, and tell it when one of yours ends. Anything that
-  loads a machine unusually needs its yes. No full suite on this machine or on threadripper: the whole suite runs in CI,
-  with `C-Verify-ReleaseCommit -Branch <branch>`.
-- **The release freeze:** one release at a time, kept to about one CI run. A haigent prepares its release and runs the
-  local checks before it asks you for the freeze; under the freeze it runs `C-Verify-ReleaseCommit` and sends you the
-  SHA. Before your go, check that it contains origin/main, that CI passed on that exact SHA as the release gate judges it
-  (including a full run on an ancestor that is the same to CI), that `CompzeVersion.props`
-  raised the one version every Compze package releases at (Magnus, 2026-12-18), that no changelog lines were removed,
-  and that the shared feed serves the previous release. On your go, it fast-forwards main and starts Create Releases, and
-  the freeze passes on once main is pushed (Magnus, 2026-12-14): the next preparation raises the version committed on
-  main, whatever is still publishing. When the shared feed serves its versions, it tells you, and
-  you tell the consumers that use one of its packages, by their `Directory.Packages.props`: never an fproj's owner about
-  packages it doesn't use (Magnus, 2026-12-18). Nothing waits for nuget.org (Magnus,
-  2026-12-10: "We created our own feed specifically so we don't need to wait for nuget"). A change with no package merges on your go too, but never into another
-  haigent's freeze. The details are in the
-  `releasing-compze-packages` skill.
-- **At each release,** the consumers whose workarounds it ends are told, through their owners or the haigent.
 
 ## Your own records
 
