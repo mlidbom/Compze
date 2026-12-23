@@ -19,6 +19,10 @@ an assembly whose type mapper maps no types.
 3. **The database has a version of the assembly:** the build must declare exactly that version, even when nothing is
    stored.
 
+A database can also have versions of assemblies that a container doesn't map, such as those of the other endpoints that
+share it. An application's containers use such a database, but a migration rejects it: see
+[When an assembly is renamed or removed](#when-an-assembly-is-renamed-or-removed).
+
 A container rejects a database that isn't at its build's versions, as it first uses it:
 
 - **Behind the build:**
@@ -68,6 +72,10 @@ a container that used the database first would have rejected it, for as long as 
 returns what it did: the versions it migrated the database from and to, and how many values it rewrote. It begins
 database transactions of its own, and throws when called inside one of its caller's.
 
+**To know beforehand whether a database needs a migration,** such as before stopping the application, compare the
+migrator's `GetDatabaseVersionsAsync()` with `SerializedDataVersions.FromAssemblies(typeMap.Assemblies)`, the versions
+that the build declares, `typeMap` being the container's `ITypeMap`. The database needs none when they are equal.
+
 ## Running it
 
 At every deploy of the application, the first included:
@@ -75,13 +83,41 @@ At every deploy of the application, the first included:
 1. **Stop the application:** every endpoint, and every other program that uses the database.
 2. **Take a backup of the database.**
 3. **Check any [data with no recorded version](#before-migrating-data-with-no-recorded-version).**
-4. **Run the new build's migration program.**
-5. **Start the new build.**
+4. **Correct the record of each [assembly that the build renamed or removed](#when-an-assembly-is-renamed-or-removed).**
+5. **Run the new build's migration program.**
+6. **Start the new build.**
+
+## When an assembly is renamed or removed
+
+The database records each assembly's version by the assembly's name. When a build no longer has an assembly by that name,
+its deploy corrects the record, in the table `SerializedDataVersion`, before the migration program runs:
+
+- **A renamed assembly:** rename its record.
+
+  ```sql
+  UPDATE SerializedDataVersion SET AssemblyName = 'Orders.Sales' WHERE AssemblyName = 'Orders.Domain'
+  ```
+
+- **A removed assembly:** once nothing of its types is stored any more, remove its record.
+
+  ```sql
+  DELETE FROM SerializedDataVersion WHERE AssemblyName = 'Orders.Discounts'
+  ```
+
+`MigrateAsync` and `GetDatabaseVersionsAsync` reject a database that records an assembly that their container doesn't map,
+and change nothing. The message names the assembly, and gives these statements for it. Before running one, make sure that
+the assembly isn't missing for another reason:
+
+- **The migration program doesn't map it by mistake.** Map it there, as the application's containers do.
+- **A later build has used the database,** and only that build has the assembly. Run that build, or restore a backup taken
+  before its migration.
 
 ## What a migration rejects
 
 Before it rewrites anything, a migration rejects, with a message that says what to correct:
 
+- **A database that records an assembly that its container doesn't map:** see
+  [When an assembly is renamed or removed](#when-an-assembly-is-renamed-or-removed).
 - **A database ahead of the build,** or at an earlier version of an assembly than the build's `MinimumSupportedVersion`
   of it: see [Deleting the declarations](serialized-data-versions.md#deleting-the-declarations).
 - **A store in use:** an endpoint that still runs, or a memory image that holds its store's tables. A migration takes the
