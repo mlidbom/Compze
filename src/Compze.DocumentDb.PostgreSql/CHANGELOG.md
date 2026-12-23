@@ -4,17 +4,6 @@ All notable changes to Compze.DocumentDb.PostgreSql will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.102.0-alpha
-
-- **Fixed: a process killed while it stored the id of a type new to the database could leave the id without the type's
-  spelling.** From then on, storing a document of that type failed with an exception saying that the type "is already
-  recorded under interned id(s) …, but none of their stored spellings resolve in this deployment".
-  The id and its spelling are now stored together or not at all. The fix is in
-  Compze.Internals.TypeIdentifiers.Interning.PostgreSql 0.73.1-alpha, which this package now requires.
-  - **Upgrading doesn't repair a database that already has such an id.** Two statements in the
-    [interner backend's changelog](https://github.com/mlidbom/Compze.TypeIdentifiers/blob/Compze.Internals.TypeIdentifiers.Interning.PostgreSql/v0.73.1-alpha/src/Compze.Internals.TypeIdentifiers.Interning.PostgreSql/CHANGELOG.md#0731-alpha)
-    delete it. Run them with every application that uses the database stopped.
-
 ## 0.101.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

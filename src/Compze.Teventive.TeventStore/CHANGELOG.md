@@ -4,10 +4,6 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.102.0-alpha
-
-- No changes of its own: every release publishes all of Compze's packages.
-
 ## 0.101.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
