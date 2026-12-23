@@ -36,7 +36,7 @@ interfaces, abstract types and enums too.
 An assembly of values says so in the attribute that names its type mapper:
 
 ```csharp
-[assembly: AssemblyTypeMapper(typeof(TypeIds), MapsEveryTypeThatCanBeAValue = true)]
+[assembly: AssemblyTypeMapper(typeof(TypeIds), IsExhaustive = true)]
 ```
 
 Compze.TypeIdentifiers' package then gives your compiler and your IDE an analyzer that warns of each type of the assembly that
