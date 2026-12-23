@@ -31,6 +31,12 @@ public class GetFullNameCompilable_
    {
       [XF] public void returns_full_name_with_brackets() =>
          typeof(string[]).GetFullNameCompilable().Must().Be("System.String[]");
+
+      [XF] public void has_a_comma_between_the_dimensions_of_a_multidimensional_array() =>
+         typeof(string[,,]).GetFullNameCompilable().Must().Be("System.String[,,]");
+
+      [XF] public void handles_arrays_of_generic_types() =>
+         typeof(List<string>[]).GetFullNameCompilable().Must().Be("System.Collections.Generic.List<System.String>[]");
    }
 
    public class Open_generic_type_definitions

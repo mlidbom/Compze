@@ -71,6 +71,7 @@ public static partial class TypeBX
          return baseName.ReplaceOrdinal($"`{arity}", $"<{commas}>");
       }
 
+      if(@this.IsArray) return $"{@this.GetElementType()!.GetFullNameCompilable()}[{new string(',', @this.GetArrayRank() - 1)}]";
       if(!@this.IsConstructedGenericType) return @this.FullName!.ReplaceOrdinal("+", ".");
 
       var typeArguments = @this.GenericTypeArguments;
