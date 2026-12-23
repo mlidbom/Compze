@@ -4,6 +4,38 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.106.0-alpha
+
+- **Fixed: a handler that sent a tommand to another endpoint while its own endpoint was stopping got the exception "router is
+  stopped".** A stopping endpoint first closes its connections, and then finishes handling the tessages it has begun with. A
+  handler that sent a tommand meanwhile failed, though the tommand only had to be stored. The tommand it was handling could
+  be marked failed for it, and when what a nontransactional handler returned led to the send, the endpoint stopped on a fatal
+  failure, and did the handler's work outside the database again at its next start. Now:
+  - **When the endpoint knows which endpoint handles the tommand,** the send succeeds. The tommand is stored, and delivered at
+    the endpoint's next start, once and in order. The next start may be that of another process that took the endpoint over.
+  - **When it knows none,** the send throws `NoHandlerForTessageTypeException` at once, as it does while the endpoint runs, but
+    without waiting any longer, since the endpoint can't discover one any more. The message says that the endpoint was stopping.
+    What follows is the same as while it runs.
+  - An endpoint that is stopped before it has discovered the endpoints it sends to can still fail in that second way. Its
+    start completes before it necessarily has: await `IEndpoint.AwaitReadinessAsync` before you stop it, as in a test
+    whose endpoints begin with empty databases.
+    [Sending while the endpoint stops](https://compze.net/Compze/Tessaging/_docs/readiness-and-waiting-sends.html#sending-while-the-endpoint-stops)
+- **Starting an endpoint inside a transaction now throws an `InvalidOperationException`,** before anything has started: starting
+  an endpoint can't take part in a transaction, since a rollback couldn't undo it. The start went ahead before, or failed
+  partway, and an endpoint whose start fails partway can't be started again.
+  - An application that starts an endpoint while a transaction is ambient gets the exception with this version: in a unit of
+    work, or in a `TransactionScope` of its own. Start the endpoint before the transaction begins, or after it has ended.
+  - The rejected start leaves the endpoint as it was, so the same endpoint can then be started outside the transaction.
+- **Fixed: work that a callback of an endpoint started and left running could fail once the endpoint stopped,** with the
+  `InvalidOperationException` "The current TransactionScope is already complete". It failed wherever it began a unit of work
+  or read the ambient transaction. This concerned:
+  - the handlers registered with `IBestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom`, such as one that starts
+    a monitor. The monitor's next read of a store could fail once the endpoint had stopped, before it was disposed;
+  - the work declared with `ExactlyOnceEndpointBuilder.OnHandoverRequested`.
+
+  Compze ran both inside a `TransactionScope` of its own, which whatever they started inherited. They now run inside none.
+  They no longer see the `AsyncLocal<T>` values of the code that built or started the endpoint either.
+
 ## 0.105.0-alpha
 
 - **A container with a `LocalTessagingEngine` and no endpoint now checks too that it can supply what its handlers and

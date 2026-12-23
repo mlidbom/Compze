@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.MicrosoftSql will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.106.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.105.0-alpha
 
 - **An exactly-once endpoint doesn't start while it still has to send a tessage whose type is gone from its code, and one goes on
