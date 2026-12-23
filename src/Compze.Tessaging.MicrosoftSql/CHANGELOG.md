@@ -4,6 +4,25 @@ All notable changes to Compze.Tessaging.MicrosoftSql will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.102.0-alpha
+
+- **Fixed: a process killed while it stored the id of a type new to the database could leave the id without the type's
+  spelling.** An endpoint that received a tevent of that type then stopped, and stopped again after each start, with
+  an exception saying that the type "is already recorded under interned id(s) …, but none of their stored spellings
+  resolve in this deployment".
+  The id and its spelling are now stored together or not at all. The fix is in
+  Compze.Internals.TypeIdentifiers.Interning.MicrosoftSql 0.73.1-alpha, which this package now requires.
+  - **Upgrading doesn't repair a database that already has such an id.** Two statements in the
+    [interner backend's changelog](https://github.com/mlidbom/Compze.TypeIdentifiers/blob/Compze.Internals.TypeIdentifiers.Interning.MicrosoftSql/v0.73.1-alpha/src/Compze.Internals.TypeIdentifiers.Interning.MicrosoftSql/CHANGELOG.md#0731-alpha)
+    delete it. Run them with every application that uses the database stopped.
+- **An endpoint stores the tessage types a peer handles with one `INSERT`,** where each type had an `INSERT` and a
+  parameter of its own. What is stored is the same.
+  - **Connecting to a peer is faster.** SQL Server compiled the old statement anew, in each database, whenever the number
+    of types changed. For 226 types, that first save took 174 to 192 ms, and takes 3 to 16 ms now. Later saves took 15 to
+    20 ms, and take 7 to 8 ms.
+  - **Fixed: an endpoint couldn't connect to a peer that handles more than about 2,100 types.** SQL Server allows a command
+    no more than 2,100 parameters.
+
 ## 0.101.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
