@@ -129,7 +129,12 @@ duplicate and drop it.
   it one after the other, and either order ends as one of those two. The reconciliation that strands reads the
   receiver's undelivered rows, numbered or not.
 - **The rejection that carries the receiver's mark** (0.54.0-alpha): a number the receiver admitted is durable, so the
-  sender's records and the receiver's still disagree only by what the sender didn't record as received.
+  sender's records and the receiver's still disagree only by what the sender didn't record as received, or by rows
+  that someone has deleted from the outbox since.
+- **Deleted rows:** a deleted row leaves a hole, as a stranded one does, which the declared predecessor crosses. Its number is
+  never given to another tessage, since the counter row still counts it. If the receiver had admitted it and the
+  acknowledgement was lost, the receiver's mark is above that predecessor, and the sender goes on from the mark: see
+  "The receiver's inbox admits only in stream order" in [the tevent delivery model](tevent-delivery-model.md#ordering).
 
 ### The windows
 

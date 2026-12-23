@@ -48,11 +48,8 @@ resource holds the tueries and tommands that go on from it, such as the next pag
     the type throws an `InvalidOperationException`, and leaves the tessage marked failed.
   - Typed reads skip it.
   - Once the endpoint has the type again, the tessage is read, reported and retried as any other.
-- **An endpoint doesn't start while its inbox holds a tessage it hasn't handled yet whose type is gone.** The tessage's
-  sender was promised that it would be handled. The error names the type. Start the endpoint with the type again, and
-  remove the type once those tessages are handled. A tevent published in a wrapper of another type than its own, such as an
-  interface it implements, doesn't prevent the start when only its own type is gone: it is marked failed, as a tessage
-  the endpoint can't deserialize.
+  - A tessage that isn't handled yet, or not sent yet, is another matter: the endpoint doesn't start without its type. See
+    [Deleting a tessage type](#deleting-a-tessage-type).
 - **Retry while the endpoint runs.** A retry posted before the endpoint has started, or after its stop has ended, is
   rejected.
 - **Not within a transaction.** As with every navigator of remote APIs, navigating within a transaction fails.
@@ -61,6 +58,57 @@ resource holds the tueries and tommands that go on from it, such as the next pag
 
 The administration API's tueries and tommands are only for `IAdministrationNavigator`, and the application's navigator
 doesn't take them, nor the other way round: the compiler keeps the two apart.
+
+## Deleting a tessage type
+
+An endpoint doesn't start while it has something left to do with a tessage whose type is gone from its code: deleted, or
+without its [type id](~/docs/type-ids.md). That is:
+
+- **a tevent or a tommand that it has yet to send,** to any endpoint, whether that endpoint is running, down, or gone for
+  good;
+- **a tessage it has received and not handled yet;**
+- **a [scheduled tevent](scheduled-tevents.md)** that it has yet to publish.
+
+It has promised to deliver or handle each of them, and it can't without the type. The start fails before the endpoint
+sends or handles anything, so the earlier version can go on where it was. The error names each type, says how many
+tessages wait, and for which endpoints, and what you can do.
+
+To delete a type without meeting that error:
+
+1. **Release a version that has the type, but no longer publishes, sends or schedules it.**
+2. **Wait until nothing of the type is left.** This lists what is left, for an endpoint named `Orders`, in its domain
+   database. PostgreSQL has `false` in place of the zeros after `IsReceived` and `IsStranded`:
+
+   ```sql
+   -- To send: by type and receiving endpoint. A tevent's type is listed inside that of its wrapper, such as PublisherTevent`1[[Sales.OrderPlaced, Sales]].
+   SELECT n.CurrentName, d.EndpointId, COUNT(*) AS Tessages
+   FROM Orders_OutboxTessages t
+   INNER JOIN Orders_OutboxTessageDispatching d ON d.TessageId = t.TessageId
+   INNER JOIN TypeIds n ON n.Id = t.TypeId
+   WHERE d.IsReceived = 0 AND d.IsStranded = 0
+   GROUP BY n.CurrentName, d.EndpointId;
+
+   -- To handle: by type. Scheduled tevents are listed as ScheduledTeventPublication, and have their type's id in their Body.
+   SELECT n.CurrentName, COUNT(*) AS Tessages
+   FROM Orders_InboxTessages t
+   INNER JOIN TypeIds n ON n.Id = t.TypeId
+   WHERE t.Status = 0
+   GROUP BY n.CurrentName;
+   ```
+
+3. **Release a version without the type.**
+
+When something is left that nobody needs any more, such as tevents for an endpoint that will never return, delete it with
+the SQL that the error gives. First stop every process that runs the endpoint, whatever its version: one that runs has the
+tessages in memory, and may still send or handle them. What the endpoint sends afterwards still arrives once and in order.
+
+These don't prevent the start:
+
+- **A tessage marked failed.** It is listed without its type, as described [above](#listing-and-retrying-failed-tessages).
+- **A tessage that will never be sent,** since the endpoint it was for no longer handles its type.
+- **A tevent whose own type is gone, but not the type of the wrapper it was published in,** such as a wrapper of an
+  interface it implements. It is sent as any other. One that was received is marked failed, as a tessage the endpoint can't
+  deserialize.
 
 ## Hearing of failures: administration tevents
 

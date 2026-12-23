@@ -53,6 +53,9 @@ handles it in a transaction that also records that it was handled, so its handle
   (below), or the endpoint preserves the order for each key instead: see [Ordering partitions](ordering-partitions.md). An
   application can take a key's partition offline, and its tessages then wait, unhandled, until it is back online: see
   [Offline ordering partitions](offline-ordering-partitions.md).
+- **An endpoint doesn't start while it still has to send a tessage whose type is gone from its code,** since it could then
+  neither send that one nor what comes after it. The same goes for what it has yet to handle, and for a scheduled tevent:
+  see [Deleting a tessage type](administration.md#deleting-a-tessage-type).
 - **A failing handler is retried, for 5 minutes unless the endpoint declares otherwise.** When a handler throws, its
   transaction rolls back and the tessage is retried: a few times at once, then with a delay that grows from a second
   up to a minute. The ordered tessages behind it wait. When its handling has failed
@@ -201,4 +204,5 @@ endpoint stops is handled when it next starts.
 
 - **Forgetting an endpoint.** An endpoint knows every endpoint it has discovered, and nothing yet makes it forget one. What
   is owed an endpoint that never returns waits for it: exactly-once tessages in the outbox, and best-effort tevents in
-  memory until the queue's bound fails the publishes.
+  memory until the queue's bound fails the publishes. While such tessages wait in the outbox, their types can't be deleted:
+  see [Deleting a tessage type](administration.md#deleting-a-tessage-type).
