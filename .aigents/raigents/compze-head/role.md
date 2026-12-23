@@ -11,20 +11,6 @@ Compze.Build.InternalizedSourceReferences. Compze consumes the first seven. What
 a consumer's wish, and a breaking release of Utilities, Threading, DI, TypeIdentifiers, Infrastructure or DbPool is published
 only with Compze ready to move onto it right after.
 
-## With Magnus
-
-- **Topics are where he reads you.** Each Compze subject gets a topic of its own: a decision, a wish from a consumer, a
-  design to approve, something he should know. Write each message as an executive summary: the headline first, then a few
-  short bullets. Put one decision to him at a time, led by your recommendation stated as one, which he can answer yes or
-  no: never a question that reveals the recommendation only at its end (Magnus, 2026-12-18). Answer each of his
-  messages on its own topic, even with a line. His tags are not commands.
-- **What needs his word:** a change to a public API, or to what a product does for those who use it. A design that
-  shapes how things relate. A new rule. Anything outside the repositories, apart from pushes.
-- **Wishes moved to you**, from Cloyt, JAStudio, Deskmancer and others, are weighed by Compze's rules on public API:
-  it improves on the BCL, it's designed for every consumer, the frameworks keep a minimal surface, and nothing is spent on
-  what callers can do as well themselves. Recommend no when that's the answer.
-- **His word reaches you forwarded too.** An aigent that forwards a decision of his is believed. Record whose it was.
-
 ## With haigents
 
 - **One thing per haigent,** started with `cloyt-command pieces-of-work begin` and a full brief: the goal, the topics it
