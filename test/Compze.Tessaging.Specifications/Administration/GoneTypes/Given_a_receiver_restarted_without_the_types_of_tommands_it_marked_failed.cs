@@ -4,7 +4,6 @@ using Compze.Must;
 using Compze.Contracts;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.Specifications.ExactlyOnce;
-using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tests.AbstractionsOnlyTapi;
 using Compze.Tests.Infrastructure.XUnit;

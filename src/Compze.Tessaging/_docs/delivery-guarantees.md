@@ -56,9 +56,10 @@ handles it in a transaction that also records that it was handled, so its handle
 - **A failing handler is retried, for 5 minutes unless the endpoint declares otherwise.** When a handler throws, its
   transaction rolls back and the tessage is retried: a few times at once, then with a delay that grows from a second
   up to a minute. The ordered tessages behind it wait. When its handling has failed
-  for 5 minutes, the tessage is marked failed, and isn't handled again, not after a restart either; the endpoint goes on
-  with the next. The time counts while the endpoint runs and can reach its database, across restarts: when the
-  endpoint can't reach its database, it is the endpoint that is failing, not the tessage, and nothing counts.
+  for 5 minutes, the tessage is marked failed, and isn't handled again, not after a restart either, until someone retries
+  it: see [Administering endpoints](administration.md). The endpoint goes on with the next. The time counts while the
+  endpoint runs and can reach its database, across restarts: when the endpoint can't reach its database, it is the
+  endpoint that is failing, not the tessage, and nothing counts.
 - **When to give up, declared on the endpoint:** its `RetryPolicy`, in an exactly-once declaration, or on its builder.
   `RetryPolicy.GiveUpAfter(...)` gives up after another time, and `RetryPolicy.RetryForever` never gives up on a tessage:
   the order is preserved, whatever that costs the tessages behind it.

@@ -1,7 +1,6 @@
 using System.Data.Common;
 using System.Globalization;
 using System.Diagnostics.CodeAnalysis;
-using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.SqlLayer;
 using Compze.Threading.ResourceAccess;
 using Compze.TypeIdentifiers;
