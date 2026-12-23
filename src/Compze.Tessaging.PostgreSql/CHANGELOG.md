@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.PostgreSql will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.103.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.102.0-alpha
 
 - **Fixed: a process killed while it stored the id of a type new to the database could leave the id without the type's
