@@ -80,3 +80,4 @@
 - [NuGet's cached feed index hides a just-served version](project_nugets_cached_feed_index_hides_a_just_served_version.md) — NU1102 minutes after a sibling release is served: restore once with --no-http-cache (2026-12-20)
 - [Tapi type names say their kind](feedback_tapi_type_names_say_their_kind.md) — *Resource or *Page, Get…/List…Tuery and …Tommand for every type of a tapi; the naming skill has the pairs (Magnus 2026-12-21)
 - [Link what exists on the internet](feedback_link_what_exists_on_the_internet.md) — whatever has a page, such as a setting, an account or a service, gets a direct, checked link where I name it (Magnus 2026-12-22: "Not Helpful(TM)")
+- [Answer by reading, not by building](feedback_answer_by_reading_not_by_building.md) — when the settings or the code answer a question, never build to confirm or measure it; ask Magnus first (2026-12-23: "this was a simple inspection task")
