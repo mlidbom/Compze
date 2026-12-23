@@ -5,8 +5,8 @@ using Compze.UnitOfWork;
 namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 
 ///<summary>Binds a handler that takes its dependencies as parameters to what it runs in, a <typeparamref name="TContext"/>, which<br/>
-/// supplies them. Every registration form with such parameters goes through here, so this is the one place that decides what a<br/>
-/// handler's parameter receives, and which of them the container must supply.</summary>
+/// supplies them. It decides what each parameter receives, and which of them the container must supply. Every registrar's forms<br/>
+/// bind through it but those of at-least-once tommands, which bind in two steps.</summary>
 ///<remarks>A parameter of the type <typeparamref name="TContext"/> receives what the handler runs in, so a handler that runs in a<br/>
 /// unit of work can take the <see cref="IUnitOfWorkResolver"/> beside its components. The container can't supply that one: it<br/>
 /// doesn't know which transaction its scope is paired with.</remarks>

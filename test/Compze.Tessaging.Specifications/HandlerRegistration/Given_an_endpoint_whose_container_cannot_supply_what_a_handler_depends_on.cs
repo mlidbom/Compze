@@ -140,8 +140,8 @@ public class Given_an_endpoint_whose_container_cannot_supply_what_a_handler_depe
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
         .RequireTessagingSpecificationTypeMappings()
         .Register(Scoped.For<Complete>().CreatedBy(() => new Complete()),
-                  Scoped.For<Incomplete>().CreatedBy((IUnregistered it) => new Incomplete(it)),
-                  Scoped.For<IndirectlyIncomplete>().CreatedBy((Incomplete it) => new IndirectlyIncomplete(it)));
+                  Scoped.For<Incomplete>().CreatedBy((IUnregistered _) => new Incomplete()),
+                  Scoped.For<IndirectlyIncomplete>().CreatedBy((Incomplete _) => new IndirectlyIncomplete()));
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => _declare(endpoint);
    }
@@ -150,13 +150,6 @@ public class Given_an_endpoint_whose_container_cannot_supply_what_a_handler_depe
 
    interface IUnregistered;
 
-   sealed class Incomplete(IUnregistered unregistered)
-   {
-      internal IUnregistered Unregistered { get; } = unregistered;
-   }
-
-   sealed class IndirectlyIncomplete(Incomplete incomplete)
-   {
-      internal Incomplete Incomplete { get; } = incomplete;
-   }
+   sealed class Incomplete;
+   sealed class IndirectlyIncomplete;
 }
