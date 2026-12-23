@@ -1,3 +1,4 @@
+using System.Transactions;
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting._private;
@@ -89,6 +90,8 @@ public class EndpointHost : IEndpointHost
 
    public async Task StartAsync(CancellationToken cancellationToken = default)
    {
+      State.Assert(Transaction.Current == null,
+                   () => "The host was started inside a transaction, and starting its endpoints can't take part in one: it claims each endpoint, announces it and begins to handle tessages, none of which a rollback would undo. Nothing has started. Start it outside the transaction.");
       State.Assert(!_isStarted, Endpoints.None(endpoint => endpoint.IsRunning));
       this.Log().Info($"Starting with {Endpoints.Count} endpoint(s)");
 

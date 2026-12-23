@@ -182,6 +182,9 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   *sending*. An announced address is therefore always one that is listening. When `StartAsync` completes the endpoint
   has started; finding the other endpoints goes on from there, and
   [readiness](readiness-and-waiting-sends.md) awaits it.
+- **Not inside a transaction.** Starting an endpoint, or a host, inside a transaction throws an
+  `InvalidOperationException` before anything has started, since a rollback couldn't undo a start. The same endpoint or
+  host can then be started outside the transaction.
 - **Cancelling a start.** Cancelling the token passed to `StartAsync` before the start completes stops the endpoint, as
   a stop with a cancelled token does: its address is retracted, and it stops listening. The start then throws
   `OperationCanceledException`. An exactly-once endpoint holds its process lock until it is disposed, as after any

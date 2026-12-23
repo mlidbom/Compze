@@ -1,3 +1,4 @@
+using System.Transactions;
 using Compze.Internals.UnitOfWork;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.Discovery._private;
@@ -124,6 +125,8 @@ public abstract partial class Endpoint : IEndpoint
 
    public async Task StartAsync(CancellationToken cancellationToken = default)
    {
+      State.Assert(Transaction.Current == null,
+                   $"Endpoint '{_configuration.Name}' ({Id}) was started inside a transaction, and starting an endpoint can't take part in one: it claims the endpoint, announces it and begins to handle tessages, none of which a rollback would undo. Nothing has started. Start it outside the transaction.");
       Task? stopping;
       try
       {

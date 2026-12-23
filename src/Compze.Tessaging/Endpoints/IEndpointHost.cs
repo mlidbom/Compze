@@ -57,6 +57,8 @@ public interface IEndpointHost : IAsyncDisposable
     /// The start then throws an <see cref="OperationCanceledException"/> once they have stopped, or, when an endpoint failed to<br/>
     /// start or to stop, an <see cref="AggregateException"/> of those failures, whose message names them as above.</remarks>
     ///<param name="cancellationToken">Cancels the start, such as when the application is shut down while its endpoints start.</param>
+    ///<exception cref="InvalidOperationException">It was called inside a transaction, which starting endpoints can't take part in. It<br/>
+    /// throws before anything has started, and the host can then be started outside the transaction.</exception>
     Task StartAsync(CancellationToken cancellationToken = default);
 
     ///<summary>Reports the hosted endpoints' stop outcomes. If an endpoint reports a fatal failure while work is still<br/>

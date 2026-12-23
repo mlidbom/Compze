@@ -62,6 +62,9 @@ public interface IEndpoint : IAsyncDisposable
    /// <see cref="ExactlyOnceEndpointBuilder.OnHandoverRequested"/>: the start throws an exception that says so, and<br/>
    /// <see cref="Stopped"/> completes once the handover has ended.</remarks>
    ///<param name="cancellationToken">Cancels the start, such as when the application is shut down while its endpoints start.</param>
+   ///<exception cref="InvalidOperationException">It was called inside a transaction, which starting an endpoint can't take part in. It<br/>
+   /// throws before anything has started, and the endpoint can then be started outside the transaction. It throws this too for<br/>
+   /// an endpoint that has stopped.</exception>
    ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
    ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint had<br/>
    /// started, and the endpoint has stopped; or a stop that the application requested meanwhile, by a call of <see cref="StopAsync"/> or a<br/>
