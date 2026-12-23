@@ -1,6 +1,7 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.TessageTypes;
+using static Compze.Tessaging.Engine.HandlerRegistration._private.HandlerBinder<Compze.DependencyInjection.Abstractions.IScopeResolver>;
 
 namespace Compze.Tessaging.TessageBus._private;
 
@@ -11,28 +12,18 @@ sealed class TeventObservationRegistrar : HandlerRegistrar, ITeventObservationRe
    internal TeventObservationRegistrar(Action<TeventObserverRegistration> addObserver) => _addObserver = addObserver;
 
    public ITeventObservationRegistrar ForTevent<TTevent>(Func<TTevent, IScopeResolver, Task> observer) where TTevent : ITevent =>
-      Add(TeventObserverRegistration.ForEachTevent(observer));
+      Register(TeventObserverRegistration.ForEachTevent(Bind(observer)));
 
-   //One dispatch path: a synchronous observer is an async one whose task has completed by the time it returns.
    public ITeventObservationRegistrar ForTevent<TTevent>(Action<TTevent, IScopeResolver> observer) where TTevent : ITevent =>
-      ForTevent<TTevent>((tevent, scope) =>
-      {
-         observer(tevent, scope);
-         return Task.CompletedTask;
-      });
+      Register(TeventObserverRegistration.ForEachTevent(Bind(observer)));
 
    public ITeventObservationRegistrar ForTeventsPerUnitOfWork<TTevent>(Func<IReadOnlyList<TTevent>, IScopeResolver, Task> observer) where TTevent : ITevent =>
-      Add(TeventObserverRegistration.ForTeventsPerUnitOfWork(observer));
+      Register(TeventObserverRegistration.ForTeventsPerUnitOfWork(Bind(observer)));
 
-   //One dispatch path, as for ForTevent.
    public ITeventObservationRegistrar ForTeventsPerUnitOfWork<TTevent>(Action<IReadOnlyList<TTevent>, IScopeResolver> observer) where TTevent : ITevent =>
-      ForTeventsPerUnitOfWork<TTevent>((tevents, scope) =>
-      {
-         observer(tevents, scope);
-         return Task.CompletedTask;
-      });
+      Register(TeventObserverRegistration.ForTeventsPerUnitOfWork(Bind(observer)));
 
-   TeventObservationRegistrar Add(TeventObserverRegistration observer)
+   public ITeventObservationRegistrar Register(TeventObserverRegistration observer)
    {
       AssertCallbackActive();
       _addObserver(observer);

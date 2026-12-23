@@ -1,3 +1,4 @@
+using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.TessageTypes;
 using Compze.UnitOfWork;
 
@@ -45,4 +46,8 @@ public interface IExactlyOnceTeventHandlerRegistrar
    /// only participation handlers registered in a synchronous form: a participation handler of a taggregate's tevents, in the<br/>
    /// taggregate's own endpoint, is registered in this form. An endpoint's inbox runs either form.</summary>
    IExactlyOnceTeventHandlerRegistrar ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTevent : ITevent;
+
+   ///<summary>Registers <paramref name="handler"/>, as every form that takes the handler's dependencies as parameters does:<br/>
+   /// <see cref="IExactlyOnceTeventHandlerRegistrarMI"/>.</summary>
+   internal IExactlyOnceTeventHandlerRegistrar Register<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTevent : ITevent;
 }

@@ -1,5 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus.AtLeastOnce;
@@ -410,60 +411,60 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
          => registrar.Register(Bind(handler ?? throw new ArgumentNullException(nameof(handler))), policy);
    }
 
-   static Func<TTommand, IScopeResolver, Func<TResult>> Bind<TTommand, TResult>(Func<TTommand, TResult> handler)
-      => (tommand, _) => () => handler(tommand);
+   static BoundHandler<Func<TTommand, IScopeResolver, Func<TResult>>> Bind<TTommand, TResult>(Func<TTommand, TResult> handler)
+      => new((tommand, _) => () => handler(tommand), []);
 
-   static Func<TTommand, IScopeResolver, Func<TResult>> Bind<TTommand, TDependency1, TResult>(Func<TTommand, TDependency1, TResult> handler)
+   static BoundHandler<Func<TTommand, IScopeResolver, Func<TResult>>> Bind<TTommand, TDependency1, TResult>(Func<TTommand, TDependency1, TResult> handler)
       where TDependency1 : class
-      => (tommand, scope) =>
+      => new((tommand, scope) =>
       {
          var dependency1 = scope.Resolve<TDependency1>();
          return () => handler(tommand, dependency1);
-      };
+      }, [typeof(TDependency1)]);
 
-   static Func<TTommand, IScopeResolver, Func<TResult>> Bind<TTommand, TDependency1, TDependency2, TResult>(Func<TTommand, TDependency1, TDependency2, TResult> handler)
+   static BoundHandler<Func<TTommand, IScopeResolver, Func<TResult>>> Bind<TTommand, TDependency1, TDependency2, TResult>(Func<TTommand, TDependency1, TDependency2, TResult> handler)
       where TDependency1 : class
       where TDependency2 : class
-      => (tommand, scope) =>
+      => new((tommand, scope) =>
       {
          var dependency1 = scope.Resolve<TDependency1>();
          var dependency2 = scope.Resolve<TDependency2>();
          return () => handler(tommand, dependency1, dependency2);
-      };
+      }, [typeof(TDependency1), typeof(TDependency2)]);
 
-   static Func<TTommand, IScopeResolver, Func<TResult>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TResult> handler)
+   static BoundHandler<Func<TTommand, IScopeResolver, Func<TResult>>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TResult> handler)
       where TDependency1 : class
       where TDependency2 : class
       where TDependency3 : class
-      => (tommand, scope) =>
+      => new((tommand, scope) =>
       {
          var dependency1 = scope.Resolve<TDependency1>();
          var dependency2 = scope.Resolve<TDependency2>();
          var dependency3 = scope.Resolve<TDependency3>();
          return () => handler(tommand, dependency1, dependency2, dependency3);
-      };
+      }, [typeof(TDependency1), typeof(TDependency2), typeof(TDependency3)]);
 
-   static Func<TTommand, IScopeResolver, Func<TResult>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TResult> handler)
+   static BoundHandler<Func<TTommand, IScopeResolver, Func<TResult>>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TResult> handler)
       where TDependency1 : class
       where TDependency2 : class
       where TDependency3 : class
       where TDependency4 : class
-      => (tommand, scope) =>
+      => new((tommand, scope) =>
       {
          var dependency1 = scope.Resolve<TDependency1>();
          var dependency2 = scope.Resolve<TDependency2>();
          var dependency3 = scope.Resolve<TDependency3>();
          var dependency4 = scope.Resolve<TDependency4>();
          return () => handler(tommand, dependency1, dependency2, dependency3, dependency4);
-      };
+      }, [typeof(TDependency1), typeof(TDependency2), typeof(TDependency3), typeof(TDependency4)]);
 
-   static Func<TTommand, IScopeResolver, Func<TResult>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TResult> handler)
+   static BoundHandler<Func<TTommand, IScopeResolver, Func<TResult>>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TResult> handler)
       where TDependency1 : class
       where TDependency2 : class
       where TDependency3 : class
       where TDependency4 : class
       where TDependency5 : class
-      => (tommand, scope) =>
+      => new((tommand, scope) =>
       {
          var dependency1 = scope.Resolve<TDependency1>();
          var dependency2 = scope.Resolve<TDependency2>();
@@ -471,16 +472,16 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
          var dependency4 = scope.Resolve<TDependency4>();
          var dependency5 = scope.Resolve<TDependency5>();
          return () => handler(tommand, dependency1, dependency2, dependency3, dependency4, dependency5);
-      };
+      }, [typeof(TDependency1), typeof(TDependency2), typeof(TDependency3), typeof(TDependency4), typeof(TDependency5)]);
 
-   static Func<TTommand, IScopeResolver, Func<TResult>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TResult> handler)
+   static BoundHandler<Func<TTommand, IScopeResolver, Func<TResult>>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TResult> handler)
       where TDependency1 : class
       where TDependency2 : class
       where TDependency3 : class
       where TDependency4 : class
       where TDependency5 : class
       where TDependency6 : class
-      => (tommand, scope) =>
+      => new((tommand, scope) =>
       {
          var dependency1 = scope.Resolve<TDependency1>();
          var dependency2 = scope.Resolve<TDependency2>();
@@ -489,9 +490,9 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
          var dependency5 = scope.Resolve<TDependency5>();
          var dependency6 = scope.Resolve<TDependency6>();
          return () => handler(tommand, dependency1, dependency2, dependency3, dependency4, dependency5, dependency6);
-      };
+      }, [typeof(TDependency1), typeof(TDependency2), typeof(TDependency3), typeof(TDependency4), typeof(TDependency5), typeof(TDependency6)]);
 
-   static Func<TTommand, IScopeResolver, Func<TResult>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TResult> handler)
+   static BoundHandler<Func<TTommand, IScopeResolver, Func<TResult>>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TResult> handler)
       where TDependency1 : class
       where TDependency2 : class
       where TDependency3 : class
@@ -499,7 +500,7 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
       where TDependency5 : class
       where TDependency6 : class
       where TDependency7 : class
-      => (tommand, scope) =>
+      => new((tommand, scope) =>
       {
          var dependency1 = scope.Resolve<TDependency1>();
          var dependency2 = scope.Resolve<TDependency2>();
@@ -509,9 +510,9 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
          var dependency6 = scope.Resolve<TDependency6>();
          var dependency7 = scope.Resolve<TDependency7>();
          return () => handler(tommand, dependency1, dependency2, dependency3, dependency4, dependency5, dependency6, dependency7);
-      };
+      }, [typeof(TDependency1), typeof(TDependency2), typeof(TDependency3), typeof(TDependency4), typeof(TDependency5), typeof(TDependency6), typeof(TDependency7)]);
 
-   static Func<TTommand, IScopeResolver, Func<TResult>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TResult> handler)
+   static BoundHandler<Func<TTommand, IScopeResolver, Func<TResult>>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TResult> handler)
       where TDependency1 : class
       where TDependency2 : class
       where TDependency3 : class
@@ -520,7 +521,7 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
       where TDependency6 : class
       where TDependency7 : class
       where TDependency8 : class
-      => (tommand, scope) =>
+      => new((tommand, scope) =>
       {
          var dependency1 = scope.Resolve<TDependency1>();
          var dependency2 = scope.Resolve<TDependency2>();
@@ -531,9 +532,9 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
          var dependency7 = scope.Resolve<TDependency7>();
          var dependency8 = scope.Resolve<TDependency8>();
          return () => handler(tommand, dependency1, dependency2, dependency3, dependency4, dependency5, dependency6, dependency7, dependency8);
-      };
+      }, [typeof(TDependency1), typeof(TDependency2), typeof(TDependency3), typeof(TDependency4), typeof(TDependency5), typeof(TDependency6), typeof(TDependency7), typeof(TDependency8)]);
 
-   static Func<TTommand, IScopeResolver, Func<TResult>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TResult> handler)
+   static BoundHandler<Func<TTommand, IScopeResolver, Func<TResult>>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TResult> handler)
       where TDependency1 : class
       where TDependency2 : class
       where TDependency3 : class
@@ -543,7 +544,7 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
       where TDependency7 : class
       where TDependency8 : class
       where TDependency9 : class
-      => (tommand, scope) =>
+      => new((tommand, scope) =>
       {
          var dependency1 = scope.Resolve<TDependency1>();
          var dependency2 = scope.Resolve<TDependency2>();
@@ -555,9 +556,9 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
          var dependency8 = scope.Resolve<TDependency8>();
          var dependency9 = scope.Resolve<TDependency9>();
          return () => handler(tommand, dependency1, dependency2, dependency3, dependency4, dependency5, dependency6, dependency7, dependency8, dependency9);
-      };
+      }, [typeof(TDependency1), typeof(TDependency2), typeof(TDependency3), typeof(TDependency4), typeof(TDependency5), typeof(TDependency6), typeof(TDependency7), typeof(TDependency8), typeof(TDependency9)]);
 
-   static Func<TTommand, IScopeResolver, Func<TResult>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TResult> handler)
+   static BoundHandler<Func<TTommand, IScopeResolver, Func<TResult>>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TResult> handler)
       where TDependency1 : class
       where TDependency2 : class
       where TDependency3 : class
@@ -568,7 +569,7 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
       where TDependency8 : class
       where TDependency9 : class
       where TDependency10 : class
-      => (tommand, scope) =>
+      => new((tommand, scope) =>
       {
          var dependency1 = scope.Resolve<TDependency1>();
          var dependency2 = scope.Resolve<TDependency2>();
@@ -581,9 +582,9 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
          var dependency9 = scope.Resolve<TDependency9>();
          var dependency10 = scope.Resolve<TDependency10>();
          return () => handler(tommand, dependency1, dependency2, dependency3, dependency4, dependency5, dependency6, dependency7, dependency8, dependency9, dependency10);
-      };
+      }, [typeof(TDependency1), typeof(TDependency2), typeof(TDependency3), typeof(TDependency4), typeof(TDependency5), typeof(TDependency6), typeof(TDependency7), typeof(TDependency8), typeof(TDependency9), typeof(TDependency10)]);
 
-   static Func<TTommand, IScopeResolver, Func<TResult>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TResult> handler)
+   static BoundHandler<Func<TTommand, IScopeResolver, Func<TResult>>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TResult> handler)
       where TDependency1 : class
       where TDependency2 : class
       where TDependency3 : class
@@ -595,7 +596,7 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
       where TDependency9 : class
       where TDependency10 : class
       where TDependency11 : class
-      => (tommand, scope) =>
+      => new((tommand, scope) =>
       {
          var dependency1 = scope.Resolve<TDependency1>();
          var dependency2 = scope.Resolve<TDependency2>();
@@ -609,9 +610,9 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
          var dependency10 = scope.Resolve<TDependency10>();
          var dependency11 = scope.Resolve<TDependency11>();
          return () => handler(tommand, dependency1, dependency2, dependency3, dependency4, dependency5, dependency6, dependency7, dependency8, dependency9, dependency10, dependency11);
-      };
+      }, [typeof(TDependency1), typeof(TDependency2), typeof(TDependency3), typeof(TDependency4), typeof(TDependency5), typeof(TDependency6), typeof(TDependency7), typeof(TDependency8), typeof(TDependency9), typeof(TDependency10), typeof(TDependency11)]);
 
-   static Func<TTommand, IScopeResolver, Func<TResult>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TResult> handler)
+   static BoundHandler<Func<TTommand, IScopeResolver, Func<TResult>>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TResult> handler)
       where TDependency1 : class
       where TDependency2 : class
       where TDependency3 : class
@@ -624,7 +625,7 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
       where TDependency10 : class
       where TDependency11 : class
       where TDependency12 : class
-      => (tommand, scope) =>
+      => new((tommand, scope) =>
       {
          var dependency1 = scope.Resolve<TDependency1>();
          var dependency2 = scope.Resolve<TDependency2>();
@@ -639,9 +640,9 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
          var dependency11 = scope.Resolve<TDependency11>();
          var dependency12 = scope.Resolve<TDependency12>();
          return () => handler(tommand, dependency1, dependency2, dependency3, dependency4, dependency5, dependency6, dependency7, dependency8, dependency9, dependency10, dependency11, dependency12);
-      };
+      }, [typeof(TDependency1), typeof(TDependency2), typeof(TDependency3), typeof(TDependency4), typeof(TDependency5), typeof(TDependency6), typeof(TDependency7), typeof(TDependency8), typeof(TDependency9), typeof(TDependency10), typeof(TDependency11), typeof(TDependency12)]);
 
-   static Func<TTommand, IScopeResolver, Func<TResult>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TResult> handler)
+   static BoundHandler<Func<TTommand, IScopeResolver, Func<TResult>>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TResult> handler)
       where TDependency1 : class
       where TDependency2 : class
       where TDependency3 : class
@@ -655,7 +656,7 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
       where TDependency11 : class
       where TDependency12 : class
       where TDependency13 : class
-      => (tommand, scope) =>
+      => new((tommand, scope) =>
       {
          var dependency1 = scope.Resolve<TDependency1>();
          var dependency2 = scope.Resolve<TDependency2>();
@@ -671,9 +672,9 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
          var dependency12 = scope.Resolve<TDependency12>();
          var dependency13 = scope.Resolve<TDependency13>();
          return () => handler(tommand, dependency1, dependency2, dependency3, dependency4, dependency5, dependency6, dependency7, dependency8, dependency9, dependency10, dependency11, dependency12, dependency13);
-      };
+      }, [typeof(TDependency1), typeof(TDependency2), typeof(TDependency3), typeof(TDependency4), typeof(TDependency5), typeof(TDependency6), typeof(TDependency7), typeof(TDependency8), typeof(TDependency9), typeof(TDependency10), typeof(TDependency11), typeof(TDependency12), typeof(TDependency13)]);
 
-   static Func<TTommand, IScopeResolver, Func<TResult>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TResult> handler)
+   static BoundHandler<Func<TTommand, IScopeResolver, Func<TResult>>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TResult> handler)
       where TDependency1 : class
       where TDependency2 : class
       where TDependency3 : class
@@ -688,7 +689,7 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
       where TDependency12 : class
       where TDependency13 : class
       where TDependency14 : class
-      => (tommand, scope) =>
+      => new((tommand, scope) =>
       {
          var dependency1 = scope.Resolve<TDependency1>();
          var dependency2 = scope.Resolve<TDependency2>();
@@ -705,9 +706,9 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
          var dependency13 = scope.Resolve<TDependency13>();
          var dependency14 = scope.Resolve<TDependency14>();
          return () => handler(tommand, dependency1, dependency2, dependency3, dependency4, dependency5, dependency6, dependency7, dependency8, dependency9, dependency10, dependency11, dependency12, dependency13, dependency14);
-      };
+      }, [typeof(TDependency1), typeof(TDependency2), typeof(TDependency3), typeof(TDependency4), typeof(TDependency5), typeof(TDependency6), typeof(TDependency7), typeof(TDependency8), typeof(TDependency9), typeof(TDependency10), typeof(TDependency11), typeof(TDependency12), typeof(TDependency13), typeof(TDependency14)]);
 
-   static Func<TTommand, IScopeResolver, Func<TResult>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TDependency15, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TDependency15, TResult> handler)
+   static BoundHandler<Func<TTommand, IScopeResolver, Func<TResult>>> Bind<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TDependency15, TResult>(Func<TTommand, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TDependency15, TResult> handler)
       where TDependency1 : class
       where TDependency2 : class
       where TDependency3 : class
@@ -723,7 +724,7 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
       where TDependency13 : class
       where TDependency14 : class
       where TDependency15 : class
-      => (tommand, scope) =>
+      => new((tommand, scope) =>
       {
          var dependency1 = scope.Resolve<TDependency1>();
          var dependency2 = scope.Resolve<TDependency2>();
@@ -741,5 +742,5 @@ public static class INonTransactionalAtLeastOnceTommandHandlerRegistrarMI
          var dependency14 = scope.Resolve<TDependency14>();
          var dependency15 = scope.Resolve<TDependency15>();
          return () => handler(tommand, dependency1, dependency2, dependency3, dependency4, dependency5, dependency6, dependency7, dependency8, dependency9, dependency10, dependency11, dependency12, dependency13, dependency14, dependency15);
-      };
+      }, [typeof(TDependency1), typeof(TDependency2), typeof(TDependency3), typeof(TDependency4), typeof(TDependency5), typeof(TDependency6), typeof(TDependency7), typeof(TDependency8), typeof(TDependency9), typeof(TDependency10), typeof(TDependency11), typeof(TDependency12), typeof(TDependency13), typeof(TDependency14), typeof(TDependency15)]);
 }

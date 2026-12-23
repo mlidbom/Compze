@@ -1,3 +1,4 @@
+using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.UnitOfWork;
@@ -45,4 +46,8 @@ public interface IDeferredTommandHandlerRegistrar
    /// for a handler that waits on nothing it could give up.</summary>
    IDeferredTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, Task> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTommand : IExactlyOnceTommand
       => ForTommand<TTommand>((tommand, unitOfWork, _) => handler(tommand, unitOfWork), order, transactionTimeout);
+
+   ///<summary>Registers <paramref name="handler"/>, as every form that takes the handler's dependencies as parameters does:<br/>
+   /// <see cref="IDeferredTommandHandlerRegistrarMI"/>.</summary>
+   internal IDeferredTommandHandlerRegistrar Register<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTommand : IExactlyOnceTommand;
 }

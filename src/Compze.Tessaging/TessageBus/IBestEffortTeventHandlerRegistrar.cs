@@ -1,3 +1,4 @@
+using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.TessageTypes;
 using Compze.UnitOfWork;
 
@@ -38,4 +39,8 @@ public interface IBestEffortTeventHandlerRegistrar
    /// A synchronous publish, such as <see cref="IUnitOfWorkTeventPublisher.Publish"/> and every publish of a taggregate's tevent, runs<br/>
    /// only participation handlers registered in a synchronous form.</summary>
    IBestEffortTeventHandlerRegistrar ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTevent : ITevent;
+
+   ///<summary>Registers <paramref name="handler"/>, as every form that takes the handler's dependencies as parameters does:<br/>
+   /// <see cref="IBestEffortTeventHandlerRegistrarMI"/>.</summary>
+   internal IBestEffortTeventHandlerRegistrar Register<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTevent : ITevent;
 }

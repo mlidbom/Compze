@@ -10,12 +10,12 @@ sealed class NonTransactionalTommandHandlerRegistrar(TessageHandlerRegistrations
    readonly TessageHandlerRegistrations _registrations = registrations;
 
    INonTransactionalAtLeastOnceTommandHandlerRegistrar INonTransactionalAtLeastOnceTommandHandlerRegistrar.Register<TTommand>(
-      Func<TTommand, IScopeResolver, Func<TommandHandlerResult>> bind, TommandExecutionPolicy<TTommand> policy) =>
-      Register<TTommand>(NonTransactionalTommandRegistration.Create(bind, policy));
+      BoundHandler<Func<TTommand, IScopeResolver, Func<TommandHandlerResult>>> handler, TommandExecutionPolicy<TTommand> policy) =>
+      Register<TTommand>(NonTransactionalTommandRegistration.Create(handler, policy));
 
    INonTransactionalAtLeastOnceTommandHandlerRegistrar INonTransactionalAtLeastOnceTommandHandlerRegistrar.Register<TTommand>(
-      Func<TTommand, IScopeResolver, Func<Task<TommandHandlerResult>>> bind, TommandExecutionPolicy<TTommand> policy) =>
-      Register<TTommand>(NonTransactionalTommandRegistration.Create(bind, policy));
+      BoundHandler<Func<TTommand, IScopeResolver, Func<Task<TommandHandlerResult>>>> handler, TommandExecutionPolicy<TTommand> policy) =>
+      Register<TTommand>(NonTransactionalTommandRegistration.Create(handler, policy));
 
    INonTransactionalAtLeastOnceTommandHandlerRegistrar Register<TTommand>(NonTransactionalTommandRegistration registration) where TTommand : IAtLeastOnceTommand
    {

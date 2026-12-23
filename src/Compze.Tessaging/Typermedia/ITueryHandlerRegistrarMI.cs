@@ -1,5 +1,7 @@
-using Compze.DependencyInjection;
+using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.TessageTypes;
+using static Compze.Tessaging.Engine.HandlerRegistration._private.HandlerBinder<Compze.DependencyInjection.Abstractions.IScopeResolver>;
 
 namespace Compze.Tessaging.Typermedia;
 
@@ -12,27 +14,27 @@ public static class ITueryHandlerRegistrarMI
          Func<TTuery, TResult> handler)
          where TTuery : ITuery<TResult>
          where TResult : class
-         => @this.ForTuery<TTuery, TResult>((tuery, _) => handler(tuery));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TResult>(
          Func<TTuery, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
          where TResult : class
-         => @this.ForTuery<TTuery, TResult>((tuery, _) => handler(tuery));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TResult>(
          Func<TTuery, TDependency1, TResult> handler)
          where TTuery : ITuery<TResult>
          where TResult : class
          where TDependency1 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TResult>(
          Func<TTuery, TDependency1, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
          where TResult : class
          where TDependency1 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TResult>(
          Func<TTuery, TDependency1, TDependency2, TResult> handler)
@@ -40,7 +42,7 @@ public static class ITueryHandlerRegistrarMI
          where TResult : class
          where TDependency1 : class
          where TDependency2 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TResult>(
          Func<TTuery, TDependency1, TDependency2, Task<TResult>> handler)
@@ -48,7 +50,7 @@ public static class ITueryHandlerRegistrarMI
          where TResult : class
          where TDependency1 : class
          where TDependency2 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TResult> handler)
@@ -57,7 +59,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, Task<TResult>> handler)
@@ -66,7 +68,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TResult> handler)
@@ -76,7 +78,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency2 : class
          where TDependency3 : class
          where TDependency4 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, Task<TResult>> handler)
@@ -86,7 +88,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency2 : class
          where TDependency3 : class
          where TDependency4 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TResult> handler)
@@ -97,7 +99,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency3 : class
          where TDependency4 : class
          where TDependency5 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, Task<TResult>> handler)
@@ -108,7 +110,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency3 : class
          where TDependency4 : class
          where TDependency5 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TResult> handler)
@@ -120,7 +122,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency4 : class
          where TDependency5 : class
          where TDependency6 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, Task<TResult>> handler)
@@ -132,7 +134,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency4 : class
          where TDependency5 : class
          where TDependency6 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TResult> handler)
@@ -145,7 +147,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency5 : class
          where TDependency6 : class
          where TDependency7 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, Task<TResult>> handler)
@@ -158,7 +160,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency5 : class
          where TDependency6 : class
          where TDependency7 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TResult> handler)
@@ -172,7 +174,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency6 : class
          where TDependency7 : class
          where TDependency8 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>(), scope.Resolve<TDependency8>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, Task<TResult>> handler)
@@ -186,7 +188,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency6 : class
          where TDependency7 : class
          where TDependency8 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>(), scope.Resolve<TDependency8>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TResult> handler)
@@ -201,7 +203,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency7 : class
          where TDependency8 : class
          where TDependency9 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>(), scope.Resolve<TDependency8>(), scope.Resolve<TDependency9>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, Task<TResult>> handler)
@@ -216,7 +218,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency7 : class
          where TDependency8 : class
          where TDependency9 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>(), scope.Resolve<TDependency8>(), scope.Resolve<TDependency9>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TResult> handler)
@@ -232,7 +234,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency8 : class
          where TDependency9 : class
          where TDependency10 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>(), scope.Resolve<TDependency8>(), scope.Resolve<TDependency9>(), scope.Resolve<TDependency10>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, Task<TResult>> handler)
@@ -248,7 +250,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency8 : class
          where TDependency9 : class
          where TDependency10 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>(), scope.Resolve<TDependency8>(), scope.Resolve<TDependency9>(), scope.Resolve<TDependency10>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TResult> handler)
@@ -265,7 +267,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency9 : class
          where TDependency10 : class
          where TDependency11 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>(), scope.Resolve<TDependency8>(), scope.Resolve<TDependency9>(), scope.Resolve<TDependency10>(), scope.Resolve<TDependency11>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, Task<TResult>> handler)
@@ -282,7 +284,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency9 : class
          where TDependency10 : class
          where TDependency11 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>(), scope.Resolve<TDependency8>(), scope.Resolve<TDependency9>(), scope.Resolve<TDependency10>(), scope.Resolve<TDependency11>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TResult> handler)
@@ -300,7 +302,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency10 : class
          where TDependency11 : class
          where TDependency12 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>(), scope.Resolve<TDependency8>(), scope.Resolve<TDependency9>(), scope.Resolve<TDependency10>(), scope.Resolve<TDependency11>(), scope.Resolve<TDependency12>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, Task<TResult>> handler)
@@ -318,7 +320,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency10 : class
          where TDependency11 : class
          where TDependency12 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>(), scope.Resolve<TDependency8>(), scope.Resolve<TDependency9>(), scope.Resolve<TDependency10>(), scope.Resolve<TDependency11>(), scope.Resolve<TDependency12>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TResult> handler)
@@ -337,7 +339,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency11 : class
          where TDependency12 : class
          where TDependency13 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>(), scope.Resolve<TDependency8>(), scope.Resolve<TDependency9>(), scope.Resolve<TDependency10>(), scope.Resolve<TDependency11>(), scope.Resolve<TDependency12>(), scope.Resolve<TDependency13>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, Task<TResult>> handler)
@@ -356,7 +358,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency11 : class
          where TDependency12 : class
          where TDependency13 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>(), scope.Resolve<TDependency8>(), scope.Resolve<TDependency9>(), scope.Resolve<TDependency10>(), scope.Resolve<TDependency11>(), scope.Resolve<TDependency12>(), scope.Resolve<TDependency13>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TResult> handler)
@@ -376,7 +378,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency12 : class
          where TDependency13 : class
          where TDependency14 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>(), scope.Resolve<TDependency8>(), scope.Resolve<TDependency9>(), scope.Resolve<TDependency10>(), scope.Resolve<TDependency11>(), scope.Resolve<TDependency12>(), scope.Resolve<TDependency13>(), scope.Resolve<TDependency14>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, Task<TResult>> handler)
@@ -396,7 +398,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency12 : class
          where TDependency13 : class
          where TDependency14 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>(), scope.Resolve<TDependency8>(), scope.Resolve<TDependency9>(), scope.Resolve<TDependency10>(), scope.Resolve<TDependency11>(), scope.Resolve<TDependency12>(), scope.Resolve<TDependency13>(), scope.Resolve<TDependency14>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TDependency15, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TDependency15, TResult> handler)
@@ -417,7 +419,7 @@ public static class ITueryHandlerRegistrarMI
          where TDependency13 : class
          where TDependency14 : class
          where TDependency15 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>(), scope.Resolve<TDependency8>(), scope.Resolve<TDependency9>(), scope.Resolve<TDependency10>(), scope.Resolve<TDependency11>(), scope.Resolve<TDependency12>(), scope.Resolve<TDependency13>(), scope.Resolve<TDependency14>(), scope.Resolve<TDependency15>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(Bind(handler)));
 
       public ITueryHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TDependency15, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TDependency15, Task<TResult>> handler)
@@ -438,6 +440,6 @@ public static class ITueryHandlerRegistrarMI
          where TDependency13 : class
          where TDependency14 : class
          where TDependency15 : class
-         => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>(), scope.Resolve<TDependency3>(), scope.Resolve<TDependency4>(), scope.Resolve<TDependency5>(), scope.Resolve<TDependency6>(), scope.Resolve<TDependency7>(), scope.Resolve<TDependency8>(), scope.Resolve<TDependency9>(), scope.Resolve<TDependency10>(), scope.Resolve<TDependency11>(), scope.Resolve<TDependency12>(), scope.Resolve<TDependency13>(), scope.Resolve<TDependency14>(), scope.Resolve<TDependency15>()));
+         => @this.Register(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(Bind(handler)));
    }
 }

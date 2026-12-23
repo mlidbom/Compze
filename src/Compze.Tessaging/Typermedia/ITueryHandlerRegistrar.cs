@@ -1,4 +1,5 @@
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Typermedia;
@@ -25,4 +26,8 @@ public interface ITueryHandlerRegistrar
    ///<summary>Registers a synchronous tuery handler that resolves its dependencies from the tuery's scope. A synchronous call, such<br/>
    /// as <see cref="ILocalTypermediaNavigatorSession.Execute{TTuery,TResult}"/>, runs only a handler registered in a synchronous form.</summary>
    ITueryHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult> where TResult : class;
+
+   ///<summary>Registers <paramref name="handler"/>, as every form that takes the handler's dependencies as parameters does:<br/>
+   /// <see cref="ITueryHandlerRegistrarMI"/>.</summary>
+   internal ITueryHandlerRegistrar Register<TTuery, TResult>(TessageHandlerWithResult<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult> where TResult : class;
 }

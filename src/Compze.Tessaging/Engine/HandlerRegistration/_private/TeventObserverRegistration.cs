@@ -17,31 +17,51 @@ namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 /// one observation per committed unit of work with matching tevents, in publication order.</remarks>
 abstract partial class TeventObserverRegistration
 {
-   TeventObserverRegistration(Type subscribedTeventType)
+   TeventObserverRegistration(Type subscribedTeventType, IReadOnlyList<Type> dependencies)
    {
       SubscribedTeventType = subscribedTeventType;
+      Dependencies = dependencies;
       SubscribedWrapperType = PublisherTevent.GetWrapperInterfaceType(subscribedTeventType);
    }
 
    ///<summary>An observer called once for each tevent compatible with <typeparamref name="TTevent"/>. A subscription to a wrapper<br/>
    /// type receives the wrapper, and one to an inner tevent type the unwrapped tevent, as participation subscriptions do.</summary>
-   internal static TeventObserverRegistration ForEachTevent<TTevent>(Func<TTevent, IScopeResolver, Task> observer) where TTevent : ITevent
+   internal static TeventObserverRegistration ForEachTevent<TTevent>(BoundHandler<Func<TTevent, IScopeResolver, Task>> observer) where TTevent : ITevent
    {
       TessageInspector.AssertValidForSubscription<TTevent>();
-      return new PerTevent(typeof(TTevent), (wrappedTevent, scope) => observer(GetSubscribedTevent<TTevent>(wrappedTevent), scope));
+      return new PerTevent(typeof(TTevent), observer.Dependencies, (wrappedTevent, scope) => observer.Handler(GetSubscribedTevent<TTevent>(wrappedTevent), scope));
    }
+
+   ///<summary>The synchronous form of <see cref="ForEachTevent{TTevent}(BoundHandler{Func{TTevent,IScopeResolver,Task}})"/>.</summary>
+   internal static TeventObserverRegistration ForEachTevent<TTevent>(BoundHandler<Action<TTevent, IScopeResolver>> observer) where TTevent : ITevent =>
+      ForEachTevent(ReturningCompletedTask(observer));
 
    ///<summary>An observer called once for each committed unit of work that published tevents compatible with<br/>
    /// <typeparamref name="TTevent"/>, with those tevents as one list, in publish order.</summary>
-   internal static TeventObserverRegistration ForTeventsPerUnitOfWork<TTevent>(Func<IReadOnlyList<TTevent>, IScopeResolver, Task> observer) where TTevent : ITevent
+   internal static TeventObserverRegistration ForTeventsPerUnitOfWork<TTevent>(BoundHandler<Func<IReadOnlyList<TTevent>, IScopeResolver, Task>> observer) where TTevent : ITevent
    {
       TessageInspector.AssertValidForSubscription<TTevent>();
-      return new PerUnitOfWork(typeof(TTevent), (wrappedTevents, scope) => observer([..wrappedTevents.Select(GetSubscribedTevent<TTevent>)], scope));
+      return new PerUnitOfWork(typeof(TTevent), observer.Dependencies, (wrappedTevents, scope) => observer.Handler([..wrappedTevents.Select(GetSubscribedTevent<TTevent>)], scope));
    }
+
+   ///<summary>The synchronous form of <see cref="ForTeventsPerUnitOfWork{TTevent}(BoundHandler{Func{IReadOnlyList{TTevent},IScopeResolver,Task}})"/>.</summary>
+   internal static TeventObserverRegistration ForTeventsPerUnitOfWork<TTevent>(BoundHandler<Action<IReadOnlyList<TTevent>, IScopeResolver>> observer) where TTevent : ITevent =>
+      ForTeventsPerUnitOfWork(ReturningCompletedTask(observer));
+
+   ///<summary>One dispatch path: a synchronous observer is an asynchronous one whose task has completed by the time it returns.</summary>
+   static BoundHandler<Func<TObserved, IScopeResolver, Task>> ReturningCompletedTask<TObserved>(BoundHandler<Action<TObserved, IScopeResolver>> observer) =>
+      new((observed, scope) =>
+      {
+         observer.Handler(observed, scope);
+         return Task.CompletedTask;
+      }, observer.Dependencies);
 
    ///<summary>The tevent type the subscription names. A composed observer's joins the types the endpoint advertises to its<br/>
    /// peers, so that an observation-only subscription still pulls the tevent across the wire.</summary>
    internal Type SubscribedTeventType { get; }
+
+   ///<summary>The service types the container must supply for the observer to run: as <see cref="TessageHandler{TTessage,TContext}.Dependencies"/>.</summary>
+   internal IReadOnlyList<Type> Dependencies { get; }
 
    ///<summary>The wrapper type this observer's subscription matches: the routing key every dispatch site's wrapper type is tested<br/>
    /// against, exactly as participation subscriptions are keyed.</summary>

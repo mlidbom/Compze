@@ -11,7 +11,7 @@ abstract partial class TeventObserverRegistration
    {
       readonly Func<IReadOnlyList<IPublisherTevent<ITevent>>, IScopeResolver, Task> _observeAsync;
 
-      internal PerUnitOfWork(Type subscribedTeventType, Func<IReadOnlyList<IPublisherTevent<ITevent>>, IScopeResolver, Task> observeAsync) : base(subscribedTeventType) =>
+      internal PerUnitOfWork(Type subscribedTeventType, IReadOnlyList<Type> dependencies, Func<IReadOnlyList<IPublisherTevent<ITevent>>, IScopeResolver, Task> observeAsync) : base(subscribedTeventType, dependencies) =>
          _observeAsync = observeAsync;
 
       internal override IEnumerable<IReadOnlyList<IPublisherTevent<ITevent>>> GetObservations(IReadOnlyList<IPublisherTevent<ITevent>> committedTevents)

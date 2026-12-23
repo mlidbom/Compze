@@ -1,4 +1,5 @@
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Typermedia;
@@ -57,4 +58,11 @@ public interface INonTransactionalTypermediaTommandHandlerRegistrar
    /// handler that waits on nothing it could give up.</summary>
    INonTransactionalTypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IScopeResolver, TResult> handler) where TTommand : INonTransactionalTypermediaTommand<TResult> where TResult : class
       => ForTommand<TTommand, TResult>((tommand, scope, _) => handler(tommand, scope));
+
+   ///<summary>Registers <paramref name="handler"/>, as every form that takes the handler's dependencies as parameters does:<br/>
+   /// <see cref="INonTransactionalTypermediaTommandHandlerRegistrarMI"/>.</summary>
+   internal INonTransactionalTypermediaTommandHandlerRegistrar Register<TTommand>(TessageHandler<TTommand, IScopeResolver> handler) where TTommand : INonTransactionalTypermediaTommand;
+
+   ///<summary>As <see cref="Register{TTommand}"/>, for a handler that returns a result.</summary>
+   internal INonTransactionalTypermediaTommandHandlerRegistrar Register<TTommand, TResult>(TessageHandlerWithResult<TTommand, IScopeResolver, TResult> handler) where TTommand : INonTransactionalTypermediaTommand<TResult> where TResult : class;
 }

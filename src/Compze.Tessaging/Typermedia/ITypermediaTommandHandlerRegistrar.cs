@@ -1,3 +1,4 @@
+using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.TessageTypes;
 using Compze.UnitOfWork;
 
@@ -43,4 +44,11 @@ public interface ITypermediaTommandHandlerRegistrar
    ///<summary>Registers a synchronous handler whose tommand declares a result and whose dependencies come from its unit of work. A<br/>
    /// synchronous call runs only a handler registered in a synchronous form.</summary>
    ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, TResult> handler) where TTommand : ITommand<TResult> where TResult : class;
+
+   ///<summary>Registers <paramref name="handler"/>, as every form that takes the handler's dependencies as parameters does:<br/>
+   /// <see cref="ITypermediaTommandHandlerRegistrarMI"/>.</summary>
+   internal ITypermediaTommandHandlerRegistrar Register<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler) where TTommand : ITommand;
+
+   ///<summary>As <see cref="Register{TTommand}"/>, for a handler that returns a result.</summary>
+   internal ITypermediaTommandHandlerRegistrar Register<TTommand, TResult>(TessageHandlerWithResult<TTommand, IUnitOfWorkResolver, TResult> handler) where TTommand : ITommand<TResult> where TResult : class;
 }

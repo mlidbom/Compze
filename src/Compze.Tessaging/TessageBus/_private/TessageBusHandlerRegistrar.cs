@@ -17,12 +17,12 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
    public IBestEffortTeventHandlerRegistrar BestEffortTevents => this;
 
    public IExactlyOnceTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTommand : IExactlyOnceTommand =>
-      RegisterExactlyOnceTommandHandler(TessageHandler<TTommand, IUnitOfWorkResolver>.Asynchronous(handler), order, transactionTimeout);
+      ExactlyOnceTommands.Register(TessageHandler<TTommand, IUnitOfWorkResolver>.Asynchronous(handler), order, transactionTimeout);
 
    public IExactlyOnceTommandHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTommand : IExactlyOnceTommand =>
-      RegisterExactlyOnceTommandHandler(TessageHandler<TTommand, IUnitOfWorkResolver>.Synchronous(handler), order, transactionTimeout);
+      ExactlyOnceTommands.Register(TessageHandler<TTommand, IUnitOfWorkResolver>.Synchronous(handler), order, transactionTimeout);
 
-   IExactlyOnceTommandHandlerRegistrar RegisterExactlyOnceTommandHandler<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTommand : IExactlyOnceTommand
+   IExactlyOnceTommandHandlerRegistrar IExactlyOnceTommandHandlerRegistrar.Register<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout)
    {
       AssertCallbackActive();
       _registrations.AddVoidTommandHandler(handler, order, transactionTimeout);
@@ -30,12 +30,12 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
    }
 
    IExactlyOnceTeventHandlerRegistrar IExactlyOnceTeventHandlerRegistrar.ForTevent<TTevent>(Func<TTevent, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order, TimeSpan? transactionTimeout) =>
-      RegisterExactlyOnceTeventHandler(TessageHandler<TTevent, IUnitOfWorkResolver>.Asynchronous(handler), order, transactionTimeout);
+      ExactlyOnceTevents.Register(TessageHandler<TTevent, IUnitOfWorkResolver>.Asynchronous(handler), order, transactionTimeout);
 
    IExactlyOnceTeventHandlerRegistrar IExactlyOnceTeventHandlerRegistrar.ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) =>
-      RegisterExactlyOnceTeventHandler(TessageHandler<TTevent, IUnitOfWorkResolver>.Synchronous(handler), order, transactionTimeout);
+      ExactlyOnceTevents.Register(TessageHandler<TTevent, IUnitOfWorkResolver>.Synchronous(handler), order, transactionTimeout);
 
-   IExactlyOnceTeventHandlerRegistrar RegisterExactlyOnceTeventHandler<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTevent : ITevent
+   IExactlyOnceTeventHandlerRegistrar IExactlyOnceTeventHandlerRegistrar.Register<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout)
    {
       AssertCallbackActive();
       AssertExactlyOnceSubscription<TTevent>();
@@ -44,12 +44,12 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
    }
 
    IBestEffortTeventHandlerRegistrar IBestEffortTeventHandlerRegistrar.ForTevent<TTevent>(Func<TTevent, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order, TimeSpan? transactionTimeout) =>
-      RegisterBestEffortTeventHandler(TessageHandler<TTevent, IUnitOfWorkResolver>.Asynchronous(handler), order, transactionTimeout);
+      BestEffortTevents.Register(TessageHandler<TTevent, IUnitOfWorkResolver>.Asynchronous(handler), order, transactionTimeout);
 
    IBestEffortTeventHandlerRegistrar IBestEffortTeventHandlerRegistrar.ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) =>
-      RegisterBestEffortTeventHandler(TessageHandler<TTevent, IUnitOfWorkResolver>.Synchronous(handler), order, transactionTimeout);
+      BestEffortTevents.Register(TessageHandler<TTevent, IUnitOfWorkResolver>.Synchronous(handler), order, transactionTimeout);
 
-   IBestEffortTeventHandlerRegistrar RegisterBestEffortTeventHandler<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTevent : ITevent
+   IBestEffortTeventHandlerRegistrar IBestEffortTeventHandlerRegistrar.Register<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout)
    {
       AssertCallbackActive();
       AssertBestEffortSubscription<TTevent>();
