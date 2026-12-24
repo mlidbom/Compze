@@ -1,5 +1,5 @@
 <Project>
-  <!-- Import root-level Directory.Build.props: the packages folder that Compze's checkouts restore to -->
+  <!-- Import root-level Directory.Build.props: what every project in the repository shares -->
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..'))" />
   <!-- Compze's one version, at which every package is released -->
   <Import Project="..\CompzeVersion.props" />
