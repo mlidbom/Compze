@@ -5,11 +5,16 @@
        evaluates every property, those of the .targets files included, before any item, so the PackageReferences of the
        project files see them. -->
   <PropertyGroup>
-    <!-- mlidbom/Compze.DbPool: one version for all its packages. Raise it together with the DbPool service's version, in:
+    <!-- mlidbom/Compze.DbPool: one version for all its packages. It must be the version that Compze.Infrastructure's
+         Compze.Sql.*.Testing packages, at CompzeInternalsSqlVersion below, bring with them: they bring DbPool's SQL layers, and
+         each of those requires exactly its own version of Compze.DbPool. Any other version here gives NU1608 [Detected package
+         version outside of dependency constraint] in every project that has them. So raise it only with CompzeInternalsSqlVersion,
+         and with it the DbPool service's version, in:
          - .config/dotnet-tools.json: the tool compze.dbpool.service, which DevScripts runs.
          - .github/actions/build-and-test/action.yml and .github/workflows/flake-hunt.yml: the tag of DbPool's GitHub action
            start-dbpool-service, which starts the service that CI's tests reserve from, and the servers that GitHub's images have
-           installed. DbPool has the action since 0.43.0-alpha, and it starts the servers on Linux too since 0.44.0-alpha. -->
+           installed. DbPool has the action since 0.43.0-alpha, and it starts the servers on Linux too since 0.44.0-alpha. The tag
+           may be ahead of the version here: pools can reserve from a newer service, unless DbPool's changelog says otherwise. -->
     <CompzeDbPoolVersion>0.42.0-alpha</CompzeDbPoolVersion>
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
     <CompzeXUnitVersion>0.18.0-beta</CompzeXUnitVersion>
