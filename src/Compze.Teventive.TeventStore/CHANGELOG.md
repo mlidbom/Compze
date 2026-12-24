@@ -4,6 +4,13 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.117.0-alpha
+
+- **Compze.Tessaging.Abstractions has versions of its own now.** It is released from [Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging), with the other
+  Compze.Tessaging.* packages, Compze.Hosting and Compze.Hosting.Testing, and no longer with Compze. This package requires it at 0.116.0-alpha or
+  later, where it required exactly its own version. Nothing changes in your code: the package ids and namespaces stay. If one version in
+  your build sets all of Compze's packages, give those packages a version of their own.
+
 ## 0.116.0-alpha
 
 - **The package Compze.Teventive.TeventStore.Testing is gone:** Compze.Serialization.Testing replaces it. It lists a tevent with `Sample(tevent)`. Its last release is 0.115.0-alpha. The
