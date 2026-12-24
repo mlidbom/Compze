@@ -97,7 +97,10 @@ tevent, publisher crash (memory is memory), and queue overflow.
   discovery race.
 - **`DoNotQueueTeventsFor` is the per-peer opt-down**: ephemerality is a property of the *relationship*,
   not the endpoint. A declared peer is delivered to only while connected; a delivery failure drops its
-  stream whole. Mutually exclusive with requiring the same peer.
+  stream whole. It is about best-effort tevents alone. So an exactly-once endpoint can declare the same peer with
+  `RequirePeers`, which then holds only the exactly-once tevents: the peer has no best-effort queue that awaits first contact.
+  A best-effort endpoint that declares a peer with both is refused as it is built (`BestEffortEndpointBuilder`), since requiring the
+  peer would do nothing there.
 - **Request/response is excluded from queueing**: tueries and typermedia tommands have a caller awaiting a
   result — they get a timeout (below), never a queue.
 

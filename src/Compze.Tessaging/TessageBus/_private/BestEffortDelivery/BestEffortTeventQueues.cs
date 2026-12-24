@@ -1,5 +1,4 @@
 using Compze.Tessaging.TessageBus.Exceptions;
-using Compze.Internals.Contracts;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging.Peers;
@@ -17,7 +16,9 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 /// tessages in order and receives them on its return (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>). Being memory, it<br/>
 /// promises nothing across a crash of this process — that is the exactly-once tier's job.</summary>
 ///<remarks>Each required peer has a queue from startup. Until discovery it holds every published tevent. On first<br/>
-/// connection, <see cref="GetConnectedPeerQueue"/> filters committed tevents by subscription in publication order.</remarks>
+/// connection, <see cref="GetConnectedPeerQueue"/> filters committed tevents by subscription in publication order.<br/>
+/// A required peer that is also one not to queue for is only that here: an exactly-once endpoint requires it for the<br/>
+/// exactly-once tevents, which the outbox holds.</remarks>
 partial class BestEffortTeventQueues : IDisposable
 {
    ///<summary>The bound on each peer's queue — generous: a lot of tevents, little memory on current hardware. A publish that<br/>
@@ -33,12 +34,10 @@ partial class BestEffortTeventQueues : IDisposable
 
    internal BestEffortTeventQueues(IReadOnlyList<EndpointId> requiredPeers, IReadOnlyList<EndpointId> unqueuedPeers, ITypeMap typeMap, ITessagesInFlightTracker tessagesInFlightTracker)
    {
-      State.Assert(!requiredPeers.Intersect(unqueuedPeers).Any(),
-                   $"Peers {string.Join(", ", requiredPeers.Intersect(unqueuedPeers))} were passed to both EndpointBuilder.RequirePeers and EndpointBuilder.DoNotQueueTeventsFor. The endpoint must queue tevents for required peers until it discovers them.");
       _typeMap = typeMap;
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _unqueuedPeers = [..unqueuedPeers];
-      foreach(var requiredPeer in requiredPeers.Distinct())
+      foreach(var requiredPeer in requiredPeers.Distinct().Except(_unqueuedPeers))
          _queues.Add(requiredPeer, new PeerQueue(requiredPeer, awaitingFirstContact: true));
       foreach(var peerId in _unqueuedPeers)
          _queues.Add(peerId, new PeerQueue(peerId, awaitingFirstContact: false, disableOfflineQueueing: true));
@@ -53,7 +52,8 @@ partial class BestEffortTeventQueues : IDisposable
       return queue;
    });
 
-   ///<summary>The required peers whose first advertisement has not arrived yet — the peers everything published is held for.</summary>
+   ///<summary>The required peers whose first advertisement has not arrived yet, but for those not to queue for — the peers every<br/>
+   /// best-effort tevent is held for.</summary>
    internal IReadOnlyList<EndpointId> PeersAwaitingFirstContact =>
       _monitor.Locked(() => (IReadOnlyList<EndpointId>)[.._queues.Values.Where(queue => queue.IsAwaitingFirstContact).Select(queue => queue.PeerId)]);
 

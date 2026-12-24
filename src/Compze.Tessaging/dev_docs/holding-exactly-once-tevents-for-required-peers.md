@@ -224,6 +224,13 @@ stored without its mark. It never fails wrongly after a crash, because the adver
 
 ## The hard cases
 
+### A required peer that is also one not to queue for
+
+`EndpointBuilder.DoNotQueueTeventsFor` is about best-effort tevents alone. So an exactly-once endpoint can declare a peer with both, and the
+outbox holds exactly-once tevents for it as for any required peer. `BestEffortTeventQueues` then has no queue for the peer that
+awaits first contact, only the one that accepts tevents while the peer is connected. A best-effort endpoint can't declare a peer with
+both, since requiring the peer would do nothing there.
+
 ### The declaration changes between builds
 
 - **A peer that was only known before is now required:** from the new build's first start, tevents are held for it too. What was bound to it

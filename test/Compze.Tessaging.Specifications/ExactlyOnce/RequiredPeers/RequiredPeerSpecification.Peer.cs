@@ -30,7 +30,10 @@ public abstract partial class RequiredPeerSpecification
       Arrivals = 2,
 
       ///<summary><see cref="IGuestTevent.Left"/>.</summary>
-      Departures = 4
+      Departures = 4,
+
+      ///<summary><see cref="ICountTevent.Published"/>, a best-effort tevent.</summary>
+      Counts = 8
    }
 
    ///<summary>An endpoint that the Shop may require, across its restarts.</summary>
@@ -40,6 +43,7 @@ public abstract partial class RequiredPeerSpecification
       readonly Func<Peer, IExactlyOnceEndpointDeclaration> _declareBuild;
       readonly IDependencyInjectionContainer _rootContainer;
       readonly Channel<string> _handled = Channel.CreateUnbounded<string>();
+      readonly Channel<string> _handledBestEffort = Channel.CreateUnbounded<string>();
       ExactlyOnceEndpoint? _endpoint;
 
       internal Peer(EndpointId id, Type tueryOnlyItServes, Func<Peer, IExactlyOnceEndpointDeclaration> declareBuild, IDependencyInjectionContainer rootContainer)
@@ -70,17 +74,25 @@ public abstract partial class RequiredPeerSpecification
 
       internal ControlledEndpointDiscovery.Peer AsDiscovered() => new(_endpoint._assert().NotNull(), _tueryOnlyItServes);
 
-      ///<summary>The next <paramref name="count"/> tessages it handles, in the order it handles them: <c>number 1</c>, <c>Ada arrived</c>,<br/>
+      ///<summary>The next <paramref name="count"/> exactly-once tessages it handles, in the order it handles them: <c>number 1</c>, <c>Ada arrived</c>,<br/>
       /// <c>Ada left</c> or, by Billing, <c>tommand 1</c>.</summary>
-      internal async Task<IReadOnlyList<string>> NextHandledAsync(int count)
+      internal Task<IReadOnlyList<string>> NextHandledAsync(int count) => NextAsync(_handled, count);
+
+      ///<summary>The next <paramref name="count"/> best-effort tevents it handles, in the order it handles them: <c>count 1</c>.</summary>
+      internal Task<IReadOnlyList<string>> NextHandledBestEffortAsync(int count) => NextAsync(_handledBestEffort, count);
+
+      static async Task<IReadOnlyList<string>> NextAsync(Channel<string> channel, int count)
       {
          using var timeout = new CancellationTokenSource(Timeout);
          var handled = new List<string>();
-         while(handled.Count < count) handled.Add(await _handled.Reader.ReadAsync(timeout.Token));
+         while(handled.Count < count) handled.Add(await channel.Reader.ReadAsync(timeout.Token));
          return handled;
       }
 
-      internal void RecordOnCommit(string tessage) => Transaction.Current!.OnCommittedSuccessfully(() => _handled.Writer.TryWrite(tessage));
+      internal void RecordOnCommit(string tessage) => RecordOnCommit(_handled, tessage);
+      internal void RecordBestEffortOnCommit(string tevent) => RecordOnCommit(_handledBestEffort, tevent);
+
+      static void RecordOnCommit(Channel<string> channel, string tessage) => Transaction.Current!.OnCommittedSuccessfully(() => channel.Writer.TryWrite(tessage));
    }
 
    abstract class PeerDeclaration<TIdentity>(Peer peer) : ExactlyOnceEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
@@ -88,6 +100,11 @@ public abstract partial class RequiredPeerSpecification
       readonly Peer _peer = peer;
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappingsOf(AvailableTypes.All);
+
+      protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle)
+      {
+         if(_peer.Subscriptions.HasFlag(Subscriptions.Counts)) handle.ForTevent((ICountTevent.Published it) => _peer.RecordBestEffortOnCommit($"count {it.Number}"));
+      }
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle)
       {
