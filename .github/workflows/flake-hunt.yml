@@ -128,12 +128,6 @@ jobs:
       - if: matrix.os == 'ubuntu-latest' && matrix.persistence == 'MySql'
         uses: ./.github/actions/mysql-on-linux
 
-      - if: matrix.os == 'windows-latest' && matrix.persistence == 'PgSql'
-        uses: ./.github/actions/postgresql-on-windows
-
-      - if: matrix.os == 'windows-latest' && matrix.persistence == 'MsSql'
-        uses: ./.github/actions/sql-server-on-windows
-
       # di "every" tests both DI containers in one test process, as each CI test job tested every container until 2026-12-05.
       # A CI test job now has one combination: .github/scripts/lib/CiTestJobs.ps1 lists them, to hunt as one job ran them.
       - name: Configure the hunted combination
@@ -146,8 +140,15 @@ jobs:
           fi
           echo "COMPZE_TEST_DIAGNOSTICS_DIRECTORY=$GITHUB_WORKSPACE/TestResults/diagnostics" >> "$GITHUB_ENV"
 
-      # A SQL server's tests reserve their databases from a DbPool service, the tool .config/dotnet-tools.json names, which each run
-      # starts: see the Hunt step.
+      # A SQL server's tests reserve their databases from a DbPool service, at the version of the tag, as CI's do
+      # (.github/actions/build-and-test). On Windows the action first starts the server. The Hunt step starts the service afresh
+      # for each run, with the script the action offers for it.
+      - if: matrix.persistence != 'None'
+        id: dbpool-service
+        uses: mlidbom/Compze.DbPool/.github/actions/start-dbpool-service@v0.43.0-alpha
+        with:
+          servers: ${{ matrix.persistence }}
+
       # The script specifications run DevScripts' dotnet tools.
       - name: Build the hunted test project
         run: |
@@ -155,6 +156,8 @@ jobs:
           dotnet build "$HUNTED_TEST_PROJECT" --configuration Debug -p:CompzeRuntimeAsync=$RUNTIME_ASYNC
 
       - name: Hunt
+        env:
+          DBPOOL_SERVICE: ${{ steps.dbpool-service.outputs.service-script }}
         run: |
           set +e
           failures=0
@@ -172,9 +175,8 @@ jobs:
           uses_a_database_server=$([ "${{ matrix.persistence }}" != "None" ] && echo true || echo false)
           if [ "$LOAD_WHILE_HUNTING" = "true" ]; then
             # The whole project, over and over in a test process of its own, until the hunt ends. Its failures are listed at the end.
-            # It and the hunted runs share one DbPool service, started once: restarting it would fail the reservations of whichever
-            # test process runs meanwhile.
-            if [ "$uses_a_database_server" = "true" ]; then bash .github/scripts/start-dbpool-service.sh || exit 1; fi
+            # It and the hunted runs share the DbPool service that the job has started: restarting it would fail the reservations of
+            # whichever test process runs meanwhile.
             (
               load_run=0
               while [ ! -f stop-the-load ]; do
@@ -192,9 +194,9 @@ jobs:
             # The state of a fresh CI runner: no machine-wide DbPool state or test endpoint registries (Compze stores them under the
             # local application data folder, the temp folder and the runner's temp folder), and - on PostgreSQL - no pool databases
             # and a freshly started server, with a DbPool service started after it, as CI starts one.
-            # Not under load: the loading process uses that state, and the service started once before it. Nor with no database server.
+            # Not under load: the loading process uses that state, and the service that runs already. Nor with no database server.
             if [ "$LOAD_WHILE_HUNTING" != "true" ] && [ "$uses_a_database_server" = "true" ]; then
-              bash .github/scripts/stop-dbpool-service.sh
+              bash "$DBPOOL_SERVICE" stop
               if [ "$RUNNER_OS" = "Windows" ]; then
                 rm -rf "$(cygpath "$LOCALAPPDATA")/Compze" "$(cygpath "$TEMP")/Compze" "$(cygpath "$RUNNER_TEMP")/CompzeDbPool"
               else
@@ -210,7 +212,7 @@ jobs:
               elif [ "${{ matrix.persistence }}" = "PgSql" ]; then
                 bash .github/scripts/restart-postgresql-on-linux.sh --drop-pool-databases || exit 1
               fi
-              bash .github/scripts/start-dbpool-service.sh || exit 1
+              bash "$DBPOOL_SERVICE" start || exit 1
             fi
 
             dotnet test "$HUNTED_TEST_PROJECT" --configuration Debug --no-build --results-directory "TestResults/run-$run" --logger trx \
@@ -223,7 +225,7 @@ jobs:
               failures=$((failures + 1))
               echo "::error::Run $run failed"
               cat "run-$run.log"
-              if [ -f "$RUNNER_TEMP/dbpool-service.log" ]; then echo "----- the DbPool service's log -----"; tail -n 100 "$RUNNER_TEMP/dbpool-service.log"; fi
+              if [ -n "$DBPOOL_SERVICE" ]; then echo "----- the DbPool service's log -----"; bash "$DBPOOL_SERVICE" log | tail -n 100; fi
             fi
             # A slow test that passes prints nothing of its own: the slowest of each run, with when they ran.
             pwsh -NoProfile -File .github/scripts/Show-SlowestTests.ps1 -Directory "TestResults/run-$run" -Top "$SLOWEST_TESTS_PER_RUN"
