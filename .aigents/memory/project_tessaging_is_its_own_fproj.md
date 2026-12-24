@@ -1,6 +1,6 @@
 ---
 name: tessaging-is-its-own-fproj
-description: "Tessaging is its own fproj since 2026-12-24, mlidbom/Compze.Tessaging, with Compze.Hosting; Compze takes its packages at CompzeTessagingVersion; its pages stay on compze.net, in the website's docs folder; wishes go to its head"
+description: "Tessaging is its own fproj since 2026-12-24, mlidbom/Compze.Tessaging, with Compze.Hosting; Compze takes its packages at CompzeTessagingVersion; its pages stay on compze.net, in the website's docs folder; wishes go to tessaging-head"
 metadata:
   type: project
 ---
@@ -16,7 +16,7 @@ knows no taggregate and no store, and a policy there must go on guarding it.
 **How to apply, from Compze's side:**
 - **Compze takes Tessaging's packages at one version,** `CompzeTessagingVersion` in `CompzePackagesFromOtherRepositories.props`. Compze's own packages
   require it at a minimum, not exactly.
-- **Work on Tessaging belongs to its head.** Never change it from Compze: a workaround here gets a `todo:compze:` comment.
+- **Work on Tessaging belongs to tessaging-head** (aigent:71d4bbe15b358fbca61f774bebb256d9)**.** Never change it from Compze: a workaround here gets a `todo:compze:` comment.
 - **Tessaging's 21 pages are Compze's,** in `src/Websites/Website/docs/tessaging` and `docs/typermedia`, their examples compiled on the packages. A
   release of Tessaging that changes what a page says needs a change here. Old addresses redirect through `moved-pages.redirects`.
 - **The stores' specifications** compose endpoints with Compze.Tests.Infrastructure.Endpoints, on Tessaging's public API alone.
