@@ -64,7 +64,7 @@ public abstract class When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_s
       using var discovery = new ControlledEndpointDiscovery();
       await using var sender = BuildSender(AvailableTypes.All, discovery);
       await StartAndDiscoverAsync(sender, discovery, receiver, relay);
-      await PublishInUnitOfWorkAsync(sender, new GuestArrived { Name = "Ada" });
+      await DeliverAsync(sender, relay, new GuestArrived { Name = "Ada" });
       (await NextHandledAsync()).Must().Be("Ada");
 
       var broken = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, _brokenAt);
@@ -72,6 +72,16 @@ public abstract class When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_s
       await broken.Arrived;
       await sender.StopAsync();
       broken.Drop();
+   }
+
+   ///<summary>Publishes <paramref name="tevent"/>, and completes once the Receiver's reply that admits it is at the relay. The Receiver may handle<br/>
+   /// it before that, so a specification that interrupts the next reply waits for this one, or it interrupts this one.</summary>
+   static async Task DeliverAsync(ExactlyOnceEndpoint sender, DeliveryRelay relay, ITevent tevent)
+   {
+      var admitted = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Reply);
+      await PublishInUnitOfWorkAsync(sender, tevent);
+      await admitted.Arrived;
+      admitted.Forward();
    }
 
    async Task DeleteTeventsOfGoneTypeAsync()

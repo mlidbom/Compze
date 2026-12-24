@@ -2,12 +2,12 @@
 function C-Pack {
     <#
     .SYNOPSIS
-    Packs all Compze NuGet packages for local development
+    Packs all Compze NuGet packages, at versions for a consumer to try, or at the release version
 
     .DESCRIPTION
-    Packs all packable projects with unique timestamped versions for local development.
-    This avoids NuGet cache staleness — each pack gets a fresh cache entry, eliminating
-    file-lock issues when overwriting cached DLLs.
+    Packs all packable projects into nupkgs/, with unique timestamped versions, for a consumer to try a build before its
+    release: name that folder as a package source of the consumer's, and take the version this prints the suffix of.
+    A new version for each pack, so that no NuGet cache serves an earlier one in its place.
 
     CI/publish builds use the real version from each .csproj, and get their changelog section for
     that version as their release notes (Write-ChangelogSectionsIntoPackages). Local dev packs append
@@ -31,7 +31,7 @@ function C-Pack {
 
     .EXAMPLE
     C-Pack
-    Packs all projects with timestamped dev versions. A focused solution's next restore picks up the new versions.
+    Packs all projects with timestamped dev versions, for a consumer to try.
 
     .EXAMPLE
     C-Pack -CI

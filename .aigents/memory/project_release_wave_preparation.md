@@ -22,5 +22,5 @@ What the skill doesn't say:
   name lingers there otherwise.
 - **Local builds under final versions stay out of the consumers' cache since 2026-12-12:** Compze's checkouts restore
   into a packages folder of their own, `~/.nuget/compze-packages` (`RestorePackagesPath` in `Directory.Build.props`;
-  `NUGET_PACKAGES` still wins), so a package that `C-SimulateRelease` or `C-Pack -CI` packs under a release number never
-  reaches the folder consumers restore from. `C-Clear-NuGetCache` clears Compze's folder.
+  `NUGET_PACKAGES` still wins), so another fproj's unreleased package that Compze tries, from its folder `nupkgs`, never
+  reaches the folder consumers restore from.
