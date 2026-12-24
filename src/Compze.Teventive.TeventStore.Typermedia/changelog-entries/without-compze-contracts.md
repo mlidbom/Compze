@@ -12,7 +12,11 @@
   - Compze.TypeIdentifiers.DependencyInjection 0.71.0-alpha (was 0.70.1-alpha)
   - Compze.Tessaging 0.117.0-alpha (was 0.116.0-alpha)
   - Compze.Abstractions 0.112.0-alpha (was 0.111.0-alpha)
-- **Raise these at the same time if you use them,** since each requires one exact version of another package:
-  - Compze.Threading.Interprocess 0.34.0-alpha, which requires Compze.Threading 0.33.0
-  - Compze.DependencyInjection.Autofac or Compze.DependencyInjection.Microsoft 0.75.0-alpha, which require
+- **Raise these at the same time if you use them.** Most require one exact version of another package, so a mix of old and new gives
+  the warning NU1608, that a package version is outside of what another package accepts:
+  - Compze.Threading.Interprocess 0.34.0-alpha, which requires exactly Compze.Threading 0.33.0
+  - The packages released with Compze.Tessaging, all at 0.117.0-alpha: Compze.Tessaging.MicrosoftSql,
+    Compze.Tessaging.MySql, Compze.Tessaging.PostgreSql, Compze.Tessaging.Hosting.Testing, Compze.Hosting and
+    Compze.Hosting.Testing
+  - Compze.DependencyInjection.Autofac or Compze.DependencyInjection.Microsoft 0.75.0-alpha, which require exactly
     Compze.DependencyInjection 0.75.0-alpha
