@@ -48,8 +48,6 @@
 #     no pluggable component, and the jobs that run every test project leave them out. Until 2026-12-11 those two jobs, the
 #     longest of a run at about 12 minutes, ran them too, and DevScripts.Specifications would have made them 4 to 5 minutes
 #     longer (compze-owner-rep, 2026-12-11).
-#   - Until Tessaging left Compze, on 2026-12-24, each Windows combination's tests were split between two jobs, one of them for
-#     Compze.Tessaging.Specifications alone, about a third of the tests.
 
 # The script specifications' folders (see above), which a job of their own runs on each operating system.
 $TheScriptSpecifications = @('.github/scripts/ReleaseScripts.Specifications', 'DevScripts/DevScripts.Specifications')
