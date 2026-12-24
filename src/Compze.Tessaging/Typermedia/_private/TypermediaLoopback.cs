@@ -6,7 +6,6 @@ using Compze.Threading.Tasks;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.Typermedia._internal;
 
 namespace Compze.Tessaging.Typermedia._private;
 

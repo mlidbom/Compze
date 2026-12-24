@@ -1,4 +1,3 @@
-using Compze.Contracts;
 using Compze.Tessaging._private.Transport;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;

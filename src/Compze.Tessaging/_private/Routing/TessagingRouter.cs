@@ -226,10 +226,8 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
       _monitor.Update(() => _protocolIncompatibleEndpoints[address] = new ProtocolIncompatibleEndpoint(address, versionMismatch));
    }
 
-   void RemoveUnregisteredProtocolMismatches(HashSet<EndpointAddress> registeredAddresses)
-   {
+   void RemoveUnregisteredProtocolMismatches(HashSet<EndpointAddress> registeredAddresses) =>
       RemoveProtocolMismatches(_monitor.Read(() => _protocolIncompatibleEndpoints.Keys.Where(address => !registeredAddresses.Contains(address)).ToList()));
-   }
 
    void RemoveProtocolMismatches(IReadOnlyList<EndpointAddress> addresses)
    {

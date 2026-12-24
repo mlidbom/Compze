@@ -1,4 +1,3 @@
-using Compze.DependencyInjection;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.BestEffort;
