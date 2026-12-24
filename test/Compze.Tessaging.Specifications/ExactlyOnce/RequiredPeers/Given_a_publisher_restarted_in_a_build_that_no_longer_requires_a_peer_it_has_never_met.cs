@@ -14,6 +14,7 @@ public class Given_a_publisher_restarted_in_a_build_that_no_longer_requires_a_pe
    {
       await StartShopAsync(Billing);
       await PublishAsync(Number(1), Arrival("Ada"), Number(2));
+      await AwaitNumberedAsync(Billing);
 
       await StartShopAsync();
       await PublishAsync(Number(3));

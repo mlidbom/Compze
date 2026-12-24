@@ -13,6 +13,7 @@ public class Given_a_required_peer_that_the_publisher_has_never_met : RequiredPe
    {
       await StartShopAsync(Billing);
       await PublishAsync(Number(1), Arrival("Ada"), Number(2), Departure("Ada"));
+      await AwaitNumberedAsync(Billing);
    }
 
    public class when_it_is_discovered_subscribing_to_numbers_and_number_3_is_published : Given_a_required_peer_that_the_publisher_has_never_met

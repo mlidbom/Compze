@@ -16,6 +16,8 @@ public class Given_a_publisher_restarted_in_a_build_whose_tevent_type_has_lost_a
    {
       await StartShopAsync(Billing, Shipping);
       await PublishAsync(new AnnouncedVisit { Name = "Ada" }, Number(1));
+      await AwaitNumberedAsync(Billing);
+      await AwaitNumberedAsync(Shipping);
 
       await StartShopAsync(MergedTeventMappings.BuildMerged(), Billing, Shipping);
       await Billing.StartAsync(Subscriptions.Numbers | Subscriptions.Arrivals);

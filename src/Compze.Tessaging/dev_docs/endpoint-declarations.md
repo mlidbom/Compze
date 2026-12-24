@@ -102,7 +102,7 @@ only what its endpoint actually uses:
 
 | Override | Meaning |
 |---|---|
-| `RequiredPeers` | peers this endpoint requires by id; everything published before a required peer's first contact is held for it |
+| `RequiredPeers` | peers this endpoint requires by id; at each start, everything published before a required peer is discovered is held for it |
 | `UnqueuedPeers` | peers this endpoint disables offline queueing for — the per-peer opt-down from queue-while-down |
 | `HandlerAvailabilityTimeout` | how long a send with no live route waits for one to appear before failing loud |
 

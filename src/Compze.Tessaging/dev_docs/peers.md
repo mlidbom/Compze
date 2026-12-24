@@ -36,6 +36,8 @@ the edge case, declared per relationship (`DoNotQueueTeventsFor`), never assumed
   table-set (`DurablePeerRegistry`) and survives restarts on both sides; on a database-less endpoint it
   lives for the life of the process (`ProcessLifetimePeerRegistry`), and the `EndpointBuilder.RequirePeers` declaration
   specifies required peers across restarts.
+- **Known isn't discovered.** A peer loaded from the store is known by what it last advertised to an earlier process. It is
+  *discovered* once its advertisement has been recorded since this endpoint started. `KnownPeerMap` knows which are.
 - **Absence is not a lifecycle event.** Crash, liveness pruning, clean stop with retraction: none of them
   remove a known peer. They affect connections and delivery timing only.
 
@@ -49,6 +51,12 @@ connections that happen to be live at publish time. The outbox stores the select
 the tevent in the publishing transaction. A disconnected peer's next connection loads the recovery
 backlog for that peer. A subscribing peer that is down at publish time — a routine
 rolling restart — receives the tevent on its return.
+
+**A required peer that isn't discovered** (`EndpointBuilder.RequirePeers`) has every other exactly-once tevent *held* for
+it: stored like those it is known to subscribe to, and marked. Its advertisement then decides which it gets, and the rest
+are deleted. So a peer that is deployed for the first time, or that comes back in a build that subscribes to more, gets what was
+published since the publisher started:
+[holding exactly-once tevents for required peers](holding-exactly-once-tevents-for-required-peers.md).
 
 ### Tommand receiver binding: bind at send, to one specific receiver
 
@@ -97,14 +105,17 @@ tevent, publisher crash (memory is memory), and queue overflow.
 
 - **First contact**: connecting to a newly discovered endpoint creates its peer entry. Everything published
   before first contact is out of scope by definition — except tevents held under `RequirePeers`, which
-  exist precisely to bridge it. Nothing can be owed a peer before it is first known — binding requires the
+  exist precisely to bridge it. Nothing can be bound to a peer before it is first known — binding requires the
   peer to be known, and discovery records the peer — so first contact finding rows already bound
-  to the peer's id is an invariant violation.
+  to the peer's id is an invariant violation. What is held for the peer isn't bound to it, and is resolved once its
+  advertisement is stored.
 - **Update**: every advertisement fetch replaces the stored advertisement wholesale. The peer registries
   notify the `IPeerLifecycleObserver` component set from inside the recording, consequences-first: the
   observers reconcile — in transactions of their own — before the advertisement is saved, and the in-memory
   mirror learns the peer last, so nothing binds to an advertisement that is not yet durable. Always before
-  the peer's connection loads its recovery backlog, so what is stranded never enters a delivery stream. A
+  the peer's connection loads its recovery backlog, so what is stranded never enters a delivery stream. Once the
+  advertisement is in effect, in the store and in memory, the observers are notified once more
+  (`IPeerLifecycleObserver.AdvertisementInEffectAsync`): the outbox then resolves what it holds for the peer. A
   crash between the steps loses nothing: reconciliation reruns on the peer's every later advertisement, and
   the next fetch records the advertisement again — the same rerun that covers a publish racing the
   recording. The one recording that can wait behind an open domain transaction is a replacement with
@@ -131,8 +142,10 @@ own tests. What its deletion leaves is safe, since nothing is lost and everythin
 
 - **Once discovered, a peer remains known indefinitely.** A retired handler-replacement peer leaves several known handlers
   for its tommand types until the current handler is live, which `MultipleHandlersForTessageTypeException` names.
-- **A required peer that never arrives** has its first-contact hold grow until the queue bound fails publishes loudly,
-  with `BestEffortTeventQueueOverflowException`: backpressure, not silent growth.
+- **A required peer that never arrives** has its first-contact hold grow. Best-effort, until the queue bound fails publishes
+  loudly, with `BestEffortTeventQueueOverflowException`: backpressure, not silent growth. Exactly-once, without a bound, as
+  what waits for any known peer that is down does: the log says at each start how many tevents are held, and warns at 1,000
+  and at each tenfold of that.
 - **Undelivered exactly-once tessages for a peer gone for good** wait in the outbox indefinitely, as inert rows.
 - **Stranded tommands** are retained and visible indefinitely.
 
@@ -246,6 +259,7 @@ executes inline in the sender's execution, so it has nothing to wait for.
 `test/Compze.Tessaging.IntegrationSpecifications/Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler/`
 holds the known peer specifications (`Peer_registry_tests`, `Tevent_delivery_to_peers_that_are_down_tests`,
 `Tommand_receiver_binding_tests`, `Advertisement_shrink_tests`);
-`test/Compze.Tessaging.IntegrationSpecifications/Hosting/` the queue-while-down, required-peer, and opt-down specs;
+`test/Compze.Tessaging.IntegrationSpecifications/Hosting/` the queue-while-down, best-effort required-peer, and opt-down specs;
+`test/Compze.Tessaging.Specifications/ExactlyOnce/RequiredPeers/` the exactly-once tevents held for required peers;
 `test/Compze.Tessaging.IntegrationSpecifications/` the readiness and exactly-once-bind-wait specs; and
 `test/Compze.Tessaging.Specifications/Typermedia/` the typermedia waiting-send specs.

@@ -114,7 +114,8 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
 
    protected async Task SendAsync(IExactlyOnceTommand tommand) => await Shop.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(tommand);
 
-   ///<summary>Awaits the Shop's outbox having given everything that is stored for <paramref name="peer"/> its number in the delivery stream to it.</summary>
+   ///<summary>Awaits the Shop's outbox having given everything that is stored for <paramref name="peer"/> its number in the delivery stream to it. A held<br/>
+   /// tevent that is deleted before that takes no number, so a specification that names numbers awaits it first.</summary>
    protected Task AwaitNumberedAsync(Peer peer) => ShopsDatabase.PollAwaitAsync(it => it.ReadDeliveriesTo(peer.Id).All(delivery => char.IsAsciiDigit(delivery[0])));
 
    ///<summary>Awaits the Shop's outbox being cleaned up until it stores <paramref name="expected"/> for <paramref name="peer"/>: see<br/>

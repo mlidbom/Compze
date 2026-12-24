@@ -24,6 +24,7 @@ public class Given_a_required_peer_that_returns_after_the_publisher_restarted : 
       await PublishAsync(Arrival("Ada"), Number(2), Departure("Ada"));
       await SendAsync(new NumberedExactlyOnceTommand(3));
       await PublishAsync(Arrival("Grace"));
+      await AwaitNumberedAsync(Billing);
    }
 
    public class in_a_new_build_that_subscribes_to_arrivals_too : Given_a_required_peer_that_returns_after_the_publisher_restarted
