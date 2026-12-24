@@ -11,8 +11,6 @@ function C-Rename-Project {
     - Renames any associated .ncrunchproject files
     - Updates every path pointing at the project file, in all .csproj files and in all solution files (.slnx and .sln)
     - Updates InternalsVisibleTo elements naming the project's assembly
-    - Renames the package half of every FlexRef pair referencing it: its comment, property and PackageReference
-    - Runs C-FlexRef-Sync, so that the FlexRef properties, conditions and package references follow the new name
     - Before it moves anything, runs C-Clean, a deep clean of the whole solution
 
     The script will search for and update ALL solution files found in the solution
@@ -123,35 +121,16 @@ function C-Rename-Project {
     $oldAssemblyName = '(<InternalsVisibleTo\s+Include=")' + [regex]::Escape($Old) + '(")'
     $newAssemblyName = '${1}' + $New + '${2}'
 
-    # The package half of each FlexRef pair names the project rather than pointing at it too: the pair's comment, the
-    # UsePackageReference_<Project> property its conditions test, and its PackageReference. Renamed here, each pair stays
-    # whole for C-FlexRef-Sync below, which would otherwise leave the old package half behind, guarded by a property
-    # nothing sets any more, beside a new pair.
-    $oldFlexRefProperty = 'UsePackageReference_' + [regex]::Escape($Old.Replace('.', '_')) + '\)'
-    $newFlexRefProperty = 'UsePackageReference_' + $New.Replace('.', '_') + ')'
-    $oldPackageReference = '(<PackageReference\s+Include=")' + [regex]::Escape($Old) + '(")'
-    $newPackageReference = '${1}' + $New + '${2}'
-    $oldFlexRefComment = '(<!--\s+)' + [regex]::Escape($Old) + '(\s+\S+\s+flex reference\s+-->)'
-    $newFlexRefComment = '${1}' + $New + '${2}'
-
     $potentialReferenceFiles = @(Get-AllProjectFiles -SolutionPath $SolutionPath) +
                                        @(Get-ChildItem -Path $solutionDir -Filter "*.slnx" -Recurse) +
                                        @(Get-ChildItem -Path $solutionDir -Filter "*.sln" -Recurse)
 
     foreach ($file in $potentialReferenceFiles) {
         $content = Get-Content $file.FullName -Raw
-        $updatedContent = $content -replace $oldProjectPath, $newProjectPath -replace $oldAssemblyName, $newAssemblyName `
-                                   -replace $oldFlexRefProperty, $newFlexRefProperty -replace $oldPackageReference, $newPackageReference `
-                                   -replace $oldFlexRefComment, $newFlexRefComment
+        $updatedContent = $content -replace $oldProjectPath, $newProjectPath -replace $oldAssemblyName, $newAssemblyName
 
         if ($updatedContent -ne $content) {
             Set-Content -Path $file.FullName -Value $updatedContent -NoNewline -Encoding UTF8
         }
     }
-
-    # Step 6: The FlexRef infrastructure names projects rather than pointing at their paths: the
-    # UsePackageReference_<Project> properties in Directory.Build.props, the conditions and PackageReference
-    # elements they guard in every referencing .csproj, and the NCrunch solution files. Syncing regenerates
-    # them all from the renamed project, which nothing above can do.
-    C-FlexRef-Sync | Out-Null
 }

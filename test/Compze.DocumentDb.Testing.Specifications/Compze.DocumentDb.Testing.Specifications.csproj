@@ -27,25 +27,9 @@
    <ItemGroup>
       <PackageReference Include="Compze.Abstractions" Version="$(CompzeAbstractionsVersion)" />
    </ItemGroup>
-   <!-- Compze.DocumentDb.Testing — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_Testing)' == 'true'">
-      <PackageReference Include="Compze.DocumentDb.Testing" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_Testing)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.DocumentDb.Testing\Compze.DocumentDb.Testing.csproj" />
-   </ItemGroup>
-   <!-- Compze.Serialization.Testing — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Testing)' == 'true'">
-      <PackageReference Include="Compze.Serialization.Testing" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Testing)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Serialization.Testing\Compze.Serialization.Testing.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tests.Infrastructure — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">
-      <PackageReference Include="Compze.Tests.Infrastructure" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' != 'true'">
+   <ItemGroup>
       <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\src\Compze.DocumentDb.Testing\Compze.DocumentDb.Testing.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Serialization.Testing\Compze.Serialization.Testing.csproj" />
    </ItemGroup>
 </Project>

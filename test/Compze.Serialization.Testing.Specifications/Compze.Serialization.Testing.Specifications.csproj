@@ -30,11 +30,7 @@
    <ItemGroup>
       <PackageReference Include="Compze.Abstractions" Version="$(CompzeAbstractionsVersion)" />
    </ItemGroup>
-   <!-- Compze.Serialization.Testing — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Testing)' == 'true'">
-      <PackageReference Include="Compze.Serialization.Testing" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Testing)' != 'true'">
+   <ItemGroup>
       <ProjectReference Include="..\..\src\Compze.Serialization.Testing\Compze.Serialization.Testing.csproj" />
    </ItemGroup>
 </Project>

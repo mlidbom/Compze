@@ -226,7 +226,7 @@ at exact versions. So the ways out are:
 
 ## Outside the code
 
-As for the earlier moves: FlexRef's properties, the `.slnx` files, the version in `CompzePackagesFromOtherRepositories.props`,
+As for the earlier moves: the `.slnx` files, the version in `CompzePackagesFromOtherRepositories.props`,
 a repository with build, CI with the three database servers, publishing and the shared catalog.
 
 ## What it costs: changes that span both

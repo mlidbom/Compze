@@ -8,7 +8,8 @@
     <!-- mlidbom/Compze.DbPool: one version for all its packages. Raise it together with the DbPool service's version, in:
          - .config/dotnet-tools.json: the tool compze.dbpool.service, which DevScripts runs.
          - .github/actions/build-and-test/action.yml and .github/workflows/flake-hunt.yml: the tag of DbPool's GitHub action
-           start-dbpool-service, which starts the service that CI's tests reserve from. DbPool has the action since 0.43.0-alpha. -->
+           start-dbpool-service, which starts the service that CI's tests reserve from, and the servers that GitHub's images have
+           installed. DbPool has the action since 0.43.0-alpha, and it starts the servers on Linux too since 0.44.0-alpha. -->
     <CompzeDbPoolVersion>0.42.0-alpha</CompzeDbPoolVersion>
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
     <CompzeXUnitVersion>0.18.0-beta</CompzeXUnitVersion>

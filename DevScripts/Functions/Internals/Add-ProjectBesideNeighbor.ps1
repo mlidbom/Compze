@@ -12,8 +12,7 @@ function Add-ProjectBesideNeighbor {
 
     The project is written on the line after its neighbor's, in each .slnx at the repository root that holds the
     neighbor. So it lands in the neighbor's solution folder, in every solution a developer works in the neighbor
-    from, and each file preserves its formatting. A project that no solution holds is restored as a NuGet package
-    wherever another project references it, and a new project has no package yet.
+    from, and each file preserves its formatting.
 
     A project with no neighbor goes at the root of Compze.AllProjects.slnx, with a warning to arrange it.
 
@@ -37,7 +36,7 @@ function Add-ProjectBesideNeighbor {
 
     if (-not $neighbor) {
         Ensure-SolutionProject -ProjectName $ProjectName -SolutionPath $script:CompzeSolutionPath
-        Write-Warning "No project shares more than the first part of $ProjectName's name, so it was added at the root of Compze.AllProjects.slnx. Move it into its solution folder, and into the other solutions it belongs in."
+        Write-Warning "No project shares more than the first part of $ProjectName's name, so it was added at the root of Compze.AllProjects.slnx. Move it into its solution folder."
         return
     }
 

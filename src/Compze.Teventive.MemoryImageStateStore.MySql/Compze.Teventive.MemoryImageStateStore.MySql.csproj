@@ -15,11 +15,7 @@
    <ItemGroup>
       <PackageReference Include="Compze.Internals.TransactionsBX" Version="$(CompzeInternalsTransactionsBXVersion)" />
    </ItemGroup>
-   <!-- Compze.Teventive.MemoryImageStateStore — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' == 'true'">
-      <PackageReference Include="Compze.Teventive.MemoryImageStateStore" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' != 'true'">
+   <ItemGroup>
       <ProjectReference Include="..\Compze.Teventive.MemoryImageStateStore\Compze.Teventive.MemoryImageStateStore.csproj" />
    </ItemGroup>
 </Project>

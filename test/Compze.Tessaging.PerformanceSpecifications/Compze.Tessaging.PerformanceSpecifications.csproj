@@ -35,25 +35,9 @@
    <ItemGroup>
       <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
    </ItemGroup>
-   <!-- Compze.Tessaging — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
-      <PackageReference Include="Compze.Tessaging" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tessaging.Tests.Infrastructure — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Tests_Infrastructure)' == 'true'">
-      <PackageReference Include="Compze.Tessaging.Tests.Infrastructure" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Tests_Infrastructure)' != 'true'">
+   <ItemGroup>
       <ProjectReference Include="..\Compze.Tessaging.Tests.Infrastructure\Compze.Tessaging.Tests.Infrastructure.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tests.Infrastructure — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">
-      <PackageReference Include="Compze.Tests.Infrastructure" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' != 'true'">
       <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
    </ItemGroup>
 </Project>

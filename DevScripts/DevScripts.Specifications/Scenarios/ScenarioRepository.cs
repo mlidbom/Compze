@@ -4,7 +4,7 @@ namespace DevScripts.Specifications.Scenarios;
 
 /// <summary>
 /// The small throwaway git repository a scenario builds, laid out as Compze's: its sprojs under <c>src</c> and <c>test</c>, each in a<br/>
-/// folder named as it is, the solutions at its root, <see cref="AllProjectsSolution"/> holding every sproj, FlexRef's configuration,<br/>
+/// folder named as it is, the solutions at its root, <see cref="AllProjectsSolution"/> holding every sproj,<br/>
 /// and a copy of DevScripts, whose commands work on the repository they are in. Its files have LF line endings, as Compze's checkouts<br/>
 /// have. It restores no package from any feed: its NuGet.config names none. All of it lives in a folder under the temporary folder,<br/>
 /// which <see cref="Dispose"/> deletes.
@@ -20,7 +20,7 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
    /// <summary>The folder, in the repository, of what the scenarios add to run DevScripts' commands: not Compze's, and not committed.</summary>
    const string HarnessFolder = "scenario-harness";
 
-   /// <summary>Long enough for a command that cleans, syncs FlexRef and evaluates the sprojs with MSBuild, and for a build of the solution.</summary>
+   /// <summary>Long enough for a command that cleans and evaluates the sprojs with MSBuild, and for a build of the solution.</summary>
    static readonly TimeSpan ProgramTimeout = TimeSpan.FromMinutes(3);
 
    /// <summary>The scenario's folder, which holds this repository, <see cref="ScenarioGitRepository.Root"/>, and everything else of the scenario's.</summary>
@@ -52,8 +52,7 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
                 "    <clear />",
                 "  </packageSourceMapping>",
                 "</configuration>");
-      WriteFile("FlexRef.config.xml", "<FlexRef>", "  <AutoDiscover />", "</FlexRef>");
-      // As Compze's: a library is packable unless its project file says otherwise, which makes it a package FlexRef's sync finds.
+      // As Compze's: a library is packable unless its project file says otherwise.
       WriteFile("src/Directory.Build.props",
                 "<Project>",
                 """  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..'))" />""",
@@ -61,7 +60,7 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
                 "    <TargetFramework>net11.0</TargetFramework>",
                 "  </PropertyGroup>",
                 "</Project>");
-      // As Compze's, whose test projects Microsoft.NET.Test.Sdk makes unpackable.
+      // As Compze's, whose test projects aren't packable.
       WriteFile("test/Directory.Build.props",
                 "<Project>",
                 "  <PropertyGroup>",
@@ -97,7 +96,7 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
       return sproj;
    }
 
-   /// <summary>Adds a solution of only some of the sprojs, <paramref name="fileName"/> at the repository's root, as Compze has beside <see cref="AllProjectsSolution"/>.</summary>
+   /// <summary>Adds a solution of only some of the sprojs, <paramref name="fileName"/> at the repository's root, beside <see cref="AllProjectsSolution"/>.</summary>
    public void AddSolution(string fileName, params ScenarioSproj[] sprojs) =>
       WriteFile(fileName, ["<Solution>", ..sprojs.Select(sproj => $"""  <Project Path="{sproj.ProjectFile}" />"""), "</Solution>"]);
 
@@ -109,9 +108,6 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
                                                            ..folder.Select(sproj => $"""    <Project Path="{sproj.ProjectFile}" />"""),
                                                            "  </Folder>"]),
                  "</Solution>"]);
-
-   /// <summary>Syncs FlexRef, as <c>C-FlexRef-Sync</c> does: the flex references, <c>Directory.Build.props</c> and the NCrunch solutions.</summary>
-   public void SyncFlexRef() => RunRequiredDevScriptsCommand("C-FlexRef-Sync | Out-Null");
 
    /// <summary>
    /// Gives <see cref="RepositorySnapshot.ProjectFilesSolutionsAndDirectoryBuildProps"/> CRLF line endings, as a checkout made with<br/>
@@ -130,12 +126,6 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
    public ScriptRun RunDevScriptsCommand(string commandLine, string? standIns = null) =>
       new(RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine,
                          ..standIns is null ? Array.Empty<string>() : ["-StandIns", Path.Combine(HarnessFolder, standIns)]]));
-
-   void RunRequiredDevScriptsCommand(string commandLine)
-   {
-      var run = RunDevScriptsCommand(commandLine);
-      if(run.ExitCode != 0) throw new InvalidOperationException($"{commandLine} failed:{Environment.NewLine}{run.PrintedText}");
-   }
 
    /// <summary>Builds <see cref="AllProjectsSolution"/>, as <c>dotnet build</c> does, printing only its warnings and errors.</summary>
    public ProgramRun BuildSolution() => RunProgram("dotnet", ["build", AllProjectsSolution, "-verbosity:quiet", "-nologo"]);

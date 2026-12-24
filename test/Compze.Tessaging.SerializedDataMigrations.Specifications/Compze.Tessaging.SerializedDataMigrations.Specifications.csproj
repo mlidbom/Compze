@@ -19,18 +19,8 @@
       <PackageReference Include="Compze.SerializedData" Version="$(CompzeSerializedDataVersion)" />
       <PackageReference Include="Compze.Sql.Testing" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
-   <!-- Compze.Tessaging.Tests.Infrastructure — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Tests_Infrastructure)' == 'true'">
-      <PackageReference Include="Compze.Tessaging.Tests.Infrastructure" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Tests_Infrastructure)' != 'true'">
+   <ItemGroup>
       <ProjectReference Include="..\Compze.Tessaging.Tests.Infrastructure\Compze.Tessaging.Tests.Infrastructure.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tests.Infrastructure — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">
-      <PackageReference Include="Compze.Tests.Infrastructure" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' != 'true'">
       <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
    </ItemGroup>
 </Project>

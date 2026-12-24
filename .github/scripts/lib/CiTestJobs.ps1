@@ -32,8 +32,9 @@
 #     Each of them built the solution and ran the whole suite for the few tests that depend on the combination, about 40
 #     seconds of a 5-minute job, and a push waited 20 to 40 minutes for its 84 jobs. The persistence layer and the
 #     transport are what a job is named after because the failures of July to November 2026 followed them.
-#   - Linux starts the PostgreSQL and MySQL servers on GitHub's Ubuntu image. Pulling their images anonymously hit
-#     registry limits before any tests ran. Only SQL Server runs in a service container, from mcr.microsoft.com.
+#   - Linux tests on the PostgreSQL and MySQL servers of GitHub's Ubuntu image, which DbPool's action start-dbpool-service
+#     starts. Pulling their images anonymously hit registry limits before any tests ran. Only SQL Server runs in a service
+#     container, from mcr.microsoft.com.
 #   - Windows runs PostgreSQL and SQL Server, as LocalDB, which GitHub's Windows image has installed, to exercise the code
 #     that differs by platform and that CI otherwise never runs on Windows: the named-pipe transport (Win32 kernel pipes,
 #     against the Unix-domain-socket emulation on Linux), SqlClient's networking (native code on Windows, managed code on

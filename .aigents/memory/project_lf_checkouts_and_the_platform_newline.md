@@ -5,7 +5,7 @@ metadata:
   type: project
 ---
 
-Since 2026-12-09 the `.gitattributes` of Compze, Compze.Utilities, Compze.DbPool, Compze.Build.FlexRef and
+Since 2026-12-09 the `.gitattributes` of Compze, Compze.Utilities, Compze.DbPool and
 Compze.Build.InternalizedSourceReferences check text out with LF, `* text=auto eol=lf`, batch files CRLF; their
 `.editorconfig` has Rider and Visual Studio write LF (topic 8d41e0460d294da8a7ee1f1c35083a03). So the Write tool,
 `sed -i`, heredocs and scripts write what the checkout holds, and need no conversion afterwards.
