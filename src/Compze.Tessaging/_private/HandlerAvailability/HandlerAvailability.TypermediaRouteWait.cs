@@ -11,7 +11,7 @@ namespace Compze.Tessaging._private.HandlerAvailability;
 partial class HandlerAvailability
 {
    ///<summary>Tracks the live routes one typermedia tessage could travel, for the duration of its call. Each router update<br/>
-   /// evaluates <see cref="IsSettled"/> again, until one route is found, the endpoint's stop ends the wait, or the<br/>
+   /// evaluates <see cref="IsSettled"/> again, until one route is found, the endpoint's stop is requested, or the<br/>
    /// handler-availability timeout expires.</summary>
    ///<remarks>The last evaluation determines which exception to report: a new lookup could see a handler that connected<br/>
    /// after the timeout. The router rechecks the condition on route and advertisement changes.</remarks>
@@ -24,12 +24,11 @@ partial class HandlerAvailability
 
       readonly HandlerAvailability _availability;
       readonly HandlerAvailabilityTimeout.Countdown _timeout;
-      bool _isRouterStopped;
+      bool _isEndpointStopping;
+      bool _hasLookedForRoutes;
       ///<summary>What the call failed with when it was last sent: to an endpoint that was stopping or couldn't be reached, or over a connection<br/>
       /// that was lost. Null until it has been sent in vain.</summary>
       PeerExchangeFailedException? _lastFailure;
-      ///<summary>The <see cref="_lastFailure"/>, once the call itself fails with it: see <see cref="IsOver"/>.</summary>
-      PeerExchangeFailedException? _finalFailure;
 
       protected TypermediaRouteWait(HandlerAvailability availability, Type tessageType)
       {
@@ -48,14 +47,14 @@ partial class HandlerAvailability
 
       public async Task<TypermediaRoute> AwaitRouteAsync(CancellationToken cancellationToken)
       {
-         await Router.TryAwaitRoutingConditionAsync(IsOver, _timeout.Remaining, cancellationToken).caf();
+         await Router.TryAwaitRoutingConditionAsync(IsSettled, _timeout.Remaining, cancellationToken).caf();
          _timeout.Pause();
          return GetRouteOrThrow();
       }
 
       public TypermediaRoute AwaitRoute(CancellationToken cancellationToken)
       {
-         Router.TryAwaitRoutingCondition(IsOver, _timeout.Remaining, cancellationToken);
+         Router.TryAwaitRoutingCondition(IsSettled, _timeout.Remaining, cancellationToken);
          _timeout.Pause();
          return GetRouteOrThrow();
       }
@@ -63,46 +62,54 @@ partial class HandlerAvailability
       public void CloseRoute(TypermediaRoute route, PeerExchangeFailedException rejection)
       {
          _timeout.Resume();
-         _lastFailure = rejection;
+         RecordFailure(rejection);
          Router.CloseTypermediaRoute(route);
       }
 
       public void SuspendRoute(TypermediaRoute route, PeerExchangeFailedException failure)
       {
          _timeout.CancelPause();
-         _lastFailure = failure;
+         RecordFailure(failure);
          Router.SuspendTypermediaRoute(route, failure);
       }
 
       public void ResumeAfterLostConnection(PeerExchangeFailedException lostConnection)
       {
          _timeout.Resume();
-         _lastFailure = lostConnection;
+         RecordFailure(lostConnection);
       }
 
-      ///<summary>Whether the wait has ended. A call that was sent in vain doesn't wait on once the stop of its own endpoint, which may be waiting<br/>
-      /// for it, has been requested: it fails with what it last failed with.</summary>
-      bool IsOver()
+      ///<summary>Records that the call was sent in vain over the route it had, and failed with <paramref name="failure"/>.</summary>
+      void RecordFailure(PeerExchangeFailedException failure)
       {
-         _finalFailure = Router.IsStopRequested ? _lastFailure : null;
-         return _finalFailure != null || IsSettled();
+         _lastFailure = failure;
+         LiveRoutes = [];
       }
 
-      ///<summary>Whether waiting longer can change nothing: the one route is found, or the router has stopped, so that no endpoint can<br/>
-      /// connect any more.</summary>
-      protected virtual bool IsSettled()
+      ///<summary>Whether the wait has ended: the one route is found, or the endpoint is stopping, and so waits for no other endpoint to<br/>
+      /// connect.</summary>
+      bool IsSettled()
       {
-         _isRouterStopped = Router.IsStopped;
+         _isEndpointStopping = Router.IsStopRequested;
+         //A call that has waited, or was sent in vain, looks no more once its endpoint is stopping: by the time it is woken, the stop may
+         //have ended, and the router then rejects every look-up.
+         if(!_isEndpointStopping || !_hasLookedForRoutes) LookForRoutes();
+         return LiveRoutes.Count == 1 || _isEndpointStopping;
+      }
+
+      protected virtual void LookForRoutes()
+      {
+         _hasLookedForRoutes = true;
          IncompatibleEndpoints = Router.ProtocolIncompatibleEndpoints;
          LiveRoutes = SelectUsableRoutes(Router.GetTypermediaRoutes(TessageType));
-         return LiveRoutes.Count == 1 || _isRouterStopped;
       }
 
       ///<summary>Returns the one route, once the wait has ended, or throws an exception that says why there is none.</summary>
       TypermediaRoute GetRouteOrThrow()
       {
-         if(_finalFailure != null) ExceptionDispatchInfo.Throw(_finalFailure);
-         return LiveRoutes.Count == 1 ? LiveRoutes[0] : throw CreateException(_availability.GetWaitEndReason(_isRouterStopped));
+         if(LiveRoutes.Count == 1) return LiveRoutes[0];
+         if(_isEndpointStopping && _lastFailure != null) ExceptionDispatchInfo.Throw(_lastFailure);
+         throw CreateException(_availability.GetWaitEndReason(_isEndpointStopping));
       }
 
       protected abstract IReadOnlyList<TypermediaRoute> SelectUsableRoutes(IReadOnlyList<TypermediaRoute> liveRoutes);
@@ -130,10 +137,10 @@ partial class HandlerAvailability
       internal AddressedEndpointRouteWait(HandlerAvailability availability, IEndpointAddressedTypermediaTessage tessage) : base(availability, tessage.GetType()) =>
          _endpoint = tessage.Endpoint;
 
-      protected override bool IsSettled()
+      protected override void LookForRoutes()
       {
          _isConnected = Router.HasLiveConnectionTo(_endpoint);
-         return base.IsSettled();
+         base.LookForRoutes();
       }
 
       protected override IReadOnlyList<TypermediaRoute> SelectUsableRoutes(IReadOnlyList<TypermediaRoute> liveRoutes) =>

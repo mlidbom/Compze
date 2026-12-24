@@ -92,7 +92,8 @@ abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
 
    ///<summary>While set, the destination can't be reached through the relay. See <see cref="Block"/>.</summary>
    volatile Blockade? _blockade;
-   CancellationTokenSource _connectionsEnding = new();
+   volatile CancellationTokenSource _connectionsEnding = new();
+   readonly List<CancellationTokenSource> _endedConnections = [];
    protected CancellationToken ConnectionsEnding => _connectionsEnding.Token;
 
    ///<summary>Makes the destination unreachable through the relay, until <see cref="Unblock"/>: ends every connection through it, and forwards<br/>
@@ -107,7 +108,7 @@ abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
 
    internal void Unblock()
    {
-      _connectionsEnding.Dispose();
+      _endedConnections.Add(_connectionsEnding); //Disposed with the relay: a connection just accepted may be about to read its token.
       _connectionsEnding = new CancellationTokenSource();
       _blockade = null;
    }
@@ -144,6 +145,7 @@ abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
       {
          _stopping.Dispose();
          _connectionsEnding.Dispose();
+         foreach(var ended in _endedConnections) ended.Dispose();
       }
    }
 

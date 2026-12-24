@@ -108,12 +108,12 @@ public interface IEndpoint : IAsyncDisposable
    /// finished. If disposal times out, even components bound to one thread are disposed on the thread pool.</remarks>
    ///<remarks>A handler that the stop waits for can still send tommands to other endpoints. A tommand whose handler the endpoint knows<br/>
    /// is stored, and delivered at the endpoint's next start. Any other throws a<br/>
-   /// <see cref="TessageBus.Exceptions.NoHandlerForTessageTypeException"/> at once, since the endpoint discovers no other endpoint any<br/>
-   /// more. So let the endpoint discover the endpoints it sends to before stopping it: <see cref="AwaitReadinessAsync"/>.</remarks>
-   ///<remarks>Work that the stop waits for outside a transaction, such as a tevent observer, can still send tueries and typermedia<br/>
-   /// tommands to the endpoints that were connected as the stop ended the discovery of others. The stop waits for their results. A call<br/>
-   /// that no such endpoint handles throws a <see cref="Typermedia.Client.NoHandlerForTypermediaTypeException"/> at once. Once the stop<br/>
-   /// has ended, every call to another endpoint throws an <see cref="InvalidOperationException"/>.</remarks>
+   /// <see cref="TessageBus.Exceptions.NoHandlerForTessageTypeException"/> at once, since an endpoint that is stopping doesn't wait to<br/>
+   /// discover another. So let the endpoint discover the endpoints it sends to before stopping it: <see cref="AwaitReadinessAsync"/>.</remarks>
+   ///<remarks>Work that the stop waits for outside a transaction, such as a tuery handler or a tevent observer, can still send tueries and<br/>
+   /// typermedia tommands to the endpoints that are connected. The stop waits for their results. A call that none of them handles<br/>
+   /// throws a <see cref="Typermedia.Client.NoHandlerForTypermediaTypeException"/> at once. Once the stop has ended, every call to<br/>
+   /// another endpoint throws an <see cref="InvalidOperationException"/>.</remarks>
    ///<remarks>Once its inbox has drained, the stop closes the endpoint to every unit of work that would begin publishing a tevent<br/>
    /// or sending a tommand through it, and waits for those that began before to commit or roll back: what they commit is observed,<br/>
    /// and written before the endpoint gives up its process lock. From then on, such a unit of work is rejected with an<br/>

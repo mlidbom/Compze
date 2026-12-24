@@ -206,14 +206,16 @@ outcome, whatever ended it, since the tuery may have been executed the first tim
   router, so a handler can send one then. It binds to the handler that was connected as the router stopped, otherwise to
   the sole known one, and is only stored: the next start numbers it, after everything committed to that receiver before
   it, and delivers it. With no such receiver the send throws at once, since the endpoint can't discover one any more.
-- **A request/response send during shutdown takes the routes that were live as the router stopped.** The connections that
+- **A request/response send during shutdown takes the routes that are live, and once the router has stopped, those that were
+  live as it stopped.** The connections that
   carry it stay open until the container is disposed, so what the stop waits for, such as a tevent observer, can still call
   other endpoints. The stop closes the routes (`ITessagingRouter.CloseTypermediaRoutes`) when it closes the typermedia
   loopback: once the last work that it waits for has ended, or has outlived its final join.
-- **A call sent in vain doesn't outwait its own endpoint's stop.** From the moment the stop is requested
-  (`ITessagingRouter.OnStopRequested`), such a call fails with what it last failed with, also if it was already waiting for
-  another route. The stop first drains the endpoint's handlers, before it stops the router, so a handler's call that waited
-  for the other endpoint's next process would hold the stop up for as long as the timeout, as when a host stops both.
+- **No send outwaits its own endpoint's stop.** From the moment the stop is requested
+  (`ITessagingRouter.OnStopRequested`), a send that finds no route or receiver fails at once, also if it was already waiting.
+  A call that was sent in vain before fails with what it last failed with, whatever routes there are by then. The stop drains the handlers of the calls it
+  has admitted before it stops the router, so a handler that waited for another endpoint would hold the stop up for as long
+  as the timeout. The cost is that an endpoint that would have connected while the stop drains is not waited for.
 - **The exactly-once cold-start bind waits too**: a tommand sent before its handler was discovered waits for
   the first contact and *then* binds — the wait strictly precedes the one bind-at-send, so the pair's
   single ordered receiver-deduped stream is untouched and exactly-once in-order holds unchanged.

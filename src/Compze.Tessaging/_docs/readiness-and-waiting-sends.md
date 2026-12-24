@@ -59,32 +59,31 @@ A `TypermediaClient` waits for nothing, since it connects to the addresses it is
 
 ## Sending while the endpoint stops
 
-An endpoint that stops first ends its discovery of other endpoints and its deliveries to them, and then finishes
-handling the tessages it has begun to handle. A handler can still send a tommand to another endpoint meanwhile:
+An endpoint that stops finishes handling the tessages it has begun to handle. From the moment its stop begins, no send
+waits for another endpoint to be discovered or to connect any more, so that a waiting handler doesn't hold up the stop.
+A handler can still send a tommand to another endpoint meanwhile:
 
 - **The endpoint knows the endpoint that handles it:** the tommand is stored in the outbox when the handler's unit of work
   commits, as always, and delivered once the endpoint has started again. It arrives exactly once, after everything sent to
   that endpoint before it. If the endpoint knows several that handle it, the tommand goes to the one that was connected when
   the endpoint stopped.
 - **The endpoint knows none that handles it:** the send throws `NoHandlerForTessageTypeException` at once, even if it was
-  already waiting, since the endpoint can't discover one any more. It also fails at once when several are known and none of
-  them was connected.
+  already waiting. It also fails at once when several are known and none of them is connected.
 
 What a failed send leads to is the same as while the endpoint runs. In a transactional handler, the handling attempt
 fails, and the endpoint's retry policy decides what happens next. In the handler of a tevent that a nontransactional handler
 returned, it is fatal: the endpoint stops on the failure, and once it has started again, it runs the nontransactional
 handler again.
 
-A tevent observer that runs while the endpoint stops, and the endpoint's other work outside transactions, can still send
-tueries and typermedia tommands to other endpoints too. The caller waits for the result, so these can't be stored for
-later:
+A tuery handler or a tevent observer that runs while the endpoint stops, and the endpoint's other work outside
+transactions, can still send tueries and typermedia tommands to other endpoints too. The caller waits for the result, so
+these can't be stored for later:
 
-- **The endpoint that handles it was connected when the stop ended the discovery:** the call goes through, and the stop
-  waits for it, within its 30 seconds. If the other endpoint is stopping or has stopped too, the call fails at once. From
-  the moment its own stop begins, an endpoint waits for no other endpoint's next process, and a call that was already
-  waiting for one fails then. Nor does it ask a tuery again whose connection is lost.
-- **None was:** the call throws `NoHandlerForTypermediaTypeException` at once, even if it was already waiting. When several
-  were, and the call isn't addressed to one of them, it throws `MultipleHandlersForTypermediaTypeException`.
+- **The endpoint that handles it is connected:** the call goes through, and the stop waits for it, within its 30 seconds.
+  If the other endpoint is stopping or has stopped too, the call fails at once, even if it was already waiting for that
+  endpoint's next process. A tuery whose connection is lost isn't asked again.
+- **None is:** the call throws `NoHandlerForTypermediaTypeException` at once, even if it was already waiting. When several
+  are, and the call isn't addressed to one of them, it throws `MultipleHandlersForTypermediaTypeException`.
 
 Once the stop has ended, every such call throws an `InvalidOperationException`.
 

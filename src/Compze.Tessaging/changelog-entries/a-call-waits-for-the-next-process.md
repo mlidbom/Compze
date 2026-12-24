@@ -13,3 +13,10 @@
     calls another. Such a call gets it only when its own endpoint is stopping too.
   - `TypermediaClient` is unchanged. It connects to the addresses it is given, and waits for nothing.
   - A call that is cut off after it was sent still fails with a `TessageOutcomeUnknownException`, and is never sent again.
+- **Fixed: a handler that waited for another endpoint held up its own endpoint's stop,** for up to the handler-availability
+  timeout. A tuery handler or a typermedia tommand handler that sent something no known or connected endpoint handles went on
+  waiting for one while its endpoint stopped, and the stop waited for the handler. Now such a call or send fails at once when
+  the stop begins, as the documentation says: with a `NoHandlerForTypermediaTypeException` or
+  `MultipleHandlersForTypermediaTypeException`, and an exactly-once tommand with a `NoHandlerForTessageTypeException`. So a
+  handler that runs while its endpoint stops no longer finds an endpoint that connects only then. One that is connected already,
+  it can still call. `IEndpoint.AwaitReadinessAsync` also throws as soon as the stop begins.

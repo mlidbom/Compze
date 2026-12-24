@@ -1,4 +1,4 @@
-using Compze.Tessaging.Endpoints.BestEffort;
+using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Tests.Infrastructure.Matrix;
@@ -18,7 +18,7 @@ sealed class ExternalCall : IAsyncDisposable
 
    internal Task Outcome { get; }
 
-   internal static async Task<ExternalCall> StartAsync(BestEffortEndpoint endpoint, Func<IRemotableTypermediaNavigator, Task> call) =>
+   internal static async Task<ExternalCall> StartAsync(Endpoint endpoint, Func<IRemotableTypermediaNavigator, Task> call) =>
       new(await MatrixTypermediaClient.ConnectToAsync(endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings()), call);
 
    public async ValueTask DisposeAsync()

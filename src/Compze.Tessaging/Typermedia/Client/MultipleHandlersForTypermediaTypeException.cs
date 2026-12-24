@@ -10,7 +10,7 @@ namespace Compze.Tessaging.Typermedia.Client;
 /// intended, so the send fails loud naming the endpoints — never a crash of the topology machinery and never a silent pick.<br/>
 /// For an endpoint navigating remote typermedia, the send first waits for the ambiguity to resolve, up to the endpoint's<br/>
 /// handler-availability timeout: a rolling replacement resolves it the moment the retiring endpoint retracts. It throws this once the<br/>
-/// timeout has expired, or at once when the endpoint is stopping, since the ambiguity then can't resolve any more. An<br/>
+/// timeout has expired, or at once when the endpoint is stopping, since it then doesn't wait for the ambiguity to resolve. An<br/>
 /// external client application's router throws it immediately instead: the client's connections change only by its own<br/>
 /// explicit connects, so there is nothing to wait for. An <see cref="IEndpointAddressedTypermediaTessage"/> never causes it:<br/>
 /// it names the endpoint it goes to.</summary>
