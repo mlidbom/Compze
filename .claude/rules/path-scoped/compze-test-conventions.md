@@ -36,8 +36,7 @@ For full BDD rationale and examples, see the [Compze.xUnitBDD package documentat
 - **Advance the clock only once the wait counts on it.** Code often determines how much time is left, and then begins to wait
   for that long. If the clock is advanced between the two, the wait counts from the later time, on a clock that then stands
   still, and never ends. So the fact first waits until the wait has set its timer, as with
-  `UnavailableEndpoints.CallerClock.AwaitTimedWaitAsync`, or `Clock.RunningFakeTimeProvider.AwaitTimerCreationAsync`, which sees
-  only timers created after it is called. Make sure that it is that wait's own timer: a call's deadline sets one too.
+  `Clock.RunningFakeTimeProvider.AwaitTimerCreationAsync`, which sees only timers created after it is called. Make sure that it is that wait's own timer: a call's deadline sets one too.
 
 ## Base Class
 
@@ -59,7 +58,7 @@ For full BDD rationale and examples, see the [Compze.xUnitBDD package documentat
 
 ## Performance Tests
 
-- Performance tests live in `Compze.Tessaging.PerformanceSpecifications`, Tessaging's, and `Compze.Tests.Performance.Internals`, the rest.
+- Performance tests live in `Compze.Tests.Performance.Internals`.
 - Use `TimeAsserter.Execute(action, iterations: N, maxTotal: duration)` for timed assertions.
 - Use `EnvDivide()` / `EnvMultiply()` on thresholds to adjust for slow/instrumented machines.
 - Warm up with `StopwatchBX.TimeExecution()` before measuring.

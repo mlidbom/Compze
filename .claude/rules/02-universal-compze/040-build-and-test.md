@@ -42,7 +42,6 @@ C-Test -FullGitReset           # Full git clean + build + test
 C-Test -Filter "FullyQualifiedName~MyTestClass"
 C-Test -Combinations 'PgSql:Microsoft:NamedPipes', 'MySql:Microsoft:NamedPipes'
 C-Test -Combinations 'MsSql:Microsoft:NamedPipes' -Filter "FullyQualifiedName~CQRS.TaggregateStores"
-C-Test -Filter "FullyQualifiedName~ExactlyOnceThroughput" -ShowOutput  # also what the passing tests wrote, such as measurements
 ```
 
 C-Test skips each test assembly whose inputs, what it loads when it runs, are the same as in a run in this checkout in
