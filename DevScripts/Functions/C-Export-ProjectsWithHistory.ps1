@@ -96,7 +96,7 @@ function C-Export-ProjectsWithHistory {
     function Add-PackageReleaseTags([string]$Repository, [string[]]$PackageIds) {
         $packageTags = @(Invoke-RepositoryGit $Repository tag --list '*/v*')
         foreach ($releaseTag in @(Invoke-RepositoryGit $Repository tag --list 'v*')) {
-            $releasedPackageIds = @(Invoke-RepositoryGit $Repository ls-tree -r --name-only $releaseTag -- src |
+            $releasedPackageIds = @(Invoke-RepositoryGit $Repository ls-tree '-r' '--name-only' $releaseTag src |
                                         Where-Object { $_.EndsWith('.csproj') } |
                                         ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) } |
                                         Where-Object { $PackageIds -contains $_ })
