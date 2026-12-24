@@ -1,9 +1,23 @@
 # Compze.Serialization.Testing
 
-Serialization samples for your specifications: the JSON Compze's stores wrote of your types, each stored in a file
+Serialization samples for your specifications: the JSON your stores wrote of your types, each stored in a file
 checked in with your code, and read back by every later build. A change that would prevent a new build from reading what an
 earlier build stored then fails a specification, not the first read in production: a stored member renamed without its
 stored name declared, a type id mapping removed, or a member that no longer gets back what it stored.
+
+## Reference the testing package of each store you use
+
+This package knows no store. Each store's testing package adds the method that declares the store, and the methods that list
+its values:
+
+| Package | Declares | Lists |
+|---------|----------|-------|
+| Compze.Teventive.MemoryImageStateStore.Testing | `MemoryImageStateStore()` | `Snapshot` |
+| Compze.Teventive.TeventStore.Testing | `TeventStore()` | `Tevent` |
+| Compze.Tessaging.Testing | `Tessaging()` | `Tessage` |
+| Compze.DocumentDb.Testing | `DocumentDb()` | `Document` |
+
+An application with a store of its own implements `ISampledStore` for it, and declares it with `ISampledStoresBuilder.Add`.
 
 ## List a value of each shape your stores persist
 
@@ -11,7 +25,9 @@ stored name declared, a type id mapping removed, or a member that no longer gets
 public class What_earlier_builds_stored_reads_back
 {
    [Fact] public void Every_sample_reads_back_with_nothing_lost() =>
-      ISerializationSamples.FromFolder("SerializationSamples", types => types.MapTypesFromAssemblyContaining<VocabNote>())
+      ISerializationSamples.FromFolder("SerializationSamples",
+                                       types => types.MapTypesFromAssemblyContaining<VocabNote>(),
+                                       stores => stores.MemoryImageStateStore().TeventStore().Tessaging().DocumentDb())
                            .Snapshot<VocabNote, VocabSnapshot>(AVocabWithEveryMemberSet())
                            .Tevent<User>(new UserRegistered(userId, "someone@example.com"))
                            .Tessage(new RenameVocab(vocabId, "to eat"))
@@ -27,12 +43,15 @@ public class What_earlier_builds_stored_reads_back
   - **Pass the method that the migration of your domain database declares its types with,** if you have one. The
     migration refuses to run while a tessage is stored whose type isn't mapped, so an assembly missing there is noticed,
     and none it reads can be missing here.
-  - **Compze's own assemblies are declared for you,** and no value of their classes is required.
+  - **The assemblies your stores require are declared for you,** and no value of their classes is required.
   - Also declare each assembly whose serialized data version the samples need to record, even when its mapper maps no
     types.
 - **Without type mappings:** if your stores persist only snapshots known by a name of their class's own, as a memory
   image state store that persists them in JSON files does, name the assemblies of the classes instead:
-  `ISerializationSamples.FromFolder("SerializationSamples", [typeof(VocabNote).Assembly])`.
+  `ISerializationSamples.FromFolder("SerializationSamples", [typeof(VocabNote).Assembly], stores => stores.MemoryImageStateStore())`.
+- **The stores:** declare every store that persists your types. The check requires a value of each class a declared store
+  persists, and a class that two of them persist needs one listed for each, since each writes it in its own way. Listing a
+  value for a store that isn't declared throws, and a stored sample of one fails the check.
 - **`Snapshot<TTaggregate, TSnapshot>`:** a taggregate's snapshot, as a memory image state store persists it. Its class's
   samples are known by the class's TypeId, `Snapshot<VocabNote, VocabSnapshot>(aVocab)`, which needs the class mapped
   in an assembly declared to the samples, or by a name of the class's own that outlives renaming it, such as the folder
@@ -54,9 +73,12 @@ Give each value something in every member: the check fails for a member that no 
    member its type no longer has, and for each member a sample holds with a value that doesn't come back equal, such as
    one that is now computed. Member order, formatting, members held as null, members only today's build writes, and
    members the type names as removed make no difference.
-3. **Fails for each class your stores persist with no value listed,** in the assemblies your type mappings declare, or
-   those you name: the taggregates that are `ISnapshotable<TSelf, TSnapshot>`, the `IAtLeastOnceTessage`s, which every
-   `IExactlyOnceTessage` is too, and the `ITaggregateTeventWithIdentity`s.
+3. **Fails for each class a declared store persists with no value listed for it,** in the assemblies your type mappings declare, or
+   those you name:
+   - **A memory image state store** persists the taggregates that are `ISnapshotable<TSelf, TSnapshot>`.
+   - **A tevent store** persists the `ITaggregateTeventWithIdentity`s.
+   - **An endpoint's inbox and outbox** store the `IAtLeastOnceTessage`s, which every `IExactlyOnceTessage` is too.
+   - **A document db** may store any class, and none says so, so the check can't know which are missing.
 4. **Fails for each member that no sample holds a value in,** naming it: a member that holds null, `Option<T>.None` or
    a collection with no items guards nothing. A member is its type's wherever the type sits, so one sample may leave it
    empty where another fills it, such as an `Option<T>` holding none in one and a value in another, or a type held in two
@@ -100,8 +122,8 @@ the same folder in the checkout NCrunch copied. Each sample is a file of its own
 }
 ```
 
-- **`StoredAs`:** a snapshot is stored as the name its class is stored by, and any other value as its type id, so
-  renaming a class changes nothing.
+- **`StoredAs`:** the type id the store knows the value by, or, for a snapshot listed by one, the name its class is stored
+  by, so renaming a class changes nothing.
 - **`WrittenAs`:** its type's name when it was written, for whoever reads the file.
 - **`SerializedDataVersions`** records the versions that the assemblies in `ITypeMap.Assemblies` declared with
   Compze.SerializedData's `[assembly: SerializedDataVersion(n)]` when the sample was stored. A sample is read at those

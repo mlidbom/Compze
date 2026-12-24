@@ -8,7 +8,7 @@
    <ItemGroup>
       <InternalsVisibleTo Include="Compze.Teventive.TeventStore.InternalSpecifications" />
       <InternalsVisibleTo Include="Compze.Tests.Performance.Internals" />
-      <InternalsVisibleTo Include="Compze.Serialization.Testing" />
+      <InternalsVisibleTo Include="Compze.Teventive.TeventStore.Testing" />
       <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MicrosoftSql" />
       <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MySql" />
       <InternalsVisibleTo Include="Compze.Teventive.TeventStore.PostgreSql" />

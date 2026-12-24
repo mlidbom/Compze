@@ -1,9 +1,10 @@
-using Compze.Serialization.Testing._private.Stores;
+using Compze.Serialization.Testing;
+using Compze.Tessaging.Testing._private;
 using Compze.Tessaging.TessageTypes;
 using Compze.Contracts;
 using static Compze.Contracts.Contract;
 
-namespace Compze.Serialization.Testing;
+namespace Compze.Tessaging.Testing;
 
 ///<summary>Serialization samples of the tessages that an exactly-once endpoint stores.</summary>
 public static class SerializationSamplesTessagingExtensions

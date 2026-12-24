@@ -1,10 +1,11 @@
 using Compze.Abstractions;
+using Compze.Serialization.Testing;
 using Compze.SerializedData;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
 
-namespace Compze.Serialization.Testing._private.Stores;
+namespace Compze.Tessaging.Testing._private;
 
 ///<summary>An endpoint's inbox and outbox, to the serialization samples: they store tessages, each known by its type id.</summary>
 sealed class SampledTessaging : ISampledStore

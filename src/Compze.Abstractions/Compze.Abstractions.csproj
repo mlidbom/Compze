@@ -7,7 +7,8 @@
    </PropertyGroup>
    <ItemGroup>
       <InternalsVisibleTo Include="Compze.DocumentDb" />
-      <InternalsVisibleTo Include="Compze.Serialization.Testing" />
+      <InternalsVisibleTo Include="Compze.Tessaging.Testing" />
+      <InternalsVisibleTo Include="Compze.DocumentDb.Testing" />
       <InternalsVisibleTo Include="Compze.Tessaging" />
    </ItemGroup>
    <ItemGroup>

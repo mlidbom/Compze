@@ -1,8 +1,9 @@
-using Compze.Serialization.Testing._private.Stores;
+using Compze.Serialization.Testing;
+using Compze.Teventive.MemoryImageStateStore.Testing._private;
 using Compze.Teventive.Taggregates;
 using Compze.TypeIdentifiers;
 
-namespace Compze.Serialization.Testing;
+namespace Compze.Teventive.MemoryImageStateStore.Testing;
 
 ///<summary>Serialization samples of the snapshots that a memory image state store persists.</summary>
 public static class SerializationSamplesMemoryImageStateStoreExtensions

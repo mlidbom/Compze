@@ -1,8 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
    <PropertyGroup>
       <Nullable>enable</Nullable>
-      <Description>Serialization samples for a consumer's specifications: the JSON Compze's stores wrote of its types, kept in files and read back by every later build, so that a change that would keep a new build from reading what an earlier build stored fails before it ships.</Description>
+      <Description>Serialization samples for a consumer's specifications: the JSON its stores wrote of its types, stored in files and read back by every later build, so that a change that would prevent a new build from reading what an earlier build stored fails before it ships. It knows no store: each store's testing package adds its own.</Description>
    </PropertyGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+   </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.TypeIdentifiers" Version="$(CompzeTypeIdentifiersVersion)" />
    </ItemGroup>
@@ -11,47 +14,5 @@
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.SerializedData" Version="$(CompzeSerializedDataVersion)" />
-   </ItemGroup>
-   <!-- Compze.DocumentDb — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' == 'true'">
-      <PackageReference Include="Compze.DocumentDb" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' != 'true'">
-      <ProjectReference Include="..\Compze.DocumentDb\Compze.DocumentDb.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tessaging — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
-      <PackageReference Include="Compze.Tessaging" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true'">
-      <ProjectReference Include="..\Compze.Tessaging\Compze.Tessaging.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tessaging.Abstractions — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' == 'true'">
-      <PackageReference Include="Compze.Tessaging.Abstractions" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' != 'true'">
-      <ProjectReference Include="..\Compze.Tessaging.Abstractions\Compze.Tessaging.Abstractions.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' == 'true'">
-      <PackageReference Include="Compze.Teventive" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
-      <ProjectReference Include="..\Compze.Teventive\Compze.Teventive.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.MemoryImageStateStore — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' == 'true'">
-      <PackageReference Include="Compze.Teventive.MemoryImageStateStore" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' != 'true'">
-      <ProjectReference Include="..\Compze.Teventive.MemoryImageStateStore\Compze.Teventive.MemoryImageStateStore.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.TeventStore — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore)' == 'true'">
-      <PackageReference Include="Compze.Teventive.TeventStore" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore)' != 'true'">
-      <ProjectReference Include="..\Compze.Teventive.TeventStore\Compze.Teventive.TeventStore.csproj" />
    </ItemGroup>
 </Project>

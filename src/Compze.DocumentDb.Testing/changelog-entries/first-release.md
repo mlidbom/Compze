@@ -1,0 +1,1 @@
+- The first release: this store's part of what Compze.Serialization.Testing had for every store until now.

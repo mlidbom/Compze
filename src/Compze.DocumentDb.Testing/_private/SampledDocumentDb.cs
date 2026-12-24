@@ -1,9 +1,10 @@
 using Compze.Abstractions;
 using Compze.DocumentDb._internal;
+using Compze.Serialization.Testing;
 using Compze.SerializedData;
 using Compze.TypeIdentifiers;
 
-namespace Compze.Serialization.Testing._private.Stores;
+namespace Compze.DocumentDb.Testing._private;
 
 ///<summary>The document db, to the serialization samples: it stores documents, each known by its type id. Any class may be a document's.</summary>
 sealed class SampledDocumentDb : ISampledStore

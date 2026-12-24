@@ -1,6 +1,10 @@
 using Compze.Abstractions;
+using Compze.DocumentDb.Testing;
 using Compze.Serialization.Testing;
 using Compze.StoredFormats.Specifications.TheStoredTypes;
+using Compze.Tessaging.Testing;
+using Compze.Teventive.MemoryImageStateStore.Testing;
+using Compze.Teventive.TeventStore.Testing;
 
 namespace Compze.StoredFormats.Specifications;
 

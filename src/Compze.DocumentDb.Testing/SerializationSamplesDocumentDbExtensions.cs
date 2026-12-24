@@ -1,8 +1,9 @@
-using Compze.Serialization.Testing._private.Stores;
+using Compze.Serialization.Testing;
+using Compze.DocumentDb.Testing._private;
 using Compze.Contracts;
 using static Compze.Contracts.Contract;
 
-namespace Compze.Serialization.Testing;
+namespace Compze.DocumentDb.Testing;
 
 ///<summary>Serialization samples of the documents that a document db stores.</summary>
 public static class SerializationSamplesDocumentDbExtensions

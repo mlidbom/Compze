@@ -1,4 +1,5 @@
 using Compze.Abstractions;
+using Compze.Serialization.Testing;
 using Compze.SerializedData;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive._internal;
@@ -6,7 +7,7 @@ using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore._internal;
 using Compze.TypeIdentifiers;
 
-namespace Compze.Serialization.Testing._private.Stores;
+namespace Compze.Teventive.TeventStore.Testing._private;
 
 ///<summary>The tevent store, to the serialization samples: it persists tevents, each wrapped as its taggregate publishes it, and known by the<br/>
 /// type id of its wrapper.</summary>

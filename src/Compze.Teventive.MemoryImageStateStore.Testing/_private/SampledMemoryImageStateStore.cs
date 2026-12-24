@@ -1,10 +1,11 @@
 using Compze.Abstractions;
+using Compze.Serialization.Testing;
 using Compze.SerializedData;
 using Compze.Teventive._internal;
 using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.TypeIdentifiers;
 
-namespace Compze.Serialization.Testing._private.Stores;
+namespace Compze.Teventive.MemoryImageStateStore.Testing._private;
 
 ///<summary>The memory image state store, to the serialization samples: it persists snapshots, each known by its taggregate class.</summary>
 sealed class SampledMemoryImageStateStore : ISampledStore

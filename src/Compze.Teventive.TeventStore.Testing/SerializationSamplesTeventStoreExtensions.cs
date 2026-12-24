@@ -1,11 +1,12 @@
-using Compze.Serialization.Testing._private.Stores;
+using Compze.Serialization.Testing;
+using Compze.Teventive.TeventStore.Testing._private;
 using Compze.Teventive;
 using Compze.Teventive._internal;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Contracts;
 using static Compze.Contracts.Contract;
 
-namespace Compze.Serialization.Testing;
+namespace Compze.Teventive.TeventStore.Testing;
 
 ///<summary>Serialization samples of the tevents that a tevent store persists.</summary>
 public static class SerializationSamplesTeventStoreExtensions
