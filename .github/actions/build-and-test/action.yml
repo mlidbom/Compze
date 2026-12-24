@@ -96,7 +96,7 @@ runs:
     - name: Start the DbPool service
       id: dbpool-service
       if: steps.components.outputs.servers != ''
-      uses: mlidbom/Compze.DbPool/.github/actions/start-dbpool-service@v0.44.0-alpha
+      uses: mlidbom/Compze.DbPool/.github/actions/start-dbpool-service@v0.45.0-alpha
       with:
         servers: ${{ steps.components.outputs.servers }}
 
