@@ -195,6 +195,9 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
       foreach(var connection in connectionsToDrop)
          await DropConnectionAsync(connection).caf();
 
+      //performance: The addresses are asked one after another, and one whose machine is down, or that refuses the connection, takes 2 to
+      //   5 seconds over TCP. So a single such address delays the discovery of every other endpoint by that much in each pass: one that was
+      //   never connected, or one whose connection isn't open for calls. Ask them at the same time instead.
       foreach(var (address, current) in addressesToConnect)
       {
          try
@@ -403,14 +406,12 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
       advertisement.DurableTommands.ForEach(tommandType => _tommandHandlerRoutes.Add(tommandType, connection));
    }
 
-   //Update, not Read, deliberately, here and in Stop: waiters must wake to observe the stop, and end their waits.
+   //Update, not Read, deliberately: waiters must wake to observe that the stop has been requested, and end their waits.
    public void OnStopRequested() => _monitor.Update(() => _stopRequested = true);
 
    public bool IsStopRequested => _monitor.Read(() => _stopRequested || _stopped);
 
    public void Stop() => _monitor.Update(() => _stopped = true);
-
-   public bool IsStopped => _monitor.Read(() => _stopped);
 
    public void CloseTypermediaRoutes() => _monitor.Update(() => _typermediaRoutesClosed = true);
 

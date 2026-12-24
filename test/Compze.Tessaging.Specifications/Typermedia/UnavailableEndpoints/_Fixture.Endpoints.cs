@@ -133,6 +133,9 @@ sealed class CallerDeclaration(TimeProvider clock) : BestEffortEndpointDeclarati
    internal TaskCompletionSource HandlerBegun { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
    internal TaskCompletionSource ServerCallAllowed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+   ///<summary>Completes when the handler's call to the Server has been sent, or waits.</summary>
+   internal TaskCompletionSource ServerCallStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
    protected override TimeSpan? HandlerAvailabilityTimeout => HandlerTimeout;
 
    protected override void RegisterComponents(IComponentRegistrar registrar)
@@ -146,6 +149,8 @@ sealed class CallerDeclaration(TimeProvider clock) : BestEffortEndpointDeclarati
       {
          HandlerBegun.TrySetResult();
          await ServerCallAllowed.Task;
-         return await scope.Resolve<IRemotableTypermediaNavigator>().GetAsync(new NumberTuery());
+         var serverCall = scope.Resolve<IRemotableTypermediaNavigator>().GetAsync(new NumberTuery());
+         ServerCallStarted.TrySetResult();
+         return await serverCall;
       });
 }

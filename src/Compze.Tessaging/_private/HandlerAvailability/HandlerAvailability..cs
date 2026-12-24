@@ -55,7 +55,7 @@ partial class HandlerAvailability : IHandlerAvailability
       return binding.GetReceiverIdOrThrow();
    }
 
-   HandlerWaitEndReason GetWaitEndReason(bool isRouterStopped) => isRouterStopped ? HandlerWaitEndReason.EndpointStop : HandlerWaitEndReason.FromTimeout(_timeout.Duration);
+   HandlerWaitEndReason GetWaitEndReason(bool isEndpointStopping) => isEndpointStopping ? HandlerWaitEndReason.EndpointStop : HandlerWaitEndReason.FromTimeout(_timeout.Duration);
 
    public async Task AwaitHandlersAsync(ReadinessTypes readinessTypes, TimeSpan? timeout, CancellationToken cancellationToken)
    {
@@ -79,7 +79,7 @@ partial class HandlerAvailability : IHandlerAvailability
 
    bool IsRemoteHandlerAvailable(Type tessageType)
    {
-      State.Assert(!_router.IsStopped, () => "The endpoint is stopping, so it discovers no other endpoint any more: a wait for its readiness ends here.");
+      State.Assert(!_router.IsStopRequested, () => "The endpoint is stopping, so it waits for no other endpoint to connect any more: a wait for its readiness ends here.");
       return tessageType.Is<IAtLeastOnceTommand>()
                 ? HasBindableReceiver(tessageType)
                 : HasUnambiguousTypermediaRoute(tessageType);

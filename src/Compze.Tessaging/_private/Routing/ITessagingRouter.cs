@@ -19,14 +19,12 @@ interface ITessagingRouter
     ///<summary>Records that the endpoint's stop has been requested. The router works on until <see cref="Stop"/>, since the stop first waits<br/>
     /// for work that may call other endpoints.</summary>
     void OnStopRequested();
-    ///<summary>True once the endpoint's stop has been requested: a call that another endpoint rejected, or that couldn't reach it, then no<br/>
-    /// longer waits for that endpoint's next process, since the endpoint's own stop may be waiting for the call. Becoming true has<br/>
-    /// each wait's condition checked again, as a route update does.</summary>
+    ///<summary>True once the endpoint's stop has been requested. No call or send then waits any longer for another endpoint to connect, since the<br/>
+    /// stop may be waiting for the handler that makes it. Becoming true ends no wait by itself, but has each wait's condition checked<br/>
+    /// again, as a route update does.</summary>
     bool IsStopRequested { get; }
+    ///<summary>Stops the router: it discovers and connects to no endpoint any more.</summary>
     void Stop();
-    ///<summary>True once the endpoint's stop has stopped the router: it discovers and connects to no endpoint any more. Becoming true<br/>
-    /// ends no wait by itself, but has each wait's condition checked again, as a route update does.</summary>
-    bool IsStopped { get; }
     ///<summary>Closes the routes that tueries and typermedia tommands take to other endpoints: <see cref="GetTypermediaRoutes"/> throws from now<br/>
     /// on. The endpoint's stop calls it once all the work that it waits for has ended, or has outlived the stop's final join.</summary>
     void CloseTypermediaRoutes();

@@ -391,9 +391,8 @@ public interface IEndpoint
   caller passed to the send or the publish.
 - **Best-effort arrivals:** the endpoint's stopping token. Not built in increment 1: their handlers get a token that is
   never cancelled, since nothing yet tells the best-effort dispatch that the endpoint is stopping.
-- **Typermedia handlers:** unchanged here. [Remote typermedia calls: deadlines, cancellation and
-  stopping](../TODO/remote-typermedia-calls-deadlines-cancellation-and-stopping.md) would give them the caller's token,
-  carried across the wire, together with the endpoint's stop.
+- **Typermedia handlers:** unchanged here. They have got the caller's token since, carried across the wire, together with
+  the endpoint's stop: see [the wire protocol](../the-wire-protocol.md).
 - **Observers:** none. Observation is drained at the stop, never discarded.
 
 The rest of Compze's public asynchronous members are [the cancellation

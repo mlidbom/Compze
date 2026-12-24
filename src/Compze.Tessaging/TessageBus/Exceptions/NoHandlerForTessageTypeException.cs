@@ -10,8 +10,8 @@ namespace Compze.Tessaging.TessageBus.Exceptions;
 /// time, and an endpoint handling the type must have been discovered at least once to be bound to — first contact is the boundary<br/>
 /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>). The send first waits for that first contact, up to the endpoint's<br/>
 /// handler-availability timeout (see <c>IHandlerAvailability</c>), and throws this once the timeout has expired. It throws this at once<br/>
-/// when the endpoint is stopping, as when one of its handlers sends the tommand meanwhile: the endpoint then discovers no other<br/>
-/// endpoint any more. Public because it reaches the sending application code, which must be able to catch it.</summary>
+/// when the endpoint is stopping, as when one of its handlers sends the tommand meanwhile: the endpoint then doesn't wait to discover<br/>
+/// another. Public because it reaches the sending application code, which must be able to catch it.</summary>
 ///<remarks>To stop an endpoint whose handlers send tommands, let it discover the endpoints that handle them first:<br/>
 /// <see cref="IEndpoint.AwaitReadinessAsync"/> waits for that.</remarks>
 public class NoHandlerForTessageTypeException : Exception

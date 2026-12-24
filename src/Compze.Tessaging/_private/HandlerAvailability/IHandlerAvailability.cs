@@ -18,7 +18,7 @@ interface IHandlerAvailability
 
    ///<summary>Binds a tommand to the live handler or the sole known handler, even if offline.<br/>
    /// With no known handler or multiple offline handlers, the send waits until one becomes available.<br/>
-   /// On timeout, and at once when the endpoint's stop has ended its discovery of other endpoints, it throws<br/>
+   /// On timeout, and at once when the endpoint is stopping, since that stop may be waiting for the sender, it throws<br/>
    /// <see cref="NoHandlerForTessageTypeException"/> or <see cref="MultipleHandlersForTessageTypeException"/>.</summary>
    /// <remarks>Binding precedes storage. Each tommand stays on its sender and receiver pair's single ordered<br/>
    /// delivery stream, with duplicate detection by the receiver, even after handler replacement.</remarks>

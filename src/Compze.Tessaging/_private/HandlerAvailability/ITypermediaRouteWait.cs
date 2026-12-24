@@ -12,11 +12,10 @@ namespace Compze.Tessaging._private.HandlerAvailability;
 /// makes the call, however many processes it meets.</remarks>
 interface ITypermediaRouteWait
 {
-   ///<summary>Waits for the one route the tessage can take. On timeout, and at once when the endpoint's stop has ended its discovery of other<br/>
-   /// endpoints, it throws. A <see cref="NoHandlerForTypermediaTypeException"/> distinguishes offline handlers from unknown ones. A<br/>
-   /// <see cref="MultipleHandlersForTypermediaTypeException"/> identifies conflicting live handlers.</summary>
-   ///<remarks>Once the call has been sent in vain, it waits only until the stop of the endpoint making the call is requested, since that stop may<br/>
-   /// be waiting for the call. It then throws what the call last failed with.</remarks>
+   ///<summary>Waits for the one route the tessage can take. On timeout, and at once when the endpoint making the call is stopping, since that stop<br/>
+   /// may be waiting for the call, it throws. A <see cref="NoHandlerForTypermediaTypeException"/> distinguishes offline handlers from<br/>
+   /// unknown ones. A <see cref="MultipleHandlersForTypermediaTypeException"/> identifies conflicting live handlers.</summary>
+   ///<remarks>When the endpoint is stopping and the call has already been sent in vain, it throws what the call last failed with instead.</remarks>
    Task<TypermediaRoute> AwaitRouteAsync(CancellationToken cancellationToken);
 
    ///<summary>The synchronous form of <see cref="AwaitRouteAsync"/>, for a synchronous call: it waits on the calling thread, which the<br/>
