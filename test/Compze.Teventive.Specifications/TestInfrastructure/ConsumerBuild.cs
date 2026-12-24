@@ -2,8 +2,10 @@ using System.Collections.Immutable;
 using System.Reflection;
 using Compze.Abstractions;
 using Compze.Must;
+using Compze.Serialization.Testing;
 using Compze.Tessaging.TessageBus.AtLeastOnce;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Testing;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Tests.Infrastructure.ConsumerProjects;
 using Microsoft.CodeAnalysis;
@@ -56,7 +58,7 @@ static class ConsumerBuild
 
    static readonly ImmutableArray<MetadataReference> TessagingAndRuntimeReferences =
    [
-      ..new[] { typeof(object).Assembly, Assembly.Load("System.Runtime"), typeof(ITevent).Assembly, typeof(TommandHandlerResult).Assembly, typeof(EntityId).Assembly }
+      ..new[] { typeof(object).Assembly, Assembly.Load("System.Runtime"), typeof(ITevent).Assembly, typeof(TommandHandlerResult).Assembly, typeof(EntityId).Assembly, typeof(ISerializationSamples).Assembly, typeof(SerializationSamplesTessagingExtensions).Assembly }
        .Select(assembly => MetadataReference.CreateFromFile(assembly.Location))
    ];
 
@@ -179,7 +181,7 @@ static class ConsumerBuild
       var teventiveAnalyzers = AnalyzerAssembly.FromTestOutput("Compze.Teventive.Analyzers.dll").LoadAnalyzers();
       var compzeTessagingAbstractionsAnalyzers = AnalyzerAssembly.FromTestOutput("Compze.Tessaging.Abstractions.Analyzers.dll").LoadAnalyzers();
       sdkAnalyzers.Must().NotBeEmpty();
-      teventiveAnalyzers.Must().HaveCount(7);
+      teventiveAnalyzers.Must().HaveCount(8);
       compzeTessagingAbstractionsAnalyzers.Must().HaveCount(2);
       return [..sdkAnalyzers, ..teventiveAnalyzers, ..compzeTessagingAbstractionsAnalyzers];
    }

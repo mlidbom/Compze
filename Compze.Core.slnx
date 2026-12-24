@@ -27,6 +27,7 @@
       <Project Path="src/Compze.Teventive.CodeFixes/Compze.Teventive.CodeFixes.csproj" />
       <Project Path="src/Compze.Teventive.Analyzers/Compze.Teventive.Analyzers.csproj" />
       <Project Path="test/Compze.Teventive.Specifications/Compze.Teventive.Specifications.csproj" />
+      <Project Path="test/Compze.Teventive.Tessaging.Testing.Specifications/Compze.Teventive.Tessaging.Testing.Specifications.csproj" />
       <Project Path="src/Compze.Teventive.MemoryImageStateStore/Compze.Teventive.MemoryImageStateStore.csproj" />
       <Project Path="src/Compze.Teventive.MemoryImageStateStore.Testing/Compze.Teventive.MemoryImageStateStore.Testing.csproj" />
       <Project Path="test/Compze.Teventive.MemoryImageStateStore.Testing.Specifications/Compze.Teventive.MemoryImageStateStore.Testing.Specifications.csproj" />

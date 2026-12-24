@@ -33,6 +33,7 @@
     <Project Path="test/Compze.Tessaging.Testing.Specifications/Compze.Tessaging.Testing.Specifications.csproj" />
     <Project Path="test/Compze.Teventive.MemoryImageStateStore.Testing.Specifications/Compze.Teventive.MemoryImageStateStore.Testing.Specifications.csproj" />
     <Project Path="test/Compze.Teventive.TeventStore.Testing.Specifications/Compze.Teventive.TeventStore.Testing.Specifications.csproj" />
+    <Project Path="test/Compze.Teventive.Tessaging.Testing.Specifications/Compze.Teventive.Tessaging.Testing.Specifications.csproj" />
   </Folder>
   <Project Path="src/Compze.Abstractions/Compze.Abstractions.csproj" />
   <Project Path="src/Compze.DocumentDb/Compze.DocumentDb.csproj" />

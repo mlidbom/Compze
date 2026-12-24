@@ -48,6 +48,7 @@
     <Project Path="test/Compze.Teventive.TeventStore.InternalSpecifications/Compze.Teventive.TeventStore.InternalSpecifications.csproj" />
     <Project Path="test/Compze.Teventive.TeventStore.Testing.Specifications/Compze.Teventive.TeventStore.Testing.Specifications.csproj" />
     <Project Path="test/Compze.Teventive.Specifications/Compze.Teventive.Specifications.csproj" />
+    <Project Path="test/Compze.Teventive.Tessaging.Testing.Specifications/Compze.Teventive.Tessaging.Testing.Specifications.csproj" />
   </Folder>
   <Folder Name="/Compze.Teventive/TeventStore/SqlLayers/">
     <Project Path="src/Compze.Teventive.TeventStore.MicrosoftSql/Compze.Teventive.TeventStore.MicrosoftSql.csproj" />

@@ -21,6 +21,10 @@ public static class TestingPackageDependenciesPolicy
       TeventiveStorePackages.SelectMany(package => ForbiddenDependencyPaths(package, it => it is "Compze.Tessaging" or "Compze.DocumentDb"))
         .Must().SequenceEqual(Array.Empty<string>());
 
+   [XF] public static void The_samples_of_the_tevents_taggregates_publish_through_Tessaging_restore_no_store_of_Teventives_nor_the_document_db() =>
+      ForbiddenDependencyPaths("Compze.Teventive.Tessaging.Testing", it => it is "Compze.Teventive.TeventStore" or "Compze.Teventive.MemoryImageStateStore" or "Compze.DocumentDb")
+        .Must().SequenceEqual(Array.Empty<string>());
+
    static readonly string[] TeventiveStorePackages =
    [
       "Compze.Teventive.MemoryImageStateStore", "Compze.Teventive.MemoryImageStateStore.Testing",

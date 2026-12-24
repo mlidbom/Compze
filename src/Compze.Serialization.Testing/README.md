@@ -15,6 +15,7 @@ its values:
 | Compze.Teventive.MemoryImageStateStore.Testing | `MemoryImageStateStore()` | `Snapshot` |
 | Compze.Teventive.TeventStore.Testing | `TeventStore()` | `Tevent` |
 | Compze.Tessaging.Testing | `Tessaging()` | `Tessage` |
+| Compze.Teventive.Tessaging.Testing | none: it adds to Compze.Tessaging.Testing's | `Tessage<TTaggregate>`, for a taggregate's exactly-once tevents |
 | Compze.DocumentDb.Testing | `DocumentDb()` | `Document` |
 
 An application with a store of its own implements `ISampledStore` for it, and declares it with `ISampledStoresBuilder.Add`.
@@ -58,7 +59,9 @@ public class What_earlier_builds_stored_reads_back
   `UseFolder` gives it: `Snapshot<VocabNote, VocabSnapshot>("vocab", aVocab)`.
 - **`Tevent<TTaggregate>`:** a tevent, as the tevent store persists it, wrapped as that taggregate class wraps the tevents it
   publishes.
-- **`Tessage`:** an exactly-once tessage or an at-least-once tommand, as an endpoint's inbox and outbox store it.
+- **`Tessage`:** an at-least-once or exactly-once tommand, or an exactly-once tevent, as an endpoint's inbox and outbox store it.
+- **`Tessage<TTaggregate>`:** a taggregate's exactly-once tevent, as an endpoint's inbox and outbox store it: with the id, the version and
+  the time that publishing gives it, wrapped as that taggregate class wraps the tevents it publishes.
 - **`Document`:** a document, as the document db stores it.
 
 Give each value something in every member: the check fails for a member that no sample holds a value in.

@@ -21,8 +21,9 @@ public static class SerializationSamplesTessagingExtensions
    {
       ///<summary>Lists <paramref name="tessage"/> as an endpoint's inbox and outbox store it: an <see cref="IAtLeastOnceTommand"/> as it is, and<br/>
       /// an <see cref="IExactlyOnceTevent"/> in the <see cref="PublisherTevent{TTevent}"/> that publishing it wraps it in.</summary>
-      ///<remarks>A publisher that wraps its tevents itself, as a taggregate does, has them stored in its own wrapper, so list each of them in<br/>
-      /// that wrapper.</remarks>
+      ///<remarks>Not for a taggregate's tevent: the taggregate gives each tevent its id, its version and the time as it publishes it, and wraps it<br/>
+      /// in its own wrapper, and an endpoint stores it so. List it with <c>Tessage&lt;TTaggregate&gt;(tevent)</c>, of the package<br/>
+      /// Compze.Teventive.Tessaging.Testing.</remarks>
       public ISerializationSamples Tessage(IAtLeastOnceTessage tessage)
       {
          Argument.NotNull(tessage);

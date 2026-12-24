@@ -30,6 +30,7 @@
       <ProjectReference Include="..\Compze.Tests.Unit\Compze.Tests.Unit.csproj" />
       <ProjectReference Include="..\Compze.Teventive.MemoryImageStateStore.Testing.Specifications\Compze.Teventive.MemoryImageStateStore.Testing.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Teventive.Specifications\Compze.Teventive.Specifications.csproj" />
+      <ProjectReference Include="..\Compze.Teventive.Tessaging.Testing.Specifications\Compze.Teventive.Tessaging.Testing.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Teventive.TeventStore.InternalSpecifications\Compze.Teventive.TeventStore.InternalSpecifications.csproj" />
       <ProjectReference Include="..\Compze.Teventive.TeventStore.Testing.Specifications\Compze.Teventive.TeventStore.Testing.Specifications.csproj" />
       <ProjectReference Include="..\..\src\Compze.Tessaging.Abstractions.Analyzers\Compze.Tessaging.Abstractions.Analyzers.csproj" />
