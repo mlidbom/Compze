@@ -86,5 +86,5 @@ sealed class OutboxStorage : Outbox.ITessageStorage
    public Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => _inner.GetDeliveryStreamPredecessorSequenceNumberAsync(peer, sequence, cancellationToken);
    public Task RecordDeliveryFailureAsync(TessageId id, EndpointId peer, Exception? failure, CancellationToken cancellationToken) => _inner.RecordDeliveryFailureAsync(id, peer, failure, cancellationToken);
    public Task StrandUndeliveredTessagesAsync(EndpointId peer, IReadOnlyList<TessageId> ids, CancellationToken cancellationToken) => _inner.StrandUndeliveredTessagesAsync(peer, ids, cancellationToken);
-   public Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.Outgoing Tessage)>> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken) => _inner.NumberCommittedTessagesAsync(maxCount, cancellationToken);
+   public Task<Outbox.NumberingRoundResult> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken) => _inner.NumberCommittedTessagesAsync(maxCount, cancellationToken);
 }

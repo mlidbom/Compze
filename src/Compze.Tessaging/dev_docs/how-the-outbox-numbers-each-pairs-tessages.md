@@ -32,7 +32,8 @@ The outbox numbers rows in *rounds*: one transaction each, which
 2. reads the *bound*: the highest write order among the committed rows that have no number and aren't stranded, whatever
    their receiver;
 3. then, in a statement of its own, reads those rows whose write order is at most the bound, in write order, and a
-   tessage's rows in the order of their receivers;
+   tessage's rows in the order of their receivers: up to 500 rows, but always all the rows of a tessage or none of them. When
+   rows remain, another round follows at once;
 4. gives each row the next number of its receiver's stream, counting on from that pair's counter row, which only rounds
    lock now, and advances the counters;
 5. commits.
@@ -74,8 +75,10 @@ Three facts, the first two by construction:
    Neither committed before the other wrote, so neither could have seen the other's work.
 4. **Every receiver gets the tessages it shares with another in the same relative order,** by construction: rounds run
    one after another, each numbers in write order, and each row's number in its receiver's stream comes from the round
-   that numbered it. Two tessages that one round numbered are in write order in every stream; of two that different rounds
-   numbered, the earlier round's comes first in every stream.
+   that numbered it. One round numbers all the rows of a tessage. So two tessages that one round numbered are in write order in
+   every stream; of two that different rounds numbered, the earlier round's comes first in every stream. Until 2026-12-24 a
+   round's limit of 500 rows could fall between a tessage's rows. The next round then first numbered any tessage written
+   earlier that had committed meanwhile, and the two receivers got the two tessages in opposite orders.
 
 The proof of 2. Write orders are allocated in increasing order as rows are inserted (below, per engine), and A's rows
 were inserted before A committed, so before B's: A's write orders are lower than B's. Say a round gives B's rows their
@@ -194,6 +197,10 @@ bound first, and doesn't number past it.
   may pass where a row will be inserted, and see a row inserted after it. Reading the bound in a statement of its own
   first is what makes the construction hold there too. Both reads lock (`READCOMMITTEDLOCK`), whichever way the
   database reads committed, so that they wait for a row whose commit is in doubt, as above.
+- **Whether a read sees all of a tessage's rows or none,** which the receivers' shared order rests on: from a snapshot it
+  does. SQL Server's scan could in theory pass the place of one of the rows just before the tessage's rows are inserted, and
+  see another of them, whose commit it then waits for. The `todo:` at `MsSqlOutboxSqlLayer.GetUnnumberedTessagesUpToAsync` says
+  what would close that.
 - **The unique index on a pair's numbers** stays. MySQL and PostgreSQL let it hold many nulls. SQL Server lets a unique
   constraint hold one null, so there it becomes a unique index filtered to rows that have a number.
 

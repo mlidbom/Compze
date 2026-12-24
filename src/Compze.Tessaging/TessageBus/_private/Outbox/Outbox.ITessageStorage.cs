@@ -48,11 +48,12 @@ partial class Outbox
       /// receiver's shrunk advertisement no longer serves its type.</summary>
       Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
-      ///<summary>Assigns sequence numbers to at most <paramref name="maxCount"/> committed dispatching rows in write order.<br/>
-      /// Returns each numbered tessage in wire format with its receiver.</summary>
+      ///<summary>Assigns sequence numbers to at most <paramref name="maxCount"/> committed dispatching rows in write order, and always to<br/>
+      /// all the rows of a tessage or none: to more rows only when the first tessage alone has more.</summary>
       ///<remarks>Numbering rounds run serially across processes. Each transaction reads its upper bound first, so a unit of<br/>
-      /// work that committed before another wrote its rows precedes it in every receiver's stream.</remarks>
-      Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.Outgoing Tessage)>> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken);
+      /// work that committed before another wrote its rows precedes it in every receiver's stream. One round numbers all the rows of<br/>
+      /// a tessage, so its receivers get the tessages they share in the same order.</remarks>
+      Task<NumberingRoundResult> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken);
 
       Task StartAsync();
    }
