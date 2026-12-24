@@ -4,7 +4,7 @@ using Compze.Tessaging.Engine;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Underscore;
 using Compze.Tessaging.Engine.Wiring;
-using Compze.Tessaging.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.Endpoints;
 using Compze.Tests.Common.Matrix;
 using Compze.Teventive.TeventStore.Wiring;
 using JetBrains.Annotations;

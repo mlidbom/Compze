@@ -4,7 +4,7 @@ using Compze.Must;
 using Compze.SerializedDataMigrations.Specifications.TestInfrastructure;
 using Compze.SerializedDataMigrations.Specifications.TheStoredTypes;
 using Compze.Teventive.TaggregateStores;
-using Compze.Tessaging.Tests.Infrastructure.Hosting;
+using Compze.Tests.Infrastructure.Endpoints;
 using Compze.Tests.Infrastructure.Clock;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.UnitOfWork;

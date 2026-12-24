@@ -5,7 +5,7 @@ using Compze.SerializedData;
 using Compze.SerializedDataMigrations.Specifications.TestInfrastructure;
 using Compze.SerializedDataMigrations.Specifications.TheStoredTypes;
 using Compze.Tessaging.TessageBus;
-using Compze.Tessaging.Tests.Infrastructure.Hosting;
+using Compze.Tests.Infrastructure.Endpoints;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure.Clock;
 using Compze.Tests.Infrastructure.XUnit;

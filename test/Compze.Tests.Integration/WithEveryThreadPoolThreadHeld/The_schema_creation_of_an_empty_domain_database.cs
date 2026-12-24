@@ -16,7 +16,7 @@ using Compze.Tests.Infrastructure.Threading;
 using Compze.Tests.Infrastructure.XUnit;
 using Xunit;
 using Compze.Sql.Testing;
-using Compze.Tessaging.Tests.Infrastructure.Wiring;
+using Compze.Tests.Infrastructure.Endpoints;
 using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles

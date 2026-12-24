@@ -11,7 +11,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Must;
 using Compze.Tessaging.TessageBus;
-using Compze.Tessaging.Tests.Infrastructure.Wiring;
+using Compze.Tests.Infrastructure.Endpoints;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore;

@@ -4,7 +4,7 @@ using Compze.Internals.Testing;
 using Compze.Sql.Testing;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.Endpoints;
 using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tests.Common.Matrix;

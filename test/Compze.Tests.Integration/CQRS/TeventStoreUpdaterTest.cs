@@ -18,7 +18,7 @@ using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.Must;
 using Compze.Tessaging.TessageBus;
-using Compze.Tessaging.Tests.Infrastructure.Wiring;
+using Compze.Tests.Infrastructure.Endpoints;
 using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Abstractions;

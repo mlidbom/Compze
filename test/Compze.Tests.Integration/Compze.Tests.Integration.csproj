@@ -4,7 +4,7 @@
       <IsPackable>false</IsPackable>
    </PropertyGroup>
    <ItemGroup>
-      <ProjectReference Include="..\Compze.Tessaging.Tests.Infrastructure\Compze.Tessaging.Tests.Infrastructure.csproj" />
+      <ProjectReference Include="..\Compze.Tests.Infrastructure.Endpoints\Compze.Tests.Infrastructure.Endpoints.csproj" />
       <ProjectReference Include="..\Compze.Tests.Common\Compze.Tests.Common.csproj" />
       <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
       <ProjectReference Include="..\..\src\Compze.Hosting\Compze.Hosting.csproj" />

@@ -1,4 +1,4 @@
-using Compze.Tessaging.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.Endpoints;
 using Compze.Tests.Common.Matrix;
 using Compze.Threading.Tasks;
 using Compze.Tests.Infrastructure;
