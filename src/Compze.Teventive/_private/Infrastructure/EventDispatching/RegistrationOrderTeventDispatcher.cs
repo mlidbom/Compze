@@ -32,5 +32,5 @@ partial class RegistrationOrderTeventDispatcher<TTevent> : IMutableTeventDispatc
       }
    }
 
-   public bool CanHandle(TTevent tevent) => _subscriptions.HasHandlersFor(PublisherTevent.GetWrapperType(tevent.GetType()));
+   public bool CanHandle(TTevent tevent) => _subscriptions.HasHandlersFor(WrapperTevent.GetDefaultWrapperType(tevent.GetType()));
 }

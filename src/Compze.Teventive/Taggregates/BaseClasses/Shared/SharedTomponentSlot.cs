@@ -1,6 +1,6 @@
 using Compze.Contracts;
-using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
+using Compze.Teventive._private;
 using Compze.Teventive.Taggregates.BaseClasses.Shared._private;
 using Compze.Teventive.Taggregates.Tevents;
 
@@ -60,7 +60,7 @@ public sealed class SharedTomponentSlot<TOwner, TOwnerTevent, TOwnerTeventImplem
 
    ///<summary>The owner's tevent that adopts <paramref name="tevent"/>: this slot's adopting wrapper tevent, around it. What the shared tomponent's publishing<br/>
    /// publishes, and what an owner puts in a snapshot for the shared tomponent in this slot.</summary>
-   TOwnerTeventImplementation Adopt(TTomponentTevent tevent) => (TOwnerTeventImplementation)PublisherTevent.WrapIn(_adoptingWrapperTeventImplementation, tevent);
+   TOwnerTeventImplementation Adopt(TTomponentTevent tevent) => (TOwnerTeventImplementation)WrapperTevent.Create(_adoptingWrapperTeventImplementation, tevent);
 
    ///<summary>The shared tomponent in this slot of <paramref name="owner"/>, asserted to have been constructed with this slot: a tomponent constructed with<br/>
    /// another slot of the class and held in this slot's member would publish through the other slot, and be routed what this one adopts.</summary>

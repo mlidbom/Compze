@@ -473,7 +473,7 @@ is FIXED (2026-07-13): `IOutboxSqlLayer.GetUndeliveredTessagesForEndpointAsync` 
   - Single-inheritance mechanics: the adopting wrapper implementation derives from the owner's tevent
     implementation base and implements `IPublisherTevent<T>` directly — a two-line class per
     slot. The close-the-wrapper-over-the-runtime-type mechanism has one home:
-    `PublisherTevent.WrapIn` (`TaggregateIdentifyingTevent.WrapIn` delegates to it).
+    `WrapperTevent.Create` (`TaggregateIdentifyingTevent.WrapIn` delegates to it).
 
   Still open:
   - `shared-tomponents.md` and `shared-tentities.md` (and the taggregate `_docs` generally) still describe this as future work —
