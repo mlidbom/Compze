@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 48f4f44e-0b8e-467c-b869-d482d7ff83e4
-  modified: 2026-12-19T21:12:25.605Z
+  modified: 2026-12-24T01:39:54.164Z
 ---
 
 From 2026-12-05 compze-owner-rep owned every fproj named Compze.*. Magnus, on topic 158d042e6fd94a03974192f9591aa6e7:
@@ -50,6 +50,8 @@ a disclaimer, not a prohibition (Magnus, topic 8271c264b5fc4a2c81b6fd0a7743e072)
   consumer: what Compze needs of them goes to their head as a consumer's wish. A topic or wish about them that reaches
   me goes to its head.
 - **Breaking releases** still need Compze ready to move right after: see [[feedback-breaking-utilities-release-waits-for-compze]].
-- **The DbPool service tool's pin** in Compze's `.config/dotnet-tools.json` is mine to raise when dbpool-head tells me a
-  release changed the service, soon, since the machines' services already run it: on a branch with a full CI run, merged
-  with no release, since it changes no package (0.38.0-alpha since main 802739c83, 2026-12-19).
+- **The DbPool service's version in Compze** is mine to have raised when dbpool-head tells me a release changed the service,
+  soon, since the machines' services already run it: on a branch with a full CI run, merged with no release, since it
+  changes no package. The comment at `CompzeDbPoolVersion` in `CompzePackagesFromOtherRepositories.props` lists every
+  place. Since main 21d1d29ac (2026-12-24), CI starts the service with DbPool's GitHub action, whose tag is the service's
+  version there; the tool in `.config/dotnet-tools.json` is only for DevScripts.
