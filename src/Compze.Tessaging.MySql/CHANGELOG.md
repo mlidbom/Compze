@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.113.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.112.0-alpha
 
 - **Fixed: once an endpoint had stranded a tessage, its outbox stored everything it delivered to the same receiver

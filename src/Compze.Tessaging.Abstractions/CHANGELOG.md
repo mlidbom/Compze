@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.113.0-alpha
+
+- The documentation of `IRemotableTuery<TResult>` says that a tuery's handler can run twice for one call, and must therefore only read:
+  see Compze.Tessaging's changelog.
+
 ## 0.112.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
