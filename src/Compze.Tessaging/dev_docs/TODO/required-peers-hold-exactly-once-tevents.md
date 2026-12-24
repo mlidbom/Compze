@@ -1,6 +1,6 @@
 # `EndpointBuilder.RequirePeers` holds exactly-once tevents too
 
-**Status, 2026-12-24: a design. Nothing is built.** Magnus decided what it should do on the topic
+**Status, 2026-12-24: a design, reviewed by compze-head. Nothing is built.** Magnus decided what it should do on the topic
 [Compze: let an endpoint await its first contact with a known subscriber](cloyt:topic?id=14bf02fe353b434b9f06ed02a787f211),
 entries 4 and 6. This document says how, and builds on
 [how the outbox numbers each pair's tessages](../how-the-outbox-numbers-each-pairs-tessages.md).
@@ -76,6 +76,11 @@ publication that raced the discovery, the round resolves it on the spot:
 - **otherwise:** the round deletes it, and it never gets a number.
 
 The round reads who is discovered while it holds the numbering row's lock. It passes only bound rows to the delivery streams.
+
+**An endpoint's rounds skip the marks only when none can exist:** it requires nobody, and nothing was held when its outbox started, which the outbox
+reads before its first round. Requiring nobody isn't enough. The last build may have required a peer, and stored a held row that no round had
+numbered. Were that peer discovered before the first round, a round that skipped the marks would pass the row to its stream as bound. While
+the endpoint runs, only its own publications for required peers write marks, so what the outbox read at its start stays true.
 
 ### When the peer's advertisement arrives
 
@@ -222,7 +227,7 @@ A migration of the database's serialized data still needs every stored type mapp
 
 | | Each exactly-once publication | Otherwise |
 |---|---|---|
-| **Requires nobody** | nothing: the check is of an empty list in memory, and the SQL is the same as today | one read of an empty table at the start, and one for each advertisement |
+| **Requires nobody, and nothing is held from before** | nothing: the check is of an empty list in memory, and the SQL is the same as today | one read of an empty table at the start, and one for each advertisement |
 | **A required peer isn't discovered yet** | two more rows for each such peer: its row and its mark. A tevent that no known peer subscribes to is stored and numbered too; today nothing is written for it | |
 | **All are discovered** | nothing | each round looks up the marks of the rows it numbers, in a table that is empty or nearly so |
 
@@ -324,7 +329,8 @@ Through the public API, on every engine:
 - one required peer that is missing doesn't delay another;
 - a peer that isn't required gets nothing that was published before it was first discovered, as today;
 - a bound tevent is still stranded when the peer comes back without the subscription;
-- a build that no longer requires the peer still delivers what was held for it;
+- a build that no longer requires the peer still delivers what was held for it, and none of what the peer doesn't subscribe to, also when the last build stopped
+  before it had numbered it;
 - a held tevent whose type is gone doesn't prevent the start, and what is published afterwards arrives in order;
 - the testing host's disposal doesn't wait for a required peer that never comes;
 - after the discovery, the outbox no longer stores what the peer didn't subscribe to.
