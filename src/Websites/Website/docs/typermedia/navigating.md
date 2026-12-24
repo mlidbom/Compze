@@ -8,7 +8,9 @@ see [An API that several endpoints serve](endpoint-addressed-tessages.md).
 
 ## The navigating endpoint
 
-The navigator belongs to an endpoint. This one serves nothing itself: it navigates the accounts API of
+The navigator belongs to an endpoint, or, in a process that hosts none, to a
+[`TypermediaClient`](~/docs/tessaging/on-one-machine.md#calling-endpoints-from-a-process-that-hosts-none). The two behave
+the same, except that a client serves no types itself. This endpoint serves nothing either: it navigates the accounts API of
 [Declaring a typermedia API](declaring-an-api.md), and requires the type mappings of its tueries and tommands:
 
 [!code-csharp[](navigating.cs#navigating_endpoint)]
@@ -86,8 +88,7 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   the tuery is on its way or being executed. The navigating endpoint asks the same process if it is still there, and
   otherwise waits for the server's next process. In a navigation of several steps, only that tuery is asked again, not the
   steps before it. If the connection is lost a second time, or no next process comes in time, the call fails with
-  `TessageOutcomeUnknownException`. A tommand is not sent again, since it may have taken effect. Nor does a
-  `TypermediaClient` ask again.
+  `TessageOutcomeUnknownException`. A tommand is not sent again, since it may have taken effect.
 - **So a tuery's handler can run twice for one call, and must only read.** Its first run may still be going when the second
   begins. If a handler changes something, its tessage is a tommand.
 - **Never within a transaction.** Navigating from code within a transaction fails at once: a remote tuery or tommand
@@ -98,15 +99,16 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   wire is skipped. So an API that moves to another endpoint changes nothing for the code that navigates it.
 - **A rejected call can be repeated safely.** A `TessageNotExecutedException` means the request was never sent or was
   rejected before execution, for example when the receiver cannot resolve the payload type or deserialize its body.
-  Its subtype `EndpointStoppingBeforeExecutionException` means that the receiver was stopping. A `TypermediaClient`, which
-  waits for nothing, gets it, so that its caller can recognize a handover and post to the successor. An endpoint's own
-  call gets it only when that endpoint is stopping too: until then, the call waits for the receiver's next process.
-- **A call to a receiver of another Compze version may be rejected before anything is sent.** Two processes whose Compze packages
-  speak different versions of the transport's protocol can't converse. A call to such a receiver fails with a
-  `TessageNotExecutedException` whose `InnerException` is an `ProtocolVersionMismatchException`, which
-  names the version each process speaks. A process that launches the receiver can replace it with one that runs its own
-  Compze packages, and call again. A type that only such a receiver could serve is one that no connected endpoint
-  serves: the navigation waits for a server, and its failure names that receiver.
+  Its subtype `EndpointStoppingBeforeExecutionException` means that the receiver was stopping. A
+  caller gets it only when the navigating endpoint is stopping too, or the client is being disposed: until then, the call
+  waits for the receiver's next process.
+- **A receiver of another Compze version may be impossible to call.** Two processes whose Compze packages speak different
+  versions of the transport's protocol can't converse, so neither connects to the other. A navigation that only such a receiver
+  could serve waits for a server, and then fails with a `NoHandlerForTypermediaTypeException`. Its `FailedConnections` has the
+  receiver's address, with a `ProtocolVersionMismatchException` that names the version each process speaks. A process that
+  launches the receiver can replace it with one that runs its own Compze packages, and call again. If the receiver has
+  just taken the place of a connected one at the same address, the call instead fails at once, with a
+  `TessageNotExecutedException` whose `InnerException` is the `ProtocolVersionMismatchException`.
 - **A handler's failure reaches the caller** as a `TessageHandlerFailedException`. Its `Message` is one long text for
   diagnosis, with the address, the kind of call, and the handler's exception with its stack trace. Two properties give
   the parts that an application shows or logs: `OriginalExceptionType`, the full .NET name of the type of the handler's

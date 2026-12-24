@@ -40,7 +40,7 @@ nothing, is noticed within a second.
 This application's indexer process reports its progress to its desktop process, with best-effort tevents: neither
 process stores anything, so neither needs a database.
 
-The tevents, and the identities of the two endpoints, are in a [tapi](~/docs/concepts.md#tapi) both processes
+The tessages, and the identities of the two endpoints, are in a [tapi](~/docs/concepts.md#tapi) both processes
 reference, an assembly that needs only Compze.Tessaging.Abstractions. An endpoint's identity is a type of its own here,
 rather than its declaration, because the indexer refers to the desktop's endpoint, which only the desktop process
 declares:
@@ -51,7 +51,7 @@ Both processes run their endpoints in the same environment:
 
 [!code-csharp[](on-one-machine.cs#environment)]
 
-The desktop process handles the indexer's tevents:
+The desktop process handles the indexer's tevents, and a tommand that shows its window:
 
 [!code-csharp[](on-one-machine.cs#desktop_process)]
 
@@ -67,8 +67,9 @@ sent before their handlers are found, see [Readiness and waiting sends](readines
 
 An endpoint's process restarts, as when the application updates itself: the old process stops the endpoint, and a new
 process starts it again. Between the two, the registry lists no address for the endpoint. Other endpoints ride that
-out, as their sends wait for it and their tevents are held for it. A process that hosts no endpoint, such as a
-short-lived tool that makes one call, would find none in those seconds.
+out, as their sends wait for it and their tevents are held for it. But a program that
+[looks the endpoint up](#calling-endpoints-from-a-process-that-hosts-none), to start it if it doesn't run, would find
+none in those seconds, and start one too many.
 
 - **The stopping process says that a successor is coming:** `HandOverToSuccessorAsync` stops the endpoint as
   `StopAsync` does, and leaves a mark of the handover in the registry in place of its address. The mark ends when the
@@ -79,24 +80,40 @@ short-lived tool that makes one call, would find none in those seconds.
 
 [!code-csharp[](on-one-machine.cs#handing_over)]
 
-A process that hosts no endpoint looks an endpoint up by its `EndpointId`, with the registry's `GetAddressAsync`, and
-connects to the address it gets, such as with a `TypermediaClient`, Compze.Tessaging's client for a process that
-navigates endpoints' typermedia and hosts none:
-
-[!code-csharp[](on-one-machine.cs#looking_up)]
-
-- **During a handover, the look-up waits for the successor,** and returns its address, or with none once the
-  successor's time has passed.
-- **With no handover, it returns at once:** with the endpoint's address, or with none.
-- **A call the stopping endpoint rejected is made again after a new look-up.** When an endpoint rejects a client's call
-  with `EndpointStoppingBeforeExecutionException`, the next look-up waits for its successor. A call from one endpoint to
-  another needs none of this: it
-  [waits for the successor by itself](readiness-and-waiting-sends.md#calls-during-a-restart).
-
 In a specification, open every instance of the registry with the same test clock, using
 `InterprocessEndpointRegistry.OpenOrCreate(registryName, directory, clock)`. The registry stores the UTC instant
 when the handover ends. Give the specification its own directory so that processes using system time cannot
-misread that instant. An announcement still wakes a waiting client while the test clock stands still.
+misread that instant. An announcement still wakes a waiting look-up while the test clock stands still.
+
+## Calling endpoints from a process that hosts none
+
+A process that only calls endpoints, such as a command-line tool or a user interface, needs no endpoint of its own. It
+calls them with a `TypermediaClient`, which finds them through the registry they announce themselves in. This tool has
+the desktop show its window:
+
+[!code-csharp[](on-one-machine.cs#client_process)]
+
+- **Its `Navigator` behaves as an endpoint's.** A call waits until the endpoint it goes to is found, also while a
+  successor replaces that endpoint's process: see
+  [Readiness and waiting sends](readiness-and-waiting-sends.md#waiting-sends) and
+  [Navigating a typermedia API](~/docs/typermedia/navigating.md).
+- **The registry must stay open until the client is disposed.** The client looks for endpoints in it for as long as it
+  lives, and doesn't dispose it. So an application that uses one client for as long as it runs disposes both as it
+  stops, the client first.
+- **A client goes on when its registry can't be read.** It calls the endpoints it knows, and reads the registry again. A
+  call that finds no endpoint meanwhile fails with a `NoHandlerForTypermediaTypeException` whose `InnerException` is the
+  registry's failure.
+
+A program that must know whether an endpoint runs, such as one that starts it when it doesn't, looks it up by its
+`EndpointId`, with the registry's `GetAddressAsync`:
+
+[!code-csharp[](on-one-machine.cs#looking_up)]
+
+- **During a handover, the look-up waits for the successor,** and returns its address, or null once the successor's time
+  has passed.
+- **With no handover, it returns at once:** the endpoint's address, or null.
+
+A call made right after the desktop was started waits until its endpoint can be called.
 
 ## Exactly-once across processes
 
@@ -108,3 +125,7 @@ different endpoints of it.
 
 Named pipes, `NamedPipeEndpointTransport()`, reach endpoints on the same machine. TCP, `TcpEndpointTransport(listenAddress)`,
 reaches endpoints on other machines too.
+
+The interprocess registry lists the endpoints of one machine. For endpoints at addresses that you know, such as a server's,
+`IEndpointRegistry.FromAddresses(...)` is a registry that always lists the addresses it is given. A `TypermediaClient` or
+an endpoint, with `DiscoverEndpointsThrough`, finds them through it, also those that start later.

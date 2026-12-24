@@ -24,12 +24,25 @@ Waiting sends and readiness measure their timeout on the endpoint's registered `
 can advance that clock while a send is waiting. A handler becoming available still releases the send immediately,
 even while the clock stands still.
 
+A tuery or typermedia tommand goes out as soon as one endpoint that handles its type is connected. While several are, and
+it isn't addressed to one of them, it waits until only one is, and fails with a
+`MultipleHandlersForTypermediaTypeException` when the timeout expires. So several endpoints that handle a type are noticed
+only once more than one of them is connected.
+
 When the timeout expires, the send fails with `NoHandlerForTessageTypeException` for an exactly-once tommand, and
 `NoHandlerForTypermediaTypeException` for a tuery or typermedia tommand. The message distinguishes the two causes: an
 endpoint that handles the type is known and is down, or no endpoint ever discovered handles it, which is most likely an
-endpoint not deployed or not configured to find this one.
+endpoint not deployed or not configured to find this one. A `NoHandlerForTypermediaTypeException` also has
+`FailedConnections`: the registered addresses that couldn't be connected to, each with the exception that says why, since
+the handler may be at one of them.
 
 A send that could never succeed fails at once instead, such as one of a type that isn't remotable.
+
+**The calls of a [`TypermediaClient`](on-one-machine.md#calling-endpoints-from-a-process-that-hosts-none) wait in the
+same way,** also during a restart, below. The client has a handler-availability timeout of its own, 30 seconds unless
+`TypermediaClientBuilder.SetHandlerAvailabilityTimeout` says otherwise. It begins to count once the client has tried each
+address that its registry listed as the client was built. So with `TimeSpan.Zero`, a call goes to an endpoint that is
+there, and otherwise fails at once.
 
 ## Calls during a restart
 
@@ -53,9 +66,6 @@ depends on its kind:
   fails with `TessageOutcomeUnknownException`. Its handler [must only read](~/docs/typermedia/navigating.md#what-a-navigation-guarantees),
   since it can run twice for one call.
 - **A typermedia tommand is never sent again,** and fails with `TessageOutcomeUnknownException` at once.
-
-A `TypermediaClient` waits for nothing, since it connects to the addresses it is given: see
-[Processes on one machine](on-one-machine.md#handing-an-endpoint-over-to-its-successor).
 
 ## Sending while the endpoint stops
 
@@ -86,6 +96,9 @@ these can't be stored for later:
   are, and the call isn't addressed to one of them, it throws `MultipleHandlersForTypermediaTypeException`.
 
 Once the stop has ended, every such call throws an `InvalidOperationException`.
+
+Disposing a `TypermediaClient` waits for none of its calls. One that waits for an endpoint fails at once with a
+`TessageNotExecutedException`, and one that an endpoint is executing with a `TessageOutcomeUnknownException`.
 
 So let an endpoint discover its peers before you stop it. Its start completes before it necessarily has, and awaiting its
 readiness, below, waits for that. An exactly-once endpoint stores which endpoints it has discovered, so it has to

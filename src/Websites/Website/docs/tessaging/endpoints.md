@@ -201,7 +201,7 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   `TimeProvider` registered in its container. A test that registers a `FakeTimeProvider` ends them by advancing it.
 - **Stopping for a successor.** `IEndpoint.HandOverToSuccessorAsync(successorAnnouncementTimeout)` stops the endpoint as
   `StopAsync` does, for a new instance of it that announces it within that time, as when the application restarts to
-  update itself. A process that hosts no endpoint and looks the endpoint up in the interprocess registry meanwhile waits
+  update itself. A program that looks the endpoint up in the interprocess registry meanwhile waits
   for the successor rather than find the endpoint gone: see
   [Processes on one machine](on-one-machine.md#handing-an-endpoint-over-to-its-successor).
 - **Not within a unit of work that has published or sent through the endpoint.** Calling `StopAsync`, or disposing the

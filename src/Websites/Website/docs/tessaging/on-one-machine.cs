@@ -1,6 +1,7 @@
 // ReSharper disable All
 
 #region usings
+using System.Diagnostics;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
@@ -12,6 +13,7 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Transport.NamedPipes;
+using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.TypeIdentifiers.DependencyInjection;
 #endregion
@@ -46,6 +48,8 @@ public class IndexingProgressed(int filesIndexed) : IIndexingProgressed
 {
    public int FilesIndexed { get; private set; } = filesIndexed;
 }
+
+public class ShowDesktopTommand : Remotable.NonTransactional.Tommands.TypermediaTommand;
 #endregion
 
 #region environment
@@ -73,6 +77,9 @@ class DesktopEndpointDeclaration : BestEffortEndpointDeclaration<DesktopEndpoint
 
    protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
       .ForTevent((IIndexingProgressed progressed) => Console.WriteLine($"{progressed.FilesIndexed} files indexed"));
+
+   protected override void RegisterNonTransactionalTypermediaTommandHandlers(INonTransactionalTypermediaTommandHandlerRegistrar handle) => handle
+      .ForTommand((ShowDesktopTommand _) => Console.WriteLine("The desktop's window is shown"));
 }
 
 static class DesktopProcess
@@ -106,25 +113,32 @@ static class SelfUpdatingDesktopProcess
    }
 }
 
-#region looking_up
-static class DesktopClientTool
+#region client_process
+//A tool that has the desktop show its window, and then exits. It hosts no endpoint.
+static class ShowDesktopTool
 {
-   internal static async Task<TypermediaClient?> TryConnectToDesktopAsync(DirectoryInfo suiteDirectory, CancellationToken cancellationToken)
+   internal static async Task RunAsync(DirectoryInfo suiteDirectory)
    {
+      //The client uses the registry until it is disposed, so the registry is declared first, which disposes it last.
       using var registry = InterprocessEndpointRegistry.OpenOrCreate("DesktopSuite.EndpointRegistry", suiteDirectory);
-      //While the desktop hands over to its successor, this waits for the successor. With no desktop running, it returns null immediately.
-      if(await registry.GetAddressAsync(DesktopEndpoint.Id, cancellationToken) is not {} address) return null;
+      await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), registry, it => it
+         .ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient())
+         .DeclareRequiredTypeMappings(registrar => registrar.RequireMappedTypesFromAssemblyContaining<ShowDesktopTommand>()));
 
-      var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), it =>
-      {
-         it.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient());
-         it.DeclareRequiredTypeMappings(registrar => registrar.RequireMappedTypesFromAssemblyContaining<IIndexingProgressed>());
-      });
-      await client.ConnectAsync(address, cancellationToken);
-      return client;
+      await client.Navigator.PostAsync(new ShowDesktopTommand());
    }
 }
 #endregion
+
+static class DesktopStarter
+{
+   internal static async Task StartDesktopUnlessItRunsAsync(InterprocessEndpointRegistry registry, FileInfo desktopProgram)
+   {
+      #region looking_up
+      if(await registry.GetAddressAsync(DesktopEndpoint.Id) is null) Process.Start(desktopProgram.FullName);
+      #endregion
+   }
+}
 
 #region indexer_process
 class IndexerEndpointDeclaration : BestEffortEndpointDeclaration<IndexerEndpoint>

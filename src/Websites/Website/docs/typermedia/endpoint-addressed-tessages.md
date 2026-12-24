@@ -72,5 +72,3 @@ Each editor adds itself once it has started:
   [Readiness and waiting sends](~/docs/tessaging/readiness-and-waiting-sends.md).
 - **It survives a restart.** An endpoint that restarts with the same id gets a new network address, and a tuery or tommand
   created before the restart reaches it there.
-- **A `TypermediaClient` can be connected to several endpoints that serve the same API.** Its navigator sends each
-  endpoint-addressed tuery and tommand to the right one, and fails at once if it isn't connected to that endpoint.
