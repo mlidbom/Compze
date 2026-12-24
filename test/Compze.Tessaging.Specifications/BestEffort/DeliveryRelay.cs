@@ -66,13 +66,14 @@ abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
       return interruption;
    }
 
+   ///<param name="exchange">What the relay is to forward.</param>
+   ///<param name="at">Whether it is to forward the exchange's request or its reply.</param>
+   ///<param name="stopping">Cancelled when the connection is to end, as it is when the relay stops.</param>
    protected async Task<bool> DropAsync(Exchange exchange, At at, CancellationToken stopping)
    {
       if(at == At.Request && exchange is Exchange.DeliveryStartedOrResumedNotice or Exchange.SubscriberConfirmation)
          Interlocked.Increment(ref _notificationExchanges);
-      if(!_interruptions.TryRemove((exchange, at), out var interruption)) return false;
-      using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(stopping, Stopping);
-      return await interruption.ShouldDropAsync(linkedCancellation.Token);
+      return _interruptions.TryRemove((exchange, at), out var interruption) && await interruption.ShouldDropAsync(stopping);
    }
 
    internal sealed class Interruption
