@@ -95,7 +95,7 @@ possibly the strange errors, which the commit doesn't describe.
    `ResultUnwrappingException`, which the analyzer can't see, have a `todo:urgent` at each call; a new call of them is
    not flagged.
 2. **Done 2026-12-03: pool-held specifications for each synchronous surface and operation,** in the namespace
-   `WithEveryThreadPoolThreadHeld` of Compze.Tests.Integration and of Compze.DbPool.Tests, whose `README.md` holds the
+   `WithEveryThreadPoolThreadHeld` of Compze.Tessaging.IntegrationSpecifications, of Compze.Tests.Integration and of Compze.DbPool.Tests, whose `README.md` holds the
    checklist: each surface and operation on each persistence layer and OS, and each stall's cause and topic. A code
    policy requires every such specification to be there. Each runs its call with `Threading.EveryThreadPoolThreadHeld`, whose timeout names
    the stack the call waited in.
