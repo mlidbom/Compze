@@ -21,7 +21,7 @@
 - [Released packages carry LF literals](project_released_packages_carry_lf_literals.md) — Linux-built packages carry LF literals: ReplaceLineEndings() before splitting on Environment.NewLine
 - [Check build warnings with C-Build](feedback_check_build_warnings_with_c_build.md) — C-Test hides its build output; read C-Build's last line, which counts every project's warnings
 - [Compze's own tests run on VSTest](project_compze_tests_run_on_vstest.md) — they use xunit.v3.mtp-off; the move to Microsoft Testing Platform is a deferred effort of its own, to raise with Magnus, not to fold into other work.
-- [Traps when moving types between assemblies](project_moving_types_between_assemblies_traps.md) — MapTypesFromAssemblyContaining silently repoints and fails only at runtime; usings needed by cref and by extension methods; two things still open from the UnitOfWork effort.
+- [Traps when moving types between assemblies](project_moving_types_between_assemblies_traps.md) — MapTypesFromAssemblyContaining silently repoints and fails only at runtime; usings needed by cref and by extension methods.
 - [The across-machines lab runs on threadripper](project_across_machines_lab_on_threadripper.md) — the C-VM-* commands, the lab machine at 10.77.42.10 on Lab NAT; a paused guest goes unreachable
 - [Taggregate store spike](project_taggregate_store_spike.md) — 2026-11-16 to 11-19: merged and released (MemoryImageStateStore 0.1.0-alpha); its dev_docs deleted 2026-12-20, git history holds them
 - [Push work branches as you go](feedback_push_work_branches_as_you_go.md) — push every branch worked on after each commit, experiments included; Magnus doesn't want work only on this machine.

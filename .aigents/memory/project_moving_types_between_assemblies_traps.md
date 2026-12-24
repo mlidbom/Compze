@@ -20,10 +20,5 @@ Found 2026-07-19, when the tessaging types were extracted from Compze.Abstractio
 - **`C-Create-Project` reformatted the whole target `.slnx`,** indentation and line endings, and put the project at the
   root instead of in a folder (2026-07-19; not checked since).
 
-**Still open from the same effort** (checked 2026-11-15):
-
-- The website's tessaging docs, `src/Websites/Website/docs/tessaging/basics.md` and `semantic-routing.md`, still use
-  the dead ServiceBus vocabulary.
-
-The effort itself is done and merged into main: UnitOfWork as a first-class concept, durable peer topology, and the
+The effort is done and merged into main: UnitOfWork as a first-class concept, durable peer topology, and the
 tessaging re-merge migration. Its design documents are in `src/Compze.Tessaging/dev_docs/DONE/`.
