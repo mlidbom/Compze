@@ -25,7 +25,8 @@ function C-Export-ProjectsWithHistory {
        PackageReference to a package whose project has just arrived becomes a ProjectReference.
 
     Fails, changing nothing, when a moved project references a packable project that the destination won't hold and that
-    -PackageVersion gives no version, and names both.
+    -PackageVersion gives no version, and names both. Warns of each reference to a project that isn't packable, and that the
+    destination won't hold: it leads nowhere there, and is yours to replace.
 
     Nothing is pushed. Needs git filter-repo: pip install git-filter-repo.
 
@@ -119,10 +120,12 @@ function C-Export-ProjectsWithHistory {
     # Check that -PackageVersion supplies every version the rewritten references require before moving files.
     $postExportProjects = @($Project) + @(if ($destinationExists) { Get-CsprojFiles -Path $Destination | ForEach-Object BaseName })
     $movingProjectFiles = @($projectFolders | ForEach-Object { Get-CsprojFiles -Path (Join-Path $script:CompzeRoot $_) } | ForEach-Object FullName)
-    $referencesMissingVersion = @(Get-ReferencesMissingPackageVersion -PackageVersion $PackageVersion -ProjectFile $movingProjectFiles -LocalProject $postExportProjects)
-    if ($referencesMissingVersion.Count -gt 0) {
-        throw "Give -PackageVersion a version for each package whose project $Destination won't hold: $($referencesMissingVersion -join '; ')."
+    $referencesWithoutTarget = @(Get-ReferencesWithoutTarget -PackageVersion $PackageVersion -ProjectFile $movingProjectFiles -LocalProject $postExportProjects)
+    $missingVersions = @($referencesWithoutTarget | Where-Object IsPackable)
+    if ($missingVersions.Count -gt 0) {
+        throw "Give -PackageVersion a version for each of these packages, whose projects $Destination won't hold:`n  $(@($missingVersions | ForEach-Object Description) -join "`n  ")"
     }
+    foreach ($reference in $referencesWithoutTarget) { Write-Warning "A reference leads nowhere in ${Destination}, which won't hold the project, and no package can replace it: $($reference.Description)." }
 
     $workFolder = Join-Path $env:TEMP "compze-export-$([guid]::NewGuid().ToString('N'))"
     New-Item -ItemType Directory -Path $workFolder | Out-Null

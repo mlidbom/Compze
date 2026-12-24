@@ -1,15 +1,13 @@
 # NOTE: Scripts that make changes should NOT log everything they do. They should only write output if something goes wrong.
 
-function Get-ReferencesMissingPackageVersion {
+function Get-ReferencesWithoutTarget {
     <#
     .SYNOPSIS
-    Lists the packable projects that project files reference, that a move between repositories takes out of their reach, and that have no package version given
+    Lists the projects that project files reference, that a move between repositories takes out of their reach, and that have no package version given
 
     .DESCRIPTION
     Once projects have moved between repositories, a ProjectReference to one in the other repository has to become a
     PackageReference, at a version the caller gives. This finds those for which the caller gave none.
-
-    A project that isn't packable, such as a test project or an analyzer's, is left out: no package can replace it.
 
     .PARAMETER ProjectFile
     The .csproj files whose references to check.
@@ -21,7 +19,9 @@ function Get-ReferencesMissingPackageVersion {
     Package id to version, as the caller gave them.
 
     .OUTPUTS
-    A string for each such project, naming it and those that reference it, such as "Compze.Unit, referenced by Compze.Must"
+    An object for each such project:
+    - Description: its name and those that reference it, such as "Compze.Unit, referenced by Compze.Must"
+    - IsPackable: whether it has a package that could replace it, which a test project or an analyzer's hasn't
     #>
     [CmdletBinding()]
     param(
@@ -43,10 +43,11 @@ function Get-ReferencesMissingPackageVersion {
         }
     })
 
-    $withoutVersion = @($references | Where-Object { $LocalProject -notcontains $_.ReferencedProject -and -not $PackageVersion.ContainsKey($_.ReferencedProject) })
-    foreach ($referencesToOneProject in @($withoutVersion | Group-Object ReferencedProject | Sort-Object Name)) {
-        if (Test-IsPackableProject -ProjectFile $referencesToOneProject.Group[0].ReferencedFile) {
-            "$($referencesToOneProject.Name), referenced by $(@($referencesToOneProject.Group.ReferencedBy | Sort-Object -Unique) -join ', ')"
+    $withoutTarget = @($references | Where-Object { $LocalProject -notcontains $_.ReferencedProject -and -not $PackageVersion.ContainsKey($_.ReferencedProject) })
+    foreach ($referencesToOneProject in @($withoutTarget | Group-Object ReferencedProject | Sort-Object Name)) {
+        [PSCustomObject]@{
+            Description = "$($referencesToOneProject.Name), referenced by $(@($referencesToOneProject.Group.ReferencedBy | Sort-Object -Unique) -join ', ')"
+            IsPackable  = Test-IsPackableProject -ProjectFile $referencesToOneProject.Group[0].ReferencedFile
         }
     }
 }

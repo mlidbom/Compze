@@ -45,10 +45,10 @@ function C-Replace-ProjectsWithPackages {
     $remainingProjectFiles = @(Get-CsprojFiles -Path $script:CompzeRoot |
                                    Where-Object { $Project -notcontains $_.BaseName -and $_.FullName -notmatch '[\\/](\.claude-shared|node_modules|bin|obj)[\\/]' })
 
-    $referencesMissingVersion = @(Get-ReferencesMissingPackageVersion -PackageVersion $PackageVersion `
-                                                                       -ProjectFile @($remainingProjectFiles | ForEach-Object FullName) `
-                                                                       -LocalProject @($remainingProjectFiles | ForEach-Object BaseName))
-    if ($referencesMissingVersion.Count -gt 0) { throw "Give -PackageVersion a version for each package that projects that stay reference: $($referencesMissingVersion -join '; ')." }
+    $missingVersions = @(Get-ReferencesWithoutTarget -PackageVersion $PackageVersion `
+                                                     -ProjectFile @($remainingProjectFiles | ForEach-Object FullName) `
+                                                     -LocalProject @($remainingProjectFiles | ForEach-Object BaseName) | Where-Object IsPackable)
+    if ($missingVersions.Count -gt 0) { throw "Give -PackageVersion a version for each of these packages, which projects that stay reference:`n  $(@($missingVersions | ForEach-Object Description) -join "`n  ")" }
 
     $movedPackageVersion = @{}
     foreach ($name in $Project) { if ($PackageVersion.ContainsKey($name)) { $movedPackageVersion[$name] = $PackageVersion[$name] } }

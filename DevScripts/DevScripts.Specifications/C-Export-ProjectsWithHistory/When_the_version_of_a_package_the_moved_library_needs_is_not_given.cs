@@ -27,7 +27,7 @@ public class When_the_version_of_a_package_the_moved_library_needs_is_not_given 
    protected override string CommandLine => $"C-Export-ProjectsWithHistory -Project Compze.Library, Compze.Library.Specifications -Destination ./{Destination}";
 
    [XF] public void it_rejects_the_command_naming_the_library_that_stays_and_the_one_that_references_it_alone() =>
-      Outcome.Run.Must().Satisfy(it => it.ExitCode == 1 && it.PrintedText.Contains("won't hold: Compze.Core, referenced by Compze.Library.", StringComparison.Ordinal)
+      Outcome.Run.Must().Satisfy(it => it.ExitCode == 1 && it.PrintedLines.Contains("  Compze.Core, referenced by Compze.Library")
                                                       && !it.PrintedText.Contains("Compze.Tests.Common", StringComparison.Ordinal));
 
    [XF] public void it_makes_no_destination_repository() => Outcome.Repository.Folders.Must().Satisfy(it => !it.Contains(Destination));

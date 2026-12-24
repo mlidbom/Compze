@@ -90,7 +90,7 @@ public class When_a_library_that_another_references_has_moved_with_its_specifica
       protected override string CommandLine => "C-Replace-ProjectsWithPackages -Project Compze.Core, Compze.Core.Specifications";
 
       [XF] public void it_rejects_the_command_naming_the_library_and_the_sproj_that_references_it_but_not_the_specifications() =>
-         Outcome.Run.Must().Satisfy(it => it.ExitCode == 1 && it.PrintedText.Contains("Compze.Core, referenced by Compze.Library.", StringComparison.Ordinal)
+         Outcome.Run.Must().Satisfy(it => it.ExitCode == 1 && it.PrintedLines.Contains("  Compze.Core, referenced by Compze.Library")
                                                          && !it.PrintedText.Contains("Compze.Core.Specifications", StringComparison.Ordinal));
 
       [XF] public void it_changes_no_file() => Outcome.ChangedFiles.Must().BeEmpty();
