@@ -7,7 +7,7 @@ namespace DevScripts.Specifications.C_Rename_Project;
 /// <summary>
 /// Compze.Library uses Compze.Core's internals, and has an NCrunch project file. Compze.Application references it, and<br/>
 /// Compze.Library.Specifications uses its internals. Compze.Library.slnx holds it and its specifications, and Compze.Application.slnx<br/>
-/// holds Compze.Application alone. FlexRef is synced. C-Rename-Project renames Compze.Library to Compze.Renamed.
+/// holds Compze.Application alone. C-Rename-Project renames Compze.Library to Compze.Renamed.
 /// </summary>
 [VerifyRepositoryAfterCommand]
 public class When_a_library_that_others_reference_is_renamed : DevScriptsCommandSpecification
@@ -27,7 +27,6 @@ public class When_a_library_that_others_reference_is_renamed : DevScriptsCommand
       specifications.UsesInternalsOf(library);
       repository.AddSolution("Compze.Library.slnx", library, specifications);
       repository.AddSolution("Compze.Application.slnx", application);
-      repository.SyncFlexRef();
       repository.Commit("The sprojs");
    });
 
@@ -50,16 +49,12 @@ public class When_a_library_that_others_reference_is_renamed : DevScriptsCommand
                                                                             .Must().Satisfy(it => it.Values.All(solution => solution.Contains(NewProjectFile, StringComparison.Ordinal)
                                                                                                                          && !solution.Contains(OldProjectFile, StringComparison.Ordinal)));
 
-   [XF] public void a_sproj_that_referenced_it_flex_references_it_by_its_new_name() =>
+   [XF] public void a_sproj_that_referenced_it_references_it_by_its_new_name() =>
       TextOf("src/Compze.Application/Compze.Application.csproj").Must().Be(Lines("""<Project Sdk="Microsoft.NET.Sdk">""",
                                                                                "  <PropertyGroup>",
                                                                                "    <Nullable>enable</Nullable>",
                                                                                "  </PropertyGroup>",
-                                                                               "  <!-- Compze.Renamed — flex reference -->",
-                                                                               """  <ItemGroup Condition="'$(UsePackageReference_Compze_Renamed)' == 'true'">""",
-                                                                               """    <PackageReference Include="Compze.Renamed" Version="*-*" />""",
-                                                                               "  </ItemGroup>",
-                                                                               """  <ItemGroup Condition="'$(UsePackageReference_Compze_Renamed)' != 'true'">""",
+                                                                               "  <ItemGroup>",
                                                                                """    <ProjectReference Include="..\Compze.Renamed\Compze.Renamed.csproj" />""",
                                                                                "  </ItemGroup>",
                                                                                "</Project>",
@@ -76,20 +71,10 @@ public class When_a_library_that_others_reference_is_renamed : DevScriptsCommand
    [XF] public void the_grant_of_access_to_its_internals_is_as_it_was() =>
       TextOf(NewProjectFile).Must().Contain("""<InternalsVisibleTo Include="Compze.Library.Specifications" />""");
 
-   [XF] public void Directory_Build_props_has_FlexRef_s_property_for_it_by_its_new_name_only() =>
-      TextOf("Directory.Build.props").Must().Satisfy(it => it.Contains("<UsePackageReference_Compze_Renamed ", StringComparison.Ordinal)
-                                                         && !it.Contains("UsePackageReference_Compze_Library", StringComparison.Ordinal));
-
-   [XF] public void the_NCrunch_solution_of_a_solution_that_leaves_it_out_takes_its_package_by_its_new_name() =>
-      TextOf("Compze.Application.v3.ncrunchsolution").Must().Satisfy(it => it.Contains("<Value>UsePackageReference_Compze_Renamed = true</Value>", StringComparison.Ordinal)
-                                                                         && !it.Contains("UsePackageReference_Compze_Library", StringComparison.Ordinal));
-
    [XF] public void a_sproj_whose_name_begins_with_its_name_retains_its_name() =>
       Outcome.Repository.Files.Must().Contain("test/Compze.Library.Specifications/Compze.Library.Specifications.csproj");
 
-   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.PostCommandFlexRefSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
-
-   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.PostSyncCsprojCheck.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.PostCommandCsprojCheck.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
    [XF] public void the_solution_builds() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 
@@ -114,7 +99,6 @@ public class When_a_library_that_others_reference_is_renamed : DevScriptsCommand
       public and_a_sproj_has_the_new_name_already() => Given(repository =>
       {
          repository.AddLibrary("Compze.Renamed");
-         repository.SyncFlexRef();
          repository.Commit("Add Compze.Renamed");
       });
 

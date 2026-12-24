@@ -116,7 +116,8 @@ tevent, publisher crash (memory is memory), and queue overflow.
   auto-un-stranded), retained and visible, never destroyed, awaiting explicit resolution
   ([removing known peers](#removing-known-peers-future-design-deliberately-unimplemented)). One the peer had admitted before its
   acknowledgement was lost is recorded as received once the peer reports admission as it rejects the next delivery (see Ordering in
-  [the tevent delivery model](tevent-delivery-model.md)). The warning names the kind:
+  [the tevent delivery model](tevent-delivery-model.md)). Only the stranded rows themselves stay: what is delivered after them is
+  deleted from the outbox like anything else. The warning names the kind:
   - **Tevents**: the subscriber renounced interest — the tevents lost their audience by that audience's
     own choice.
   - **Tommands**: someone commanded an action that now has no handler — almost certainly a deployment
@@ -248,9 +249,9 @@ executes inline in the sender's execution, so it has nothing to wait for.
 
 ## Where the behavior is pinned
 
-`test/Compze.Tests.Integration/Tessaging/Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler/`
+`test/Compze.Tessaging.IntegrationSpecifications/Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler/`
 holds the known peer specifications (`Peer_registry_tests`, `Tevent_delivery_to_peers_that_are_down_tests`,
 `Tommand_receiver_binding_tests`, `Advertisement_shrink_tests`);
-`test/Compze.Tests.Integration/Hosting/` the queue-while-down, required-peer, and opt-down specs;
-`test/Compze.Tests.Integration/Tessaging/` the readiness and exactly-once-bind-wait specs; and
+`test/Compze.Tessaging.IntegrationSpecifications/Hosting/` the queue-while-down, required-peer, and opt-down specs;
+`test/Compze.Tessaging.IntegrationSpecifications/` the readiness and exactly-once-bind-wait specs; and
 `test/Compze.Tessaging.Specifications/Typermedia/` the typermedia waiting-send specs.

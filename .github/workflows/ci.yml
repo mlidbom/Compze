@@ -196,7 +196,8 @@ jobs:
 
     name: ${{ matrix.name }}
 
-    # GitHub's Ubuntu image already has PostgreSQL and MySQL. Only SQL Server needs a service container.
+    # GitHub's Ubuntu image already has PostgreSQL and MySQL, which DbPool's action start-dbpool-service starts once the
+    # build-and-test action has built. Only SQL Server needs a service container.
     services:
       mssql:
         image: ${{ matrix.persistence == 'MsSql' && 'mcr.microsoft.com/mssql/server:2022-latest' || '' }}
@@ -220,12 +221,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - if: matrix.persistence == 'PgSql'
-        uses: ./.github/actions/postgresql-on-linux
-
-      - if: matrix.persistence == 'MySql'
-        uses: ./.github/actions/mysql-on-linux
-
       - name: Build and Test
         uses: ./.github/actions/build-and-test
         with:
@@ -236,9 +231,15 @@ jobs:
           dumps-artifact-label: ${{ matrix['dumps-artifact-label'] }}
           pluggable-components: ${{ matrix.combinations }}
 
+      # A job whose build fails has started no server, so it may have no log. The build's failure is then the only one to show.
       - name: PostgreSQL server log
         if: always() && matrix.persistence == 'PgSql'
-        run: sudo cat /var/log/postgresql/postgresql-*-main.log
+        run: |
+          if compgen -G '/var/log/postgresql/postgresql-*-main.log' > /dev/null; then
+            sudo cat /var/log/postgresql/postgresql-*-main.log
+          else
+            echo "PostgreSQL has no log: the job started no server."
+          fi
 
   # Windows coverage, on the PostgreSQL and the SQL Server LocalDB that GitHub's Windows image has installed:
   # .github/scripts/lib/CiTestJobs.ps1 says why. DbPool's action start-dbpool-service, which the build-and-test action uses once

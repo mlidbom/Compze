@@ -6,7 +6,8 @@ function Add-ProjectReference {
     Adds a ProjectReference to a .csproj file
     
     .DESCRIPTION
-    Adds a ProjectReference element to a .csproj file if it doesn't already exist
+    Adds a ProjectReference element to a .csproj file if it doesn't already exist. It writes the path with backslashes on
+    every operating system, as Compze's .csproj files have them: MSBuild reads them on each.
     
     .PARAMETER CsprojPath
     Path to the .csproj file
@@ -40,8 +41,8 @@ function Add-ProjectReference {
         return # Already exists
     }
     
-    # Find or create an unconditional ItemGroup for ProjectReferences: a conditional one is another project's FlexRef
-    # pair, whose condition would then hide this reference too
+    # Find or create an unconditional ItemGroup for ProjectReferences: a conditional one's condition would apply to this
+    # reference too
     $itemGroup = $xml.SelectSingleNode("//ItemGroup[not(@Condition) and ProjectReference]")
     
     if (-not $itemGroup) {
@@ -52,7 +53,7 @@ function Add-ProjectReference {
     
     # Create and add the ProjectReference element
     $projectRef = $xml.CreateElement("ProjectReference")
-    $projectRef.SetAttribute("Include", $ReferencePath)
+    $projectRef.SetAttribute("Include", $ReferencePath.Replace('/', '\'))
     $itemGroup.AppendChild($projectRef) | Out-Null
     
     Save-XmlWithThreeSpacesIndentation -Xml $xml -Path $CsprojPath

@@ -100,16 +100,16 @@ partial class Outbox
       /// No receiver uses this identifier.</summary>
       static readonly EndpointId NumberingLockId = new(new Guid("5e9a7c1e-0b4f-4d55-9a37-1c0f6a2b8d01"));
 
-      public Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.Outgoing Tessage)>> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken) =>
+      public Task<NumberingRoundResult> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken) =>
          RetryDeadlockVictimAsync("numbering the committed outbox rows", () => RunNumberingRoundAsync(maxCount, cancellationToken), cancellationToken);
 
-      Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.Outgoing Tessage)>> RunNumberingRoundAsync(int maxCount, CancellationToken cancellationToken) =>
+      Task<NumberingRoundResult> RunNumberingRoundAsync(int maxCount, CancellationToken cancellationToken) =>
          TransactionScopeBX.ExecuteAsync(async () =>
          {
             await _sqlLayer.LockDeliveryStreamCounterAsync(NumberingLockId, cancellationToken).caf();
             var bound = await _sqlLayer.GetUnnumberedUpperBoundAsync(cancellationToken).caf();
-            if(bound == 0) return (IReadOnlyList<(EndpointId, TransportTessage.Outgoing)>)[];
-            var unnumbered = await _sqlLayer.GetUnnumberedTessagesUpToAsync(bound, maxCount, cancellationToken).caf();
+            if(bound == 0) return new NumberingRoundResult([], hasUnnumberedTessages: false);
+            var (unnumbered, hasMore) = await ReadRowsOfWholeTessagesAsync(bound, maxCount, cancellationToken).caf();
             var numbered = new List<(EndpointId ReceiverId, TransportTessage.Outgoing Tessage)>();
             //Each receiver's counter in the order of the receivers' ids: the one order every round locks them in.
             foreach(var receiverTessages in unnumbered.GroupBy(it => it.ReceiverId).OrderBy(it => it.Key.Value))
@@ -119,8 +119,25 @@ partial class Outbox
                await _sqlLayer.NumberAsync(receiverTessages.Key, [..numberedReceiverTessages.Select(it => (it.TessageId, it.DeliveryStreamSequenceNumber._assert().NotNull().Value))], lastAssigned + numberedReceiverTessages.Count, cancellationToken).caf();
                numbered.AddRange(numberedReceiverTessages.Select(it => (receiverTessages.Key, it)));
             }
-            return numbered;
+            return new NumberingRoundResult(numbered, hasUnnumberedTessages: hasMore);
          });
+
+      ///<summary>Reads the unnumbered rows for one round, in write order up to <paramref name="bound"/>: all the rows of each tessage<br/>
+      /// that <paramref name="maxCount"/> rows have room for, and of the first one even if it has more. Also returns whether more remain.</summary>
+      ///<remarks>A round never numbers only some of a tessage's rows. The next round would first number any tessage written earlier that<br/>
+      /// has committed meanwhile, and the receivers of both would get them in opposite orders.</remarks>
+      async Task<(IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> Rows, bool HasMore)> ReadRowsOfWholeTessagesAsync(long bound, int maxCount, CancellationToken cancellationToken)
+      {
+         for(var limit = maxCount;; limit *= 2)
+         {
+            var rows = await _sqlLayer.GetUnnumberedTessagesUpToAsync(bound, limit + 1, cancellationToken).caf();
+            if(rows.Count <= limit) return (rows, HasMore: false);
+
+            var firstBeyondLimit = rows[limit].TessageId;
+            var rowsOfWholeTessages = rows.TakeWhile(it => it.TessageId != firstBeyondLimit).ToList();
+            if(rowsOfWholeTessages.Count > 0) return (rowsOfWholeTessages, HasMore: true);
+         }
+      }
 
       ///<summary>A deadlock victim has a known rollback. Retry the whole round in a fresh transaction, or the same<br/>
       /// acknowledged ids without posting again. A caller's ambient transaction cannot be restarted here.</summary>

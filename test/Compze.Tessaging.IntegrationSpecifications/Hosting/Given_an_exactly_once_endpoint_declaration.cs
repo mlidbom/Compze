@@ -1,0 +1,75 @@
+using Compze.Tessaging.Endpoints;
+using Compze.DependencyInjection.Abstractions;
+using Compze.Must;
+using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.XUnit;
+using static Compze.Must.MustActions;
+
+#pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
+
+namespace Compze.Tessaging.IntegrationSpecifications.Hosting;
+
+///<summary>An exactly-once endpoint's name is identifier material — it prefixes the endpoint's table-set in the domain<br/>
+/// database it joins: a letter followed by letters, digits, or underscores, at most 28 characters (PostgreSQL's identifier<br/>
+/// limit minus the longest generated identifier). Asserted loud at build, never sanitized silently.</summary>
+public class Given_an_exactly_once_endpoint_declaration : UniversalTestBase
+{
+   [PCT] public async Task whose_name_contains_a_dot_building_fails_loud_naming_the_name_and_the_identifier_material_rule()
+   {
+      await using var host = MatrixEndpointHost.Create();
+      Invoking(() => host.RegisterEndpoint(new DottedNameEndpointDeclaration()))
+         .Must().Throw<Exception>()
+         .Which.Message.Must().Contain(DottedNameEndpointDeclaration.Name)
+         .Contain("identifier material");
+   }
+
+   [PCT] public async Task whose_name_starts_with_a_digit_building_fails_loud_naming_the_identifier_material_rule()
+   {
+      await using var host = MatrixEndpointHost.Create();
+      Invoking(() => host.RegisterEndpoint(new DigitPrefixedNameEndpointDeclaration()))
+         .Must().Throw<Exception>()
+         .Which.Message.Must().Contain("identifier material");
+   }
+
+   [PCT] public async Task whose_name_exceeds_the_28_character_cap_building_fails_loud_naming_the_cap()
+   {
+      await using var host = MatrixEndpointHost.Create();
+      Invoking(() => host.RegisterEndpoint(new OverlengthNameEndpointDeclaration()))
+         .Must().Throw<Exception>()
+         .Which.Message.Must().Contain("28");
+   }
+
+   [PCT] public async Task whose_name_is_exactly_at_the_28_character_cap_builds()
+   {
+      await using var host = MatrixEndpointHost.Create();
+      host.RegisterEndpoint(new MaximumLengthNameEndpointDeclaration()).Must().NotBeNull();
+   }
+
+   class DottedNameEndpointDeclaration : ExactlyOnceEndpointDeclaration<DottedNameEndpointDeclaration>, IEndpointIdentity
+   {
+      public static string Name => "AccountManagement.Statistics";
+      public static EndpointId Id { get; } = new(Guid.Parse("01C897F5-67FE-4957-A653-67172C810D46"));
+   }
+
+   class DigitPrefixedNameEndpointDeclaration : ExactlyOnceEndpointDeclaration<DigitPrefixedNameEndpointDeclaration>, IEndpointIdentity
+   {
+      public static string Name => "1stBackend";
+      public static EndpointId Id { get; } = new(Guid.Parse("2D26F4F6-478C-4CEB-8BA7-C22C28D9BBDA"));
+   }
+
+   class OverlengthNameEndpointDeclaration : ExactlyOnceEndpointDeclaration<OverlengthNameEndpointDeclaration>, IEndpointIdentity
+   {
+      public static string Name { get; } = new('A', 29);
+      public static EndpointId Id { get; } = new(Guid.Parse("4A142BC8-88BB-476A-9BE3-97C085465F9D"));
+   }
+
+   class MaximumLengthNameEndpointDeclaration : ExactlyOnceEndpointDeclaration<MaximumLengthNameEndpointDeclaration>, IEndpointIdentity
+   {
+      public static string Name { get; } = new('A', 28);
+      public static EndpointId Id { get; } = new(Guid.Parse("715B2D00-291A-41B6-8C5F-09E4D3C063A4"));
+
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
+   }
+}

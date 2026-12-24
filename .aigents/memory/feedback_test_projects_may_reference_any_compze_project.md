@@ -10,10 +10,10 @@ metadata:
 
 Never hesitate to add a reference to a Compze project (e.g. `Compze.Threading.Testing` for `IThreadGate` /
 `TestingTaskRunner`) in a test project. Choose the best test tool; the reference costs nothing worth avoiding
-(add the `ProjectReference`, run `C-FlexRef-Sync`).
+(add the `ProjectReference`, or the `PackageReference` for one of another fproj's).
 
 **Why:** 2026-11-06 I wrote a `SimpleObservable` concurrency spec with `TaskCompletionSource` instead of the
-house `IThreadGate`, to avoid adding a FlexRef reference to `Compze.Internals.SystemCE.Tests`. Magnus: "You
+house `IThreadGate`, to avoid adding a reference to `Compze.Internals.SystemCE.Tests`. Magnus: "You
 never need to fear adding references to compze projects in test projects" — and had me switch to the gate.
 
 **How to apply:** when the test conventions name a tool (IThreadGate for concurrency timing, TestingTaskRunner

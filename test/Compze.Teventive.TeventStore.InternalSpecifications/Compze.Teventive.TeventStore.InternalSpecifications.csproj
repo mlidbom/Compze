@@ -5,7 +5,7 @@
    </PropertyGroup>
    <ItemGroup>
       <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
-      <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+      <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
          <PrivateAssets>all</PrivateAssets>
          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       </PackageReference>
@@ -20,25 +20,9 @@
    <ItemGroup>
       <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
    </ItemGroup>
-   <!-- Compze.Tests.Infrastructure — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">
-      <PackageReference Include="Compze.Tests.Infrastructure" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' != 'true'">
+   <ItemGroup>
       <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.TeventStore — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore)' == 'true'">
-      <PackageReference Include="Compze.Teventive.TeventStore" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore\Compze.Teventive.TeventStore.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.TeventStore.Abstractions — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' == 'true'">
-      <PackageReference Include="Compze.Teventive.TeventStore.Abstractions" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.Abstractions\Compze.Teventive.TeventStore.Abstractions.csproj" />
    </ItemGroup>
 </Project>

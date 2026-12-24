@@ -22,7 +22,6 @@ have released against the new one.
 |---|---|---|---|
 | Compze.DbPool | mlidbom/Compze.DbPool | Compze.DbPool and its SQL layers, service and client | together, at one version, tag `v<version>` |
 | Compze.Utilities | mlidbom/Compze.Utilities | release families, each at a version of its own, tag `<family>/v<version>` | per family |
-| Compze.Build.FlexRef | mlidbom/Compze.Build.FlexRef | Compze.Build.FlexRef | tag `v<version>` |
 | Compze.Build.InternalizedSourceReferences | mlidbom/Compze.Build.InternalizedSourceReferences | Compze.Build.InternalizedSourceReferences | |
 | Compze.DependencyInjection | mlidbom/Compze.DependencyInjection | Compze.DependencyInjection, its Autofac and Microsoft adapters and their hosting adapters | as its own fproj decides |
 | Compze.TypeIdentifiers | mlidbom/Compze.TypeIdentifiers | Compze.TypeIdentifiers, its DI registration, its analyzer and code fix, the type-id interner with its SQL layers, and the interner's copies of Compze.Sql | as its own fproj decides |

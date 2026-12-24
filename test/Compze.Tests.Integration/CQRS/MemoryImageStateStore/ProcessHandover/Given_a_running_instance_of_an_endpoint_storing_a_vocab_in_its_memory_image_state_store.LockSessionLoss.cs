@@ -1,8 +1,8 @@
 using Compze.Must;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Sql;
+using Compze.Tests.Infrastructure.SystemBX;
 using Compze.Tests.Infrastructure.XUnit;
-using Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

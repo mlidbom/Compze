@@ -30,11 +30,7 @@
       <PackageReference Include="Compze.Abstractions" Version="$(CompzeAbstractionsVersion)" />
       <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
    </ItemGroup>
-   <!-- Compze.Tessaging — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
-      <PackageReference Include="Compze.Tessaging" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true'">
+   <ItemGroup>
       <ProjectReference Include="..\Compze.Tessaging\Compze.Tessaging.csproj" />
    </ItemGroup>
 </Project>

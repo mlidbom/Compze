@@ -20,7 +20,7 @@ Transports are fully separate: each paradigm gets its own server, its own port, 
 
 `IEndpointBuilder` stays in `Compze.Tessaging.Abstractions` (needed by `Compze.Core`'s `IEndpointHost` and `DocumentDbRegistrar`). The `RegisterTypermediaHandlers` property was removed from the interface — it's now an extension method in `Compze.Hosting.EndpointBuilderTypermediaExtensions` that casts to `ServerEndpointBuilder`. Callers add `using Compze.Hosting;` and call `builder.RegisterTypermediaHandlers()` (method, not property).
 
-`Compze.Tessaging` has zero Typermedia references — all three flex references (`Compze.Typermedia`, `.Client`, `.Hosting`) removed. `Compze.Tessaging.Abstractions` also Typermedia-free. `Compze.DocumentDb` got an explicit `Compze.Typermedia` reference (was previously transitive through `Compze.Tessaging.Abstractions`).
+`Compze.Tessaging` has zero Typermedia references — all three references (`Compze.Typermedia`, `.Client`, `.Hosting`) removed. `Compze.Tessaging.Abstractions` also Typermedia-free. `Compze.DocumentDb` got an explicit `Compze.Typermedia` reference (was previously transitive through `Compze.Tessaging.Abstractions`).
 
 **Phase 2 (future): Make `Compze.Hosting` optional.** A user who only wants Typermedia shouldn't need Tessaging as a transitive dependency. This means splitting the builder into paradigm-specific composable pieces. The code is now in the right place to do it.
 

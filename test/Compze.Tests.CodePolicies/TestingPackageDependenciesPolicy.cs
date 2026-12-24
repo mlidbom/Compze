@@ -10,19 +10,19 @@ namespace Compze.Tests.CodePolicies;
 public static class TestingPackageDependenciesPolicy
 {
    [XF] public static void The_hosting_testing_packages_restore_no_concrete_providers() =>
-      HostingTestingPackages.SelectMany(package => ForbiddenDependencyPaths(package, IsConcreteProvider))
+      HostingTestingPackages.SelectMany(package => DependencyPaths.Find(package, IsConcreteProvider))
         .Must().SequenceEqual(Array.Empty<string>());
 
    [XF] public static void The_core_of_the_serialization_samples_restores_no_store() =>
-      ForbiddenDependencyPaths("Compze.Serialization.Testing", IsStore)
+      DependencyPaths.Find("Compze.Serialization.Testing", IsStore)
         .Must().SequenceEqual(Array.Empty<string>());
 
    [XF] public static void Teventives_stores_and_their_testing_packages_restore_neither_Tessaging_nor_the_document_db() =>
-      TeventiveStorePackages.SelectMany(package => ForbiddenDependencyPaths(package, it => it is "Compze.Tessaging" or "Compze.DocumentDb"))
+      TeventiveStorePackages.SelectMany(package => DependencyPaths.Find(package, it => it is "Compze.Tessaging" or "Compze.DocumentDb"))
         .Must().SequenceEqual(Array.Empty<string>());
 
    [XF] public static void The_samples_of_the_tevents_taggregates_publish_through_Tessaging_restore_no_store_of_Teventives_nor_the_document_db() =>
-      ForbiddenDependencyPaths("Compze.Teventive.Tessaging.Testing", it => it is "Compze.Teventive.TeventStore" or "Compze.Teventive.MemoryImageStateStore" or "Compze.DocumentDb")
+      DependencyPaths.Find("Compze.Teventive.Tessaging.Testing", it => it is "Compze.Teventive.TeventStore" or "Compze.Teventive.MemoryImageStateStore" or "Compze.DocumentDb")
         .Must().SequenceEqual(Array.Empty<string>());
 
    static readonly string[] TeventiveStorePackages =
@@ -71,20 +71,5 @@ public static class TestingPackageDependenciesPolicy
          if(package.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !package.Equals(prefix + "Common", StringComparison.OrdinalIgnoreCase))
             return package[prefix.Length..];
       return EngineByDriver.GetValueOrDefault(package);
-   }
-
-   static IEnumerable<string> ForbiddenDependencyPaths(string root, Func<string, bool> forbidden)
-   {
-      var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { root };
-      var pending = new Queue<(string Package, string Path)>();
-      pending.Enqueue((root, root));
-      while(pending.TryDequeue(out var current))
-      foreach(var dependency in DirectDependencies.GetFor(current.Package).Order(StringComparer.Ordinal))
-      {
-         if(!visited.Add(dependency)) continue;
-         var path = $"{current.Path} -> {dependency}";
-         if(forbidden(dependency)) yield return path;
-         else pending.Enqueue((dependency, path));
-      }
    }
 }

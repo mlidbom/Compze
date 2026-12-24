@@ -7,7 +7,7 @@
       <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
       <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
       <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
-      <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+      <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
          <PrivateAssets>all</PrivateAssets>
          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       </PackageReference>
@@ -17,7 +17,11 @@
       <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
    </ItemGroup>
    <ItemGroup>
+      <ProjectReference Include="..\Compze.Tessaging.Tests.Infrastructure\Compze.Tessaging.Tests.Infrastructure.csproj" />
       <ProjectReference Include="..\Compze.Tests.AbstractionsOnlyTapi\Compze.Tests.AbstractionsOnlyTapi.csproj" />
+      <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Tessaging.Hosting.Testing\Compze.Tessaging.Hosting.Testing.csproj" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
@@ -35,33 +39,5 @@
    <ItemGroup>
       <PackageReference Include="Compze.Abstractions" Version="$(CompzeAbstractionsVersion)" />
       <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
-   </ItemGroup>
-   <!-- Compze.Tessaging — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
-      <PackageReference Include="Compze.Tessaging" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tessaging.Hosting.Testing — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Hosting_Testing)' == 'true'">
-      <PackageReference Include="Compze.Tessaging.Hosting.Testing" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Hosting_Testing)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Tessaging.Hosting.Testing\Compze.Tessaging.Hosting.Testing.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tessaging.Tests.Infrastructure — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Tests_Infrastructure)' == 'true'">
-      <PackageReference Include="Compze.Tessaging.Tests.Infrastructure" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Tests_Infrastructure)' != 'true'">
-      <ProjectReference Include="..\Compze.Tessaging.Tests.Infrastructure\Compze.Tessaging.Tests.Infrastructure.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tests.Infrastructure — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">
-      <PackageReference Include="Compze.Tests.Infrastructure" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' != 'true'">
-      <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
    </ItemGroup>
 </Project>

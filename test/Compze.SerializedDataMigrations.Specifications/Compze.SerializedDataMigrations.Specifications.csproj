@@ -5,8 +5,7 @@
    </PropertyGroup>
    <ItemGroup>
       <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
-      <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
-      <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+      <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
          <PrivateAssets>all</PrivateAssets>
          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       </PackageReference>
@@ -20,88 +19,18 @@
       <PackageReference Include="Compze.SerializedData" Version="$(CompzeSerializedDataVersion)" />
       <PackageReference Include="Compze.Sql.Testing" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
-   <!-- Compze.DocumentDb.MicrosoftSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_MicrosoftSql)' == 'true'">
-      <PackageReference Include="Compze.DocumentDb.MicrosoftSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_MicrosoftSql)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.DocumentDb.MicrosoftSql\Compze.DocumentDb.MicrosoftSql.csproj" />
-   </ItemGroup>
-   <!-- Compze.DocumentDb.MySql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_MySql)' == 'true'">
-      <PackageReference Include="Compze.DocumentDb.MySql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_MySql)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.DocumentDb.MySql\Compze.DocumentDb.MySql.csproj" />
-   </ItemGroup>
-   <!-- Compze.DocumentDb.PostgreSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_PostgreSql)' == 'true'">
-      <PackageReference Include="Compze.DocumentDb.PostgreSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_PostgreSql)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.DocumentDb.PostgreSql\Compze.DocumentDb.PostgreSql.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tessaging.Tests.Infrastructure — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Tests_Infrastructure)' == 'true'">
-      <PackageReference Include="Compze.Tessaging.Tests.Infrastructure" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Tests_Infrastructure)' != 'true'">
+   <ItemGroup>
       <ProjectReference Include="..\Compze.Tessaging.Tests.Infrastructure\Compze.Tessaging.Tests.Infrastructure.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tests.Infrastructure — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">
-      <PackageReference Include="Compze.Tests.Infrastructure" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' != 'true'">
       <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.MemoryImageStateStore.MemoryPack — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MemoryPack)' == 'true'">
-      <PackageReference Include="Compze.Teventive.MemoryImageStateStore.MemoryPack" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MemoryPack)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.DocumentDb.MicrosoftSql\Compze.DocumentDb.MicrosoftSql.csproj" />
+      <ProjectReference Include="..\..\src\Compze.DocumentDb.MySql\Compze.DocumentDb.MySql.csproj" />
+      <ProjectReference Include="..\..\src\Compze.DocumentDb.PostgreSql\Compze.DocumentDb.PostgreSql.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.MemoryPack\Compze.Teventive.MemoryImageStateStore.MemoryPack.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.MemoryImageStateStore.MicrosoftSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MicrosoftSql)' == 'true'">
-      <PackageReference Include="Compze.Teventive.MemoryImageStateStore.MicrosoftSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MicrosoftSql)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.MicrosoftSql\Compze.Teventive.MemoryImageStateStore.MicrosoftSql.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.MemoryImageStateStore.MySql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MySql)' == 'true'">
-      <PackageReference Include="Compze.Teventive.MemoryImageStateStore.MySql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MySql)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.MySql\Compze.Teventive.MemoryImageStateStore.MySql.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.MemoryImageStateStore.PostgreSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql)' == 'true'">
-      <PackageReference Include="Compze.Teventive.MemoryImageStateStore.PostgreSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.PostgreSql\Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.TeventStore.MicrosoftSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_MicrosoftSql)' == 'true'">
-      <PackageReference Include="Compze.Teventive.TeventStore.MicrosoftSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_MicrosoftSql)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.MicrosoftSql\Compze.Teventive.TeventStore.MicrosoftSql.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.TeventStore.MySql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_MySql)' == 'true'">
-      <PackageReference Include="Compze.Teventive.TeventStore.MySql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_MySql)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.MySql\Compze.Teventive.TeventStore.MySql.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.TeventStore.PostgreSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_PostgreSql)' == 'true'">
-      <PackageReference Include="Compze.Teventive.TeventStore.PostgreSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_PostgreSql)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.PostgreSql\Compze.Teventive.TeventStore.PostgreSql.csproj" />
    </ItemGroup>
 </Project>

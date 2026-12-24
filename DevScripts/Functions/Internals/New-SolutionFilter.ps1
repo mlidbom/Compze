@@ -7,7 +7,7 @@ function New-SolutionFilter {
     .DESCRIPTION
     A solution filter, an .slnf file, names a solution and the projects of it to load: dotnet test given one runs the tests
     of those projects alone, and starts no MSBuild node for the others. MSBuild reads each project in it as in the solution,
-    with the solution's path as its SolutionPath, so FlexRef chooses project and package references as in the solution.
+    with the solution's path as its SolutionPath.
 
     It is written to the checkout's obj folder, under a name of its own: the caller deletes it once done with it.
 

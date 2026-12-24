@@ -141,7 +141,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
          cancellationToken).caf();
 
    ///<summary>The pair's floor, as <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeletableReceivedTessageIdsAsync"/> says:<br/>
-   /// its last received sequence number below its first unreceived one. Null when nothing below the first unreceived one is received.</summary>
+   /// its last received sequence number below its first unreceived one that isn't stranded. Null when nothing below that one is received.</summary>
    string StreamFloorQuery =>
       $"""
        SELECT MAX(received.{DispatchingTable.DeliveryStreamSequenceNumber})
@@ -152,6 +152,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                                                                               FROM {_tables.OutboxTessageDispatching} unreceived
                                                                               WHERE unreceived.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
                                                                                 AND unreceived.{DispatchingTable.IsReceived} = false
+                                                                                AND unreceived.{DispatchingTable.IsStranded} = false
                                                                                 AND unreceived.{DispatchingTable.DeliveryStreamSequenceNumber} IS NOT NULL),
                                                                              9223372036854775807)
        """;

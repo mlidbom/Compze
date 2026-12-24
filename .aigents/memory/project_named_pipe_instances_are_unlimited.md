@@ -19,4 +19,4 @@ the test process with a stack overflow and an out-of-memory.
 instance opened with `PipeAccessRights.ChangePermissions` (`NamedPipeServerStreamAcl.Create`), allowing the user only
 `ReadWrite | Synchronize`. The access control is the pipe's, shared by all its instances, so the next instance the endpoint
 opens fails with `UnauthorizedAccessException`, while a client asking only `ReadData | WriteData` still connects.
-`When_an_endpoint_may_open_no_more_listening_instances_of_its_pipe` in Compze.Tests.Integration does this.
+`When_an_endpoint_may_open_no_more_listening_instances_of_its_pipe` in Compze.Tessaging.IntegrationSpecifications does this.

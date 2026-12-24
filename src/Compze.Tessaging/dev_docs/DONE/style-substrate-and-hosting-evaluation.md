@@ -172,8 +172,8 @@ Debris (deletable or trivially fixable, no design decisions needed):
   `src/Compze.Tessaging.Hosting.AspNetCore`, `src/Compze.Typermedia.Hosting.AspNetCore`, and the dead
   `src/Compze.Tessaging/Typermedia/` folder.
 - **Vestigial `Compze.Core` references**: the project was dissolved, yet six csprojs (`Compze.Tessaging` +
-  its 4 SQL backends + `Compze.Internals.Transport`) carry a one-sided FlexRef block that resolves to the
-  frozen legacy package `0.1.0-alpha.3` in package mode — loading a stale assembly with duplicate old types
+  its 4 SQL backends + `Compze.Internals.Transport`) carry a reference that resolves to the
+  frozen legacy package `0.1.0-alpha.3` in the focused solutions — loading a stale assembly with duplicate old types
   is exactly the stale-nupkgs failure class. Zero `using Compze.Core` exists; two stale `// Compze.Core`
   comments point at types that now live in `Compze.Teventive`.
 - **`EndpointAddress` is a `record`** — against the no-records convention.
