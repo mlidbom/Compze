@@ -124,7 +124,8 @@ These projects currently span multiple sub-products. Over time, tests should mig
 | `test/Compze.Tessaging.Tests.Infrastructure` | Tessaging's part: endpoint hosts, clients, registries, stand-ins for peers. Uses no store | Tessaging |
 | `test/Compze.Tests.Common` | The stores' part: the tevent store's and the document db's layers, and what their tests share | Teventive and the document db |
 | `test/Compze.Tests.Unit` | Mixed unit tests | Decompose into per-sub-product test projects |
-| `test/Compze.Tests.Integration` | Integration tests | Tessaging (tests composition of the full stack) |
+| `test/Compze.Tessaging.IntegrationSpecifications` | Tessaging's integration specifications, with no store | Tessaging |
+| `test/Compze.Tests.Integration` | The stores' integration tests, some with endpoints | Teventive and the document db |
 | `test/Compze.Tests.Performance.Internals` | Performance tests | Decompose — some Threading, some Tessaging |
 | `test/Compze.Tests.CodePolicies` | Policy enforcement across all projects | Stays at root (references everything by design) |
 | `test/Compze.Tests.ScratchPad` | Experimental/scratch | Stays at root |

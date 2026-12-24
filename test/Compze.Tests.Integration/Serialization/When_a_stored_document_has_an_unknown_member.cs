@@ -5,20 +5,20 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Sql.DocumentDb;
 using Compze.TypeIdentifiers;
 using static Compze.Must.MustActions;
-using static Compze.Tests.Integration.Serialization.RunTapi;
+using static Compze.Tests.Integration.Serialization.RunDocument;
 using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Serialization;
 
 public class When_a_stored_document_has_an_unknown_member
 {
-   [PCT] public void the_same_run_the_older_client_can_read_in_a_result_is_rejected_by_the_document_store()
+   [PCT] public void the_older_deployment_cannot_read_a_run_the_newer_one_stored_with_a_member_it_lacks()
    {
       var key = Guid.NewGuid();
       using var root = DocumentRoundTrip.CreateRootContainer();
       using(var writer = DocumentRoundTrip.CreateDocumentDbContainer(root))
       {
-         BuildWithNewerTapi(writer.RootResolver.Resolve<ITypeMap>);
+         BuildWithNewerType(writer.RootResolver.Resolve<ITypeMap>);
          writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(key, new Newer.Run(17, "Ada")));
       }
 

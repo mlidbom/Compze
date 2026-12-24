@@ -440,5 +440,5 @@ tracker reports no tessages in flight, including in observation queues, and reth
 observed. The testing host and the pluggable-component matrix are described in
 [Compze hosting](../../Compze.Hosting/dev_docs/hosting.md). The specs live in
 `test/Compze.Tessaging.Specifications` (the project's own: storage rules, typermedia navigation, the pure
-client) and `test/Compze.Tests.Integration` (the black-box conversation suite, known peer specifications, readiness,
+client) and `test/Compze.Tessaging.IntegrationSpecifications` (the black-box conversation suite, known peer specifications, readiness,
 same-machine real-process specs), on shared fixtures from `test/Compze.Tessaging.Tests.Infrastructure`.

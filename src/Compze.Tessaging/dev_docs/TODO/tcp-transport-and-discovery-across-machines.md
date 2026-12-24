@@ -494,7 +494,7 @@ recommend."
 - **What the router's reconciliation needs** holds: membership is read from memory,
   `AwaitPossibleMembershipChange` wakes when the server reports a change, and announcing does no network I/O
   inline.
-- **Specified** by the 16 specifications in `test/Compze.Tests.Integration/AcrossMachines`: registry against
+- **Specified** by the 16 specifications in `test/Compze.Tessaging.IntegrationSpecifications/AcrossMachines`: registry against
   registry through a server on loopback, the server's absence and return, and two endpoints in hosts of their
   own that find each other through it, over every transport of the matrix.
 
