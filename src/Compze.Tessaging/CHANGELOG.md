@@ -4,6 +4,28 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.107.0-alpha
+
+- **Fixed: an endpoint started inside a `TransactionScope` that suppresses the transaction could stop on a fatal failure,** "The
+  current TransactionScope is already complete", once the scope had ended. Everything the start set going belonged to the scope,
+  the endpoint's handlers included. A start now leaves the caller's scope behind.
+- **The callbacks of `IBestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom` and
+  `ExactlyOnceEndpointBuilder.OnHandoverRequested` see the `AsyncLocal<T>` values of the code that built or started the endpoint
+  again,** as before 0.106.0-alpha. In that version, a test framework that finds the current test through such a value, as xUnit
+  does, lost what those callbacks logged. They still run inside no `TransactionScope`.
+- **Fixed: a tuery or a typermedia tommand sent to another endpoint while its own endpoint was stopping got the exception
+  "router is stopped".** It concerned work outside transactions that the stop waits for, mostly tevent observers. An observer's
+  failure isn't retried, so what it was doing was never done. Now:
+  - **When the endpoint that handles it was connected as the stop ended the discovery of other endpoints,** the call goes
+    through, and the stop waits for its result, within its 30 seconds. If the other endpoint has stopped too, the call fails at once.
+  - **Otherwise,** the call throws `NoHandlerForTypermediaTypeException` at once, or `MultipleHandlersForTypermediaTypeException` when
+    several connected endpoints handle it. The message says that the endpoint was stopping. A call that was already waiting for a
+    handler fails the same way.
+  - **Once the endpoint has stopped,** a call throws an `InvalidOperationException`, as before. Its message now says so.
+- The messages of `NoHandlerForTessageTypeException`, `NoHandlerForTypermediaTypeException` and
+  `MultipleHandlersForTypermediaTypeException` are worded differently. They still say what was missing, how long the send waited, and
+  which endpoints are known.
+
 ## 0.106.0-alpha
 
 - **Fixed: a handler that sent a tommand to another endpoint while its own endpoint was stopping got the exception "router is
