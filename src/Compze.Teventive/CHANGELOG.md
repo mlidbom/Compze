@@ -4,6 +4,12 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.109.0-alpha
+
+- **New build warning CompzeTeventive0018 (a taggregate's tevent is sampled without its taggregate class),** for a taggregate's tevent
+  listed as a serialization sample with Compze.Tessaging.Testing's `Tessage(tessage)`. List it with `Tessage<TTaggregate>(tevent)` of
+  Compze.Teventive.Tessaging.Testing.
+
 ## 0.108.0-alpha
 
 - **Publishing a taggregate's tevent from outside the taggregate no longer throws:** only the build warning CompzeTeventive0007 (a

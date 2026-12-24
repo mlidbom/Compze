@@ -78,3 +78,11 @@ CompzeTeventive0016 | Design | Warning | TeventPropertyAnalyzer: a tevent class'
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 CompzeTeventive0017 | Design | Warning | TeventReferenceAnalyzer: a nested tevent interface is referred to without its whole nesting
+
+## Release 0.109.0
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+CompzeTeventive0018 | Design | Warning | TeventSampleAnalyzer: a taggregate's tevent is sampled without its taggregate class
