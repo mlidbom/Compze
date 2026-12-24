@@ -4,7 +4,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints;
-using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.Peers._internal;
@@ -18,8 +17,8 @@ static class HandlerAvailabilityRegistrar
 {
    internal static IComponentRegistrar HandlerAvailability(this IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<IHandlerAvailability>().CreatedBy(
-            (ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerMap handlerMap, HandlerAvailabilityTimeout timeout)
-               => new HandlerAvailability(router, peerRegistry, handlerMap, timeout)));
+            (ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerMap handlerMap, HandlerAvailabilityTimeout timeout, TimeProvider clock)
+               => new HandlerAvailability(router, peerRegistry, handlerMap, timeout, clock)));
 }
 
 #pragma warning disable CA1724 // Type name intentionally matches namespace concept
@@ -29,28 +28,18 @@ partial class HandlerAvailability : IHandlerAvailability
    readonly IPeerRegistry _peerRegistry;
    readonly TessageHandlerMap _handlerMap;
    readonly HandlerAvailabilityTimeout _timeout;
+   readonly TimeProvider _clock;
 
-   internal HandlerAvailability(ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerMap handlerMap, HandlerAvailabilityTimeout timeout)
+   internal HandlerAvailability(ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerMap handlerMap, HandlerAvailabilityTimeout timeout, TimeProvider clock)
    {
       _router = router;
       _peerRegistry = peerRegistry;
       _handlerMap = handlerMap;
       _timeout = timeout;
+      _clock = clock;
    }
 
-   public async Task<EndpointAddress> AwaitTypermediaHandlerAddressAsync(ITypermediaTessage tessage, CancellationToken cancellationToken)
-   {
-      var wait = TypermediaRouteWait.Create(this, tessage);
-      await _router.TryAwaitRoutingConditionAsync(wait.IsSettled, new WaitTimeout(_timeout.Duration), cancellationToken).caf();
-      return wait.GetAddressOrThrow();
-   }
-
-   public EndpointAddress AwaitTypermediaHandlerAddress(ITypermediaTessage tessage, CancellationToken cancellationToken)
-   {
-      var wait = TypermediaRouteWait.Create(this, tessage);
-      _router.TryAwaitRoutingCondition(wait.IsSettled, new WaitTimeout(_timeout.Duration), cancellationToken);
-      return wait.GetAddressOrThrow();
-   }
+   public ITypermediaRouteWait CreateTypermediaRouteWait(ITypermediaTessage tessage) => TypermediaRouteWait.Create(this, tessage);
 
    public EndpointId AwaitBindableReceiver(Type tommandType, CancellationToken cancellationToken)
    {

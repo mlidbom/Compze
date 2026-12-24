@@ -17,6 +17,13 @@ interface ITessagingRouter
     /// disables discovery. When two instances of the same best-effort endpoint discover each other, the older<br/>
     /// instance stops and the newer repeats <paramref name="ownAnnouncement"/>.</remarks>
     Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, EndpointAddressAnnouncement ownAnnouncement, CancellationToken cancellationToken);
+    ///<summary>Records that the endpoint's stop has been requested. The router works on until <see cref="Stop"/>, since the stop first waits<br/>
+    /// for work that may call other endpoints.</summary>
+    void OnStopRequested();
+    ///<summary>True once the endpoint's stop has been requested: a call that another endpoint rejected then no longer waits for that<br/>
+    /// endpoint's next process, since the endpoint's own stop may be waiting for the call. Becoming true has each wait's condition<br/>
+    /// checked again, as a route update does.</summary>
+    bool IsStopRequested { get; }
     void Stop();
     ///<summary>True once the endpoint's stop has stopped the router: it discovers and connects to no endpoint any more. Becoming true<br/>
     /// ends no wait by itself, but has each wait's condition checked again, as a route update does.</summary>
@@ -24,6 +31,12 @@ interface ITessagingRouter
     ///<summary>Closes the routes that tueries and typermedia tommands take to other endpoints: <see cref="GetTypermediaRoutes"/> throws from now<br/>
     /// on. The endpoint's stop calls it once all the work that it waits for has ended, or has outlived the stop's final join.</summary>
     void CloseTypermediaRoutes();
+    ///<summary>Closes <paramref name="route"/>, whose endpoint has rejected a call because it is stopping: <see cref="GetTypermediaRoutes"/> returns no<br/>
+    /// route over its connection from now on. The endpoint's next process gets a connection, and so a route, of its own, also when it<br/>
+    /// listens at the same address.</summary>
+    ///<remarks>It closes the connection for calls only. Exactly-once and best-effort delivery over it have their own handling of an<br/>
+    /// endpoint that stops.</remarks>
+    void CloseTypermediaRoute(TypermediaRoute route);
     void StartDelivery();
     Task StopDeliveryAsync(Action<string> reportStopPhase);
     ///<summary>Finds a live handler connection for <paramref name="tommandType"/> or returns null.<br/>
@@ -31,10 +44,11 @@ interface ITessagingRouter
     ///<remarks>Once the router has stopped, it returns the connection that was live then: a send from a handler that the endpoint's<br/>
     /// stop waits for binds to the same receiver as before the stop, and the endpoint's next start delivers the tommand.</remarks>
     ITessagingInboxConnection? FindLiveHandlerConnection(Type tommandType);
-    ///<summary>Whether a live connection to the endpoint currently exists — the router's definition of the peer being up,<br/>
-    /// which the internal specifications observe to script downtime and return deterministically.</summary>
+    ///<summary>Whether a live connection to the endpoint currently exists, over which it hasn't rejected a call because it is stopping — the<br/>
+    /// router's definition of the peer being up, which the internal specifications observe to script downtime and return<br/>
+    /// deterministically.</summary>
     bool HasLiveConnectionTo(EndpointId endpointId);
-    ///<summary>Returns all live routes for <paramref name="tessageType"/>. A send requires a single route.<br/>
+    ///<summary>Returns all live routes for <paramref name="tessageType"/> that aren't closed (<see cref="CloseTypermediaRoute"/>). A send requires a single route.<br/>
     /// Throws if the endpoint has no discovery registry, or once <see cref="CloseTypermediaRoutes"/> has been called.</summary>
     ///<remarks>Between <see cref="Stop"/> and <see cref="CloseTypermediaRoutes"/>, it returns the routes that were live as the router stopped,<br/>
     /// so that work the endpoint's stop waits for can still call the endpoints that were connected. The connections that carry the<br/>

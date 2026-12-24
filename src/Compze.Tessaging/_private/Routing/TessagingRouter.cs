@@ -76,6 +76,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
    EndpointAddressAnnouncement? _ownAnnouncement;
 
    bool _deliveryStarted;
+   bool _stopRequested;
    bool _stopped;
    bool _typermediaRoutesClosed;
    bool _disposed;
@@ -181,7 +182,9 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
          var byAddress = _connections.Values.ToDictionary(it => it.RemoteAddress);
          List<(EndpointAddress, TessagingConnection?)> discoveryCandidates = [];
          foreach(var address in desiredAddresses)
-            if(!byAddress.TryGetValue(address, out var current) || current.ConsumeRediscoveryRequest())
+            //While a connection closed for calls is at a registered address, every pass asks who listens there: the endpoint's next
+            //process can listen, and be registered, at the same address.
+            if(!byAddress.TryGetValue(address, out var current) || current.ConsumeRediscoveryRequest() || current.IsClosedForCalls)
                discoveryCandidates.Add((address, current));
          return (discoveryCandidates, [.._connections.Values.Where(it => !desiredAddresses.Contains(it.RemoteAddress))]);
       });
@@ -396,14 +399,29 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
       advertisement.DurableTommands.ForEach(tommandType => _tommandHandlerRoutes.Add(tommandType, connection));
    }
 
-   //Update, not Read, deliberately: waiters must wake to observe the stop, and end their waits.
+   //Update, not Read, deliberately, here and in Stop: waiters must wake to observe the stop, and end their waits.
+   public void OnStopRequested() => _monitor.Update(() => _stopRequested = true);
+
+   public bool IsStopRequested => _monitor.Read(() => _stopRequested || _stopped);
+
    public void Stop() => _monitor.Update(() => _stopped = true);
 
    public bool IsStopped => _monitor.Read(() => _stopped);
 
    public void CloseTypermediaRoutes() => _monitor.Update(() => _typermediaRoutesClosed = true);
 
-   public bool HasLiveConnectionTo(EndpointId endpointId) => _monitor.Read(() => _connections.ContainsKey(endpointId));
+   public void CloseTypermediaRoute(TypermediaRoute route)
+   {
+      var closedNow = _monitor.Update(() =>
+      {
+         if(route.Connection.IsClosedForCalls) return false;
+         route.Connection.CloseForCalls();
+         return true;
+      });
+      if(closedNow) this.Log().Info($"Endpoint {route.HandlerEndpointId} at {route.Address.Uri} rejected a call because it is stopping. Calls to it wait for its next process from now on.");
+   }
+
+   public bool HasLiveConnectionTo(EndpointId endpointId) => _monitor.Read(() => _connections.TryGetValue(endpointId, out var connection) && !connection.IsClosedForCalls);
 
    public ITessagingInboxConnection? FindLiveHandlerConnection(Type tommandType) => _monitor.Read(() => _tommandHandlerRoutes.GetValueOrDefault(tommandType));
 
@@ -414,7 +432,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
          State.Assert(_endpointRegistry is not null,
                       () => "Remote typermedia navigation requires the registry the endpoint discovers other endpoints through — declare DiscoverEndpointsThrough/ParticipateIn on the endpoint's distributed feature. (An external client application navigates explicitly known addresses through the typermedia client router instead.)");
          return _typermediaHandlerRoutes.TryGetValue(tessageType, out var connections)
-                   ? (IReadOnlyList<TypermediaRoute>)[..connections.Select(connection => new TypermediaRoute(connection.EndpointInformation.Id, connection.RemoteAddress))]
+                   ? (IReadOnlyList<TypermediaRoute>)[..connections.Where(connection => !connection.IsClosedForCalls).Select(connection => new TypermediaRoute(connection))]
                    : [];
       });
 
