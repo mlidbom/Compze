@@ -1,3 +1,6 @@
+using AccountManagement.Domain.Registration;
+using AccountManagement.UserStories.Scenarios;
+using Compze.Must;
 using Compze.Tests.Infrastructure.Endpoints;
 using Compze.Tests.Common.Matrix;
 using Compze.Threading.Tasks;
@@ -14,7 +17,8 @@ public class SetupTest : UniversalTestBase
       var endpoint = host.RegisterEndpoint(new AccountManagementDomainEndpointDeclaration());
       host.RegisterEndpoint(new AccountManagementStatisticsEndpointDeclaration());
       await host.StartAsync().caf();
-      await using var client = await MatrixTypermediaClient.ConnectToAsync(endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings()).caf();
+      await using var client = MatrixTypermediaClient.Build(endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings());
+      new AccountScenarioApi(client.Navigator).Register.Execute().Result.Status.Must().Be(RegistrationAttemptStatus.Successful);
       await host.DisposeAsync().caf();
    }
 }

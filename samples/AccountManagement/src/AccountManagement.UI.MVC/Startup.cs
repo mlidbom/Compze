@@ -16,7 +16,7 @@ using EndpointBuilder = Compze.Tessaging.Endpoints.EndpointBuilder;
 
 namespace AccountManagement.UI.MVC;
 
-//todo:urgent: Creating endpoints, starting them up, and connecting a client to them.... We need a fundamental restructuring to make this sane.
+//todo:urgent: Creating endpoints, starting them up, and building a client that calls them.... We need a fundamental restructuring to make this sane.
 ///<summary>The production composition of the AccountManagement system, all in this one process: the domain's two endpoints on<br/>
 /// an <see cref="EndpointHost"/> — each on its own Microsoft DI container, speaking the named-pipe transport,<br/>
 /// serializing with Compze's serializer, joining the one MsSql domain database — and the MVC<br/>
@@ -27,7 +27,6 @@ public class Startup
 
    readonly InterprocessEndpointRegistry _endpointRegistry;
    readonly IEndpointHost _host;
-   readonly ExactlyOnceEndpoint _domainEndpoint;
    readonly TypermediaClient _client;
 
    public Startup(IConfiguration configuration)
@@ -44,12 +43,13 @@ public class Startup
 
       _host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(), new ProductionEnvironment(_endpointRegistry, connectionString));
 
-      _domainEndpoint = _host.RegisterEndpoint(new AccountManagementDomainEndpointDeclaration());
+      _host.RegisterEndpoint(new AccountManagementDomainEndpointDeclaration());
       _host.RegisterEndpoint(new AccountManagementStatisticsEndpointDeclaration());
 
-      //The frontend is a pure client in its own container: it speaks typermedia to the domain endpoint's address, exactly
-      //as it would from a separate process. HostedComposition connects it once the endpoints have started.
+      //The frontend is a pure client in its own container: it finds the domain endpoint through the registry, exactly as it
+      //would from a separate process.
       _client = TypermediaClient.Build(new MicrosoftContainerBuilder(),
+                                       _endpointRegistry,
                                        clientBuilder => clientBuilder.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient())
                                                                      .DeclareRequiredTypeMappings(registrar => registrar.RequireAccountManagementTypeMappings()));
    }
@@ -80,7 +80,7 @@ public class Startup
    [UsedImplicitly] public void ConfigureServices(IServiceCollection services)
    {
       services.AddMvc();
-      services.AddHostedService(_ => new HostedComposition(_endpointRegistry, _host, _domainEndpoint, _client));
+      services.AddHostedService(_ => new HostedComposition(_endpointRegistry, _host, _client));
       services.AddHttpContextAccessor();
       services.AddScoped(_ => _client.Navigator);
    }

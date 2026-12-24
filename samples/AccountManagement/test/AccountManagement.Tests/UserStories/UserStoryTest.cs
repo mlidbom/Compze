@@ -29,7 +29,7 @@ public abstract class UserStoryTest : UniversalTestBase
       //Wait for mutual discovery before each user story so the domain endpoint knows the statistics
       //endpoint's subscriptions when it publishes the first account tevent.
       await Host.AwaitEndpointsHaveDiscoveredEachOtherAsync().caf();
-      _client = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings()).caf();
+      _client = MatrixTypermediaClient.Build(_endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings());
    }
 
    protected override async Task DisposeAsyncInternal()

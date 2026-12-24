@@ -32,9 +32,9 @@ public class PerformanceTest : UniversalTestBase
       var endpoint = _host.RegisterEndpoint(new AccountManagementDomainEndpointDeclaration());
       _host.RegisterEndpoint(new AccountManagementStatisticsEndpointDeclaration());
       await _host.StartAsync().caf();
-      _client = await MatrixTypermediaClient.ConnectToAsync(endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings()).caf();
+      _client = MatrixTypermediaClient.Build(endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings());
       _scenarioApi = new AccountScenarioApi(_client.Navigator);
-      //Warmup
+      //Warmup: the client's first call also finds the endpoint and connects to it, so it must come before what the tests time.
       StopwatchBX.TimeExecution(() => _scenarioApi.Register.Execute(), iterations: 10);
    }
 

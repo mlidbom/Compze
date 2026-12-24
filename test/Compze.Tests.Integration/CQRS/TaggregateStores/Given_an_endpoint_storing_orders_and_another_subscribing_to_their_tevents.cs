@@ -53,7 +53,7 @@ public abstract class Given_an_endpoint_storing_orders_and_another_subscribing_t
    {
       await _host.StartAsync();
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
-      _client = await MatrixTypermediaClient.ConnectToAsync(_orders.Address!, registrar => registrar.RequireIntegrationTestTypeMappings());
+      _client = MatrixTypermediaClient.Build(_orders.Address!, registrar => registrar.RequireIntegrationTestTypeMappings());
    }
 
    protected override async Task DisposeAsyncInternal()
