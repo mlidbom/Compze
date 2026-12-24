@@ -70,6 +70,8 @@ public interface IRemotableTessage : ITessage;
 public interface IRemotableTevent : ITevent, IRemotableTessage;
 public interface IRemotableTommand : ITommand, IRemotableTessage;
 public interface IRemotableTommand<out TResult> : ITommand<TResult>, IRemotableTommand where TResult : class;
+///<summary>A tuery that any endpoint can send to the one endpoint that handles it. Its handler must only read: it can run twice for one<br/>
+/// call, since a tuery is asked once more when the connection is lost before its result arrives.</summary>
 public interface IRemotableTuery<out TResult> : ITuery<TResult>, IRemotableTessage where TResult : class;
 
 //Clients that are not .NET types need to send the query to the closest .NET endpoint before that will bounce the result back.

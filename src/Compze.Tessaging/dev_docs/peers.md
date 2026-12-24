@@ -169,7 +169,7 @@ This is what absorbs steady-state churn: a handler endpoint restarting mid-day c
 window with no route, and calls in that window wait it out.
 
 A request/response send can also find a route whose endpoint can't execute it any more. When the call certainly wasn't
-executed, `TypermediaRouting` has it wait for another route and sends it again. The transport says which it was, in the
+executed, `WaitingTypermediaSend` has it wait for another route and sends it again. The transport says which it was, in the
 `PeerExchangeFailedException`:
 
 - **The endpoint rejected the call because it is stopping** (`PeerExchangeFailedException.IsPeerStopping`).
@@ -180,8 +180,14 @@ executed, `TypermediaRouting` has it wait for another route and sends it again. 
 
 Both close the *connection* for calls, not the address, since the endpoint's next process can listen at the same address:
 while such a connection's address is registered, every reconciliation pass asks who listens there. Neither touches the
-connection's delivery streams, so exactly-once and best-effort delivery don't depend on it. A call whose outcome is
-unknown is never sent again.
+connection's delivery streams, so exactly-once and best-effort delivery don't depend on it.
+
+A call whose outcome is unknown is never sent again, except a tuery whose connection was lost
+(`PeerExchangeFailedException.IsConnectionLost`), once for each call. `WaitingTypermediaSend` asks it again at once, and closes no
+route first: a lost connection doesn't say whether the process is gone, and asking again shows it. A process that is gone
+can't be reached, which is the second case above. A stopping process can't use up the one retry, since it negotiates no new
+connection once it has begun to close the ones it has. When the call then ends without an answer, it reports an unknown
+outcome, whatever ended it, since the tuery may have been executed the first time.
 
 - **The timeout is the endpoint's handler-availability timeout**: a flat 30 seconds unless the
   composition declares otherwise (`EndpointBuilder.SetHandlerAvailabilityTimeout`). It covers all the waits of one call
