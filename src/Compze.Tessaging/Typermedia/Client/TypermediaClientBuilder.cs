@@ -1,5 +1,5 @@
 using Compze.Tessaging.Typermedia.Client._private;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Typermedia._private;
 

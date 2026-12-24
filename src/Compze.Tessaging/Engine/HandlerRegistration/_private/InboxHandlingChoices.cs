@@ -1,5 +1,5 @@
 using System.Transactions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Internals.TransactionsBX;
 using Compze.Tessaging.TessageBus;
 

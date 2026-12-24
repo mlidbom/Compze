@@ -4,7 +4,7 @@
       <Description>Serialization samples of the exactly-once tevents a taggregate publishes, as an endpoint's inbox and outbox store them, for a consumer's specifications: Compze.Tessaging.Testing for the tevents of taggregates.</Description>
    </PropertyGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+      <PackageReference Include="Compze.Internals.Contracts" Version="$(CompzeInternalsContractsVersion)" />
    </ItemGroup>
    <ItemGroup>
       <ProjectReference Include="..\Compze.Serialization.Testing\Compze.Serialization.Testing.csproj" />

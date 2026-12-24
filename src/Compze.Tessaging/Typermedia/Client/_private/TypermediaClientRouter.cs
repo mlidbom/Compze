@@ -3,7 +3,7 @@ using Compze.Tessaging._private.Transport;
 using Compze.TypeIdentifiers;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;

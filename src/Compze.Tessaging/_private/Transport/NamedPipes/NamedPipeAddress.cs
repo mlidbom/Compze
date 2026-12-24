@@ -1,5 +1,5 @@
 using System.Globalization;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._private.Transport.FramedConnections;
 

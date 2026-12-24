@@ -1,5 +1,5 @@
 using System.Transactions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Internals.TransactionsBX;
 
 namespace Compze.Tessaging._private.CommitOrder;

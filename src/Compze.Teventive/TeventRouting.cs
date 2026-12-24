@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using System.Collections.Concurrent;
 using System.Reflection;
 using Compze.Tessaging.TessageTypes;

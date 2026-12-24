@@ -1,5 +1,5 @@
 using System.Net;
-using Compze.Contracts.Exceptions;
+using Compze.Internals.Contracts.Exceptions;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
 using Compze.Internals.Testing;

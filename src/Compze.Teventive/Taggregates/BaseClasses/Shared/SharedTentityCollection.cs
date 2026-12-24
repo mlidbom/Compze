@@ -2,7 +2,7 @@ using Compze.Abstractions;
 using System.Collections;
 using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.TessageTypes;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Teventive.Taggregates.BaseClasses._internal;
 using Compze.Teventive.Taggregates.BaseClasses._private;
 

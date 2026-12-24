@@ -1,5 +1,5 @@
 using System.Transactions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Validation.Exceptions;
 using Compze.Tessaging.Validation._private;

@@ -4,7 +4,7 @@
       <Description>Serialization samples of the documents the document db stores, for a consumer's specifications: the document db's part of Compze.Serialization.Testing.</Description>
    </PropertyGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+      <PackageReference Include="Compze.Internals.Contracts" Version="$(CompzeInternalsContractsVersion)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.TypeIdentifiers" Version="$(CompzeTypeIdentifiersVersion)" />

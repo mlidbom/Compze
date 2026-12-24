@@ -1,6 +1,6 @@
 using System.Transactions;
 using Compze.Abstractions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Internals.Logging;
 using Compze.Internals.TransactionsBX;
 using Compze.Teventive.MemoryImageStateStore._internal;

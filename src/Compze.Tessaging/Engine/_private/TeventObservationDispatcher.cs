@@ -1,5 +1,5 @@
 using Compze.Tessaging.TessageBus._private;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.Engine.HandlerRegistration._private;

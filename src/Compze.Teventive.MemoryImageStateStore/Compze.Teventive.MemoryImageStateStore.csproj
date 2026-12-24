@@ -14,7 +14,7 @@
       <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+      <PackageReference Include="Compze.Internals.Contracts" Version="$(CompzeInternalsContractsVersion)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Threading.Interprocess" Version="$(CompzeThreadingInterprocessVersion)" />

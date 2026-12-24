@@ -1,7 +1,7 @@
 using System.Data.SqlTypes;
 using System.Globalization;
 using System.Numerics;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 
 namespace Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
 

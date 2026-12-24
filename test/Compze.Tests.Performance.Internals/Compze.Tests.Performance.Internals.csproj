@@ -22,7 +22,7 @@
       <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+      <PackageReference Include="Compze.Internals.Contracts" Version="$(CompzeInternalsContractsVersion)" />
       <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
       <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
    </ItemGroup>

@@ -1,5 +1,5 @@
 using Compze.Abstractions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._internal.SqlLayer;

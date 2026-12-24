@@ -1,5 +1,5 @@
 using Compze.Abstractions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 
 namespace Compze.Tessaging.TessageBus;

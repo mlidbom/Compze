@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.TypeIdentifiers;
 using Compze.DependencyInjection;
 using Compze.Threading.Tasks;

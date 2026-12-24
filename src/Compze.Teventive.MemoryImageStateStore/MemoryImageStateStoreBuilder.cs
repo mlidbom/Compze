@@ -1,5 +1,5 @@
 using System.Reflection;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemBX.LinqBX;
@@ -19,7 +19,7 @@ using Compze.Teventive.Taggregates._internal;
 using Compze.Threading;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
-using static Compze.Contracts.Contract;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore;
 

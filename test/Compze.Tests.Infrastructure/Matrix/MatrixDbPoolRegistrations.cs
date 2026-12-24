@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.DbPool;
 using Compze.Sql.MicrosoftSql.Testing;
 using Compze.Sql.MySql.Testing;

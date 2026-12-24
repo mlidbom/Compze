@@ -3,7 +3,7 @@ using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.Administration._private;
 using Compze.Tessaging.Administration._private.Tevents;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Threading.Tasks;
 using Compze.DependencyInjection;

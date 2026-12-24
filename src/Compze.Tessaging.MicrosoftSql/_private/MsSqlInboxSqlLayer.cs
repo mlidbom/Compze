@@ -1,6 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Compze.Tessaging.Endpoints;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Threading.Tasks;
 using Compze.Internals.TransactionsBX;
 using Compze.Internals.Sql.Common.Commands;

@@ -1,7 +1,7 @@
 using Compze.Abstractions;
 using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Must;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.Specifications.ExactlyOnce;
 using Compze.Tessaging.TessageTypes;

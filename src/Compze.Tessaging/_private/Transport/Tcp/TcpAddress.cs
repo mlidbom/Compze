@@ -1,5 +1,5 @@
 using System.Net;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging.Endpoints.Discovery;
 
 namespace Compze.Tessaging._private.Transport.Tcp;

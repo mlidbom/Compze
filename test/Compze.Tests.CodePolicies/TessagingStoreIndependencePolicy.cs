@@ -1,9 +1,9 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Must;
 using Compze.SystemBX;
 using Compze.Tests.CodePolicies.Infrastructure;
 using Compze.xUnitBDD;
-using static Compze.Contracts.Contract;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Tests.CodePolicies;
 

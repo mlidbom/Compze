@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.TypeIdentifiers;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Administration._private;

@@ -1,7 +1,7 @@
 using Compze.Tests.Common.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Abstractions;
-using Compze.Contracts.Exceptions;
+using Compze.Internals.Contracts.Exceptions;
 using Compze.Must;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates.Tevents;

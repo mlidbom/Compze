@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading.ResourceAccess;
 using Compze.Threading.Tasks;

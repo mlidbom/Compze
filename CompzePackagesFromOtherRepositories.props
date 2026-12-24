@@ -13,11 +13,11 @@
     <CompzeDbPoolVersion>0.42.0-alpha</CompzeDbPoolVersion>
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
     <CompzeXUnitVersion>0.18.0-beta</CompzeXUnitVersion>
-    <CompzeMustVersion>0.21.0</CompzeMustVersion>
-    <CompzeContractsVersion>0.8.0</CompzeContractsVersion>
+    <CompzeMustVersion>0.22.0</CompzeMustVersion>
+    <CompzeInternalsContractsVersion>0.9.0</CompzeInternalsContractsVersion>
     <CompzeUnitVersion>0.8.0</CompzeUnitVersion>
     <CompzeUnderscoreVersion>0.8.0</CompzeUnderscoreVersion>
-    <CompzeSystemBXVersion>0.7.0-beta</CompzeSystemBXVersion>
+    <CompzeSystemBXVersion>0.8.0-beta</CompzeSystemBXVersion>
     <!-- Interprocess requires the exact Threading version whose internals it uses.
          Testing uses Threading's public API and sets a minimum version. -->
     <CompzeThreadingVersion>0.32.1</CompzeThreadingVersion>
@@ -48,12 +48,12 @@
     <CompzeInternalsSystemBXVersion>0.110.0-alpha</CompzeInternalsSystemBXVersion>
     <CompzeInternalsTestingVersion>0.110.0-alpha</CompzeInternalsTestingVersion>
   </PropertyGroup>
-  <!-- Compze's packages, the projects under src/, depend on Contracts, Unit and Underscore at the versions they were released
-       with, so that a newer release of those raises no floor of Compze's packages; a consumer that upgrades runs them against
-       it, as the utilities' releases check. The rest, such as the test projects, run the newest, which Compze.Must requires.
-       Raise these when a package needs what a newer version has. -->
+  <!-- Compze's packages, the projects under src/, depend on Internals.Contracts, Unit and Underscore at the versions they were
+       released with, so that a newer release of those raises no floor of Compze's packages; a consumer that upgrades runs them
+       against it, as the utilities' releases check. The rest, such as the test projects, run the newest, which Compze.Must
+       requires. Raise these when a package needs what a newer version has. -->
   <PropertyGroup Condition="$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)').StartsWith('$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', 'src'))'))">
-    <CompzeContractsVersion>0.8.0</CompzeContractsVersion>
+    <CompzeInternalsContractsVersion>0.9.0</CompzeInternalsContractsVersion>
     <CompzeUnitVersion>0.8.0</CompzeUnitVersion>
     <CompzeUnderscoreVersion>0.8.0</CompzeUnderscoreVersion>
   </PropertyGroup>

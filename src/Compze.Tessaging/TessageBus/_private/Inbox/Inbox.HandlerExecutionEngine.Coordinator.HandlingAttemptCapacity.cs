@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
