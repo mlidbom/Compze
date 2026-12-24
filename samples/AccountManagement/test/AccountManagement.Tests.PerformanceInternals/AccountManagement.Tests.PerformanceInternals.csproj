@@ -18,8 +18,8 @@
          <PrivateAssets>all</PrivateAssets>
          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       </PackageReference>
-      <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
-      <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
+      <PackageReference Include="xunit.v3.mtp-off" Version="$(XUnitV3Version)" />
+      <PackageReference Include="Microsoft.NET.Test.Sdk" Version="$(MicrosoftNetTestSdkVersion)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
