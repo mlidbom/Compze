@@ -67,12 +67,20 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 
    readonly List<IEndpointAddressAnnouncer> _addressAnnouncers = [];
    readonly List<EndpointId> _requiredPeers = [];
+
+   ///<summary>The peers declared with <see cref="RequirePeers"/>, once the declaration is complete.</summary>
+   private protected IReadOnlySet<EndpointId> RequiredPeerIds => _requiredPeers.ToHashSet();
+
    readonly BestEffortSubscriptionDeclarations _subscriptionDeclarations;
 
    ///<summary>Registers local handlers for best-effort tevent delivery from a publisher starting or resuming.</summary>
    public IBestEffortSubscriptionNotifications BestEffortSubscriptionNotifications => _subscriptionDeclarations;
 
    readonly List<EndpointId> _unqueuedPeers = [];
+
+   ///<summary>The peers declared with <see cref="DoNotQueueTeventsFor"/>, once the declaration is complete.</summary>
+   private protected IReadOnlySet<EndpointId> UnqueuedPeerIds => _unqueuedPeers.ToHashSet();
+
    readonly AdministrationSettings _administration = new();
    readonly List<AdministrationTeventObserver> _administrationTeventObservers = [];
    HandlerAvailabilityTimeout _handlerAvailabilityTimeout = Compze.Tessaging._private.HandlerAvailability.HandlerAvailabilityTimeout.Default;
@@ -225,32 +233,39 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       return this;
    }
 
-   ///<summary>Declares peers this endpoint requires — peers it works with whose <see cref="EndpointId"/> the composition knows.<br/>
-   /// The declaration is the durable record of known peers that a database-less endpoint cannot store anywhere else: it survives restarts by<br/>
-   /// being code. Every tevent published before a required peer's first advertisement is held for it — in order, within the<br/>
-   /// queue bound — and the subset matching its subscriptions delivers when it is first discovered, so startup ordering stops<br/>
-   /// mattering: nothing a required peer should see is lost to the discovery race<br/>
-   /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
+   ///<summary>Declares peers this endpoint requires: peers it works with whose <see cref="EndpointId"/> the composition knows.<br/>
+   /// Each time the endpoint starts, every remotable tevent it publishes is held for each required peer until it has discovered that<br/>
+   /// peer. Then those that the peer subscribes to are delivered, in order, and the rest are dropped. So nothing that a<br/>
+   /// required peer should see is lost to which of the two starts first. Publishing never waits for a required peer.</summary>
+   ///<remarks>An <see cref="IExactlyOnceTevent"/> is held in the outbox, stored in the publishing transaction. It stays held when the endpoint<br/>
+   /// restarts, and nothing limits how many are: what is held for a peer that never comes grows. Any other tevent is held in<br/>
+   /// memory, within the bound of the peer's queue, and is lost when the endpoint's process ends.</remarks>
+   ///<remarks>The peer's first advertisement since the endpoint started settles which of the held tevents it gets. From then on, until the<br/>
+   /// endpoint restarts, its stored subscriptions decide as each tevent is published, as they do for a peer that isn't required.</remarks>
+   ///<remarks>An exactly-once endpoint can also declare a required peer with <see cref="DoNotQueueTeventsFor"/>. Then only the exactly-once<br/>
+   /// tevents are held for it, and the others are sent to it only while it is connected. A best-effort endpoint can't declare a peer with<br/>
+   /// both: it publishes no exactly-once tevents, so nothing would be held for the peer.</remarks>
    public EndpointBuilder RequirePeers(params EndpointId[] requiredPeers)
    {
       AssertStillComposing();
       State.Assert(!requiredPeers.Contains(Configuration.Id), () => "An endpoint cannot require itself: a peer is another endpoint, and the endpoint's own handler map serves its tessages in-boundary.");
-      State.Assert(!requiredPeers.Intersect(_unqueuedPeers).Any(), () => "A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is discovered, declining to queue means queuing nothing for it while it is away.");
       _requiredPeers.AddRange(requiredPeers);
       return this;
    }
 
-   ///<summary>Declares peers this endpoint deliberately queues nothing for — the per-peer opt-down from queue-while-down<br/>
+   ///<summary>Declares peers this endpoint deliberately queues no best-effort tevents for — the per-peer opt-down from queue-while-down<br/>
    /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>). Ephemerality is a property of the relationship, not of the endpoint:<br/>
-   /// an application that requires its billing peer may genuinely not care whether the statistics collector is up. A tevent for<br/>
+   /// an application that requires its billing peer may genuinely not care whether the statistics collector is up. A best-effort tevent for<br/>
    /// a not-queued-for peer is delivered only while the peer is connected: published while it is down, the tevent is dropped,<br/>
    /// and a delivery failure drops the peer's queued stream whole — the subscriber resumes from tevents published after its<br/>
    /// return. Every peer not declared here gets queue-while-down.</summary>
+   ///<remarks>An <see cref="IExactlyOnceTevent"/> isn't affected: it waits in the outbox for a peer that is away. So an exactly-once endpoint can<br/>
+   /// declare a peer both here and with <see cref="RequirePeers"/>, when the peer must get every exactly-once tevent and reads the<br/>
+   /// current state of the rest as it returns. A best-effort endpoint can't: there the two contradict each other.</remarks>
    public EndpointBuilder DoNotQueueTeventsFor(params EndpointId[] peers)
    {
       AssertStillComposing();
       State.Assert(!peers.Contains(Configuration.Id), () => "An endpoint cannot decline queueing for itself: a peer is another endpoint, and the endpoint's own handler map serves its tessages in-boundary.");
-      State.Assert(!peers.Intersect(_requiredPeers).Any(), () => "A peer cannot be both required and not-queued-for: requiring a peer means holding everything for it until it is discovered, declining to queue means queuing nothing for it while it is away.");
       _unqueuedPeers.AddRange(peers);
       return this;
    }

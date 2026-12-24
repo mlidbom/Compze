@@ -10,7 +10,6 @@ using Compze.Tessaging.Peers._private;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging._private.Routing;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Tasks;
@@ -106,6 +105,8 @@ public class Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_inst
       }
 
       public Task<bool> PeerAdvertisementReplacedAsync(KnownPeer previous, KnownPeer current, CancellationToken cancellationToken) => Task.FromResult(false);
+
+      public Task AdvertisementInEffectAsync(KnownPeer peer, CancellationToken cancellationToken) => Task.CompletedTask;
    }
 
    class Publisher : ExactlyOnceEndpointDeclaration<Publisher>, IEndpointIdentity

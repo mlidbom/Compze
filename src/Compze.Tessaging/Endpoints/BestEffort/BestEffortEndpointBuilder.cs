@@ -16,6 +16,16 @@ public sealed class BestEffortEndpointBuilder : EndpointBuilder
    internal BestEffortEndpoint Build() =>
       BuildEndpoint(container => new BestEffortEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry));
 
+   ///<summary>Asserts that no peer is declared both as required and as one not to queue for. An exactly-once endpoint holds its exactly-once<br/>
+   /// tevents for such a peer. This endpoint publishes none, so requiring the peer would do nothing, and nobody would be told.</summary>
+   private protected override void AssertConfigurationComplete()
+   {
+      base.AssertConfigurationComplete();
+      var peersInBoth = RequiredPeerIds.Intersect(UnqueuedPeerIds).ToList();
+      State.Assert(peersInBoth.Count == 0,
+                   $"The best-effort endpoint '{Configuration.Name}' declares {string.Join(", ", peersInBoth)} both as a peer it requires ({nameof(RequirePeers)}) and as one it queues no tevents for ({nameof(DoNotQueueTeventsFor)}). All it publishes is best-effort, so nothing would be held for the peer. Declare the peer in one of the two. If tevents must be held for it, declare an exactly-once endpoint, which holds its exactly-once tevents for a peer in both.");
+   }
+
    ///<summary>The administration of the inbox this endpoint doesn't have: nothing in it is marked failed.</summary>
    private protected override void RegisterTierComponents() => NoInboxAdministration.RegisterWith(Registrar);
 

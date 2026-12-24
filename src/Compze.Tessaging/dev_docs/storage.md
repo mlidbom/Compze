@@ -24,7 +24,7 @@ below.
 
 ## Each endpoint owns a prefixed table-set
 
-`EndpointTableSet` (`Compze.Tessaging._internal.SqlLayer`) names the eight tables an endpoint owns, each
+`EndpointTableSet` (`Compze.Tessaging._internal.SqlLayer`) names the ten tables an endpoint owns, each
 prefixed with the endpoint's name:
 
 | Table | Holds |
@@ -35,6 +35,8 @@ prefixed with the endpoint's name:
 | `«Name»_OutboxTessages` | Sent tessages that a receiver's dispatching row still refers to. A tessage bound to no receiver, such as a tevent no peer subscribes to, has no row |
 | `«Name»_OutboxTessageDispatching` | Per-receiver delivery bookkeeping: each row's `DeliveryStreamSequenceNumber`, null until the outbox's numbering assigns it, receipt, and `IsStranded`. Outbox cleanup, in passes a second apart, deletes each receiver's received rows that no declared predecessor can need any more: of each receiver, the last received row before the first one still to be delivered stays. A stranded row stays too, and doesn't hold back the deletion of those delivered after it |
 | `«Name»_OutboxDeliveryStreamCounters` | Per-receiver delivery stream counters: a round of the outbox's numbering advances one as it gives the pair's committed dispatching rows their sequence numbers. One row, under an id no receiver has, is the lock that runs the rounds one at a time |
+| `«Name»_OutboxHeldTevents` | One row for each tevent and required peer that the tevent is held for, beside the tevent's ordinary rows, until the peer's advertisement decides whether the peer gets it: [holding exactly-once tevents for required peers](holding-exactly-once-tevents-for-required-peers.md) |
+| `«Name»_OutboxHeldTeventTypeClosures` | What could match the type of a held tevent when it was published: the ids of the types in its type closure, one row for each |
 | `«Name»_Peers` | The stored identity of each known peer |
 | `«Name»_PeerHandledTessageTypes` | Each known peer's advertisement, one row per type |
 

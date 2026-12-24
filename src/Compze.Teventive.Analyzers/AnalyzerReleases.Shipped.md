@@ -86,3 +86,11 @@ CompzeTeventive0017 | Design | Warning | TeventReferenceAnalyzer: a nested teven
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 CompzeTeventive0018 | Design | Warning | TeventSampleAnalyzer: a taggregate's tevent is sampled without its taggregate class
+
+## Release 0.116.0
+
+### Removed Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+CompzeTeventive0018 | Design | Warning | TeventSampleAnalyzer: a taggregate's tevent is sampled without its taggregate class

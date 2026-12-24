@@ -60,19 +60,23 @@ partial class MsSqlOutboxSqlLayer
                                                        .ExecuteCancellableScalarAsync(cancellationToken).caf(), cancellationToken).caf(),
                       System.Globalization.CultureInfo.InvariantCulture);
 
+   ///<remarks>Finds the tessages by a scan of the index of the unnumbered rows, and then, for each tessage found, seeks all of its rows. So a<br/>
+   /// round has all the rows of a tessage or none. The scan alone could return a tessage's row for one receiver and miss the one for<br/>
+   /// another: it waits at the row that it comes upon first, for the commit, and may have passed the place of the other by then. But a<br/>
+   /// tessage of which it returned a row has committed, and the seek comes after that. The hints force the order of the joins.</remarks>
    public async Task<IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage>> GetUnnumberedTessagesUpToAsync(long bound, int maxCount, CancellationToken cancellationToken)
    {
-      //todo: A round must see all of a tessage's rows or none, or its receivers can get the tessages they share in different orders.
-      //   This scan could pass the place of one receiver's row just before the rows are inserted one by one, then find another
-      //   receiver's row, wait for its commit, and return it alone. Never seen: the two places are neighbours in the index. Reading the
-      //   rows of the tessages found in a second statement would close it, since a tessage of which one row was read has committed.
       var raw = await _connectionFactory.ReadRowsAsync(
          command => _ = command.SetCommandText(
                                   $"""
 
                                    SELECT TOP (@Most) m.{TessageTable.TessageId}, m.{TessageTable.TypeId}, m.{TessageTable.SerializedTessage}, d.{DispatchingTable.EndpointId}
-                                   FROM {_tables.OutboxTessageDispatching} d WITH (READCOMMITTEDLOCK, INDEX(IX_{_tables.Prefix}_OutboxUnnumbered))
-                                   INNER LOOP JOIN {_tables.OutboxTessages} m WITH (READCOMMITTEDLOCK) ON m.{TessageTable.TessageId} = d.{DispatchingTable.TessageId}
+                                   FROM (SELECT DISTINCT {DispatchingTable.TessageId}
+                                         FROM {_tables.OutboxTessageDispatching} WITH (READCOMMITTEDLOCK, INDEX(IX_{_tables.Prefix}_OutboxUnnumbered))
+                                         WHERE {DispatchingTable.DeliveryStreamSequenceNumber} IS NULL
+                                           AND {DispatchingTable.IsStranded} = 0) found
+                                   INNER LOOP JOIN {_tables.OutboxTessages} m WITH (READCOMMITTEDLOCK) ON m.{TessageTable.TessageId} = found.{DispatchingTable.TessageId}
+                                   INNER LOOP JOIN {_tables.OutboxTessageDispatching} d WITH (READCOMMITTEDLOCK, FORCESEEK(IX_{_tables.Prefix}_OutboxUnnumbered ({DispatchingTable.TessageId}))) ON d.{DispatchingTable.TessageId} = found.{DispatchingTable.TessageId}
                                    WHERE d.{DispatchingTable.DeliveryStreamSequenceNumber} IS NULL
                                      AND d.{DispatchingTable.IsStranded} = 0
                                      AND m.{TessageTable.GeneratedId} <= @Bound

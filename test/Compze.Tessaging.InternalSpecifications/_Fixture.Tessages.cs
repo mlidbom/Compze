@@ -62,6 +62,9 @@ public class TextTommand : Remotable.ExactlyOnce.Tommand
 #pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
 class AssemblyTypeMapper : IAssemblyTypeMapper
 {
+   ///<summary>The id of a type that was merged into <see cref="OrderedTevent"/>.</summary>
+   internal const string RetiredOrderedTeventId = "b0d97c36-5e21-4f8a-9a4d-16e3f7c2058b";
+
    public void Map(IAssemblyTypeMappingRegistrar map)
       => map.Map<DisconnectedPeerTuery>("4b0e7d92-5c1a-4e83-9f27-6d38a0b45c19")
             .Map<PreCrashTommand>("7c2f4a81-9d36-4b58-8e07-1f65c3a92d40")
@@ -76,6 +79,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
             .Map<IOrderedTevent>("ca4e9c0d-16d1-4a5d-861e-ade43c6a3a9f")
             .Map<IOrderedTevent.Published>("df8f9cc3-5f7b-451e-8098-ae3425e746ef")
             .Map<OrderedTevent>("e2e3624c-64e5-4fd1-9ebc-45a5928754a0")
+            .ReadRetiredTypeAs<OrderedTevent>(RetiredOrderedTeventId)
             .Map<TextTommand>("915a0fe0-f5a7-437b-bdf2-95e3311a39d1");
 }
 

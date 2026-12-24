@@ -10,20 +10,22 @@ using System.Transactions;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
+using Compze.Tessaging.TessageBus._internal;
+using Compze.Tessaging.Peers._private;
 
 namespace Compze.Tessaging.TessageBus._private.Outbox;
 
 // ReSharper disable once ClassCannotBeInstantiated rider is plain confused
 partial class Outbox
 {
-   internal class TessageStorage : ITessageStorage
+   partial class TessageStorage : ITessageStorage
    {
       // ReSharper disable once MemberHidesStaticFromOuterClass
       internal static void RegisterWith(IComponentRegistrar registrar)
          => registrar.Register(Singleton.For<ITessageStorage>()
                                         .CreatedBy((ITessagingSqlLayer.IOutboxSqlLayer sqlLayer, ITypeMap typeMap, TessagingSerializer serializer,
-                                                    IComponentSet<ITessagingSqlLayer.IDomainDatabaseFailures> databaseFailures, TimeProvider clock)
-                                                      => new TessageStorage(sqlLayer, typeMap, serializer, databaseFailures, clock)));
+                                                    KnownPeerMap knownPeers, IComponentSet<ITessagingSqlLayer.IDomainDatabaseFailures> databaseFailures, TimeProvider clock)
+                                                      => new TessageStorage(sqlLayer, typeMap, serializer, knownPeers, databaseFailures, clock)));
 
       readonly ITessagingSqlLayer.IOutboxSqlLayer _sqlLayer;
       readonly TimeProvider _clock;
@@ -31,10 +33,11 @@ partial class Outbox
       readonly TessagingSerializer _serializer;
       readonly IReadOnlyList<ITessagingSqlLayer.IDomainDatabaseFailures> _databaseFailures;
 
-      TessageStorage(ITessagingSqlLayer.IOutboxSqlLayer sqlLayer, ITypeMap typeMap, TessagingSerializer serializer,
+      TessageStorage(ITessagingSqlLayer.IOutboxSqlLayer sqlLayer, ITypeMap typeMap, TessagingSerializer serializer, KnownPeerMap knownPeers,
                      IEnumerable<ITessagingSqlLayer.IDomainDatabaseFailures> databaseFailures, TimeProvider clock)
       {
          _databaseFailures = [..databaseFailures];
+         _knownPeers = knownPeers;
          _sqlLayer = sqlLayer;
          _typeMap = typeMap;
          _clock = clock;
@@ -44,15 +47,19 @@ partial class Outbox
       public TransportTessage.Outgoing CreateWireRepresentation(ITessage tessage, TessageId deduplicationId) =>
          TransportTessage.Outgoing.Create(tessage, deduplicationId, _typeMap, _serializer);
 
-      public void SaveTessage(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds)
+      public void SaveTessage(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds, ITessagingSqlLayer.HeldDeliveries? heldFor = null)
       {
+         if(heldFor != null) PrepareToHold(heldFor);
          using var save = new TransactionScope();
-         _sqlLayer.SaveTessage(new ITessagingSqlLayer.OutboxTessageWithReceivers(tessage.Body, tessage.Type, tessage.TessageId, receiverEndpointIds));
+         _sqlLayer.SaveTessage(new ITessagingSqlLayer.OutboxTessageWithReceivers(tessage.Body, tessage.Type, tessage.TessageId, receiverEndpointIds, heldFor));
          save.Complete();
       }
 
-      public async Task SaveTessageAsync(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds) =>
-         await TransactionScopeBX.ExecuteAsync(async () => await _sqlLayer.SaveTessageAsync(new ITessagingSqlLayer.OutboxTessageWithReceivers(tessage.Body, tessage.Type, tessage.TessageId, receiverEndpointIds), CancellationToken.None).caf()).caf();
+      public async Task SaveTessageAsync(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds, ITessagingSqlLayer.HeldDeliveries? heldFor = null)
+      {
+         if(heldFor != null) PrepareToHold(heldFor);
+         await TransactionScopeBX.ExecuteAsync(async () => await _sqlLayer.SaveTessageAsync(new ITessagingSqlLayer.OutboxTessageWithReceivers(tessage.Body, tessage.Type, tessage.TessageId, receiverEndpointIds, heldFor), CancellationToken.None).caf()).caf();
+      }
 
       public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken) =>
          await _sqlLayer.GetDeliveryStreamPredecessorSequenceNumberAsync(receiverId, sequenceNumber, cancellationToken).caf();
@@ -99,26 +106,49 @@ partial class Outbox
       /// No receiver uses this identifier.</summary>
       static readonly EndpointId NumberingLockId = new(new Guid("5e9a7c1e-0b4f-4d55-9a37-1c0f6a2b8d01"));
 
-      public Task<NumberingRoundResult> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken) =>
-         RetryDeadlockVictimAsync("numbering the committed outbox rows", () => RunNumberingRoundAsync(maxCount, cancellationToken), cancellationToken);
+      public async Task<NumberingRoundResult> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken)
+      {
+         var (result, resolutions) = await RetryDeadlockVictimAsync("numbering the committed outbox rows", () => RunNumberingRoundAsync(maxCount, cancellationToken), cancellationToken).caf();
+         HeldTeventResolution.Log(resolutions);
+         return result;
+      }
 
-      Task<NumberingRoundResult> RunNumberingRoundAsync(int maxCount, CancellationToken cancellationToken) =>
+      Task<(NumberingRoundResult Result, IReadOnlyCollection<HeldTeventResolution> Resolutions)> RunNumberingRoundAsync(int maxCount, CancellationToken cancellationToken) =>
          TransactionScopeBX.ExecuteAsync(async () =>
          {
             await _sqlLayer.LockDeliveryStreamCounterAsync(NumberingLockId, cancellationToken).caf();
             var bound = await _sqlLayer.GetUnnumberedUpperBoundAsync(cancellationToken).caf();
-            if(bound == 0) return new NumberingRoundResult([], hasUnnumberedTessages: false);
+            if(bound == 0) return (NumberingRoundResult.Nothing, (IReadOnlyCollection<HeldTeventResolution>)[]);
             var (unnumbered, hasMore) = await ReadRowsOfWholeTessagesAsync(bound, maxCount, cancellationToken).caf();
             var numbered = new List<(EndpointId ReceiverId, TransportTessage.Outgoing Tessage)>();
+            var stillHeld = new HashSet<(EndpointId ReceiverId, TessageId TessageId)>();
+            var resolutions = new List<HeldTeventResolution>();
             //Each receiver's counter in the order of the receivers' ids: the one order every round locks them in.
             foreach(var receiverTessages in unnumbered.GroupBy(it => it.ReceiverId).OrderBy(it => it.Key.Value))
             {
+               IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> rows = [..receiverTessages];
+               if(await GetHeldAmongAsync(receiverTessages.Key, rows, cancellationToken).caf() is { Count: > 0 } held)
+               {
+                  //Looked up while the round holds the numbering's lock, which ResolveHeldTeventsAsync relies on. What is held for a peer
+                  //that hasn't advertised is numbered with the rest, and resolved when it has.
+                  if(_knownPeers.FindAdvertisedPeer(receiverTessages.Key) is {} advertisedPeer)
+                  {
+                     var resolution = await ResolveAsync(advertisedPeer, held, cancellationToken).caf();
+                     resolutions.Add(resolution);
+                     rows = resolution.GetRowsToDeliver(rows);
+                     if(rows.Count == 0) continue;
+                  } else
+                  {
+                     stillHeld.UnionWith(held.Select(it => (receiverTessages.Key, it.TessageId)));
+                  }
+               }
+
                var lastAssigned = await _sqlLayer.LockDeliveryStreamCounterAsync(receiverTessages.Key, cancellationToken).caf();
-               var numberedReceiverTessages = receiverTessages.Select((it, index) => new TransportTessage.Outgoing(it.TypeId, it.SerializedTessage, it.TessageId, lastAssigned + 1 + index)).ToList();
+               var numberedReceiverTessages = rows.Select((it, index) => new TransportTessage.Outgoing(it.TypeId, it.SerializedTessage, it.TessageId, lastAssigned + 1 + index)).ToList();
                await _sqlLayer.NumberAsync(receiverTessages.Key, [..numberedReceiverTessages.Select(it => (it.TessageId, it.DeliveryStreamSequenceNumber._assert().NotNull().Value))], lastAssigned + numberedReceiverTessages.Count, cancellationToken).caf();
                numbered.AddRange(numberedReceiverTessages.Select(it => (receiverTessages.Key, it)));
             }
-            return new NumberingRoundResult(numbered, hasUnnumberedTessages: hasMore);
+            return (new NumberingRoundResult(numbered, stillHeld, hasMore), resolutions);
          });
 
       ///<summary>Reads the unnumbered rows for one round, in write order up to <paramref name="bound"/>: all the rows of each tessage<br/>
@@ -157,6 +187,12 @@ partial class Outbox
          }
       }
 
-      public async Task StartAsync() => await _sqlLayer.InitAsync().caf();
+      public async Task<IReadOnlyList<(EndpointId PeerId, long Count)>> StartAsync()
+      {
+         await _sqlLayer.InitAsync().caf();
+         var heldCounts = await _sqlLayer.CountHeldTeventsAsync(CancellationToken.None).caf();
+         if(heldCounts.Count > 0) _canHaveHeldTevents = true;
+         return heldCounts;
+      }
    }
 }

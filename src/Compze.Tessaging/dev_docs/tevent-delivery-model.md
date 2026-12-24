@@ -75,7 +75,9 @@ Which rung an edge lands on:
 **Exactly-once delivery uses the known peers**: an exactly-once tevent's receivers are the peers whose
 stored advertisement subscribes to it (the peer registry — see [peers](peers.md)), never
 the connections that happen to be live at publish time. A subscribing peer that is down when the tevent is
-published receives it on its return.
+published receives it on its return. A peer that the endpoint requires, and hasn't discovered since it started, gets every
+tevent stored for it, until its advertisement says which it subscribes to:
+[holding exactly-once tevents for required peers](holding-exactly-once-tevents-for-required-peers.md).
 
 Note that **best-effort still means transactional handlers**. A projection updating from a best-effort tevent
 wants its *own* writes to be atomic; that is handler correctness, not a delivery guarantee, and the two must

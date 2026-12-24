@@ -4,6 +4,103 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.116.0-alpha
+
+- **The package Compze.Tessaging.Testing is gone:** Compze.Serialization.Testing replaces it. It lists a tessage with `Sample(tessage)`. Its last release is 0.115.0-alpha. The
+  [changelog of Compze.Serialization.Testing](https://github.com/mlidbom/Compze.Infrastructure/blob/main/src/Compze.Serialization.Testing/CHANGELOG.md)
+  says how to upgrade. The samples you have stored still read back.
+- **Requires Compze.Internals.Serialization 0.116.0-alpha (was 0.81.0-alpha).** Raise the two together where you pin both: a mix fails.
+- **An exactly-once endpoint can declare the same endpoint in both `RequiredPeers` and `UnqueuedPeers`,** and with both
+  `EndpointBuilder.RequirePeers` and `EndpointBuilder.DoNotQueueTeventsFor`, in either order. Until now that failed as the endpoint was built.
+  - **What it means:** exactly-once tevents are held for that endpoint until it is discovered, as for any required one. Best-effort
+    tevents are neither held nor queued for it. They reach it only while it is connected.
+  - **When to use it:** for an endpoint that must get every exactly-once tevent, but reads the current state of the rest when it
+    returns. Without the second declaration, best-effort tevents queue up in memory for as long as it is away, and at 10,000 of them publishing fails.
+  - **A best-effort endpoint still can't declare both.** It publishes no exactly-once tevents, so nothing would be held for the other endpoint. The
+    error now says what to do.
+
+## 0.115.0-alpha
+
+- **`RequiredPeers`, and `EndpointBuilder.RequirePeers`, hold exactly-once tevents too.** Until now they held only best-effort
+  tevents. An exactly-once tevent published before a subscriber was first discovered wasn't stored for it, required or not, so
+  that subscriber never got it. Now, each time an exactly-once endpoint starts, it stores every exactly-once tevent it
+  publishes for each endpoint it requires, until it has discovered that endpoint. Then it delivers those that the endpoint
+  subscribes to, in order, and deletes the rest.
+  - **What it gives an application:** an endpoint can publish as soon as it has started, whether or not its subscribers are
+    there. A subscriber deployed for the first time, or in a version that subscribes to more, gets what was published
+    since the publisher started. Code that waited for the first contact with a subscriber before it published can require the subscriber instead.
+  - **What decides:** the first discovery of the required endpoint after the publisher's start. When both are
+    replaced by new versions, the publisher can discover the subscriber's old version first, and what only the
+    new one subscribes to isn't delivered to it. Replace the subscriber first when that matters. The page *Delivery guarantees* says more,
+    under *Required endpoints*.
+  - **What an endpoint that already requires others notices:** while a required endpoint is away after a restart of the publisher, the outbox
+    stores what it otherwise wouldn't. Nothing limits how much, so require only endpoints that will come. The log says at the start how many
+    tevents are held for each, and warns at 1,000 and at each tenfold of that.
+  - **Existing databases:** there is nothing to do. Each exactly-once endpoint gets two new tables as it starts,
+    `«Name»_OutboxHeldTevents` and `«Name»_OutboxHeldTeventTypeClosures`. The other tables, and what the endpoints send each
+    other, are unchanged.
+  - **Going back to an earlier version** is safe only when nothing is held. An earlier version would deliver held tevents that the endpoint never
+    subscribed to, and would stop when it discovers an endpoint that it had never met. So first have the publisher discover the
+    endpoints it requires. Or, if what is held may be lost, stop every process of the publisher, and execute this in its domain database, here
+    for an endpoint named `Orders`:
+
+    ```sql
+    -- What is held, and for which endpoints. Nothing more is needed if this lists none.
+    SELECT EndpointId, COUNT(*) AS Tevents FROM Orders_OutboxHeldTevents GROUP BY EndpointId;
+
+    DELETE FROM Orders_OutboxTessageDispatching
+    WHERE EXISTS (SELECT 1 FROM Orders_OutboxHeldTevents h
+                  WHERE h.EndpointId = Orders_OutboxTessageDispatching.EndpointId
+                    AND h.TessageId = Orders_OutboxTessageDispatching.TessageId);
+    DELETE FROM Orders_OutboxHeldTevents;
+    DELETE FROM Orders_OutboxTessages
+    WHERE NOT EXISTS (SELECT 1 FROM Orders_OutboxTessageDispatching d WHERE d.TessageId = Orders_OutboxTessages.TessageId);
+    ```
+- **The error of an endpoint that can't start without a deleted tessage type says how many of the tevents are held** for an endpoint
+  that is required and not discovered yet, which may not subscribe to them. The SQL it gives deletes those too.
+
+## 0.114.0-alpha
+
+- **Requires Compze.Internals.Contracts 0.9.0 instead of Compze.Contracts, which it replaces.** It is for Compze's internal use. If
+  your code uses Compze.Contracts and got it only through this package, reference Compze.Contracts 0.8.0 yourself. The two work
+  side by side.
+- **A failed assertion throws an exception of another type, with the same .NET base type:** the `StateAssertionFailedException` or
+  `ArgumentAssertionFailedException` of `Compze.Internals.Contracts.Exceptions`, where it threw the one of
+  `Compze.Contracts.Exceptions`. A specification that names the first should name `InvalidOperationException`, and one that names
+  the second `ArgumentException`, which works before and after the upgrade. Unchanged, it compiles while another package still
+  brings in Compze.Contracts, and fails. A `catch` that names one of them catches nothing.
+- **The type name of such an exception changes too, where this package tells you a handler's failure:** in
+  `TessageHandlerFailedException.OriginalExceptionType`, in `HandlingFailure.ExceptionType`, and in the inbox's column `ExceptionType`.
+  Failures stored before the upgrade keep the old name. The names are for showing and logging, and Compze compares them with nothing.
+- **Requires Compze.Infrastructure's packages at the versions that are built on Compze.Internals.Contracts,** the only change in
+  them. Raise those that you pin together with Compze's:
+  - Compze.Abstractions 0.111.0-alpha (was 0.110.0-alpha)
+  - Compze.Internals.Logging 0.77.0-alpha (was 0.76.0-alpha)
+  - Compze.Internals.Serialization 0.81.0-alpha (was 0.80.0-alpha)
+  - Compze.Internals.SystemBX 0.111.0-alpha (was 0.110.0-alpha)
+  - Compze.Internals.TransactionsBX 0.80.0-alpha (was 0.79.0-alpha)
+  - Compze.Internals.UnitOfWork 0.82.0-alpha (was 0.81.0-alpha)
+  - Compze.UnitOfWork 0.82.0-alpha (was 0.81.0-alpha)
+
+## 0.113.0-alpha
+
+- **A tuery no longer fails when its connection is lost.** It concerns a tuery from one endpoint to another that is on its way, or
+  being executed, when the other endpoint's process stops, is killed or can't be reached any more. Until now, the call failed
+  with a `TessageOutcomeUnknownException`. The calling endpoint now asks again, since a tuery only reads: the same process if it is
+  still there, and otherwise the endpoint's next process, for which it waits within the handler-availability timeout.
+- **A tuery's handler can therefore run twice for one call,** and the first run may still be going when the second begins. So it must
+  only read. If a tuery's handler changes something, make the tuery a tommand.
+- **What this changes for code that calls another endpoint:**
+  - A tuery is asked again only once for each call, and only for a lost connection. A handler's failure, a deadline that expires, a
+    cancellation, and an unknown outcome that the other endpoint itself reports end the call as before.
+  - If the connection is lost a second time, or no next process comes in time, the call fails with a
+    `TessageOutcomeUnknownException`, as before. In the second case, that is up to 30 seconds later than before, unless the
+    handler-availability timeout is declared otherwise, and its `InnerException` is the `NoHandlerForTypermediaTypeException` that says
+    which endpoint is down.
+  - A typermedia tommand is never sent again once it may have been executed: its caller gets the `TessageOutcomeUnknownException` at
+    once, as before.
+  - `TypermediaClient` is unchanged. It connects to the addresses it is given, and asks nothing again.
+
 ## 0.112.0-alpha
 
 - **A call no longer fails when it meets another endpoint in the middle of a restart.** A tuery or typermedia tommand from one

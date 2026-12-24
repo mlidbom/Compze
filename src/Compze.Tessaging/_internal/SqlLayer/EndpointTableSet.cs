@@ -30,6 +30,8 @@ class EndpointTableSet
    public string OutboxTessages { get; }
    public string OutboxTessageDispatching { get; }
    public string OutboxDeliveryStreamCounters { get; }
+   public string OutboxHeldTevents { get; }
+   public string OutboxHeldTeventTypeClosures { get; }
    public string Peers { get; }
    public string PeerHandledTessageTypes { get; }
 
@@ -42,6 +44,8 @@ class EndpointTableSet
       OutboxTessages = $"{prefix}_OutboxTessages";
       OutboxTessageDispatching = $"{prefix}_OutboxTessageDispatching";
       OutboxDeliveryStreamCounters = $"{prefix}_OutboxDeliveryStreamCounters";
+      OutboxHeldTevents = $"{prefix}_OutboxHeldTevents";
+      OutboxHeldTeventTypeClosures = $"{prefix}_OutboxHeldTeventTypeClosures";
       Peers = $"{prefix}_Peers";
       PeerHandledTessageTypes = $"{prefix}_PeerHandledTessageTypes";
    }

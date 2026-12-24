@@ -29,6 +29,19 @@ class BillingEndpoint : ExactlyOnceEndpointDeclaration<BillingEndpoint>, IEndpoi
 }
 #endregion
 
+#region requiring_an_endpoint
+class ShopEndpoint : ExactlyOnceEndpointDeclaration<ShopEndpoint>, IEndpointIdentity
+{
+   public static string Name => "Shop";
+   public static EndpointId Id { get; } = new(Guid.Parse("b6d0f3c8-27a5-4e94-8c1f-5a93e07d2b46"));
+
+   protected override IReadOnlyList<EndpointId> RequiredPeers => [BillingEndpoint.Id];
+
+   protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
+      .RequireMappedTypesFromAssemblyContaining<RegisterAccountTommand>();
+}
+#endregion
+
 interface IInvoiceList
 {
    Task RefreshFromBillingAsync(CancellationToken stopping);

@@ -16,6 +16,9 @@ namespace Compze.Tessaging.Typermedia;
 ///<remarks>Each call accepts the caller's cancellation token and a deadline fixed when constructed. Omitting the deadline<br/>
 /// gives the call five minutes. Caller cancellation throws <see cref="RemoteCallCanceledException"/>. Deadline expiry<br/>
 /// throws an execution outcome whose inner exception is a <see cref="TimeoutException"/>.</remarks>
+///<remarks>When the connection to another endpoint is lost before a tuery's result arrives, an endpoint's navigator asks the tuery once<br/>
+/// more, of that endpoint's next process if the current one is gone, since a tuery only reads. It never sends a tommand again that may<br/>
+/// have been executed: the call throws a <see cref="TessageOutcomeUnknownException"/>.</remarks>
 ///<remarks>The synchronous members are synchronous throughout, not waits on the asynchronous ones: a call needs no thread-pool<br/>
 /// thread, so it isn't blocked while every pool thread is busy. A call to a type this endpoint serves itself runs its handler on<br/>
 /// the calling thread, and so runs only a handler registered in its synchronous form: on encountering one registered in its asynchronous<br/>

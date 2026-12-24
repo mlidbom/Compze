@@ -1,9 +1,7 @@
-using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Specifications.BestEffort;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -56,9 +54,7 @@ public abstract class When_an_endpoint_stops_while_its_handler_calls_another_end
       {
          await base.InitializeAsyncInternal();
          var server = await StartServerInstanceAsync();
-         var otherServer = new OtherServerDeclaration().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
-         Disposables.Add(otherServer);
-         await otherServer.StartAsync();
+         var otherServer = await StartOtherServerAsync(new OtherServerDeclaration());
          await DiscoverAsync(new ControlledEndpointDiscovery.Peer(server.Endpoint, typeof(RecordNumberTommand)),
                              new ControlledEndpointDiscovery.Peer(otherServer, typeof(SecondEndpointOnlyTuery)));
       }

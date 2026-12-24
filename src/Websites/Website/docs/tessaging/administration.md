@@ -84,10 +84,12 @@ To delete a type without meeting that error:
 
    ```sql
    -- To send: by type and receiving endpoint. A tevent's type is listed inside that of its wrapper, such as PublisherTevent`1[[Sales.OrderPlaced, Sales]].
-   SELECT n.CurrentName, d.EndpointId, COUNT(*) AS Tessages
+   -- Held: how many of them are held for an endpoint that Orders requires and hasn't discovered since it started.
+   SELECT n.CurrentName, d.EndpointId, COUNT(*) AS Tessages, COUNT(h.TessageId) AS Held
    FROM Orders_OutboxTessages t
    INNER JOIN Orders_OutboxTessageDispatching d ON d.TessageId = t.TessageId
    INNER JOIN TypeIds n ON n.Id = t.TypeId
+   LEFT JOIN Orders_OutboxHeldTevents h ON h.EndpointId = d.EndpointId AND h.TessageId = d.TessageId
    WHERE d.IsReceived = 0 AND d.IsStranded = 0
    GROUP BY n.CurrentName, d.EndpointId;
 
@@ -113,6 +115,28 @@ These don't prevent the start:
 - **A tevent whose own type is gone, but not the type of the wrapper it was published in,** such as a wrapper of an
   interface it implements. It is sent as any other. One that was received is marked failed, as a tessage the endpoint can't
   deserialize.
+
+## Tevents held for a required endpoint
+
+An endpoint stores what it publishes for each [endpoint it requires](delivery-guarantees.md#required-endpoints) until it
+discovers that endpoint. If the required endpoint will never come, release a version that no longer requires it. Then
+delete what is held for it. First stop every process that runs the endpoint, whatever its version. For an endpoint named
+`Orders`, in its domain database:
+
+```sql
+-- What is held, and for which endpoints.
+SELECT EndpointId, COUNT(*) AS Tevents FROM Orders_OutboxHeldTevents GROUP BY EndpointId;
+
+-- Deletes what is held for one of them, and leaves what is held for the others.
+DELETE FROM Orders_OutboxTessageDispatching
+WHERE EXISTS (SELECT 1 FROM Orders_OutboxHeldTevents h
+              WHERE h.EndpointId = '6d1e4c8a-93b7-4f25-a0c8-7e5b2d9f3a16'
+                AND h.EndpointId = Orders_OutboxTessageDispatching.EndpointId
+                AND h.TessageId = Orders_OutboxTessageDispatching.TessageId);
+DELETE FROM Orders_OutboxHeldTevents WHERE EndpointId = '6d1e4c8a-93b7-4f25-a0c8-7e5b2d9f3a16';
+DELETE FROM Orders_OutboxTessages
+WHERE NOT EXISTS (SELECT 1 FROM Orders_OutboxTessageDispatching d WHERE d.TessageId = Orders_OutboxTessages.TessageId);
+```
 
 ## Hearing of failures: administration tevents
 

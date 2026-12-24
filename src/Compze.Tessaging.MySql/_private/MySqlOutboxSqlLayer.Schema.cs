@@ -2,6 +2,8 @@ using Compze.Tessaging._internal.SqlLayer;
 using M = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxTessagesDatabaseSchemaStrings;
 using D = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxTessageDispatchingTableSchemaStrings;
 using C = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxDeliveryStreamCountersSchemaStrings;
+using Held = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxHeldTeventsSchemaStrings;
+using Closure = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxHeldTeventTypeClosuresSchemaStrings;
 
 namespace Compze.Tessaging.MySql._private;
 
@@ -60,6 +62,27 @@ partial class MySqlOutboxSqlLayer
             {C.LastAssignedSequenceNumber} bigint          NOT NULL,
 
             PRIMARY KEY ( {C.EndpointId} )
+        )
+        ENGINE = InnoDB
+        DEFAULT CHARACTER SET = utf8mb4;
+
+        -- One row, a mark, for each tevent held for a required peer. No foreign key: every deletion of a dispatching row would look for a mark.
+        CREATE TABLE IF NOT EXISTS {tables.OutboxHeldTevents}
+        (
+            {Held.EndpointId}    {MySqlGuidType} NOT NULL,
+            {Held.TessageId}     {MySqlGuidType} NOT NULL,
+            {Held.TypeClosureId} {MySqlGuidType} NOT NULL,
+
+            PRIMARY KEY ( {Held.EndpointId}, {Held.TessageId} )
+        )
+        ENGINE = InnoDB
+        DEFAULT CHARACTER SET = utf8mb4;
+
+        -- What could match the type of each held tevent as it was published: one row for each type in a type closure.
+        CREATE TABLE IF NOT EXISTS {tables.OutboxHeldTeventTypeClosures}
+        (
+            {Closure.TypeClosureId} {MySqlGuidType} NOT NULL,
+            {Closure.TypeId}        MEDIUMTEXT      NOT NULL
         )
         ENGINE = InnoDB
         DEFAULT CHARACTER SET = utf8mb4;

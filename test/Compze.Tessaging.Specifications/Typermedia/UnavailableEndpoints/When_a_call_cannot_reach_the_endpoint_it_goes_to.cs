@@ -5,7 +5,6 @@ using Compze.Tessaging.Specifications.BestEffort;
 using Compze.Tessaging.Specifications.FramedConnections;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -18,6 +17,8 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
 {
    ///<summary>Starts <paramref name="call"/> as the base does, and again as long as its outcome is unknown: the Caller sends a call in vain over the<br/>
    /// connection it had until it has noticed that the connection has ended.</summary>
+   ///<remarks>Only a tommand's outcome is unknown then. A tuery is asked again, and if that fails too, its failure says that its connection was lost.<br/>
+   /// So where the failure matters, the call is a tommand.</remarks>
    private protected override async Task<Task<TResult>> StartWaitingCallAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call)
    {
       var outcome = await StartUntilConnectionIsKnownToHaveEndedAsync(call, AwaitRouteClosedAsync);
@@ -64,22 +65,20 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
       async Task AssertFailsWhenTheTimeoutEndsAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
          var outcome = await StartWaitingCallAsync(call);
-         Clock.Advance(HandlerTimeout - TimeSpan.FromSeconds(1));
-         AssertStillWaiting(outcome);
-         Clock.Advance(TimeSpan.FromSeconds(1));
+         await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
          (await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome)).Message.Must().Contain(ServerDeclaration.Id.ToString())
                                                                               .Contain("known and currently down");
       }
 
       [PCT] public Task and_no_next_process_starts_an_asynchronous_call_fails_when_the_timeout_ends_saying_that_the_endpoint_is_down() =>
-         AssertFailsWhenTheTimeoutEndsAsync(navigator => navigator.GetAsync(new NumberTuery()));
+         AssertFailsWhenTheTimeoutEndsAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
 
       [PCT] public Task and_no_next_process_starts_a_synchronous_call_fails_when_the_timeout_ends_saying_that_the_endpoint_is_down() =>
-         AssertFailsWhenTheTimeoutEndsAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
+         AssertFailsWhenTheTimeoutEndsAsync(navigator => CallSynchronously(() => navigator.Post(RecordNumberTommand.Create(1))));
 
       [PCT] public async Task stopping_the_calling_endpoint_ends_the_calls_wait_saying_that_the_call_was_not_executed()
       {
-         var outcome = await StartWaitingCallAsync(navigator => navigator.GetAsync(new NumberTuery()));
+         var outcome = await StartWaitingCallAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
          var stopping = Caller.StopAsync();
          (await GetFailureAsync<TessageNotExecutedException>(outcome)).Message.Must().Contain("Could not send to");
          await stopping.WaitAsync(WaitTimeout);
@@ -93,14 +92,8 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
 
       protected override async Task<EndpointAddress> GetDiscoveredAddressAsync(BestEffortEndpoint server)
       {
-         Relay = await DeliveryRelay.StartAsync(server.Address!);
+         Relay = await StartRelayAsync(server);
          return Relay.Address;
-      }
-
-      protected override async Task DisposeAsyncInternal()
-      {
-         await base.DisposeAsyncInternal();
-         await Relay.DisposeAsync();
       }
 
       async Task AssertExecutedOnceByTheSameProcessAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
@@ -135,14 +128,12 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
       [PCT] public async Task the_time_the_call_spends_failing_to_connect_counts_against_the_timeout()
       {
          var blockade = Relay.Block();
-         var outcome = await StartUntilConnectionIsKnownToHaveEndedAsync(navigator => navigator.GetAsync(new NumberTuery()), it => Task.WhenAny(it, blockade.ConnectionHeld));
+         var outcome = await StartUntilConnectionIsKnownToHaveEndedAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)), it => Task.WhenAny(it, blockade.ConnectionHeld));
          Clock.Advance(TimeSpan.FromSeconds(40));
          blockade.EndConnections();
          await AwaitRouteClosedAsync(outcome);
 
-         Clock.Advance(TimeSpan.FromSeconds(19));
-         AssertStillWaiting(outcome);
-         Clock.Advance(TimeSpan.FromSeconds(1));
+         await AdvanceToEndOfTimeoutAsync(outcome, remaining: TimeSpan.FromSeconds(20));
          await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome);
       }
    }
@@ -164,7 +155,7 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
          Relay.Destination = _next.Address;
          Relay.Unblock();
 
-         var outcome = await StartUntilConnectionIsKnownToHaveEndedAsync(navigator => navigator.GetAsync(new NumberTuery()),
+         var outcome = await StartUntilConnectionIsKnownToHaveEndedAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)),
                                                                          AwaitEndAsync);
          var mismatch = (await GetFailureAsync<TessageNotExecutedException>(outcome)).InnerException.Must().BeAssignableTo<ProtocolVersionMismatchException>().Actual;
          mismatch.EndpointProtocolVersion.Must().Be((int)SimulatedNextVersionEndpoint.ProtocolVersion);
@@ -174,14 +165,13 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
       {
          SkipOverNamedPipes();
          Relay.Block().EndConnections();
-         var outcome = await StartWaitingCallAsync(navigator => navigator.GetAsync(new NumberTuery()));
+         var outcome = await StartWaitingCallAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
          Relay.Destination = _next.Address;
          Relay.Unblock();
          //By the second time the Caller has asked who listens there, it has recorded the first response.
          await ReconcileUntilAsync(() => _next.ConnectionCount >= 2);
 
-         AssertStillWaiting(outcome);
-         Clock.Advance(HandlerTimeout);
+         await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
          (await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome)).Message.Must().Contain($"The endpoint at {Relay.Address.Uri} speaks version {SimulatedNextVersionEndpoint.ProtocolVersion} of Compze's transport protocol");
       }
    }

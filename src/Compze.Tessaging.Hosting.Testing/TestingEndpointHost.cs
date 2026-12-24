@@ -119,10 +119,10 @@ public class TestingEndpointHost : EndpointHost
    /// contact. <see cref="EndpointHost.StartAsync"/> completes when every endpoint has started; whether the endpoints have<br/>
    /// *discovered each other* is topology convergence, completing at signal latency after the start. A specification whose<br/>
    /// very next act rides that discovery — an exactly-once tevent whose fan-out membership is the known subscribers<br/>
-   /// (first contact is the boundary: a tevent published before a subscriber was ever discovered is not owed to it), an assertion<br/>
-   /// over the known peers, an ambiguity pin needing every advertising handler visible — awaits this after starting, instead of<br/>
-   /// racing the reconciliation. A production composition awaits what it needs through the production surfaces instead:<br/>
-   /// readiness for the types it will send to, <c>RequirePeers</c> for best-effort tevents, waiting sends for the rest.</summary>
+   /// (a tevent published before a subscriber was ever discovered is not owed to it, unless the publisher requires the subscriber),<br/>
+   /// an assertion over the known peers, an ambiguity pin needing every advertising handler visible — awaits this after starting,<br/>
+   /// instead of racing the reconciliation. A production composition awaits what it needs through the production surfaces instead:<br/>
+   /// readiness for the types it will send to, <c>RequirePeers</c> for tevents, waiting sends for the rest.</summary>
    ///<remarks>It awaits only the endpoints that take part in the host's private endpoint registry: those built in<br/>
    /// <see cref="EndpointHost.Environment"/>, or in a decorator of it. An endpoint built in<br/>
    /// <see cref="EnvironmentWithoutEndpointRegistry"/> is left out, neither awaited nor waited for: it doesn't discover them<br/>

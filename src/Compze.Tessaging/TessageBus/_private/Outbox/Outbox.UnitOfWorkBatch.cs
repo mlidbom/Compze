@@ -1,11 +1,9 @@
 using System.Transactions;
 using Compze.Internals.Contracts;
-using Compze.Internals.Logging;
 using Compze.Internals.TransactionsBX;
 using Compze.Tessaging.Endpoints;
-using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging._private.Routing;
 using Compze.Tessaging._private.Transport;
+using Compze.Tessaging._internal.SqlLayer;
 using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.TessageBus._private.Outbox;
@@ -81,6 +79,7 @@ partial class Outbox
          try
          {
             if(_pendingWrites.Any(it => it.HasReceivers)) _outbox._numbering.OnCommitted();
+            foreach(var heldForPeer in _pendingWrites.SelectMany(it => it.HeldForPeerIds).GroupBy(it => it)) _outbox._heldTeventLog.ReportHeld(heldForPeer.Key, heldForPeer.Count());
          }
          finally { RemoveBatch(); }
       }
@@ -89,26 +88,32 @@ partial class Outbox
    }
 
    ///<summary>A serialized tessage and its receivers at send or publication time. A tommand has one bound receiver.<br/>
-   /// A tevent goes to all known subscribers, including disconnected peers that receive it on reconnection.</summary>
+   /// A tevent goes to all known subscribers, including disconnected peers that receive it on reconnection, and is held for the<br/>
+   /// required peers that may subscribe to it once they have advertised.</summary>
    ///<remarks>The registry lists only other endpoints. Local participation handlers run in process.</remarks>
    sealed class PendingWrite
    {
       readonly IReadOnlyList<EndpointId> _receivers;
 
-      internal PendingWrite(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receivers)
+      readonly ITessagingSqlLayer.HeldDeliveries? _heldFor;
+
+      internal PendingWrite(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receivers, ITessagingSqlLayer.HeldDeliveries? heldFor = null)
       {
          Tessage = tessage;
          _receivers = receivers;
+         _heldFor = heldFor;
       }
 
       internal TransportTessage.Outgoing Tessage { get; }
 
-      internal bool HasReceivers => _receivers.Count > 0;
+      internal bool HasReceivers => _receivers.Count > 0 || _heldFor != null;
+
+      internal IReadOnlyList<EndpointId> HeldForPeerIds => _heldFor?.PeerIds ?? [];
 
       ///<summary>Writes the tessage's rows, in the unit of work's transaction as it prepares to commit.</summary>
-      internal void Write(ITessageStorage storage) => storage.SaveTessage(Tessage, _receivers);
+      internal void Write(ITessageStorage storage) => storage.SaveTessage(Tessage, _receivers, _heldFor);
 
       ///<summary>Writes the tessage's rows, in the unit of work's transaction, asynchronously, just before it commits.</summary>
-      internal async Task WriteAsync(ITessageStorage storage) => await storage.SaveTessageAsync(Tessage, _receivers).caf();
+      internal async Task WriteAsync(ITessageStorage storage) => await storage.SaveTessageAsync(Tessage, _receivers, _heldFor).caf();
    }
 }

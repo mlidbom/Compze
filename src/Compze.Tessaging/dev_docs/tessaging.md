@@ -321,7 +321,8 @@ boundary guarantees:
   through the engine's executor.
 - **`ExactlyOnceEndpoint`.** Everything above, plus the durable vertical in its domain's database:
   the inbox (receiver dedup, transactional retry), the outbox (durable rows, recovery backlog, per-peer
-  exactly-once in-order delivery streams), durably stored known peers, and the tommand senders —
+  exactly-once in-order delivery streams, and tevents held for `RequirePeers` peers until they are discovered), durably
+  stored known peers, and the tommand senders —
   `IUnitOfWorkTommandSender` / `IIndependentTommandSender`.
 
 Both endpoint types serve **all four message kinds, unconditionally**. What an endpoint understands is its

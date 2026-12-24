@@ -12,6 +12,7 @@ using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 using Compze.Internals.TypeIdentifiers.Interning;
 using DispatchingTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxTessageDispatchingTableSchemaStrings;
+using HeldTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxHeldTeventsSchemaStrings;
 using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxTessagesDatabaseSchemaStrings;
 
 namespace Compze.Tessaging.MySql._private;
@@ -70,6 +71,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
 
                                           """)
                       .AddParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.Value));
+      if(tessageWithReceivers.HeldFor is {} heldFor) AppendHeldTeventInserts(command, heldFor);
       return command;
    }
 
@@ -154,7 +156,15 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
 
    //An IN list can scan the receiver's index, locking even the unnumbered rows a round is updating, as in MarkAsReceivedAsync.
    //Each statement drives one lookup of a whole unique key per id, in the order of the ids.
-   public async Task DeleteReceivedTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)
+   public Task DeleteReceivedTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
+      DeleteTessagesAsync(receiverId, tessageIds, $"d.{DispatchingTable.IsReceived} = 1 AND d.{DispatchingTable.IsStranded} = 0", cancellationToken);
+
+   public Task DeleteUndeliveredTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
+      DeleteTessagesAsync(receiverId, tessageIds, $"d.{DispatchingTable.IsReceived} = 0", cancellationToken);
+
+   ///<summary>Deletes those of the dispatching rows <c>d</c> of <paramref name="tessageIds"/> to <paramref name="receiverId"/> that meet<br/>
+   /// <paramref name="condition"/>, and each of the tessages that then has no dispatching row.</summary>
+   async Task DeleteTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, string condition, CancellationToken cancellationToken)
    {
       if(tessageIds.Count == 0) return;
       var ordered = tessageIds.OrderBy(it => it.Value).ToList();
@@ -176,8 +186,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
                         STRAIGHT_JOIN {_tables.OutboxTessageDispatching} AS d FORCE INDEX (PRIMARY)
                                    ON d.{DispatchingTable.TessageId} = batch.TessageId
                                   AND d.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
-                        WHERE d.{DispatchingTable.IsReceived} = 1
-                          AND d.{DispatchingTable.IsStranded} = 0;
+                        WHERE {condition};
 
                         DELETE m
                         FROM {batch}
@@ -276,6 +285,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
                     WHERE d.{DispatchingTable.IsReceived} = 0
                       AND d.{DispatchingTable.IsStranded} = 0 -- A stranded tessage awaits explicit resolution (Tessaging's dev_docs/peers.md), never delivery.
                       AND d.{DispatchingTable.EndpointId} = @endpointId
+                      AND NOT EXISTS (SELECT 1 FROM {_tables.OutboxHeldTevents} h WHERE h.{HeldTable.EndpointId} = d.{DispatchingTable.EndpointId} AND h.{HeldTable.TessageId} = d.{DispatchingTable.TessageId}) -- A held tevent isn't bound to the endpoint.
                     ORDER BY d.{DispatchingTable.DeliveryStreamSequenceNumber} -- The pair's stream order: recovery re-establishes in-order delivery. A row yet to be numbered has no place in it yet.
 
                     """)

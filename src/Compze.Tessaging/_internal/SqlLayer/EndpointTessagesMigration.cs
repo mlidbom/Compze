@@ -1,4 +1,3 @@
-using Compze.Abstractions;
 using Compze.Internals.Serialization;
 using Compze.SerializedData;
 using Compze.Tessaging.TessageTypes;
@@ -20,7 +19,8 @@ namespace Compze.Tessaging._internal.SqlLayer;
 /// every other tessage, those of an outbox included, strictly. A tevent the endpoint scheduled to publish itself is stored as JSON inside<br/>
 /// the tommand that publishes it, and is rewritten too.</remarks>
 ///<remarks>The other tables of an endpoint store no consumer's types, and are left as they are: the tommand runner's, the peers', and those of<br/>
-/// the delivery streams.</remarks>
+/// the delivery streams and of the held tevents. Where one stores ids of types, as<br/>
+/// the peers' does, a type map reads the id of a type that was merged into another as the other's.</remarks>
 sealed class EndpointTessagesMigration
 {
    ///<summary>The store, as the messages of a migration name it.</summary>

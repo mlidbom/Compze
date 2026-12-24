@@ -2,6 +2,8 @@ using Compze.Tessaging._internal.SqlLayer;
 using Outbox = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxTessagesDatabaseSchemaStrings;
 using Dispatching = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxTessageDispatchingTableSchemaStrings;
 using Counter = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxDeliveryStreamCountersSchemaStrings;
+using Held = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxHeldTeventsSchemaStrings;
+using Closure = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxHeldTeventTypeClosuresSchemaStrings;
 
 namespace Compze.Tessaging.MicrosoftSql._private;
 
@@ -60,6 +62,27 @@ partial class MsSqlOutboxSqlLayer
                {Counter.LastAssignedSequenceNumber} bigint           NOT NULL,
 
                CONSTRAINT PK_{tables.OutboxDeliveryStreamCounters} PRIMARY KEY CLUSTERED ( {Counter.EndpointId} )
+           )
+       END
+
+       -- Created apart from the tables above, which a database that an earlier version used has already.
+       IF NOT EXISTS (select name from sys.tables where name = '{tables.OutboxHeldTevents}')
+       BEGIN
+           -- One row, a mark, for each tevent held for a required peer. No foreign key: every deletion of a dispatching row would look for a mark.
+           CREATE TABLE {tables.OutboxHeldTevents}
+           (
+               {Held.EndpointId}    uniqueidentifier NOT NULL,
+               {Held.TessageId}     uniqueidentifier NOT NULL,
+               {Held.TypeClosureId} uniqueidentifier NOT NULL,
+
+               CONSTRAINT PK_{tables.OutboxHeldTevents} PRIMARY KEY CLUSTERED ( {Held.EndpointId}, {Held.TessageId} )
+           )
+
+           -- What could match the type of each held tevent as it was published: one row for each type in a type closure.
+           CREATE TABLE {tables.OutboxHeldTeventTypeClosures}
+           (
+               {Closure.TypeClosureId} uniqueidentifier NOT NULL,
+               {Closure.TypeId}        nvarchar(MAX)    NOT NULL
            )
        END
 
