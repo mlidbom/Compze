@@ -4,7 +4,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Tessaging._private.HandlerAvailability;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.Typermedia.Client;

@@ -1,4 +1,3 @@
-using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure.XUnit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -13,12 +12,11 @@ public class When_an_endpoint_is_replaced_repeatedly_while_it_is_asked_tueries_w
 
    [PCT] public async Task every_tuery_is_answered()
    {
-      using var ending = new CancellationTokenSource();
       Asker[] askers = [
-         new(async () => await Navigator.GetAsync(new NumberTuery()), ending.Token),
-         new(async () => await Navigator.GetAsync(new NumberTuery()), ending.Token),
-         new(() => CallSynchronously(() => Navigator.Get(new NumberTuery())), ending.Token),
-         new(() => CallSynchronously(() => Navigator.Get(new NumberTuery())), ending.Token)
+         new(async () => await Navigator.GetAsync(new NumberTuery())),
+         new(async () => await Navigator.GetAsync(new NumberTuery())),
+         new(() => CallSynchronously(() => Navigator.Get(new NumberTuery()))),
+         new(() => CallSynchronously(() => Navigator.Get(new NumberTuery())))
       ];
       try
       {
@@ -32,7 +30,7 @@ public class When_an_endpoint_is_replaced_repeatedly_while_it_is_asked_tueries_w
             await AwaitTwoMoreAnswersToEachAsync(askers);
          }
       }
-      finally { await ending.CancelAsync(); }
+      finally { foreach(var asker in askers) asker.StopAsking(); }
 
       await ReconcileUntilCompletedAsync(Task.WhenAll(askers.Select(it => it.Asking)));
    }
@@ -45,21 +43,24 @@ public class When_an_endpoint_is_replaced_repeatedly_while_it_is_asked_tueries_w
       await ReconcileUntilAsync(() => askers.Any(it => it.HasFailed) || askers.Index().All(it => it.Item.Answers >= answersAtStart[it.Index] + 2));
    }
 
-   ///<summary>Asks one tuery after another until <paramref name="ending"/> is cancelled or one fails.</summary>
+   ///<summary>Asks one tuery after another until <see cref="StopAsking"/> is called or one fails.</summary>
    sealed class Asker
    {
+      volatile bool _isStopping;
       int _answers;
       internal int Answers => Volatile.Read(ref _answers);
       internal Task Asking { get; }
       internal bool HasFailed => Asking.IsFaulted;
 
-      internal Asker(Func<Task> ask, CancellationToken ending) => Asking = Task.Run(async () =>
+      internal void StopAsking() => _isStopping = true;
+
+      internal Asker(Func<Task> ask) => Asking = Task.Run(async () =>
       {
-         while(!ending.IsCancellationRequested)
+         while(!_isStopping)
          {
             await ask();
             Interlocked.Increment(ref _answers);
          }
-      }, CancellationToken.None);
+      });
    }
 }
