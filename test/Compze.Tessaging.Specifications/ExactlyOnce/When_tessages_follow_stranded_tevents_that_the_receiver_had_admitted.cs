@@ -59,7 +59,7 @@ public class When_tessages_follow_stranded_tevents_that_the_receiver_had_admitte
       await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery), _relay.Address));
       await SendAsync(sending, 1);
       var first = await originalReceiver.NextCommitAsync();
-      await SendersDatabase.AwaitCleanupLeavingAsync(UnsubscribedReceiver.Id, _sendersClock, "1 received");
+      await SendersDatabase.AwaitCleanupLeavingAsync(ReceiverId, _sendersClock, "1 received");
 
       var lostReply = _relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Reply);
       await sending.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
@@ -92,7 +92,7 @@ public class When_tessages_follow_stranded_tevents_that_the_receiver_had_admitte
    [PCT] public async Task the_outbox_stores_the_last_tommand_received_and_the_two_tevents_none_recorded_as_received()
    {
       _handledBeforeRedeployment.Must().SequenceEqual([1, 2, 3, 4]);
-      await SendersDatabase.AwaitCleanupLeavingAsync(UnsubscribedReceiver.Id, _sendersClock, "2 received", "3 stranded", "4 stranded");
+      await SendersDatabase.AwaitCleanupLeavingAsync(ReceiverId, _sendersClock, "2 received", "3 stranded", "4 stranded");
    }
 
    public class and_the_sender_sends_a_tommand_once_the_outbox_is_cleaned_up : When_tessages_follow_stranded_tevents_that_the_receiver_had_admitted
@@ -100,7 +100,7 @@ public class When_tessages_follow_stranded_tevents_that_the_receiver_had_admitte
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await SendersDatabase.AwaitCleanupLeavingAsync(UnsubscribedReceiver.Id, _sendersClock, "2 received", "3 stranded", "4 stranded");
+         await SendersDatabase.AwaitCleanupLeavingAsync(ReceiverId, _sendersClock, "2 received", "3 stranded", "4 stranded");
          await SendAsync(_sender, 5);
          _handled.Add(await _redeployed.NextCommitAsync());
       }
@@ -112,17 +112,17 @@ public class When_tessages_follow_stranded_tevents_that_the_receiver_had_admitte
          _relay.ExactlyOnceDeliveries.Where(it => it.SequenceNumber == 5).Select(it => it.DeclaredPredecessor).Must().SequenceEqual([2L, 4L]);
 
       [PCT] public async Task the_cleanup_then_deletes_all_but_the_two_tevents_and_that_tommand() =>
-         await SendersDatabase.AwaitCleanupLeavingAsync(UnsubscribedReceiver.Id, _sendersClock, "3 stranded", "4 stranded and received", "5 received");
+         await SendersDatabase.AwaitCleanupLeavingAsync(ReceiverId, _sendersClock, "3 stranded", "4 stranded and received", "5 received");
 
       public class and_two_more_once_the_outbox_is_cleaned_up_again : and_the_sender_sends_a_tommand_once_the_outbox_is_cleaned_up
       {
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await SendersDatabase.AwaitCleanupLeavingAsync(UnsubscribedReceiver.Id, _sendersClock, "3 stranded", "4 stranded and received", "5 received");
+            await SendersDatabase.AwaitCleanupLeavingAsync(ReceiverId, _sendersClock, "3 stranded", "4 stranded and received", "5 received");
             await SendAsync(_sender, 6);
             await SendAsync(_sender, 7);
-            await SendersDatabase.AwaitCleanupLeavingAsync(UnsubscribedReceiver.Id, _sendersClock, "3 stranded", "4 stranded and received", "7 received");
+            await SendersDatabase.AwaitCleanupLeavingAsync(ReceiverId, _sendersClock, "3 stranded", "4 stranded and received", "7 received");
             await _sender.StopAsync();
             await _redeployedReceiver.StopAsync();
             while(_redeployed.Commits.TryRead(out var handled)) _handled.Add(handled);

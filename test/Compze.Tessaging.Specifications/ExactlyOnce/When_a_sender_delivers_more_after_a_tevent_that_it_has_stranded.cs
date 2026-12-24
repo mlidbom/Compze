@@ -28,8 +28,8 @@ public class When_a_sender_delivers_more_after_a_tevent_that_it_has_stranded : R
    [PCT] public async Task the_outbox_stores_only_the_stranded_tevent_and_the_last_one_received() =>
       await AwaitOutboxCleanupLeavingAsync(OtherReceiver, "2 stranded", "4 received");
 
-   ///<summary>The three tevents that the version before 0.111.0-alpha would have left: it deleted nothing after a stranded tevent.</summary>
-   public class and_it_starts_with_received_tevents_that_an_earlier_version_left_after_the_stranded_one : When_a_sender_delivers_more_after_a_tevent_that_it_has_stranded
+   ///<summary>Compze's earlier versions deleted nothing that was received after a stranded tevent.</summary>
+   public class and_it_starts_with_a_received_tevent_that_an_earlier_version_left_after_the_stranded_one : When_a_sender_delivers_more_after_a_tevent_that_it_has_stranded
    {
       protected override async Task InitializeAsyncInternal()
       {
@@ -58,7 +58,7 @@ public class When_a_sender_delivers_more_after_a_tevent_that_it_has_stranded : R
          }
       }
 
-      [PCT] public async Task the_next_tevent_received_has_the_outbox_delete_them() => await AwaitOutboxCleanupLeavingAsync(OtherReceiver, "2 stranded", "5 received");
+      [PCT] public async Task the_next_tevent_received_has_the_outbox_delete_it() => await AwaitOutboxCleanupLeavingAsync(OtherReceiver, "2 stranded", "5 received");
       [PCT] public async Task the_receiver_receives_the_next_tevent_alone() => (await OtherReceiver.NextHandledAsync(1)).Must().SequenceEqual(["Mary"]);
    }
 }
