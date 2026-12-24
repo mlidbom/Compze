@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.MicrosoftSql will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.116.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.115.0-alpha
 
 - **Fixed: two endpoints could receive two of the same exactly-once tevents in opposite orders.** It took a unit of work that was rolled

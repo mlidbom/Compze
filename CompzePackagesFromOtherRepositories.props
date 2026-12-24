@@ -41,7 +41,7 @@
          samples, Compze.Serialization.Testing. So does Compze.SerializedData, what an application declares about its serialized data. -->
     <CompzeInternalsSqlVersion>0.85.0-alpha</CompzeInternalsSqlVersion>
     <CompzeInternalsLoggingVersion>0.77.0-alpha</CompzeInternalsLoggingVersion>
-    <CompzeInternalsSerializationVersion>0.81.0-alpha.trial.3</CompzeInternalsSerializationVersion>
+    <CompzeInternalsSerializationVersion>0.116.0-alpha</CompzeInternalsSerializationVersion>
     <CompzeSerializedDataVersion>0.4.0-alpha</CompzeSerializedDataVersion>
     <!-- The unit of work, released from there since 0.78.0-alpha, with its hooks for Compze's frameworks in a package of
          their own, and Compze's helpers for System.Transactions, which it and the SQL plumbing build on. -->

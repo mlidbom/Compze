@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.PostgreSql will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.116.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.115.0-alpha
 
 - **Two new tables for each exactly-once endpoint,** `«Name»_OutboxHeldTevents` and `«Name»_OutboxHeldTeventTypeClosures`, created as the
