@@ -8,8 +8,8 @@ namespace Compze.Tessaging._private.HandlerAvailability;
 ///<summary>One call's waiting for the connected endpoint that its tessage goes to: the one it is addressed to, for an<br/>
 /// <see cref="IEndpointAddressedTypermediaTessage"/>, and otherwise the only one handling its type.</summary>
 ///<remarks>A call waits again each time the endpoint it was sent to rejects it because it is stopping (<see cref="CloseRoute"/>), or can't be<br/>
-/// reached (<see cref="SuspendRoute"/>), and a tuery once when its connection is lost (<see cref="ResumeAfterLostConnection"/>). All its waits together take at most the <see cref="HandlerAvailabilityTimeout"/> of the endpoint that<br/>
-/// makes the call, however many processes it meets.</remarks>
+/// reached (<see cref="SuspendRoute"/>), and a tuery once when its connection is lost (<see cref="ResumeAfterLostConnection"/>). All its waits<br/>
+/// together take at most the <see cref="HandlerAvailabilityTimeout"/> of the endpoint that makes the call, however many processes it meets.</remarks>
 interface ITypermediaRouteWait
 {
    ///<summary>Waits for the one route the tessage can take. On timeout, and at once when the endpoint making the call is stopping, since that stop<br/>

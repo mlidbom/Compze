@@ -40,25 +40,30 @@ sealed class WaitingTypermediaSend
    /// makes each process crash.</remarks>
    internal async Task<TResult> SendTueryAsync<TResult>(Func<EndpointAddress, Task<TResult>> send)
    {
-      PeerExchangeFailedException lostConnection;
       try { return await SendUntilTakenAsync(send).caf(); }
-      catch(PeerExchangeFailedException failure) when(failure.IsConnectionLost) { lostConnection = failure; }
-
-      PrepareToAskAgain(lostConnection);
-      try { return await SendUntilTakenAsync(send).caf(); }
-      catch(Exception failure) when(IsReportedAsNotExecuted(failure)) { throw CreateUnknownOutcomeException(lostConnection, failure); }
+      catch(PeerExchangeFailedException failure) when(failure.IsConnectionLost) { return await AskAgainAsync(send, lostConnection: failure).caf(); }
    }
 
    ///<summary>The synchronous form of <see cref="SendTueryAsync"/>, for a synchronous call: it waits on the calling thread.</summary>
    internal TResult SendTuery<TResult>(Func<EndpointAddress, TResult> send)
    {
-      PeerExchangeFailedException lostConnection;
       try { return SendUntilTaken(send); }
-      catch(PeerExchangeFailedException failure) when(failure.IsConnectionLost) { lostConnection = failure; }
+      catch(PeerExchangeFailedException failure) when(failure.IsConnectionLost) { return AskAgain(send, lostConnection: failure); }
+   }
 
+   async Task<TResult> AskAgainAsync<TResult>(Func<EndpointAddress, Task<TResult>> send, PeerExchangeFailedException lostConnection)
+   {
+      PrepareToAskAgain(lostConnection);
+      try { return await SendUntilTakenAsync(send).caf(); }
+      catch(Exception failure) when(FindUnknownOutcome(lostConnection, failure) is {} unknownOutcome) { throw unknownOutcome; }
+   }
+
+   ///<summary>The synchronous form of <see cref="AskAgainAsync"/>.</summary>
+   TResult AskAgain<TResult>(Func<EndpointAddress, TResult> send, PeerExchangeFailedException lostConnection)
+   {
       PrepareToAskAgain(lostConnection);
       try { return SendUntilTaken(send); }
-      catch(Exception failure) when(IsReportedAsNotExecuted(failure)) { throw CreateUnknownOutcomeException(lostConnection, failure); }
+      catch(Exception failure) when(FindUnknownOutcome(lostConnection, failure) is {} unknownOutcome) { throw unknownOutcome; }
    }
 
    ///<summary>Sends the call to the endpoint's connected process, and again to its next process each time the process certainly didn't execute<br/>
@@ -88,25 +93,20 @@ sealed class WaitingTypermediaSend
 
    void PrepareToAskAgain(PeerExchangeFailedException lostConnection)
    {
-      this.Log().Info($"{lostConnection.Message} A tuery only reads, so {_tessageType.FullName} is asked once more.");
+      this.Log().Info($"{lostConnection.Message} A tuery only reads, so {_tessageType.FullName} is to be asked once more.");
       _routeWait.ResumeAfterLostConnection(lostConnection);
    }
 
-   ///<summary>Whether <paramref name="failure"/>, with which asking a tuery again ended, says that the tuery wasn't executed. That is true of asking it<br/>
-   /// again, but may not be true of the call: the endpoint may have executed the tuery before the connection was lost.</summary>
-   bool IsReportedAsNotExecuted(Exception failure) => failure switch
+   ///<summary>What the call fails with when asking again ended with <paramref name="failure"/>, if that says only that the tuery wasn't executed<br/>
+   /// when it was asked again: it may have been before the connection was lost. Null when <paramref name="failure"/> is true of the whole call.</summary>
+   Exception? FindUnknownOutcome(PeerExchangeFailedException lostConnection, Exception failure) => failure switch
    {
-      PeerExchangeFailedException exchange    => exchange.CallerException is TessageNotExecutedException,
-      OperationCanceledException cancellation => _call.IsCallCancellation(cancellation),
-      _                                       => failure is TessageNotExecutedException
+      OperationCanceledException cancellation when _call.IsCallCancellation(cancellation)      => new RemoteCallCanceledException(mayHaveExecuted: true, _call.Token),
+      PeerExchangeFailedException { CallerException: TessageNotExecutedException notExecuted } => CreateUnknownOutcomeException(lostConnection, notExecuted),
+      TessageNotExecutedException notExecuted                                                  => CreateUnknownOutcomeException(lostConnection, notExecuted),
+      _                                                                                        => null
    };
 
-   ///<summary>What the call fails with instead of <paramref name="failure"/> (<see cref="IsReportedAsNotExecuted"/>): it says that the tuery may have been<br/>
-   /// executed, that the connection was lost, and why asking again failed.</summary>
-   Exception CreateUnknownOutcomeException(PeerExchangeFailedException lostConnection, Exception failure)
-   {
-      if(failure is OperationCanceledException) return new RemoteCallCanceledException(mayHaveExecuted: true, _call.Token);
-      var cause = failure is PeerExchangeFailedException exchange ? exchange.CallerException : failure;
-      return new TessageOutcomeUnknownException($"{lostConnection.Message} The tuery was then to be asked again, which failed: {cause.Message}", cause);
-   }
+   static TessageOutcomeUnknownException CreateUnknownOutcomeException(PeerExchangeFailedException lostConnection, TessageNotExecutedException notExecuted) =>
+      new($"{lostConnection.Message} The tuery was then to be asked again, which failed: {notExecuted.Message}", notExecuted);
 }
