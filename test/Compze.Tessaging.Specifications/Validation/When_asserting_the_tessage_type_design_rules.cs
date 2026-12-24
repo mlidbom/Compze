@@ -55,6 +55,25 @@ public class When_asserting_the_tessage_type_design_rules
       Invoking(() => TessageTypeDesignRules.AssertFulfilledBy(typeof(IExactlyOnceEndpointAddressedTommand)))
         .Must().Throw<Exception>().Which.Message.Must().Contain(nameof(IMustBeSentTransactionally));
 
+   [XF] public void a_tevent_interface_that_fulfills_the_rules_is_valid_for_subscription() =>
+      TessageTypeDesignRules.AssertValidForSubscription(typeof(IWellDesignedTevent));
+
+   [XF] public void a_tevent_class_is_rejected_for_subscription_since_it_is_not_an_interface() =>
+      Invoking(() => TessageTypeDesignRules.AssertValidForSubscription(typeof(WellDesignedTevent)))
+        .Must().Throw<Exception>().Which.Message.Must().Contain($"{nameof(WellDesignedTevent)} is not an interface");
+
+   [XF] public void a_type_that_is_no_tevent_is_rejected_for_subscription() =>
+      Invoking(() => TessageTypeDesignRules.AssertValidForSubscription(typeof(ITommand)))
+        .Must().Throw<Exception>().Which.Message.Must().Contain(nameof(ITevent));
+
+   [XF] public void a_tevent_interface_that_violates_a_rule_is_rejected_for_subscription_naming_the_kinds_it_combines()
+   {
+      var rejection = Invoking(() => TessageTypeDesignRules.AssertValidForSubscription(typeof(ITommandTevent)))
+                   .Must().Throw<Exception>().Which.Message;
+      rejection.Must().Contain(nameof(ITommandTevent));
+      rejection.Must().Contain(nameof(ITommand));
+   }
+
    public class sweeping_the_assemblies_declaring_a_tessage_vocabulary : When_asserting_the_tessage_type_design_rules
    {
       readonly string _sweepFailure;
@@ -77,6 +96,12 @@ public class When_asserting_the_tessage_type_design_rules
 ///<summary>A concrete tommand of the result-bearing strictly local kind — the kind the rules once rejected wholesale, now the
 /// exemption's pin: strictly local, so requiring a transactional sender contradicts nothing.</summary>
 class ResultBearingStrictlyLocalTommand : StrictlyLocal.Tommands.StrictlyLocalTommand<string>;
+
+///<summary>A tevent type that fulfills every rule, as an interface, which can be subscribed to.</summary>
+interface IWellDesignedTevent : ITevent;
+
+///<summary>A class of that tevent type, which can't be subscribed to.</summary>
+class WellDesignedTevent : IWellDesignedTevent;
 
 ///<summary>Deliberately ill-designed: a tessage cannot be both an instruction to act and a statement that something happened.</summary>
 interface ITommandTevent : ITommand, ITevent;

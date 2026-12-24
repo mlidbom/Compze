@@ -1,10 +1,10 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemBX.ReflectionBX;
+using Compze.Tessaging.Validation;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.TypeIdentifiers;
 using JetBrains.Annotations;
-using TessageTypeInspector = Compze.Tessaging.Validation._internal.TessageTypeInspector;
 
 namespace Compze.Teventive._internal.Implementation;
 
@@ -50,7 +50,7 @@ namespace Compze.Teventive._internal.Implementation;
 
          typeMap.AssertMappingsExistFor(teventTypesToInspect);
 
-         foreach(var teventType in teventTypesToInspect) TessageTypeInspector.AssertValid(teventType);
+         foreach(var teventType in teventTypesToInspect) TessageTypeDesignRules.AssertFulfilledBy(teventType);
       }
 
       static IReadOnlyList<Type> GetAssignableTypesInAssembly(Type type) => type.Assembly.GetTypes()

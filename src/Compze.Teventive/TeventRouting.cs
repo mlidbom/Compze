@@ -2,7 +2,7 @@ using Compze.Contracts;
 using System.Collections.Concurrent;
 using System.Reflection;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.Validation._internal;
+using Compze.Tessaging.Validation;
 using Compze.Teventive._private;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.BaseClasses.Shared;
@@ -142,7 +142,7 @@ public sealed class TeventRouting<TInstance, TTevent> : TeventRouting where TIns
       /// The handler must hold no state of its own: declare it <see langword="static"/>, and reach the instance through its first parameter.</summary>
       public Declaration For<THandledTevent>(Action<TInstance, THandledTevent> handler) where THandledTevent : TTevent
       {
-         TessageTypeInspector.AssertValidForSubscription(typeof(THandledTevent));
+         TessageTypeDesignRules.AssertValidForSubscription(typeof(THandledTevent));
          AssertStateless(handler);
          TeventRoutes.Add(new TeventRoute(typeof(IPublisherTevent<THandledTevent>), (instance, wrapped) => handler((TInstance)instance, ((IPublisherTevent<THandledTevent>)wrapped).Tevent)));
          return this;

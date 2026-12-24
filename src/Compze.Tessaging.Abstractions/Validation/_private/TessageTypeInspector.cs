@@ -4,9 +4,7 @@ using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading;
 
-using Compze.Tessaging.Validation._private;
-
-namespace Compze.Tessaging.Validation._internal;
+namespace Compze.Tessaging.Validation._private;
 
 static class TessageTypeInspector
 {

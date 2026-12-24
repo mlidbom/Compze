@@ -1,5 +1,6 @@
 
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Validation._private;
 
 namespace Compze.Tessaging.Validation._internal;
 

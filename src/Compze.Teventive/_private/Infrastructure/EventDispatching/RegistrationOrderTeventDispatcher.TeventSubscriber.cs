@@ -1,7 +1,7 @@
 using Compze.Contracts;
 using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.TessageTypes;
-using TessageTypeInspector = Compze.Tessaging.Validation._internal.TessageTypeInspector;
+using Compze.Tessaging.Validation;
 
 namespace Compze.Teventive._private.Infrastructure.EventDispatching;
 
@@ -33,7 +33,7 @@ partial class RegistrationOrderTeventDispatcher<TTevent> where TTevent : class, 
 
       TeventSubscriber ForWrappedGeneric<TWrapperTevent>(Action<TWrapperTevent> handler) where TWrapperTevent : IPublisherTevent<ITevent>
       {
-         TessageTypeInspector.AssertValidForSubscription(typeof(TWrapperTevent));
+         TessageTypeDesignRules.AssertValidForSubscription(typeof(TWrapperTevent));
          return Subscribe(new RegisteredWrappedHandler<TWrapperTevent>(handler), static (subscriptions, subscription) => subscriptions.AddHandler(subscription));
       }
 
@@ -78,7 +78,7 @@ partial class RegistrationOrderTeventDispatcher<TTevent> where TTevent : class, 
 
       static void AssertValidInnerTeventSubscription<THandledTevent>() where THandledTevent : ITevent
       {
-         TessageTypeInspector.AssertValidForSubscription(typeof(THandledTevent));
+         TessageTypeDesignRules.AssertValidForSubscription(typeof(THandledTevent));
          if(typeof(THandledTevent).Is<IPublisherTevent<ITevent>>()) throw new Exception($"Handlers of type {typeof(IPublisherTevent<>).Name} must be registered through the {nameof(ForWrapped)} method.");
       }
 

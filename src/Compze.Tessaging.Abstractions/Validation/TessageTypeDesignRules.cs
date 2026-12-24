@@ -2,8 +2,6 @@ using System.Reflection;
 using Compze.Internals.SystemBX;
 using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.Validation._internal;
-
 using Compze.Tessaging.Validation._private;
 
 namespace Compze.Tessaging.Validation;
@@ -20,6 +18,16 @@ public static class TessageTypeDesignRules
    ///<summary>Asserts that <paramref name="tessageType"/> satisfies every tessage-type design rule, throwing with the violated<br/>
    /// rule's explanation otherwise.</summary>
    public static void AssertFulfilledBy(Type tessageType) => TessageTypeInspector.AssertValid(tessageType);
+
+   ///<summary>Asserts that a handler can subscribe to <paramref name="teventType"/>: it is an <see cref="ITevent"/>, it is an interface, and it satisfies<br/>
+   /// every tessage-type design rule. Throws with an explanation of what is wrong otherwise.</summary>
+   ///<remarks>For code that registers tevent handlers of its own, so that it rejects the same types as subscribing to the bus does.<br/>
+   /// Only interfaces can be subscribed to: a class inherits only one class, so subscribers to classes would miss tevents that are of several types.</remarks>
+   public static void AssertValidForSubscription(Type teventType)
+   {
+      //review-naming: TessageTypeDesignRules.AssertValidForSubscription asserts more than the design rules, which AssertFulfilledBy asserts alone.
+      TessageTypeInspector.AssertValidForSubscription(teventType);
+   }
 
    ///<summary>Sweeps every <see cref="ITessage"/> type declared in <paramref name="assemblies"/> — interfaces and classes alike,<br/>
    /// public and non-public, open generic definitions included — and asserts <see cref="AssertFulfilledBy"/> for each,<br/>
