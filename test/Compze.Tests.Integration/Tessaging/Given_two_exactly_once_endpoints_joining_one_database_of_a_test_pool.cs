@@ -15,6 +15,7 @@ using MySqlConnector;
 using Npgsql;
 using Xunit;
 using Compze.Sql.Testing;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

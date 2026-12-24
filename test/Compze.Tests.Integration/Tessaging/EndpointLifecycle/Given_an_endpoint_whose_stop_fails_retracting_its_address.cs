@@ -12,7 +12,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
 using Compze.Tests.Integration.InProcess;
 using static Compze.Must.MustActions;
-using Compze.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Hosting;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

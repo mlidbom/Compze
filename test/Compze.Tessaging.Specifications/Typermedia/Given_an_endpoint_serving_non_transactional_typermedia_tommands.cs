@@ -104,6 +104,8 @@ public class Given_an_endpoint_serving_non_transactional_typermedia_tommands : U
       }
 
       [PCT] public void the_caller_gets_a_TessageHandlerFailedException_holding_the_handlers_message() => _callerFailure.Message.Must().Contain(HandlerFailureMessage);
+      [PCT] public void the_exception_gives_the_full_name_of_the_type_of_the_handlers_exception() => _callerFailure.OriginalExceptionType.Must().Be(typeof(InvalidOperationException).FullName!);
+      [PCT] public void the_exception_gives_the_message_of_the_handlers_exception_alone() => _callerFailure.OriginalExceptionMessage.Must().Be(HandlerFailureMessage);
 
       [PCT] public void the_handler_ran_once() => ExternalActions.Failures.Must().Be(1);
    }

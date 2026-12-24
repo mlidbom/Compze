@@ -369,6 +369,10 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
       //has reached its terminal state - not merely that the loop was signalled. Awaited outside the monitor: a pass in flight
       //takes the monitor to finish, so joining while holding it would deadlock. Ordered before the connections are stopped so
       //their delivery threads are no longer blocked behind that transaction's locks when they are joined.
+      //bug: This wait once took 4,966 ms and made a forced stop outlive its last wait of 5 seconds (Cloyt, 2026-12-24, Compze
+      //   0.107.0-alpha). The cause is unknown. DropConnectionAsync and the commit in DurablePeerRegistry.RecordAdvertisementAsync
+      //   wait without a cancellation token. If it happens again, let the pass report which step it is in, so that the timeout's
+      //   message says what the stop waited for.
       reportStopPhase("waiting for connection reconciliation to finish");
       if(_reconcileLoop is not null) await _reconcileLoop.caf();
       reportStopPhase("signalling outgoing delivery streams to stop");

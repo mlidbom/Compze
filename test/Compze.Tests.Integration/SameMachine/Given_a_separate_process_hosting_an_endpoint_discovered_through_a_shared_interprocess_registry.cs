@@ -16,6 +16,7 @@ using Compze.Threading;
 using System.Collections.Concurrent;
 using Compze.Tessaging;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Threading.Testing;
 //The unqualified name Program silently resolves to the entry point xUnit v3 generates into THIS test assembly, not to the endpoint host process's class.
 using EndpointHostProcessProgram = Compze.Tests.SameMachine.EndpointHostProcess.Program;

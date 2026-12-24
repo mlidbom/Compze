@@ -60,6 +60,21 @@ public class RecordCallDeadlineTommand : Remotable.AtMostOnce.AtMostOnceTypermed
 
 public class ThrowingLoopbackTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand;
 
+///<summary>A tuery whose handler, or the serialization of whose result, fails as a specification chooses.</summary>
+public class UnreliableTuery : Remotable.NonTransactional.Tueries.Tuery<UnreliableResult>;
+
+///<summary>A result whose serialization fails with <see cref="SerializationFailure"/>, when it has one.</summary>
+public class UnreliableResult
+{
+   internal InvalidOperationException? SerializationFailure { get; init; }
+
+   public string Message
+   {
+      get => SerializationFailure == null ? field : throw SerializationFailure;
+      set;
+   } = "";
+}
+
 ///<summary>A number carried back from a navigation step, so that a chain composing steps has something to pass along.</summary>
 public class NumberResource
 {

@@ -51,6 +51,10 @@ sealed class FramedConnectionServer : IAsyncDisposable
    /// endpoint's container may have disposed by then.</summary>
    public async Task StopAsync()
    {
+      //todo: A client that writes a request just as its connection closes gets a TessageOutcomeUnknownException, although the server
+      //   executed nothing after it closed its admission. A last frame that names the last request the server took, as HTTP/2's GOAWAY
+      //   does, would let the client report a TessageNotExecutedException, so that a tommand could be sent again. It changes the wire
+      //   protocol's version, and no application has needed it yet. Seen in CI run 51509770372.
       if(!_listening) return;
       _listening = false;
       _handlers.CloseRemoteAdmission();

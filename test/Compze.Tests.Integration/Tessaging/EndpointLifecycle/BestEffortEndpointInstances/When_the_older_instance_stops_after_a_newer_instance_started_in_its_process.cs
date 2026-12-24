@@ -11,7 +11,7 @@ using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Hosting;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;

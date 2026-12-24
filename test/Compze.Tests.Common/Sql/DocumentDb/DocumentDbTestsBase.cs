@@ -6,6 +6,7 @@ using Compze.Tests.Common.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging.Tests.Infrastructure.Wiring;
 using JetBrains.Annotations;
 using Compze.UnitOfWork;
 

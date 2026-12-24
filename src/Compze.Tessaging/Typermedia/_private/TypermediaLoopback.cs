@@ -134,6 +134,7 @@ class TypermediaLoopback
       {
          TransportText.Utf8.GetByteCount(reply.FailureType);
          TransportText.Utf8.GetByteCount(reply.Detail);
+         TransportText.Utf8.GetByteCount(reply.FailureMessage ?? "");
          return reply;
       });
       return encoded.GetResult(request, "this endpoint, through its loopback");

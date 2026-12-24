@@ -2,6 +2,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DocumentDb.Wiring;
 using Compze.Internals.Testing;
+using Compze.Tests.Common.Matrix;
 using Compze.Tests.Common;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.UnitOfWork;

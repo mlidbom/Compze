@@ -13,6 +13,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Sql.Testing;
+using Compze.Tests.Common.Matrix;
 using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -41,13 +42,13 @@ public class Given_exactly_once_endpoints_joining_one_empty_domain_database_at_o
 
    public Given_exactly_once_endpoints_joining_one_empty_domain_database_at_once()
    {
-      _hosts = [..Enumerable.Range(0, 4).Select(_ => MatrixEndpointHost.Create(_rootContainer))];
+      _hosts = [..Enumerable.Range(0, 4).Select(_ => MatrixStoreEndpointHost.Create(_rootContainer))];
       _endpoints =
       [
-         _hosts[0].RegisterEndpoint(new FirstJoinerDeclaration(), new NamedDomainDatabaseEnvironment(_hosts[0].Environment, DomainDatabaseName)),
-         _hosts[1].RegisterEndpoint(new SecondJoinerDeclaration(), new NamedDomainDatabaseEnvironment(_hosts[1].Environment, DomainDatabaseName)),
-         _hosts[2].RegisterEndpoint(new ThirdJoinerDeclaration(), new NamedDomainDatabaseEnvironment(_hosts[2].Environment, DomainDatabaseName)),
-         _hosts[3].RegisterEndpoint(new FourthJoinerDeclaration(), new NamedDomainDatabaseEnvironment(_hosts[3].Environment, DomainDatabaseName))
+         _hosts[0].RegisterEndpoint(new FirstJoinerDeclaration(), MatrixStoreEndpointHost.CreateNamedDatabaseEnvironment(_hosts[0], DomainDatabaseName)),
+         _hosts[1].RegisterEndpoint(new SecondJoinerDeclaration(), MatrixStoreEndpointHost.CreateNamedDatabaseEnvironment(_hosts[1], DomainDatabaseName)),
+         _hosts[2].RegisterEndpoint(new ThirdJoinerDeclaration(), MatrixStoreEndpointHost.CreateNamedDatabaseEnvironment(_hosts[2], DomainDatabaseName)),
+         _hosts[3].RegisterEndpoint(new FourthJoinerDeclaration(), MatrixStoreEndpointHost.CreateNamedDatabaseEnvironment(_hosts[3], DomainDatabaseName))
       ];
    }
 
