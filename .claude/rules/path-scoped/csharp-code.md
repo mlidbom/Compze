@@ -18,8 +18,7 @@ and design rules no inspection covers.
 - Use Compze.Internals.Contracts' asserters, `Contract.Argument`, `Contract.State` and `Contract.Invariant`:
   - `Argument.Assert(condition)` and `Argument.NotNull(value)`: an `ArgumentAssertionFailedException`, which is an
     `ArgumentException`, or an `ArgumentNullException` for a null.
-  - `State.Assert(condition)`, `State.NotNull(value)` and `State.NotDisposed(...)`: a `StateAssertionFailedException`,
-    which is an `InvalidOperationException`.
+  - `State.Assert(condition)` and `State.NotNull(value)`: a `StateAssertionFailedException`, which is an `InvalidOperationException`.
   - `Invariant.Assert(condition)`: an `InvariantAssertionFailedException`.
   - `Assert` takes a message where the condition's source text, which it reports, isn't message enough: one interpolated
     string, `$"…{value}"`, formatted only if the assertion fails, also when it has no values, `$"…"`. A plain string
@@ -50,7 +49,7 @@ and design rules no inspection covers.
      public ContractAsserter NotNull<T>([NotNull] T? value, ...) { ... @this.ThrowNull(...); ... }
   }
   ```
-- "Language-like" functional helpers are lowercase: `caf()`, `then()`, `mutate()`, `tap()`.
+- "Language-like" functional helpers are lowercase: `caf()`.
 
 ## Async
 
@@ -102,10 +101,6 @@ TReturn Read<TReturn>(Func<TReturn> func, TimeSpan? timeout = null)
 - `_docs/` subdirectories for co-located documentation.
 
 ## Tagged comments never in a doc comment
-
-The catalog's rules on [tagged todo comments](../01-universal-shared/code-standards/062-tagged-todo-comments.md) and on
-[when to break the rules](../01-universal-shared/code-standards/020-when-to-break-the-rules.md) put a comment about a
-whole member or type in its doc comment. Not in Compze:
 
 - **Never in a doc comment.** Doc comments are published, in a package's documentation file and on the website, and
   tagged comments are for us alone. Magnus, 2026-11-25: "We do NOT want our todo comments in published docs EVER."
