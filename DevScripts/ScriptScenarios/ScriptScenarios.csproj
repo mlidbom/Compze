@@ -16,7 +16,7 @@
    </ItemGroup>
    <ItemGroup>
       <!-- ScenarioSpecification<TOutcome> runs each scenario on a thread of its own, which xUnit awaits before the class's facts. -->
-      <PackageReference Include="xunit.v3.extensibility.core" Version="4.0.3" />
+      <PackageReference Include="xunit.v3.extensibility.core" Version="$(XUnitV3Version)" />
       <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
    </ItemGroup>
    <!-- What every scenario's repository gets of Compze's to run DevScripts' commands: DevScripts, and the files its commands read,

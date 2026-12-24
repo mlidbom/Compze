@@ -9,7 +9,7 @@
         so that only the specifications that compile a consumer's code take Roslyn, and those take none of the rest of Compze with it. -->
    <ItemGroup>
       <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0" />
-      <PackageReference Include="xunit.v3.extensibility.core" Version="4.0.3" />
+      <PackageReference Include="xunit.v3.extensibility.core" Version="$(XUnitV3Version)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />

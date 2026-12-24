@@ -1,3 +1,10 @@
 <Project>
   <Import Project="$(MSBuildThisFileDirectory)build/CompzeRestorePackages.props" />
+  <!-- The versions of the packages that the test projects run on: Microsoft.NET.Test.Sdk, which makes a project one that dotnet test
+       runs; xUnit's own, the xunit.v3 packages; and xunit.runner.visualstudio, which reports each test's result to dotnet test. -->
+  <PropertyGroup>
+    <MicrosoftNetTestSdkVersion>18.0.0</MicrosoftNetTestSdkVersion>
+    <XUnitV3Version>4.0.3</XUnitV3Version>
+    <XUnitRunnerVisualStudioVersion>4.0.2</XUnitRunnerVisualStudioVersion>
+  </PropertyGroup>
 </Project>

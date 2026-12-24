@@ -15,7 +15,7 @@
       <PackageReference Include="Serilog.Exceptions" Version="8.4.0" />
       <PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
       <PackageReference Include="Serilog.Sinks.Seq" Version="9.0.0" />
-      <PackageReference Include="xunit.v3.extensibility.core" Version="4.0.3" />
+      <PackageReference Include="xunit.v3.extensibility.core" Version="$(XUnitV3Version)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.DbPool" Version="$(CompzeDbPoolVersion)" />
