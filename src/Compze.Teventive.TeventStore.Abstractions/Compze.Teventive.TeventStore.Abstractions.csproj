@@ -26,11 +26,7 @@
       <PackageReference Include="Compze.Abstractions" Version="$(CompzeAbstractionsVersion)" />
       <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
    </ItemGroup>
-   <!-- Compze.Teventive — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' == 'true'">
-      <PackageReference Include="Compze.Teventive" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
+   <ItemGroup>
       <ProjectReference Include="..\Compze.Teventive\Compze.Teventive.csproj" />
    </ItemGroup>
 </Project>

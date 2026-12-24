@@ -22,46 +22,12 @@
    <ItemGroup>
       <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
    </ItemGroup>
-   <!-- Compze.DocumentDb — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' == 'true'">
-      <PackageReference Include="Compze.DocumentDb" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' != 'true'">
+   <ItemGroup>
       <ProjectReference Include="..\..\src\Compze.DocumentDb\Compze.DocumentDb.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tessaging — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
-      <PackageReference Include="Compze.Tessaging" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.MemoryImageStateStore — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' == 'true'">
-      <PackageReference Include="Compze.Teventive.MemoryImageStateStore" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore\Compze.Teventive.MemoryImageStateStore.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.MemoryImageStateStore.MemoryPack — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MemoryPack)' == 'true'">
-      <PackageReference Include="Compze.Teventive.MemoryImageStateStore.MemoryPack" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MemoryPack)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.MemoryPack\Compze.Teventive.MemoryImageStateStore.MemoryPack.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.MemoryImageStateStore.PostgreSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql)' == 'true'">
-      <PackageReference Include="Compze.Teventive.MemoryImageStateStore.PostgreSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.PostgreSql\Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.TeventStore — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore)' == 'true'">
-      <PackageReference Include="Compze.Teventive.TeventStore" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore\Compze.Teventive.TeventStore.csproj" />
    </ItemGroup>
 </Project>

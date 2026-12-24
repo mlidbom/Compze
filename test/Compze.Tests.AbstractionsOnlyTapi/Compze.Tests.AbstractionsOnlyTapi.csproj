@@ -6,11 +6,7 @@
       <IsPackable>false</IsPackable>
       <IsTestProject>false</IsTestProject>
    </PropertyGroup>
-   <!-- Compze.Tessaging.Abstractions — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' == 'true'">
-      <PackageReference Include="Compze.Tessaging.Abstractions" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' != 'true'">
+   <ItemGroup>
       <ProjectReference Include="..\..\src\Compze.Tessaging.Abstractions\Compze.Tessaging.Abstractions.csproj" />
    </ItemGroup>
 </Project>

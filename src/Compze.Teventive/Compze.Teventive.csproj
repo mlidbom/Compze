@@ -64,11 +64,7 @@
       <PackageReference Include="Compze.Abstractions" Version="$(CompzeAbstractionsVersion)" />
       <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
    </ItemGroup>
-   <!-- Compze.Tessaging.Abstractions — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' == 'true'">
-      <PackageReference Include="Compze.Tessaging.Abstractions" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' != 'true'">
+   <ItemGroup>
       <ProjectReference Include="..\Compze.Tessaging.Abstractions\Compze.Tessaging.Abstractions.csproj" />
    </ItemGroup>
 </Project>

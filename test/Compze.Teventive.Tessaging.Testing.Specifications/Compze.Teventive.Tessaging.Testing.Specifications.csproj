@@ -24,46 +24,12 @@
    <ItemGroup>
       <PackageReference Include="Compze.Abstractions" Version="$(CompzeAbstractionsVersion)" />
    </ItemGroup>
-   <!-- Compze.Serialization.Testing — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Testing)' == 'true'">
-      <PackageReference Include="Compze.Serialization.Testing" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Testing)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Serialization.Testing\Compze.Serialization.Testing.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tessaging.Abstractions — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' == 'true'">
-      <PackageReference Include="Compze.Tessaging.Abstractions" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Tessaging.Abstractions\Compze.Tessaging.Abstractions.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tessaging.Testing — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Testing)' == 'true'">
-      <PackageReference Include="Compze.Tessaging.Testing" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Testing)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Tessaging.Testing\Compze.Tessaging.Testing.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tests.Infrastructure — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">
-      <PackageReference Include="Compze.Tests.Infrastructure" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' != 'true'">
+   <ItemGroup>
       <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' == 'true'">
-      <PackageReference Include="Compze.Teventive" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Serialization.Testing\Compze.Serialization.Testing.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Tessaging.Abstractions\Compze.Tessaging.Abstractions.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Tessaging.Testing\Compze.Tessaging.Testing.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.Tessaging.Testing — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_Tessaging_Testing)' == 'true'">
-      <PackageReference Include="Compze.Teventive.Tessaging.Testing" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_Tessaging_Testing)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.Tessaging.Testing\Compze.Teventive.Tessaging.Testing.csproj" />
    </ItemGroup>
 </Project>
