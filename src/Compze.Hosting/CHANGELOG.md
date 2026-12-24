@@ -4,6 +4,23 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.114.0-alpha
+
+- **Requires Compze.Internals.Contracts 0.9.0 instead of Compze.Contracts, which it replaces.** It is for Compze's internal use. If
+  your code uses Compze.Contracts and got it only through this package, reference Compze.Contracts 0.8.0 yourself. The two work
+  side by side.
+- **A failed assertion throws an exception of another type, with the same .NET base type:** the `StateAssertionFailedException` or
+  `ArgumentAssertionFailedException` of `Compze.Internals.Contracts.Exceptions`, where it threw the one of
+  `Compze.Contracts.Exceptions`. A specification that names the first should name `InvalidOperationException`, and one that names
+  the second `ArgumentException`, which works before and after the upgrade. Unchanged, it compiles while another package still
+  brings in Compze.Contracts, and fails. A `catch` that names one of them catches nothing.
+- **Requires Compze.Infrastructure's packages at the versions that are built on Compze.Internals.Contracts,** the only change in
+  them. Raise those that you pin together with Compze's:
+  - Compze.Abstractions 0.111.0-alpha (was 0.110.0-alpha)
+  - Compze.Internals.Logging 0.77.0-alpha (was 0.76.0-alpha)
+  - Compze.Internals.SystemBX 0.111.0-alpha (was 0.110.0-alpha)
+  - Compze.Internals.TransactionsBX 0.80.0-alpha (was 0.79.0-alpha)
+
 ## 0.113.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

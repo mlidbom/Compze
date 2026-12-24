@@ -4,6 +4,17 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.114.0-alpha
+
+- **A failed assertion throws an exception of another type, with the same .NET base type:** the `StateAssertionFailedException` or
+  `ArgumentAssertionFailedException` of `Compze.Internals.Contracts.Exceptions`, where it threw the one of
+  `Compze.Contracts.Exceptions`. A specification that names the first should name `InvalidOperationException`, and one that names
+  the second `ArgumentException`, which works before and after the upgrade. Unchanged, it compiles while another package still
+  brings in Compze.Contracts, and fails. A `catch` that names one of them catches nothing.
+- **Requires Compze.Infrastructure's packages at the versions that are built on Compze.Internals.Contracts,** the only change in
+  them. Raise those that you pin together with Compze's:
+  - Compze.Internals.SystemBX 0.111.0-alpha (was 0.110.0-alpha)
+
 ## 0.113.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

@@ -4,6 +4,29 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.114.0-alpha
+
+- **Requires Compze.Internals.Contracts 0.9.0 instead of Compze.Contracts, which it replaces.** It is for Compze's internal use. If
+  your code uses Compze.Contracts and got it only through this package, reference Compze.Contracts 0.8.0 yourself. The two work
+  side by side.
+- **A failed assertion throws an exception of another type, with the same .NET base type:** the `StateAssertionFailedException` or
+  `ArgumentAssertionFailedException` of `Compze.Internals.Contracts.Exceptions`, where it threw the one of
+  `Compze.Contracts.Exceptions`. A specification that names the first should name `InvalidOperationException`, and one that names
+  the second `ArgumentException`, which works before and after the upgrade. Unchanged, it compiles while another package still
+  brings in Compze.Contracts, and fails. A `catch` that names one of them catches nothing.
+- **The type name of such an exception changes too, where this package tells you a handler's failure:** in
+  `TessageHandlerFailedException.OriginalExceptionType`, in `HandlingFailure.ExceptionType`, and in the inbox's column `ExceptionType`.
+  Failures stored before the upgrade keep the old name. The names are for showing and logging, and Compze compares them with nothing.
+- **Requires Compze.Infrastructure's packages at the versions that are built on Compze.Internals.Contracts,** the only change in
+  them. Raise those that you pin together with Compze's:
+  - Compze.Abstractions 0.111.0-alpha (was 0.110.0-alpha)
+  - Compze.Internals.Logging 0.77.0-alpha (was 0.76.0-alpha)
+  - Compze.Internals.Serialization 0.81.0-alpha (was 0.80.0-alpha)
+  - Compze.Internals.SystemBX 0.111.0-alpha (was 0.110.0-alpha)
+  - Compze.Internals.TransactionsBX 0.80.0-alpha (was 0.79.0-alpha)
+  - Compze.Internals.UnitOfWork 0.82.0-alpha (was 0.81.0-alpha)
+  - Compze.UnitOfWork 0.82.0-alpha (was 0.81.0-alpha)
+
 ## 0.113.0-alpha
 
 - **A tuery no longer fails when its connection is lost.** It concerns a tuery from one endpoint to another that is on its way, or
