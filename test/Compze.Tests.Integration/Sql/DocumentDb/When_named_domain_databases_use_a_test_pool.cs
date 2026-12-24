@@ -1,4 +1,3 @@
-using Compze.Contracts.Exceptions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DocumentDb.MicrosoftSql.Wiring;
@@ -78,7 +77,7 @@ public class When_named_domain_databases_use_a_test_pool
       TestEnv.SqlLayer.DeclareDatabase(builder.Registrar, "Hub");
 
       Action selectPool = () => TestEnv.SqlLayer.RegisterDbPool(builder.Registrar);
-      selectPool.Must().Throw<StateAssertionFailedException>().Which.Message.Must().Contain("before declaring any named domain database");
+      selectPool.Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("before declaring any named domain database");
    }
 
    [PCT] public void selecting_a_test_pool_after_a_database_declaration_with_a_connection_string_fails_during_registration()
@@ -87,7 +86,7 @@ public class When_named_domain_databases_use_a_test_pool
       TestEnv.SqlLayer.DeclareDatabase(builder.Registrar, "Hub", GetUnreachableServerConnectionString());
 
       Action selectPool = () => TestEnv.SqlLayer.RegisterDbPool(builder.Registrar);
-      selectPool.Must().Throw<StateAssertionFailedException>().Which.Message.Must().Contain("before declaring any named domain database");
+      selectPool.Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("before declaring any named domain database");
    }
 
    [PCT] public void declaring_a_database_of_another_sql_layer_than_the_pools_rejects_the_provider_mismatch()
