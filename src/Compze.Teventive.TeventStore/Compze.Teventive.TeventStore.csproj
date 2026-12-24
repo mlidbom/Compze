@@ -14,6 +14,7 @@
       <InternalsVisibleTo Include="Compze.Teventive.TeventStore.PostgreSql" />
    </ItemGroup>
    <ItemGroup>
+      <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="9.0.9" />
       <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
    </ItemGroup>
    <ItemGroup>
@@ -49,12 +50,12 @@
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true'">
       <ProjectReference Include="..\Compze.Internals.SystemBX\Compze.Internals.SystemBX.csproj" />
    </ItemGroup>
-   <!-- Compze.Tessaging — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
-      <PackageReference Include="Compze.Tessaging" Version="*-*" />
+   <!-- Compze.Tessaging.Abstractions — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' == 'true'">
+      <PackageReference Include="Compze.Tessaging.Abstractions" Version="*-*" />
    </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true'">
-      <ProjectReference Include="..\Compze.Tessaging\Compze.Tessaging.csproj" />
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' != 'true'">
+      <ProjectReference Include="..\Compze.Tessaging.Abstractions\Compze.Tessaging.Abstractions.csproj" />
    </ItemGroup>
    <!-- Compze.Teventive — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' == 'true'">
