@@ -22,8 +22,8 @@ processes is something he "will frigging love".
 - **Compze takes DbPool's packages at one explicit version,** `CompzeDbPoolVersion` in
   `CompzePackagesFromOtherRepositories.props`.
 - **Compze's CI starts the service with DbPool's GitHub action** `start-dbpool-service` since 2026-12-24, at the tag that
-  `build-and-test/action.yml` and `flake-hunt.yml` name: the tag is the service's version. A fix to how CI starts the
-  service, or its servers on Windows, is made in the action, by dbpool-head.
+  `build-and-test/action.yml` and `flake-hunt.yml` name: the tag is the service's version. It also starts the servers of
+  GitHub's images, on Linux too since 0.44.0-alpha. A fix to how CI starts either is made in the action, by dbpool-head.
 - **Compze pins the service tool** `compze-dbpool-service` in `.config/dotnet-tools.json` for DevScripts'
   `C-Measure-DatabaseServerConnections`. The comment at `CompzeDbPoolVersion` lists everything raised together.
 - **The test-database adapters stay in Compze.**

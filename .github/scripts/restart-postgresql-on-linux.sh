@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Both the initial setup and a flake hunt between runs need a server ready for DbPool on localhost.
+# A flake hunt restarts the server between its runs, and each run needs it ready for DbPool on localhost.
 set -e
 
 if [ "$1" = "--drop-pool-databases" ]; then
