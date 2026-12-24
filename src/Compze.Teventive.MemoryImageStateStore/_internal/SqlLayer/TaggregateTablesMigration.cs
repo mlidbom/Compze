@@ -1,7 +1,7 @@
-using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Internals.Serialization;
 using Compze.SerializedData;
+using Compze.Teventive._internal;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
 using Compze.Teventive.Taggregates;
 using Compze.Threading;
@@ -80,7 +80,7 @@ sealed class TaggregateTablesMigration
       {
          _tables = tables;
          _asStored = TaggregateSnapshotSerializer.At(from, tables._typeMap);
-         _asRead = IStoredJson.At(from, tables._typeMap, Option.IsNoneType);
+         _asRead = IStoredJson.At(from, tables._typeMap, OptionType.IsNone);
          _verify = verify;
       }
 
