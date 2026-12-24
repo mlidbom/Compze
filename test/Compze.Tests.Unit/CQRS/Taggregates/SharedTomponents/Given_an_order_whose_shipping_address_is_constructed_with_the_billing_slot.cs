@@ -1,4 +1,4 @@
-using Compze.Tests.Infrastructure.Teventive;
+using Compze.Tests.Common.Teventive;
 using Compze.Contracts.Exceptions;
 using Compze.Must;
 using Compze.Teventive;

@@ -10,6 +10,8 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
+using Compze.Tests.Common.Matrix;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.TeventStore.Wiring;
@@ -54,7 +56,7 @@ public class An_exactly_once_handler_holding_its_claim : UniversalTestBase
    {
       _host = MatrixEndpointHost.Create(_root);
       _writer = _host.RegisterEndpoint(new Writer(this), new MemoryImageDomainDatabaseEnvironment(_host.Environment));
-      _sender = _host.RegisterEndpoint(new Sender(this), new NamedDomainDatabaseEnvironment(_host.Environment, DomainDatabase));
+      _sender = _host.RegisterEndpoint(new Sender(this), MatrixStoreEndpointHost.CreateNamedDatabaseEnvironment(_host, DomainDatabase));
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -174,6 +176,6 @@ public class An_exactly_once_handler_holding_its_claim : UniversalTestBase
       public void Configure(EndpointBuilder builder) => _hostsEnvironment.Configure(builder);
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder builder) =>
-         builder.ConfigurePersistence(registrar => registrar.RegisterMatrixEndpointPersistence(DomainDatabase).RegisterTestMemoryImageSqlLayer());
+         builder.ConfigurePersistence(registrar => registrar.RegisterMatrixEndpointPersistence(DomainDatabase).RegisterMatrixStoreSqlLayers().RegisterTestMemoryImageSqlLayer());
    }
 }

@@ -1,4 +1,4 @@
-using Compze.Tests.Infrastructure.Teventive;
+using Compze.Tests.Common.Teventive;
 using Compze.Must;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive;

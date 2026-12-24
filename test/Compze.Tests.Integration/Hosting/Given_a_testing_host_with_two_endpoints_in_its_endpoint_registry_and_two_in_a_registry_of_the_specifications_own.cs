@@ -7,8 +7,8 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Hosting;
-using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tessaging.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Tests.Integration.Hosting.Given_two_best_effort_endpoints_conversing_in_typermedia;
 

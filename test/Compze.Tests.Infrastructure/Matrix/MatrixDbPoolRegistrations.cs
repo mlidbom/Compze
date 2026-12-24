@@ -31,9 +31,8 @@ public static class MatrixDbPoolRegistrations
          @this.RegisterMatrixDbPoolIfNeeded((TimeSpan?)reservationLength, schemas, durability);
 
       ///<summary>Registers the current test's database pool on this root, whose databases each have one pooled connection, and whose endpoints<br/>
-      /// create their tables, as production does: a second writer can complete only after the first released it. Hosts that reuse the root,<br/>
-      /// <see cref="MatrixEndpointHost.Create(Compze.DependencyInjection.Abstractions.IDependencyInjectionContainer)"/>, get the same<br/>
-      /// databases each time.</summary>
+      /// create their tables, as production does: a second writer can complete only after the first released it. Endpoint hosts that<br/>
+      /// reuse the root get the same databases each time.</summary>
       public IComponentRegistrar RegisterSingleConnectionMatrixDbPool() =>
          @this.RegisterMatrixDbPoolWithConnectionLimit(1);
 

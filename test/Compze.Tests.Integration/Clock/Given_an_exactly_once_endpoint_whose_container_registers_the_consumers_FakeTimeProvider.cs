@@ -9,6 +9,7 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tests.Common.Matrix;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
@@ -42,7 +43,7 @@ public class Given_an_exactly_once_endpoint_whose_container_registers_the_consum
 
    protected override async Task InitializeAsyncInternal()
    {
-      _host = MatrixEndpointHost.Create(_root);
+      _host = MatrixStoreEndpointHost.Create(_root);
       _scopes = _host.RegisterEndpoint(new Subscriptions(this)).ServiceLocator.Resolve<IScopeFactory>();
       await _host.StartAsync();
    }

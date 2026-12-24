@@ -12,7 +12,8 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
 using static Compze.Must.MustActions;
 using static Compze.Tests.Integration.Hosting.Given_two_best_effort_endpoints_conversing_in_typermedia;
-using Compze.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 // ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles

@@ -10,7 +10,8 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
-using Compze.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 

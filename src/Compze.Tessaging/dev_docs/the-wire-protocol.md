@@ -1,6 +1,6 @@
 # The wire protocol
 
-Compze's transports, named pipes and TCP, speak one wire, at version 6 (`ExchangeFraming.Version`). A connection carries
+Compze's transports, named pipes and TCP, speak one wire, at version 7 (`ExchangeFraming.Version`). A connection carries
 many calls at once: each request has an exchange id, a client writes its next request as soon as the preceding frame has
 been written, the server reads it even while earlier handlers run, and whichever handler finishes first sends its response
 first. The transport-neutral classes are in `Compze.Tessaging._private.Transport.FramedConnections`.
@@ -13,7 +13,7 @@ first. The transport-neutral classes are in `Compze.Tessaging._private.Transport
 - **The server's acceptance:** `CPZE`, its version byte and a positive uint16 little-endian maximum number of
   outstanding requests. The handshake completes before any application frame. A bad preface closes the connection without
   dispatch.
-- **A named pipe's name** is `Compze.v6.` and a GUID, made from the same constant as the version byte.
+- **A named pipe's name** is `Compze.v7.` and a GUID, made from the same constant as the version byte.
 - **The client instance id** identifies the lifetime of the transport client across reconnects, including a pure client
   with no `EndpointId`. It grants no authority.
 
@@ -39,6 +39,8 @@ its ids run out, and drained, without wrapping the counter.
 - **A best-effort tevent, kind 7,** ends, after its body, with two more length-prefixed UTF-8 strings: the publishing
   endpoint's id and its instance id, a version-7 GUID (`EndpointInstance`). A subscriber orders a publisher's instances by
   it: [best-effort delivery across a publisher's instances](best-effort-delivery-across-a-publishers-instances.md).
+- **Outcome 2, the handler's failure,** carries, after its failure type and detail as an outcome 5 response has them, the
+  message of the exception that failed the call, a length-prefixed UTF-8 string.
 - **Outcome 7, a rejection pending a predecessor,** carries, after its failure type and detail as an outcome 5 response
   has them, the sequence number of the last tessage the receiver's inbox admitted from the sender, an int64.
 

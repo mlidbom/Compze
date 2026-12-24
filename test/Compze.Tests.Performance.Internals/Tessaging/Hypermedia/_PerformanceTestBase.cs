@@ -8,6 +8,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tests.Performance.Internals.Tessaging.Hypermedia;
 

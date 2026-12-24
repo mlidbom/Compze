@@ -92,6 +92,10 @@ public class Given_an_endpoint_navigating_the_typermedia_it_serves_itself : Univ
       (await InvokingAsync(() => _navigator.PostAsync(new ThrowingLoopbackTommand())).Must().ThrowAsync<TessageHandlerFailedException>())
       .Which.Message.Must().Contain(HandlerErrorMessage);
 
+   [PCT] public async Task a_handler_that_throws_fails_the_navigation_with_an_exception_that_gives_the_message_of_the_handlers_exception_alone() =>
+      (await InvokingAsync(() => _navigator.PostAsync(new ThrowingLoopbackTommand())).Must().ThrowAsync<TessageHandlerFailedException>())
+      .Which.OriginalExceptionMessage.Must().Be(HandlerErrorMessage);
+
    [PCT] public async Task a_type_the_other_endpoint_serves_too_is_executed_by_the_navigating_endpoint() =>
       (await _navigator.GetAsync(new SharedTuery())).Message.Must().Be("from the navigating endpoint");
 
@@ -107,6 +111,10 @@ public class Given_an_endpoint_navigating_the_typermedia_it_serves_itself : Univ
    [PCT] public void a_handler_that_throws_fails_the_synchronous_navigation_with_TessageHandlerFailedException_holding_the_handlers_exception() =>
       Invoking(() => _navigator.Post(new ThrowingLoopbackTommand())).Must().Throw<TessageHandlerFailedException>()
                                                                                        .Which.Message.Must().Contain(HandlerErrorMessage);
+
+   [PCT] public void a_handler_that_throws_fails_the_synchronous_navigation_with_an_exception_that_gives_the_message_of_the_handlers_exception_alone() =>
+      Invoking(() => _navigator.Post(new ThrowingLoopbackTommand())).Must().Throw<TessageHandlerFailedException>()
+                                                                                       .Which.OriginalExceptionMessage.Must().Be(HandlerErrorMessage);
 
    [PCT] public void a_type_the_other_endpoint_serves_too_is_executed_synchronously_by_the_navigating_endpoint() =>
       _navigator.Get(new SharedTuery()).Message.Must().Be("from the navigating endpoint");

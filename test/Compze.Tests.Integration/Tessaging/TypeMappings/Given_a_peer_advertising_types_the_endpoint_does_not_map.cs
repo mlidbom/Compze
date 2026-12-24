@@ -1,4 +1,3 @@
-using Compze.Tests.Infrastructure.Matrix;
 using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -7,8 +6,9 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
-using Compze.Tests.Common;
-using Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
+using Compze.Tessaging.Tests.Infrastructure;
+using Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
@@ -35,7 +35,7 @@ public class Given_a_peer_advertising_types_the_endpoint_does_not_map : Universa
    public Given_a_peer_advertising_types_the_endpoint_does_not_map()
    {
       _host = MatrixEndpointHost.Create();
-      _endpoint = _host.RegisterEndpoint(new CommonMappingsEndpoint());
+      _endpoint = _host.RegisterEndpoint(new SharedTessagesEndpoint());
       _host.RegisterEndpoint(new IntegrationTeventSubscriber(this));
    }
 
@@ -54,12 +54,12 @@ public class Given_a_peer_advertising_types_the_endpoint_does_not_map : Universa
 
    [PCT] public void the_peer_receives_the_tevent_the_endpoint_publishes_of_a_type_the_endpoint_maps() => _receivedSequenceNumbers.Must().SequenceEqual([1]);
 
-   class CommonMappingsEndpoint : BestEffortEndpointDeclaration<CommonMappingsEndpoint>, IEndpointIdentity
+   class SharedTessagesEndpoint : BestEffortEndpointDeclaration<SharedTessagesEndpoint>, IEndpointIdentity
    {
-      public static string Name => "CommonMappingsEndpoint";
+      public static string Name => "SharedTessagesEndpoint";
       public static EndpointId Id { get; } = new(Guid.Parse("9D2A6C14-E583-4B7F-A06D-3F81B5C9E247"));
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireCommonTestTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingTestTypeMappings();
    }
 
    class IntegrationTeventSubscriber(Given_a_peer_advertising_types_the_endpoint_does_not_map specification)

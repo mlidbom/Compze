@@ -13,17 +13,14 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tests.Common;
+using Compze.Tessaging.Tests.Infrastructure.Wiring;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using Compze.Tests.Integration.InProcess;
-using Compze.Teventive.MemoryImageStateStore;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
 using Compze.UnitOfWork;
-using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -157,30 +154,6 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       {
          public TessageId Id { get; } = TessageId.New();
       }
-   }
-
-   public class after_a_taggregate_of_a_memory_image_state_store_publishes_a_tevent : Given_a_container_composing_a_LocalTessagingEngine
-   {
-      readonly List<IStoredVocabTevent> _taggregateInterfaceDeliveries = [];
-      readonly List<IStoredVocabTevent<IStoredVocabTevent>> _wrappedTaggregateInterfaceDeliveries = [];
-
-      public after_a_taggregate_of_a_memory_image_state_store_publishes_a_tevent()
-      {
-         //A taggregate's tevent declares no delivery guarantee of its own, so synchronous handlers subscribe to it, and the taggregate publishes it synchronously.
-         ComposeContainerWithEngine(components => components.RequireIntegrationTestTypeMappings()
-                                                            .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))),
-                                    engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
-                                       .ForTevent((IStoredVocabTevent tevent) => _taggregateInterfaceDeliveries.Add(tevent))
-                                       .ForTevent((IStoredVocabTevent<IStoredVocabTevent> wrappedTevent) => _wrappedTaggregateInterfaceDeliveries.Add(wrappedTevent))));
-
-         Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => StoredVocab.Create(unitOfWork.TaggregateStoreUpdater(), EntityId.New(), "taberu"));
-      }
-
-      [PCT] public void the_subscriber_to_the_taggregates_tevent_interface_receives_the_tevent_the_taggregate_published() =>
-         _taggregateInterfaceDeliveries.Single().Must().Satisfy(it => it is IStoredVocabTevent.Created { Question: "taberu" });
-
-      [PCT] public void the_subscriber_to_the_taggregates_wrapper_tevent_interface_receives_the_wrapper_of_that_same_tevent() =>
-         _wrappedTaggregateInterfaceDeliveries.Single().Tevent.Must().ReferenceEqual(_taggregateInterfaceDeliveries.Single());
    }
 
    public class after_publishing_a_tevent_inside_a_transaction_that_rolls_back : Given_a_container_composing_a_LocalTessagingEngine
