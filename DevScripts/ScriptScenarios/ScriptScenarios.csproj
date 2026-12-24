@@ -20,7 +20,7 @@
       <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
    </ItemGroup>
    <!-- What every scenario's repository gets of Compze's to run DevScripts' commands: DevScripts, and the files its commands read,
-        global.json, .gitattributes and the tools' manifest, with FlexRef and DocFX. Copied into the output folder of each project that
+        global.json, .gitattributes and the tools' manifest, with DocFX. Copied into the output folder of each project that
         references this one, under ScenarioRepositoryFiles, which a scenario's repository copies whole; so a change to them is a change
         to the specifications' inputs, which C-Test runs them again for. And the script that runs a DevScripts command there, under
         ScenarioHarness. -->

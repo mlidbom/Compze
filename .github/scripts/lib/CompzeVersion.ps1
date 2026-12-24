@@ -8,10 +8,6 @@
 
 $script:CompzeVersionFile = 'CompzeVersion.props'
 
-# The version of a package that is packable for local use only, such as test/Compze.Tests.Infrastructure: no release
-# publishes it.
-$script:LocalOnlyPackageVersion = '0.0.0-not-published-to-nuget'
-
 function Read-CompzeVersion([string]$CompzeVersionFileText) {
     # The version that the text of CompzeVersion.props sets; $null for no text, as at a commit that has no such file.
     if (-not $CompzeVersionFileText) { return $null }
@@ -23,13 +19,9 @@ function Read-CompzeVersion([string]$CompzeVersionFileText) {
 function Get-PublishedPackageVersion([string]$ProjectFileText, [string]$CompzeVersion) {
     # The version at which releases publish the package of a project src/<PackageId>/<PackageId>.csproj, from the text of
     # its project file and the version CompzeVersion.props sets at the same commit: the version the project file states,
-    # if it states one, and Compze's version otherwise. $null for a project no release publishes: one that isn't packable,
-    # or is packable for local use only.
+    # if it states one, and Compze's version otherwise. $null for a project no release publishes: one that isn't packable.
     $statedVersion = [regex]::Match($ProjectFileText, '<Version>([^<]+)</Version>')
-    if ($statedVersion.Success) {
-        if ($statedVersion.Groups[1].Value.Trim() -eq $script:LocalOnlyPackageVersion) { return $null }
-        return $statedVersion.Groups[1].Value.Trim()
-    }
+    if ($statedVersion.Success) { return $statedVersion.Groups[1].Value.Trim() }
     if ($ProjectFileText -match '<IsPackable>\s*false\s*</IsPackable>') { return $null }
     return $CompzeVersion
 }

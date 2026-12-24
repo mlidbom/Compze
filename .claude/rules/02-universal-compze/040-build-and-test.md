@@ -73,9 +73,9 @@ stopwatch: `dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --fi
 - Format: `PersistenceLayer:DIContainer:Transport` (one combination per line, `#` to comment out)
 - Default active combinations: `MySql:Microsoft` with each transport: `NamedPipes` and `Tcp`, the fastest of the server
   layers in a run of the suite on each, 2026-12-05. CI tests every pair of pluggable components on each operating
-  system. Linux starts the Ubuntu runner's PostgreSQL and MySQL and runs SQL Server in a service container.
-  Both start the DbPool service with DbPool's GitHub action `start-dbpool-service`, which on Windows first starts the
-  runner's PostgreSQL or SQL Server LocalDB. `.github/scripts/lib/CiTestJobs.ps1` declares the jobs and says why these.
+  system. Both start the DbPool service with DbPool's GitHub action `start-dbpool-service`, which first starts the
+  runner's own server: PostgreSQL or MySQL on Linux, PostgreSQL or SQL Server LocalDB on Windows. SQL Server on Linux runs
+  in a service container. `.github/scripts/lib/CiTestJobs.ps1` declares the jobs and says why these.
 - What the DbPool service lends right now, and to which process: `compze-dbpool-service status`, or
   `compze-dbpool-service status --service threadripper:7531` for threadripper's.
 

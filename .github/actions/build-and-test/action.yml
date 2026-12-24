@@ -60,7 +60,7 @@ runs:
         servers=$(cut -d: -f1 src/TestUsingPluggableComponentCombinations | grep -xE 'MsSql|MySql|PgSql' | sort -u | tr '\n' ' ' || true)
         echo "servers=$servers" >> "$GITHUB_OUTPUT"
 
-    # Of the tools .config/dotnet-tools.json names, the script specifications' scenarios run DevScripts with FlexRef and DocFX.
+    # Of the tools .config/dotnet-tools.json names, the script specifications' scenarios run DevScripts with DocFX.
     # The tests' DbPool service is not the one named there: the step "Start the DbPool service" installs its own.
     - name: Restore the repository's dotnet tools
       shell: bash
@@ -89,16 +89,21 @@ runs:
             exit 1 ;;
         esac
 
-    # The PostgreSQL, MySQL and SQL Server tests reserve their databases from it. On Windows the action first starts the servers,
-    # the PostgreSQL and the SQL Server LocalDB of GitHub's image; on Linux the job has started them. The tag is the service's
-    # version: CompzeDbPoolVersion in CompzePackagesFromOtherRepositories.props says what is raised with it. The service's log is
-    # printed after the tests.
+    # The PostgreSQL, MySQL and SQL Server tests reserve their databases from it. The action first starts the servers that GitHub's
+    # image has: PostgreSQL and MySQL on Linux, PostgreSQL and SQL Server LocalDB on Windows. On Linux, SQL Server is the job's, in a
+    # service container. The tag is the service's version: CompzeDbPoolVersion in CompzePackagesFromOtherRepositories.props says what
+    # is raised with it. The service's log is printed after the tests.
     - name: Start the DbPool service
       id: dbpool-service
       if: steps.components.outputs.servers != ''
-      uses: mlidbom/Compze.DbPool/.github/actions/start-dbpool-service@v0.43.0-alpha
+      uses: mlidbom/Compze.DbPool/.github/actions/start-dbpool-service@v0.45.0-alpha
       with:
         servers: ${{ steps.components.outputs.servers }}
+
+    - name: Have PostgreSQL log lock waits and slow statements
+      if: runner.os == 'Linux' && contains(steps.components.outputs.servers, 'PgSql')
+      shell: bash
+      run: bash .github/scripts/log-postgresql-lock-waits-and-slow-statements-on-linux.sh
 
     - name: Test
       shell: bash

@@ -23,7 +23,8 @@ A .NET framework for building expressive domains through:
 - **Language**: C# (.NET 11; `global.json` at the repository root pins the SDK)
 - **Testing**: xUnit v3 (via `Compze.xUnit`, `Compze.xUnitBDD`, `Compze.xUnitMatrix`)
 - **Build System**: MSBuild (.NET SDK), solution file: `Compze.AllProjects.slnx`
-- **References**: FlexRef — auto-switches between `ProjectReference` and `PackageReference` depending on which projects are in the current solution
+- **References**: `ProjectReference` between Compze's own projects, and `PackageReference` to the other fprojs' packages, at the
+  versions `CompzePackagesFromOtherRepositories.props` sets
 - **Dependency Injection**: Pluggable (Microsoft DI, Autofac)
 - **Persistence**: Pluggable (SQL Server, PostgreSQL, MySQL)
 - **Serialization**: Compze's serializer, on System.Text.Json

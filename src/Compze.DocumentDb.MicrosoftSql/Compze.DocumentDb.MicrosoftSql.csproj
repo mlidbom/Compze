@@ -19,11 +19,7 @@
       <PackageReference Include="Compze.Internals.Sql.SerializedData" Version="$(CompzeInternalsSqlVersion)" />
       <PackageReference Include="Compze.Internals.Sql.MicrosoftSql" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
-   <!-- Compze.DocumentDb — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' == 'true'">
-      <PackageReference Include="Compze.DocumentDb" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' != 'true'">
+   <ItemGroup>
       <ProjectReference Include="..\Compze.DocumentDb\Compze.DocumentDb.csproj" />
    </ItemGroup>
 </Project>

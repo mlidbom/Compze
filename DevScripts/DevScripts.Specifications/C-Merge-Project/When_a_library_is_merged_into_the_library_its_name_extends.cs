@@ -8,7 +8,7 @@ namespace DevScripts.Specifications.C_Merge_Project;
 /// Compze.Library.Testing, beside Compze.Library in the flat layout, uses the internals of Compze.Library and Compze.Core, references<br/>
 /// a package, has code in a subfolder, <c>Fakes</c>, and an NCrunch project file. Compze.Library.Specifications uses its internals, and<br/>
 /// Compze.Application references both it and Compze.Library. Compze.Library.slnx holds Compze.Library, it and the specifications.<br/>
-/// FlexRef is synced. C-Merge-Project merges it into its parent by name, Compze.Library.
+/// C-Merge-Project merges it into its parent by name, Compze.Library.
 /// </summary>
 [VerifyRepositoryAfterCommand]
 public class When_a_library_is_merged_into_the_library_its_name_extends : DevScriptsCommandSpecification
@@ -34,7 +34,6 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
       application.References(testing);
       application.References(library);
       repository.AddSolution("Compze.Library.slnx", library, testing, specifications);
-      repository.SyncFlexRef();
       repository.Commit("The sprojs");
    });
 
@@ -62,9 +61,8 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
       TextOf("test/Compze.Library.Specifications/Compze.Library.Specifications.csproj").Must().Satisfy(it => !it.Contains("Compze.Library.Testing", StringComparison.Ordinal)
                                                                                                          && it.Contains(@"<ProjectReference Include=""..\..\src\Compze.Library\Compze.Library.csproj"" />", StringComparison.Ordinal));
 
-   [XF] public void the_library_flex_references_what_it_referenced() =>
-      TextOf(LibraryProjectFile).Must().Satisfy(it => it.Contains("<!-- Compze.Core — flex reference -->", StringComparison.Ordinal)
-                                                     && it.Contains(@"<ProjectReference Include=""..\Compze.Core\Compze.Core.csproj"" />", StringComparison.Ordinal));
+   [XF] public void the_library_references_what_it_referenced() =>
+      TextOf(LibraryProjectFile).Must().Contain(@"<ProjectReference Include=""..\Compze.Core\Compze.Core.csproj"" />");
 
    [XF] public void the_library_does_not_reference_itself() => TextOf(LibraryProjectFile).Must().Satisfy(it => !it.Contains(@"Compze.Library\Compze.Library.csproj", StringComparison.Ordinal));
 
@@ -79,11 +77,7 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
       TextOf("src/Compze.Core/Compze.Core.csproj").Must().Satisfy(it => it.Contains("""<InternalsVisibleTo Include="Compze.Library" />""", StringComparison.Ordinal)
                                                                        && !it.Contains("Compze.Library.Testing", StringComparison.Ordinal));
 
-   [XF] public void Directory_Build_props_has_no_FlexRef_property_for_it() => TextOf("Directory.Build.props").Must().Satisfy(it => !it.Contains("Compze_Library_Testing", StringComparison.Ordinal));
-
-   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.PostCommandFlexRefSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
-
-   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.PostSyncCsprojCheck.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.PostCommandCsprojCheck.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
    [XF] public void the_solution_builds() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 
@@ -123,8 +117,8 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
       [XF] public void its_code_files_move_into_that_folder_of_the_other_library_s() =>
          Outcome.Repository.Files.Must().Satisfy(it => it.Contains("src/Compze.Core/Testing/Compze.Library.Testing.cs") && it.Contains("src/Compze.Core/Testing/Fakes/Fake.cs"));
 
-      [XF] public void the_other_library_flex_references_what_it_referenced() =>
-         TextOf("src/Compze.Core/Compze.Core.csproj").Must().Satisfy(it => it.Contains("<!-- Compze.Library — flex reference -->", StringComparison.Ordinal)
+      [XF] public void the_other_library_references_what_it_referenced() =>
+         TextOf("src/Compze.Core/Compze.Core.csproj").Must().Satisfy(it => it.Contains(@"<ProjectReference Include=""..\Compze.Library\Compze.Library.csproj"" />", StringComparison.Ordinal)
                                                                           && !it.Contains("Compze.Library.Testing", StringComparison.Ordinal));
 
       [XF] public void the_grant_of_access_to_internals_that_named_it_names_the_other_library_instead() =>

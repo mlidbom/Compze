@@ -24,7 +24,6 @@ Discover all commands: `C-Get-Commands` or `C-<Tab>` in PowerShell.
 | `C-Merge-Project` | Merge projects |
 | `C-Export-ProjectsWithHistory` | Copy projects, with their history and release tags, into a repository of their own |
 | `C-Replace-ProjectsWithPackages` | Delete projects that moved out, and have their users take the packages released from there |
-| `C-FlexRef-Sync` | Sync FlexRef infrastructure after reference changes |
 | `C-Validate-SolutionStructure` | Validate solution structure |
 | `C-Prepare-Release` | Raise Compze's one version, and move each package's changelog entry files into its changelog, for the next release |
 | `C-SimulateRelease` | Check a prepared release as the release workflow will, publishing nothing |

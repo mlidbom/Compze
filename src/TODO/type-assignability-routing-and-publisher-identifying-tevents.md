@@ -204,7 +204,7 @@ unhandled-tevent ignore configuration is translated the same way subscriptions a
 - Specified at the bus surface: inner-typed and wrapper-typed subscribers receive the same tevent (invariant
   4), the wrapper subscriber gets the wrapper itself, and an unwrapped publish reaches wrapper-typed
   subscribers through the auto-created wrapper
-  (`test/Compze.Tests.Integration/Engine/Given_a_container_composing_a_LocalTessagingEngine.cs`).
+  (`test/Compze.Tessaging.IntegrationSpecifications/Engine/Given_a_container_composing_a_LocalTessagingEngine.cs`).
 - Standing perf note at the routing site remains: `//performance: Use static caching trick.` (the
   assignability walk rebuilds the handler list on every publish).
 

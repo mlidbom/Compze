@@ -6,7 +6,7 @@ namespace DevScripts.Specifications.C_Create_Project;
 
 /// <summary>
 /// Compze.Library and Compze.Other are each in a solution folder of their own in Compze.AllProjects.slnx, and each in a solution of<br/>
-/// its own, Compze.Library.slnx and Compze.Other.slnx. FlexRef is synced. C-Create-Project creates Compze.Library.Testing, whose<br/>
+/// its own, Compze.Library.slnx and Compze.Other.slnx. C-Create-Project creates Compze.Library.Testing, whose<br/>
 /// neighbour, the sproj whose name shares the most leading parts with its name, is Compze.Library.
 /// </summary>
 [VerifyRepositoryAfterCommand]
@@ -18,7 +18,6 @@ public class When_a_library_is_created_whose_name_extends_another_s : DevScripts
       var other = repository.AddLibrary("Compze.Other", solutionFolder: "/Compze.Other/");
       repository.AddSolution("Compze.Library.slnx", library);
       repository.AddSolution("Compze.Other.slnx", other);
-      repository.SyncFlexRef();
       repository.Commit("The sprojs");
    });
 
@@ -50,11 +49,7 @@ public class When_a_library_is_created_whose_name_extends_another_s : DevScripts
    [XF] public void a_solution_that_does_not_hold_its_neighbour_does_not_list_it() =>
       TextOf("Compze.Other.slnx").Must().Be(Lines("<Solution>", """  <Project Path="src/Compze.Other/Compze.Other.csproj" />""", "</Solution>", ""));
 
-   [XF] public void Directory_Build_props_has_FlexRef_s_property_for_it() => TextOf("Directory.Build.props").Must().Contain("<UsePackageReference_Compze_Library_Testing ");
-
-   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.PostCommandFlexRefSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
-
-   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.PostSyncCsprojCheck.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.PostCommandCsprojCheck.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
    [XF] public void the_solution_builds() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 
@@ -109,7 +104,6 @@ public class When_a_library_is_created_whose_name_extends_another_s : DevScripts
 
          [XF] public void the_solution_builds_with_the_reference() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 
-         [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change_after_it() => Outcome.PostCommandFlexRefSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
       }
    }
 

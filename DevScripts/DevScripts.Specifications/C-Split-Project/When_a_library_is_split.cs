@@ -5,8 +5,8 @@ using DevScripts.Specifications.Scenarios;
 namespace DevScripts.Specifications.C_Split_Project;
 
 /// <summary>
-/// Compze.Library flex references Compze.Core, references a package, and has code in a subfolder, <c>Testing</c>. Compze.Application<br/>
-/// references it. Compze.Library.slnx holds Compze.Library. FlexRef is synced. C-Split-Project splits Compze.Library.Testing off<br/>
+/// Compze.Library references Compze.Core and a package, and has code in a subfolder, <c>Testing</c>. Compze.Application<br/>
+/// references it. Compze.Library.slnx holds Compze.Library. C-Split-Project splits Compze.Library.Testing off<br/>
 /// Compze.Library, with <c>-SplitProjectReferencesSourceProject</c>.
 /// </summary>
 [VerifyRepositoryAfterCommand]
@@ -27,7 +27,6 @@ public class When_a_library_is_split : DevScriptsCommandSpecification
       library.AddClass("Testing/Fake.cs", "Fake");
       application.References(library);
       repository.AddSolution("Compze.Library.slnx", library);
-      repository.SyncFlexRef();
       repository.Commit("The sprojs");
    });
 
@@ -46,23 +45,18 @@ public class When_a_library_is_split : DevScriptsCommandSpecification
       new { Outcome.Repository.Folders, Outcome.Repository.Files }.Must().Satisfy(it => it.Files.Contains("src/Compze.Library.Testing/Fake.cs")
                                                                                      && !it.Folders.Contains("src/Compze.Library/Testing"));
 
-   [XF] public void it_flex_references_what_the_library_references() =>
-      TextOf(SplitProjectFile).Must().Satisfy(it => it.Contains("<!-- Compze.Core — flex reference -->", StringComparison.Ordinal)
-                                                   && it.Contains(@"<ProjectReference Include=""..\Compze.Core\Compze.Core.csproj"" />", StringComparison.Ordinal));
+   [XF] public void it_references_what_the_library_references() =>
+      TextOf(SplitProjectFile).Must().Contain(@"<ProjectReference Include=""..\Compze.Core\Compze.Core.csproj"" />");
 
    [XF] public void it_references_the_library_s_package() => TextOf(SplitProjectFile).Must().Contain($"""<PackageReference Include="{PackageId}" Version="18.12.1" />""");
 
-   [XF] public void it_flex_references_the_library() =>
-      TextOf(SplitProjectFile).Must().Satisfy(it => it.Contains("<!-- Compze.Library — flex reference -->", StringComparison.Ordinal)
-                                                   && it.Contains(@"<ProjectReference Include=""..\Compze.Library\Compze.Library.csproj"" />", StringComparison.Ordinal));
+   [XF] public void it_references_the_library() =>
+      TextOf(SplitProjectFile).Must().Contain(@"<ProjectReference Include=""..\Compze.Library\Compze.Library.csproj"" />");
 
-   [XF] public void a_sproj_that_references_the_library_flex_references_the_split_library_too() =>
-      TextOf("src/Compze.Application/Compze.Application.csproj").Must().Satisfy(it => it.Contains("<!-- Compze.Library.Testing — flex reference -->", StringComparison.Ordinal)
-                                                                                   && it.Contains(@"<ProjectReference Include=""..\Compze.Library.Testing\Compze.Library.Testing.csproj"" />", StringComparison.Ordinal));
+   [XF] public void a_sproj_that_references_the_library_references_the_split_library_too() =>
+      TextOf("src/Compze.Application/Compze.Application.csproj").Must().Contain(@"<ProjectReference Include=""..\Compze.Library.Testing\Compze.Library.Testing.csproj"" />");
 
-   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.PostCommandFlexRefSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
-
-   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.PostSyncCsprojCheck.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.PostCommandCsprojCheck.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
    [XF] public void the_solution_builds() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 
@@ -87,9 +81,8 @@ public class When_a_library_is_split : DevScriptsCommandSpecification
    {
       protected override string CommandLine => "C-Split-Project -SourceProject Compze.Library -SplitProject Compze.Library.Testing -SourceProjectReferencesSplitProject";
 
-      [XF] public void the_library_flex_references_the_split_library() =>
-         TextOf("src/Compze.Library/Compze.Library.csproj").Must().Satisfy(it => it.Contains("<!-- Compze.Library.Testing — flex reference -->", StringComparison.Ordinal)
-                                                                                && it.Contains(@"<ProjectReference Include=""..\Compze.Library.Testing\Compze.Library.Testing.csproj"" />", StringComparison.Ordinal));
+      [XF] public void the_library_references_the_split_library() =>
+         TextOf("src/Compze.Library/Compze.Library.csproj").Must().Contain(@"<ProjectReference Include=""..\Compze.Library.Testing\Compze.Library.Testing.csproj"" />");
 
       [XF] public void the_split_library_does_not_reference_the_library() => TextOf(SplitProjectFile).Must().Satisfy(it => !it.Contains(@"Compze.Library\Compze.Library.csproj", StringComparison.Ordinal));
 

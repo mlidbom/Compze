@@ -19,8 +19,8 @@ preparation can start the moment the preceding one is on main.
 
 Every release publishes every Compze package, about 50, at one version, the one `CompzeVersion.props` sets, whatever
 changed (Magnus, 2026-12-18, topic `b31487ed146f4a018724239fe21d2bc7`). A consumer upgrades them together, all to one
-version. No project file states a version of its own. On main the version is the one last released. Compze.Utilities,
-Compze.DbPool and Compze.Build.FlexRef keep versions of their own: Compze takes theirs as
+version. No project file states a version of its own. On main the version is the one last released. The other
+Compze.* fprojs, such as Compze.Utilities and Compze.DbPool, keep versions of their own: Compze takes theirs as
 `CompzePackagesFromOtherRepositories.props` sets them.
 
 **Raise the minor version when any package changes something a consumer meets, the patch version otherwise**

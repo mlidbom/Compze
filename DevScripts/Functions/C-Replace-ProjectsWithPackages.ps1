@@ -9,15 +9,14 @@ function C-Replace-ProjectsWithPackages {
     The second half of moving projects out of Compze, once the destination repository has released their packages: the
     first half is C-Export-ProjectsWithHistory.
 
-    1. Removes each project from every .slnx file, and deletes its folder.
-    2. Replaces each flex reference to one of them, in every project file of the repository, with a PackageReference at
+    1. Replaces each ProjectReference to one of them, in every project file of the repository, with a PackageReference at
        the version -PackageVersion gives its package: a version, or an MSBuild property such as
-       '$(CompzeThreadingVersion)' that sets it in one place for all. A plain ProjectReference to one of them, such as to
-       a moved test project, which no package replaces, is removed.
-    3. Runs C-FlexRef-Sync, so that FlexRef's properties, conditions and NCrunch solutions no longer name the projects.
+       '$(CompzeThreadingVersion)' that sets it in one place for all. A reference to one that isn't packable, such as a
+       moved test project, which no package replaces, is removed.
+    2. Removes each project from every .slnx file, and deletes its folder.
 
-    FlexRef's own sync would turn such a flex reference into its PackageReference too, but at the flex reference's
-    floating version, *-*: this pins it.
+    Fails, changing nothing, when a project that stays references a packable one that -PackageVersion gives no version,
+    and names both.
 
     .PARAMETER Project
     The projects that moved, by name.
@@ -46,27 +45,15 @@ function C-Replace-ProjectsWithPackages {
     $remainingProjectFiles = @(Get-CsprojFiles -Path $script:CompzeRoot |
                                    Where-Object { $Project -notcontains $_.BaseName -and $_.FullName -notmatch '[\\/](\.claude-shared|node_modules|bin|obj)[\\/]' })
 
-    $missingVersions = [Collections.Generic.SortedSet[string]]::new()
-    $recordMissingVersion = {
-        param($PackageId, $ProjectPath)
-        if ($Project -contains [IO.Path]::GetFileNameWithoutExtension($ProjectPath) -and -not $PackageVersion.ContainsKey($PackageId)) { [void]$missingVersions.Add($PackageId) }
-        return $null
-    }.GetNewClosure()
-    foreach ($projectFile in $remainingProjectFiles) { [void](Convert-ProjectFileReferences -ProjectFile $projectFile.FullName -Decide $recordMissingVersion) }
-    if ($missingVersions.Count -gt 0) { throw "Give -PackageVersion a version for each of $($missingVersions -join ', '): projects that stay reference them." }
+    $missingVersions = @(Get-ReferencesWithoutTarget -PackageVersion $PackageVersion `
+                                                     -ProjectFile @($remainingProjectFiles | ForEach-Object FullName) `
+                                                     -LocalProject @($remainingProjectFiles | ForEach-Object BaseName) | Where-Object IsPackable)
+    if ($missingVersions.Count -gt 0) { throw "Give -PackageVersion a version for each of these packages, which projects that stay reference:`n  $(@($missingVersions | ForEach-Object Description) -join "`n  ")" }
 
-    foreach ($solution in @(Get-ChildItem -Path $script:CompzeRoot -Filter '*.slnx')) {
-        foreach ($name in $Project) { Remove-ProjectFromSolution -ProjectName $name -SolutionPath $solution.FullName }
-    }
-    foreach ($projectFile in $projectFiles) { Remove-Item -LiteralPath $projectFile.DirectoryName -Recurse -Force }
-
-    $takePackage = {
-        param($PackageId, $ProjectPath)
-        if ($Project -contains [IO.Path]::GetFileNameWithoutExtension($ProjectPath)) { return $PackageVersion[$PackageId] }
-        return $null
-    }.GetNewClosure()
+    $movedPackageVersion = @{}
+    foreach ($name in $Project) { if ($PackageVersion.ContainsKey($name)) { $movedPackageVersion[$name] = $PackageVersion[$name] } }
     foreach ($projectFile in $remainingProjectFiles) {
-        [void](Convert-ProjectFileReferences -ProjectFile $projectFile.FullName -Decide $takePackage)
+        [void](Convert-ProjectFileReferences -ProjectFile $projectFile.FullName -PackageVersion $movedPackageVersion)
         foreach ($name in $Project) {
             if ((Get-Content -LiteralPath $projectFile.FullName -Raw).Contains("\$name.csproj")) {
                 Remove-ProjectReference -CsprojPath $projectFile.FullName -ReferencePath "$name.csproj"
@@ -74,5 +61,8 @@ function C-Replace-ProjectsWithPackages {
         }
     }
 
-    C-FlexRef-Sync
+    foreach ($solution in @(Get-ChildItem -Path $script:CompzeRoot -Filter '*.slnx')) {
+        foreach ($name in $Project) { Remove-ProjectFromSolution -ProjectName $name -SolutionPath $solution.FullName }
+    }
+    foreach ($projectFile in $projectFiles) { Remove-Item -LiteralPath $projectFile.DirectoryName -Recurse -Force }
 }

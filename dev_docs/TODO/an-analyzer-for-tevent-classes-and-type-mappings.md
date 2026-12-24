@@ -63,7 +63,6 @@ Compze ships analyzers since 2026-12: `Compze.Teventive.Analyzers` and `Compze.T
 
 
 - An analyzer project, and its packaging in NuGet: inside Compze.Teventive's package, or one of its own.
-- FlexRef's handling of an analyzer reference within Compze's own build, where projects reference each other.
 
 ## Related
 

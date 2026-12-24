@@ -150,7 +150,7 @@ connections and across processes.
 ## Where the behavior is pinned
 
 `test/Compze.Tessaging.Specifications/Storage/EndpointTableSet_specification.cs` pins the prefix and name
-rules; `test/Compze.Tests.Integration/Tessaging/Given_two_exactly_once_endpoints_joined_to_one_domain_database.cs`
+rules; `test/Compze.Tessaging.IntegrationSpecifications/SharedDomainDatabases/Given_two_exactly_once_endpoints_joined_to_one_domain_database.cs`
 proves two endpoints conversing exactly-once inside one domain database, the catalog listing both, and the
 catalog's identity rules;
 `Given_two_hosts_each_starting_an_endpoint_with_the_same_name_and_id.cs` and

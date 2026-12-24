@@ -20,10 +20,13 @@ function C-Export-ProjectsWithHistory {
        - A folder that doesn't exist becomes the repository, on the branch main, with no remote.
        - An existing repository gets the rewritten history merged into its current branch, as an unrelated history, with
          the tags. Its working tree must be clean.
-    4. Rewrites the references of every project in the destination, in a commit of its own: a flex reference to a project
-       the destination holds becomes its ProjectReference; one to any other package a PackageReference at the version
-       -PackageVersion gives it; and a PackageReference to a package whose project has just arrived becomes a
-       ProjectReference.
+    4. Rewrites the references of every project in the destination, in a commit of its own: a ProjectReference to a
+       project the destination doesn't hold becomes a PackageReference at the version -PackageVersion gives it, and a
+       PackageReference to a package whose project has just arrived becomes a ProjectReference.
+
+    Fails, changing nothing, when a moved project references a packable project that the destination won't hold and that
+    -PackageVersion gives no version, and names both. Warns of each reference to a project that isn't packable, and that the
+    destination won't hold: it leads nowhere there, and is yours to replace.
 
     Nothing is pushed. Needs git filter-repo: pip install git-filter-repo.
 
@@ -116,20 +119,13 @@ function C-Export-ProjectsWithHistory {
 
     # Check that -PackageVersion supplies every version the rewritten references require before moving files.
     $postExportProjects = @($Project) + @(if ($destinationExists) { Get-CsprojFiles -Path $Destination | ForEach-Object BaseName })
-    $missingVersions = [Collections.Generic.SortedSet[string]]::new()
-    $recordMissingVersion = {
-        param($PackageId, $ProjectPath)
-        if ($postExportProjects -notcontains [IO.Path]::GetFileNameWithoutExtension($ProjectPath) -and -not $PackageVersion.ContainsKey($PackageId)) { [void]$missingVersions.Add($PackageId) }
-        return $null
-    }.GetNewClosure()
-    foreach ($projectFolder in $projectFolders) {
-        foreach ($projectFile in @(Get-CsprojFiles -Path (Join-Path $script:CompzeRoot $projectFolder))) {
-            [void](Convert-ProjectFileReferences -ProjectFile $projectFile.FullName -Decide $recordMissingVersion)
-        }
-    }
+    $movingProjectFiles = @($projectFolders | ForEach-Object { Get-CsprojFiles -Path (Join-Path $script:CompzeRoot $_) } | ForEach-Object FullName)
+    $referencesWithoutTarget = @(Get-ReferencesWithoutTarget -PackageVersion $PackageVersion -ProjectFile $movingProjectFiles -LocalProject $postExportProjects)
+    $missingVersions = @($referencesWithoutTarget | Where-Object IsPackable)
     if ($missingVersions.Count -gt 0) {
-        throw "Give -PackageVersion a version for each of $($missingVersions -join ', '): the moved projects reference them, and $Destination won't hold their projects."
+        throw "Give -PackageVersion a version for each of these packages, whose projects $Destination won't hold:`n  $(@($missingVersions | ForEach-Object Description) -join "`n  ")"
     }
+    foreach ($reference in $referencesWithoutTarget) { Write-Warning "A reference leads nowhere in ${Destination}, which won't hold the project, and no package can replace it: $($reference.Description)." }
 
     $workFolder = Join-Path $env:TEMP "compze-export-$([guid]::NewGuid().ToString('N'))"
     New-Item -ItemType Directory -Path $workFolder | Out-Null
@@ -170,14 +166,11 @@ function C-Export-ProjectsWithHistory {
 
     $destinationProjects = @{}
     foreach ($projectFile in @(Get-CsprojFiles -Path $Destination)) { $destinationProjects[$projectFile.BaseName] = $projectFile.FullName }
-    $decide = {
-        param($PackageId, $ProjectPath)
-        if (Test-Path -LiteralPath $ProjectPath) { return 'Project' }
-        return $PackageVersion[$PackageId]
-    }.GetNewClosure()
-    $changed = @($destinationProjects.Values | Where-Object { Convert-ProjectFileReferences -ProjectFile $_ -Decide $decide -RepositoryProjects $destinationProjects })
+    $versionOfPackagesFromElsewhere = @{}
+    foreach ($packageId in $PackageVersion.Keys) { if (-not $destinationProjects.ContainsKey($packageId)) { $versionOfPackagesFromElsewhere[$packageId] = $PackageVersion[$packageId] } }
+    $changed = @($destinationProjects.Values | Where-Object { Convert-ProjectFileReferences -ProjectFile $_ -PackageVersion $versionOfPackagesFromElsewhere -RepositoryProjects $destinationProjects })
     if ($changed.Count -gt 0) {
         Invoke-RepositoryGit $Destination add --all | Out-Null
-        Invoke-RepositoryGit $Destination commit --quiet -m "Reference this repository's projects as projects, and the other packages at a version" -m "The flex references Compze's FlexRef wrote, and package references to projects that have just arrived." | Out-Null
+        Invoke-RepositoryGit $Destination commit --quiet -m "Reference this repository's projects as projects, and the other packages at a version" -m "Project references to projects this repository doesn't hold, and package references to projects that have just arrived." | Out-Null
     }
 }

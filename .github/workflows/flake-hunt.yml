@@ -19,9 +19,9 @@
 # project's load to show.
 #
 # os in the matrix is the runner's operating system: ubuntu-latest, or windows-latest for a flake that CI shows only on Windows.
-# Linux starts the runner's PostgreSQL or MySQL, or runs SQL Server in a service container. Windows starts the runner's
-# PostgreSQL or SQL Server LocalDB. A hunt on Windows prints, as CI's Windows jobs do, the runner's load and how long each
-# drive's writes took, and on MsSql what LocalDB logged and waited for.
+# DbPool's action start-dbpool-service starts the runner's own server: PostgreSQL or MySQL on Linux, PostgreSQL or SQL Server
+# LocalDB on Windows. SQL Server on Linux runs in a service container. A hunt on Windows prints, as CI's Windows jobs do, the
+# runner's load and how long each drive's writes took, and on MsSql what LocalDB logged and waited for.
 #
 # RUNTIME_ASYNC in the env block says how the hunted code is compiled. "true", as everything is compiled since .NET 11, has
 # the runtime suspend and resume async methods. "false" has the compiler generate state machines instead, which is what
@@ -122,12 +122,6 @@ jobs:
         with:
           dotnet-version: '11.0.x'
 
-      - if: matrix.os == 'ubuntu-latest' && matrix.persistence == 'PgSql'
-        uses: ./.github/actions/postgresql-on-linux
-
-      - if: matrix.os == 'ubuntu-latest' && matrix.persistence == 'MySql'
-        uses: ./.github/actions/mysql-on-linux
-
       # di "every" tests both DI containers in one test process, as each CI test job tested every container until 2026-12-05.
       # A CI test job now has one combination: .github/scripts/lib/CiTestJobs.ps1 lists them, to hunt as one job ran them.
       - name: Configure the hunted combination
@@ -141,13 +135,17 @@ jobs:
           echo "COMPZE_TEST_DIAGNOSTICS_DIRECTORY=$GITHUB_WORKSPACE/TestResults/diagnostics" >> "$GITHUB_ENV"
 
       # A SQL server's tests reserve their databases from a DbPool service, at the version of the tag, as CI's do
-      # (.github/actions/build-and-test). On Windows the action first starts the server. The Hunt step starts the service afresh
-      # for each run, with the script the action offers for it.
+      # (.github/actions/build-and-test). The action first starts the server, but for SQL Server on Linux, which is the service
+      # container above. The Hunt step starts the service afresh for each run, with the script the action offers for it.
       - if: matrix.persistence != 'None'
         id: dbpool-service
-        uses: mlidbom/Compze.DbPool/.github/actions/start-dbpool-service@v0.43.0-alpha
+        uses: mlidbom/Compze.DbPool/.github/actions/start-dbpool-service@v0.45.0-alpha
         with:
           servers: ${{ matrix.persistence }}
+
+      - name: Have PostgreSQL log lock waits and slow statements
+        if: matrix.os == 'ubuntu-latest' && matrix.persistence == 'PgSql'
+        run: bash .github/scripts/log-postgresql-lock-waits-and-slow-statements-on-linux.sh
 
       # The script specifications run DevScripts' dotnet tools.
       - name: Build the hunted test project

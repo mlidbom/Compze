@@ -106,7 +106,7 @@ reach the granting package only through another one. All 24 are Compze.Sql.Commo
 Compze.DbPool.MicrosoftSql that reference Compze.Sql.MicrosoftSql, which references Sql.Common. Their source uses
 Sql.Common's `_internal` namespaces, so the grants are real.
 
-- **Each of the 24 gets a direct reference to Compze.Sql.Common,** a FlexRef reference like the others. That says what is
+- **Each of the 24 gets a direct reference to Compze.Sql.Common.** That says what is
   true: they compile against Sql.Common's internal types. For consumers nothing changes but the range: they already get
   Sql.Common through Sql.MicrosoftSql.
 - **A code policy keeps it so.** Compze.Tests.CodePolicies gains a test beside `TestProjectInternalsVisibleToPolicy`: a
@@ -128,7 +128,7 @@ that the build shows unused. It saves little: 7 of the 248 extra versions in sec
 ## 2. How the manifest gets `[x.y.z]`
 
 **How the versions are written now:** `C-Pack` packs `Compze.AllProjects.slnx`, where every Compze dependency is a
-`ProjectReference`. FlexRef switches to `PackageReference` only in the focused solutions, and nothing packs those. Pack's
+`ProjectReference`. Only the focused solutions take some as `PackageReference`, and nothing packs those. Pack's
 `_GetProjectReferenceVersions` target asks each referenced project for its version through `_GetProjectVersion`, which
 returns `PackageVersion` as the `ProjectVersion` metadata of an item of `_ProjectReferencesWithVersions`. The pack task
 writes the dependency from that.
@@ -363,7 +363,7 @@ internals:
   changed. A package that uses its internals was built against the old source, so it is republished too.
   `Test-PackageSourceChangedBetweenCommits` then counts, for a package, the sources of the packages whose internals it
   uses as well.
-- **FlexRef's focused solutions: no change.** Their restores take Compze packages from `nupkgs/`, through `nuget.config`'s
+- **The focused solutions: no change.** Their restores take Compze packages from `nupkgs/`, through `nuget.config`'s
   package source mapping. Those are all from one `C-Pack`, so every exact version is satisfied.
   - **Measured:** after a full pack with exact versions, restoring Compze.Tessaging.slnx, Compze.Core.slnx,
     Compze.Abstractions.slnx and Compze.DependencyInjection.slnx gave no NuGet warning.

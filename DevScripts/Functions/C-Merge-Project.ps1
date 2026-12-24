@@ -16,15 +16,14 @@ function C-Merge-Project {
        - Removes the reference to the merged project
        - Adds a reference to the target project if not already present
     4. Gives the target project the merged project's references, other than to the target itself: its project
-       references, its package references outside the FlexRef pairs, and its InternalsVisibleTo grants. Grants that
-       other projects give the merged project's assembly go to the target's instead, and the target's own grant to it goes.
+       references, its package references, and its InternalsVisibleTo grants. Grants that other projects give the merged
+       project's assembly go to the target's instead, and the target's own grant to it goes.
     5. In the flat layout, where the merged project's directory is not inside the target's, moves its files into the
        target's directory, or into -Folder there: all but its project files, its build output, and its CHANGELOG.md
        and README.md, which say what a package was and did, and are left for you to place. It moves nothing that would
        overwrite a file, and rejects the merge before changing anything.
     6. Deletes the .csproj and .ncrunchproject files, and the obj, bin and TestResults folders
-    7. Runs C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders to clean up exclusions, and
-       C-FlexRef-Sync, so that the FlexRef pairs and the NCrunch solutions follow
+    7. Runs C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders to clean up exclusions
     8. Runs C-Clean, a deep clean of the whole solution, so that stale obj and bin folders cause no duplicate assembly
        attribute errors
 
@@ -204,11 +203,6 @@ function C-Merge-Project {
     # This will clean up any exclusions in the target project that are no longer needed
     C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders
 
-    # The FlexRef infrastructure names projects: the UsePackageReference_<Project> properties in Directory.Build.props,
-    # the conditions and PackageReference elements they guard in every referencing .csproj, and the NCrunch solution
-    # files. Syncing regenerates them all without the merged project, and pairs the references added above.
-    C-FlexRef-Sync | Out-Null
-
     # This prevents duplicate assembly attribute errors from stale obj/bin folders
     C-Clean -MaxCpuCount $MaxCpuCount
 }
@@ -279,9 +273,8 @@ function Remove-InternalsVisibleToGrant {
 }
 
 function Copy-ReferencesToMergeTarget {
-    # The merged project's code needs what it referenced: its project references, other than to the target, which
-    # C-FlexRef-Sync then pairs; its package references outside the FlexRef pairs, such as MemoryPack; and its grants
-    # of access to its internals, which its code moves into the target with.
+    # The merged project's code needs what it referenced: its project references, other than to the target; its package
+    # references, such as MemoryPack; and its grants of access to its internals, which its code moves into the target with.
     param([string]$CsprojPath, [string]$TargetCsprojPath, [string]$TargetProjectName)
 
     $mergedProjectDir = Split-Path -Parent $CsprojPath

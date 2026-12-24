@@ -47,7 +47,7 @@ times are from a full run on threadripper on 2026-12-04, stored in TRX files. No
 **Done since, on the branch `cut-release-drag`:** step 1, `caf()` public in Threading, so a Threading release releases
 Threading and Threading.Interprocess, 2 packages instead of 35; SystemCE's grants removed, `DurableResource` and
 `DurableResourcesOfTransactions` made public in SystemCE, so a SystemCE release releases SystemCE alone, 1 package instead
-of 33; and the first three items under "Noticed on the way", the dead flex references, 34 in all, included. The program
+of 33; and the first three items under "Noticed on the way", the dead references, 34 in all, included. The program
 that read the assemblies is the DevScripts command `C-Get-AssemblyUses` now, which matches overloads by signature.
 
 ## Per utility
@@ -242,7 +242,7 @@ work, some of it prepared before. This one has no protocol to replace, DbPool's 
    - **The repository:** their sprojs with their history, a solution, build files and `nuget.config` after DbPool's; CI,
      and publishing per release-family; the shared catalog and Compze's universal rules; the code
      policies. Their specifications take Must from the feed until step 5.
-   - **Compze:** 77 of its 140 flex references to the utilities, in Contracts 31 sprojs, Underscore 23, Unit 3, xUnitBDD
+   - **Compze:** 77 of its 140 references to the utilities, in Contracts 31 sprojs, Underscore 23, Unit 3, xUnitBDD
      17 and xUnitMatrix 3, become package references at one pinned version each, set in one place, such as central package
      management; the sprojs leave Compze's solutions, NCrunch solutions, CI lists and release tooling.
    - **Magnus:** a nuget.org Trusted Publishing policy for the new repository's publish workflow, before its first release.
@@ -257,7 +257,7 @@ work, some of it prepared before. This one has no protocol to replace, DbPool's 
    - **Specifications that aren't Threading's:** the four files specifying SystemCE's async locks move to
      Compze.Internals.SystemCE.Tests; Must.Specifications stops using `EntityId`.
    - **Benchmarks:** Threading's three move to a benchmarks sproj of the utilities' repository in step 5.
-5. **The Threading family and Must move (medium).** As step 3. Compze's other 63 flex references, to Threading 29 sprojs,
+5. **The Threading family and Must move (medium).** As step 3. Compze's other 63 references, to Threading 29 sprojs,
    Threading.Interprocess 5, Threading.Testing 8 and Must 21, become pinned package references. DbPool changes no
    reference: it already takes these as packages.
 
@@ -270,8 +270,7 @@ takes a utility release when it chooses, in one commit that bumps a version and 
 - **SystemCE's own grants drag 32 packages per SystemCE release,** the same way: to Sql.Common and the memory image store.
   Sql.Common uses two internal members, `DurableResource.ThatCanShareItsTransaction` and
   `DurableResourcesOfTransactions.TakesPart`. SystemCE released 22 times in 60 days. Inside Compze, outside this mapping.
-- **Must.Specifications's project file holds a flex reference to `Compze.Core`,** a package that no longer exists, whose
-  switch property nothing sets.
+- **Must.Specifications's project file holds an unused reference to `Compze.Core`,** a package that no longer exists.
 - **A file name with a space:** `src/Compze.Threading.Testing/IGatedCodeSection.Implementation .cs`.
 - **Threading.Specifications holds specifications of SystemCE's types:** `AsyncLock_specification`,
   `ThrowOnReentrancyAsyncLock_specification`, `A_reentrant_async_lock`, `A_throw_on_reentrancy_async_lock`.
