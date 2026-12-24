@@ -25,6 +25,13 @@
       <PackageReference Include="Compze.Internals.Logging" Version="$(CompzeInternalsLoggingVersion)" />
       <PackageReference Include="Compze.Internals.Sql.MicrosoftSql" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
+   <!-- Compze.DocumentDb — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' == 'true'">
+      <PackageReference Include="Compze.DocumentDb" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' != 'true'">
+      <ProjectReference Include="..\..\..\..\src\Compze.DocumentDb\Compze.DocumentDb.csproj" />
+   </ItemGroup>
    <!-- Compze.Hosting — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' == 'true'">
       <PackageReference Include="Compze.Hosting" Version="*-*" />

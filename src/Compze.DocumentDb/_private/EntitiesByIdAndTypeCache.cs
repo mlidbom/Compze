@@ -2,10 +2,10 @@ using System.Diagnostics.CodeAnalysis;
 using Compze.Contracts;
 using Compze.Threading.ResourceAccess;
 
-namespace Compze.DocumentDb.Infrastructure;
+namespace Compze.DocumentDb._private;
 
 ///<summary>Tracks entities by the combination of their ID and type</summary>
-public class EntitiesByIdAndTypeCache
+class EntitiesByIdAndTypeCache
 {
    readonly IThreadShared<Dictionary<IdAndType, object>> _data = IThreadShared.New(new Dictionary<IdAndType, object>());
 

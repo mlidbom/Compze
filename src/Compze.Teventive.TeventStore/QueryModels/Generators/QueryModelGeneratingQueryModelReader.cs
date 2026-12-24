@@ -1,9 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 using Compze.Abstractions;
 using Compze.Contracts;
-using Compze.DocumentDb.Infrastructure;
 using Compze.Teventive.TeventStore.Abstractions.QueryModels.Generators;
 using Compze.Teventive.TeventStore.Abstractions.QueryModels.Generators._internal;
+using Compze.Teventive.TeventStore.QueryModels.Generators._private;
 
 namespace Compze.Teventive.TeventStore.QueryModels.Generators;
 
@@ -11,7 +11,7 @@ namespace Compze.Teventive.TeventStore.QueryModels.Generators;
 public class QueryModelGeneratingQueryModelReader : IVersioningQueryModelReader
 {
    readonly IEnumerable<IQueryModelGenerator> _documentGenerators;
-   readonly EntitiesByIdAndTypeCache _entitiesByIdAndType = new();
+   readonly GeneratedQueryModels _generatedQueryModels = new();
 
    public QueryModelGeneratingQueryModelReader(IEnumerable<IQueryModelGenerator> documentGenerators)
    {
@@ -60,9 +60,10 @@ public class QueryModelGeneratingQueryModelReader : IVersioningQueryModelReader
          throw new ArgumentException("You cannot tuery by id for an interface type. There is no guarantee of uniqueness");
       }
 
-      if(!requiresVersioning && _entitiesByIdAndType.TryGet(key, out document) && documentType.IsInstanceOfType(document))
+      if(!requiresVersioning)
       {
-         return true;
+         document = _generatedQueryModels.Find<TDocument>(key);
+         if(document is not null) return true;
       }
 
       var result = TryGenerateModel<TDocument>(key, version);
@@ -71,7 +72,7 @@ public class QueryModelGeneratingQueryModelReader : IVersioningQueryModelReader
          document = result;
          if(!requiresVersioning)
          {
-            _entitiesByIdAndType.Add(key, document);
+            _generatedQueryModels.Add(key, document);
          }
 
          return true;

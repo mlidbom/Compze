@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using Compze.DocumentDb.Infrastructure;
 using Compze.DocumentDb.Exceptions;
 using Compze.Abstractions;
 using Compze.DependencyInjection;

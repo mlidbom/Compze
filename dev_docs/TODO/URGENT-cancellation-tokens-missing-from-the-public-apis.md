@@ -22,8 +22,6 @@ taggregate update locks, and the SQL process lock's keepalive. So do `IAsyncLock
 | The document db: `IDocumentDbReader`, `IDocumentDbBulkReader` and `IDocumentDbUpdater` | Carry the caller's token to the document row locks, the commands and the reader's iteration. | Cancel a blocked update or bulk read on each provider. A rolled-back unit of work leaves the stored documents intact. |
 | Type-id interning: `ITypeIdInterner` | Pass cancellation through the cold load and the serialized writes. It is in the Compze.TypeIdentifiers fproj, so it is a wish for that fproj's head. | Cancel behind a writer. Concurrent interning afterwards yields one durable id for the spelling. |
 
-Also: `Compze.DocumentDb.Infrastructure.EntitiesByIdAndTypeCache` is public, and needn't be.
-
 ## Where the token goes
 
 Magnus decided this on topic 70, 2026-12-02: a parameter that callers pass much more rarely than the cancellation token,
