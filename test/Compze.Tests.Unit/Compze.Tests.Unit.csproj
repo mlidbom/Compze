@@ -35,39 +35,11 @@
    <ItemGroup>
       <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
    </ItemGroup>
-   <!-- Compze.Tests.Common — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Common)' == 'true'">
-      <PackageReference Include="Compze.Tests.Common" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Common)' != 'true'">
+   <ItemGroup>
       <ProjectReference Include="..\Compze.Tests.Common\Compze.Tests.Common.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tests.Infrastructure — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">
-      <PackageReference Include="Compze.Tests.Infrastructure" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' != 'true'">
       <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' == 'true'">
-      <PackageReference Include="Compze.Teventive" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.TeventStore — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore)' == 'true'">
-      <PackageReference Include="Compze.Teventive.TeventStore" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore\Compze.Teventive.TeventStore.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.TeventStore.Abstractions — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' == 'true'">
-      <PackageReference Include="Compze.Teventive.TeventStore.Abstractions" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.Abstractions\Compze.Teventive.TeventStore.Abstractions.csproj" />
    </ItemGroup>
 </Project>

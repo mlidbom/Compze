@@ -3,30 +3,25 @@
 function Convert-ProjectFileReferences {
     <#
     .SYNOPSIS
-    Rewrites a .csproj's references to Compze's projects: each flex reference, and each PackageReference whose project the repository holds, becomes the reference a decision gives it
+    Rewrites a .csproj's references when projects move between repositories: to those in another repository as packages, to those that have arrived in its own as projects
 
     .DESCRIPTION
-    Used when projects move between repositories, where FlexRef's sync can't help: the projects that arrive in a repository
-    that doesn't use FlexRef need plain references, and the projects that stay behind reference the moved ones as packages
-    at a version Compze chose, where FlexRef's sync would retain the flex reference's floating version.
+    - A ProjectReference to a project that -PackageVersion names becomes a PackageReference at the version given there. These
+      go into one ItemGroup, before the one that held the first of them, and an ItemGroup left empty is removed.
+    - A PackageReference to a package whose project -RepositoryProjects names becomes a ProjectReference to it, as when that
+      project has just arrived.
 
-    For each flex reference, the block of two ItemGroups that FlexRef writes, with its marking comment, Decide gets the
-    package id and the full path of the ProjectReference's project, and returns:
-    - 'Project': the ProjectReference, as the flex reference names it;
-    - a version, or an MSBuild property such as '$(CompzeThreadingVersion)': a PackageReference at that version;
-    - $null: the flex reference stays as it is.
+    Every other reference is left alone. The file's line endings and byte order mark are preserved. Returns whether the file
+    changed.
 
-    With -RepositoryProjects, a plain PackageReference to a package whose project the repository holds becomes a
-    ProjectReference to it, as when that project has just arrived.
-
-    The converted flex references go into one ItemGroup where the first of them was. The file's line endings and byte order
-    mark are preserved. Returns whether the file changed.
+    Fails when a ProjectReference it is to convert has metadata, such as ReferenceOutputAssembly, which says how to use a
+    project's output: what it should become as a package is for you to decide.
 
     .PARAMETER ProjectFile
     The .csproj to rewrite.
 
-    .PARAMETER Decide
-    A script block given the package id and the full path of the flex reference's project file.
+    .PARAMETER PackageVersion
+    Package id to version, or to an MSBuild property such as '$(CompzeThreadingVersion)' that sets it.
 
     .PARAMETER RepositoryProjects
     Package id to project file, of the projects the .csproj's repository holds.
@@ -34,7 +29,7 @@ function Convert-ProjectFileReferences {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$ProjectFile,
-        [Parameter(Mandatory)][scriptblock]$Decide,
+        [hashtable]$PackageVersion = @{},
         [hashtable]$RepositoryProjects = @{}
     )
 
@@ -45,45 +40,33 @@ function Convert-ProjectFileReferences {
     $textStart = if ($hasByteOrderMark) { 3 } else { 0 }
     $original = [Text.UTF8Encoding]::new($false).GetString($bytes, $textStart, $bytes.Length - $textStart)
     $newline = if ($original.Contains("`r`n")) { "`r`n" } else { "`n" }
-    $projectFolder = Split-Path -Parent $ProjectFile
+    $text = $original
 
-    $flexReference = [regex]::new(
-        "[ \t]*<!-- (?<package>[\w.]+) \S+ flex reference -->\r?\n" +
-        "[ \t]*<ItemGroup Condition=""'\`$\(UsePackageReference_\w+\)' == 'true'"">\r?\n" +
-        "[ \t]*<PackageReference Include=""\k<package>"" Version=""[^""]*"" />\r?\n" +
-        "[ \t]*</ItemGroup>\r?\n" +
-        "[ \t]*<ItemGroup Condition=""'\`$\(UsePackageReference_\w+\)' != 'true'"">\r?\n" +
-        "[ \t]*<ProjectReference Include=""(?<project>[^""]+)"" />\r?\n" +
-        "[ \t]*</ItemGroup>\r?\n")
-
-    $retainedText = [Text.StringBuilder]::new()
-    $converted = [Collections.Generic.List[string]]::new()
+    $packageReferences = [Collections.Generic.List[string]]::new()
     $insertionOffset = -1
-    $position = 0
-    foreach ($match in $flexReference.Matches($original)) {
-        [void]$retainedText.Append($original, $position, $match.Index - $position)
-        $position = $match.Index + $match.Length
-        $packageId = $match.Groups['package'].Value
-        $projectPath = $match.Groups['project'].Value
-        $decision = & $Decide $packageId ([IO.Path]::GetFullPath((Join-Path $projectFolder $projectPath)))
-        if ($null -eq $decision) {
-            [void]$retainedText.Append($match.Value)
-            continue
+    $indentation = ''
+    foreach ($projectPath in @(Get-ProjectReferences -CsprojPath $ProjectFile)) {
+        $projectName = [IO.Path]::GetFileNameWithoutExtension($projectPath.Replace('\', '/'))
+        if (-not $PackageVersion.ContainsKey($projectName)) { continue }
+
+        $reference = [regex]::Match($text, "(?m)^(?<indentation>[ \t]*)<ProjectReference Include=""$([regex]::Escape($projectPath))"" />[ \t]*\r?\n")
+        if (-not $reference.Success) { throw "$ProjectFile's reference to $projectName has metadata, or shares its line: turn it into a package reference by hand." }
+        if ($insertionOffset -lt 0) {
+            $insertionOffset = $text.LastIndexOf("`n", $text.LastIndexOf('<ItemGroup', $reference.Index)) + 1
+            $indentation = $reference.Groups['indentation'].Value
         }
-        if ($insertionOffset -lt 0) { $insertionOffset = $retainedText.Length }
-        $converted.Add($(if ($decision -eq 'Project') { "<ProjectReference Include=""$projectPath"" />" }
-                         else { "<PackageReference Include=""$packageId"" Version=""$decision"" />" }))
+        $text = $text.Remove($reference.Index, $reference.Length)
+        $packageReferences.Add("$indentation<PackageReference Include=""$projectName"" Version=""$($PackageVersion[$projectName])"" />$newline")
     }
-    [void]$retainedText.Append($original, $position, $original.Length - $position)
-    $text = $retainedText.ToString()
-    if ($converted.Count -gt 0) {
-        $references = ($converted | Sort-Object | ForEach-Object { "    $_$newline" }) -join ''
-        $text = $text.Insert($insertionOffset, "  <ItemGroup>$newline$references  </ItemGroup>$newline")
+    if ($packageReferences.Count -gt 0) {
+        $itemGroupIndentation = [regex]::Match($text.Substring($insertionOffset), '^[ \t]*').Value
+        $text = $text.Insert($insertionOffset, "$itemGroupIndentation<ItemGroup>$newline$(($packageReferences | Sort-Object) -join '')$itemGroupIndentation</ItemGroup>$newline")
+        $text = [regex]::Replace($text, '(?m)^[ \t]*<ItemGroup>\s*</ItemGroup>[ \t]*\r?\n', '')
     }
 
     foreach ($packageId in $RepositoryProjects.Keys) {
         $packageReference = [regex]::new("<PackageReference Include=""$([regex]::Escape($packageId))"" Version=""[^""]*"" />")
-        $relativePath = [IO.Path]::GetRelativePath($projectFolder, $RepositoryProjects[$packageId]).Replace('/', '\')
+        $relativePath = [IO.Path]::GetRelativePath((Split-Path -Parent $ProjectFile), $RepositoryProjects[$packageId]).Replace('/', '\')
         $text = $packageReference.Replace($text, "<ProjectReference Include=""$relativePath"" />")
     }
 

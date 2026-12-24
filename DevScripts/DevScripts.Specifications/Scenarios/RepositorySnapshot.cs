@@ -52,8 +52,8 @@ public sealed class RepositorySnapshot
    }
 
    /// <summary>
-   /// The paths of the files that DevScripts' project commands and FlexRef's sync write: the project files, the solutions and the<br/>
-   /// <c>Directory.Build.props</c> files.
+   /// The paths of the files that DevScripts' project commands write: the project files and the solutions. And the<br/>
+   /// <c>Directory.Build.props</c> files, which they leave alone.
    /// </summary>
    public IReadOnlyList<string> ProjectFilesSolutionsAndDirectoryBuildProps =>
       [..Files.Where(path => path.EndsWith(".csproj", StringComparison.Ordinal) || path.EndsWith(".slnx", StringComparison.Ordinal) || Path.GetFileName(path) == "Directory.Build.props")];

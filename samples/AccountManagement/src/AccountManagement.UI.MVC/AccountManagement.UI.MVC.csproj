@@ -11,8 +11,13 @@
       <RootNamespace>AccountManagement.UI.MVC</RootNamespace>
    </PropertyGroup>
    <ItemGroup>
-      <ProjectReference Include="..\AccountManagement.Tapi\AccountManagement.Tapi.csproj" />
       <ProjectReference Include="..\AccountManagement.Server\AccountManagement.Server.csproj" />
+      <ProjectReference Include="..\AccountManagement.Tapi\AccountManagement.Tapi.csproj" />
+      <ProjectReference Include="..\..\..\..\src\Compze.DocumentDb.MicrosoftSql\Compze.DocumentDb.MicrosoftSql.csproj" />
+      <ProjectReference Include="..\..\..\..\src\Compze.Hosting\Compze.Hosting.csproj" />
+      <ProjectReference Include="..\..\..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
+      <ProjectReference Include="..\..\..\..\src\Compze.Tessaging.MicrosoftSql\Compze.Tessaging.MicrosoftSql.csproj" />
+      <ProjectReference Include="..\..\..\..\src\Compze.Teventive.TeventStore.MicrosoftSql\Compze.Teventive.TeventStore.MicrosoftSql.csproj" />
    </ItemGroup>
    <ItemGroup>
       <DotNetCliToolReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Tools" Version="2.0.1" />
@@ -34,40 +39,5 @@
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
-   </ItemGroup>
-   <!-- Compze.DocumentDb.MicrosoftSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_MicrosoftSql)' == 'true'">
-      <PackageReference Include="Compze.DocumentDb.MicrosoftSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_MicrosoftSql)' != 'true'">
-      <ProjectReference Include="..\..\..\..\src\Compze.DocumentDb.MicrosoftSql\Compze.DocumentDb.MicrosoftSql.csproj" />
-   </ItemGroup>
-   <!-- Compze.Hosting — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' == 'true'">
-      <PackageReference Include="Compze.Hosting" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' != 'true'">
-      <ProjectReference Include="..\..\..\..\src\Compze.Hosting\Compze.Hosting.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tessaging — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
-      <PackageReference Include="Compze.Tessaging" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true'">
-      <ProjectReference Include="..\..\..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tessaging.MicrosoftSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_MicrosoftSql)' == 'true'">
-      <PackageReference Include="Compze.Tessaging.MicrosoftSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_MicrosoftSql)' != 'true'">
-      <ProjectReference Include="..\..\..\..\src\Compze.Tessaging.MicrosoftSql\Compze.Tessaging.MicrosoftSql.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.TeventStore.MicrosoftSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_MicrosoftSql)' == 'true'">
-      <PackageReference Include="Compze.Teventive.TeventStore.MicrosoftSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_MicrosoftSql)' != 'true'">
-      <ProjectReference Include="..\..\..\..\src\Compze.Teventive.TeventStore.MicrosoftSql\Compze.Teventive.TeventStore.MicrosoftSql.csproj" />
    </ItemGroup>
 </Project>

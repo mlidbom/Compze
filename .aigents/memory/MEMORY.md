@@ -7,8 +7,7 @@
 - [LF checkouts and the platform newline](project_lf_checkouts_and_the_platform_newline.md) — since 2026-12-09 checkouts hold LF on Windows too: call .ReplaceLineEndings() on multi-line literals compared exactly
 - ["Paradigm" is vision-level vocabulary only](feedback_paradigm_vocabulary.md) — Never the genus for Tessaging/Typermedia in hosting code/docs; use feature/capability, "communication style", or their names.
 - [MySQL test disk-load investigation](project_mysql_test_disk_load.md) — no real disk problem: the numbers were a Task Manager misread; MySql is run locally regularly, and is bound by serialized InnoDB fsync barriers, not by the disk; judged a non-problem.
-- [NCrunch + FlexRef assets context](project_ncrunch_flexref_assets_context.md) — restore the solution NCrunch runs before the run; scoping NCrunch console runs to chosen tests; the package mismatch went with the focused solutions (2026-12-24)
-- [Stale nupkgs diagnosis](project_stale_nupkgs_diagnosis.md) — only for a solution that leaves projects out, of which Compze has none since 2026-12-24: stack frames without line numbers fingerprint package assemblies; remedy C-Pack.
+- [NCrunch needs a restore first](project_ncrunch_needs_a_restore_first.md) — it builds with restore disabled: restore the solution before a run; scoping NCrunch console runs to chosen tests
 - [DbPool heartbeat reversion](project_dbpool_heartbeat_reversion.md) — the 2026-07-18 lease-heartbeat + reset-retry batch caused NCrunch pool exhaustion and was erased 2026-07-20; real fix was the MySqlConnector switch.
 - [Revert speculative work wholesale](feedback_revert_speculative_work_wholesale.md) — restore byte-identical to the known-good revision; never propose keeping "improvements" from the reverted commits.
 - [Structure-strategy effort](project_structure_strategy_effort.md) — the Tessaging public/internal restructure, done through increment 24 (2026-07-21); open questions and deferred piles in the file

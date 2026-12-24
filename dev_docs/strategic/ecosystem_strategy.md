@@ -28,11 +28,10 @@ Drop the `Compze.Utilities.*` prefix for promoted sub-products. `Compze.Threadin
 Each sub-product should have its own solution, production projects, and test projects. Unless doing cross-cutting refactoring these should be the best way to work on the sub-project.
 Theoretically we should be able to easily split each sub-project into its own repository.
 
-### FlexRef makes this practical
-[Compze.Build.FlexRef](https://www.nuget.org/packages/Compze.Build.FlexRef) lets any `.slnx` include any subset of projects. Flex references become `ProjectReference` when the project is in the solution, `PackageReference` when it's not. This means:
-- Each sub-product can have its own `.slnx` for focused work
-- The monolithic `Compze.AllProjects.slnx` still exists for CI and cross-cutting refactors
-- No duplication or special configuration per solution
+### A repository of its own makes this practical
+A sub-product that is useful without Compze's frameworks moves to an fproj of its own, with its own solution, suite and releases: see [Library extraction](library-extraction-plan.md). Compze takes its packages.
+
+What stays in Compze is in one solution, `Compze.AllProjects.slnx`, the only one since 2026-12-24, where projects reference each other as projects.
 
 ### Versioning
 SemVer. Dependencies use compatible version ranges — any semver-compatible newer version is acceptable. We do not require exact versions.
@@ -48,7 +47,7 @@ This decouples project classification from directory structure, which is importa
 
 ## Decided
 
-1. **Core dissolves.** Its types redistribute to Teventive (aggregate/event interfaces) and Typermedia (command/query routing). Core was born from a "minimize projects" strategy that FlexRef obsoletes.
+1. **Core dissolves.** Its types redistribute to Teventive (aggregate/event interfaces) and Typermedia (command/query routing). Core was born from a "minimize projects" strategy that we no longer follow.
 2. **Tessaging becomes thin or disappears.** The Tessaging project either becomes a small project containing only shared interfaces/base classes, or is eliminated entirely. Teventive and Typermedia become top-level sub-products directly under Compze.
 3. **Functional → Unit + Fluent.** `Compze.Underscore` is renamed/split: `Compze.Unit` (the `unit` type + Action/Func converters) and `Compze.Fluent` (pipe, tap, mutate, then, forEach). This resolves a circular dependency between Fluent and SystemCE, since SystemCE can depend on Unit without pulling in Fluent's dependency on Unit.
 4. **Naming**: Promoted sub-products use short names (`Compze.Threading`, not `Compze.Utilities.SystemCE.ThreadingCE`).

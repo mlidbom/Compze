@@ -11,10 +11,9 @@ function C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolder
       None, Content);
     - a project with _docs folders compiles none of their .cs files, but still shows them in Solution Explorer.
 
-    The command adds, updates or removes these sections as needed. They precede the flex references that
-    C-FlexRef-Sync writes last, or the closing </Project> tag when there are no flex references.
-    Both commands use the indentation of the first indented element. Existing line endings and all other
-    content are preserved. Files with the correct sections in place are left untouched.
+    The command adds, updates or removes these sections as needed. A new one goes before the closing </Project> tag, and
+    one that is there already is updated where it stands. They get the indentation of the first indented element. Existing
+    line endings and all other content are preserved. Files with the correct sections in place are left untouched.
 
     Which projects and _docs folders there are is what git sees: the files it tracks, and the new ones it doesn't
     ignore. Build output, such as the website's _site, and folders that link to others, such as its Compze junctions,
@@ -27,9 +26,6 @@ function C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolder
     # The sections are found, and written, in the .csproj's text with LF line endings.
     $docsSectionPattern = '(?s)\n[ \t]*<!-- Exclude _docs files from compilation but keep them visible\.[^>]*?-->\s*<ItemGroup>.*?</ItemGroup>'
     $subdirectoriesSectionPattern = '(?s)\n[ \t]*<!-- Exclude subdirectories that have their own \.csproj files[^>]*?-->\s*<ItemGroup>.*?</ItemGroup>'
-    # The first flex reference: an ItemGroup whose Condition names a FlexRef property, UsePackageReference_<package>, with
-    # the comment FlexRef writes before it. FlexRef removes each such ItemGroup at a sync, and writes them again last.
-    $firstFlexReferencePattern = '(?s)\n[ \t]*(?:<!--(?:(?!-->).)*-->\s*)?<ItemGroup Condition="[^"]*\$\(UsePackageReference_'
 
     function Get-SourceFiles {
         # The repository-relative paths, with forward slashes, of the files under src/ and test/ that git tracks and
@@ -87,8 +83,7 @@ $indentation</ItemGroup>
 
     function Set-MaintainedSection {
         # The content with the sections that the pattern finds removed, duplicates included, and the new one, unless it is
-        # empty, where the first of them stood. Before the first flex reference when none stood before it, or before
-        # </Project> in a project with no flex reference.
+        # empty, where the first of them stood, or before </Project> when there was none.
         param([string]$content, [string]$sectionPattern, [string]$section)
 
         $found = [regex]::Matches($content, $sectionPattern)
@@ -100,8 +95,6 @@ $indentation</ItemGroup>
 
         # This script's here-strings have the line endings of its own checkout
         $section = $section.Replace("`r`n", "`n")
-        $firstFlexReference = [regex]::Match($content, $firstFlexReferencePattern)
-        if ($firstFlexReference.Success -and ($place -lt 0 -or $place -gt $firstFlexReference.Index)) { $place = $firstFlexReference.Index }
         if ($place -lt 0) { return $content -replace '\s*</Project>(\s*)$', "`n$section`n</Project>`$1" }
         return $content.Insert($place, "`n$section")
     }

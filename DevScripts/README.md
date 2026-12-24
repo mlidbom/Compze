@@ -170,16 +170,15 @@ runs a command on it, and asserts what it does. A change to these commands, or t
 
 ### Project Management
 
-Each command preserves the flat layout, `src/<ProjectName>/<ProjectName>.csproj` or the same under `test/`, and ends by syncing
-FlexRef, so that the references it changed are flex references. `Get-Help <command> -Full` says what each does.
-Their specifications, `DevScripts/DevScripts.Specifications`, run each in a throwaway repository laid out as Compze's, and
-build its solution after.
+Each command preserves the flat layout, `src/<ProjectName>/<ProjectName>.csproj` or the same under `test/`.
+`Get-Help <command> -Full` says what each does. Their specifications, `DevScripts/DevScripts.Specifications`, run each in a
+throwaway repository laid out as Compze's, and build its solution after.
 
 - **C-Create-Project** - Creates a project, under `test/` when its name is a test project's, and adds it beside its
   neighbour, the project whose name shares the most leading parts with its name, in every solution that holds the neighbour
   - `-ProjectName` - Full name of the project to create (e.g., "Compze.Wiring.Testing")
 
-- **C-Rename-Project** - Renames a project, its folder and NCrunch project file, and every path, flex reference and
+- **C-Rename-Project** - Renames a project, its folder and NCrunch project file, and every path and
   InternalsVisibleTo that names it; leaves its namespaces alone
   - `-Old` - Current project name (e.g., "Compze.Tessaging.Hosting.Configuration")
   - `-New` - New project name (e.g., "Compze.Common.Configuration")

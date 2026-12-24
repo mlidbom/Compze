@@ -207,10 +207,9 @@ Windows, as a test solution of their own.
   commit explained. The 38 tests outside `[PCT]` that do reserve a database or start a transport, of a kind they choose
   themselves, such as a SQLite pool or named pipes, are all in the 10 mixed projects, so they would go on running in
   every job.
-- **FlexRef decides how it can be built.** A solution that leaves out a source project makes its projects reference that
-  project's package, so its tests would test a released package instead of the commit. Either each solution holds every
-  source project and only the test projects are split between them, or every job builds `Compze.AllProjects.slnx` as
-  today and gives `dotnet test` only the test projects it should run. What leaving the 25 test projects out of the build
+- **How it can be built:** either each solution holds every source project and only the test projects are split between
+  them, or every job builds `Compze.AllProjects.slnx` as today and gives `dotnet test` only the test projects it should
+  run. What leaving the 25 test projects out of the build
   would save is unmeasured: at most their share of the 2.2-minute build.
 
 ## Every pair of components instead of every combination
