@@ -56,6 +56,8 @@
     <UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj|'))">true</UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql>
     <!-- Compze.Teventive.MemoryImageStateStore.Testing -->
     <UsePackageReference_Compze_Teventive_MemoryImageStateStore_Testing Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Teventive.MemoryImageStateStore.Testing.csproj|'))">true</UsePackageReference_Compze_Teventive_MemoryImageStateStore_Testing>
+    <!-- Compze.Teventive.Tessaging.Testing -->
+    <UsePackageReference_Compze_Teventive_Tessaging_Testing Condition="'$(UsePackageReference_Compze_Teventive_Tessaging_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Teventive.Tessaging.Testing.csproj|'))">true</UsePackageReference_Compze_Teventive_Tessaging_Testing>
     <!-- Compze.Teventive.TeventStore -->
     <UsePackageReference_Compze_Teventive_TeventStore Condition="'$(UsePackageReference_Compze_Teventive_TeventStore)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Teventive.TeventStore.csproj|'))">true</UsePackageReference_Compze_Teventive_TeventStore>
     <!-- Compze.Teventive.TeventStore.Abstractions -->

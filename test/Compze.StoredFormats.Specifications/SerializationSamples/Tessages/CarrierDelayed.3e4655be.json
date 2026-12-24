@@ -1,0 +1,11 @@
+{
+  "Kind": "Tessage",
+  "StoredAs": "9c3ad661-f59c-42b6-b416-c38375eefc56[[6b82d50c-253f-49b1-a6e7-550d4a7c3f29, 0]], 0",
+  "WrittenAs": "Compze.Tessaging.TessageBus.PublisherTevent<Compze.StoredFormats.Specifications.TheStoredTypes.CarrierDelayed>",
+  "Stored": {
+    "Tevent": {
+      "Id": "01a2a675-8c4f-7131-a64a-3a71cabcf2ac",
+      "Carrier": "Posten"
+    }
+  }
+}

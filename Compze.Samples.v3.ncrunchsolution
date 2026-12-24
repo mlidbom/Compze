@@ -27,6 +27,7 @@
       <Value>UsePackageReference_Compze_Teventive_MemoryImageStateStore_MySql = true</Value>
       <Value>UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql = true</Value>
       <Value>UsePackageReference_Compze_Teventive_MemoryImageStateStore_Testing = true</Value>
+      <Value>UsePackageReference_Compze_Teventive_Tessaging_Testing = true</Value>
       <Value>UsePackageReference_Compze_Teventive_TeventStore = true</Value>
       <Value>UsePackageReference_Compze_Teventive_TeventStore_Abstractions = true</Value>
       <Value>UsePackageReference_Compze_Teventive_TeventStore_MicrosoftSql = true</Value>

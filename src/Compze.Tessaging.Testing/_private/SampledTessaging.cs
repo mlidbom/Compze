@@ -8,7 +8,10 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.Testing._private;
 
-///<summary>An endpoint's inbox and outbox, to the serialization samples: they store tessages, each known by its type id.</summary>
+///<summary>An endpoint's inbox and outbox, to the serialization samples: they store tommands, each known by its type id, and tevents, each in the<br/>
+/// wrapper it was published in, and known by the wrapper's type id.</summary>
+///<remarks>They also store a tevent without a wrapper, inside the publication scheduled for it: with the members and the type id it has in<br/>
+/// its wrapper. Samples of such tevents, which 0.108.0-alpha and earlier stored of every tevent, still read.</remarks>
 sealed class SampledTessaging : ISampledStore
 {
    internal static readonly SampledTessaging Instance = new();
@@ -23,7 +26,7 @@ sealed class SampledTessaging : ISampledStore
            .MapTypesFromAssemblyContaining<TessagingSerializer>();
 
    public bool IsStoredClass(Type type) => type.IsAssignableTo(typeof(IAtLeastOnceTessage));
-   public Type? FindStoredType(Type identifyingType) => IsStoredClass(identifyingType) ? identifyingType : null;
+   public Type? FindStoredType(Type identifyingType) => IsStoredClass(identifyingType) || identifyingType.IsAssignableTo(typeof(IPublisherTevent<IExactlyOnceTevent>)) ? identifyingType : null;
    public bool IsNoneType(Type type) => OptionType.IsNone(type);
 
    public IStoredValueSerializer CreateSerializer(ITypeMap typeMap) => new Serializer(new TessagingSerializer(typeMap));

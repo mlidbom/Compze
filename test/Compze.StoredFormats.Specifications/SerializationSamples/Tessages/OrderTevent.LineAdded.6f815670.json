@@ -1,0 +1,16 @@
+{
+  "Kind": "Tessage",
+  "StoredAs": "bf14d056-5ad9-4117-b164-017cc02ef388[[6935981f-abe8-49ef-a060-2d73c9ad7be4, 0]], 0",
+  "WrittenAs": "Compze.StoredFormats.Specifications.TheStoredTypes.OrderTevent<Compze.StoredFormats.Specifications.TheStoredTypes.OrderTevent.LineAdded>",
+  "Stored": {
+    "Tevent": {
+      "Product": "2a6d9f3b-8c1e-4b7a-9d2f-5e8c0b3a7f16",
+      "Quantity": 2,
+      "Price": 6.25,
+      "Id": "01a2a675-8c4d-7d8c-9ce2-a77cc933b7a8",
+      "TaggregateVersion": 2,
+      "TaggregateId": "11d0b34c-07ff-4411-b0d7-8aaf6a5e1a0b",
+      "UtcTimeStamp": "2026-12-24T05:10:51.213829+00:00"
+    }
+  }
+}

@@ -4,6 +4,7 @@ using Compze.Serialization.Testing;
 using Compze.StoredFormats.Specifications.TheStoredTypes;
 using Compze.Tessaging.Testing;
 using Compze.Teventive.MemoryImageStateStore.Testing;
+using Compze.Teventive.Tessaging.Testing;
 using Compze.Teventive.TeventStore.Testing;
 
 namespace Compze.StoredFormats.Specifications;
@@ -49,9 +50,10 @@ public class What_earlier_builds_of_Compze_stored
                                                                                       total: 6.25m,
                                                                                       status: OrderStatus.Placed))
                            .Tevent<Order>(new OrderTevent.Placed(AnOrder, ACustomer))
-                           .Tevent<Order>(new OrderTevent.LineAdded(AnOrder, AProduct, quantity: 2, price: 6.25m))
-                           .Tessage(new OrderTevent.Placed(AnOrder, ACustomer))
-                           .Tessage(new OrderTevent.LineAdded(AnOrder, AProduct, quantity: 2, price: 6.25m))
+                           .Tevent<Order>(new OrderTevent.LineAdded(AProduct, quantity: 2, price: 6.25m))
+                           .Tessage<Order>(new OrderTevent.Placed(AnOrder, ACustomer))
+                           .Tessage<Order>(new OrderTevent.LineAdded(AProduct, quantity: 2, price: 6.25m))
+                           .Tessage(new CarrierDelayed(carrier: "Posten"))
                            .Tessage(new ShipOrder(AnOrder, carrier: "Posten"))
                            .Document(new OrderSummary(AnOrder, total: 12.50m))
                            .AssertEachReadsBack();

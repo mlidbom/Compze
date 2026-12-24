@@ -1,17 +1,33 @@
-using Compze.Contracts;
 using System.Runtime.CompilerServices;
+using Compze.Abstractions;
+using Compze.Contracts;
+using Compze.Internals.SystemBX;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
+using Compze.Teventive.Taggregates.Tevents._internal;
 
 namespace Compze.Teventive._internal;
 
 ///<summary>Wraps a tevent as a taggregate class wraps the tevents it publishes, with no instance of the class: for writing a tevent as<br/>
-/// a tevent store persists it, without the taggregate that would publish it.</summary>
+/// a tevent store or an endpoint stores it, without the taggregate that would publish it.</summary>
 static class TaggregateTeventWrapper
 {
    ///<summary><paramref name="tevent"/>, wrapped as a <paramref name="taggregateClass"/> wraps it when it publishes it.</summary>
    internal static ITaggregateTevent<ITaggregateTeventWithIdentity> Wrap(Type taggregateClass, ITaggregateTeventWithIdentity tevent) =>
       TaggregateIdentifyingTevent.WrapIn(GetWrapperTeventImplementation(taggregateClass), tevent);
+
+   ///<summary><paramref name="tevent"/>, as a <paramref name="taggregateClass"/> publishes it: with the taggregate's id, the version and the time<br/>
+   /// that publishing sets on it, and wrapped as the class wraps it.</summary>
+   ///<remarks>A tevent that creates its taggregate has the taggregate's id already, and gives the taggregate version 1. Any other gets a new id,<br/>
+   /// unless it was created with one, and version 2.</remarks>
+   internal static ITaggregateTevent<ITaggregateTevent> WrapAsPublished(Type taggregateClass, ITaggregateTevent tevent)
+   {
+      var published = (IMutableTaggregateTevent)tevent;
+      if(tevent.TaggregateId is null) published.SetTaggregateIdInternal(EntityId.New());
+      published.SetTaggregateVersionInternal(tevent is ITaggregateCreatedTevent ? 1 : 2);
+      published.SetUtcTimeStampInternal(new DateTimeOffset(DateTime.UtcNow.TruncateToMicroseconds()));
+      return TaggregateIdentifyingTevent.WrapIn(GetWrapperTeventImplementation(taggregateClass), tevent);
+   }
 
    static Type GetWrapperTeventImplementation(Type taggregateClass)
    {

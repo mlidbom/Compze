@@ -1,0 +1,14 @@
+{
+  "Kind": "Tessage",
+  "StoredAs": "bf14d056-5ad9-4117-b164-017cc02ef388[[f7380755-c209-4f46-b30c-a760d6b5cfc2, 0]], 0",
+  "WrittenAs": "Compze.StoredFormats.Specifications.TheStoredTypes.OrderTevent<Compze.StoredFormats.Specifications.TheStoredTypes.OrderTevent.Placed>",
+  "Stored": {
+    "Tevent": {
+      "Customer": "9e1b7c4a-2f8d-4a6e-b3c5-7d0f1e2a8b94",
+      "Id": "01a2a675-8c4b-7a42-bcf9-5f819f1a5922",
+      "TaggregateVersion": 1,
+      "TaggregateId": "4c2f8a1e-7b3d-4e9a-8f6c-1d5b2a9e0c37",
+      "UtcTimeStamp": "2026-12-24T05:10:51.21213+00:00"
+    }
+  }
+}
