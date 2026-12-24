@@ -48,6 +48,10 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
 
    protected Peer Billing { get; }
    protected Peer Shipping { get; }
+
+   ///<summary>What each build of the Shop declares beside what it requires.</summary>
+   protected virtual void DeclareShop(ExactlyOnceEndpointBuilder shop) {}
+
    protected ExactlyOnceEndpoint Shop => _shop._assert().NotNull();
    protected IReservedDatabase ShopsDatabase => _rootContainer.RootResolver.Resolve<IDbPool>().GetDatabase(ShopDeclaration.Id.ToString());
 
@@ -65,7 +69,7 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
    {
       await StopShopAsync();
       _discovery = new ControlledEndpointDiscovery();
-      _shop = new ShopDeclaration(types, _shopsClock, [..requiredPeers.Select(it => it.Id)]).Build(containerBuilder, new DiscoveryEnvironment(_discovery));
+      _shop = new ShopDeclaration(types, _shopsClock, [..requiredPeers.Select(it => it.Id)], DeclareShop).Build(containerBuilder, new DiscoveryEnvironment(_discovery));
       await _shop.StartAsync();
    }
 
@@ -123,6 +127,10 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
    protected Task AwaitCleanupLeavingAsync(Peer peer, params IReadOnlyList<string> expected) => ShopsDatabase.AwaitCleanupLeavingAsync(peer.Id, _shopsClock, expected);
 
    protected static NumberedExactlyOnceTevent Number(int number) => new(number);
+
+   ///<summary>A best-effort tevent. The others here are exactly-once.</summary>
+   protected static CountedPublication Count(int number) => new() { Number = number };
+
    protected static GuestArrived Arrival(string name) => new() { Name = name };
    protected static GuestLeft Departure(string name) => new() { Name = name };
 
@@ -141,15 +149,17 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
       }
    }
 
-   sealed class ShopDeclaration(AvailableTypes types, TimeProvider clock, IReadOnlyList<EndpointId> requiredPeers) : ExactlyOnceEndpointDeclaration<ShopDeclaration>, IEndpointIdentity
+   sealed class ShopDeclaration(AvailableTypes types, TimeProvider clock, IReadOnlyList<EndpointId> requiredPeers, Action<ExactlyOnceEndpointBuilder> declareTheRest) : ExactlyOnceEndpointDeclaration<ShopDeclaration>, IEndpointIdentity
    {
       public static string Name => "Shop";
       public static EndpointId Id { get; } = new(Guid.Parse("0f3b7a9d-5c42-4e1b-8d76-2a9c4f1e6b03"));
 
       readonly AvailableTypes _types = types;
       readonly TimeProvider _clock = clock;
+      readonly Action<ExactlyOnceEndpointBuilder> _declareTheRest = declareTheRest;
 
       protected override IReadOnlyList<EndpointId> RequiredPeers { get; } = requiredPeers;
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => _declareTheRest(endpoint);
 
       protected override void RegisterComponents(IComponentRegistrar registrar)
       {

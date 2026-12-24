@@ -35,12 +35,13 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
 
    protected EndpointDeclaration() => Configuration = new EndpointConfiguration(TIdentity.Name, TIdentity.Id);
 
-   ///<summary>The peers this endpoint requires: what it publishes is held for each until it is discovered. See<br/>
-   /// <see cref="EndpointBuilder.RequirePeers"/>. Empty by default.</summary>
+   ///<summary>The peers this endpoint requires: what it publishes is held for each until it is discovered, but not best-effort tevents<br/>
+   /// for one that is in <see cref="UnqueuedPeers"/> too. See <see cref="EndpointBuilder.RequirePeers"/>. Empty by default.</summary>
    protected virtual IReadOnlyList<EndpointId> RequiredPeers => [];
 
-   ///<summary>The peers this endpoint deliberately queues nothing for — see<br/>
-   /// <see cref="EndpointBuilder.DoNotQueueTeventsFor"/>. Empty by default.</summary>
+   ///<summary>The peers this endpoint deliberately queues no best-effort tevents for — see<br/>
+   /// <see cref="EndpointBuilder.DoNotQueueTeventsFor"/>. An exactly-once endpoint can have a peer here and in <see cref="RequiredPeers"/>.<br/>
+   /// Empty by default.</summary>
    protected virtual IReadOnlyList<EndpointId> UnqueuedPeers => [];
 
    ///<summary>The endpoint's handler-availability timeout — see<br/>

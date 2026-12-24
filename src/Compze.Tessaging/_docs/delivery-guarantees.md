@@ -152,8 +152,13 @@ missing holds up nothing for the others.
 |---|---|---|
 | **Held** | in the publisher's outbox, stored in the publishing transaction | in memory |
 | **When the publisher restarts** | stay held | are lost |
+| **When the endpoint is in `UnqueuedPeers` too** | are held all the same | aren't held |
 | **How many** | without a limit. The log warns at 1,000 for an endpoint, and at each tenfold of that | at most 10,000 for an endpoint, as [above](#best-effort-delivery) |
 
+- **An exactly-once endpoint can require an endpoint and list it in `UnqueuedPeers` too.** Then only the exactly-once tevents are held
+  for it. Best-effort tevents reach it only while it is connected, from the publisher's start on. That suits an endpoint that must
+  get every exactly-once tevent, and [reads the current state](#refreshing-a-subscriber-after-a-gap) of the rest when it returns.
+  A best-effort endpoint that lists an endpoint in both fails as it is built: it publishes no exactly-once tevents, so nothing would be held.
 - **From the discovery until the publisher restarts,** a required endpoint is a known peer like any other. What it subscribes to is
   decided when a tevent is published, also while it is down.
 - **The first discovery after the publisher's start settles what the endpoint gets of what was held.** Say that Shop requires
