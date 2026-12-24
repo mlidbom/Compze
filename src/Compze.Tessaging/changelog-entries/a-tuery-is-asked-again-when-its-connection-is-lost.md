@@ -3,7 +3,7 @@
   with a `TessageOutcomeUnknownException`. The calling endpoint now asks again, since a tuery only reads: the same process if it is
   still there, and otherwise the endpoint's next process, for which it waits within the handler-availability timeout.
 - **A tuery's handler can therefore run twice for one call,** and the first run may still be going when the second begins. So it must
-  only read. A handler of a tuery that changes something belongs to a tommand instead.
+  only read. If a tuery's handler changes something, make the tuery a tommand.
 - **What this changes for code that calls another endpoint:**
   - A tuery is asked again only once for each call, and only for a lost connection. A handler's failure, a deadline that expires, a
     cancellation, and an unknown outcome that the other endpoint itself reports end the call as before.
