@@ -8,6 +8,7 @@ using Compze.Must;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tessaging.Hosting.Testing;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;

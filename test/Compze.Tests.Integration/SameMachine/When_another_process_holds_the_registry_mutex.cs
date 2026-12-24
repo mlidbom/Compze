@@ -1,6 +1,6 @@
 using System.IO.Pipes;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Hosting;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.xUnitBDD;
 

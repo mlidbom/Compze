@@ -1,4 +1,3 @@
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
@@ -8,7 +7,8 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
+using Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;

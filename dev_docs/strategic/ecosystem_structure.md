@@ -120,8 +120,9 @@ These projects currently span multiple sub-products. Over time, tests should mig
 
 | Project | Current Role | Natural Home |
 |---------|-------------|-------------|
-| `test/Compze.Tests.Infrastructure` | XUnit attributes, UniversalTestBase, PCT | Testing sub-product (it's test infra) |
-| `test/Compze.Tests.Common` | Shared test base classes | Tessaging (depends on Tessaging.Hosting.Testing) |
+| `test/Compze.Tests.Infrastructure` | The neutral part of the test infrastructure: XUnit attributes, UniversalTestBase, PCT. Uses no part of Compze | Each fproj has its own copy |
+| `test/Compze.Tessaging.Tests.Infrastructure` | Tessaging's part: endpoint hosts, clients, registries, stand-ins for peers. Uses no store | Tessaging |
+| `test/Compze.Tests.Common` | The stores' part: the tevent store's and the document db's layers, and what their tests share | Teventive and the document db |
 | `test/Compze.Tests.Unit` | Mixed unit tests | Decompose into per-sub-product test projects |
 | `test/Compze.Tests.Integration` | Integration tests | Tessaging (tests composition of the full stack) |
 | `test/Compze.Tests.Performance.Internals` | Performance tests | Decompose — some Threading, some Tessaging |

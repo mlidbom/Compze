@@ -6,7 +6,8 @@ using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 

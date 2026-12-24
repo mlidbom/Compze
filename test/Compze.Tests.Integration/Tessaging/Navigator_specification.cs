@@ -1,4 +1,3 @@
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Hosting.Testing;
@@ -12,6 +11,7 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 // ReSharper disable MemberCanBeMadeStatic.Global
 // ReSharper disable MemberCanBeMadeStatic.Local

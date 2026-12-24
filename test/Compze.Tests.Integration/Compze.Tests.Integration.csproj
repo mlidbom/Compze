@@ -11,6 +11,7 @@
       <FrameworkReference Include="Microsoft.AspNetCore.App" />
    </ItemGroup>
    <ItemGroup>
+      <ProjectReference Include="..\Compze.Tessaging.Tests.Infrastructure\Compze.Tessaging.Tests.Infrastructure.csproj" />
       <ProjectReference Include="..\Compze.Tests.Common\Compze.Tests.Common.csproj" />
       <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
       <ProjectReference Include="..\..\src\Compze.Hosting\Compze.Hosting.csproj" />
@@ -23,6 +24,7 @@
       <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.MySql\Compze.Teventive.MemoryImageStateStore.MySql.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.PostgreSql\Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.Abstractions\Compze.Teventive.TeventStore.Abstractions.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.Typermedia\Compze.Teventive.TeventStore.Typermedia.csproj" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />

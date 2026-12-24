@@ -8,6 +8,7 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;

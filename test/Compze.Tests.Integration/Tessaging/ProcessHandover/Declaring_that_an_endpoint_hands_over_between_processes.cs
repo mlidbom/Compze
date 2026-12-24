@@ -1,4 +1,3 @@
-using Compze.Abstractions;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Must;
@@ -28,12 +27,12 @@ public class Declaring_that_an_endpoint_hands_over_between_processes : Universal
    protected override async Task DisposeAsyncInternal() => await _root.DisposeAsync();
 
    [PCT] public void waiting_without_end_is_rejected() =>
-      Invoking(() => new VocabEndpointInstance(_root, new EntityId(Guid.NewGuid()), WaitTimeout.Infinite)).Must().Throw<ArgumentException>();
+      Invoking(() => new VocabEndpointInstance(_root, new SharedVocab(), WaitTimeout.Infinite)).Must().Throw<ArgumentException>();
 
    [PCT] public void waiting_no_time_is_rejected() =>
-      Invoking(() => new VocabEndpointInstance(_root, new EntityId(Guid.NewGuid()), WaitTimeout.Zero)).Must().Throw<ArgumentException>();
+      Invoking(() => new VocabEndpointInstance(_root, new SharedVocab(), WaitTimeout.Zero)).Must().Throw<ArgumentException>();
 
    [PCT] public void declaring_handover_request_callback_without_handing_over_between_processes_is_rejected_as_the_endpoint_is_built() =>
-      Invoking(() => new VocabEndpointInstance(_root, new EntityId(Guid.NewGuid()), handoverTimeout: null, registerCallbackWithoutHandover: true))
+      Invoking(() => new VocabEndpointInstance(_root, new SharedVocab(), handoverTimeout: null, registerCallbackWithoutHandover: true))
         .Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("would never run");
 }

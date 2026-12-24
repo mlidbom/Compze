@@ -5,7 +5,7 @@ using Compze.Internals.SystemBX.DiagnosticsBX;
 using Compze.Must;
 
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Hosting;
 using Compze.xUnitBDD;
 
 namespace Compze.Tests.Integration.SameMachine;

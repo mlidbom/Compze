@@ -33,6 +33,7 @@
       <PackageReference Include="Compze.Internals.Testing" Version="$(CompzeInternalsTestingVersion)" />
    </ItemGroup>
    <ItemGroup>
+      <ProjectReference Include="..\Compze.Tessaging.Tests.Infrastructure\Compze.Tessaging.Tests.Infrastructure.csproj" />
       <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
       <ProjectReference Include="..\..\src\Compze.Hosting\Compze.Hosting.csproj" />
       <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />

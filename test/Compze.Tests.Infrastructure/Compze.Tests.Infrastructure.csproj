@@ -47,18 +47,4 @@
       <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
       <PackageReference Include="Compze.Internals.Testing" Version="$(CompzeInternalsTestingVersion)" />
    </ItemGroup>
-   <ItemGroup>
-      <ProjectReference Include="..\..\src\Compze.DocumentDb.MicrosoftSql\Compze.DocumentDb.MicrosoftSql.csproj" />
-      <ProjectReference Include="..\..\src\Compze.DocumentDb.MySql\Compze.DocumentDb.MySql.csproj" />
-      <ProjectReference Include="..\..\src\Compze.DocumentDb.PostgreSql\Compze.DocumentDb.PostgreSql.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Hosting\Compze.Hosting.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Tessaging.Hosting.Testing\Compze.Tessaging.Hosting.Testing.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Tessaging.MicrosoftSql\Compze.Tessaging.MicrosoftSql.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Tessaging.MySql\Compze.Tessaging.MySql.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Tessaging.PostgreSql\Compze.Tessaging.PostgreSql.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.MicrosoftSql\Compze.Teventive.TeventStore.MicrosoftSql.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.MySql\Compze.Teventive.TeventStore.MySql.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.PostgreSql\Compze.Teventive.TeventStore.PostgreSql.csproj" />
-   </ItemGroup>
 </Project>

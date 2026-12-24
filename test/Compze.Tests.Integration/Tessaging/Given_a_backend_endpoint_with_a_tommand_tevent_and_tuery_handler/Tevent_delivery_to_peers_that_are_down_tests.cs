@@ -1,7 +1,7 @@
 using Compze.DependencyInjection;
 using Compze.Must;
 using Compze.Tessaging.Peers;
-using Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
+using Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 
@@ -22,13 +22,13 @@ public class Tevent_delivery_to_peers_that_are_down_tests : EndpointHostTestBase
       //The Backend's peer registry loaded Remote and its subscriptions from the Backend's database.
       BackendKnownPeers.Peers.Select(peer => peer.Id).Must().Contain(RemoteEndpointDeclaration.Id);
 
-      //Publishes IMyTaggregateTevent - which Remote subscribes to - exactly-once, while Remote is down.
-      await Navigator.PostAsync(MyCreateTaggregateTommand.Create());
+      //Publishes IMyPaymentTevent.Received - which Remote subscribes to - exactly-once, while Remote is down.
+      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
 
       await Host.DisposeWithoutAwaitingTessagesInFlightAsync(); //The tevent is undelivered: waiting for no tessages in flight would wait for Remote's return.
       await StartHostAsync();
 
-      await MyRemoteTaggregateTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
+      await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 
    IKnownPeers BackendKnownPeers => BackendEndpoint.ServiceLocator.Resolve<IKnownPeers>();

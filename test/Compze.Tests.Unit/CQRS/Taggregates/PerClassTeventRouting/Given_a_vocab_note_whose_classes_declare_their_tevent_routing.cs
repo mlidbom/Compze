@@ -1,4 +1,4 @@
-using Compze.Tests.Infrastructure.Teventive;
+using Compze.Tests.Common.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Abstractions;
 using Compze.Contracts.Exceptions;

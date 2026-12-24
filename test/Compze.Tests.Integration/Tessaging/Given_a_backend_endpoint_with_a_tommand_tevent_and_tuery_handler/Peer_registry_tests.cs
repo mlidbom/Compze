@@ -1,7 +1,7 @@
 using Compze.DependencyInjection;
 using Compze.Must;
 using Compze.Tessaging.Peers;
-using Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
+using Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.TypeIdentifiers;
 
@@ -28,7 +28,7 @@ public class Peer_registry_tests : EndpointHostTestBase
                                             .Single(peer => peer.Id.Equals(BackendEndpointDeclaration.Id));
 
       var typeMap = BackendEndpoint.ServiceLocator.Resolve<ITypeMap>();
-      IReadOnlyList<Type> backendTypermediaTypes = [typeof(MyCreateTaggregateTommand), typeof(MyTuery), typeof(MyAtMostOnceTypermediaTommandWithResult)];
+      IReadOnlyList<Type> backendTypermediaTypes = [typeof(MyReceivePaymentTommand), typeof(MyTuery), typeof(MyAtMostOnceTypermediaTommandWithResult)];
 
       backendTypermediaTypes.All(typermediaType => knownBackend.HandledTessageTypes.Contains(typeMap.GetId(typermediaType).CanonicalString)).Must().BeTrue();
    }

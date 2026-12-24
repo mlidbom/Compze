@@ -34,7 +34,11 @@
       <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
    </ItemGroup>
    <ItemGroup>
+      <ProjectReference Include="..\Compze.Tessaging.Tests.Infrastructure\Compze.Tessaging.Tests.Infrastructure.csproj" />
       <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\src\Compze.DocumentDb.MicrosoftSql\Compze.DocumentDb.MicrosoftSql.csproj" />
+      <ProjectReference Include="..\..\src\Compze.DocumentDb.MySql\Compze.DocumentDb.MySql.csproj" />
+      <ProjectReference Include="..\..\src\Compze.DocumentDb.PostgreSql\Compze.DocumentDb.PostgreSql.csproj" />
       <ProjectReference Include="..\..\src\Compze.Hosting\Compze.Hosting.csproj" />
       <ProjectReference Include="..\..\src\Compze.Hosting.Testing\Compze.Hosting.Testing.csproj" />
       <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
@@ -42,6 +46,8 @@
       <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore\Compze.Teventive.TeventStore.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.Abstractions\Compze.Teventive.TeventStore.Abstractions.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.Typermedia\Compze.Teventive.TeventStore.Typermedia.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.MicrosoftSql\Compze.Teventive.TeventStore.MicrosoftSql.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.MySql\Compze.Teventive.TeventStore.MySql.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.PostgreSql\Compze.Teventive.TeventStore.PostgreSql.csproj" />
    </ItemGroup>
 </Project>

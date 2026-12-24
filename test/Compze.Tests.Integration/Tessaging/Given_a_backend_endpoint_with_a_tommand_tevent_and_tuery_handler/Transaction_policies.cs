@@ -1,7 +1,7 @@
 using Compze.DependencyInjection;
 using System.Transactions;
 using Compze.Contracts;
-using Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
+using Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Must;
 using Compze.Tessaging.TessageBus;
@@ -36,10 +36,10 @@ public class Transaction_policies : EndpointHostTestBase
 
    [PCT] public async Task Tevent_handler_runs_in_transaction_with_isolation_level_ReadCommitted()
    {
-      await Navigator.PostAsync(MyCreateTaggregateTommand.Create());
+      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
 
-      await MyRemoteTaggregateTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
-      var transaction = MyRemoteTaggregateTeventHandlerThreadGate.PassedThrough.Single().Transaction;
+      await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
+      var transaction = MyExactlyOnceTeventRemoteHandlerThreadGate.PassedThrough.Single().Transaction;
       transaction.Must().NotBeNull()
                  .Actual.IsolationLevel
                  .Must().Be(IsolationLevel.ReadCommitted);

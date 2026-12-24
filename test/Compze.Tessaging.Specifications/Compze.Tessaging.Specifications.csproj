@@ -17,6 +17,7 @@
       <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
    </ItemGroup>
    <ItemGroup>
+      <ProjectReference Include="..\Compze.Tessaging.Tests.Infrastructure\Compze.Tessaging.Tests.Infrastructure.csproj" />
       <ProjectReference Include="..\Compze.Tests.AbstractionsOnlyTapi\Compze.Tests.AbstractionsOnlyTapi.csproj" />
       <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
       <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />

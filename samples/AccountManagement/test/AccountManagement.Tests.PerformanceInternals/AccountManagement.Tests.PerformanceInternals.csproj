@@ -10,6 +10,8 @@
       <ProjectReference Include="..\AccountManagement.Tests\AccountManagement.Tests.csproj" />
       <ProjectReference Include="..\..\..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
       <ProjectReference Include="..\..\..\..\src\Compze.Tessaging.Hosting.Testing\Compze.Tessaging.Hosting.Testing.csproj" />
+      <ProjectReference Include="..\..\..\..\test\Compze.Tessaging.Tests.Infrastructure\Compze.Tessaging.Tests.Infrastructure.csproj" />
+      <ProjectReference Include="..\..\..\..\test\Compze.Tests.Common\Compze.Tests.Common.csproj" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">

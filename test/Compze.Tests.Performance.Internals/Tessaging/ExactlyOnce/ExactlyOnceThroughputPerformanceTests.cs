@@ -54,6 +54,12 @@ public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
    [PCT] public async Task TenAtOnce_publish_exactly_once_tevents_through_to_the_remote_handler_at_50_a_second_on_MySql_400_on_PgSql_and_320_on_MsSql() =>
       await RunScenarioAsync(TessageKind.Tevent, concurrentUnitsOfWork: 10, minTessagesPerSecond: TestEnv.SqlLayer.ValueFor(mySql: 50, pgSql: 400, msSql: 320));
 
+   //performance: On threadripper's durable MySQL this scenario measured 869 tevents a second on 2026-12-16 and about 235 on 2026-12-20,
+   //   while PostgreSQL (2,302 and 2,243) and SQL Server (2,273 and 2,363) stayed the same. Not explained. On 2026-12-16 each scenario ran
+   //   in a warmed-up process of its own, on 2026-12-20 all of them in one, and Compze.Tessaging changed in between. The outbox's cleanup
+   //   isn't the cause: the runs without it measured the same. To tell a slower build from the way it was measured, run this scenario in a
+   //   process of its own on builds from both days. The first numbers are in src/Compze.Tessaging/dev_docs/WIP/one-statement-per-batch.md
+   //   at commit d5d3e3b525, the second in dev_docs/measurements/deleting-handled-tessages-at-once-or-keeping-them.md, section 1.
    [PCT] public async Task TenAtOnce_publish_exactly_once_tevents_through_to_an_unordered_remote_handler_at_50_a_second_on_MySql_400_on_PgSql_and_340_on_MsSql() =>
       await RunScenarioAsync(TessageKind.Tevent, concurrentUnitsOfWork: 10, minTessagesPerSecond: TestEnv.SqlLayer.ValueFor(mySql: 50, pgSql: 400, msSql: 340), receiverHandlingOrder: HandlingOrder.Unordered);
 
