@@ -25,9 +25,6 @@ namespace Compze.Tessaging.TessageBus;
 /// participation handlers they run: <see cref="Publish"/> runs only handlers registered in their synchronous form, since waiting<br/>
 /// for an asynchronous one needs a free thread-pool thread, and stalls while the pool is busy. Either leaves an<br/>
 /// <see cref="IExactlyOnceTevent"/>'s outbox rows to be written just before the caller's unit of work commits.</remarks>
-///<remarks>Neither publishes a taggregate's tevent, wrapped in its wrapper tevent or not: each throws an <see cref="ArgumentException"/>.<br/>
-/// Only the taggregate publishes its tevents. Published from anywhere else, a taggregate's tevent changes no taggregate, and notifies<br/>
-/// subscribers of a change that never happened.</remarks>
 public interface IUnitOfWorkTeventPublisher
 {
    ///<summary>Publishes <paramref name="tevent"/> per the delivery contract its type declares, on the calling thread: its participation<br/>
@@ -38,8 +35,6 @@ public interface IUnitOfWorkTeventPublisher
    /// a tevent with <see cref="PublishAsync"/>, or register the handler in its synchronous form. A taggregate's tevents are published<br/>
    /// the same way, synchronously, as the taggregate publishes them, so a participation handler of a taggregate's tevents is<br/>
    /// registered in its synchronous form.</remarks>
-   ///<exception cref="ArgumentException"><paramref name="tevent"/> is a taggregate's tevent, or wraps one: only its taggregate<br/>
-   /// publishes it.</exception>
    void Publish(ITevent tevent);
 
    ///<summary>Schedules a plain <see cref="IExactlyOnceTevent"/> in this exactly-once endpoint's inbox, in the caller's
@@ -62,7 +57,5 @@ public interface IUnitOfWorkTeventPublisher
    ///<param name="cancellationToken">The participating handlers honour this token. Cancelled before the publish returns, it throws an<br/>
    /// <see cref="OperationCanceledException"/>, and the publisher's unit of work rolls back. Once the publish returns, delivery follows<br/>
    /// the outcome of that unit of work independently of this token.</param>
-   ///<exception cref="ArgumentException"><paramref name="tevent"/> is a taggregate's tevent, or wraps one: only its taggregate<br/>
-   /// publishes it.</exception>
    Task PublishAsync(ITevent tevent, CancellationToken cancellationToken = default);
 }

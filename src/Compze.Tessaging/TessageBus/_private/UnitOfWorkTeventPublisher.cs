@@ -6,7 +6,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
-using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Routing;
@@ -30,12 +29,10 @@ static class UnitOfWorkTeventPublisherRegistrar
 /// <see cref="IBestEffortTeventDeliveryLeg"/>, when the composition wires them. Zero wired legs is the deliberately in-process<br/>
 /// composition, where participation already serves every subscriber that can exist; a remote-capable endpoint missing the leg a<br/>
 /// tevent's contract demands is a loud publish error — never a silent downgrade.</summary>
-///<remarks>As <see cref="IUnitOfWorkTeventPublisher"/> it rejects a taggregate's tevent (<see cref="TaggregateTeventPublicationGuard"/>), and as<br/>
-/// <see cref="ITaggregateTeventPublisher"/> it publishes one for the taggregate store that persists its taggregate: the same publication.</remarks>
-[UsedImplicitly] partial class UnitOfWorkTeventPublisher : IUnitOfWorkTeventPublisher, ITaggregateTeventPublisher
+[UsedImplicitly] partial class UnitOfWorkTeventPublisher : IUnitOfWorkTeventPublisher
 {
    public static void RegisterWith(IComponentRegistrar registrar)
-      => registrar.Register(Scoped.For<IUnitOfWorkTeventPublisher, ITaggregateTeventPublisher>()
+      => registrar.Register(Scoped.For<IUnitOfWorkTeventPublisher>()
                                   .CreatedBy((TessageHandlerExecutor executor, UnitOfWorkAdmission admission, TeventObservationDispatcher observationDispatcher, IComponentSet<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IComponentSet<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, TeventTypeClosures teventTypeClosures, IScopeResolver scopeResolver)
                                                 => new UnitOfWorkTeventPublisher(executor, admission, observationDispatcher, exactlyOnceDeliveryLegs, bestEffortDeliveryLegs, teventTypeClosures, scopeResolver)))
                   .Register(TeventTypeClosures.RegisterWith);
@@ -61,14 +58,6 @@ static class UnitOfWorkTeventPublisherRegistrar
 
    public void Publish(ITevent tevent)
    {
-      TaggregateTeventPublicationGuard.AssertNotTaggregateTevent(tevent);
-      PublishOnCallingThread(tevent);
-   }
-
-   void ITaggregateTeventPublisher.Publish(ITevent taggregateTevent) => PublishOnCallingThread(taggregateTevent);
-
-   void PublishOnCallingThread(ITevent tevent)
-   {
       var wrappedTevent = PublisherTevent.WrapIfNeeded(tevent); //Routing operates on the publisher-identifying wrapper's type.
       var unitOfWork = AdmitPublishingUnitOfWork(wrappedTevent);
       var remoteDelivery = FindRemoteDelivery(wrappedTevent);
@@ -79,7 +68,6 @@ static class UnitOfWorkTeventPublisherRegistrar
 
    public async Task PublishAsync(ITevent tevent, CancellationToken cancellationToken = default)
    {
-      TaggregateTeventPublicationGuard.AssertNotTaggregateTevent(tevent);
       var wrappedTevent = PublisherTevent.WrapIfNeeded(tevent); //Routing operates on the publisher-identifying wrapper's type.
       var unitOfWork = AdmitPublishingUnitOfWork(wrappedTevent);
       var remoteDelivery = FindRemoteDelivery(wrappedTevent);

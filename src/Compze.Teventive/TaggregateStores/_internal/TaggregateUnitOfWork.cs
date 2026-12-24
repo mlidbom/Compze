@@ -2,7 +2,6 @@ using System.Transactions;
 using Compze.DependencyInjection;
 using Compze.Internals.TransactionsBX;
 using Compze.Tessaging.TessageBus;
-using Compze.Tessaging.TessageBus._internal;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Contracts;
 using Compze.Threading.Tasks;
@@ -12,7 +11,7 @@ namespace Compze.Teventive.TaggregateStores._internal;
 
 ///<summary>Coordinates the taggregate stores used by one unit of work. Its <see cref="Calls"/> guard begins with the first read or update.<br/>
 /// At the first update it enlists in the transaction. It holds each store's <see cref="ITaggregateStoreSession"/> and dispatches the tevents their taggregates publish<br/>
-/// through Tessaging's <see cref="ITaggregateTeventPublisher"/> as each publish cascade ends, so participation handlers run synchronously,<br/>
+/// through Tessaging's <see cref="IUnitOfWorkTeventPublisher"/> as each publish cascade ends, so participation handlers run synchronously,<br/>
 /// inside the transaction, and what they publish is dispatched as it's published. Just before an asynchronous unit of work commits, or<br/>
 /// else when the transaction prepares, each session prepares its write, and when the transaction commits, each makes it.</summary>
 ///<remarks>A tevent reaches the handlers once the publish cascade ends and the taggregate's invariants hold. A tevent<br/>
@@ -61,12 +60,10 @@ sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
    ///<summary>Publishes a tevent that a taggregate of this unit of work published, synchronously, as the taggregate did: its<br/>
    /// participation handlers run on the calling thread, which runs only handlers registered in their synchronous form, and an<br/>
    /// exactly-once tevent's outbox rows are written by synchronous commands, in the unit of work's transaction.</summary>
-   ///<remarks>It publishes through <see cref="ITaggregateTeventPublisher"/>, since <see cref="IUnitOfWorkTeventPublisher"/> rejects a<br/>
-   /// taggregate's tevent: the publication is the same.</remarks>
    internal void Dispatch(ITaggregateTevent<ITaggregateTevent> tevent)
    {
       AssertPreparationNotStarted();
-      _unitOfWork.Resolve<ITaggregateTeventPublisher>().Publish(tevent);
+      _unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(tevent);
    }
 
    ///<summary>Rolls the unit of work back now, since its caller cancelled a get for update, <paramref name="cancelled"/>: whatever the<br/>

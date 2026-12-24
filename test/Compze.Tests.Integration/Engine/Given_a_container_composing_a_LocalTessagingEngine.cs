@@ -18,8 +18,6 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using Compze.Tests.Integration.InProcess;
 using Compze.Teventive.MemoryImageStateStore;
-using Compze.Teventive.Taggregates.BaseClasses;
-using Compze.Teventive.Taggregates.Tevents;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
@@ -459,86 +457,29 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       [PCT] public void the_subscriber_receives_the_published_tevent() => _receivedBySubscriber.Single().Must().ReferenceEqual(_publishedTevent);
    }
 
-   ///<summary>Composes a subscriber to every taggregate's tevent, to specify that a publisher rejects one before any subscriber receives it.</summary>
-   public abstract class a_tevent_publisher : Given_a_container_composing_a_LocalTessagingEngine
+   public class the_independent_tevent_publisher : Given_a_container_composing_a_LocalTessagingEngine
    {
-      readonly List<ITaggregateTevent> _receivedTaggregateTevents = [];
-
-      protected a_tevent_publisher() => ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
-         .ForTevent((ITaggregateTevent tevent) => _receivedTaggregateTevents.Add(tevent))));
-
-      private protected static MyTaggregateTevent CreateTaggregateTevent() => new();
-
-      private protected static TaggregateTevent<MyTaggregateTevent> CreateWrappedTaggregateTevent() => new(new MyTaggregateTevent());
-
-      private protected void AssertRejectionBeforeDelivery(Action publish)
-      {
-         Invoking(publish).Must().Throw<ArgumentException>().Which.Message.Must().Contain("is a taggregate tevent, which only its taggregate publishes");
-         _receivedTaggregateTevents.Must().BeEmpty();
-      }
-
-      private protected async Task AssertRejectionBeforeDeliveryAsync(Func<Task> publish)
-      {
-         (await InvokingAsync(publish).Must().ThrowAsync<ArgumentException>()).Which.Message.Must().Contain("is a taggregate tevent, which only its taggregate publishes");
-         _receivedTaggregateTevents.Must().BeEmpty();
-      }
-   }
-
-   public class the_independent_tevent_publisher : a_tevent_publisher
-   {
-      IIndependentTeventPublisher Publisher => Container.RootResolver.Resolve<IIndependentTeventPublisher>();
+      public the_independent_tevent_publisher() => ComposeContainerWithEngine(_ => {});
 
       [PCT] public void throws_when_called_from_within_an_ambient_transaction() =>
          Invoking(() =>
                  {
                     using var transactionScope = new TransactionScope();
-                    Publisher.Publish(new MySpecialGreetingRequestedTevent());
+                    Container.RootResolver.Resolve<IIndependentTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent());
                  })
                 .Must().Throw<Exception>()
                 .Which.Message.Must().Contain("ambient transaction");
-
-#pragma warning disable CompzeTeventive0007 // These specifications publish a taggregate's tevent from outside any taggregate on purpose: that is what they specify the publisher rejects.
-      [PCT] public void Publish_rejects_a_taggregates_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
-         AssertRejectionBeforeDelivery(() => Publisher.Publish(CreateTaggregateTevent()));
-
-      [PCT] public void Publish_rejects_a_taggregates_tevent_in_its_wrapper_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
-         AssertRejectionBeforeDelivery(() => Publisher.Publish(CreateWrappedTaggregateTevent()));
-
-      [PCT] public Task PublishAsync_rejects_a_taggregates_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
-         AssertRejectionBeforeDeliveryAsync(() => Publisher.PublishAsync(CreateTaggregateTevent()));
-
-      [PCT] public Task PublishAsync_rejects_a_taggregates_tevent_in_its_wrapper_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
-         AssertRejectionBeforeDeliveryAsync(() => Publisher.PublishAsync(CreateWrappedTaggregateTevent()));
-#pragma warning restore CompzeTeventive0007
    }
 
-   public class the_unit_of_work_tevent_publisher : a_tevent_publisher
+   public class the_unit_of_work_tevent_publisher : Given_a_container_composing_a_LocalTessagingEngine
    {
+      public the_unit_of_work_tevent_publisher() => ComposeContainerWithEngine(_ => {});
+
       [PCT] public void throws_when_publishing_outside_an_ambient_transaction() =>
          Container.ScopeFactory.ExecuteInIsolatedScope(scope =>
             Invoking(() => scope.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent()))
                           .Must().Throw<Exception>()
                           .Which.Message.Must().Contain("ambient transaction"));
-
-#pragma warning disable CompzeTeventive0007 // These specifications publish a taggregate's tevent from outside any taggregate on purpose: that is what they specify the publisher rejects.
-      [PCT] public void Publish_rejects_a_taggregates_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
-         AssertRejectionBeforeDelivery(() => PublishInUnitOfWork(publisher => publisher.Publish(CreateTaggregateTevent())));
-
-      [PCT] public void Publish_rejects_a_taggregates_tevent_in_its_wrapper_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
-         AssertRejectionBeforeDelivery(() => PublishInUnitOfWork(publisher => publisher.Publish(CreateWrappedTaggregateTevent())));
-
-      [PCT] public Task PublishAsync_rejects_a_taggregates_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
-         AssertRejectionBeforeDeliveryAsync(() => PublishInUnitOfWorkAsync(publisher => publisher.PublishAsync(CreateTaggregateTevent())));
-
-      [PCT] public Task PublishAsync_rejects_a_taggregates_tevent_in_its_wrapper_tevent_with_an_ArgumentException_before_any_subscriber_receives_it() =>
-         AssertRejectionBeforeDeliveryAsync(() => PublishInUnitOfWorkAsync(publisher => publisher.PublishAsync(CreateWrappedTaggregateTevent())));
-#pragma warning restore CompzeTeventive0007
-
-      void PublishInUnitOfWork(Action<IUnitOfWorkTeventPublisher> publish) =>
-         Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => publish(unitOfWork.Resolve<IUnitOfWorkTeventPublisher>()));
-
-      Task PublishInUnitOfWorkAsync(Func<IUnitOfWorkTeventPublisher, Task> publish) =>
-         Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await publish(unitOfWork.Resolve<IUnitOfWorkTeventPublisher>()));
    }
 
    public class composing_a_second_engine_into_the_same_container : Given_a_container_composing_a_LocalTessagingEngine

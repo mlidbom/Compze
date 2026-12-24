@@ -164,11 +164,10 @@ without a publisher-identifying wrapper.
 What this shape buys:
 
 - **Anything can publish.** A service raising a best-effort monitoring signal, code with no taggregate in sight:
-  same one interface. Anything but a taggregate's tevent, which only its taggregate publishes:
-  `IUnitOfWorkTeventPublisher` and `IIndependentTeventPublisher` reject one with an `ArgumentException`. A
-  taggregate store publishes its taggregates' tevents through the internal `ITaggregateTeventPublisher`, which
-  Compze.Tessaging.Abstractions gives Compze.Teventive: the same publisher, the same publication, without the
-  rejection. The store is a client of publishing, not its owner.
+  same one interface. A taggregate store publishes its taggregates' tevents through it too: the store is a client of
+  publishing, not its owner. Tessaging knows nothing of taggregates. That only a taggregate publishes its own tevents is
+  Compze.Teventive's rule, which its analyzer warns of breaking: CompzeTeventive0007 (a taggregate's tevent is published
+  from outside the taggregate).
 - **Exactly-once is decoupled from the tevent store.** It requires only an ambient transaction (asserted)
   plus the outbox — the outbox row joins whatever transaction is present. Committing domain state and the
   tevent atomically is what the store *uses* this for, not what publishing *is*.

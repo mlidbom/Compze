@@ -220,8 +220,8 @@ Only the taggregate publishes its tevents, with its own `Publish`: that sets the
 on the tevent, applies the tevent to the taggregate, and has the [taggregate store](taggregate-stores.md) persist it. Published
 through `IUnitOfWorkTeventPublisher`, `IIndependentTeventPublisher`, or a tommand handler returning a `TommandHandlerResult`,
 it would change no taggregate, and notify every
-subscriber of something that never happened to one, so they reject it, wrapped in its wrapper tevent or not, with an
-`ArgumentException`. The rejection also catches what this warning can't see, such as a tevent held as an `ITevent`.
+subscriber of something that never happened to one. Only this warning stops it: Tessaging publishes the tevent as it
+publishes any other. The warning can't see a taggregate's tevent held as an `ITevent`, nor code built without Compze's analyzers.
 
 * **Have the taggregate publish it:** get the taggregate for update in a unit of work, and call its method that publishes
   the tevent.

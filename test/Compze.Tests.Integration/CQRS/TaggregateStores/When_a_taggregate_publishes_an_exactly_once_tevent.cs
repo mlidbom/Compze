@@ -50,16 +50,6 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
       protected override void RegisterParticipationHandler(IExactlyOnceTeventHandlerRegistrar handle) =>
          handle.ForTevent((IOrderTevent.IPlaced _) => HandlerRuns++);
 
-      [PCT] public void scheduling_the_orders_tevent_is_rejected_before_any_handler_runs()
-      {
-#pragma warning disable CompzeTeventive0007 // The specification publishes the order's tevent from outside the order on purpose: that is what it specifies the publisher rejects.
-         Invoking(() => _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(scope =>
-            scope.Resolve<IUnitOfWorkTeventPublisher>().PublishAt(new OrderTevent.Placed(EntityId.New()), DateTime.UtcNow)))
-#pragma warning restore CompzeTeventive0007
-            .Must().Throw<ArgumentException>().Which.Message.Must().Contain("taggregate tevent");
-         HandlerRuns.Must().Be(0);
-      }
-
       public class after_a_unit_of_work_places_an_order : with_a_participation_handler_registered_in_its_synchronous_form
       {
          protected override async Task InitializeAsyncInternal()

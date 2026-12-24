@@ -1,7 +1,4 @@
-using Compze.Abstractions;
-using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
-using Compze.Teventive.Taggregates.Tevents;
 
 // ReSharper disable ClassNeverInstantiated.Global
 
@@ -66,13 +63,4 @@ sealed class RegisteredGreeterCount(int value)
 class MyStrictlyLocalRegisterGreeterReturningTotalCountTommand : StrictlyLocal.Tommands.StrictlyLocalTommand<RegisteredGreeterCount>
 {
    public string Name { get; init; } = "";
-}
-
-///<summary>A hand-built <see cref="ITaggregateTevent"/>, with no taggregate: for specifying that <see cref="IUnitOfWorkTeventPublisher"/> and<br/>
-/// <see cref="IIndependentTeventPublisher"/> reject a taggregate's tevent.</summary>
-class MyTaggregateTevent : ITaggregateTevent
-{
-   public int TaggregateVersion => 1;
-   public EntityId TaggregateId { get; } = EntityId.New();
-   public DateTimeOffset UtcTimeStamp { get; } = DateTimeOffset.UtcNow;
 }

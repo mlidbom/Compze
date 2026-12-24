@@ -10,7 +10,6 @@
    <ItemGroup>
       <InternalsVisibleTo Include="Compze.Tessaging" />
       <InternalsVisibleTo Include="Compze.Tessaging.InternalSpecifications" />
-      <InternalsVisibleTo Include="Compze.Teventive" />
    </ItemGroup>
    <!-- What the package gives its consumers' compilers: the analyzer that warns of what breaks the nesting of every tevent hierarchy, and
         the suppressor of the .NET SDK's warnings that the structure of every tevent hierarchy breaks on purpose:

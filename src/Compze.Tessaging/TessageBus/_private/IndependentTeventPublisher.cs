@@ -30,14 +30,12 @@ static class IndependentTeventPublisherRegistrar
 
    public void Publish(ITevent tevent)
    {
-      TaggregateTeventPublicationGuard.AssertNotTaggregateTevent(tevent);
       AssertNoAmbientTransaction();
       _scopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(tevent));
    }
 
    public async Task PublishAsync(ITevent tevent, CancellationToken cancellationToken = default)
    {
-      TaggregateTeventPublicationGuard.AssertNotTaggregateTevent(tevent);
       AssertNoAmbientTransaction();
       await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(tevent, cancellationToken).caf()).caf();
    }
