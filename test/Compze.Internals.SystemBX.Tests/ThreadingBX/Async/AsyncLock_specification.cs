@@ -1,7 +1,6 @@
 using Compze.Threading.Tasks;
 using System.Runtime.CompilerServices;
 using Compze.Internals.SystemBX.ThreadingBX.Async;
-using Compze.Tests.Infrastructure;
 using Compze.Internals.SystemBX;
 using Compze.Threading;
 using Compze.Threading.Testing;
@@ -14,7 +13,7 @@ using static Compze.Must.MustActions;
 namespace Compze.Internals.SystemBX.Tests.ThreadingBX.Async;
 
 [Collection(nameof(NonParallelCollection))]
-public class AsyncLock_specification : UniversalTestBase
+public class AsyncLock_specification
 {
    public class When_a_waiter_cancels : AsyncLock_specification
    {

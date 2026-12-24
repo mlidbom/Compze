@@ -78,7 +78,7 @@ sealed class DocumentTableMigration
       {
          _migration = migration;
          _asStored = DocumentDbSerializer.At(from, migration._typeMap);
-         _asRead = IStoredJson.At(from, migration._typeMap, Option.IsNoneType);
+         _asRead = IStoredJson.At(from, migration._typeMap, OptionType.IsNone);
          _verify = verify;
       }
 

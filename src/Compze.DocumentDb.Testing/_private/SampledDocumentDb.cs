@@ -1,4 +1,3 @@
-using Compze.Abstractions;
 using Compze.DocumentDb._internal;
 using Compze.Serialization.Testing;
 using Compze.SerializedData;
@@ -17,7 +16,7 @@ sealed class SampledDocumentDb : ISampledStore
    public TypeMapBuilder DeclareRequiredTypes(TypeMapBuilder types) => types;
    public bool IsStoredClass(Type type) => false;
    public Type FindStoredType(Type identifyingType) => identifyingType;
-   public bool IsNoneType(Type type) => Option.IsNoneType(type);
+   public bool IsNoneType(Type type) => OptionType.IsNone(type);
 
    public IStoredValueSerializer CreateSerializer(ITypeMap typeMap) => new Serializer(new DocumentDbSerializer(typeMap));
    public IStoredValueSerializer CreateSerializerAt(SerializedDataVersions versions, ITypeMap typeMap) => new Serializer(DocumentDbSerializer.At(versions, typeMap));

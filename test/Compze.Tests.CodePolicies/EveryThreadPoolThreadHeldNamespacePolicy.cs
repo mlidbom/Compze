@@ -14,7 +14,8 @@ namespace Compze.Tests.CodePolicies;
 /// The namespace includes specifications that hold the pool for other purposes,<br/>
 /// such as to prevent a listener from accepting connections.</summary>
 ///<remarks>How: it reads the compiled IL of the test projects. A specification holds the pool when its body, or what it calls in the test<br/>
-/// projects, lambdas and local functions included, calls <see cref="EveryThreadPoolThreadHeld"/>.</remarks>
+/// projects, lambdas and local functions included, calls <see cref="EveryThreadPoolThreadHeld"/>, or the copy of it that a test project which<br/>
+/// uses nothing of Compze.Tests.Infrastructure has: a type of the same name.</remarks>
 public static class EveryThreadPoolThreadHeldNamespacePolicy
 {
    const string EveryThreadPoolThreadHeldNamespace = "WithEveryThreadPoolThreadHeld";
@@ -44,7 +45,11 @@ public static class EveryThreadPoolThreadHeldNamespacePolicy
    static bool IsInEveryThreadPoolThreadHeldNamespace(Type type) =>
       type.Namespace == $"{type.Assembly.GetName().Name}.{EveryThreadPoolThreadHeldNamespace}";
 
-   static bool IsThreadPoolHoldMethod(MethodBase method) => method.DeclaringType == typeof(EveryThreadPoolThreadHeld);
+   static bool IsThreadPoolHoldMethod(MethodBase method) => IsThreadPoolHoldType(method.DeclaringType);
+
+   ///<summary>Whether <paramref name="type"/> is <see cref="EveryThreadPoolThreadHeld"/>, a test project's copy of it, or nested in either, as its<br/>
+   /// lambdas are.</summary>
+   static bool IsThreadPoolHoldType(Type? type) => type is not null && (type.Name == nameof(EveryThreadPoolThreadHeld) || IsThreadPoolHoldType(type.DeclaringType));
 
    ///<summary>Whether <paramref name="method"/> is a fact or a theory of xUnit, by an attribute derived from its <c>FactAttribute</c>, which<br/>
    /// the test projects of xUnit 2 and of xUnit 3 each have of their own.</summary>
@@ -54,20 +59,19 @@ public static class EveryThreadPoolThreadHeldNamespacePolicy
 
    const BindingFlags AllDeclaredMembers = BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
-   ///<summary>Every method and constructor declared by the types of the test projects that <paramref name="isIncluded"/>, but<br/>
-   /// Compze.Tests.Infrastructure's, which declares <see cref="EveryThreadPoolThreadHeld"/>.</summary>
+   ///<summary>Every method and constructor declared by the types of the test projects that <paramref name="isIncluded"/>, but those of<br/>
+   /// <see cref="EveryThreadPoolThreadHeld"/> and its copies.</summary>
    static IEnumerable<MethodBase> GetTestAssemblyMethods(Func<Type, bool> isIncluded)
    {
       CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
       return AppDomain.CurrentDomain.AllCompzeAssemblies()
-                      .Where(CanHoldEveryThreadPoolThread)
+                      .Where(IsTestAssembly)
                       .SelectMany(assembly => assembly.GetTypes())
-                      .Where(isIncluded)
+                      .Where(type => isIncluded(type) && !IsThreadPoolHoldType(type))
                       .SelectMany(type => type.GetMethods(AllDeclaredMembers).Concat<MethodBase>(type.GetConstructors(AllDeclaredMembers)));
    }
 
-   static bool CanHoldEveryThreadPoolThread(Assembly assembly) =>
-      CompzeRepository.IsTestProject(assembly.GetName().Name!) && assembly != typeof(EveryThreadPoolThreadHeld).Assembly;
+   static bool IsTestAssembly(Assembly assembly) => CompzeRepository.IsTestProject(assembly.GetName().Name!);
 
    ///<summary>Follows calls from <paramref name="method"/> up to <see cref="MaxCallDepth"/> levels deep<br/>
    /// to find a method matching <paramref name="isTarget"/>.</summary>
@@ -79,7 +83,7 @@ public static class EveryThreadPoolThreadHeldNamespacePolicy
       {
          var called = current.Where(visited.Add).SelectMany(it => it.GetCalledMethods()).ToList();
          if(called.Any(isTarget)) return true;
-         current = [..called.Where(it => it.DeclaringType is {} declaringType && CanHoldEveryThreadPoolThread(declaringType.Assembly))];
+         current = [..called.Where(it => it.DeclaringType is {} declaringType && IsTestAssembly(declaringType.Assembly))];
       }
 
       return false;

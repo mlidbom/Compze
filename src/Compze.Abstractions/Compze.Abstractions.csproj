@@ -6,12 +6,6 @@
       <Description>Core abstractions for the Compze framework: entity IDs, message type contracts, and type mapping infrastructure.</Description>
    </PropertyGroup>
    <ItemGroup>
-      <InternalsVisibleTo Include="Compze.DocumentDb" />
-      <InternalsVisibleTo Include="Compze.Tessaging.Testing" />
-      <InternalsVisibleTo Include="Compze.DocumentDb.Testing" />
-      <InternalsVisibleTo Include="Compze.Tessaging" />
-   </ItemGroup>
-   <ItemGroup>
       <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
    </ItemGroup>
    <ItemGroup>

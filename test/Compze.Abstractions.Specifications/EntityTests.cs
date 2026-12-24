@@ -1,13 +1,11 @@
-using Compze.Tests.Infrastructure;
 using Compze.Must;
-
 using Compze.xUnitBDD;
 
 namespace Compze.Abstractions.Specifications;
 
 #pragma warning disable CA1508 //Avoid dead conditional code
 
-public class EntityTests : UniversalTestBase
+public class EntityTests
 {
    class Person : Entity<Person>
    {

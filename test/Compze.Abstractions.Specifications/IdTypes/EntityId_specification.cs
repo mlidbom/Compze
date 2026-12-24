@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using Compze.Contracts.Exceptions;
 using Compze.Must;
-using Compze.Tessaging;
 using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
 // ReSharper disable SuspiciousTypeConversion.Global
@@ -71,13 +70,6 @@ public class EntityId_specification
          [XF] public void Object_equals_returns_false() => Equals(_entityId, _anotherValue).Must().BeFalse();
          [XF] public void equals_operator_returns_false() => (_entityId == _anotherValue).Must().BeFalse();
          [XF] public void not_equals_operator_returns_true() => (_entityId != _anotherValue).Must().BeTrue();
-      }
-
-      public class and_a_TessageId_of_the_same_value : an_EntityId
-      {
-         readonly TessageId _tessageId = new(FirstValue);
-         [XF] public void Object_equals_of_the_EntityId_returns_false() => _entityId.Equals(_tessageId).Must().BeFalse();
-         [XF] public void Object_equals_of_the_TessageId_returns_false() => _tessageId.Equals(_entityId).Must().BeFalse();
       }
 
       public class and_null : an_EntityId

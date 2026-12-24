@@ -1,10 +1,9 @@
 using Compze.Internals.SystemBX.ReflectionBX;
-using Compze.Tests.Infrastructure;
 using JetBrains.Annotations;
 
 namespace Compze.Internals.SystemBX.Tests;
 
-public class IStaticInstancePropertySingleton_tests : UniversalTestBase
+public class IStaticInstancePropertySingleton_tests
 {
    [UsedImplicitly] class ImplicitImplementation : IStaticInstancePropertySingleton<ImplicitImplementation>
    {

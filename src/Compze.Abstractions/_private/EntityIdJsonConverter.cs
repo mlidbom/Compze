@@ -4,6 +4,7 @@ using Compze.Contracts;
 
 namespace Compze.Abstractions._private;
 
+#pragma warning disable CA1812 // Instantiated by System.Text.Json through EntityId's [JsonConverter(typeof(...))] attribute.
 ///<summary>Has System.Text.Json write an <see cref="EntityId"/> as its <see cref="Guid"/>'s string, and read it back, as a value and as the key of a<br/>
 /// dictionary. <see cref="EntityId"/> carries it as its <see cref="JsonConverterAttribute"/>, so no <see cref="JsonSerializerOptions"/> need register it.</summary>
 sealed class EntityIdJsonConverter : JsonConverter<EntityId>

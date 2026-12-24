@@ -1,8 +1,8 @@
+using Compze.Internals.SystemBX.Tests.TestInfrastructure;
 using Compze.Internals.SystemBX.Tests.ThreadingBX.Async;
 using Compze.Internals.SystemBX.ThreadingBX.Async;
 using Compze.Threading.Tasks;
 using Compze.Must;
-using Compze.Tests.Infrastructure.Threading;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.Internals.SystemBX.ThreadingBX.TasksBX;

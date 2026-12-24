@@ -1,6 +1,7 @@
 using Compze.Abstractions;
 using Compze.Serialization.Testing;
 using Compze.SerializedData;
+using Compze.Tessaging._internal;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
@@ -23,7 +24,7 @@ sealed class SampledTessaging : ISampledStore
 
    public bool IsStoredClass(Type type) => type.IsAssignableTo(typeof(IAtLeastOnceTessage));
    public Type? FindStoredType(Type identifyingType) => IsStoredClass(identifyingType) ? identifyingType : null;
-   public bool IsNoneType(Type type) => Option.IsNoneType(type);
+   public bool IsNoneType(Type type) => OptionType.IsNone(type);
 
    public IStoredValueSerializer CreateSerializer(ITypeMap typeMap) => new Serializer(new TessagingSerializer(typeMap));
    public IStoredValueSerializer CreateSerializerAt(SerializedDataVersions versions, ITypeMap typeMap) => new Serializer(TessagingSerializer.At(versions, typeMap));
