@@ -3,6 +3,8 @@ using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
+using Compze.Internals.Testing.Utilities.Awaiting;
+using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Specifications.Administration.GoneTypes;
@@ -14,8 +16,10 @@ using Compze.Tests.AbstractionsOnlyTapi;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Clock;
 using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.Sql;
 using Compze.TypeIdentifiers;
 using Compze.Underscore;
+using Compze.UnitOfWork;
 using GreetingTuery = Compze.Tests.AbstractionsOnlyTapi.GreetingTuery;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
@@ -77,13 +81,41 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
    /// to each.</summary>
    protected Task DiscoverAsync(params Peer[] peers) => _discovery._assert().NotNull().DiscoverAsync(Shop, [..peers.Select(it => it.AsDiscovered())]);
 
+   ///<summary>Has the Shop come upon <paramref name="peer"/>, without awaiting what becomes of that.</summary>
+   protected void Announce(Peer peer)
+   {
+      var discovered = peer.AsDiscovered();
+      _discovery._assert().NotNull().Registry.AnnounceEndpointAddress(discovered.Id, discovered.Address);
+   }
+
+   ///<summary>Has the Shop <paramref name="act"/> while its database fails the first command whose SQL text <paramref name="matches"/>, and awaits the<br/>
+   /// Shop stopping on that. What the database then stores is what it would store had the Shop's process crashed there.</summary>
+   protected async Task StopOnDatabaseFailureAsync(Func<string, bool> matches, Func<Task> act)
+   {
+      using var failure = InjectedDatabaseCommandFailure.FailNextCommand(ShopsDatabase, matches);
+      await act();
+      await failure.Injected.WaitAsync(Timeout);
+      await Shop.Stopped.WaitAsync(Timeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+      Shop.Stopped.IsFaulted.Must().BeTrue();
+   }
+
    ///<summary>Has the Shop publish <paramref name="tevents"/>, each in a unit of work of its own.</summary>
    protected async Task PublishAsync(params ITevent[] tevents)
    {
       foreach(var tevent in tevents) await Shop.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(tevent);
    }
 
+   ///<summary>Has the Shop publish <paramref name="tevents"/>, all in one unit of work.</summary>
+   protected async Task PublishInOneUnitOfWorkAsync(params IReadOnlyList<ITevent> tevents) =>
+      await Shop.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
+      {
+         foreach(var tevent in tevents) await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(tevent);
+      });
+
    protected async Task SendAsync(IExactlyOnceTommand tommand) => await Shop.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(tommand);
+
+   ///<summary>Awaits the Shop's outbox having given everything that is stored for <paramref name="peer"/> its number in the delivery stream to it.</summary>
+   protected Task AwaitNumberedAsync(Peer peer) => ShopsDatabase.PollAwaitAsync(it => it.ReadDeliveriesTo(peer.Id).All(delivery => char.IsAsciiDigit(delivery[0])));
 
    ///<summary>Awaits the Shop's outbox being cleaned up until it stores <paramref name="expected"/> for <paramref name="peer"/>: see<br/>
    /// <see cref="StoredDeliveries"/>.</summary>
