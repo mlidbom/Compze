@@ -19,6 +19,13 @@ namespace Compze.Tessaging.Typermedia.Client;
 ///</summary>
 public class TypermediaClient : IAsyncDisposable
 {
+   //todo: Make this client's navigator behave as an endpoint's does. Decided by Magnus, 2026-12-24, cloyt:topic?id=442e484e549549c589260954adaea8ff.
+   //   Code that gets an IRemotableTypermediaNavigator can't see which of the two it has. An endpoint's waits for a server, finds a server's next
+   //   process, sends again a call that certainly wasn't executed, and asks a tuery once more when its connection is lost (WaitingTypermediaSend,
+   //   through TypermediaRouting). This one's calls the address it was given, and throws at once (TypermediaClientRouter).
+   //   Proposed: the client declares an IEndpointRegistry, as an endpoint does, both send through WaitingTypermediaSend, the client declares its
+   //   handler-availability timeout, and ConnectAsync and Connect go away. A server at a fixed address is a registry that lists that address.
+   //   Don't optimize a short-lived program's start for it, unless its slowness is proven to be a real problem.
    readonly IDependencyInjectionContainer _container;
    readonly ITypermediaClientRouter _typermediaClientRouter;
 
