@@ -65,7 +65,7 @@ public sealed class ScenarioSproj
       WriteCode();
    }
 
-   /// <summary>References the package <paramref name="id"/> at <paramref name="version"/>, outside FlexRef's pairs.</summary>
+   /// <summary>References the package <paramref name="id"/> at <paramref name="version"/>.</summary>
    public void ReferencesPackage(string id, string version) => AddItem(new XElement("PackageReference", new XAttribute("Include", id), new XAttribute("Version", version)));
 
    /// <summary>

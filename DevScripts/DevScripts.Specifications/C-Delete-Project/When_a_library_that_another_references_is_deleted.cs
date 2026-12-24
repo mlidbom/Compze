@@ -7,7 +7,7 @@ namespace DevScripts.Specifications.C_Delete_Project;
 /// <summary>
 /// Compze.Library.Testing references Compze.Library, and Compze.Application references both, using Compze.Library's code and none of<br/>
 /// Compze.Library.Testing's. Each is in a solution folder of its own in Compze.AllProjects.slnx, and Compze.Library.slnx holds<br/>
-/// Compze.Library and Compze.Library.Testing. FlexRef is synced. C-Delete-Project deletes Compze.Library.Testing.
+/// Compze.Library and Compze.Library.Testing. C-Delete-Project deletes Compze.Library.Testing.
 /// </summary>
 [VerifyRepositoryAfterCommand]
 public class When_a_library_that_another_references_is_deleted : DevScriptsCommandSpecification
@@ -24,7 +24,6 @@ public class When_a_library_that_another_references_is_deleted : DevScriptsComma
       application.References(library);
       repository.AddSolution("Compze.Library.slnx", library, testing);
       repository.AddSolution("Compze.Application.slnx", application);
-      repository.SyncFlexRef();
       repository.Commit("The sprojs");
    });
 
@@ -50,22 +49,12 @@ public class When_a_library_that_another_references_is_deleted : DevScriptsComma
    [XF] public void another_solution_that_listed_it_lists_it_no_more() =>
       TextOf("Compze.Library.slnx").Must().Be(Lines("<Solution>", """  <Project Path="src/Compze.Library/Compze.Library.csproj" />""", "</Solution>", ""));
 
-   [XF] public void the_sproj_that_referenced_it_references_it_no_more_neither_as_a_project_nor_as_a_package() =>
-      TextOf(ApplicationProjectFile).Must().Satisfy(it => !it.Contains("Compze.Library.Testing", StringComparison.Ordinal) && !it.Contains("Compze_Library_Testing", StringComparison.Ordinal));
+   [XF] public void the_sproj_that_referenced_it_references_it_no_more() => TextOf(ApplicationProjectFile).Must().NotContain("Compze.Library.Testing");
 
-   [XF] public void the_sproj_that_referenced_it_retains_its_other_flex_reference() =>
-      TextOf(ApplicationProjectFile).Must().Satisfy(it => it.Contains("<!-- Compze.Library — flex reference -->", StringComparison.Ordinal)
-                                                         && it.Contains(@"<ProjectReference Include=""..\Compze.Library\Compze.Library.csproj"" />", StringComparison.Ordinal));
+   [XF] public void the_sproj_that_referenced_it_retains_its_other_reference() =>
+      TextOf(ApplicationProjectFile).Must().Contain(@"<ProjectReference Include=""..\Compze.Library\Compze.Library.csproj"" />");
 
-   [XF] public void Directory_Build_props_has_no_FlexRef_property_for_it() => TextOf("Directory.Build.props").Must().Satisfy(it => !it.Contains("Compze_Library_Testing", StringComparison.Ordinal));
-
-   [XF] public void the_NCrunch_solutions_name_it_no_more() =>
-      Outcome.Repository.Files.Where(file => file.EndsWith(".v3.ncrunchsolution", StringComparison.Ordinal)).ToDictionary(file => file, TextOf)
-             .Must().Satisfy(it => it.Values.All(ncrunchSolution => !ncrunchSolution.Contains("Compze_Library_Testing", StringComparison.Ordinal)));
-
-   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.PostCommandFlexRefSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
-
-   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.PostSyncCsprojCheck.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.PostCommandCsprojCheck.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
    [XF] public void the_solution_builds() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 
@@ -91,15 +80,13 @@ public class When_a_library_that_another_references_is_deleted : DevScriptsComma
       public and_ReplaceReferencesWith_names_another_library() => Given(repository =>
       {
          repository.AddLibrary("Compze.Core", solutionFolder: "/Compze.Core/");
-         repository.SyncFlexRef();
          repository.Commit("Add Compze.Core");
       });
 
       protected override string CommandLine => "C-Delete-Project -Project Compze.Library.Testing -ReplaceReferencesWith Compze.Core";
 
-      [XF] public void the_sproj_that_referenced_it_flex_references_the_other_library_instead() =>
+      [XF] public void the_sproj_that_referenced_it_references_the_other_library_instead() =>
          TextOf(ApplicationProjectFile).Must().Satisfy(it => !it.Contains("Compze.Library.Testing", StringComparison.Ordinal)
-                                                            && it.Contains("<!-- Compze.Core — flex reference -->", StringComparison.Ordinal)
                                                             && it.Contains(@"<ProjectReference Include=""..\Compze.Core\Compze.Core.csproj"" />", StringComparison.Ordinal));
 
       [XF] public void the_solution_builds_with_the_other_library_referenced() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);

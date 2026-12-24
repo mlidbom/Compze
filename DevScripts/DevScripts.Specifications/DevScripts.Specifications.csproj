@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-   <!-- DevScripts' specifications: scenarios, each a small throwaway git repository laid out as Compze's, with sprojs, solutions,
-        FlexRef and a copy of DevScripts, on which a DevScripts command runs as a person runs it in Compze. Development tooling, so it
+   <!-- DevScripts' specifications: scenarios, each a small throwaway git repository laid out as Compze's, with sprojs, solutions
+        and a copy of DevScripts, on which a DevScripts command runs as a person runs it in Compze. Development tooling, so it
         lives beside DevScripts rather than under test/, whose projects are the tests of Compze's own libraries. The commands of the
         release, such as C-Prepare-Release, are specified in ReleaseScripts.Specifications. -->
    <PropertyGroup>

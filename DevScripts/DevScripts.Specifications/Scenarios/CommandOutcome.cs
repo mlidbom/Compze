@@ -4,14 +4,13 @@ namespace DevScripts.Specifications.Scenarios;
 
 /// <summary>
 /// What a run of a DevScripts command left in a scenario's repository: the run itself and the repository as it left it. And, for a<br/>
-/// scenario marked with <see cref="VerifyRepositoryAfterCommandAttribute"/>, what the sproj maintenance tools,<br/>
-/// <c>C-FlexRef-Sync</c> and the csproj check, <c>C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders</c>,<br/>
-/// still found to change when run after it, and the build of the solution after them.
+/// scenario marked with <see cref="VerifyRepositoryAfterCommandAttribute"/>, what the csproj check,<br/>
+/// <c>C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders</c>, still found to change when run after it, and<br/>
+/// the build of the solution after that.
 /// </summary>
 public sealed class CommandOutcome
 {
-   readonly PostCommandToolRun? _postCommandFlexRefSync;
-   readonly PostCommandToolRun? _postSyncCsprojCheck;
+   readonly CsprojCheckRun? _postCommandCsprojCheck;
    readonly ProgramRun? _build;
 
    internal CommandOutcome(ScenarioRepository repository, string commandLine, bool verifyRepositoryAfterCommand)
@@ -21,12 +20,8 @@ public sealed class CommandOutcome
       Repository = repository.Snapshot();
       if(!verifyRepositoryAfterCommand) return;
 
-      var sync = repository.RunDevScriptsCommand("C-FlexRef-Sync | Out-Null");
-      var snapshotAfterSync = repository.Snapshot();
-      _postCommandFlexRefSync = new PostCommandToolRun(sync, snapshotAfterSync.GetChangedFiles(Repository));
-
       var csprojCheck = repository.RunDevScriptsCommand("C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders");
-      _postSyncCsprojCheck = new PostCommandToolRun(csprojCheck, repository.Snapshot().GetChangedFiles(snapshotAfterSync));
+      _postCommandCsprojCheck = new CsprojCheckRun(csprojCheck, repository.Snapshot().GetChangedFiles(Repository));
 
       _build = repository.BuildSolution();
    }
@@ -40,16 +35,13 @@ public sealed class CommandOutcome
    /// <summary>The repository as the command left it.</summary>
    public RepositorySnapshot Repository { get; }
 
-   /// <summary><c>C-FlexRef-Sync</c>, run after the command: it succeeds changing nothing when the command left FlexRef's records in sync.</summary>
-   public PostCommandToolRun PostCommandFlexRefSync => _postCommandFlexRefSync ?? throw CreateMissingRepositoryCheckException();
-
    /// <summary>
-   /// The csproj check, <c>C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders</c>, run after that sync: it succeeds<br/>
-   /// changing nothing when the command left the sections it maintains right, and where the sync leaves them.
+   /// The csproj check, <c>C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders</c>, run after the command: it<br/>
+   /// succeeds changing nothing when the command left the sections it maintains right.
    /// </summary>
-   public PostCommandToolRun PostSyncCsprojCheck => _postSyncCsprojCheck ?? throw CreateMissingRepositoryCheckException();
+   public CsprojCheckRun PostCommandCsprojCheck => _postCommandCsprojCheck ?? throw CreateMissingRepositoryCheckException();
 
-   /// <summary>The build of <see cref="ScenarioRepository.AllProjectsSolution"/> after the command and those tools: exit code 0 when it built.</summary>
+   /// <summary>The build of <see cref="ScenarioRepository.AllProjectsSolution"/> after the command and that check: exit code 0 when it built.</summary>
    public ProgramRun Build => _build ?? throw CreateMissingRepositoryCheckException();
 
    static InvalidOperationException CreateMissingRepositoryCheckException() =>

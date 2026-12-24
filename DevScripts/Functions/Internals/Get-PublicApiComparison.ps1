@@ -157,8 +157,8 @@ function Get-PublicApiComparison {
         $api
     }
 
-    # Give restore and build the same entry points. A solution of just these csprojs would make FlexRef
-    # take the dependencies outside the selection from packages, losing the revision's own code.
+    # Give restore and build the same entry points. A solution of just these csprojs won't do: at a commit from before
+    # 2026-12-24, they would take the sprojs that the solution leaves out from packages, losing the revision's own code.
     function Build-SelectedProjects([string]$root, [string[]]$projects, [string]$folder) {
         $build = [xml]@'
 <Project DefaultTargets="Build">
