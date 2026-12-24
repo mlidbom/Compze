@@ -19,7 +19,9 @@ public class What_earlier_builds_of_Compze_stored
    static readonly string[] InABox = ["box"];
 
    [XF] public void reads_back_with_nothing_lost() =>
-      ISerializationSamples.FromFolder("SerializationSamples", types => types.MapTypesFromAssemblyContaining<ShipOrder>())
+      ISerializationSamples.FromFolder("SerializationSamples",
+                                       types => types.MapTypesFromAssemblyContaining<ShipOrder>(),
+                                       stores => stores.MemoryImageStateStore().TeventStore().Tessaging().DocumentDb())
                            .Snapshot<Order, OrderSnapshot>("order", new OrderSnapshot(AnOrder,
                                                                                       note: "Leave it at the door",
                                                                                       coupon: Option.None,

@@ -6,8 +6,8 @@ using Compze.SerializedData;
 
 namespace Compze.Serialization.Testing._private;
 
-///<summary>A serialization sample: the JSON a store wrote of a value, with the <see cref="StoredValueKind"/> of the value, what the store<br/>
-/// knows it as: a snapshot by the name its taggregate's class is stored under, and any other value by its type id, and the serialized data<br/>
+///<summary>A serialization sample: the JSON a store wrote of a value, with the <see cref="ISampledStore.SampleKind"/> of its store, what the store<br/>
+/// knows the value as: a type id, or a name, such as that of the folder a taggregate class's snapshots are in, and the serialized data<br/>
 /// versions it was stored at.</summary>
 ///<remarks>Stored in a file of its own, which holds the JSON as the store wrote it, the versions unless every assembly was at version 0,<br/>
 /// and, for whoever reads the file, the .NET name its type had when it was written.</remarks>
@@ -15,7 +15,7 @@ sealed class Sample
 {
    static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-   Sample(StoredValueKind kind, string storedAs, string writtenAs, SerializedDataVersions serializedDataVersions, string json, FileInfo? file)
+   Sample(string kind, string storedAs, string writtenAs, SerializedDataVersions serializedDataVersions, string json, FileInfo? file)
    {
       Kind = kind;
       StoredAs = storedAs;
@@ -25,10 +25,15 @@ sealed class Sample
       File = file;
    }
 
-   internal StoredValueKind Kind { get; }
+   ///<summary>The <see cref="ISampledStore.SampleKind"/> of the store that wrote the value.</summary>
+   internal string Kind { get; }
 
-   ///<summary>What the store knows the value as: a snapshot's class's stored name, or the type id of any other value.</summary>
+   ///<summary>What the store knows the value as: a type id, or a name that outlives renaming the class.</summary>
    internal string StoredAs { get; }
+
+   ///<summary>Whether the store knows the value by a type id, which names an assembly after a comma, rather than by a name.</summary>
+   //todo: ITypeMap.TryGetId throws for text that isn't shaped as a type id. Once Compze.TypeIdentifiers returns false for it, FindSampleType needs no check of the shape.
+   internal bool IsKnownByTypeId => StoredAs.Contains(',', StringComparison.Ordinal);
 
    ///<summary>The .NET name of the value's type when it was written: for whoever reads the file.</summary>
    internal string WrittenAs { get; }
@@ -47,7 +52,7 @@ sealed class Sample
    internal string CoverageKey => field ??= $"{Kind}\n{StoredAs}\n{StoredShape.FromJson(Json)}";
 
    ///<summary>A sample of a value a store wrote as <paramref name="json"/> at <paramref name="serializedDataVersions"/>, not yet stored in a file.</summary>
-   internal static Sample Create(StoredValueKind kind, string storedAs, string writtenAs, SerializedDataVersions serializedDataVersions, string json) =>
+   internal static Sample Create(string kind, string storedAs, string writtenAs, SerializedDataVersions serializedDataVersions, string json) =>
       new(kind, storedAs, writtenAs, serializedDataVersions, json, file: null);
 
    ///<summary>The sample stored in <paramref name="file"/>.</summary>
@@ -55,7 +60,7 @@ sealed class Sample
    {
       using var content = JsonDocument.Parse(System.IO.File.ReadAllText(file.FullName));
       var root = content.RootElement;
-      return new Sample(Enum.Parse<StoredValueKind>(root.GetProperty(nameof(Kind)).GetString()!),
+      return new Sample(root.GetProperty(nameof(Kind)).GetString()!,
                         root.GetProperty(nameof(StoredAs)).GetString()!,
                         root.GetProperty(nameof(WrittenAs)).GetString()!,
                         ReadSerializedDataVersions(root),
@@ -89,7 +94,7 @@ sealed class Sample
    string GetContent() =>
       $$"""
         {
-          "{{nameof(Kind)}}": {{Quote(Kind.ToString())}},
+          "{{nameof(Kind)}}": {{Quote(Kind)}},
           "{{nameof(StoredAs)}}": {{Quote(StoredAs)}},
           "{{nameof(WrittenAs)}}": {{Quote(WrittenAs)}},{{FormatSerializedDataVersions()}}
           "Stored": {{Json.ReplaceLineEndings("\n").Replace("\n", "\n  ", StringComparison.Ordinal)}}

@@ -4,27 +4,35 @@ using Compze.Internals.Serialization;
 namespace Compze.Serialization.Testing._private;
 
 ///<summary>What checking the samples of a folder found: samples that don't read back as they were stored, samples stored at versions the<br/>
-/// build doesn't read, stored classes with no value listed, members no sample holds a value in, and the samples newly stored.<br/>
+/// build doesn't read, samples of stores that aren't declared, stored classes with no value listed, members no sample holds a value in, and the samples newly stored.<br/>
 /// Any of them fails the check, with a message listing them all.</summary>
 sealed class Findings
 {
    readonly DirectoryInfo _folder;
+   readonly SampledStores _stores;
    readonly List<string> _notRead = [];
    readonly List<string> _unsupportedVersions = [];
    readonly List<string> _lost = [];
    readonly List<string> _notListed = [];
    readonly List<string> _missingSampleValues = [];
    readonly List<string> _newlyStored = [];
-   readonly HashSet<StoredValueKind> _failedSampleKinds = [];
+   readonly HashSet<string> _failedSampleKinds = [];
 
-   internal Findings(DirectoryInfo folder) => _folder = folder;
+   internal Findings(DirectoryInfo folder, SampledStores stores)
+   {
+      _folder = folder;
+      _stores = stores;
+   }
+
+   internal void ReportUndeclaredStore(Sample sample) =>
+      _notRead.Add($"{sample}: no store of {sample.Kind}s is declared. Declare it where the samples are created, in the declareStores of FromFolder, or delete the samples if the application no longer has that store.");
 
    internal void ReportUnknownType(Sample sample)
    {
       _failedSampleKinds.Add(sample.Kind);
-      _notRead.Add(sample.Kind == StoredValueKind.Snapshot
-                      ? $"{sample}: no snapshot is listed stored as {sample.StoredAs}. List one, or delete the samples if the class is no longer stored."
-                      : $"{sample}: its type id {sample.StoredAs} maps to no type. A type's id stays the same when it is renamed; a type retired is read as another with ReadRetiredTypeAs.");
+      _notRead.Add(sample.IsKnownByTypeId
+                      ? $"{sample}: its type id {sample.StoredAs} maps to no type the store persists. A type's id stays the same when it is renamed; a type retired is read as another with ReadRetiredTypeAs."
+                      : $"{sample}: no {sample.Kind} is listed stored as {sample.StoredAs}. List one, or delete the samples if the class is no longer stored.");
    }
 
    internal void ReportReadFailure(Sample sample, Exception exception)
@@ -41,10 +49,10 @@ sealed class Findings
       _lost.Add($"{sample}: {loss}");
    }
 
-   internal void ReportUnlistedClass(Type @class) => _notListed.Add(@class.FullName!);
+   internal void ReportUnlistedClass(Type @class, ISampledStore store) => _notListed.Add($"{@class.FullName}, as a {store.SampleKind}");
 
-   internal void ReportMissingSampleValue(StoredMember member, Sample listed) =>
-      _missingSampleValues.Add($"{member.FullName}: at {member.Path} of the {listed.Kind} {(listed.Kind == StoredValueKind.Snapshot ? $"stored as {listed.StoredAs}" : $"written as a {listed.WrittenAs}")}");
+   internal void ReportMissingSampleValue(StoredMember member, ListedValue listed) =>
+      _missingSampleValues.Add($"{member.FullName}: at {member.Path} of {listed}");
 
    internal void ReportNewSample(Sample sample) => _newlyStored.Add(sample.ToString());
 
@@ -66,7 +74,7 @@ sealed class Findings
    }
 
    ///<summary>How to declare a member renamed or removed on purpose, so that what was stored before reads: for what a domain database stores,<br/>
-   /// and, when a snapshot doesn't read back, which a memory image state store may store in JSON files, for what is stored there too.</summary>
+   /// and for each store whose samples failed, what it needs beyond that.</summary>
    string GetMemberChangeGuidance()
    {
       const string databaseGuidance =
@@ -74,14 +82,11 @@ sealed class Findings
        + "purpose on its type with [RemovedMember(\"…\", version: n)], where n is the version its assembly's serialized data is raised to for the "
        + "change: raise the assembly's [assembly: SerializedDataVersion(n)], and run the migration of the application's domain database as the build "
        + "is deployed.";
-      const string jsonFileGuidance =
-         " Only a migration of a domain database reads those declarations. A snapshot that a memory image state store persists in JSON files, which "
-       + "no migration rewrites, retains a renamed member's stored name with [JsonPropertyName(\"…\")] on its property, and names a member removed on "
-       + "purpose on its type with [RemovedMembers(\"…\")]: both hold at every version.";
       const string sampleDeletionGuidance =
-         " Delete a sample only when nothing stored as it holds needs to be read any longer: for what a domain database stores, the check says when.";
+         "Delete a sample only when nothing stored as it holds needs to be read any longer: for what a domain database stores, the check says when.";
 
-      return databaseGuidance + (_failedSampleKinds.Contains(StoredValueKind.Snapshot) ? jsonFileGuidance : "") + sampleDeletionGuidance;
+      var storesGuidance = _stores.All.Where(it => _failedSampleKinds.Contains(it.SampleKind)).Select(it => it.MemberChangeGuidance).OfType<string>();
+      return string.Join(" ", [databaseGuidance, ..storesGuidance, sampleDeletionGuidance]);
    }
 
    static void AppendSection(StringBuilder message, string heading, List<string> lines)

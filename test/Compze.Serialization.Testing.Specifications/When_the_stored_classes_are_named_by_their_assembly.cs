@@ -7,7 +7,7 @@ public class When_the_stored_classes_are_named_by_their_assembly_and_no_type_ids
    readonly string _failure;
 
    public When_the_stored_classes_are_named_by_their_assembly_and_no_type_ids_are_declared() =>
-      _failure = Invoking(() => ISerializationSamples.FromFolder(SamplesFolder.FullName, [typeof(Cat).Assembly])
+      _failure = Invoking(() => ISerializationSamples.FromFolder(SamplesFolder.FullName, [typeof(Cat).Assembly], stores => stores.MemoryImageStateStore().TeventStore().Tessaging().DocumentDb())
                                                      .Snapshot<Cat, CatSnapshot>("cat", TomsSnapshot)
                                                      .AssertEachReadsBack())
                    .Must().Throw<Exception>().Which.Message;

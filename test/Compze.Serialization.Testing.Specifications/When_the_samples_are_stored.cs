@@ -96,7 +96,7 @@ public class When_the_samples_are_stored : Given_the_serialization_samples_of_a_
 
       public and_the_cats_snapshots_are_listed_stored_under_another_name() => _failure = GetCheckFailureMessage(catsStoredAs: "kitten");
 
-      [XF] public void the_check_fails_as_no_snapshot_is_listed_stored_as_the_samples_name() => _failure.Must().Contain("no snapshot is listed stored as cat");
+      [XF] public void the_check_fails_as_no_snapshot_is_listed_stored_as_the_samples_name() => _failure.Must().Contain("no Snapshot is listed stored as cat");
    }
 
    public class and_a_value_of_a_shape_no_sample_has_is_listed : When_the_samples_are_stored

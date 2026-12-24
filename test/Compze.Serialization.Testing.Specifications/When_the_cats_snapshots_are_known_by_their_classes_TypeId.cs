@@ -28,6 +28,8 @@ public class When_the_cats_snapshots_are_known_by_their_classes_TypeId : Given_t
 
       public and_the_check_then_lists_the_cats_snapshots_by_a_name() => _listingByNameFailure = GetCheckFailureMessage(catsStoredAs: "cat");
 
-      [XF] public void the_check_fails_as_no_snapshot_is_listed_known_by_the_classes_TypeId() => _listingByNameFailure.Must().Contain($"no snapshot is listed stored as {CatsTypeId}");
+      [XF] public void the_sample_known_by_the_classes_TypeId_still_reads_back() => _listingByNameFailure.Must().NotContain("Don't read back");
+
+      [XF] public void the_check_fails_storing_a_sample_known_by_the_name() => _listingByNameFailure.Must().Contain("Stored new").Contain("Snapshots/cat.");
    }
 }

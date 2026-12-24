@@ -105,8 +105,7 @@ sealed class TaggregateTablesMigration
          return snapshotType;
 
          static Type GetDeclaredSnapshotType(Type taggregateClass) =>
-            taggregateClass.GetInterfaces().SingleOrDefault(it => it.IsGenericType && it.GetGenericTypeDefinition() == typeof(ISnapshotable<,>) && it.GenericTypeArguments[0] == taggregateClass)
-                          ?.GenericTypeArguments[1]
+            SnapshotableClass.FindSnapshotType(taggregateClass)
          ?? throw new InvalidOperationException($"The memory image state store has rows of {taggregateClass.FullName}, which is no {typeof(ISnapshotable<,>).Name}<{taggregateClass.Name}, TSnapshot>: a store persists only such classes.");
       }
    }
