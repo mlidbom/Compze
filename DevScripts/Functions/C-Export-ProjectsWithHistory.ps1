@@ -13,8 +13,9 @@ function C-Export-ProjectsWithHistory {
     1. Clones the branch, by default this checkout's, into the temporary folder, and rewrites the clone with git filter-repo
        to the moved files: the folders of the projects, and the other paths given. Their history comes along, with the
        history of each path a moved file had before a rename brought it to where it is, followed back through every rename.
-    2. Preserves the release tags of the moved projects' packages, <package id>/v<version>, those of their former package ids
-       given by -FormerPackageId too, and deletes Compze's others.
+    2. Gives each moved package a release tag of its own, <package id>/v<version>, at every release that published it: since
+       0.101.0-alpha Compze tags a release once, v<version>, for all of its packages. Preserves the tags the packages have
+       already, those of their former package ids given by -FormerPackageId too, and deletes Compze's others.
     3. Into the destination:
        - A folder that doesn't exist becomes the repository, on the branch main, with no remote.
        - An existing repository gets the rewritten history merged into its current branch, as an unrelated history, with
@@ -92,6 +93,19 @@ function C-Export-ProjectsWithHistory {
         return $false
     }
 
+    function Add-PackageReleaseTags([string]$Repository, [string[]]$PackageIds) {
+        $packageTags = @(Invoke-RepositoryGit $Repository tag --list '*/v*')
+        foreach ($releaseTag in @(Invoke-RepositoryGit $Repository tag --list 'v*')) {
+            $releasedPackageIds = @(Invoke-RepositoryGit $Repository ls-tree -r --name-only $releaseTag -- src |
+                                        Where-Object { $_.EndsWith('.csproj') } |
+                                        ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) } |
+                                        Where-Object { $PackageIds -contains $_ })
+            foreach ($packageId in $releasedPackageIds) {
+                if ($packageTags -notcontains "$packageId/$releaseTag") { Invoke-RepositoryGit $Repository tag "$packageId/$releaseTag" $releaseTag | Out-Null }
+            }
+        }
+    }
+
     $Destination = [IO.Path]::GetFullPath($Destination)
     $destinationExists = Test-Path $Destination
     if ($destinationExists -and (Invoke-RepositoryGit $Destination status --porcelain)) { throw "$Destination has uncommitted changes: commit or remove them first." }
@@ -134,6 +148,7 @@ function C-Export-ProjectsWithHistory {
         } finally { Pop-Location }
 
         $exportedPackageIds = @($Project) + @($FormerPackageId)
+        Add-PackageReleaseTags $clone $exportedPackageIds
         $otherTags = @(Invoke-RepositoryGit $clone tag --list | Where-Object { $exportedPackageIds -notcontains $_.Split('/')[0] })
         for ($first = 0; $first -lt $otherTags.Count; $first += 200) {
             Invoke-RepositoryGit $clone tag --delete @($otherTags[$first..([math]::Min($first + 199, $otherTags.Count - 1))]) | Out-Null
