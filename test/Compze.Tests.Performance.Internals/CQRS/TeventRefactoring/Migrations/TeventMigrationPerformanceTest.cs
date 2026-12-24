@@ -1,5 +1,5 @@
 using Compze.SystemBX;
-using Compze.Tests.Infrastructure.Teventive;
+using Compze.Tests.Common.Teventive;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Abstractions;
 using Compze.Teventive.Taggregates.BaseClasses;
@@ -15,10 +15,10 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemBX.LinqBX;
 using Compze.Contracts;
+using Compze.Tessaging.Tests.Infrastructure.Wiring;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations.Tevents;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
 using Compze.UnitOfWork;
-using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Performance.Internals.CQRS.TeventRefactoring.Migrations;
 

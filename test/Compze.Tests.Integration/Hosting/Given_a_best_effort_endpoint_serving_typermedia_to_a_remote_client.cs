@@ -13,6 +13,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles

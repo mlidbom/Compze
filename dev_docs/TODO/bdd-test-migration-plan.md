@@ -133,6 +133,7 @@ These use `[PCT]`/`[PCTSerializer]`/`[PCTDIContainer]` and inherit from `Univers
 | File | Reason |
 |------|--------|
 | [Compze.Tests.Common/](../../test/Compze.Tests.Common/) (all files) | Base classes and shared fixtures — no executable tests |
+| [Compze.Tessaging.Tests.Infrastructure/](../../test/Compze.Tessaging.Tests.Infrastructure/) (all files) | Tessaging's test infrastructure and shared fixtures — no executable tests |
 | [Compze.Tests.Infrastructure/](../../test/Compze.Tests.Infrastructure/) (all files) | Test infrastructure (`UniversalTestBase`, `[PCT]` attributes) — not test classes |
 | [Compze.Tests.ScratchPad/](../../test/Compze.Tests.ScratchPad/) (all files) | Experimental/design exploration — no real tests to migrate |
 | [Compze.Utilities.Testing.XUnit.Tests/Placeholder.cs](../test/Compze.Utilities.Testing.XUnit.Tests/Placeholder.cs) | Just a "project compiles" placeholder |

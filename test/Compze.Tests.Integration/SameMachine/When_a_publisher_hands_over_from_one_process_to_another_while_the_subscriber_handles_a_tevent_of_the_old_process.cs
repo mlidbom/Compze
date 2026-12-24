@@ -7,6 +7,7 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.FileSystem;

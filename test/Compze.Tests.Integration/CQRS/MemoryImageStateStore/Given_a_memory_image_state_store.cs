@@ -13,6 +13,7 @@ using Compze.Must;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Tessaging.TessageBus;
+using Compze.Tessaging.Tests.Infrastructure.Wiring;
 using Compze.Teventive;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
@@ -22,7 +23,6 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 using Compze.UnitOfWork;
-using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

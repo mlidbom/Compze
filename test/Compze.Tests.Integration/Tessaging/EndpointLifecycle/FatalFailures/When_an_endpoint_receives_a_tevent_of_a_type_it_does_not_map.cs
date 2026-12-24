@@ -7,13 +7,13 @@ using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.TessageBus;
-using Compze.Tests.Common;
-using Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
+using Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
 using Compze.Tests.Integration.Tessaging.TypeMappings;
-using Compze.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure;
 using Compze.UnitOfWork;
 
 // ReSharper disable InconsistentNaming for testing
@@ -48,7 +48,7 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
       public static string Name => "CommonTypesOnlySubscriber";
       public static EndpointId Id { get; } = new(Guid.Parse("5B9E2C71-3D48-4F06-A1E7-C86D04F2B935"));
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireCommonTestTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingTestTypeMappings();
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
          .ForTevent((IMyPriceTevent.Quoted _) => {});

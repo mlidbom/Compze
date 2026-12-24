@@ -18,8 +18,8 @@ using Compze.Tests.Infrastructure.Diagnostics;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 using Compze.Sql.Testing;
+using Compze.Tessaging.Tests.Infrastructure.Wiring;
 using Compze.UnitOfWork;
-using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
