@@ -3,7 +3,7 @@ using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Tests.Infrastructure.Matrix;
 
-namespace Compze.Tessaging.Specifications.Typermedia.StoppingEndpoints;
+namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
 ///<summary>One call to an endpoint from outside every endpoint, by a <see cref="TypermediaClient"/> of its own.</summary>
 sealed class ExternalCall : IAsyncDisposable

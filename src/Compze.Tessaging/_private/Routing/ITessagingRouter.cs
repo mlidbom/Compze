@@ -1,3 +1,4 @@
+using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
@@ -20,9 +21,9 @@ interface ITessagingRouter
     ///<summary>Records that the endpoint's stop has been requested. The router works on until <see cref="Stop"/>, since the stop first waits<br/>
     /// for work that may call other endpoints.</summary>
     void OnStopRequested();
-    ///<summary>True once the endpoint's stop has been requested: a call that another endpoint rejected then no longer waits for that<br/>
-    /// endpoint's next process, since the endpoint's own stop may be waiting for the call. Becoming true has each wait's condition<br/>
-    /// checked again, as a route update does.</summary>
+    ///<summary>True once the endpoint's stop has been requested: a call that another endpoint rejected, or that couldn't reach it, then no<br/>
+    /// longer waits for that endpoint's next process, since the endpoint's own stop may be waiting for the call. Becoming true has<br/>
+    /// each wait's condition checked again, as a route update does.</summary>
     bool IsStopRequested { get; }
     void Stop();
     ///<summary>True once the endpoint's stop has stopped the router: it discovers and connects to no endpoint any more. Becoming true<br/>
@@ -37,6 +38,9 @@ interface ITessagingRouter
     ///<remarks>It closes the connection for calls only. Exactly-once and best-effort delivery over it have their own handling of an<br/>
     /// endpoint that stops.</remarks>
     void CloseTypermediaRoute(TypermediaRoute route);
+    ///<summary>Closes <paramref name="route"/>, whose endpoint a call couldn't reach, as <paramref name="failure"/> says, as<br/>
+    /// <see cref="CloseTypermediaRoute"/> does, but only until the router finds that the same process can be reached after all.</summary>
+    void SuspendTypermediaRoute(TypermediaRoute route, PeerExchangeFailedException failure);
     void StartDelivery();
     Task StopDeliveryAsync(Action<string> reportStopPhase);
     ///<summary>Finds a live handler connection for <paramref name="tommandType"/> or returns null.<br/>
@@ -44,11 +48,10 @@ interface ITessagingRouter
     ///<remarks>Once the router has stopped, it returns the connection that was live then: a send from a handler that the endpoint's<br/>
     /// stop waits for binds to the same receiver as before the stop, and the endpoint's next start delivers the tommand.</remarks>
     ITessagingInboxConnection? FindLiveHandlerConnection(Type tommandType);
-    ///<summary>Whether a live connection to the endpoint currently exists, over which it hasn't rejected a call because it is stopping — the<br/>
-    /// router's definition of the peer being up, which the internal specifications observe to script downtime and return<br/>
-    /// deterministically.</summary>
+    ///<summary>Whether a live connection to the endpoint currently exists that is open for calls — the router's definition of the peer being<br/>
+    /// up, which the internal specifications observe to script downtime and return deterministically.</summary>
     bool HasLiveConnectionTo(EndpointId endpointId);
-    ///<summary>Returns all live routes for <paramref name="tessageType"/> that aren't closed (<see cref="CloseTypermediaRoute"/>). A send requires a single route.<br/>
+    ///<summary>Returns all live routes for <paramref name="tessageType"/> that are neither closed nor suspended (<see cref="CloseTypermediaRoute"/>, <see cref="SuspendTypermediaRoute"/>). A send requires a single route.<br/>
     /// Throws if the endpoint has no discovery registry, or once <see cref="CloseTypermediaRoutes"/> has been called.</summary>
     ///<remarks>Between <see cref="Stop"/> and <see cref="CloseTypermediaRoutes"/>, it returns the routes that were live as the router stopped,<br/>
     /// so that work the endpoint's stop waits for can still call the endpoints that were connected. The connections that carry the<br/>

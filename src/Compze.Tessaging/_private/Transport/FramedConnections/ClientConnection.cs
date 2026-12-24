@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using Compze.Contracts;
 using Compze.Internals.Logging;
 using Compze.Threading.Tasks;
@@ -96,7 +97,15 @@ sealed class ClientConnection : IAsyncDisposable
    });
 
    internal PeerExchangeFailedException CreatePreSendFailure() => _state.Read(() =>
-      PeerExchangeFailedException.FromSendPreparationFailure($"Could not send to {_address}: {_closed!.Message}", _closed));
+   {
+      var details = $"Could not send to {_address}: {_closed!.Message}";
+      return IsServerUnreachable ? PeerExchangeFailedException.FromUnreachablePeer(details, _closed) : PeerExchangeFailedException.FromSendPreparationFailure(details, _closed);
+   });
+
+   ///<summary>Whether the connection ended because no server could be reached at the address: none is there, it did not respond in time, or<br/>
+   /// the connection broke. Every other end has a cause that calling again does not remove, such as a server that denies access or speaks<br/>
+   /// another version of the protocol, or this client's disposal.</summary>
+   bool IsServerUnreachable => _closed is IOException or SocketException or TimeoutException;
 
    ///<summary>Whether a replacement connection to the same address could work where this one ended. Not when no server<br/>
    /// is at the address, when the server denies access, does not speak the protocol or speaks another version of it, or when<br/>

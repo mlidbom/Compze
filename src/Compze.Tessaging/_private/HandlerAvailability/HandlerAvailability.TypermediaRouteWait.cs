@@ -1,8 +1,8 @@
 using System.Runtime.ExceptionServices;
 using Compze.Tessaging._private.Routing;
+using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Threading.Tasks;
 
@@ -25,10 +25,11 @@ partial class HandlerAvailability
       readonly HandlerAvailability _availability;
       readonly HandlerAvailabilityTimeout.Countdown _timeout;
       bool _isRouterStopped;
-      ///<summary>What the last endpoint the call was sent to rejected it with, because it is stopping. Null until one has.</summary>
-      EndpointStoppingBeforeExecutionException? _rejection;
-      ///<summary>The <see cref="_rejection"/>, once it is what the call fails with: see <see cref="IsOver"/>.</summary>
-      EndpointStoppingBeforeExecutionException? _finalRejection;
+      ///<summary>What the call failed with when it was last sent, to an endpoint that was stopping or couldn't be reached. Null until it has<br/>
+      /// been sent in vain.</summary>
+      PeerExchangeFailedException? _lastFailure;
+      ///<summary>The <see cref="_lastFailure"/>, once the call itself fails with it: see <see cref="IsOver"/>.</summary>
+      PeerExchangeFailedException? _finalFailure;
 
       protected TypermediaRouteWait(HandlerAvailability availability, Type tessageType)
       {
@@ -59,19 +60,26 @@ partial class HandlerAvailability
          return GetRouteOrThrow();
       }
 
-      public void CloseRejectedRoute(TypermediaRoute route, EndpointStoppingBeforeExecutionException rejection)
+      public void CloseRoute(TypermediaRoute route, PeerExchangeFailedException rejection)
       {
          _timeout.Resume();
-         _rejection = rejection;
+         _lastFailure = rejection;
          Router.CloseTypermediaRoute(route);
       }
 
-      ///<summary>Whether the wait has ended. A call that was rejected doesn't wait on once the stop of its own endpoint, which may be waiting<br/>
-      /// for it, has been requested: it fails with its rejection.</summary>
+      public void SuspendRoute(TypermediaRoute route, PeerExchangeFailedException failure)
+      {
+         _timeout.CancelPause();
+         _lastFailure = failure;
+         Router.SuspendTypermediaRoute(route, failure);
+      }
+
+      ///<summary>Whether the wait has ended. A call that was sent in vain doesn't wait on once the stop of its own endpoint, which may be waiting<br/>
+      /// for it, has been requested: it fails with what it last failed with.</summary>
       bool IsOver()
       {
-         _finalRejection = Router.IsStopRequested ? _rejection : null;
-         return _finalRejection != null || IsSettled();
+         _finalFailure = Router.IsStopRequested ? _lastFailure : null;
+         return _finalFailure != null || IsSettled();
       }
 
       ///<summary>Whether waiting longer can change nothing: the one route is found, or the router has stopped, so that no endpoint can<br/>
@@ -87,7 +95,7 @@ partial class HandlerAvailability
       ///<summary>Returns the one route, once the wait has ended, or throws an exception that says why there is none.</summary>
       TypermediaRoute GetRouteOrThrow()
       {
-         if(_finalRejection != null) ExceptionDispatchInfo.Throw(_finalRejection);
+         if(_finalFailure != null) ExceptionDispatchInfo.Throw(_finalFailure);
          return LiveRoutes.Count == 1 ? LiveRoutes[0] : throw CreateException(_availability.GetWaitEndReason(_isRouterStopped));
       }
 

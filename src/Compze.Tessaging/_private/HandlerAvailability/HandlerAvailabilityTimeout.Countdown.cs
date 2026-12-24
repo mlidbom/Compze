@@ -10,29 +10,34 @@ partial class HandlerAvailabilityTimeout
    {
       readonly TimeSpan _duration;
       readonly TimeProvider _clock;
-      TimeSpan _countedBeforePause = TimeSpan.Zero;
-      long? _resumedAt;
+      readonly long _startedAt;
+      TimeSpan _pausedTime = TimeSpan.Zero;
+      long? _pausedAt;
 
       internal Countdown(TimeSpan duration, TimeProvider clock)
       {
          _duration = duration;
          _clock = clock;
-         Resume();
+         _startedAt = clock.GetTimestamp();
       }
 
-      internal void Resume() => _resumedAt = _clock.GetTimestamp();
+      internal void Pause() => _pausedAt = _clock.GetTimestamp();
 
-      internal void Pause()
+      ///<summary>Ends the pause. The time it lasted doesn't count.</summary>
+      internal void Resume()
       {
-         _countedBeforePause = Counted;
-         _resumedAt = null;
+         if(_pausedAt is {} pausedAt) _pausedTime += _clock.GetElapsedTime(pausedAt);
+         _pausedAt = null;
       }
+
+      ///<summary>Ends the pause as if there had been none, so that the time it lasted counts: no endpoint had the call after all.</summary>
+      internal void CancelPause() => _pausedAt = null;
 
       internal WaitTimeout Remaining =>
          _duration == Timeout.InfiniteTimeSpan ? WaitTimeout.Infinite
          : Counted < _duration ? new WaitTimeout(_duration - Counted)
          : WaitTimeout.Zero;
 
-      TimeSpan Counted => _resumedAt is {} resumedAt ? _countedBeforePause + _clock.GetElapsedTime(resumedAt) : _countedBeforePause;
+      TimeSpan Counted => _clock.GetElapsedTime(_startedAt, _pausedAt ?? _clock.GetTimestamp()) - _pausedTime;
    }
 }

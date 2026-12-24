@@ -1,5 +1,4 @@
 using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.BestEffort;
@@ -8,122 +7,34 @@ using Compze.Tessaging.Specifications.BestEffort;
 using Compze.Tessaging.Specifications.Typermedia.EndpointAddressed;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
-using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
-using Microsoft.Extensions.Time.Testing;
-using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tessaging.Specifications.Typermedia.StoppingEndpoints;
+namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>The Caller has discovered the Server, whose stop has begun and goes on until the specification ends, so the Server rejects each of<br/>
-/// the Caller's calls. The Caller's clock stands still unless a fact advances it, so no wait of the Caller's ends by itself.</summary>
-public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : UniversalTestBase
+///<summary>The Server's stop has begun and goes on until the specification ends, so the Server rejects each of the Caller's calls.</summary>
+public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : ReplacedServerSpecification
 {
-   static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
-
-   readonly FakeTimeProvider _clock = new();
-   readonly FakeTimeProvider _registryClock = new();
-   readonly ControlledEndpointDiscovery _discovery;
-   readonly CallerDeclaration _callerDeclaration;
-   readonly BestEffortEndpoint _caller;
-   readonly List<IAsyncDisposable> _disposables = [];
-   ServerInstance _server = null!;
-
-   protected When_an_endpoint_that_is_stopping_rejects_a_call()
-   {
-      _discovery = new ControlledEndpointDiscovery(_registryClock);
-      _callerDeclaration = new CallerDeclaration(_clock);
-      _caller = _callerDeclaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(_discovery));
-   }
-
-   IRemotableTypermediaNavigator Navigator => _caller.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
-
-   ///<summary>Where the Caller discovers <paramref name="server"/>.</summary>
-   protected virtual Task<EndpointAddress> GetDiscoveredAddressAsync(BestEffortEndpoint server) => Task.FromResult(server.Address!);
-
    protected override async Task InitializeAsyncInternal()
    {
-      await _caller.StartAsync();
-      _server = await StartServerInstanceAsync();
-      await DiscoverAsync(new ControlledEndpointDiscovery.Peer(_server.Endpoint, typeof(NumberTuery), await GetDiscoveredAddressAsync(_server.Endpoint)));
-      await _server.BeginStopAsync();
+      await base.InitializeAsyncInternal();
+      await Server.BeginStopAsync();
    }
-
-   protected override async Task DisposeAsyncInternal()
-   {
-      _callerDeclaration.ServerCallAllowed.TrySetResult();
-      _clock.Advance(TimeSpan.FromDays(1)); //Disposing the Caller would wait for a call that a failed fact left waiting for the clock.
-      await _caller.DisposeAsync();
-      foreach(var disposable in _disposables) await disposable.DisposeAsync();
-      _discovery.Dispose();
-   }
-
-   async Task<ServerInstance> StartServerInstanceAsync()
-   {
-      var instance = await ServerInstance.StartAsync();
-      _disposables.Add(instance);
-      return instance;
-   }
-
-   Task DiscoverAsync(params ControlledEndpointDiscovery.Peer[] peers) => ReconcileUntilCompletedAsync(_discovery.DiscoverAsync(_caller, peers));
-
-   ///<summary>Has the Caller reconcile its connections with its registry, as it does every second, until <paramref name="task"/> has completed.</summary>
-   async Task ReconcileUntilCompletedAsync(Task task)
-   {
-      using var timeout = new CancellationTokenSource(WaitTimeout);
-      while(!task.IsCompleted)
-      {
-         _registryClock.Advance(TimeSpan.FromSeconds(1));
-         await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
-      }
-      await task;
-   }
-
-   async Task<ExternalCall> StartExternalCallToCallerAsync()
-   {
-      var call = await ExternalCall.StartAsync(_caller, navigator => navigator.GetAsync(new AddTuery()));
-      _disposables.Add(call);
-      return call;
-   }
-
-   ///<summary>Starts <paramref name="call"/>, waits until the Server has rejected it, and asserts that it goes on. No route leads to the Server<br/>
-   /// any more once it has rejected a call.</summary>
-   async Task<Task<TResult>> StartRejectedCallAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call)
-   {
-      var outcome = call(Navigator);
-      await AwaitRejectionAsync(outcome);
-      return outcome;
-   }
-
-   async Task AwaitRejectionAsync(Task call)
-   {
-      using var timeout = new CancellationTokenSource(WaitTimeout);
-      while(!call.IsCompleted && await ControlledEndpointDiscovery.HasRouteAsync(_caller, typeof(RecordNumberTommand), timeout.Token)) await Task.Yield();
-      AssertStillWaiting(call);
-   }
-
-   static void AssertStillWaiting(Task call) => (call.IsCompleted ? $"The call ended: {call.Exception?.InnerException}" : "waiting").Must().Be("waiting");
-
-   static Task<TResult> CallSynchronously<TResult>(Func<TResult> call) => Task.Run(call);
-
-   static async Task<TException> GetFailureAsync<TException>(Task call) where TException : Exception =>
-      (await InvokingAsync(() => call.WaitAsync(WaitTimeout)).Must().ThrowAsync<TException>()).Which;
 
    public class and_the_endpoints_next_process_starts : When_an_endpoint_that_is_stopping_rejects_a_call
    {
       ///<summary>The next process starts only once the Server has rejected the call.</summary>
       async Task AssertExecutedOnceByTheNextProcessAsync<TResult>(string tessageType, Func<IRemotableTypermediaNavigator, Task<TResult>> call)
       {
-         var outcome = await StartRejectedCallAsync(call);
+         var outcome = await StartWaitingCallAsync(call);
          var next = await StartServerInstanceAsync();
-         await DiscoverAsync(new ControlledEndpointDiscovery.Peer(next.Endpoint, typeof(NumberTuery)));
+         await DiscoverNextProcessAsync(next);
 
          await outcome.WaitAsync(WaitTimeout);
          next.Executed.Must().SequenceEqual([tessageType]);
-         _server.Executed.Must().BeEmpty();
+         Server.Executed.Must().BeEmpty();
       }
 
       [PCT] public Task it_executes_an_asynchronous_tuery_once() =>
@@ -172,7 +83,7 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Univers
 
       async Task AssertExecutedOnceByTheNextProcessAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
-         var outcome = await StartRejectedCallAsync(call);
+         var outcome = await StartWaitingCallAsync(call);
          var next = await StartServerInstanceAsync();
          _relay.Destination = next.Endpoint.Address!;
          //The Caller asks again who listens at the address. That ends its connection through the relay to the stopping process.
@@ -180,7 +91,7 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Univers
          await ReconcileUntilCompletedAsync(outcome);
 
          next.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
-         _server.Executed.Must().BeEmpty();
+         Server.Executed.Must().BeEmpty();
       }
 
       [PCT] public Task it_executes_an_asynchronous_tuery_once() => AssertExecutedOnceByTheNextProcessAsync(navigator => navigator.GetAsync(new NumberTuery()));
@@ -192,13 +103,13 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Univers
    {
       async Task AssertFailsWhenTheTimeoutEndsAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
-         var outcome = await StartRejectedCallAsync(call);
-         _clock.Advance(CallerDeclaration.HandlerTimeout - TimeSpan.FromSeconds(1));
+         var outcome = await StartWaitingCallAsync(call);
+         Clock.Advance(HandlerTimeout - TimeSpan.FromSeconds(1));
          AssertStillWaiting(outcome);
-         _clock.Advance(TimeSpan.FromSeconds(1));
+         Clock.Advance(TimeSpan.FromSeconds(1));
          (await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome)).Message.Must().Contain(ServerDeclaration.Id.ToString())
                                                                               .Contain("known and currently down");
-         _server.Executed.Must().BeEmpty();
+         Server.Executed.Must().BeEmpty();
       }
 
       [PCT] public Task an_asynchronous_call_fails_when_the_handler_availability_timeout_ends_saying_that_the_endpoint_is_down() =>
@@ -210,7 +121,7 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Univers
       async Task AssertCancellingEndsTheWaitAsync(Func<IRemotableTypermediaNavigator, CancellationToken, Task<NumberResource>> call)
       {
          using var caller = new CancellationTokenSource();
-         var outcome = await StartRejectedCallAsync(navigator => call(navigator, caller.Token));
+         var outcome = await StartWaitingCallAsync(navigator => call(navigator, caller.Token));
          await caller.CancelAsync();
          var cancellation = await GetFailureAsync<RemoteCallCanceledException>(outcome);
          cancellation.MayHaveExecuted.Must().BeFalse();
@@ -225,9 +136,9 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Univers
 
       async Task AssertTheDeadlineEndsTheWaitAsync(Func<IRemotableTypermediaNavigator, RemoteCallDeadline, Task<NumberResource>> call)
       {
-         var deadline = RemoteCallDeadline.Seconds(10, _clock);
-         var outcome = await StartRejectedCallAsync(navigator => call(navigator, deadline));
-         _clock.Advance(TimeSpan.FromSeconds(10));
+         var deadline = RemoteCallDeadline.Seconds(10, Clock);
+         var outcome = await StartWaitingCallAsync(navigator => call(navigator, deadline));
+         Clock.Advance(TimeSpan.FromSeconds(10));
          ((await GetFailureAsync<TessageNotExecutedException>(outcome)).InnerException is TimeoutException).Must().BeTrue();
       }
 
@@ -247,17 +158,17 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Univers
       {
          await base.InitializeAsyncInternal();
          _otherServer = _otherServerDeclaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
-         _disposables.Add(_otherServer);
+         Disposables.Add(_otherServer);
          await _otherServer.StartAsync();
-         await DiscoverAsync(new ControlledEndpointDiscovery.Peer(_server.Endpoint, typeof(RecordNumberTommand)),
+         await DiscoverAsync(new ControlledEndpointDiscovery.Peer(Server.Endpoint, typeof(RecordNumberTommand)),
                              new ControlledEndpointDiscovery.Peer(_otherServer, typeof(SecondEndpointOnlyTuery)));
       }
 
       async Task AssertExecutedByTheNextProcessOfTheEndpointItIsAddressedToAsync(Func<IRemotableTypermediaNavigator, Task<DocumentResource>> call)
       {
-         var outcome = await StartRejectedCallAsync(call);
+         var outcome = await StartWaitingCallAsync(call);
          var next = await StartServerInstanceAsync();
-         _discovery.Registry.AnnounceEndpointAddress(ServerDeclaration.Id, next.Endpoint.Address!);
+         Discovery.Registry.AnnounceEndpointAddress(ServerDeclaration.Id, next.Endpoint.Address!);
          await ReconcileUntilCompletedAsync(outcome);
 
          (await outcome).Editor.Must().Be(ServerDeclaration.Name);
@@ -273,8 +184,8 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Univers
 
       [PCT] public async Task a_call_addressed_to_the_stopping_endpoint_fails_when_the_timeout_ends_saying_that_the_endpoint_is_not_connected()
       {
-         var outcome = await StartRejectedCallAsync(navigator => navigator.GetAsync(new GetDocumentTuery(ServerDeclaration.Id, "a.md")));
-         _clock.Advance(CallerDeclaration.HandlerTimeout);
+         var outcome = await StartWaitingCallAsync(navigator => navigator.GetAsync(new GetDocumentTuery(ServerDeclaration.Id, "a.md")));
+         Clock.Advance(HandlerTimeout);
          (await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome)).Message.Must().Contain(ServerDeclaration.Id.ToString()).Contain("which is not connected");
          _otherServerDeclaration.Executed.Must().Be(0);
       }
@@ -283,14 +194,15 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Univers
       [PCT] public async Task a_call_that_had_waited_before_the_stopping_endpoint_rejected_it_waits_only_for_the_rest_of_the_timeout()
       {
          var outcome = Navigator.GetAsync(new NumberTuery());
-         _clock.Advance(TimeSpan.FromSeconds(40));
+         Clock.Advance(TimeSpan.FromSeconds(40));
          AssertStillWaiting(outcome);
-         _discovery.Registry.RetractEndpointAddress(OtherServerDeclaration.Id, _otherServer.Address!);
-         await ReconcileUntilCompletedAsync(AwaitRejectionAsync(outcome));
+         Discovery.Registry.RetractEndpointAddress(OtherServerDeclaration.Id, _otherServer.Address!);
+         await ReconcileUntilCompletedAsync(AwaitRouteClosedAsync(outcome));
+         AssertStillWaiting(outcome);
 
-         _clock.Advance(TimeSpan.FromSeconds(19));
+         Clock.Advance(TimeSpan.FromSeconds(19));
          AssertStillWaiting(outcome);
-         _clock.Advance(TimeSpan.FromSeconds(1));
+         Clock.Advance(TimeSpan.FromSeconds(1));
          await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome);
       }
    }
@@ -299,8 +211,8 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Univers
    {
       async Task AssertStoppingTheCallerEndsTheWaitAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
-         var outcome = await StartRejectedCallAsync(call);
-         var stopping = _caller.StopAsync();
+         var outcome = await StartWaitingCallAsync(call);
+         var stopping = Caller.StopAsync();
          await GetFailureAsync<EndpointStoppingBeforeExecutionException>(outcome);
          await stopping.WaitAsync(WaitTimeout);
       }
@@ -313,24 +225,24 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Univers
 
       [PCT] public async Task the_stop_does_not_wait_for_a_handler_whose_call_waits_for_the_next_process()
       {
-         _callerDeclaration.ServerCallAllowed.TrySetResult();
-         var externalCall = await StartExternalCallToCallerAsync();
-         await AwaitRejectionAsync(externalCall.Outcome);
+         var callToHandler = await StartCallToCallersHandlerAsync();
+         AllowCallersHandlerToCallTheServer();
+         await AwaitRouteClosedAsync(callToHandler);
+         AssertStillWaiting(callToHandler);
 
-         await _caller.StopAsync().WaitAsync(WaitTimeout);
-         (await GetFailureAsync<TessageHandlerFailedException>(externalCall.Outcome)).Message.Must().Contain(nameof(EndpointStoppingBeforeExecutionException));
+         await Caller.StopAsync().WaitAsync(WaitTimeout);
+         (await GetFailureAsync<TessageHandlerFailedException>(callToHandler)).Message.Must().Contain(nameof(EndpointStoppingBeforeExecutionException));
       }
 
       ///<summary>As when a host stops both endpoints.</summary>
       [PCT] public async Task a_handlers_call_that_is_rejected_after_the_stop_has_begun_fails_at_once()
       {
-         var externalCall = await StartExternalCallToCallerAsync();
-         await _callerDeclaration.HandlerBegun.Task.WaitAsync(WaitTimeout);
-         var stopping = _caller.StopAsync();
-         _callerDeclaration.ServerCallAllowed.TrySetResult();
+         var callToHandler = await StartCallToCallersHandlerAsync();
+         var stopping = Caller.StopAsync();
+         AllowCallersHandlerToCallTheServer();
 
          await stopping.WaitAsync(WaitTimeout);
-         (await GetFailureAsync<TessageHandlerFailedException>(externalCall.Outcome)).Message.Must().Contain(nameof(EndpointStoppingBeforeExecutionException));
+         (await GetFailureAsync<TessageHandlerFailedException>(callToHandler)).Message.Must().Contain(nameof(EndpointStoppingBeforeExecutionException));
       }
    }
 }

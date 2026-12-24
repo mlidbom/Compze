@@ -89,11 +89,61 @@ abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
       }
    }
 
+   ///<summary>While set, the destination can't be reached through the relay. See <see cref="Block"/>.</summary>
+   volatile Blockade? _blockade;
+   CancellationTokenSource _connectionsEnding = new();
+   protected CancellationToken ConnectionsEnding => _connectionsEnding.Token;
+
+   ///<summary>Makes the destination unreachable through the relay, until <see cref="Unblock"/>: ends every connection through it, and forwards<br/>
+   /// nothing over a new one, which it holds until <see cref="Blockade.EndConnections"/> and then ends.</summary>
+   internal Blockade Block()
+   {
+      var blockade = new Blockade();
+      _blockade = blockade;
+      _connectionsEnding.Cancel();
+      return blockade;
+   }
+
+   internal void Unblock()
+   {
+      _connectionsEnding.Dispose();
+      _connectionsEnding = new CancellationTokenSource();
+      _blockade = null;
+   }
+
+   ///<summary>Whether the relay is blocked. If so, returns once a new connection is to end.</summary>
+   protected async Task<bool> AwaitEndOfBlockedConnectionAsync(CancellationToken stopping)
+   {
+      if(_blockade is not {} blockade) return false;
+      await blockade.HoldConnectionAsync(stopping);
+      return true;
+   }
+
+   internal sealed class Blockade
+   {
+      readonly TaskCompletionSource _connectionHeld = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      readonly TaskCompletionSource _connectionsEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+      ///<summary>Completes when the relay holds a new connection.</summary>
+      internal Task ConnectionHeld => _connectionHeld.Task.WaitAsync(BaselineTopology.WaitTimeout);
+      internal void EndConnections() => _connectionsEnded.TrySetResult();
+
+      internal async Task HoldConnectionAsync(CancellationToken stopping)
+      {
+         _connectionHeld.TrySetResult();
+         await _connectionsEnded.Task.WaitAsync(stopping);
+      }
+   }
+
    public async ValueTask DisposeAsync()
    {
       await _stopping.CancelAsync();
       try { await StopListeningAsync(); }
-      finally { _stopping.Dispose(); }
+      finally
+      {
+         _stopping.Dispose();
+         _connectionsEnding.Dispose();
+      }
    }
 
    protected abstract Task StopListeningAsync();

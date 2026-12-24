@@ -128,7 +128,7 @@ class TypermediaLoopback
    }
 
    ///<summary>The result returned by <paramref name="response"/>, as a remote caller gets it: its reply encoded as the wire encodes it,<br/>
-   /// or the exception a remote caller gets.</summary>
+   /// or the failure of a remote exchange.</summary>
    static string GetEncodedResult(TransportResponse response, TransportRequest request)
    {
       var encoded = response.Encode(reply =>
@@ -137,8 +137,7 @@ class TypermediaLoopback
          TransportText.Utf8.GetByteCount(reply.Detail);
          return reply;
       });
-      try { return encoded.GetResult(request, "this endpoint, through its loopback"); }
-      catch(PeerExchangeFailedException failure) { throw failure.CallerException; }
+      return encoded.GetResult(request, "this endpoint, through its loopback");
    }
 
    static async Task<string> AwaitResponseAsync(Task<string> responseTask, CancellationToken caller, CancellationToken forcedStop)

@@ -67,11 +67,14 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       catch { await pipe.DisposeAsync(); throw; }
    }
 
-   async Task ForwardAsync(Stream client, CancellationToken stopping)
+   async Task ForwardAsync(Stream client, CancellationToken relayStopping)
    {
       await using var ownedClient = client;
+      using var ending = CancellationTokenSource.CreateLinkedTokenSource(relayStopping, ConnectionsEnding);
+      var stopping = ending.Token;
       try
       {
+         if(await AwaitEndOfBlockedConnectionAsync(relayStopping)) return;
          var destination = Destination.Uri;
          if(_tcp != null)
          {
@@ -99,7 +102,9 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       async Task ForwardExchangesAsync(Stream server)
       {
          await ForwardBytesAsync(client, server, FramedConnectionWire.Preface.Length + FramedConnectionWire.IntroductionLength, stopping);
-         await ForwardBytesAsync(server, client, FramedConnectionWire.Preface.Length + sizeof(ushort), stopping);
+         var serverPreface = await ForwardBytesAsync(server, client, FramedConnectionWire.Preface.Length, stopping);
+         if(serverPreface[^1] != TestTransportProtocol.Version) return; //An endpoint of another protocol version says no more.
+         await ForwardBytesAsync(server, client, sizeof(ushort), stopping);
          while(true)
          {
             var request = await ReadFrameAsync(client, stopping);
@@ -161,11 +166,12 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       });
    }
 
-   static async Task ForwardBytesAsync(Stream from, Stream to, int count, CancellationToken token)
+   static async Task<byte[]> ForwardBytesAsync(Stream from, Stream to, int count, CancellationToken token)
    {
       var bytes = new byte[count];
       await from.ReadExactlyAsync(bytes, token);
       await to.WriteAsync(bytes, token);
+      return bytes;
    }
 
    static async Task<byte[]> ReadFrameAsync(Stream from, CancellationToken token)

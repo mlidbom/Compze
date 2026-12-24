@@ -7,8 +7,9 @@ namespace Compze.Tessaging._private.Routing;
 /// <see cref="HandlerAvailability.ITypermediaRouteWait"/> waits for a single route.</summary>
 class TypermediaRoute
 {
-   ///<summary>The connection the route leads over, which <see cref="ITessagingRouter.CloseTypermediaRoute"/> closes for calls. An endpoint's<br/>
-   /// next process has a connection of its own, even when it listens at the same <see cref="Address"/>.</summary>
+   ///<summary>The connection the route leads over, which <see cref="ITessagingRouter.CloseTypermediaRoute"/> and<br/>
+   /// <see cref="ITessagingRouter.SuspendTypermediaRoute"/> close for calls. An endpoint's next process has a connection of its own,<br/>
+   /// even when it listens at the same <see cref="Address"/>.</summary>
    internal TessagingConnection Connection { get; }
 
    ///<summary>The identity of the connected endpoint advertising the handler.</summary>

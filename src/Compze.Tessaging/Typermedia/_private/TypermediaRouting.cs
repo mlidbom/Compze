@@ -26,8 +26,9 @@ static class TypermediaRoutingRegistrar
 /// <see cref="IEndpointAddressedTypermediaTessage"/> goes to the endpoint it is addressed to and to no other, whichever endpoints<br/>
 /// serve its type, this one included. Every send to another endpoint is a waiting<br/>
 /// send: a type with no live, unambiguous route right now waits, within the endpoint's handler-availability timeout, for one to<br/>
-/// appear before failing loud (see <see cref="ITypermediaRouteWait"/>). A call that the other endpoint rejects because it is stopping<br/>
-/// waits in the same way, for that endpoint's next process, and is then sent again: it certainly wasn't executed.</summary>
+/// appear before failing loud (see <see cref="ITypermediaRouteWait"/>). A call that the other endpoint rejects because it is stopping,<br/>
+/// or that finds no process at that endpoint's address any more, waits in the same way, for the endpoint's next process, and is then<br/>
+/// sent again: it certainly wasn't executed.</summary>
 class TypermediaRouting : ITypermediaRouting
 {
    public static void RegisterWith(IComponentRegistrar registrar)
@@ -105,9 +106,9 @@ class TypermediaRouting : ITypermediaRouting
    }
 
    ///<summary>Calls <paramref name="send"/> with the address of the endpoint that <paramref name="tessage"/> goes to, once it is connected, and again<br/>
-   /// with that of its next process each time the endpoint rejects the call because it is stopping. Only that rejection has the call<br/>
-   /// sent again. Every other failure reaches the caller, such as a <see cref="TessageOutcomeUnknownException"/>, after which the<br/>
-   /// endpoint may have executed the call.</summary>
+   /// with that of its next process each time the endpoint rejects the call because it is stopping, or can't be reached. Only those<br/>
+   /// two have the call sent again. Every other failure reaches the caller, such as a <see cref="TessageOutcomeUnknownException"/>, after<br/>
+   /// which the endpoint may have executed the call.</summary>
    async Task<TResult> SendToHandlerAsync<TResult>(ITypermediaTessage tessage, RemoteCallLifetime call, Func<EndpointAddress, Task<TResult>> send)
    {
       var routeWait = _handlerAvailability.CreateTypermediaRouteWait(tessage);
@@ -115,7 +116,8 @@ class TypermediaRouting : ITypermediaRouting
       {
          var route = await routeWait.AwaitRouteAsync(call.Token).caf();
          try { return await send(route.Address).caf(); }
-         catch(EndpointStoppingBeforeExecutionException rejection) { routeWait.CloseRejectedRoute(route, rejection); }
+         catch(PeerExchangeFailedException rejection) when(rejection.IsPeerStopping) { routeWait.CloseRoute(route, rejection); }
+         catch(PeerExchangeFailedException failure) when(failure.IsPeerUnreachable) { routeWait.SuspendRoute(route, failure); }
       }
    }
 
@@ -127,7 +129,8 @@ class TypermediaRouting : ITypermediaRouting
       {
          var route = routeWait.AwaitRoute(call.Token);
          try { return send(route.Address); }
-         catch(EndpointStoppingBeforeExecutionException rejection) { routeWait.CloseRejectedRoute(route, rejection); }
+         catch(PeerExchangeFailedException rejection) when(rejection.IsPeerStopping) { routeWait.CloseRoute(route, rejection); }
+         catch(PeerExchangeFailedException failure) when(failure.IsPeerUnreachable) { routeWait.SuspendRoute(route, failure); }
       }
    }
 }

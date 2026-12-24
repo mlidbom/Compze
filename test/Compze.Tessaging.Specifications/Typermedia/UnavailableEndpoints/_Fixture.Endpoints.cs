@@ -9,7 +9,7 @@ using Compze.Tessaging.Specifications.Typermedia.EndpointAddressed;
 using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure.Matrix;
 
-namespace Compze.Tessaging.Specifications.Typermedia.StoppingEndpoints;
+namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
 ///<summary>The endpoint that the Caller calls. Each <see cref="ServerInstance"/> is one process's instance of it.</summary>
 sealed class ServerDeclaration : BestEffortEndpointDeclaration<ServerDeclaration>, IEndpointIdentity

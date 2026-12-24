@@ -4,6 +4,8 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Typermedia._private;
 
+///<summary>Sends typermedia tessages to the endpoint at an address. A failed exchange surfaces as a <see cref="PeerExchangeFailedException"/>,<br/>
+/// which says whether the call can be sent again. <see cref="RemotableTypermediaNavigator"/> exposes its caller exception.</summary>
 interface ITypermediaTransport
 {
    Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, EndpointAddress address, RemoteCallLifetime call) where TResult : class;

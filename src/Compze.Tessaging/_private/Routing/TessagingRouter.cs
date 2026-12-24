@@ -182,9 +182,9 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
          var byAddress = _connections.Values.ToDictionary(it => it.RemoteAddress);
          List<(EndpointAddress, TessagingConnection?)> discoveryCandidates = [];
          foreach(var address in desiredAddresses)
-            //While a connection closed for calls is at a registered address, every pass asks who listens there: the endpoint's next
-            //process can listen, and be registered, at the same address.
-            if(!byAddress.TryGetValue(address, out var current) || current.ConsumeRediscoveryRequest() || current.IsClosedForCalls)
+            //While a connection that isn't open for calls is at a registered address, every pass asks who listens there: the endpoint's next
+            //process can listen, and be registered, at the same address, and a process that couldn't be reached may be reachable again.
+            if(!byAddress.TryGetValue(address, out var current) || current.ConsumeRediscoveryRequest() || !current.IsOpenForCalls)
                discoveryCandidates.Add((address, current));
          return (discoveryCandidates, [.._connections.Values.Where(it => !desiredAddresses.Contains(it.RemoteAddress))]);
       });
@@ -201,6 +201,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
          {
             await ConnectAsync(address, current, cancellationToken).caf();
             _connectionFailures.ReportSuccess(address);
+            RemoveProtocolMismatches([address]); //A process that speaks this one's version has replaced one that didn't.
          }
          //Topology churn, not a bug: a listed address may have just crashed (the liveness filter has not pruned it yet) or not
          //be listening yet, or the endpoint there failed to respond, which is that endpoint's to handle. The next pass retries;
@@ -227,9 +228,13 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
 
    void RemoveUnregisteredProtocolMismatches(HashSet<EndpointAddress> registeredAddresses)
    {
-      var removedAddresses = _monitor.Read(() => _protocolIncompatibleEndpoints.Keys.Where(address => !registeredAddresses.Contains(address)).ToList());
-      if(removedAddresses.Count == 0) return;
-      _monitor.Update(() => removedAddresses.ForEach(address => _protocolIncompatibleEndpoints.Remove(address)));
+      RemoveProtocolMismatches(_monitor.Read(() => _protocolIncompatibleEndpoints.Keys.Where(address => !registeredAddresses.Contains(address)).ToList()));
+   }
+
+   void RemoveProtocolMismatches(IReadOnlyList<EndpointAddress> addresses)
+   {
+      if(!_monitor.Read(() => addresses.Any(_protocolIncompatibleEndpoints.ContainsKey))) return;
+      _monitor.Update(() => addresses.ForEach(address => _protocolIncompatibleEndpoints.Remove(address)));
    }
 
    ///<summary>Clears connection failures for each address that has left the registry since the last pass: a run of failures to<br/>
@@ -275,6 +280,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
          {
             // A delayed hint from a retired subscriber must not disturb the installed streams or discard their queued tail.
             await connection.DisposeAsync().caf();
+            ResumeCallsOver(previouslyInstalledAtAddress);
             return;
          }
 
@@ -412,16 +418,38 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
 
    public void CloseTypermediaRoute(TypermediaRoute route)
    {
-      var closedNow = _monitor.Update(() =>
-      {
-         if(route.Connection.IsClosedForCalls) return false;
-         route.Connection.CloseForCalls();
-         return true;
-      });
-      if(closedNow) this.Log().Info($"Endpoint {route.HandlerEndpointId} at {route.Address.Uri} rejected a call because it is stopping. Calls to it wait for its next process from now on.");
+      if(EndCallsOver(route.Connection, it => it.CloseForCalls()))
+         this.Log().Info($"Endpoint {route.HandlerEndpointId} at {route.Address.Uri} rejected a call because it is stopping. Calls to it wait for its next process from now on.");
    }
 
-   public bool HasLiveConnectionTo(EndpointId endpointId) => _monitor.Read(() => _connections.TryGetValue(endpointId, out var connection) && !connection.IsClosedForCalls);
+   public void SuspendTypermediaRoute(TypermediaRoute route, PeerExchangeFailedException failure)
+   {
+      if(EndCallsOver(route.Connection, it => it.SuspendCalls()))
+         this.Log().Warning(failure, $"A call could not reach endpoint {route.HandlerEndpointId} at {route.Address.Uri}. Calls to it wait, from now on, for its next process, or for this one to be reachable again.");
+   }
+
+   ///<summary>Runs <paramref name="end"/>, which ends the calls over <paramref name="connection"/>. Returns whether the connection was open for calls.</summary>
+   bool EndCallsOver(TessagingConnection connection, Action<TessagingConnection> end) => _monitor.Update(() =>
+   {
+      var wasOpen = connection.IsOpenForCalls;
+      end(connection);
+      return wasOpen;
+   });
+
+   ///<summary>Has calls go over <paramref name="connection"/> again if a call couldn't reach its endpoint: the same process has now responded to<br/>
+   /// discovery. One that has rejected a call because it is stopping gets no calls again.</summary>
+   void ResumeCallsOver(TessagingConnection connection)
+   {
+      if(_monitor.Read(() => connection.IsOpenForCalls)) return;
+      var resumed = _monitor.Update(() =>
+      {
+         connection.ResumeCalls();
+         return connection.IsOpenForCalls;
+      });
+      if(resumed) this.Log().Info($"Endpoint {connection.EndpointInformation.Id} at {connection.RemoteAddress.Uri} can be reached again, and gets calls again.");
+   }
+
+   public bool HasLiveConnectionTo(EndpointId endpointId) => _monitor.Read(() => _connections.TryGetValue(endpointId, out var connection) && connection.IsOpenForCalls);
 
    public ITessagingInboxConnection? FindLiveHandlerConnection(Type tommandType) => _monitor.Read(() => _tommandHandlerRoutes.GetValueOrDefault(tommandType));
 
@@ -432,7 +460,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
          State.Assert(_endpointRegistry is not null,
                       () => "Remote typermedia navigation requires the registry the endpoint discovers other endpoints through — declare DiscoverEndpointsThrough/ParticipateIn on the endpoint's distributed feature. (An external client application navigates explicitly known addresses through the typermedia client router instead.)");
          return _typermediaHandlerRoutes.TryGetValue(tessageType, out var connections)
-                   ? (IReadOnlyList<TypermediaRoute>)[..connections.Where(connection => !connection.IsClosedForCalls).Select(connection => new TypermediaRoute(connection))]
+                   ? (IReadOnlyList<TypermediaRoute>)[..connections.Where(connection => connection.IsOpenForCalls).Select(connection => new TypermediaRoute(connection))]
                    : [];
       });
 
