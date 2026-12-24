@@ -79,6 +79,8 @@ Three facts, the first two by construction:
    every stream; of two that different rounds numbered, the earlier round's comes first in every stream. Until 2026-12-24 a
    round's limit of 500 rows could fall between a tessage's rows. The next round then first numbered any tessage written
    earlier that had committed meanwhile, and the two receivers got the two tessages in opposite orders.
+   **On SQL Server there is one gap in the construction,** never seen: a round's read could return only some of the rows of a
+   tessage that commits while it scans, and then number them without the others. See "What the reads see".
 
 The proof of 2. Write orders are allocated in increasing order as rows are inserted (below, per engine), and A's rows
 were inserted before A committed, so before B's: A's write orders are lower than B's. Say a round gives B's rows their
