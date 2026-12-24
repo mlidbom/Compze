@@ -21,6 +21,8 @@ knows no taggregate and no store, and a policy there must go on guarding it.
   release of Tessaging that changes what a page says needs a change here. Old addresses redirect through `moved-pages.redirects`.
 - **The stores' specifications** compose endpoints with Compze.Tests.Infrastructure.Endpoints, on Tessaging's public API alone.
 - **The lab for several machines,** its `C-VM-*` commands and `dev_docs/hyperv-nat-network.md` are in Compze's history at `230d819620`, for Tessaging's
-  head to take: see [[project-across-machines-lab-on-threadripper]].
+  head to take.
+- **What Compze's memory held about Tessaging** is in `.aigents/memory` there, such as why exactly once, in order, must hold by construction, and what
+  short-lived typermedia clients cost. tessaging-head rewrote it against the code of 2026-12-24. The originals are in Compze's history at `f60695f73e`.
 
 Related: [[di-is-its-own-fproj]], [[compze-internals-is-its-own-fproj]].
