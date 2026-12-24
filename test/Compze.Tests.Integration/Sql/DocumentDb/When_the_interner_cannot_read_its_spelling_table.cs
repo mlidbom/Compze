@@ -11,6 +11,7 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.TypeIdentifiers;
 using Compze.Internals.TypeIdentifiers.Interning;
+using Compze.Tests.Common.Matrix;
 using static Compze.Must.MustActions;
 using Compze.UnitOfWork;
 

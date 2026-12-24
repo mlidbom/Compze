@@ -6,7 +6,7 @@ using Compze.Internals.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
-using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.UnitOfWork;

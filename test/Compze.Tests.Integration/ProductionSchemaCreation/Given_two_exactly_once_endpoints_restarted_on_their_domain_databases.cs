@@ -19,6 +19,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.Sql.Testing;
+using Compze.Tests.Common.Matrix;
 using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -60,7 +61,7 @@ public class Given_two_exactly_once_endpoints_restarted_on_their_domain_database
 
    async Task StartHostAsync()
    {
-      _host = MatrixEndpointHost.Create(_rootContainer);
+      _host = MatrixStoreEndpointHost.Create(_rootContainer);
       _first = _host.RegisterEndpoint(new FirstEndpointDeclaration(_firstReplyHandlerGate));
       _second = _host.RegisterEndpoint(new SecondEndpointDeclaration(_secondHandlerGate));
       await _host.StartAsync();

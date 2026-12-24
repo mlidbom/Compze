@@ -18,6 +18,7 @@ using Compze.Tessaging.MicrosoftSql.Wiring;
 using Compze.Tessaging.MySql.Wiring;
 using Compze.Tessaging.PostgreSql.Wiring;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using System.Diagnostics;

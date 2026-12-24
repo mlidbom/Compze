@@ -1,4 +1,3 @@
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Hosting.Testing;
@@ -14,6 +13,8 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
+using Compze.Tests.Common.Matrix;
 using Compze.Teventive;
 using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.Taggregates.BaseClasses;
@@ -39,7 +40,7 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
 
    public Experiment_with_unifying_tevents_and_tommands_test()
    {
-      _host = MatrixEndpointHost.Create();
+      _host = MatrixStoreEndpointHost.Create();
       _userManagementDomainEndpoint = _host.RegisterEndpoint(new UserManagementDomainEndpointDeclaration());
    }
 

@@ -34,6 +34,8 @@
     <UsePackageReference_Compze_Tessaging_PostgreSql Condition="'$(UsePackageReference_Compze_Tessaging_PostgreSql)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Tessaging.PostgreSql.csproj|'))">true</UsePackageReference_Compze_Tessaging_PostgreSql>
     <!-- Compze.Tessaging.Testing -->
     <UsePackageReference_Compze_Tessaging_Testing Condition="'$(UsePackageReference_Compze_Tessaging_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Tessaging.Testing.csproj|'))">true</UsePackageReference_Compze_Tessaging_Testing>
+    <!-- Compze.Tessaging.Tests.Infrastructure -->
+    <UsePackageReference_Compze_Tessaging_Tests_Infrastructure Condition="'$(UsePackageReference_Compze_Tessaging_Tests_Infrastructure)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Tessaging.Tests.Infrastructure.csproj|'))">true</UsePackageReference_Compze_Tessaging_Tests_Infrastructure>
     <!-- Compze.Tests.Infrastructure -->
     <UsePackageReference_Compze_Tests_Infrastructure Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Tests.Infrastructure.csproj|'))">true</UsePackageReference_Compze_Tests_Infrastructure>
     <!-- Compze.Teventive -->

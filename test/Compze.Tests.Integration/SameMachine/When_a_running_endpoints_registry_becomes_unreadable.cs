@@ -10,7 +10,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
 using Compze.Threading.Interprocess.ResourceAccess;
 using static Compze.Must.MustActions;
-using Compze.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Hosting;
 
 namespace Compze.Tests.Integration.SameMachine;
 

@@ -4,7 +4,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.SystemBX;
 using Compze.Tessaging.Engine;
 
-namespace Compze.Tests.Common.Wiring;
+namespace Compze.Tessaging.Tests.Infrastructure.Wiring;
 
 ///<summary>Shuts down a container that composes a <see cref="ILocalTessagingEngine"/> as an application does: the engine stops first, so<br/>
 /// that its observers finish in scopes of the container, then the container is disposed.</summary>

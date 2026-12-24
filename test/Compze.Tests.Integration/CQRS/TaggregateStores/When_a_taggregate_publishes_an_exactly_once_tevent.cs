@@ -7,11 +7,11 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
+using Compze.Tests.Common.Matrix;
 using Compze.Teventive.TeventStore.Wiring;
 using Compze.Tests.Common;
 using Compze.Tests.Integration.CQRS.TaggregateStores.Orders;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 using Compze.UnitOfWork;
@@ -26,7 +26,7 @@ namespace Compze.Tests.Integration.CQRS.TaggregateStores;
 /// registered in their synchronous form, and writes the tevent's outbox rows with synchronous commands.</summary>
 public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixStoreEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
    protected int HandlerRuns { get; private set; }
 

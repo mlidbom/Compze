@@ -1,3 +1,4 @@
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Typermedia.Client;
 using System.Collections.Concurrent;
 using Compze.DependencyInjection;
@@ -20,7 +21,7 @@ using Compze.UnitOfWork;
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 #pragma warning disable CA1724  // Type names should not match namespaces
 
-namespace Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
+namespace Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
 public abstract partial class EndpointHostTestBase : UniversalTestBase
 {
@@ -158,7 +159,7 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
       //Wait for mutual discovery before checking subscriptions and known peers or sending a tommand
       //with the deliberately short handler availability timeout.
       await Host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
-      Client = await MatrixTypermediaClient.ConnectToAsync(BackendEndpoint.Address!, registrar => registrar.RequireCommonTestTypeMappings());
+      Client = await MatrixTypermediaClient.ConnectToAsync(BackendEndpoint.Address!, registrar => registrar.RequireTessagingTestTypeMappings());
    }
 
    protected void CloseGates() => AllGates.ForEach(gate => gate.Close());

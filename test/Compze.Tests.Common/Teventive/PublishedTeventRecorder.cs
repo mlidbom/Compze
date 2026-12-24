@@ -2,7 +2,7 @@ using Compze.SystemBX.ReactiveBX;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates.Tevents;
 
-namespace Compze.Tests.Infrastructure.Teventive;
+namespace Compze.Tests.Common.Teventive;
 
 ///<summary>The tevents a taggregate publishes on its <see cref="ITaggregate.TeventStream"/> from the moment this begins following it,<br/>
 /// in the order published, each inside its publisher's wrapper tevent: what a specification of a taggregate in no store reads the<br/>

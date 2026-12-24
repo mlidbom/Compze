@@ -1,4 +1,4 @@
-namespace Compze.Tests.Infrastructure.Matrix;
+namespace Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 ///<summary>The version of the transport protocol that the Compze under test speaks, as the specifications that play a peer by<br/>
 /// hand, with nothing of the transport's own code, write it: in the preface either side of a connection says first, and in<br/>

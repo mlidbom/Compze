@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using System.IO.Pipes;
 using System.Net;
 using System.Net.Sockets;
@@ -6,7 +7,7 @@ using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tests.Infrastructure.Net;
 
-namespace Compze.Tests.Infrastructure.Matrix;
+namespace Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 ///<summary>Simulates a peer using the next transport protocol version. It reports its version<br/>
 /// over the active matrix transport independently of the production transport implementation.</summary>
@@ -19,8 +20,8 @@ public abstract class SimulatedNextVersionEndpoint : IAsyncDisposable
 
    public static SimulatedNextVersionEndpoint CreateForMatrixTransport() => TestEnv.Transport switch
    {
-      Transport.NamedPipes => new NamedPipeEndpoint(),
-      Transport.Tcp        => new TcpEndpoint(),
+      MatrixTransport.NamedPipes => new NamedPipeEndpoint(),
+      MatrixTransport.Tcp        => new TcpEndpoint(),
       _                    => throw new NotSupportedException($"No endpoint of a later version is simulated for {TestEnv.Transport}.")
    };
 

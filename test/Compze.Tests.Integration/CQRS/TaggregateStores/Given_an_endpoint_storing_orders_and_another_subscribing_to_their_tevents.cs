@@ -9,12 +9,13 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
+using Compze.Tests.Common.Matrix;
 using Compze.Teventive.TeventStore.Typermedia;
 using Compze.Tests.Common;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS.TaggregateStores.Orders;
 using Compze.Threading;
@@ -29,7 +30,7 @@ namespace Compze.Tests.Integration.CQRS.TaggregateStores;
 /// The tevents' delivery itself is specified without a taggregate, in Tessaging's own specifications.</summary>
 public abstract class Given_an_endpoint_storing_orders_and_another_subscribing_to_their_tevents : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixStoreEndpointHost.Create();
    readonly ExactlyOnceEndpoint _orders;
    TypermediaClient _client = null!;
 

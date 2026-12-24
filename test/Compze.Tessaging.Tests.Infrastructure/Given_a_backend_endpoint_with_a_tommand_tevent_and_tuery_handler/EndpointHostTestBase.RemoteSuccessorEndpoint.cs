@@ -3,7 +3,7 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
 
-namespace Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
+namespace Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
 public abstract partial class EndpointHostTestBase
 {
@@ -17,7 +17,7 @@ public abstract partial class EndpointHostTestBase
       readonly EndpointHostTestBase _fixture;
       internal RemoteSuccessorEndpointDeclaration(EndpointHostTestBase fixture) => _fixture = fixture;
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireCommonTestTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingTestTypeMappings();
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand((RemoteExactlyOnceTommand _) => _fixture.RemoteSuccessorTommandHandlerThreadGate.AwaitPassThroughAsync());

@@ -2,7 +2,7 @@ using Compze.Hosting.SameMachine;
 using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Threading.Interprocess;
 
-namespace Compze.Tests.Infrastructure.Hosting;
+namespace Compze.Tessaging.Tests.Infrastructure.Hosting;
 
 ///<summary>A real <see cref="InterprocessEndpointRegistry"/> isolated from every other test, in a <see cref="TemporaryDirectory"/> of its own.<br/>
 /// Disposing it disposes the registry and deletes the directory, with the registry's files. Specifications can hold its mutex or damage its file<br/>

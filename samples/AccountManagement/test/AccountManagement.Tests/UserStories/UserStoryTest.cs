@@ -1,9 +1,10 @@
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Typermedia.Client;
 using AccountManagement.UserStories.Scenarios;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
+using Compze.Tests.Common.Matrix;
 using Compze.Tests.Infrastructure;
 
 namespace AccountManagement.UserStories;
@@ -17,7 +18,7 @@ public abstract class UserStoryTest : UniversalTestBase
 
    protected UserStoryTest()
    {
-      Host = MatrixEndpointHost.Create();
+      Host = MatrixStoreEndpointHost.Create();
       _endpoint = Host.RegisterEndpoint(new AccountManagementDomainEndpointDeclaration());
       Host.RegisterEndpoint(new AccountManagementStatisticsEndpointDeclaration());
    }

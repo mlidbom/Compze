@@ -8,6 +8,8 @@
     <Project Path="samples/AccountManagement/test/AccountManagement.Tests/AccountManagement.Tests.csproj" />
   </Folder>
   <Folder Name="/_Test Infrastructure/">
+    <Project Path="test/Compze.Tests.Common/Compze.Tests.Common.csproj" />
+    <Project Path="test/Compze.Tessaging.Tests.Infrastructure/Compze.Tessaging.Tests.Infrastructure.csproj" />
     <Project Path="test/Compze.Tests.Infrastructure/Compze.Tests.Infrastructure.csproj" />
   </Folder>
   <Project Path="samples/AccountManagement/src/AccountManagement.Tapi/AccountManagement.Tapi.csproj" />

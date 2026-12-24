@@ -121,6 +121,7 @@
       <Project Path="test/Compze.Tests.AbstractionsOnlyTapi/Compze.Tests.AbstractionsOnlyTapi.csproj" />
       <Project Path="test/Compze.Tests.Benchmarks/Compze.Tests.Benchmarks.csproj" />
       <Project Path="test/Compze.Tests.Common/Compze.Tests.Common.csproj" />
+      <Project Path="test/Compze.Tessaging.Tests.Infrastructure/Compze.Tessaging.Tests.Infrastructure.csproj" />
       <Project Path="test/Compze.Tests.Infrastructure/Compze.Tests.Infrastructure.csproj" />
       <Project Path="test/Compze.Tests.Infrastructure.ConsumerProjects/Compze.Tests.Infrastructure.ConsumerProjects.csproj" />
       <Project Path="test/Compze.Tests.Integration/Compze.Tests.Integration.csproj" />

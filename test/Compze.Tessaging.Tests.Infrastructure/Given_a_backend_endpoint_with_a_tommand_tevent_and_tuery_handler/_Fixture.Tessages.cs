@@ -10,7 +10,7 @@ using Compze.Tessaging.TessageTypes;
 #pragma warning  disable CA1812 // Avoid uninstantiated internal classes # used via reflection
 #pragma warning  disable CA1812 // Avoid uninstantiated internal classes # used via reflection
 
-namespace Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
+namespace Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
 public class MyTommandResult;
 

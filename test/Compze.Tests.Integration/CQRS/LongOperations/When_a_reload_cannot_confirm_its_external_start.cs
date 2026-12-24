@@ -11,6 +11,7 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageBus.AtLeastOnce;
+using Compze.Tests.Common.Matrix;
 using Compze.Teventive.TeventStore.Wiring;
 using Compze.Tests.Common;
 using Compze.Tests.Infrastructure;
@@ -43,7 +44,7 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
 
    protected override async Task InitializeAsyncInternal()
    {
-      _host = MatrixEndpointHost.Create(_root);
+      _host = MatrixStoreEndpointHost.Create(_root);
       _scopes = _host.RegisterEndpoint(new Worker(this)).ServiceLocator.Resolve<IScopeFactory>();
       await _host.StartAsync();
    }

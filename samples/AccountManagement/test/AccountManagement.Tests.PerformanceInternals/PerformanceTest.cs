@@ -14,7 +14,9 @@ using System.Collections.Concurrent;
 using Compze.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Must;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Typermedia;
+using Compze.Tests.Common.Matrix;
 
 namespace AccountManagement;
 
@@ -26,7 +28,7 @@ public class PerformanceTest : UniversalTestBase
 
    protected override async Task InitializeAsyncInternal()
    {
-      _host = MatrixEndpointHost.Create();
+      _host = MatrixStoreEndpointHost.Create();
       var endpoint = _host.RegisterEndpoint(new AccountManagementDomainEndpointDeclaration());
       _host.RegisterEndpoint(new AccountManagementStatisticsEndpointDeclaration());
       await _host.StartAsync().caf();

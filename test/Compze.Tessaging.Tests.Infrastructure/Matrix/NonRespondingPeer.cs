@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using System.IO.Pipes;
 using System.Net.Sockets;
 using Compze.Threading.Tasks;
@@ -5,7 +6,7 @@ using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tests.Infrastructure.Net;
 
-namespace Compze.Tests.Infrastructure.Matrix;
+namespace Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 ///<summary>Accepts one connection and starts reading the request without responding.<br/>
 /// A specification can observe how callers handle a stalled peer.</summary>
@@ -28,7 +29,7 @@ public sealed class NonRespondingPeer : IAsyncDisposable
    ///<summary>Starts listening at an address of the current test's transport: a named pipe, or a port on the loopback address.</summary>
    public static NonRespondingPeer StartListeningOnMatrixTransport()
    {
-      if(TestEnv.Transport == Transport.NamedPipes)
+      if(TestEnv.Transport == MatrixTransport.NamedPipes)
       {
          var pipeName = TestTransportProtocol.CreateUniquePipeName();
          return new NonRespondingPeer(new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous),

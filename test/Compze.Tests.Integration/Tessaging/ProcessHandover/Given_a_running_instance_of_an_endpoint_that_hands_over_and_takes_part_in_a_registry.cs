@@ -4,7 +4,7 @@ using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Hosting;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;

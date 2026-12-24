@@ -7,13 +7,13 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tests.Common.Matrix;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Wiring;
 using Compze.Tests.Common;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Threading;
 using Compze.Tests.Infrastructure.XUnit;
 using Xunit;
@@ -31,7 +31,7 @@ namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
 public class The_publishing_of_a_taggregates_exactly_once_tevents : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixStoreEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
 
    public The_publishing_of_a_taggregates_exactly_once_tevents() => _endpoint = _host.RegisterEndpoint(new OrdersEndpointDeclaration());
