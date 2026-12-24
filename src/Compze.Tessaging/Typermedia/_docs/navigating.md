@@ -79,7 +79,9 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   cause. A handler can still finish after its caller gives up waiting.
 - **It waits for a server.** A navigation to a type that no connected endpoint serves waits for one, within the
   navigating endpoint's handler-availability timeout, and a navigation to a type that two connected endpoints serve
-  waits for that to resolve. An endpoint-addressed tuery or tommand waits for its own endpoint. See [Readiness and waiting sends](~/Compze/Tessaging/_docs/readiness-and-waiting-sends.md).
+  waits for that to resolve. An endpoint-addressed tuery or tommand waits for its own endpoint. A call that the server
+  rejects because it is stopping, or that can't reach the server's process any more, wasn't executed: it waits for the
+  server's next process in the same way, and is sent again. See [Readiness and waiting sends](~/Compze/Tessaging/_docs/readiness-and-waiting-sends.md).
 - **Never within a transaction.** Navigating from code within a transaction fails at once: a remote tuery or tommand
   can't take part in the caller's transaction, so it never seems to.
 - **Its own endpoint's API too.** A type the navigating endpoint serves itself is executed there, at once, even when
@@ -88,8 +90,9 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   wire is skipped. So an API that moves to another endpoint changes nothing for the code that navigates it.
 - **A rejected call can be repeated safely.** A `TessageNotExecutedException` means the request was never sent or was
   rejected before execution, for example when the receiver cannot resolve the payload type or deserialize its body.
-  Its subtype `EndpointStoppingBeforeExecutionException` lets the caller recognize
-  handover and post to the successor.
+  Its subtype `EndpointStoppingBeforeExecutionException` means that the receiver was stopping. A `TypermediaClient`, which
+  waits for nothing, gets it, so that its caller can recognize a handover and post to the successor. An endpoint's own
+  call gets it only when that endpoint is stopping too: until then, the call waits for the receiver's next process.
 - **A call to a receiver of another Compze version may be rejected before anything is sent.** Two processes whose Compze packages
   speak different versions of the transport's protocol can't converse. A call to such a receiver fails with a
   `TessageNotExecutedException` whose `InnerException` is an `ProtocolVersionMismatchException`, which
@@ -120,5 +123,5 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   deadlock, so what it does outside the database happens at most once for each post. Nothing but the call's deadline
   limits how long it runs: at the deadline its token is cancelled, and the caller gets `TessageOutcomeUnknownException`
   at once, while the handler runs on until it returns.
-- **Nothing deduplicates posts.** Posting the same tommand twice executes it twice. The navigator never posts again by
-  itself. Each attempt has its own outcome.
+- **Nothing deduplicates posts.** Posting the same tommand twice executes it twice. The navigator never sends
+  a tommand again by itself once it may have been executed.

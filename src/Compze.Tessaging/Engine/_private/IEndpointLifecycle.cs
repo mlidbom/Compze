@@ -13,7 +13,8 @@ interface IEndpointLifecycle
    ///<summary>Describes the shutdown after a fatal failure for <see cref="LocalTessagingEngine.Stopped"/>.</summary>
    string FatalStopSummary { get; }
 
-   ///<summary>Rejects new remote calls as soon as shutdown is requested.</summary>
+   ///<summary>As soon as shutdown is requested, rejects new remote calls, and has the endpoint's own calls and sends no longer wait for<br/>
+   /// another endpoint to connect.</summary>
    void OnStopRequested();
 
    ///<summary>Runs the endpoint's stop phases around <paramref name="runEngineStopPhasesAsync"/>.<br/>

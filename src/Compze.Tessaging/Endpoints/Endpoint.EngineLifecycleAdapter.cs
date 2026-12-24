@@ -27,7 +27,11 @@ public abstract partial class Endpoint
 
       public string FatalStopSummary => "it retracted its address, and stopped sending, listening and handling. What it had received and not handled waits for its next start.";
 
-      public void OnStopRequested() => _endpoint._requestHandlers.CloseRemoteAdmission();
+      public void OnStopRequested()
+      {
+         _endpoint._requestHandlers.CloseRemoteAdmission();
+         _endpoint._router.OnStopRequested();
+      }
 
       public void OnFinalJoinTimeout()
       {

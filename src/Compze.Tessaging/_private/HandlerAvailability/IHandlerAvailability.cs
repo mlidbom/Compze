@@ -1,11 +1,9 @@
 using Compze.Tessaging._private.Routing;
 using Compze.Tessaging.TessageBus.Exceptions;
 using Compze.Tessaging.Endpoints;
-using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tessaging.TessageBus._private.TessageHandling.Dispatching;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.Typermedia.Client;
 
 namespace Compze.Tessaging._private.HandlerAvailability;
 
@@ -15,20 +13,12 @@ namespace Compze.Tessaging._private.HandlerAvailability;
 /// (<see cref="ITessagingRouter.TryAwaitRoutingConditionAsync"/>).</remarks>
 interface IHandlerAvailability
 {
-   ///<summary>Waits for the connected endpoint that <paramref name="tessage"/> goes to: the one it is addressed to, for an<br/>
-   /// <see cref="IEndpointAddressedTypermediaTessage"/>, and otherwise the only one handling its type.<br/>
-   /// On timeout, and at once when the endpoint's stop has ended its discovery of other endpoints, it throws. A<br/>
-   /// <see cref="NoHandlerForTypermediaTypeException"/> distinguishes offline handlers from unknown ones. A<br/>
-   /// <see cref="MultipleHandlersForTypermediaTypeException"/> identifies conflicting live handlers.</summary>
-   Task<EndpointAddress> AwaitTypermediaHandlerAddressAsync(ITypermediaTessage tessage, CancellationToken cancellationToken);
-
-   ///<summary>The synchronous form of <see cref="AwaitTypermediaHandlerAddressAsync"/>, for a synchronous call: it waits on<br/>
-   /// the calling thread, which the router's updates wake directly, with no thread-pool thread.</summary>
-   EndpointAddress AwaitTypermediaHandlerAddress(ITypermediaTessage tessage, CancellationToken cancellationToken);
+   ///<summary>Creates the waiting, for one call, for the connected endpoint that <paramref name="tessage"/> goes to.</summary>
+   ITypermediaRouteWait CreateTypermediaRouteWait(ITypermediaTessage tessage);
 
    ///<summary>Binds a tommand to the live handler or the sole known handler, even if offline.<br/>
    /// With no known handler or multiple offline handlers, the send waits until one becomes available.<br/>
-   /// On timeout, and at once when the endpoint's stop has ended its discovery of other endpoints, it throws<br/>
+   /// On timeout, and at once when the endpoint is stopping, since that stop may be waiting for the sender, it throws<br/>
    /// <see cref="NoHandlerForTessageTypeException"/> or <see cref="MultipleHandlersForTessageTypeException"/>.</summary>
    /// <remarks>Binding precedes storage. Each tommand stays on its sender and receiver pair's single ordered<br/>
    /// delivery stream, with duplicate detection by the receiver, even after handler replacement.</remarks>

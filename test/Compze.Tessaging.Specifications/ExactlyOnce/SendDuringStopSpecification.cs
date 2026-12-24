@@ -24,8 +24,8 @@ namespace Compze.Tessaging.Specifications.ExactlyOnce;
 /// <see cref="OutsideStep"/>'s nontransactional handler returns. The Receiver and the SecondReceiver both handle the tommands sent.<br/>
 /// Each endpoint retains its identity and its pooled database across host rebuilds, so a specification chooses which endpoints<br/>
 /// the Worker has discovered before, and which run beside it now.</summary>
-///<remarks>The handler sends only once the stop has ended the Worker's discovery of other endpoints: by then, the stop has also ended two<br/>
-/// other sends, of an <see cref="UnhandledTommand"/>, which wait for a receiver to be discovered. They would otherwise wait for an hour.</remarks>
+///<remarks>The handler sends only once the stop has ended the Worker's discovery of other endpoints, and two other sends, of an<br/>
+/// <see cref="UnhandledTommand"/>, which wait for a receiver to be discovered. They would otherwise wait for an hour.</remarks>
 public abstract class SendDuringStopSpecification : UniversalTestBase
 {
    protected static readonly WaitTimeout TestTimeout = WaitTimeout.Seconds(30);
@@ -94,11 +94,13 @@ public abstract class SendDuringStopSpecification : UniversalTestBase
    async Task EndWorkerDuringHandlingAsync(Func<Task> endWorker)
    {
       await SendingGate.AwaitQueueLengthEqualToAsync(1);
+      var stoppingWorker = Worker;
       var sender = WorkersSender;
       Task[] waitingSends = [sender.SendAsync(new UnhandledTommand()), Task.Run(() => sender.Send(new UnhandledTommand()))];
 
       var ending = endWorker();
       WaitingSendFailures = [await StopEndedWait.GetFailureAsync(waitingSends[0]), await StopEndedWait.GetFailureAsync(waitingSends[1])];
+      await StopEndedWait.AwaitDiscoveryEndedAsync(stoppingWorker);
       SendingGate.Open();
       await ending;
    }

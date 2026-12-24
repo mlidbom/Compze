@@ -20,8 +20,7 @@ namespace Compze.Tessaging.Specifications.Typermedia;
 
 ///<summary>Navigation waits for the handler availability timeout before reporting a missing route. The error<br/>
 /// identifies a probable deployment or configuration problem if no discovered endpoint serves the type.<br/>
-/// For a known but disconnected peer, see<br/>
-/// <c>InternalSpecifications.Given_an_endpoint_navigating_a_typermedia_type_only_a_known_down_peer_serves</c>.</summary>
+/// For a known peer that is down, see <see cref="UnavailableEndpoints.When_a_call_cannot_reach_the_endpoint_it_goes_to"/>.</summary>
 public class Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route : UniversalTestBase
 {
    readonly FakeTimeProvider _clock = new();

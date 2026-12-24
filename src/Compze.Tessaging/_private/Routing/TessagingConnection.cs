@@ -17,6 +17,19 @@ partial class TessagingConnection : ITessagingInboxConnection, IAsyncDisposable
    internal EndpointAddress RemoteAddress { get; }
    internal bool ConsumeRediscoveryRequest() => _bestEffortStream.ConsumeRediscoveryRequest();
 
+   ///<summary>Whether the router sends tueries and typermedia tommands over this connection. The delivery streams don't depend on it: each has<br/>
+   /// its own handling of an endpoint that stops or can't be reached. The router reads and changes it while holding its monitor.</summary>
+   internal bool IsOpenForCalls => !_isClosedForCalls && !_areCallsSuspended;
+   bool _isClosedForCalls;
+   bool _areCallsSuspended;
+
+   ///<summary>For good: the endpoint's process has rejected a call because it is stopping.</summary>
+   internal void CloseForCalls() => _isClosedForCalls = true;
+
+   ///<summary>Until <see cref="ResumeCalls"/>: a call couldn't reach the endpoint's process.</summary>
+   internal void SuspendCalls() => _areCallsSuspended = true;
+   internal void ResumeCalls() => _areCallsSuspended = false;
+
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
    readonly ITransportMessagePoster _transportMessagePoster;
    readonly IEndpointInformationQueryTransport _endpointDiscoveryQueryTransport;
