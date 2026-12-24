@@ -64,7 +64,7 @@ $nupkgsPath = "nupkgs"
 # @(...) preserves the array shape. PowerShell unwraps an empty array to $null on assignment,
 # and under Set-StrictMode the later `.Count` access throws on $null. Forcing array context makes
 # `.Count` valid whether 0, 1, or many packages match.
-$allPackages = @(Get-PublishablePackages @(Get-PackedPackages $nupkgsPath))
+$allPackages = @(Get-PackedPackages $nupkgsPath)
 $compzeVersion = Read-CompzeVersion (Get-Content -Raw $CompzeVersionFile)
 $packageVersionMismatches = @(Get-PackageVersionMismatches $allPackages $compzeVersion)
 if ($packageVersionMismatches.Count -gt 0) {

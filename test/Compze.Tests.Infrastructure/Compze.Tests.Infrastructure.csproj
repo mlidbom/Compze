@@ -2,8 +2,7 @@
    <PropertyGroup>
       <Nullable>enable</Nullable>
       <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-      <IsPackable>true</IsPackable>
-      <Version>0.0.0-not-published-to-nuget</Version>
+      <IsPackable>false</IsPackable>
       <IsTestProject>false</IsTestProject>
    </PropertyGroup>
    <ItemGroup>
