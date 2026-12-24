@@ -53,6 +53,10 @@ public abstract partial class RestartedSenderSpecification : RestartedHostSpecif
    ///<summary>The database that the Sender and the <see cref="Receiver"/> have joined.</summary>
    protected IReservedDatabase Database => RootContainer.RootResolver.Resolve<IDbPool>().GetDatabase(SendersDatabase);
 
+   ///<summary>Awaits the Sender's outbox being cleaned up until it stores <paramref name="expected"/> for <paramref name="receiver"/>:<br/>
+   /// see <see cref="StoredDeliveries"/>.</summary>
+   protected Task AwaitOutboxCleanupLeavingAsync(ReceivingEndpoint receiver, params IReadOnlyList<string> expected) => Database.AwaitCleanupLeavingAsync(receiver.Id, _sendersClock, expected);
+
    ///<summary>Awaits everything published and sent so far being received, acknowledged and handled.</summary>
    protected Task AwaitNoTessagesInFlightAsync() => Host.AwaitNoTessagesInFlightAsync(Timeout);
 

@@ -29,8 +29,8 @@ partial class Outbox
       Task MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId receiverId);
 
       ///<summary>Deletes up to <paramref name="maxCount"/> tessages received by <paramref name="receiverId"/> in a separate<br/>
-      /// transaction and returns the count. Retains the last received tessage before the first unreceived one, or the last<br/>
-      /// received tessage if all have arrived. See <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeletableReceivedTessageIdsAsync"/>.</summary>
+      /// transaction and returns the count. Retains the last received tessage before the first one still to be delivered, or the last<br/>
+      /// received tessage of all if none is, and every stranded tessage. See <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeletableReceivedTessageIdsAsync"/>.</summary>
       Task<int> DeleteReceivedTessagesExceptRequiredPredecessorsAsync(EndpointId receiverId, int maxCount, CancellationToken cancellationToken);
       ///<summary>Records the stranded tessage at <paramref name="sequenceNumber"/> in the delivery stream to <paramref name="receiverId"/><br/>
       /// as received, as the receiver said it is — see <see cref="ITessagingSqlLayer.IOutboxSqlLayer.TryMarkStrandedTessageAsReceivedAsync"/>.<br/>

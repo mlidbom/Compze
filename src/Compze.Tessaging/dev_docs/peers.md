@@ -116,7 +116,8 @@ tevent, publisher crash (memory is memory), and queue overflow.
   auto-un-stranded), retained and visible, never destroyed, awaiting explicit resolution
   ([removing known peers](#removing-known-peers-future-design-deliberately-unimplemented)). One the peer had admitted before its
   acknowledgement was lost is recorded as received once the peer reports admission as it rejects the next delivery (see Ordering in
-  [the tevent delivery model](tevent-delivery-model.md)). The warning names the kind:
+  [the tevent delivery model](tevent-delivery-model.md)). Only the stranded rows themselves stay: what is delivered after them is
+  deleted from the outbox like anything else. The warning names the kind:
   - **Tevents**: the subscriber renounced interest — the tevents lost their audience by that audience's
     own choice.
   - **Tommands**: someone commanded an action that now has no handler — almost certainly a deployment

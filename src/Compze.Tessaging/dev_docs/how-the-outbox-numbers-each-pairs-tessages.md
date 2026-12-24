@@ -131,6 +131,11 @@ duplicate and drop it.
   after its round is a hole that the declared predecessor crosses. A round and a stranding of the same row lock
   it one after the other, and either order ends as one of those two. The reconciliation that strands reads the
   receiver's undelivered rows, numbered or not.
+- **The outbox's cleanup and stranded rows:** the cleanup deletes what was received, but for the last one before the first row
+  still to be delivered, which that row declares as its predecessor. A stranded row is not still to be delivered, and never a
+  declared predecessor while it is unreceived, so the cleanup goes on past it. It never deletes a stranded row. So when the
+  receiver had in fact admitted one, and says so as it rejects the next delivery, the row is there to be recorded as received.
+  Until 2026-12-24 the cleanup stopped at the first stranded row, and never deleted anything delivered after it.
 - **The rejection that carries the receiver's mark** (0.54.0-alpha): a number the receiver admitted is durable, so the
   sender's records and the receiver's still disagree only by what the sender didn't record as received, or by rows
   that someone has deleted from the outbox since.
