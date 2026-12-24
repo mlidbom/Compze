@@ -55,7 +55,7 @@ Each documented project excludes its example code from compilation while keeping
 <Compile Include="..\..\Compze.*\**\_docs\*.cs" LinkBase="CompzeDocsExamples" />
 ```
 
-The Website project carries flex references (see the FlexRef documentation) to the projects whose types the examples use.
+The Website project references the projects whose types the examples use.
 
 ### Part 3: DocFX reads `_docs` through directory junctions
 

@@ -2,13 +2,6 @@
   "version": 1,
   "isRoot": true,
   "tools": {
-    "compze.build.flexref": {
-      "version": "0.8.9",
-      "commands": [
-        "flexref"
-      ],
-      "rollForward": false
-    },
     "compze.dbpool.service": {
       "version": "0.42.0-alpha",
       "commands": [

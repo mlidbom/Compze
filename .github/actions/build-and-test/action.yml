@@ -60,7 +60,7 @@ runs:
         servers=$(cut -d: -f1 src/TestUsingPluggableComponentCombinations | grep -xE 'MsSql|MySql|PgSql' | sort -u | tr '\n' ' ' || true)
         echo "servers=$servers" >> "$GITHUB_OUTPUT"
 
-    # Of the tools .config/dotnet-tools.json names, the script specifications' scenarios run DevScripts with FlexRef and DocFX.
+    # Of the tools .config/dotnet-tools.json names, the script specifications' scenarios run DevScripts with DocFX.
     # The tests' DbPool service is not the one named there: the step "Start the DbPool service" installs its own.
     - name: Restore the repository's dotnet tools
       shell: bash
