@@ -125,6 +125,13 @@ sealed class SubscriptionNotificationHandlers : IDisposable
                   Request();
                   await _retry.DelayAsync(failures++, _stopping).caf();
                }
+               //The stop cancelled the handler, which ended with a failure of its own: as when its call to another endpoint no longer waits.
+               //The endpoint's next start runs the handler again.
+               catch(Exception failure) when(_stopping.IsCancellationRequested)
+               {
+                  _invocationFailures.Report(failure);
+                  return;
+               }
             }
          }
          catch(OperationCanceledException) when(_stopping.IsCancellationRequested) {}
