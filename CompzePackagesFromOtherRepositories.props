@@ -43,9 +43,9 @@
     <CompzeInternalsUnitOfWorkVersion>0.81.0-alpha</CompzeInternalsUnitOfWorkVersion>
     <!-- What Tessaging and Teventive both build on, released from there since 0.110.0-alpha: EntityId and Option, Compze's own
          small conveniences, and what the specifications measure time with. Each has a version of its own. -->
-    <CompzeAbstractionsVersion>0.110.0-alpha.trial.1</CompzeAbstractionsVersion>
-    <CompzeInternalsSystemBXVersion>0.110.0-alpha.trial.1</CompzeInternalsSystemBXVersion>
-    <CompzeInternalsTestingVersion>0.110.0-alpha.trial.1</CompzeInternalsTestingVersion>
+    <CompzeAbstractionsVersion>0.110.0-alpha</CompzeAbstractionsVersion>
+    <CompzeInternalsSystemBXVersion>0.110.0-alpha</CompzeInternalsSystemBXVersion>
+    <CompzeInternalsTestingVersion>0.110.0-alpha</CompzeInternalsTestingVersion>
   </PropertyGroup>
   <!-- Compze's packages, the projects under src/, depend on Contracts, Unit and Underscore at the versions they were released
        with, so that a newer release of those raises no floor of Compze's packages; a consumer that upgrades runs them against
