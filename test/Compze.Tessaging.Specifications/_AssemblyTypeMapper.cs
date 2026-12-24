@@ -43,6 +43,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<FailingExternalActionTommand>("2b69c8f7-10fe-4734-a2d9-3c8dbb2e8228")
          .Map<CancellableExternalActionTommand>("32a52328-ea15-4a8d-b821-c4dcbc2c34c7")
          .Map<RecordedExternalActionTommand>("50d28f40-b066-45b5-ac77-f5a39413e43c")
+         .Map<UnreliableTuery>("4ab8859d-faee-4dd3-9299-2f3602ed5ad8")
          .Map<NumberTuery>("6c15f9a3-2d70-4e81-9b4c-73a0e5182fd6")
          .Map<AddTuery>("0b83d4e6-51c9-4a27-8e60-2f9d71c34b58")
          .Map<RecordNumberTommand>("f27a061b-9e34-4c85-b1d0-58e63a2790cf")

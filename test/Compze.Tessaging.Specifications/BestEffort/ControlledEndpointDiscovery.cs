@@ -3,7 +3,7 @@ using Compze.Hosting.SameMachine;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.Exceptions;
-using Compze.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Hosting;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 

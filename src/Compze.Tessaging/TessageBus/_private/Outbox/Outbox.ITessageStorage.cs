@@ -29,8 +29,8 @@ partial class Outbox
       Task MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId receiverId);
 
       ///<summary>Deletes up to <paramref name="maxCount"/> tessages received by <paramref name="receiverId"/> in a separate<br/>
-      /// transaction and returns the count. Retains the last received tessage before the first unreceived one, or the last<br/>
-      /// received tessage if all have arrived. See <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeletableReceivedTessageIdsAsync"/>.</summary>
+      /// transaction and returns the count. Retains the last received tessage before the first one still to be delivered, or the last<br/>
+      /// received tessage of all if none is, and every stranded tessage. See <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeletableReceivedTessageIdsAsync"/>.</summary>
       Task<int> DeleteReceivedTessagesExceptRequiredPredecessorsAsync(EndpointId receiverId, int maxCount, CancellationToken cancellationToken);
       ///<summary>Records the stranded tessage at <paramref name="sequenceNumber"/> in the delivery stream to <paramref name="receiverId"/><br/>
       /// as received, as the receiver said it is — see <see cref="ITessagingSqlLayer.IOutboxSqlLayer.TryMarkStrandedTessageAsReceivedAsync"/>.<br/>
@@ -48,11 +48,12 @@ partial class Outbox
       /// receiver's shrunk advertisement no longer serves its type.</summary>
       Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
-      ///<summary>Assigns sequence numbers to at most <paramref name="maxCount"/> committed dispatching rows in write order.<br/>
-      /// Returns each numbered tessage in wire format with its receiver.</summary>
+      ///<summary>Assigns sequence numbers to at most <paramref name="maxCount"/> committed dispatching rows in write order, and always to<br/>
+      /// all the rows of a tessage or none: to more rows only when the first tessage alone has more.</summary>
       ///<remarks>Numbering rounds run serially across processes. Each transaction reads its upper bound first, so a unit of<br/>
-      /// work that committed before another wrote its rows precedes it in every receiver's stream.</remarks>
-      Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.Outgoing Tessage)>> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken);
+      /// work that committed before another wrote its rows precedes it in every receiver's stream. One round numbers all the rows of<br/>
+      /// a tessage, so its receivers get the tessages they share in the same order.</remarks>
+      Task<NumberingRoundResult> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken);
 
       Task StartAsync();
    }

@@ -96,12 +96,21 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   names the version each process speaks. A process that launches the receiver can replace it with one that runs its own
   Compze packages, and call again. A type that only such a receiver could serve is one that no connected endpoint
   serves: the navigation waits for a server, and its failure names that receiver.
-- **A handler's failure reaches the caller.** `TessageHandlerFailedException` includes the handler's exception
-  type and diagnostic detail. An at-most-once tommand's unit of work rolls back if the handler throws or if its result
-  cannot be serialized and encoded in UTF-8. A non-transactional tommand's handler leaves done what it did before it
-  threw. A result failure ends the attempt without repeating the handler.
-  `TessageOutcomeUnknownException` means execution may have taken effect, for example when a commit acknowledgement
-  or a reply is lost. Consult application state before repeating an uncertain post.
+- **A handler's failure reaches the caller** as a `TessageHandlerFailedException`. Its `Message` is one long text for
+  diagnosis, with the address, the kind of call, and the handler's exception with its stack trace. Two properties give
+  the parts that an application shows or logs: `OriginalExceptionType`, the full .NET name of the type of the handler's
+  exception, and `OriginalExceptionMessage`, that exception's message alone. If the handler returned a result that
+  can't be serialized, they give the type and the message of the exception that the serialization failed with.
+  - **The type is for showing and logging only.** Code that makes decisions by it breaks when the exception is renamed.
+  - **A situation that the application foresees belongs in the result of its tuery or tommand,** not in an exception's
+    message. From a result the caller knows what the situation is, and can act on it. An exception's message is only
+    text, and an unforeseen error's looks the same.
+- **What a failed tommand leaves done depends on its kind.** An at-most-once tommand's unit of work rolls back if the
+  handler throws or if its result cannot be serialized and encoded in UTF-8. A non-transactional tommand's handler leaves
+  done what it did before it threw. A result failure ends the attempt without repeating the handler.
+- **A call can end without the caller knowing whether it took effect.** `TessageOutcomeUnknownException` means execution
+  may have taken effect, for example when a commit acknowledgement or a reply is lost. Consult application state before
+  repeating an uncertain post.
 - **An at-most-once tommand's transactional effects commit at most once for each post.** A handler that throws is not
   run again, unless the endpoint's domain database chose its unit of work as a deadlock's victim, which the database's own
   error code indicates. Then it is run again at once, in a new unit of work, up to five times in all, and its effects outside

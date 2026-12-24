@@ -1,4 +1,4 @@
-using Compze.Tests.Infrastructure.Teventive;
+using Compze.Tests.Common.Teventive;
 using Compze.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;

@@ -4,7 +4,7 @@ using Compze.SerializedDataMigrations.Specifications.TestInfrastructure;
 using Compze.SerializedDataMigrations.Specifications.TheStoredTypes;
 using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure.Clock;
-using Compze.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Hosting;
 using Compze.Tests.Infrastructure.XUnit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles

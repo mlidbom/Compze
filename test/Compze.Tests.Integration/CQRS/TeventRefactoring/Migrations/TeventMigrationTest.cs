@@ -13,7 +13,7 @@ using Compze.Teventive.TeventStore.Abstractions;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
 using Compze.UnitOfWork;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Tests.Common.Wiring;
+using Compze.Tessaging.Tests.Infrastructure.Wiring;
 
 // ReSharper disable AccessToDisposedClosure
 // ReSharper disable AccessToModifiedClosure

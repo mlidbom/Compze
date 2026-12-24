@@ -1,20 +1,12 @@
-using System.Threading.Channels;
-using System.Transactions;
 using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.TransactionsBX;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Tessaging.Endpoints;
-using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Specifications.BestEffort;
 using Compze.Tessaging.Specifications.Typermedia;
 using Compze.Tessaging.TessageBus;
-using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
-using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
@@ -22,9 +14,8 @@ namespace Compze.Tessaging.Specifications.ExactlyOnce;
 /// longer subscribing to the tevent's type, so the Sender strands the tevent, without having recorded that the receiver admitted<br/>
 /// it. Then the Sender sends the receiver a tommand. Its first delivery declares the last tessage before the tevent as its<br/>
 /// predecessor, since a stranded tessage is never delivered, and the receiver, whose last admitted is the tevent, rejects it.</summary>
-public class When_a_receiver_that_admitted_a_tevent_whose_reply_was_lost_returns_no_longer_subscribing_to_it : UniversalTestBase
+public class When_a_receiver_that_admitted_a_tevent_whose_reply_was_lost_returns_no_longer_subscribing_to_it : RedeployedReceiverSpecification
 {
-   static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
    const int PublishedTeventNumber = 1;
    const int SentTommandNumber = 2;
 
@@ -89,41 +80,4 @@ public class When_a_receiver_that_admitted_a_tevent_whose_reply_was_lost_returns
       TommandDeliveries[^1].DeclaredPredecessor.Must().Be(TeventDelivery.SequenceNumber);
 
    [PCT] public void the_redeployed_receiver_handled_the_tommand_and_nothing_else() => _handledAfterRedeployment.Must().SequenceEqual([SentTommandNumber]);
-
-   sealed class Sender : ExactlyOnceEndpointDeclaration<Sender>, IEndpointIdentity
-   {
-      public static string Name => "SenderWhoseAnswerIsLost";
-      public static EndpointId Id { get; } = new(Guid.Parse("4d9c4a1e-6c1f-4d4f-9b51-3f1c0f6a2e71"));
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
-   }
-
-   ///<summary>The receiver as each of its deployments declares it: the same endpoint, of the same name and identity.</summary>
-   abstract class ReceiverDeclaration<TIdentity> : ExactlyOnceEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
-   {
-      protected static string ReceiverName => "RedeployedReceiver";
-      protected static EndpointId ReceiverId { get; } = new(Guid.Parse("b9e0f7a8-2b0c-4a8e-8f35-6a1d2c9e4b13"));
-
-      readonly Channel<int> _commits = Channel.CreateUnbounded<int>();
-      internal ChannelReader<int> Commits => _commits.Reader;
-      internal Task<int> NextCommitAsync() => Commits.ReadAsync().AsTask().WaitAsync(TestTimeout);
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
-      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle.ForTuery((AddTuery it) => new NumberResource { Value = it.Left + it.Right });
-      protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) =>
-         handle.ForTommand((NumberedExactlyOnceTommand it, IUnitOfWorkResolver _) => RecordOnCommit(it.Number));
-      protected void RecordOnCommit(int number) => Transaction.Current!.OnCommittedSuccessfully(() => _commits.Writer.TryWrite(number));
-   }
-
-   sealed class SubscribedReceiver : ReceiverDeclaration<SubscribedReceiver>, IEndpointIdentity
-   {
-      public static string Name => ReceiverName;
-      public static EndpointId Id => ReceiverId;
-      protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) =>
-         handle.ForTevent((INumberTevent.Published it, IUnitOfWorkResolver _) => RecordOnCommit(it.Number));
-   }
-
-   sealed class UnsubscribedReceiver : ReceiverDeclaration<UnsubscribedReceiver>, IEndpointIdentity
-   {
-      public static string Name => ReceiverName;
-      public static EndpointId Id => ReceiverId;
-   }
 }

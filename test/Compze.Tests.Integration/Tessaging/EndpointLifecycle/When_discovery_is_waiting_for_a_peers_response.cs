@@ -6,7 +6,8 @@ using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
-using Compze.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Hosting;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 

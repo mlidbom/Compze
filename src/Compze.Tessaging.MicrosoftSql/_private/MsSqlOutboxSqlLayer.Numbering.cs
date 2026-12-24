@@ -62,6 +62,10 @@ partial class MsSqlOutboxSqlLayer
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage>> GetUnnumberedTessagesUpToAsync(long bound, int maxCount, CancellationToken cancellationToken)
    {
+      //todo: A round must see all of a tessage's rows or none, or its receivers can get the tessages they share in different orders.
+      //   This scan could pass the place of one receiver's row just before the rows are inserted one by one, then find another
+      //   receiver's row, wait for its commit, and return it alone. Never seen: the two places are neighbours in the index. Reading the
+      //   rows of the tessages found in a second statement would close it, since a tessage of which one row was read has committed.
       var raw = await _connectionFactory.ReadRowsAsync(
          command => _ = command.SetCommandText(
                                   $"""

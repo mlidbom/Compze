@@ -26,8 +26,8 @@ public sealed class RunningFakeTimeProvider : FakeTimeProvider, IDisposable
    });
 
    ///<summary>Advances the clock <paramref name="step"/> at a time, a tenth of a second of real time apart, until <paramref name="task"/> has<br/>
-   /// completed: for a wait on the clock whose beginning the specification can't see, which the first step after it began ends. Throws a<br/>
-   /// <see cref="TimeoutException"/> if <paramref name="task"/> hasn't completed within a minute of real time.</summary>
+   /// completed: for a wait on the clock whose beginning the specification can't see, which the first step after it began ends. Throws what<br/>
+   /// <paramref name="task"/> failed with, if it fails, and a <see cref="TimeoutException"/> if it hasn't completed within a minute of real time.</summary>
    public async Task AdvanceUntilCompletedAsync(Task task, TimeSpan step)
    {
       var realTime = Stopwatch.StartNew();
@@ -37,6 +37,8 @@ public sealed class RunningFakeTimeProvider : FakeTimeProvider, IDisposable
          Advance(step);
          await task.WaitAsync(TimeSpan.FromMilliseconds(100)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); //Ends at the step's tenth of a second, or as the task completes, however it does.
       }
+
+      await task.ConfigureAwait(false);
    }
 
    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)

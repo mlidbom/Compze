@@ -123,6 +123,8 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
 
       var wrapped = WrapTevent(tevent);
 
+      //performance: Each publish allocates two delegates here, two in Apply and two in DeliverPendingTevents, for ScopedChange.Enter. A
+      //   publish allocated 784 bytes in a Debug build on 2026-12-11. The delegates' share wasn't measured.
       using(ScopedChange.Enter(() => _reentrancyLevel++, () => _reentrancyLevel--))
       {
          ((IMutableTaggregateTevent)tevent).SetTaggregateVersionInternal(Version + 1);

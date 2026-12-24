@@ -7,6 +7,7 @@ using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Tessaging.Engine.Wiring;
+using Compze.Tessaging.Tests.Infrastructure.Wiring;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.MemoryImageStateStore.MemoryPack;
 using Compze.Teventive.TaggregateStores;
@@ -14,7 +15,6 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 using Compze.UnitOfWork;
-using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

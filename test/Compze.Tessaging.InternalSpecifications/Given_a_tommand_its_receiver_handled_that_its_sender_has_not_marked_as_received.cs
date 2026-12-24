@@ -61,8 +61,8 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
       var sendersOutbox = _sender.ServiceLocator.Resolve<ITessagingSqlLayer.IOutboxSqlLayer>();
       await sendersOutbox.InitAsync();
       await TransactionScopeBX.ExecuteAsync(() => sendersOutbox.SaveTessageAsync(new ITessagingSqlLayer.OutboxTessageWithReceivers(serializedTommand, tommandTypeId, tommand.Id, [ReceiverDeclaration.Id]), CancellationToken.None));
-      var numberedTessages = await _sender.ServiceLocator.Resolve<Outbox.ITessageStorage>().NumberCommittedTessagesAsync(maxCount: 10, CancellationToken.None);
-      numberedTessages.Single().Tessage.DeliveryStreamSequenceNumber.Must().Be(1L);
+      var round = await _sender.ServiceLocator.Resolve<Outbox.ITessageStorage>().NumberCommittedTessagesAsync(maxCount: 10, CancellationToken.None);
+      round.NumberedTessages.Single().Tessage.DeliveryStreamSequenceNumber.Must().Be(1L);
 
       var receiversInbox = _receiver.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
       await receiversInbox.InitAsync();

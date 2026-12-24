@@ -24,7 +24,7 @@ See [Specify that Compze never holds one connection while waiting for another](c
 | More units of work at once than the pool has connections, getting one user for update | `CQRS.TeventStore.Given_a_tevent_store_holding_a_user` |
 | A nontransactional at-least-once tommand handler, its handling attempts and their records | `Compze.Tessaging.Specifications`: `AtLeastOnce.When_a_tommand_has_a_nontransactional_handler`, `AtLeastOnce.When_running_a_bound_tommand_method`, `AtLeastOnce.When_an_endpoint_whose_container_registers_a_FakeTimeProvider_gives_up_on_a_tommand` |
 | A scheduled tevent, from its scheduling to its publication | `Compze.Tessaging.Specifications`: `TessageBus.When_an_endpoint_schedules_a_tevent`; here: `Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider` |
-| A long operation's steps, in and outside the inbox's transaction | `Tessaging.LongOperations.When_a_reload_cannot_confirm_its_external_start` |
+| A long operation's steps, in and outside the inbox's transaction | `CQRS.LongOperations.When_a_reload_cannot_confirm_its_external_start` |
 
 ## What the pool of one found
 
