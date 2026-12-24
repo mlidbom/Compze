@@ -85,8 +85,8 @@ A round of `Outbox.Numbering` numbers held rows with all the others, in write or
 publication that raced the discovery, the round resolves it on the spot. If it's bound, the round deletes its mark and numbers it. If it's
 stranded or deleted, it never gets a number.
 
-The round reads who is discovered while it holds the numbering row's lock. It passes only the rows of discovered peers to the delivery
-streams (`Outbox.NumberingRoundResult.DeliverableTessages`).
+The round reads who is discovered while it holds the numbering row's lock. It passes every row that it numbered to the delivery streams, but
+for those that are still held (`Outbox.NumberingRoundResult.DeliverableTessages`).
 
 **An endpoint's rounds skip the marks only when none can exist:** nothing was held when its outbox started, which the outbox
 reads before its first round, and this process has written no mark since. That it requires nobody isn't enough. The last build may have required a
@@ -158,9 +158,19 @@ duplicate.
 - The stream to P starts only when the resolution has ended.
 - **A round that sees P as discovered** never numbers a row to P as held. ∎
 
-**What a round passes to the live streams** needs the same care, since it does so after it has committed. By then a peer that the round saw as
-not discovered may have been resolved, and its stream started. So a round never passes on a row to such a peer: the row may have been held, and
-deleted since. Nothing is missed, because the round committed before the resolution did, and so before the stream loads its backlog.
+### What a round passes to the live streams
+
+It does so after it has committed. By then a peer P that the round saw as not discovered may have been, and its stream may have started. The
+round's rows to P are of two kinds, and need opposite things:
+
+- **A held row must not be passed on,** since it may have been deleted since. Nothing is missed if it was bound instead. Its mark had
+  committed before the round read it, so the resolution finds a mark, takes the numbering row's lock, and waits for the round. The stream loads its
+  backlog after that, and finds the row there with its number.
+- **A bound row must be passed on.** When nothing is held for P, the resolution takes no lock and waits for nothing. The stream can then start and
+  load its backlog while the round still runs. The row has no number there yet, so the stream leaves it to the round. If the round
+  didn't pass it on, it would wait for P's next connection, and everything after it would be rejected, since it declares that row as its
+  predecessor. This needs no required peer: a restart, and a peer known from before, are enough. A stream that gets a row both from its backlog and
+  from a round has it once, since its queue goes by the numbers.
 
 A publication that commits its held row after the resolution read its last batch has no number yet. Its commit causes a round, and that
 round sees P as discovered and resolves it.

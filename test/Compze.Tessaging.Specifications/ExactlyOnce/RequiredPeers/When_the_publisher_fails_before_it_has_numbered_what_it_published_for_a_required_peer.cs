@@ -13,7 +13,7 @@ public class When_the_publisher_fails_before_it_has_numbered_what_it_published_f
    protected override async Task InitializeAsyncInternal()
    {
       await StartShopAsync(Billing);
-      await StopOnDatabaseFailureAsync(sql => sql.Contains("SET LastAssignedSequenceNumber", StringComparison.Ordinal), () => PublishInOneUnitOfWorkAsync(Number(1), Arrival("Ada"), Number(2)));
+      await StopOnDatabaseFailureAsync(sql => sql.Contains("SET LastAssignedSequenceNumber = @LastAssigned", StringComparison.Ordinal), () => PublishInOneUnitOfWorkAsync(Number(1), Arrival("Ada"), Number(2)));
    }
 
    [PCT] public void the_outbox_stores_the_tevents_without_numbers() => ShopsDatabase.ReadDeliveriesTo(Billing.Id).Must().SequenceEqual([" waiting", " waiting", " waiting"]);

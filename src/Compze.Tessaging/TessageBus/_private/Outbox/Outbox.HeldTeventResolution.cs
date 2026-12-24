@@ -47,6 +47,13 @@ partial class Outbox
 
       internal IReadOnlyList<TessageId> GetTessageIds(Outcome outcome) => [.._tevents.Where(it => it.Outcome == outcome).Select(it => it.Tevent.TessageId)];
 
+      ///<summary>Those of <paramref name="rows"/> that the peer is to get: all but the ones that this strands or deletes.</summary>
+      internal IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> GetRowsToDeliver(IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> rows)
+      {
+         var removed = _tevents.Where(it => it.Outcome != Outcome.Bound).Select(it => it.Tevent.TessageId).ToHashSet();
+         return [..rows.Where(it => !removed.Contains(it.TessageId))];
+      }
+
       ///<summary>Logs one line for all of <paramref name="resolutions"/>, and a warning for what they stranded. Called once they have committed.</summary>
       internal static void Log(IReadOnlyCollection<HeldTeventResolution> resolutions)
       {

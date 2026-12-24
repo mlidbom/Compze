@@ -43,3 +43,11 @@ public class RecordedVisit : IGuestTevent
    public TessageId Id { get; set; } = TessageId.New();
    public string Name { get; set; } = "";
 }
+
+///<summary>A tevent class whose type's name includes the names of its type arguments.</summary>
+public class GuestArrivedWith<TLuggage> : IGuestTevent.Arrived
+{
+   public TessageId Id { get; set; } = TessageId.New();
+   public string Name { get; set; } = "";
+   public TLuggage? Luggage { get; set; }
+}

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Compze.Contracts;
 using Compze.Internals.TransactionsBX;
+using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Peers;
 using Compze.Tessaging.Peers._private;
 using Compze.Tessaging._internal.SqlLayer;
@@ -46,6 +47,8 @@ partial class Outbox
       /// before this began. So a round that numbered a held row to the peer without resolving it, since it saw no advertisement, had the<br/>
       /// lock before this did, and this sees its row. A round that has the lock later sees the advertisement, and resolves its rows itself.<br/>
       /// So once this has completed, no row to the peer that has a number is held, and its delivery stream can start.</remarks>
+      ///<remarks>When nothing is held for the peer, this waits for no lock, and so for no round. A round may then still be numbering tessages<br/>
+      /// bound to the peer, as its delivery stream starts and loads its backlog: see <see cref="NumberingRoundResult.DeliverableTessages"/>.</remarks>
       public async Task ResolveHeldTeventsAsync(KnownPeer peer, CancellationToken cancellationToken)
       {
          //No lock for this read: a mark commits with its row, so the mark of every row that a round has numbered is there to be read.
@@ -94,17 +97,9 @@ partial class Outbox
          return _typeClosures.GetOrAdd(typeClosureId, stored);
       }
 
-      ///<summary>Resolves those of <paramref name="rows"/>, all to <paramref name="peer"/>, that are held: publications that raced the peer's<br/>
-      /// advertisement, and what an earlier process left unnumbered. Returns the rows that are bound to the peer now, to be numbered.</summary>
-      async Task<(IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> BoundRows, HeldTeventResolution Resolution)> ResolveHeldRowsAsync(KnownPeer peer, IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> rows, CancellationToken cancellationToken)
-      {
-         //A statement of its own, after the one that read the rows: a mark commits with its row, so it is there to be read now.
-         var held = await _sqlLayer.GetHeldTeventsAmongAsync(peer.Id, [..rows.Select(it => it.TessageId)], cancellationToken).caf();
-         if(held.Count == 0) return (rows, new HeldTeventResolution(peer));
-
-         var resolution = await ResolveAsync(peer, held, cancellationToken).caf();
-         var removed = resolution.GetTessageIds(HeldTeventResolution.Outcome.Stranded).Concat(resolution.GetTessageIds(HeldTeventResolution.Outcome.Deleted)).ToHashSet();
-         return ([..rows.Where(it => !removed.Contains(it.TessageId))], resolution);
-      }
+      ///<summary>Reads which of <paramref name="rows"/>, all to <paramref name="receiverId"/>, are held for it.</summary>
+      ///<remarks>In a statement of its own, after the one that read the rows: a mark commits with its row, so it is there to be read now.</remarks>
+      async Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> GetHeldAmongAsync(EndpointId receiverId, IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> rows, CancellationToken cancellationToken) =>
+         _canHaveHeldTevents ? await _sqlLayer.GetHeldTeventsAmongAsync(receiverId, [..rows.Select(it => it.TessageId)], cancellationToken).caf() : [];
    }
 }

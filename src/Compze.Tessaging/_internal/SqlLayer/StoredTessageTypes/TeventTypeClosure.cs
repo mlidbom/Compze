@@ -39,8 +39,11 @@ class TeventTypeClosure
       string ReadAsCurrentId(string typeId) => typeMap.TryGetId(typeId, out var current) ? current.CanonicalString : typeId;
    }
 
+   ///<summary>Without the limit, a type id of more than 20 types can't be parsed: a constructed generic type, its definition and each type argument count.</summary>
+   static readonly TypeNameParseOptions NoLimit = new() { MaxNodes = int.MaxValue };
+
    ///<summary>A type id is spelled as an assembly-qualified type name, with a GUID for the name of a mapped type, and is parsed as one.</summary>
-   static IEnumerable<string> GetParts(string typeId) => GetParts(TypeName.Parse(typeId));
+   static IEnumerable<string> GetParts(string typeId) => GetParts(TypeName.Parse(typeId, NoLimit));
 
    static IEnumerable<string> GetParts(TypeName type) =>
       type.IsArray

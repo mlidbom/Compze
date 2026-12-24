@@ -121,28 +121,34 @@ partial class Outbox
             if(bound == 0) return (NumberingRoundResult.Nothing, (IReadOnlyCollection<HeldTeventResolution>)[]);
             var (unnumbered, hasMore) = await ReadRowsOfWholeTessagesAsync(bound, maxCount, cancellationToken).caf();
             var numbered = new List<(EndpointId ReceiverId, TransportTessage.Outgoing Tessage)>();
-            var toUnadvertisedPeers = new HashSet<EndpointId>();
+            var stillHeld = new HashSet<(EndpointId ReceiverId, TessageId TessageId)>();
             var resolutions = new List<HeldTeventResolution>();
             //Each receiver's counter in the order of the receivers' ids: the one order every round locks them in.
             foreach(var receiverTessages in unnumbered.GroupBy(it => it.ReceiverId).OrderBy(it => it.Key.Value))
             {
-               IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> boundRows = [..receiverTessages];
-               //Looked up while the round holds the numbering's lock, which ResolveHeldTeventsAsync relies on. What is held for a peer that hasn't
-               //advertised is numbered with the rest, and resolved when it has.
-               if(_knownPeers.FindAdvertisedPeer(receiverTessages.Key) is not {} advertisedPeer) toUnadvertisedPeers.Add(receiverTessages.Key);
-               else if(_canHaveHeldTevents)
+               IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> rows = [..receiverTessages];
+               if(await GetHeldAmongAsync(receiverTessages.Key, rows, cancellationToken).caf() is { Count: > 0 } held)
                {
-                  (boundRows, var resolution) = await ResolveHeldRowsAsync(advertisedPeer, boundRows, cancellationToken).caf();
-                  resolutions.Add(resolution);
-                  if(boundRows.Count == 0) continue;
+                  //Looked up while the round holds the numbering's lock, which ResolveHeldTeventsAsync relies on. What is held for a peer
+                  //that hasn't advertised is numbered with the rest, and resolved when it has.
+                  if(_knownPeers.FindAdvertisedPeer(receiverTessages.Key) is {} advertisedPeer)
+                  {
+                     var resolution = await ResolveAsync(advertisedPeer, held, cancellationToken).caf();
+                     resolutions.Add(resolution);
+                     rows = resolution.GetRowsToDeliver(rows);
+                     if(rows.Count == 0) continue;
+                  } else
+                  {
+                     stillHeld.UnionWith(held.Select(it => (receiverTessages.Key, it.TessageId)));
+                  }
                }
 
                var lastAssigned = await _sqlLayer.LockDeliveryStreamCounterAsync(receiverTessages.Key, cancellationToken).caf();
-               var numberedReceiverTessages = boundRows.Select((it, index) => new TransportTessage.Outgoing(it.TypeId, it.SerializedTessage, it.TessageId, lastAssigned + 1 + index)).ToList();
+               var numberedReceiverTessages = rows.Select((it, index) => new TransportTessage.Outgoing(it.TypeId, it.SerializedTessage, it.TessageId, lastAssigned + 1 + index)).ToList();
                await _sqlLayer.NumberAsync(receiverTessages.Key, [..numberedReceiverTessages.Select(it => (it.TessageId, it.DeliveryStreamSequenceNumber._assert().NotNull().Value))], lastAssigned + numberedReceiverTessages.Count, cancellationToken).caf();
                numbered.AddRange(numberedReceiverTessages.Select(it => (receiverTessages.Key, it)));
             }
-            return (new NumberingRoundResult(numbered, toUnadvertisedPeers, hasMore), resolutions);
+            return (new NumberingRoundResult(numbered, stillHeld, hasMore), resolutions);
          });
 
       ///<summary>Reads the unnumbered rows for one round, in write order up to <paramref name="bound"/>: all the rows of each tessage<br/>

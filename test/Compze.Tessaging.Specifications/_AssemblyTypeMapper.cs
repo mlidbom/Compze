@@ -57,6 +57,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Typermedia.EndpointAddressed.UnaddressedTuery>("4a333a1f-4581-44bd-a053-5ae0ca01704e")
          .Map<Administration.InvalidDeserializedIdentityTommand>("726d34a2-0115-4588-ba51-1ea080289435")
          .MapOpenGeneric(typeof(Administration.GoneTypes.Library.ArchiveTommand<>), "0e7aabcf-b55b-4559-9077-5634a282fec6")
+         .MapOpenGeneric(typeof(Administration.GoneTypes.GuestArrivedWith<>), "8d3f0b62-c7e4-4951-a08f-2b9e6d174c35")
          .Map<Administration.GoneTypes.Library.Book>("592be354-7846-46d1-8f48-79c055f14dcd")
          .Map<Administration.GoneTypes.RegularArrived>("a03a8131-7631-4dc7-9b33-29ed0fafe136")
          .Map<Administration.GoneTypes.RecordedVisit>("5e2d9c40-b718-4f6a-83e5-d9047c1a6fb2")
