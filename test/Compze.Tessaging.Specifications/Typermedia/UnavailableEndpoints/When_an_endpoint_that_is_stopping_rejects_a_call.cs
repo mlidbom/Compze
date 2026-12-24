@@ -95,7 +95,7 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
       async Task AssertFailsWhenTheTimeoutEndsAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
          var outcome = await StartWaitingCallAsync(call);
-         AdvanceToEndOfTimeout(outcome, remaining: HandlerTimeout);
+         await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
          (await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome)).Message.Must().Contain(ServerDeclaration.Id.ToString())
                                                                               .Contain("known and currently down");
          Server.Executed.Must().BeEmpty();
@@ -172,7 +172,7 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
       [PCT] public async Task a_call_addressed_to_the_stopping_endpoint_fails_when_the_timeout_ends_saying_that_the_endpoint_is_not_connected()
       {
          var outcome = await StartWaitingCallAsync(navigator => navigator.GetAsync(new GetDocumentTuery(ServerDeclaration.Id, "a.md")));
-         Clock.Advance(HandlerTimeout);
+         await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
          (await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome)).Message.Must().Contain(ServerDeclaration.Id.ToString()).Contain("which is not connected");
          _otherServerDeclaration.Executed.Must().Be(0);
       }
@@ -181,13 +181,14 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
       [PCT] public async Task a_call_that_had_waited_before_the_stopping_endpoint_rejected_it_waits_only_for_the_rest_of_the_timeout()
       {
          var outcome = Navigator.GetAsync(new NumberTuery());
+         await Clock.AwaitTimedWaitAsync(HandlerTimeout);
          Clock.Advance(TimeSpan.FromSeconds(40));
          AssertStillWaiting(outcome);
          Discovery.Registry.RetractEndpointAddress(OtherServerDeclaration.Id, _otherServer.Address!);
          await ReconcileUntilCompletedAsync(AwaitRouteClosedAsync(outcome));
          AssertStillWaiting(outcome);
 
-         AdvanceToEndOfTimeout(outcome, remaining: TimeSpan.FromSeconds(20));
+         await AdvanceToEndOfTimeoutAsync(outcome, remaining: TimeSpan.FromSeconds(20));
          await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome);
       }
    }

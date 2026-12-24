@@ -32,7 +32,7 @@ public abstract class CallerSpecification : UniversalTestBase
 
    ///<summary>What the specification disposes, in order, once it has disposed the Caller.</summary>
    private protected List<IAsyncDisposable> Disposables { get; } = [];
-   private protected FakeTimeProvider Clock { get; } = new();
+   private protected CallerClock Clock { get; } = new();
    private protected ControlledEndpointDiscovery Discovery { get; }
    private protected BestEffortEndpoint Caller { get; }
    private protected IRemotableTypermediaNavigator Navigator => Caller.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
@@ -97,10 +97,11 @@ public abstract class CallerSpecification : UniversalTestBase
 
    private protected static void AssertStillWaiting(Task call) => (call.IsCompleted ? $"The call ended: {call.Exception?.InnerException}" : "waiting").Must().Be("waiting");
 
-   ///<summary>Advances the Caller's clock by <paramref name="remaining"/>, which is what is left of the handler-availability timeout, and asserts that<br/>
-   /// <paramref name="call"/> still waits one second before the end.</summary>
-   private protected void AdvanceToEndOfTimeout(Task call, TimeSpan remaining)
+   ///<summary>Waits until a call of the Caller's waits for another endpoint with <paramref name="remaining"/> left of the handler-availability timeout,<br/>
+   /// and advances the clock to the timeout's end. Asserts that <paramref name="call"/> still waits one second before it.</summary>
+   private protected async Task AdvanceToEndOfTimeoutAsync(Task call, TimeSpan remaining)
    {
+      await Clock.AwaitTimedWaitAsync(remaining);
       Clock.Advance(remaining - TimeSpan.FromSeconds(1));
       AssertStillWaiting(call);
       Clock.Advance(TimeSpan.FromSeconds(1));

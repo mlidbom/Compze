@@ -53,7 +53,7 @@ public abstract partial class When_the_connection_that_carries_a_call_is_lost_be
       async Task AssertOutcomeIsUnknownWhenTheTimeoutEndsAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
          var outcome = await StartWaitingCallAsync(call);
-         AdvanceToEndOfTimeout(outcome, remaining: HandlerTimeout);
+         await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
 
          var failure = await GetFailureAsync<TessageOutcomeUnknownException>(outcome);
          var noHandler = failure.InnerException.Must().BeAssignableTo<NoHandlerForTypermediaTypeException>().Actual;
@@ -72,6 +72,7 @@ public abstract partial class When_the_connection_that_carries_a_call_is_lost_be
          await DiscoverAsync();
          var reply = HoldNextReply();
          var outcome = Navigator.GetAsync(new NumberTuery());
+         await Clock.AwaitTimedWaitAsync(HandlerTimeout);
          Clock.Advance(TimeSpan.FromSeconds(40));
          AssertStillWaiting(outcome);
          await DiscoverAsync(new ControlledEndpointDiscovery.Peer(Server.Endpoint, typeof(RecordNumberTommand), _relay.Address));
@@ -80,7 +81,7 @@ public abstract partial class When_the_connection_that_carries_a_call_is_lost_be
          _relay.Block().EndConnections();
          await AwaitRouteClosedAsync(outcome);
 
-         AdvanceToEndOfTimeout(outcome, remaining: TimeSpan.FromSeconds(20));
+         await AdvanceToEndOfTimeoutAsync(outcome, remaining: TimeSpan.FromSeconds(20));
          await GetFailureAsync<TessageOutcomeUnknownException>(outcome);
       }
 

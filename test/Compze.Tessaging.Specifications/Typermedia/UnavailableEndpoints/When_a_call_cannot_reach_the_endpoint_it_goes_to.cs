@@ -65,7 +65,7 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
       async Task AssertFailsWhenTheTimeoutEndsAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
          var outcome = await StartWaitingCallAsync(call);
-         AdvanceToEndOfTimeout(outcome, remaining: HandlerTimeout);
+         await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
          (await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome)).Message.Must().Contain(ServerDeclaration.Id.ToString())
                                                                               .Contain("known and currently down");
       }
@@ -133,7 +133,7 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
          blockade.EndConnections();
          await AwaitRouteClosedAsync(outcome);
 
-         AdvanceToEndOfTimeout(outcome, remaining: TimeSpan.FromSeconds(20));
+         await AdvanceToEndOfTimeoutAsync(outcome, remaining: TimeSpan.FromSeconds(20));
          await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome);
       }
    }
@@ -171,8 +171,7 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
          //By the second time the Caller has asked who listens there, it has recorded the first response.
          await ReconcileUntilAsync(() => _next.ConnectionCount >= 2);
 
-         AssertStillWaiting(outcome);
-         Clock.Advance(HandlerTimeout);
+         await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
          (await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome)).Message.Must().Contain($"The endpoint at {Relay.Address.Uri} speaks version {SimulatedNextVersionEndpoint.ProtocolVersion} of Compze's transport protocol");
       }
    }
