@@ -172,10 +172,11 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
    ///<summary>As when a host stops all its endpoints: the called endpoint was connected as the Caller's discovery ended, and has stopped since.</summary>
    public class that_has_stopped_in_the_meantime : When_a_tevent_observer_calls_another_endpoint_while_its_endpoint_stops
    {
+      readonly AdderDeclaration _adderDeclaration = new();
       readonly BestEffortEndpoint _adder;
       readonly List<Exception> _failures = [];
 
-      public that_has_stopped_in_the_meantime() => _adder = Host.RegisterEndpoint(new AdderDeclaration());
+      public that_has_stopped_in_the_meantime() => _adder = Host.RegisterEndpoint(_adderDeclaration);
 
       protected override async Task OnCallersDiscoveryEndedAsync() => await _adder.StopAsync();
 
@@ -185,11 +186,15 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
          _failures.Add(await GetCallFailureAsync(() => Task.Run(() => navigator.Get(new AddTuery()))));
       }
 
-      [PCT] public void an_asynchronous_and_a_synchronous_tuery_fail_saying_that_they_were_not_executed()
+      ///<summary>The Caller can't tell that the stopped endpoint executed neither when it sends a call before it has noticed that the<br/>
+      /// endpoint closed the connection.</summary>
+      [PCT] public void an_asynchronous_and_a_synchronous_tuery_fail_saying_that_they_were_not_executed_or_that_their_outcome_is_unknown()
       {
          _failures.Count.Must().Be(2);
-         foreach(var failure in _failures) failure.Must().BeAssignableTo<TessageNotExecutedException>();
+         foreach(var failure in _failures) (failure is TessageNotExecutedException or TessageOutcomeUnknownException).Must().BeTrue();
       }
+
+      [PCT] public void the_stopped_endpoint_executes_neither_tuery() => _adderDeclaration.HandledTueries.Must().Be(0);
 
       [PCT] public void the_stop_does_not_wait_for_the_stopped_endpoint() => StopDurationFromCalls.Must().BeLessThan(TimeSpan.FromSeconds(10));
    }
@@ -207,8 +212,17 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
 
    abstract class AddingEndpointDeclaration<TIdentity> : BestEffortEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
    {
+      int _handledTueries;
+
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
-      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle.ForTuery((AddTuery tuery) => new NumberResource { Value = tuery.Left + tuery.Right });
+      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle.ForTuery((AddTuery tuery) =>
+      {
+         Interlocked.Increment(ref _handledTueries);
+         return new NumberResource { Value = tuery.Left + tuery.Right };
+      });
+
+      ///<summary>How many tueries the endpoint's handler has run for.</summary>
+      internal int HandledTueries => Volatile.Read(ref _handledTueries);
    }
 
    sealed class AdderDeclaration : AddingEndpointDeclaration<AdderDeclaration>, IEndpointIdentity
