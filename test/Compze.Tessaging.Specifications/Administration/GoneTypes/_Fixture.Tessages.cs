@@ -28,3 +28,18 @@ public class RegularArrived : IGuestTevent.Arrived
    public TessageId Id { get; set; } = TessageId.New();
    public string Name { get; set; } = "";
 }
+
+///<summary>A tevent class merged into <see cref="RecordedVisit"/>: see <see cref="MergedTeventMappings"/>.</summary>
+public class AnnouncedVisit : IGuestTevent.Arrived
+{
+   public TessageId Id { get; set; } = TessageId.New();
+   public string Name { get; set; } = "";
+}
+
+///<summary>A tevent class that doesn't implement the interface that <see cref="AnnouncedVisit"/> does: to what was stored as one, the merge is the loss<br/>
+/// of that interface.</summary>
+public class RecordedVisit : IGuestTevent
+{
+   public TessageId Id { get; set; } = TessageId.New();
+   public string Name { get; set; } = "";
+}

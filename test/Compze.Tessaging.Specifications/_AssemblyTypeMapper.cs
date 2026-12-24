@@ -59,6 +59,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .MapOpenGeneric(typeof(Administration.GoneTypes.Library.ArchiveTommand<>), "0e7aabcf-b55b-4559-9077-5634a282fec6")
          .Map<Administration.GoneTypes.Library.Book>("592be354-7846-46d1-8f48-79c055f14dcd")
          .Map<Administration.GoneTypes.RegularArrived>("a03a8131-7631-4dc7-9b33-29ed0fafe136")
+         .Map<Administration.GoneTypes.RecordedVisit>("5e2d9c40-b718-4f6a-83e5-d9047c1a6fb2")
          .Map<BestEffort.ICountTevent>("0aef23c6-552d-4ec9-8a44-39818ddab256")
          .Map<BestEffort.ICountTevent.Published>("6f666410-262b-40d2-8e55-24c1eed3e151")
          .Map<BestEffort.CountedPublication>("35aa1fb9-e982-48d0-a6dc-90838a38e9ee")
