@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MySql will be docu
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.120.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.119.0-alpha
 
 - **Requires 0.86.1-alpha (was 0.86.0-alpha) of Compze.Internals.Sql.Common, Compze.Internals.Sql.MySql and

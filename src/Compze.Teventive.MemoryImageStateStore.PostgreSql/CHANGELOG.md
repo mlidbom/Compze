@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.PostgreSql will be
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.120.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.119.0-alpha
 
 - **Fixed: on Windows, opening a PostgreSQL connection over TLS could, rarely, fail with an `NpgsqlException` when you
