@@ -80,3 +80,4 @@
 - [Tapi type names say their kind](feedback_tapi_type_names_say_their_kind.md) — *Resource or *Page, Get…/List…Tuery and …Tommand for every type of a tapi; the naming skill has the pairs (Magnus 2026-12-21)
 - [Link what exists on the internet](feedback_link_what_exists_on_the_internet.md) — whatever has a page, such as a setting, an account or a service, gets a direct, checked link where I name it (Magnus 2026-12-22: "Not Helpful(TM)")
 - [Answer by reading, not by building](feedback_answer_by_reading_not_by_building.md) — when the settings or the code answer a question, never build to confirm or measure it; ask Magnus first (2026-12-23: "this was a simple inspection task")
+- [A decision topic has all the information](feedback_a_decision_topic_has_all_the_information.md) — full technical information about the one decision, and nothing about other subjects; clear never means dumbed down (Magnus 2026-12-24)
