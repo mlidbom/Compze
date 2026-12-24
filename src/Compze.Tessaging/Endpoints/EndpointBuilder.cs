@@ -68,6 +68,10 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 
    readonly List<IEndpointAddressAnnouncer> _addressAnnouncers = [];
    readonly List<EndpointId> _requiredPeers = [];
+
+   ///<summary>The peers declared with <see cref="RequirePeers"/>, once the declaration is complete.</summary>
+   private protected IReadOnlySet<EndpointId> RequiredPeerIds => _requiredPeers.ToHashSet();
+
    readonly BestEffortSubscriptionDeclarations _subscriptionDeclarations;
 
    ///<summary>Registers local handlers for best-effort tevent delivery from a publisher starting or resuming.</summary>

@@ -106,6 +106,8 @@ public class Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_inst
       }
 
       public Task<bool> PeerAdvertisementReplacedAsync(KnownPeer previous, KnownPeer current, CancellationToken cancellationToken) => Task.FromResult(false);
+
+      public Task AdvertisementInEffectAsync(KnownPeer peer, CancellationToken cancellationToken) => Task.CompletedTask;
    }
 
    class Publisher : ExactlyOnceEndpointDeclaration<Publisher>, IEndpointIdentity

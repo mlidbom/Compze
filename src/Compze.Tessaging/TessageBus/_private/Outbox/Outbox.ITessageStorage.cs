@@ -1,6 +1,7 @@
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._internal.SqlLayer;
+using Compze.Tessaging.Peers;
 using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus._private.Outbox;
@@ -15,11 +16,12 @@ partial class Outbox
 
       ///<summary>Persists <paramref name="tessage"/> with one dispatching row per receiver, in the ambient transaction, on the calling<br/>
       /// thread, with no sequence number: <see cref="NumberCommittedTessagesAsync"/> gives the rows theirs once they are committed — see<br/>
-      /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.SaveTessage"/>.</summary>
-      void SaveTessage(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds);
+      /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.SaveTessage"/>. Holds it for the peers of <paramref name="heldFor"/>, if given, beside<br/>
+      /// those receivers.</summary>
+      void SaveTessage(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds, ITessagingSqlLayer.HeldDeliveries? heldFor = null);
 
       ///<summary>The asynchronous form of <see cref="SaveTessage"/>, for the writes an asynchronous unit of work makes just before it commits.</summary>
-      Task SaveTessageAsync(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds);
+      Task SaveTessageAsync(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds, ITessagingSqlLayer.HeldDeliveries? heldFor = null);
 
       ///<summary>The delivery attempt's declared predecessor — see<br/>
       /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeliveryStreamPredecessorSequenceNumberAsync"/>.</summary>
@@ -40,7 +42,8 @@ partial class Outbox
 
       ///<summary>Every tessage bound to <paramref name="endpointId"/> and not yet received: the numbered ones, its recovery backlog, in<br/>
       /// the order of their sequence numbers, and those the numbering has yet to number. Stranded tessages are excluded — a stranded<br/>
-      /// tessage awaits explicit resolution (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>), never delivery.</summary>
+      /// tessage awaits explicit resolution (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>), never delivery. Tevents held for<br/>
+      /// <paramref name="endpointId"/> are excluded too: they aren't bound to it.</summary>
       Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken);
 
       ///<summary>Marks these undelivered tessages bound to <paramref name="endpointId"/> stranded, stored and visible, but<br/>
@@ -55,6 +58,12 @@ partial class Outbox
       /// a tessage, so its receivers get the tessages they share in the same order.</remarks>
       Task<NumberingRoundResult> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken);
 
-      Task StartAsync();
+      ///<summary>Resolves every tevent held for <paramref name="peer"/> by its advertisement, which must be in effect: those it subscribes to<br/>
+      /// are bound to it, and the rest are deleted, but for those that it may have subscribed to by the types they were published<br/>
+      /// with, which are stranded. Once this has completed, the peer's delivery stream can start.</summary>
+      Task ResolveHeldTeventsAsync(KnownPeer peer, CancellationToken cancellationToken);
+
+      ///<summary>Returns how many tevents are held for each peer from before the start.</summary>
+      Task<IReadOnlyList<(EndpointId PeerId, long Count)>> StartAsync();
    }
 }

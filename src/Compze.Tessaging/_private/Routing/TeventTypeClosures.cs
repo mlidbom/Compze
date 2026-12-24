@@ -4,6 +4,7 @@ using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemBX.ReflectionBX;
+using Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.TypeIdentifiers;
@@ -29,25 +30,27 @@ class TeventTypeClosures
       registrar.Register(Singleton.For<TeventTypeClosures>().CreatedBy((ITypeMap typeMap) => new TeventTypeClosures(typeMap)));
 
    readonly ITypeMap _typeMap;
-   readonly ConcurrentDictionary<Type, bool> _validatedWrapperTypes = new();
+   readonly ConcurrentDictionary<Type, TeventTypeClosure> _closuresByWrapperType = new();
 
    TeventTypeClosures(ITypeMap typeMap) => _typeMap = typeMap;
 
    ///<summary>Throws unless this endpoint maps every type in the type-closure of tevents published in a wrapper of<br/>
    /// <paramref name="publishedWrapperType"/>, or if that type-closure has a contravariant type parameter.</summary>
-   internal void AssertTypeClosureMapped(Type publishedWrapperType)
-   {
-      if(_validatedWrapperTypes.ContainsKey(publishedWrapperType)) return;
+   internal void AssertTypeClosureMapped(Type publishedWrapperType) => GetTypeClosure(publishedWrapperType);
 
-      new Walk(publishedWrapperType, _typeMap).AssertMapped();
-      _validatedWrapperTypes.TryAdd(publishedWrapperType, true);
-   }
+   ///<summary>Returns the type-closure of tevents published in a wrapper of <paramref name="publishedWrapperType"/>. Throws as<br/>
+   /// <see cref="AssertTypeClosureMapped"/> does.</summary>
+   internal TeventTypeClosure GetTypeClosure(Type publishedWrapperType) =>
+      _closuresByWrapperType.TryGetValue(publishedWrapperType, out var closure)
+         ? closure
+         : _closuresByWrapperType.GetOrAdd(publishedWrapperType, new TeventTypeClosure(new Walk(publishedWrapperType, _typeMap).GetMappedTypeIds()));
 
    class Walk
    {
       readonly Type _publishedWrapperType;
       readonly ITypeMap _typeMap;
       readonly HashSet<Type> _visited = [];
+      readonly List<string> _typeIds = [];
 
       internal Walk(Type publishedWrapperType, ITypeMap typeMap)
       {
@@ -55,7 +58,12 @@ class TeventTypeClosures
          _typeMap = typeMap;
       }
 
-      internal void AssertMapped() => AssertMatchingSupertypesMapped(_publishedWrapperType, buildSubscription: candidate => candidate);
+      ///<summary>The ids of the types in the closure. Throws unless every one is mapped.</summary>
+      internal IReadOnlyList<string> GetMappedTypeIds()
+      {
+         AssertMatchingSupertypesMapped(_publishedWrapperType, buildSubscription: candidate => candidate);
+         return _typeIds;
+      }
 
       ///<summary>Asserts mapped each supertype of <paramref name="type"/>, itself included, that can stand where<br/>
       /// <paramref name="type"/> stands in a subscription. <paramref name="buildSubscription"/> builds the type a candidate makes<br/>
@@ -69,7 +77,8 @@ class TeventTypeClosures
             if(buildSubscription(supertype) is not {} subscription || !subscription.Is<IPublisherTevent<IRemotableTevent>>()) continue;
             if(!_visited.Add(supertype)) continue;
 
-            State.Assert(_typeMap.TryGetId(supertype, out _), () => FormatUnmappedTypeError(FindUnmappedType(supertype)));
+            State.Assert(_typeMap.TryGetId(supertype, out var typeId), () => FormatUnmappedTypeError(FindUnmappedType(supertype)));
+            _typeIds.Add(typeId._assert().NotNull().CanonicalString);
             if(supertype.IsGenericType) AssertVariantArgumentsMapped(supertype, buildSubscription);
          }
       }

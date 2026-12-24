@@ -13,6 +13,7 @@ using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 using Compze.Internals.TypeIdentifiers.Interning;
 using DispatchingTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxTessageDispatchingTableSchemaStrings;
+using HeldTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxHeldTeventsSchemaStrings;
 using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxTessagesDatabaseSchemaStrings;
 
 namespace Compze.Tessaging.PostgreSql._private;
@@ -37,6 +38,8 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
       _connectionFactory.UseCommand(command => ConfigureTessageInsertCommand(command, tessageWithReceivers, internedTypeId).PrepareStatement().ExecuteNonQuery());
       if(tessageWithReceivers.ReceiverEndpointIds.Count > 0)
          _connectionFactory.UseCommand(command => ConfigureDispatchInsertCommand(command, tessageWithReceivers).PrepareStatement().ExecuteNonQuery());
+      if(tessageWithReceivers.HeldFor is {} heldFor)
+         _connectionFactory.UseCommand(command => ConfigureHeldTeventInsertCommand(command, tessageWithReceivers.TessageId, heldFor).PrepareStatement().ExecuteNonQuery());
    }
 
    public async Task SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken)
@@ -48,6 +51,8 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
       await _connectionFactory.UseCommandAsync(async command => await ConfigureTessageInsertCommand(command, tessageWithReceivers, internedTypeId).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
       if(tessageWithReceivers.ReceiverEndpointIds.Count > 0)
          await _connectionFactory.UseCommandAsync(async command => await ConfigureDispatchInsertCommand(command, tessageWithReceivers).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+      if(tessageWithReceivers.HeldFor is {} heldFor)
+         await _connectionFactory.UseCommandAsync(async command => await ConfigureHeldTeventInsertCommand(command, tessageWithReceivers.TessageId, heldFor).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }
 
    NpgsqlCommand ConfigureTessageInsertCommand(NpgsqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, int internedTypeId) =>
@@ -157,7 +162,15 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                                                                              9223372036854775807)
        """;
 
-   public async Task DeleteReceivedTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)
+   public Task DeleteReceivedTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
+      DeleteTessagesAsync(receiverId, tessageIds, $"{DispatchingTable.IsReceived} = true AND {DispatchingTable.IsStranded} = false", cancellationToken);
+
+   public Task DeleteUndeliveredTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
+      DeleteTessagesAsync(receiverId, tessageIds, $"{DispatchingTable.IsReceived} = false", cancellationToken);
+
+   ///<summary>Deletes those of the dispatching rows of <paramref name="tessageIds"/> to <paramref name="receiverId"/> that meet <paramref name="condition"/>,<br/>
+   /// and each of the tessages that then has no dispatching row.</summary>
+   async Task DeleteTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, string condition, CancellationToken cancellationToken)
    {
       if(tessageIds.Count == 0) return;
       await _connectionFactory.UseCommandAsync(
@@ -174,8 +187,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                         DELETE FROM {_tables.OutboxTessageDispatching}
                         WHERE {DispatchingTable.TessageId} = ANY(@Ids)
                           AND {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
-                          AND {DispatchingTable.IsReceived} = true
-                          AND {DispatchingTable.IsStranded} = false;
+                          AND {condition};
 
                         DELETE FROM {_tables.OutboxTessages} m
                         WHERE m.{TessageTable.TessageId} = ANY(@Ids)
@@ -273,6 +285,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                     WHERE d.{DispatchingTable.IsReceived} = false
                       AND d.{DispatchingTable.IsStranded} = false -- A stranded tessage awaits explicit resolution (Tessaging's dev_docs/peers.md), never delivery.
                       AND d.{DispatchingTable.EndpointId} = @endpointId
+                      AND NOT EXISTS (SELECT 1 FROM {_tables.OutboxHeldTevents} h WHERE h.{HeldTable.EndpointId} = d.{DispatchingTable.EndpointId} AND h.{HeldTable.TessageId} = d.{DispatchingTable.TessageId}) -- A held tevent isn't bound to the endpoint.
                     ORDER BY d.{DispatchingTable.DeliveryStreamSequenceNumber}; -- The pair's stream order: recovery re-establishes in-order delivery. A row yet to be numbered has no place in it yet.
 
                     """)

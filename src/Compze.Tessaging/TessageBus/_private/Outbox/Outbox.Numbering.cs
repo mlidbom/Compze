@@ -120,7 +120,7 @@ partial class Outbox
 #pragma warning restore VSTHRD002
             _rounds.Locked(it =>
             {
-               foreach(var receiverTessages in round.NumberedTessages.GroupBy(numberedTessage => numberedTessage.ReceiverId))
+               foreach(var receiverTessages in round.DeliverableTessages.GroupBy(numberedTessage => numberedTessage.ReceiverId))
                   if(it.Streams.TryGetValue(receiverTessages.Key, out var stream)) stream.Enqueue([..receiverTessages.Select(numberedTessage => numberedTessage.Tessage)]);
                if(round.HasUnnumberedTessages)
                {

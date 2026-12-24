@@ -235,7 +235,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
                          Singleton.For<OrderingPartitioner>().CreatedBy((FatalFailures fatalFailures) => new OrderingPartitioner(_partitioner, Configuration, fatalFailures)));
       _registerDomainDatabase!(Registrar);
       Registrar.EndpointProcessLock(_handoverTimeout)
-               .Outbox()
+               .Outbox(RequiredPeerIds)
                .Inbox()
                .GoneTypesGuard()
                .UnitOfWorkTommandSender()

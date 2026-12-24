@@ -157,6 +157,10 @@ delivered: the receiver would take it for a duplicate.
 - The stream to P starts only when the resolution has ended.
 - **A round that sees P as discovered** never numbers a row to P as held. ∎
 
+**What a round passes to the live streams** needs the same care, since it does so after it has committed. By then a peer that the round saw as
+not discovered may have been resolved, and its stream started. So a round never passes on a row to such a peer: the row may have been held, and
+deleted since. Nothing is missed, because the round committed before the resolution did, and so before the stream loads its backlog.
+
 A publication that commits its held row after the resolution read its last batch has no number yet. Its commit causes a round, and that
 round sees P as discovered and resolves it.
 

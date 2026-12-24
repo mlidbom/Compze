@@ -18,10 +18,11 @@ namespace Compze.Tessaging.Peers._private;
    readonly ITessagingSqlLayer.IPeerRegistrySqlLayer _sqlLayer;
    readonly ITypeMap _typeMap;
    readonly IReadOnlyList<IPeerLifecycleObserver> _lifecycleObservers;
-   readonly KnownPeerMap _knownPeers = new();
+   readonly KnownPeerMap _knownPeers;
 
-   internal DurablePeerRegistry(ITessagingSqlLayer.IPeerRegistrySqlLayer sqlLayer, ITypeMap typeMap, IReadOnlyList<IPeerLifecycleObserver> lifecycleObservers)
+   internal DurablePeerRegistry(ITessagingSqlLayer.IPeerRegistrySqlLayer sqlLayer, ITypeMap typeMap, KnownPeerMap knownPeers, IReadOnlyList<IPeerLifecycleObserver> lifecycleObservers)
    {
+      _knownPeers = knownPeers;
       _sqlLayer = sqlLayer;
       _typeMap = typeMap;
       _lifecycleObservers = lifecycleObservers;
@@ -30,7 +31,7 @@ namespace Compze.Tessaging.Peers._private;
    public async Task StartAsync(CancellationToken cancellationToken)
    {
       await _sqlLayer.InitAsync().caf();
-      _knownPeers.ReplaceAll((await _sqlLayer.GetPeersAsync(cancellationToken).caf()).Select(peer => new KnownPeer(peer.Id, peer.HandledTessageTypes, _typeMap)));
+      _knownPeers.Load((await _sqlLayer.GetPeersAsync(cancellationToken).caf()).Select(peer => new KnownPeer(peer.Id, peer.HandledTessageTypes, _typeMap)));
    }
 
    public async Task RecordAdvertisementAsync(EndpointInformation advertisement, CancellationToken cancellationToken)
@@ -40,7 +41,8 @@ namespace Compze.Tessaging.Peers._private;
       //Store the advertisement independently of the caller's transaction. Observers first reconcile pending
       //deliveries with changed subscriptions in their own transactions. Only expose the peer for binding
       //after its advertisement commits. If the process crashes between steps, the next fetch repeats
-      //the reconciliation and records the advertisement again.
+      //the reconciliation and records the advertisement again. What the outbox holds for the peer is resolved last: publications
+      //and the outbox's numbering go by the advertisement by then, and the connection to the peer is installed only afterwards.
       await TransactionScopeBX.SuppressAmbientAsync(async () =>
       {
          var advertisementCancellationToken = await _lifecycleObservers.NotifyAdvertisementRecordedAsync(previous, peer, cancellationToken).caf();
@@ -51,11 +53,14 @@ namespace Compze.Tessaging.Peers._private;
          }).caf();
       }).caf();
       _knownPeers.AddOrUpdate(peer);
+      await TransactionScopeBX.SuppressAmbientAsync(async () => await _lifecycleObservers.NotifyAdvertisementInEffectAsync(peer, cancellationToken).caf()).caf();
    }
 
    public IReadOnlyList<KnownPeer> Peers => _knownPeers.Peers;
 
    public IReadOnlyList<EndpointId> GetSubscriberIds(IPublisherTevent<IRemotableTevent> wrappedTevent) => _knownPeers.GetSubscriberIds(wrappedTevent);
+
+   public TeventReceivers GetTeventReceivers(IPublisherTevent<IRemotableTevent> wrappedTevent, IReadOnlySet<EndpointId> requiredPeerIds) => _knownPeers.GetTeventReceivers(wrappedTevent, requiredPeerIds);
 
    public IReadOnlyList<EndpointId> GetHandlerIds(Type tessageType) => _knownPeers.GetHandlerIds(tessageType);
 }

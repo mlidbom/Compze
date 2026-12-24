@@ -2,6 +2,8 @@ using Compze.Tessaging._internal.SqlLayer;
 using Tessage = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxTessagesDatabaseSchemaStrings;
 using Dispatch = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxTessageDispatchingTableSchemaStrings;
 using Counter = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxDeliveryStreamCountersSchemaStrings;
+using Held = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxHeldTeventsSchemaStrings;
+using Closure = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxHeldTeventTypeClosuresSchemaStrings;
 
 namespace Compze.Tessaging.PostgreSql._private;
 
@@ -58,6 +60,25 @@ partial class PgSqlOutboxSqlLayer
         {Counter.LastAssignedSequenceNumber} bigint          NOT NULL,
 
         PRIMARY KEY ( {Counter.EndpointId} )
+       )
+       """,
+      //One row, a mark, for each tevent held for a required peer. No foreign key: every deletion of a dispatching row would look for a mark.
+      $"""
+       CREATE TABLE IF NOT EXISTS {tables.OutboxHeldTevents}
+       (
+        {Held.EndpointId}    {PgSqlGuidType} NOT NULL,
+        {Held.TessageId}     {PgSqlGuidType} NOT NULL,
+        {Held.TypeClosureId} {PgSqlGuidType} NOT NULL,
+
+        PRIMARY KEY ( {Held.EndpointId}, {Held.TessageId} )
+       )
+       """,
+      //What could match the type of each held tevent as it was published: one row for each type in a type closure.
+      $"""
+       CREATE TABLE IF NOT EXISTS {tables.OutboxHeldTeventTypeClosures}
+       (
+        {Closure.TypeClosureId} {PgSqlGuidType} NOT NULL,
+        {Closure.TypeId}        TEXT            NOT NULL
        )
        """
    ];
