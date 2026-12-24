@@ -21,9 +21,6 @@ function Get-PackageIdsPublishedFromOtherRepositories {
 
     $packageIdsByRepository = [ordered]@{
         'https://github.com/mlidbom/Compze.DbPool'                             = @('Compze.DbPool', 'Compze.DbPool.MicrosoftSql', 'Compze.DbPool.MySql', 'Compze.DbPool.PostgreSql', 'Compze.DbPool.Service', 'Compze.DbPool.ServiceClient', 'Compze.DbPool.Sqlite')
-        #todo: Record Compze.Contracts in RetiredNuGetPackageIds.txt, with Compze.Internals.Contracts as what replaced it, once no
-        #   package that we still release requires it. Until then C-Get-RetiredNuGetPackageStatus lists it as unrecorded. Recorded
-        #   sooner, C-Unlist-RetiredNuGetPackages would unlist a package that others, such as Compze.Threading 0.32.1, still require.
         'https://github.com/mlidbom/Compze.Utilities'                          = @('Compze.Internals.Contracts', 'Compze.Must', 'Compze.SystemBX', 'Compze.Threading', 'Compze.Threading.Interprocess', 'Compze.Threading.Testing', 'Compze.Underscore', 'Compze.Unit', 'Compze.xUnit', 'Compze.xUnitBDD', 'Compze.xUnitMatrix')
         'https://github.com/mlidbom/Compze.Build.InternalizedSourceReferences' = @('Compze.Build.InternalizedSourceReferences')
         'https://github.com/mlidbom/Compze.DependencyInjection'                = @('Compze.DependencyInjection', 'Compze.DependencyInjection.Autofac', 'Compze.DependencyInjection.Autofac.Extensions.Hosting', 'Compze.DependencyInjection.Extensions.Hosting', 'Compze.DependencyInjection.Microsoft', 'Compze.DependencyInjection.Microsoft.Extensions.Hosting')
