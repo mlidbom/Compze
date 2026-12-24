@@ -67,9 +67,9 @@ sent before their handlers are found, see [Readiness and waiting sends](readines
 
 An endpoint's process restarts, as when the application updates itself: the old process stops the endpoint, and a new
 process starts it again. Between the two, the registry lists no address for the endpoint. Other endpoints ride that
-out, as their sends wait for it and their tevents are held for it. But a program that
-[looks the endpoint up](#calling-endpoints-from-a-process-that-hosts-none), to start it if it doesn't run, would find
-none in those seconds, and start one too many.
+out: [none of their calls is lost](readiness-and-waiting-sends.md#calls-during-a-restart), as they wait for it, and their
+tevents are held for it. But a program that [looks the endpoint up](#calling-endpoints-from-a-process-that-hosts-none), to
+start it if it doesn't run, would find none in those seconds, and start one too many.
 
 - **The stopping process says that a successor is coming:** `HandOverToSuccessorAsync` stops the endpoint as
   `StopAsync` does, and leaves a mark of the handover in the registry in place of its address. The mark ends when the

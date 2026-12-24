@@ -199,6 +199,14 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   grace period. Cancelling the token passed to `IEndpoint.StopAsync` ends that grace period early and signals
   active calls and inbox handling attempts. The grace period, and the stop's other limits below, pass on the endpoint's clock: the
   `TimeProvider` registered in its container. A test that registers a `FakeTimeProvider` ends them by advancing it.
+- **A normal stop loses no call.** The endpoint finishes and answers the calls that had arrived from other endpoints and
+  clients when its stop began. Every later call waits for the endpoint's next process: see
+  [Calls during a restart](readiness-and-waiting-sends.md#calls-during-a-restart). The stop waits until each caller has its
+  replies. If the process of a caller hangs, that can take up to five seconds longer, within the 30-second grace
+  period. The endpoint then closes that caller's connection itself, and logs a warning.
+- **A forced stop can leave a caller without an answer.** The stop is forced once the grace period has ended, when the
+  token passed to `StopAsync` is cancelled, and when the endpoint stops on a fatal failure. It closes every connection at
+  once, so the caller of a tommand that was still being executed gets a `TessageOutcomeUnknownException`.
 - **Stopping for a successor.** `IEndpoint.HandOverToSuccessorAsync(successorAnnouncementTimeout)` stops the endpoint as
   `StopAsync` does, for a new instance of it that announces it within that time, as when the application restarts to
   update itself. A program that looks the endpoint up in the interprocess registry meanwhile waits

@@ -72,7 +72,9 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
 - **The handler can cooperate.** A handler that takes a `CancellationToken`, after its scope or unit of work, is
   passed the call's token, which signals caller abandonment, expiry or forced stop. `IRemoteTypermediaCall`,
   resolved from the handler's scope or unit of work, gives the same token, and the call's `Deadline`, which can be passed
-  unchanged to an onward call where remote navigation is permitted. Forced stop can end a submitted tommand's call with
+  unchanged to an onward call where remote navigation is permitted. An endpoint that stops normally waits for the
+  handler, and the caller gets its result. A [forced stop](~/docs/tessaging/readiness-and-waiting-sends.md#when-the-endpoint-stops-normally),
+  such as when the handler still runs after 30 seconds, can end a submitted tommand's call with
   `TessageOutcomeUnknownException`, and have a tuery asked again, while its handler is still running. The endpoint keeps
   the handler's scope alive until it finishes.
 - **Caller cancellation follows .NET conventions.** `RemoteCallCanceledException` derives from
@@ -85,11 +87,15 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   rejects because it is stopping, or that can't reach the server's process any more, wasn't executed: it waits for the
   server's next process in the same way, and is sent again. See [Readiness and waiting sends](~/docs/tessaging/readiness-and-waiting-sends.md),
   also for [what to catch when no server comes in time](~/docs/tessaging/readiness-and-waiting-sends.md#when-no-handler-comes-in-time).
-- **A tuery whose connection is lost is asked once more,** such as when the server's process is replaced or crashes while
-  the tuery is on its way or being executed. The navigating endpoint asks the same process if it is still there, and
-  otherwise waits for the server's next process. In a navigation of several steps, only that tuery is asked again, not the
-  steps before it. If the connection is lost a second time, or no next process comes in time, the call fails with
-  `TessageOutcomeUnknownException`. A tommand is not sent again, since it may have taken effect.
+- **A server that stops normally loses no call,** such as when a new version of its process replaces it. It finishes and
+  answers the calls that had arrived when its stop began, and every later one waits for its next process. See
+  [Calls during a restart](~/docs/tessaging/readiness-and-waiting-sends.md#calls-during-a-restart).
+- **A tuery whose connection is lost is asked once more.** That isn't part of a normal stop. It happens when the server's
+  process crashes or is killed, when its stop is forced, or when the network fails, while the tuery is on its way or being
+  executed. The navigating endpoint asks the same process if it is still there, and otherwise waits for the server's next
+  process. In a navigation of several steps, only that tuery is asked again, not the steps before it. If the connection is
+  lost a second time, or no next process comes in time, the call fails with `TessageOutcomeUnknownException`. A tommand is
+  not sent again, since it may have taken effect.
 - **So a tuery's handler can run twice for one call, and must only read.** Its first run may still be going when the second
   begins. If a handler changes something, its tessage is a tommand.
 - **Never within a transaction.** Navigating from code within a transaction fails at once: a remote tuery or tommand
@@ -121,8 +127,13 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   handler throws or if its result cannot be serialized and encoded in UTF-8. A non-transactional tommand's handler leaves
   done what it did before it threw. A result failure ends the attempt without repeating the handler.
 - **A call can end without the caller knowing whether it took effect.** `TessageOutcomeUnknownException` means execution
-  may have taken effect, for example when a commit acknowledgement or a tommand's reply is lost. Consult application
-  state before repeating an uncertain post.
+  may have taken effect. Consult application state before repeating an uncertain post. A server that stops normally never
+  causes it. What can cause it:
+  - **The connection is lost before a tommand's reply arrives:** the server's process crashes or is killed, its stop is
+    forced, or the network fails.
+  - **The caller stops waiting once the call has been sent:** the call's deadline expires, or the `TypermediaClient` that
+    sent it is disposed.
+  - **The acknowledgement of the handler's commit is lost** between the server and its database.
 - **An at-most-once tommand's transactional effects commit at most once for each post.** A handler that throws is not
   run again, unless the endpoint's domain database chose its unit of work as a deadlock's victim, which the database's own
   error code indicates. Then it is run again at once, in a new unit of work, up to five times in all, and its effects outside

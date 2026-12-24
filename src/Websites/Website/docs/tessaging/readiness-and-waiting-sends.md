@@ -40,25 +40,43 @@ there as the client was built, or that it has found since, and otherwise fails a
 ## Calls during a restart
 
 A tuery or typermedia tommand can also be sent just as the process of the endpoint that handles it goes away, such as
-when a new version of the application replaces it. As long as the call certainly wasn't executed, it waits, and is sent to
-the endpoint's next process once that is connected:
+when a new version of the application replaces it.
 
-- **The endpoint rejected the call because it is stopping.**
-- **No process can be reached at the endpoint's address any more,** such as in the first second after a crash. Should the
-  same process turn out to be reachable after all, the call is sent to it again.
+### When the endpoint stops normally
 
-It waits within the same handler-availability timeout, which counts all the waiting of one call together, however many
-processes it meets. So a call to an endpoint that stops for good fails when the timeout expires, as a call to an endpoint
-that has been away for longer does. The call's own deadline and cancellation end the wait sooner.
+**An endpoint that stops normally loses no call,** at whatever moment the call is sent:
 
-A call whose connection is lost after it was sent, before its result arrives, may have been executed. What happens then
-depends on its kind:
+- **A call that had arrived when the stop began** is finished and answered.
+- **Every later call** is rejected before it is executed, and waits for the endpoint's next process. It is sent to that
+  process once it is connected.
 
-- **A tuery is asked once more,** since it only reads. If the endpoint's process is gone, the tuery waits for the next one, as
-  above, and all its waiting counts together. If no process comes in time, or the connection is lost a second time, the call
-  fails with `TessageOutcomeUnknownException`. Its handler [must only read](~/docs/typermedia/navigating.md#what-a-navigation-guarantees),
-  since it can run twice for one call.
-- **A typermedia tommand is never sent again,** and fails with `TessageOutcomeUnknownException` at once.
+So a normal stop never causes a `TessageOutcomeUnknownException`, which says that a call may have been executed.
+
+An endpoint stops normally when the application stops or disposes it, and when it hands itself over to its next process,
+unless the stop is *forced*. That happens when its work, such as a handler, still runs after 30 seconds, when the token
+passed to `StopAsync` is cancelled, and when the endpoint stops on a fatal failure. See [Endpoints](endpoints.md#the-lifecycle).
+
+### When the process crashes, the stop is forced or the connection is lost
+
+What happens to a call then depends on whether it may have been executed:
+
+- **It certainly wasn't if no process can be reached at the endpoint's address any more,** such as in the first second after a
+  crash. The call waits for the endpoint's next process, as after a normal stop. Should the same process turn out to be
+  reachable after all, the call is sent to it again.
+- **It may have been if its connection is lost after it was sent, before its result arrives.** What happens next depends
+  on its kind:
+  - **A tuery is asked once more,** since it only reads. If the endpoint's process is gone, the tuery waits for the next one. If
+    no process comes in time, or the connection is lost a second time, the call fails with `TessageOutcomeUnknownException`.
+    Its handler [must only read](~/docs/typermedia/navigating.md#what-a-navigation-guarantees), since it can run twice for
+    one call.
+  - **A typermedia tommand is never sent again,** and fails with `TessageOutcomeUnknownException` at once.
+
+### How long a call waits
+
+A call waits for the endpoint's next process within the same handler-availability timeout, which counts all the waiting of
+one call together, however many processes it meets. So a call to an endpoint that stops for good fails when the timeout
+expires, as a call to an endpoint that has been away for longer does. The call's own deadline and cancellation end the wait
+sooner.
 
 ## When no handler comes in time
 
@@ -84,6 +102,9 @@ discovered. One for an endpoint that is down doesn't fail: it waits in the outbo
 
 ## Sending while the endpoint stops
 
+This is about what a stopping endpoint sends itself. What happens to the calls that others send to it is
+[above](#when-the-endpoint-stops-normally).
+
 An endpoint that stops finishes handling the tessages it has begun to handle. From the moment its stop begins, no send
 waits for another endpoint to be discovered or to connect any more, so that a waiting handler doesn't hold up the stop.
 A handler can still send a tommand to another endpoint meanwhile:
@@ -105,8 +126,9 @@ transactions, can still send tueries and typermedia tommands to other endpoints 
 these can't be stored for later:
 
 - **The endpoint that handles it is connected:** the call goes through, and the stop waits for it, within its 30 seconds.
-  If the other endpoint is stopping or has stopped too, the call fails at once, even if it was already waiting for that
-  endpoint's next process. A tuery whose connection is lost isn't asked again.
+  If the other endpoint is stopping or has stopped too, the call fails at once rather than wait for that endpoint's next
+  process, even if it was already waiting for it. A tuery whose connection is lost isn't asked again, and fails with
+  `TessageOutcomeUnknownException`.
 - **None is, or several are and the call isn't addressed to one of them:** the call fails at once, even if it was already
   waiting.
 
