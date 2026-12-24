@@ -10,7 +10,6 @@ using Compze.Tessaging.TessageTypes;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TaggregateStores._internal;
 using Compze.Teventive.TeventStore.Abstractions._internal;
-using Compze.Teventive.TeventStore._internal;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
 using Compze.Teventive.TeventStore.Abstractions;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;

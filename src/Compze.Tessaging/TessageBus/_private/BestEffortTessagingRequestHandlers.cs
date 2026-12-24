@@ -7,7 +7,6 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging.TessageBus._private.TessageHandling.Dispatching;
 using Compze.Tessaging._private.Transport;
-using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
 namespace Compze.Tessaging.TessageBus._private;

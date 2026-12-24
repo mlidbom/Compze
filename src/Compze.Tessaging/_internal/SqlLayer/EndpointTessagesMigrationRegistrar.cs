@@ -1,6 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Tessaging.TessageBus._internal;
+using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging._private.SqlLayer;
 using Compze.TypeIdentifiers;
 

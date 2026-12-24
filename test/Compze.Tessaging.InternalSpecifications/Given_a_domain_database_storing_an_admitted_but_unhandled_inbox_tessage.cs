@@ -6,7 +6,7 @@ using Compze.Must;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
-using Compze.Tessaging.TessageBus._internal;
+using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._internal.Transport;

@@ -1,7 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.TessageBus.AtLeastOnce;
-using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.UnitOfWork;
 

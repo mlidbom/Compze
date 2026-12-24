@@ -1,6 +1,5 @@
 using System.Text;
 using Compze.Internals.Contracts;
-using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.Taggregates._internal;
 using static Compze.Internals.Contracts.Contract;
 

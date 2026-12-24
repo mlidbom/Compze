@@ -1,4 +1,5 @@
 using Compze.Abstractions;
+using Compze.DocumentDb._private;
 using Compze.Internals.Serialization;
 using Compze.Internals.TypeIdentifiers.Interning;
 using Compze.SerializedData;
@@ -78,7 +79,7 @@ sealed class DocumentTableMigration
       {
          _migration = migration;
          _asStored = DocumentDbSerializer.At(from, migration._typeMap);
-         _asRead = IStoredJson.At(from, migration._typeMap, OptionType.IsNone);
+         _asRead = IStoredJson.At(from, migration._typeMap);
          _verify = verify;
       }
 

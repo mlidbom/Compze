@@ -7,7 +7,7 @@ using Compze.TypeIdentifiers;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.TessageBus._internal;
+using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging.TessageBus._private.GoneTypes;
 using Compze.Internals.Contracts;
 using Compze.Threading;

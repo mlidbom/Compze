@@ -1,6 +1,7 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.TypeIdentifiers.Interning;
+using Compze.Teventive.TeventStore._private;
 using Compze.TypeIdentifiers;
 
 namespace Compze.Teventive.TeventStore._internal.SqlLayer;

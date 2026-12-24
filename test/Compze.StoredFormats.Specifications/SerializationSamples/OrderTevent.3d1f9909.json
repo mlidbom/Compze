@@ -1,0 +1,15 @@
+{
+  "StoredAs": "bf14d056-5ad9-4117-b164-017cc02ef388[[6935981f-abe8-49ef-a060-2d73c9ad7be4, 0]], 0",
+  "WrittenAs": "Compze.StoredFormats.Specifications.TheStoredTypes.OrderTevent<Compze.StoredFormats.Specifications.TheStoredTypes.OrderTevent.LineAdded>",
+  "Stored": {
+    "Tevent": {
+      "Product": "2a6d9f3b-8c1e-4b7a-9d2f-5e8c0b3a7f16",
+      "Quantity": 2,
+      "Price": 6.25,
+      "Id": "01a2a86f-64be-7aae-8819-77327d9f21ab",
+      "TaggregateVersion": 0,
+      "TaggregateId": null,
+      "UtcTimeStamp": "0001-01-01T00:00:00+00:00"
+    }
+  }
+}

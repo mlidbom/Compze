@@ -1,4 +1,3 @@
-using Compze.DocumentDb._internal;
 using Compze.DocumentDb._private;
 using Compze.DependencyInjection.Abstractions;
 

@@ -2,7 +2,7 @@ using Compze.TypeIdentifiers;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;
-using Compze.Tessaging.TessageBus._internal;
+using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._internal.SqlLayer;
 

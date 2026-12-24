@@ -98,3 +98,10 @@ Compze.TypeIdentifiers.Interning                    -> Compze.Internals.TypeIden
 Compze.TypeIdentifiers.Interning.MicrosoftSql       -> Compze.Internals.TypeIdentifiers.Interning.MicrosoftSql
 Compze.TypeIdentifiers.Interning.MySql              -> Compze.Internals.TypeIdentifiers.Interning.MySql
 Compze.TypeIdentifiers.Interning.PostgreSql         -> Compze.Internals.TypeIdentifiers.Interning.PostgreSql
+
+# ── The serialization samples call Compze's serializer directly and know no store (2026-12-24), so no store has a package of samples ──
+Compze.DocumentDb.Testing                           -> Compze.Serialization.Testing
+Compze.Tessaging.Testing                            -> Compze.Serialization.Testing
+Compze.Teventive.MemoryImageStateStore.Testing      -> Compze.Serialization.Testing
+Compze.Teventive.Tessaging.Testing                  -> Compze.Serialization.Testing
+Compze.Teventive.TeventStore.Testing                -> Compze.Serialization.Testing

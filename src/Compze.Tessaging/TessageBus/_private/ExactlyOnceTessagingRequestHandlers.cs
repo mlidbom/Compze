@@ -5,7 +5,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging._private.Transport;
-using Compze.Tessaging.TessageBus._internal;
 
 namespace Compze.Tessaging.TessageBus._private;
 

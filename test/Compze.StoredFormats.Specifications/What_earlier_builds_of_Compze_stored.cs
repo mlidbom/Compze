@@ -1,11 +1,7 @@
 using Compze.Abstractions;
-using Compze.DocumentDb.Testing;
 using Compze.Serialization.Testing;
 using Compze.StoredFormats.Specifications.TheStoredTypes;
-using Compze.Tessaging.Testing;
-using Compze.Teventive.MemoryImageStateStore.Testing;
-using Compze.Teventive.Tessaging.Testing;
-using Compze.Teventive.TeventStore.Testing;
+using Compze.Tessaging.TessageTypes;
 
 namespace Compze.StoredFormats.Specifications;
 
@@ -25,33 +21,34 @@ public class What_earlier_builds_of_Compze_stored
    [XF] public void reads_back_with_nothing_lost() =>
       ISerializationSamples.FromFolder("SerializationSamples",
                                        types => types.MapTypesFromAssemblyContaining<Order>(),
-                                       stores => stores.MemoryImageStateStore().TeventStore().Tessaging().DocumentDb())
-                           .Snapshot<Order, OrderSnapshot>("order", new OrderSnapshot(AnOrder,
-                                                                                      note: "Leave it at the door",
-                                                                                      coupon: Option.None,
-                                                                                      tags: ["gift", "express"],
-                                                                                      quantitiesByProduct: new Dictionary<EntityId, int> { [AProduct] = 2 },
-                                                                                      lines: [new OrderLine(AProduct, quantity: 2)],
-                                                                                      giftWrapped: InABox,
-                                                                                      reference: new OrderLine(ACustomer, quantity: 1),
-                                                                                      placedAt: new DateTimeOffset(2026, 12, 18, 19, 30, 0, TimeSpan.FromHours(1)),
-                                                                                      total: 12.50m,
-                                                                                      status: OrderStatus.Shipped))
-                           .Snapshot<Order, OrderSnapshot>("order", new OrderSnapshot(AnOrder,
-                                                                                      note: Option.None,
-                                                                                      coupon: "SPRING",
-                                                                                      tags: ["gift"],
-                                                                                      quantitiesByProduct: new Dictionary<EntityId, int> { [AProduct] = 1 },
-                                                                                      lines: [new OrderLine(AProduct, quantity: 1)],
-                                                                                      giftWrapped: InABox,
-                                                                                      reference: new OrderLine(ACustomer, quantity: 1),
-                                                                                      placedAt: new DateTimeOffset(2026, 12, 18, 19, 30, 0, TimeSpan.FromHours(1)),
-                                                                                      total: 6.25m,
-                                                                                      status: OrderStatus.Placed))
-                           .Tevent<Order>(new OrderTevent.Placed(AnOrder, ACustomer))
-                           .Tevent<Order>(new OrderTevent.LineAdded(AProduct, quantity: 2, price: 6.25m))
-                           .Tessage<Order>(new OrderTevent.Placed(AnOrder, ACustomer))
-                           .Tessage<Order>(new OrderTevent.LineAdded(AProduct, quantity: 2, price: 6.25m))
-                           .Document(new OrderSummary(AnOrder, total: 12.50m))
+                                       requireSampleOf: type => type.IsAssignableTo(typeof(IAtLeastOnceTessage)) || type == typeof(OrderSnapshot) || type == typeof(OrderSummary),
+                                       declareForeignTypes: types => types.MapTypesFromAssemblyContaining<IExactlyOnceTevent>())
+                           .Sample(new OrderSnapshot(AnOrder,
+                                                     note: "Leave it at the door",
+                                                     coupon: Option.None,
+                                                     tags: ["gift", "express"],
+                                                     quantitiesByProduct: new Dictionary<EntityId, int> { [AProduct] = 2 },
+                                                     lines: [new OrderLine(AProduct, quantity: 2)],
+                                                     giftWrapped: InABox,
+                                                     reference: new OrderLine(ACustomer, quantity: 1),
+                                                     placedAt: new DateTimeOffset(2026, 12, 18, 19, 30, 0, TimeSpan.FromHours(1)),
+                                                     total: 12.50m,
+                                                     status: OrderStatus.Shipped), storedAs: "order")
+                           .Sample(new OrderSnapshot(AnOrder,
+                                                     note: Option.None,
+                                                     coupon: "SPRING",
+                                                     tags: ["gift"],
+                                                     quantitiesByProduct: new Dictionary<EntityId, int> { [AProduct] = 1 },
+                                                     lines: [new OrderLine(AProduct, quantity: 1)],
+                                                     giftWrapped: InABox,
+                                                     reference: new OrderLine(ACustomer, quantity: 1),
+                                                     placedAt: new DateTimeOffset(2026, 12, 18, 19, 30, 0, TimeSpan.FromHours(1)),
+                                                     total: 6.25m,
+                                                     status: OrderStatus.Placed), storedAs: "order")
+                           .Sample(new OrderTevent.Placed(AnOrder, ACustomer))
+                           .Sample(new OrderTevent.LineAdded(AProduct, quantity: 2, price: 6.25m))
+                           .Sample(new OrderTevent<OrderTevent.Placed>(new OrderTevent.Placed(AnOrder, ACustomer)))
+                           .Sample(new OrderTevent<OrderTevent.LineAdded>(new OrderTevent.LineAdded(AProduct, quantity: 2, price: 6.25m)))
+                           .Sample(new OrderSummary(AnOrder, total: 12.50m))
                            .AssertEachReadsBack();
 }

@@ -3,7 +3,7 @@ using Compze.DependencyInjection;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.TessageBus;
-using Compze.Tessaging.TessageBus._internal;
+using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._internal.TessagesInFlight;

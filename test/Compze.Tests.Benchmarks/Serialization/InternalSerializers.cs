@@ -7,9 +7,9 @@ namespace Compze.Tests.Benchmarks.Serialization;
 /// its name says Internals (the code policy TestProjectInternalsVisibleToPolicy), so the benchmarks reach them by reflection.</summary>
 static class InternalSerializers
 {
-   internal static readonly Type SnapshotSerializer = GetSerializerType("Compze.Teventive.MemoryImageStateStore._internal.TaggregateSnapshotSerializer, Compze.Teventive.MemoryImageStateStore");
-   internal static readonly Type DocumentDbSerializer = GetSerializerType("Compze.DocumentDb._internal.DocumentDbSerializer, Compze.DocumentDb");
-   internal static readonly Type TeventStoreSerializer = GetSerializerType("Compze.Teventive.TeventStore._internal.TeventStoreSerializer, Compze.Teventive.TeventStore");
+   internal static readonly Type SnapshotSerializer = GetSerializerType("Compze.Teventive.MemoryImageStateStore._private.TaggregateSnapshotSerializer, Compze.Teventive.MemoryImageStateStore");
+   internal static readonly Type DocumentDbSerializer = GetSerializerType("Compze.DocumentDb._private.DocumentDbSerializer, Compze.DocumentDb");
+   internal static readonly Type TeventStoreSerializer = GetSerializerType("Compze.Teventive.TeventStore._private.TeventStoreSerializer, Compze.Teventive.TeventStore");
 
    ///<summary>Registers the <paramref name="serializer"/> with <paramref name="registrar"/>, as its component does.</summary>
    internal static void Register(Type serializer, IComponentRegistrar registrar) =>

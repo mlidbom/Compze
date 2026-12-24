@@ -8,7 +8,6 @@ using Compze.Teventive.TaggregateStores._internal;
 using Compze.Teventive.TeventStore.Abstractions;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
 using Compze.TypeIdentifiers.DependencyInjection;
-using Compze.Teventive.TeventStore._internal;
 using Compze.Teventive.TeventStore._private;
 
 namespace Compze.Teventive.TeventStore.Wiring;

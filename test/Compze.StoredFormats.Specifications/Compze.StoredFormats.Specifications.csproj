@@ -23,13 +23,10 @@
       <PackageReference Include="Compze.Abstractions" Version="$(CompzeAbstractionsVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <ProjectReference Include="..\..\src\Compze.DocumentDb.Testing\Compze.DocumentDb.Testing.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Serialization.Testing\Compze.Serialization.Testing.csproj" />
+      <PackageReference Include="Compze.Serialization.Testing" Version="$(CompzeInternalsSerializationVersion)" />
+   </ItemGroup>
+   <ItemGroup>
       <ProjectReference Include="..\..\src\Compze.Tessaging.Abstractions\Compze.Tessaging.Abstractions.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Tessaging.Testing\Compze.Tessaging.Testing.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.Testing\Compze.Teventive.MemoryImageStateStore.Testing.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Teventive.Tessaging.Testing\Compze.Teventive.Tessaging.Testing.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.Testing\Compze.Teventive.TeventStore.Testing.csproj" />
    </ItemGroup>
 </Project>

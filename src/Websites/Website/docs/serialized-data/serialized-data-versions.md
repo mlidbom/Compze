@@ -97,8 +97,8 @@ that the mistake fails your application's tests and not a migration:
 ## Serialization samples
 
 Compze.Serialization.Testing's *serialization samples* are files, checked in with your code, of the JSON that Compze's
-stores wrote of your types, which your specifications read back with every later build. Each store has a testing package that
-adds its samples, such as Compze.Tessaging.Testing. Each sample records the serialized data versions it was stored at, and is read at them, as a migration reads what was stored at those versions:
+serializer wrote of the types you store, which your specifications read back with every later build. Each sample records the
+serialized data versions it was stored at, and is read at them, as a migration reads what was stored at those versions:
 
 - **While the declarations are in the code,** the samples stored before the changes still pass. The check stores a sample
   of the type as it is now beside them: commit it with the change.

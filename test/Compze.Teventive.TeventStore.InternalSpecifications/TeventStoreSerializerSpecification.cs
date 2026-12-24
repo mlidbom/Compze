@@ -7,7 +7,7 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.Taggregates.Tevents._internal;
-using Compze.Teventive.TeventStore._internal;
+using Compze.Teventive.TeventStore._private;
 using Compze.TypeIdentifiers.DependencyInjection;
 using Compze.xUnitBDD;
 

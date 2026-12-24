@@ -5,6 +5,7 @@ using Compze.Teventive._internal;
 using Compze.Teventive.TeventStore.Abstractions;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
+using Compze.Teventive.TeventStore._private;
 using Compze.TypeIdentifiers;
 
 namespace Compze.Teventive.TeventStore._internal.SqlLayer;
@@ -88,7 +89,7 @@ sealed class TeventTableMigration
       {
          _migration = migration;
          _asStored = TeventStoreSerializer.At(from, migration._typeMap);
-         _asRead = IStoredJson.At(from, migration._typeMap, OptionType.IsNone);
+         _asRead = IStoredJson.At(from, migration._typeMap);
          _verify = verify;
       }
 

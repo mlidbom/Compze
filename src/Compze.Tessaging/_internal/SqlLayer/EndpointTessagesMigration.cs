@@ -2,7 +2,7 @@ using Compze.Abstractions;
 using Compze.Internals.Serialization;
 using Compze.SerializedData;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.TessageBus._internal;
+using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Tessaging._private.SqlLayer;
@@ -160,8 +160,8 @@ sealed class EndpointTessagesMigration
       {
          _migration = migration;
          _asStored = TessagingSerializer.At(from, migration._typeMap);
-         _asRead = IStoredJson.At(from, migration._typeMap, OptionType.IsNone);
-         _asReadSkippingUnknownMembers = IStoredJson.SkippingUnknownMembersAt(from, migration._typeMap, OptionType.IsNone);
+         _asRead = IStoredJson.At(from, migration._typeMap);
+         _asReadSkippingUnknownMembers = IStoredJson.SkippingUnknownMembersAt(from, migration._typeMap);
          _verify = verify;
       }
 

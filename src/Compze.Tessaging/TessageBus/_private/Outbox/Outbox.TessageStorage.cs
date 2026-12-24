@@ -10,7 +10,6 @@ using System.Transactions;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
-using Compze.Tessaging.TessageBus._internal;
 
 namespace Compze.Tessaging.TessageBus._private.Outbox;
 

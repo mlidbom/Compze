@@ -228,17 +228,3 @@ publishes any other. The warning can't see a taggregate's tevent held as an `ITe
   the tevent.
 * **If what happened is no change to the taggregate,** it is a tevent of whatever publishes it: root it in a tevent hierarchy
   of its own.
-
-## The warning of serialization samples
-
-<a id="CompzeTeventive0018"></a>
-
-### CompzeTeventive0018: A taggregate's tevent is sampled without its taggregate class
-
-A taggregate gives each tevent it publishes its id, its version and the time, and wraps it in its own wrapper, and an endpoint
-stores it so. The `Tessage(tessage)` of Compze.Tessaging.Testing knows nothing of taggregates, so listing a taggregate's tevent
-with it makes a [serialization sample](~/docs/serialized-data/serialized-data-versions.md#serialization-samples) of a form that
-no endpoint stores, which guards nothing.
-
-* **List it with the taggregate class that publishes it:** `Tessage<User>(new UserTevent.Profile.Renamed("Ada"))`, with the package
-  Compze.Teventive.Tessaging.Testing.

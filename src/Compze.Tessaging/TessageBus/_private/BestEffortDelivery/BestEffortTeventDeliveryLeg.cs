@@ -11,7 +11,6 @@ using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._private.Routing;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
-using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging._private.Transport;
 using Compze.Threading.ResourceAccess;
 

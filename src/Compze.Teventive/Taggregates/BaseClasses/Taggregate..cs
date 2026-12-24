@@ -215,7 +215,6 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    bool ITaggregateStoreInternals.HasPublicationFailure => _hasPublicationFailure;
    TaggregateDependencies ITaggregateStoreInternals.Dependencies => _dependencies;
    void ITaggregateStoreInternals.ContinueVersion(int version) => Version = version;
-   Type ITaggregateStoreInternals.WrapperTeventImplementation => WrapperTeventImplementation;
 
    IObservable<ITaggregateTevent<ITaggregateTevent>> ITaggregate.TeventStream => _teventStream;
    IObservable<ITaggregateTevent<TTaggregateTevent>> ITaggregate<TTaggregateTevent>.TeventStream => _teventStream;

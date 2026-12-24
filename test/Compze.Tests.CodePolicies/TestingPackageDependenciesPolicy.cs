@@ -6,35 +6,18 @@ namespace Compze.Tests.CodePolicies;
 
 ///<summary>A consumer restoring a neutral testing package must choose its own SQL, container and transport implementations.
 /// A DbPool provider package is one engine's: the DbPool service, which owns an instance of every engine, and its client, which the server
-/// providers share, are no providers. Nor does a consumer of one store's samples restore another store.</summary>
+/// providers share, are no providers. Nor does a consumer of one of Teventive's stores restore Tessaging or the document db.</summary>
 public static class TestingPackageDependenciesPolicy
 {
    [XF] public static void The_hosting_testing_packages_restore_no_concrete_providers() =>
       HostingTestingPackages.SelectMany(package => DependencyPaths.Find(package, IsConcreteProvider))
         .Must().SequenceEqual(Array.Empty<string>());
 
-   [XF] public static void The_core_of_the_serialization_samples_restores_no_store() =>
-      DependencyPaths.Find("Compze.Serialization.Testing", IsStore)
-        .Must().SequenceEqual(Array.Empty<string>());
-
-   [XF] public static void Teventives_stores_and_their_testing_packages_restore_neither_Tessaging_nor_the_document_db() =>
+   [XF] public static void Teventives_stores_restore_neither_Tessaging_nor_the_document_db() =>
       TeventiveStorePackages.SelectMany(package => DependencyPaths.Find(package, it => it is "Compze.Tessaging" or "Compze.DocumentDb"))
         .Must().SequenceEqual(Array.Empty<string>());
 
-   [XF] public static void The_samples_of_the_tevents_taggregates_publish_through_Tessaging_restore_no_store_of_Teventives_nor_the_document_db() =>
-      DependencyPaths.Find("Compze.Teventive.Tessaging.Testing", it => it is "Compze.Teventive.TeventStore" or "Compze.Teventive.MemoryImageStateStore" or "Compze.DocumentDb")
-        .Must().SequenceEqual(Array.Empty<string>());
-
-   static readonly string[] TeventiveStorePackages =
-   [
-      "Compze.Teventive.MemoryImageStateStore", "Compze.Teventive.MemoryImageStateStore.Testing",
-      "Compze.Teventive.TeventStore", "Compze.Teventive.TeventStore.Testing"
-   ];
-
-   static bool IsStore(string package) =>
-      package.StartsWith("Compze.Tessaging", StringComparison.OrdinalIgnoreCase)
-      || package.StartsWith("Compze.Teventive", StringComparison.OrdinalIgnoreCase)
-      || package.StartsWith("Compze.DocumentDb", StringComparison.OrdinalIgnoreCase);
+   static readonly string[] TeventiveStorePackages = ["Compze.Teventive.MemoryImageStateStore", "Compze.Teventive.TeventStore"];
 
    const string DbPoolPrefix = "Compze.DbPool.";
    static readonly string[] NonProviderDbPoolPackages = ["Compze.DbPool.Service", "Compze.DbPool.ServiceClient"];

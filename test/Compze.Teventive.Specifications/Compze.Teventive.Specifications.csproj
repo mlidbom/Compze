@@ -35,9 +35,7 @@
       </Copy>
    </Target>
    <ItemGroup>
-      <ProjectReference Include="..\..\src\Compze.Serialization.Testing\Compze.Serialization.Testing.csproj" />
       <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Tessaging.Testing\Compze.Tessaging.Testing.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
    </ItemGroup>
 </Project>

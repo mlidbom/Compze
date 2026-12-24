@@ -1,7 +1,8 @@
 using Compze.Abstractions;
 using Compze.Serialization.Testing;
 using Compze.Tessaging.StoredFormats.Specifications.TheStoredTypes;
-using Compze.Tessaging.Testing;
+using Compze.Tessaging.TessageBus;
+using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.StoredFormats.Specifications;
 
@@ -19,8 +20,10 @@ public class What_earlier_builds_of_Tessaging_stored
    [XF] public void reads_back_with_nothing_lost() =>
       ISerializationSamples.FromFolder("SerializationSamples",
                                        types => types.MapTypesFromAssemblyContaining<ShipOrder>(),
-                                       stores => stores.Tessaging())
-                           .Tessage(new CarrierDelayed(carrier: "Posten"))
-                           .Tessage(new ShipOrder(AnOrder, carrier: "Posten"))
+                                       requireSampleOf: type => type.IsAssignableTo(typeof(IAtLeastOnceTessage)),
+                                       declareForeignTypes: types => types.MapTypesFromAssemblyContaining<IExactlyOnceTevent>())
+                           .Sample(new CarrierDelayed(carrier: "Posten"))
+                           .Sample(PublisherTevent.WrapTevent(new CarrierDelayed(carrier: "Posten")))
+                           .Sample(new ShipOrder(AnOrder, carrier: "Posten"))
                            .AssertEachReadsBack();
 }

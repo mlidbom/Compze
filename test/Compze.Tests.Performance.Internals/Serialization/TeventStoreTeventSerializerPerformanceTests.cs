@@ -8,7 +8,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Teventive.Taggregates.BaseClasses;
-using Compze.Teventive.TeventStore._internal;
+using Compze.Teventive.TeventStore._private;
 
 namespace Compze.Tests.Performance.Internals.Serialization;
 

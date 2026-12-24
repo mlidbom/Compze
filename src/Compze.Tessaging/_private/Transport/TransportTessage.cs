@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Compze.Internals.Contracts;
-using Compze.Tessaging.TessageBus._internal;
+using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._internal.Transport;
 using Compze.TypeIdentifiers;

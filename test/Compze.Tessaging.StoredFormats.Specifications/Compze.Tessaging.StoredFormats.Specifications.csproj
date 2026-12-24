@@ -22,8 +22,9 @@
       <PackageReference Include="Compze.Abstractions" Version="$(CompzeAbstractionsVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <ProjectReference Include="..\..\src\Compze.Serialization.Testing\Compze.Serialization.Testing.csproj" />
+      <PackageReference Include="Compze.Serialization.Testing" Version="$(CompzeInternalsSerializationVersion)" />
+   </ItemGroup>
+   <ItemGroup>
       <ProjectReference Include="..\..\src\Compze.Tessaging.Abstractions\Compze.Tessaging.Abstractions.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Tessaging.Testing\Compze.Tessaging.Testing.csproj" />
    </ItemGroup>
 </Project>
