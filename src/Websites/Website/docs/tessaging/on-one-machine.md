@@ -100,9 +100,9 @@ the desktop show its window:
 - **The registry must stay open until the client is disposed.** The client looks for endpoints in it for as long as it
   lives, and doesn't dispose it. So an application that uses one client for as long as it runs disposes both as it
   stops, the client first.
-- **A client goes on when its registry can't be read.** It calls the endpoints it knows, and reads the registry again. A
-  call that finds no endpoint meanwhile fails with a `NoHandlerForTypermediaTypeException` whose `InnerException` is the
-  registry's failure.
+- **A client goes on when its registry can't be read.** It calls the endpoints it knows, and reads the registry again. When a
+  call [finds no endpoint](readiness-and-waiting-sends.md#when-no-handler-comes-in-time) meanwhile, the exception's message
+  says why the registry couldn't be read.
 
 A program that must know whether an endpoint runs, such as one that starts it when it doesn't, looks it up by its
 `EndpointId`, with the registry's `GetAddressAsync`:

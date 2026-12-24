@@ -68,7 +68,8 @@ Each editor adds itself once it has started:
   too. An endpoint that receives a tuery or tommand addressed to another rejects it before any handler runs, and the
   caller gets a `TessageNotExecutedException`.
 - **It waits for its endpoint.** If the endpoint isn't connected, the navigation waits for it within the navigating
-  endpoint's handler-availability timeout, and then fails with a `NoHandlerForTypermediaTypeException` that names it. See
-  [Readiness and waiting sends](~/docs/tessaging/readiness-and-waiting-sends.md).
+  endpoint's handler-availability timeout. If it doesn't come in time, the call throws a `HandlerUnavailableException`, or a
+  `NoHandlerForTypermediaTypeException` if that endpoint has never been discovered or doesn't handle the type. See
+  [When no handler comes in time](~/docs/tessaging/readiness-and-waiting-sends.md#when-no-handler-comes-in-time).
 - **It survives a restart.** An endpoint that restarts with the same id gets a new network address, and a tuery or tommand
   created before the restart reaches it there.

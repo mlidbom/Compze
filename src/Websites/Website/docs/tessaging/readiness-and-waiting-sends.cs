@@ -8,6 +8,9 @@ using Compze.Hosting.SameMachine;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
+using Compze.Tessaging.Typermedia;
+using Compze.Tessaging.Typermedia.Client;
+using Compze.Tessaging.Typermedia.Documentation.DeclaringAnApi;
 using Compze.TypeIdentifiers.DependencyInjection;
 using Compze.Tessaging.Documentation.DeclaringEndpoints;
 
@@ -28,6 +31,23 @@ class SignupEndpoint : ExactlyOnceEndpointDeclaration<SignupEndpoint>, IEndpoint
       .RequireMappedTypesFromAssemblyContaining<RegisterAccountTommand>();
 }
 #endregion
+
+static class ServerDownExample
+{
+   internal static async Task<AccountResource?> TryOpenAccountAsync(IRemotableTypermediaNavigator navigator, string email)
+   {
+      #region server_is_down
+      try
+      {
+         return await navigator.PostAsync(new OpenAccountTommand(email));
+      }
+      catch(TessageNotExecutedException failure) when(failure is HandlerUnavailableException or NoHandlerForTypermediaTypeException)
+      {
+         return null; //The server is down, and no account was opened: the user can try again later.
+      }
+      #endregion
+   }
+}
 
 static class ReadinessExample
 {

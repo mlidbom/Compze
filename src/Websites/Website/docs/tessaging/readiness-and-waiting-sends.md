@@ -25,24 +25,17 @@ can advance that clock while a send is waiting. A handler becoming available sti
 even while the clock stands still.
 
 A tuery or typermedia tommand goes out as soon as one endpoint that handles its type is connected. While several are, and
-it isn't addressed to one of them, it waits until only one is, and fails with a
-`MultipleHandlersForTypermediaTypeException` when the timeout expires. So several endpoints that handle a type are noticed
-only once more than one of them is connected.
+it isn't addressed to one of them, it waits until only one is. So several endpoints that handle a type are noticed only
+once more than one of them is connected.
 
-When the timeout expires, the send fails with `NoHandlerForTessageTypeException` for an exactly-once tommand, and
-`NoHandlerForTypermediaTypeException` for a tuery or typermedia tommand. The message distinguishes the two causes: an
-endpoint that handles the type is known and is down, or no endpoint ever discovered handles it, which is most likely an
-endpoint not deployed or not configured to find this one. A `NoHandlerForTypermediaTypeException` also has
-`FailedConnections`: the registered addresses that couldn't be connected to, or where a call couldn't reach the process
-any more, each with the exception that says why. The handler may be at one of them.
-
-A send that could never succeed fails at once instead, such as one of a type that isn't remotable.
+When the timeout expires, the send fails: see [When no handler comes in time](#when-no-handler-comes-in-time), below. A
+send that could never succeed fails at once instead, such as one of a type that isn't remotable.
 
 **The calls of a [`TypermediaClient`](on-one-machine.md#calling-endpoints-from-a-process-that-hosts-none) wait in the
 same way,** also during a restart, below. The client has a handler-availability timeout of its own, 30 seconds unless
 `TypermediaClientBuilder.SetHandlerAvailabilityTimeout` says otherwise. It begins to count once the client has tried each
-address that its registry listed as the client was built. So with `TimeSpan.Zero`, a call goes to an endpoint that is
-there, and otherwise fails at once.
+address that its registry listed as the client was built. So with `TimeSpan.Zero`, a call goes to an endpoint that was
+there as the client was built, or that it has found since, and otherwise fails at once.
 
 ## Calls during a restart
 
@@ -66,6 +59,28 @@ depends on its kind:
   fails with `TessageOutcomeUnknownException`. Its handler [must only read](~/docs/typermedia/navigating.md#what-a-navigation-guarantees),
   since it can run twice for one call.
 - **A typermedia tommand is never sent again,** and fails with `TessageOutcomeUnknownException` at once.
+
+## When no handler comes in time
+
+When the timeout expires before a tuery or typermedia tommand could be sent, the exception says what the caller knows of
+the handler:
+
+| Exception | What it means |
+|---|---|
+| `HandlerUnavailableException` | **The endpoint that handles the type is down.** The caller has discovered it, but it has stopped, crashed or can't be reached, and no next process of it has come. The `InnerException` says why, if anything has failed, such as an `EndpointStoppingBeforeExecutionException` or an `IOException`. |
+| `NoHandlerForTypermediaTypeException` | **No endpoint that the caller has discovered handles the type.** Most likely the endpoint isn't deployed, or doesn't announce itself in the registry that the caller finds endpoints through. The handler may also be at a registered address that couldn't be connected to: `FailedConnections` has each of those, with the exception that says why. |
+| `MultipleHandlersForTypermediaTypeException` | **Several connected endpoints handle the type,** and the call isn't addressed to one of them. |
+
+All three are a `TessageNotExecutedException`: the call wasn't executed, and can safely be made again. A call that may have
+been executed throws a `TessageOutcomeUnknownException` instead, as [above](#calls-during-a-restart).
+
+**To handle that a server is down, catch the first two.** A caller can't know what an endpoint handles that it has never
+discovered. So a `TypermediaClient` that was built while the server was down throws the second:
+
+[!code-csharp[](readiness-and-waiting-sends.cs#server_is_down)]
+
+An exactly-once tommand fails with `NoHandlerForTessageTypeException` when no endpoint that handles its type has been
+discovered. One for an endpoint that is down doesn't fail: it waits in the outbox.
 
 ## Sending while the endpoint stops
 
@@ -92,13 +107,14 @@ these can't be stored for later:
 - **The endpoint that handles it is connected:** the call goes through, and the stop waits for it, within its 30 seconds.
   If the other endpoint is stopping or has stopped too, the call fails at once, even if it was already waiting for that
   endpoint's next process. A tuery whose connection is lost isn't asked again.
-- **None is:** the call throws `NoHandlerForTypermediaTypeException` at once, even if it was already waiting. When several
-  are, and the call isn't addressed to one of them, it throws `MultipleHandlersForTypermediaTypeException`.
+- **None is, or several are and the call isn't addressed to one of them:** the call fails at once, even if it was already
+  waiting.
 
+A call that fails at once throws what it would have thrown [when its timeout expired](#when-no-handler-comes-in-time).
 Once the stop has ended, every such call throws an `InvalidOperationException`.
 
-Disposing a `TypermediaClient` waits for none of its calls. One that waits for an endpoint fails at once with a
-`TessageNotExecutedException`, and one that an endpoint is executing with a `TessageOutcomeUnknownException`.
+Disposing a `TypermediaClient` waits for none of its calls. One that waits for an endpoint fails at once in the same way,
+and one that an endpoint is executing fails with a `TessageOutcomeUnknownException`.
 
 So let an endpoint discover its peers before you stop it. Its start completes before it necessarily has, and awaiting its
 readiness, below, waits for that. An exactly-once endpoint stores which endpoints it has discovered, so it has to

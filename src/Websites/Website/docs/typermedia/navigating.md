@@ -83,7 +83,8 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   navigating endpoint's handler-availability timeout, and a navigation to a type that two connected endpoints serve
   waits for that to resolve. An endpoint-addressed tuery or tommand waits for its own endpoint. A call that the server
   rejects because it is stopping, or that can't reach the server's process any more, wasn't executed: it waits for the
-  server's next process in the same way, and is sent again. See [Readiness and waiting sends](~/docs/tessaging/readiness-and-waiting-sends.md).
+  server's next process in the same way, and is sent again. See [Readiness and waiting sends](~/docs/tessaging/readiness-and-waiting-sends.md),
+  also for [what to catch when no server comes in time](~/docs/tessaging/readiness-and-waiting-sends.md#when-no-handler-comes-in-time).
 - **A tuery whose connection is lost is asked once more,** such as when the server's process is replaced or crashes while
   the tuery is on its way or being executed. The navigating endpoint asks the same process if it is still there, and
   otherwise waits for the server's next process. In a navigation of several steps, only that tuery is asked again, not the
@@ -98,17 +99,15 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   unit of work of its own, with the same guarantees, and the caller gets copies of what the handler returned. Only the
   wire is skipped. So an API that moves to another endpoint changes nothing for the code that navigates it.
 - **A rejected call can be repeated safely.** A `TessageNotExecutedException` means the request was never sent or was
-  rejected before execution, for example when the receiver cannot resolve the payload type or deserialize its body.
-  Its subtype `EndpointStoppingBeforeExecutionException` means that the receiver was stopping. A
-  caller gets it only when the navigating endpoint is stopping too, or the client is being disposed: until then, the call
-  waits for the receiver's next process.
+  rejected before execution, for example when no server came in time, or when the receiver cannot resolve the payload type or
+  deserialize its body.
 - **A receiver of another Compze version may be impossible to call.** Two processes whose Compze packages speak different
   versions of the transport's protocol can't converse, so neither connects to the other. A navigation that only such a receiver
   could serve waits for a server, and then fails with a `NoHandlerForTypermediaTypeException`. Its `FailedConnections` has the
   receiver's address, with a `ProtocolVersionMismatchException` that names the version each process speaks. A process that
   launches the receiver can replace it with one that runs its own Compze packages, and call again. If the receiver has
-  just taken the place of a connected one at the same address, the call instead fails at once, with a
-  `TessageNotExecutedException` whose `InnerException` is the `ProtocolVersionMismatchException`.
+  taken the place of one that the caller had discovered, the call fails with another `TessageNotExecutedException`, whose
+  message says which of the two processes to upgrade.
 - **A handler's failure reaches the caller** as a `TessageHandlerFailedException`. Its `Message` is one long text for
   diagnosis, with the address, the kind of call, and the handler's exception with its stack trace. Two properties give
   the parts that an application shows or logs: `OriginalExceptionType`, the full .NET name of the type of the handler's
