@@ -12,6 +12,6 @@ removing it would have broken them all. So a convenience that consumers can buil
 Compze.SystemBX and Compze.Internals.SystemBX are on purpose the opposite: small conveniences, such as the `*Ordinal`
 string methods, with almost no dependencies between them, which cost next to nothing to maintain and are unlikely to
 surprise anyone. There a convenience that reads better than the BCL's is welcome. Compze.SystemBX, in Compze.Utilities,
-holds those designed for every consumer, with an API kept stable; Compze.Internals.SystemBX, Compze's kitchen sink, the
-rest, free to change at any release (Magnus, 2026-12-10). See
+holds those designed for every consumer, with an API kept stable; Compze.Internals.SystemBX, Compze's kitchen sink, in
+Compze.Infrastructure since 2026-12-24, the rest, free to change at any release (Magnus, 2026-12-10). See
 [Compze has only what improves on the BCL](001-compze-has-only-what-improves-on-the-bcl.md).

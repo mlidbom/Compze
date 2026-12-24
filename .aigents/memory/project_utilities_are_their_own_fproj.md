@@ -20,7 +20,7 @@ families keep their own cadence ("I don't think their release cadence needs to b
 
 **How to apply, from Compze's side:**
 - **Never change a utility in Compze.** A bug or a wish goes to utilities-head, or for Threading to threading-head,
-  as a consumer's wish, weighed by [[compze-threading-pit-of-success]] for Threading. Compze.Internals.SystemBX stays in Compze, as its kitchen sink.
+  as a consumer's wish, weighed by [[compze-threading-pit-of-success]] for Threading. Compze.Internals.SystemBX, Compze's kitchen sink, is infra-head's since 2026-12-24.
 - **Compze takes them as packages,** at the versions in `CompzePackagesFromOtherRepositories.props`. On 2026-12-19:
   Threading 0.30.0, Interprocess 0.30.0-alpha (it requires exactly its own Threading version), Threading.Testing
   0.29.0-alpha. Moving Compze onto a newer family is a Compze release.

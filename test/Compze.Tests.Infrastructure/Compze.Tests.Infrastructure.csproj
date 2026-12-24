@@ -44,6 +44,10 @@
       <PackageReference Include="Compze.Sql.MySql.Testing" Version="$(CompzeInternalsSqlVersion)" />
       <PackageReference Include="Compze.Sql.PostgreSql.Testing" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
+      <PackageReference Include="Compze.Internals.Testing" Version="$(CompzeInternalsTestingVersion)" />
+   </ItemGroup>
    <!-- Compze.DocumentDb.MicrosoftSql — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_MicrosoftSql)' == 'true'">
       <PackageReference Include="Compze.DocumentDb.MicrosoftSql" Version="*-*" />
@@ -71,20 +75,6 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Hosting\Compze.Hosting.csproj" />
-   </ItemGroup>
-   <!-- Compze.Internals.SystemBX — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">
-      <PackageReference Include="Compze.Internals.SystemBX" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Internals.SystemBX\Compze.Internals.SystemBX.csproj" />
-   </ItemGroup>
-   <!-- Compze.Internals.Testing — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Testing)' == 'true'">
-      <PackageReference Include="Compze.Internals.Testing" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Testing)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Internals.Testing\Compze.Internals.Testing.csproj" />
    </ItemGroup>
    <!-- Compze.Tessaging — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">

@@ -45,9 +45,9 @@ function C-Get-AssemblyUses {
     What Compze.Tessaging.MicrosoftSql uses of Compze.Tessaging's internals, which Tessaging's InternalsVisibleTo grant to it lets it use.
 
     .EXAMPLE
-    C-Get-AssemblyUses Compze.Tessaging, Compze.Teventive -Provider Compze.Internals.SystemBX -NoBuild | Group-Object Consumer, Type | Format-Table Count, Name
+    C-Get-AssemblyUses Compze.Tessaging, Compze.Teventive -Provider Compze.Tessaging.Abstractions -NoBuild | Group-Object Consumer, Type | Format-Table Count, Name
 
-    Which of SystemBX's types each of two packages uses, and how much of each.
+    Which of Compze.Tessaging.Abstractions' types each of two packages uses, and how much of each.
     #>
     [CmdletBinding()]
     param(

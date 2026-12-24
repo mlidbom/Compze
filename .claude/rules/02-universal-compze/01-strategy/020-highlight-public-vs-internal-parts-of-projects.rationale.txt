@@ -30,7 +30,8 @@ InternalsVisibleTo).
 
 ## Still open
 
-- Compze.Internals.Testing's fate: promote the performance-testing harness, or go dark.
+- Compze.Internals.Testing's fate: promote the performance-testing harness, or go dark. It is in Compze.Infrastructure
+  since 2026-12-24.
 - The name Internals is up for debate and may well be changed to make the meaning clearer.
 
 ## The Public namespaces that are gone

@@ -38,12 +38,8 @@
    <ItemGroup>
       <PackageReference Include="Compze.Internals.Logging" Version="$(CompzeInternalsLoggingVersion)" />
    </ItemGroup>
-   <!-- Compze.Internals.SystemBX — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">
-      <PackageReference Include="Compze.Internals.SystemBX" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Internals.SystemBX\Compze.Internals.SystemBX.csproj" />
+   <ItemGroup>
+      <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
    </ItemGroup>
    <!-- Compze.Tests.Infrastructure — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">

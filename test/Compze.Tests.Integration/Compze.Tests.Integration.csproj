@@ -57,6 +57,9 @@
    <ItemGroup>
       <PackageReference Include="Compze.Internals.TransactionsBX" Version="$(CompzeInternalsTransactionsBXVersion)" />
    </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
+   </ItemGroup>
    <!-- Compze.Hosting — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' == 'true'">
       <PackageReference Include="Compze.Hosting" Version="*-*" />
@@ -70,13 +73,6 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting_Testing)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Hosting.Testing\Compze.Hosting.Testing.csproj" />
-   </ItemGroup>
-   <!-- Compze.Internals.SystemBX — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">
-      <PackageReference Include="Compze.Internals.SystemBX" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Internals.SystemBX\Compze.Internals.SystemBX.csproj" />
    </ItemGroup>
    <!-- Compze.Tessaging — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">

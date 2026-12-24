@@ -1,7 +1,0 @@
-<Solution>
-  <Project Path="src/Compze.Internals.SystemBX/Compze.Internals.SystemBX.csproj" />
-  <Folder Name="/Tests/">
-    <Project Path="test/Compze.Internals.SystemBX.Tests/Compze.Internals.SystemBX.Tests.csproj" />
-    <Project Path="test/Compze.Tests.Infrastructure/Compze.Tests.Infrastructure.csproj" />
-  </Folder>
-</Solution>

@@ -24,12 +24,8 @@
    <ItemGroup>
       <PackageReference Include="Compze.SerializedData" Version="$(CompzeSerializedDataVersion)" />
    </ItemGroup>
-   <!-- Compze.Abstractions — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
-      <PackageReference Include="Compze.Abstractions" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Abstractions\Compze.Abstractions.csproj" />
+   <ItemGroup>
+      <PackageReference Include="Compze.Abstractions" Version="$(CompzeAbstractionsVersion)" />
    </ItemGroup>
    <!-- Compze.Serialization.Testing — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Testing)' == 'true'">

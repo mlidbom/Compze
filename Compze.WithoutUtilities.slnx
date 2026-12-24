@@ -35,7 +35,6 @@
     <Project Path="test/Compze.Teventive.TeventStore.Testing.Specifications/Compze.Teventive.TeventStore.Testing.Specifications.csproj" />
     <Project Path="test/Compze.Teventive.Tessaging.Testing.Specifications/Compze.Teventive.Tessaging.Testing.Specifications.csproj" />
   </Folder>
-  <Project Path="src/Compze.Abstractions/Compze.Abstractions.csproj" />
   <Project Path="src/Compze.DocumentDb/Compze.DocumentDb.csproj" />
   <Project Path="src/Compze.DocumentDb.Testing/Compze.DocumentDb.Testing.csproj" />
   <Project Path="src/Compze.Serialization.Testing/Compze.Serialization.Testing.csproj" />

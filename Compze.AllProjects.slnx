@@ -7,12 +7,6 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Folder Name="/Compze.Abstractions/">
-    <Project Path="src/Compze.Abstractions/Compze.Abstractions.csproj" />
-  </Folder>
-  <Folder Name="/Compze.Abstractions/Specifications/">
-    <Project Path="test/Compze.Abstractions.Specifications/Compze.Abstractions.Specifications.csproj" />
-  </Folder>
   <Folder Name="/Compze.Tessaging/Hosting-Transport/">
     <Project Path="src/Compze.Tessaging.Hosting.Testing/Compze.Tessaging.Hosting.Testing.csproj" />
   </Folder>
@@ -132,9 +126,6 @@
     <Project Path="src/Compze.Hosting.Testing/Compze.Hosting.Testing.csproj" />
     <Project Path="src/Compze.Hosting/Compze.Hosting.csproj" />
   </Folder>
-  <Folder Name="/Compze.Internals/">
-    <Project Path="src/Compze.Internals.Testing/Compze.Internals.Testing.csproj" />
-  </Folder>
   <Folder Name="/Compze.Serialization/">
     <Project Path="src/Compze.Serialization.Testing/Compze.Serialization.Testing.csproj" />
   </Folder>
@@ -142,12 +133,6 @@
     <Project Path="test/Compze.Serialization.Testing.Specifications/Compze.Serialization.Testing.Specifications.csproj" />
     <Project Path="test/Compze.SerializedDataMigrations.Specifications/Compze.SerializedDataMigrations.Specifications.csproj" />
     <Project Path="test/Compze.StoredFormats.Specifications/Compze.StoredFormats.Specifications.csproj" />
-  </Folder>
-  <Folder Name="/Compze.Internals/SystemBX/">
-    <Project Path="src/Compze.Internals.SystemBX/Compze.Internals.SystemBX.csproj" />
-  </Folder>
-  <Folder Name="/Compze.Internals/SystemBX/Tests/">
-    <Project Path="test/Compze.Internals.SystemBX.Tests/Compze.Internals.SystemBX.Tests.csproj" />
   </Folder>
   <Folder Name="/Compze.Tessaging/">
     <Project Path="src/Compze.Tessaging.Abstractions/Compze.Tessaging.Abstractions.csproj" />
@@ -184,5 +169,4 @@
   <Project Path="DevScripts/Scripts.csproj">
     <Build Project="false" />
   </Project>
-  <Project Path="test/Compze.Internals.Testing.Specifications/Compze.Internals.Testing.Specifications.csproj" />
 </Solution>

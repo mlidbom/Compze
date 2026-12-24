@@ -26,19 +26,9 @@
    <ItemGroup>
       <PackageReference Include="Compze.Internals.TransactionsBX" Version="$(CompzeInternalsTransactionsBXVersion)" />
    </ItemGroup>
-   <!-- Compze.Abstractions — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
-      <PackageReference Include="Compze.Abstractions" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
-      <ProjectReference Include="..\Compze.Abstractions\Compze.Abstractions.csproj" />
-   </ItemGroup>
-   <!-- Compze.Internals.SystemBX — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">
-      <PackageReference Include="Compze.Internals.SystemBX" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true'">
-      <ProjectReference Include="..\Compze.Internals.SystemBX\Compze.Internals.SystemBX.csproj" />
+   <ItemGroup>
+      <PackageReference Include="Compze.Abstractions" Version="$(CompzeAbstractionsVersion)" />
+      <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
    </ItemGroup>
    <!-- Compze.Tessaging — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">

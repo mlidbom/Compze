@@ -22,9 +22,6 @@ Found 2026-07-19, when the tessaging types were extracted from Compze.Abstractio
 
 **Still open from the same effort** (checked 2026-11-15):
 
-- `test/Compze.Abstractions.Specifications/EntityId_specification.cs` uses `TessageId` as the sibling id type that must
-  not equal a `TentityId`, which makes the specification depend on Compze.Tessaging.Abstractions. A test-local sibling
-  id type would be cleaner. It wasn't done, because it changes what a named specification says: Magnus hasn't decided.
 - The website's tessaging docs, `src/Websites/Website/docs/tessaging/basics.md` and `semantic-routing.md`, still use
   the dead ServiceBus vocabulary.
 

@@ -21,12 +21,12 @@ These are the best starting points. Each is a small, self-contained file with st
 
 | # | File | Tests | Suggested BDD structure |
 |---|------|-------|------------------------|
-| 1 | [PersistentEntityTests.cs](../../test/Compze.Abstractions.Specifications/PersistentEntityTests.cs) | 5 | `Given_two_Person_entities` → `with_same_id` / `with_different_ids` / `compared_to_null` |
+| 1 | [PersistentEntityTests.cs](https://github.com/mlidbom/Compze.Infrastructure/blob/main/test/Compze.Abstractions.Specifications/PersistentEntityTests.cs) | 5 | `Given_two_Person_entities` → `with_same_id` / `with_different_ids` / `compared_to_null` |
 | 2 | [TaggregateTests.cs](../../test/Compze.Tests.Unit/CQRS/Taggregates/TaggregateTests.cs) | 3 | `Given_a_taggregate` → `after_raising_tevent` / `after_committing` / `when_observing_cascading_tevents` |
 | 3 | [PublicSettersAndFieldsAreDisallowedTests.cs](../../test/Compze.Tests.Unit/CQRS/Taggregates/PublicSettersAndFieldsAreDisallowedTests.cs) | 5 | `When_creating_taggregate_type` → `with_public_setters` / `with_public_fields` (throws) vs `with_allowed_public_setters` (succeeds) |
 | 4 | [DummyTimeSourceTests.cs](../test/Compze.Tests.Unit/GenericAbstractions/Time/DummyTimeSourceTests.cs) | 3 | `Given_a_DummyTimeSource` → `UtcNow_returns_close_to_real_time` / `FrozenAtUtc_returns_exact_value` / `FrozenAtUtc_parses_string` |
 | 5 | [DateTimeNowTimeSourceTests.cs](../test/Compze.Tests.Unit/GenericAbstractions/Time/DateTimeNowTimeSourceTests.cs) | 1 | `Given_a_DateTimeNowTimeSource` → `UtcNow_returns_close_to_real_time` |
-| 6 | [IStaticInstancePropertySingleton_tests.cs](../../test/Compze.Internals.SystemBX.Tests/IStaticInstancePropertySingleton_tests.cs) | 2 | `Given_a_type_implementing_IStaticInstancePropertySingleton` → `implicit_implementation` / `explicit_implementation` |
+| 6 | [IStaticInstancePropertySingleton_tests.cs](https://github.com/mlidbom/Compze.Infrastructure/blob/main/test/Compze.Internals.SystemBX.Tests/IStaticInstancePropertySingleton_tests.cs) | 2 | `Given_a_type_implementing_IStaticInstancePropertySingleton` → `implicit_implementation` / `explicit_implementation` |
 | 7 | [Given_a_cat_taggregate_inheriting_from_an_animal_taggregate.cs](../../test/Compze.Tests.Unit/CQRS/Taggregates/InheritingTaggregate/Given_a_cat_taggregate_inheriting_from_an_animal_taggregate.cs) | 2 | Already BDD-named. Add nested classes: `registering_birth` → `creates_cat` / `creates_dog` |
 
 ### Compze.Tests.Unit.Internals

@@ -27,12 +27,10 @@
    <ItemGroup>
       <PackageReference Include="Compze.Internals.TransactionsBX" Version="$(CompzeInternalsTransactionsBXVersion)" />
    </ItemGroup>
-   <!-- Compze.Abstractions — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
-      <PackageReference Include="Compze.Abstractions" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Abstractions\Compze.Abstractions.csproj" />
+   <ItemGroup>
+      <PackageReference Include="Compze.Abstractions" Version="$(CompzeAbstractionsVersion)" />
+      <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
+      <PackageReference Include="Compze.Internals.Testing" Version="$(CompzeInternalsTestingVersion)" />
    </ItemGroup>
    <!-- Compze.Hosting — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' == 'true'">
@@ -40,20 +38,6 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Hosting\Compze.Hosting.csproj" />
-   </ItemGroup>
-   <!-- Compze.Internals.SystemBX — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">
-      <PackageReference Include="Compze.Internals.SystemBX" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Internals.SystemBX\Compze.Internals.SystemBX.csproj" />
-   </ItemGroup>
-   <!-- Compze.Internals.Testing — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Testing)' == 'true'">
-      <PackageReference Include="Compze.Internals.Testing" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Testing)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Internals.Testing\Compze.Internals.Testing.csproj" />
    </ItemGroup>
    <!-- Compze.Tessaging — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">

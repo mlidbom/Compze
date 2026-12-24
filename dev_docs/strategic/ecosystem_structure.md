@@ -27,7 +27,7 @@ These are the lowest-level building blocks. Each is a promotable concept in its 
 ### SystemBX
 > Quality of life extensions and abstractions over System.* — IO, collections, LINQ, etc.
 
-- `src/Compze.Internals.SystemBX`
+- `Compze.Internals.SystemBX`, released by Compze.Infrastructure since 2026-12-24.
 - **Dependencies**: Contracts, Functional
 - **Status**: Published as NuGet package (internal).
 - **Done since**: `MachineWideSharedObject` moved out and grew into its own sub-product — `IInterprocessObject`, first in Compze.InterprocessObject and since 2026-11-26 in Compze.Threading.Interprocess.

@@ -1,6 +1,6 @@
 ---
 name: compze-internals-is-its-own-fproj
-description: "Since 2026-12-19 the SQL plumbing (Compze.Internals.Sql.*), the domain database declarations (thin Compze.Sql.* and their testing packages), Compze.Internals.Logging and Compze's serializer, Compze.Internals.Serialization, are the fproj Compze.Infrastructure (named Compze.Internals until that evening) at mlidbom/Compze.Infrastructure, owned by infra-head; Compze takes them in three version lines, Sql, Logging and Serialization"
+description: "Since 2026-12-19 the SQL plumbing (Compze.Internals.Sql.*), the domain database declarations (thin Compze.Sql.* and their testing packages), Compze.Internals.Logging and Compze's serializer, Compze.Internals.Serialization, are the fproj Compze.Infrastructure (named Compze.Internals until that evening) at mlidbom/Compze.Infrastructure, owned by infra-head; since 2026-12-24 Compze.Abstractions, Compze.Internals.SystemBX and Compze.Internals.Testing too; Compze takes them at one version property per line"
 metadata:
   type: project
 ---
@@ -33,11 +33,17 @@ bf9f7a24874f42aaa8792a01640df4b9. Compze's components each build their own seria
 no application declares a serializer any more. Compze published it last at 0.77.0-alpha; there it has a version line of its
 own, Serialization, whose next release is 0.78.0-alpha.
 
+**Compze.Abstractions, Compze.Internals.SystemBX and Compze.Internals.Testing followed on 2026-12-24,** on
+[Extract Tessaging 3: move the four packages beneath to Compze.Infrastructure](cloyt:topic?id=ae058db0c26246ea8ac7876e5e035221),
+since Tessaging and Teventive both build on them and Tessaging is to become its own fproj. Compze released them last at
+0.109.0-alpha; there each has a line of its own from 0.110.0-alpha. Compze.Serialization.Testing stayed, waiting for the
+user's decision on [explain-and-evaluate-samples](cloyt:topic?id=0d788e6964e54ec1897458cb3e857770).
+
 **How to apply, from Compze's side:**
 - **Compze takes their packages at one explicit version per line,** in `CompzePackagesFromOtherRepositories.props`:
   `CompzeInternalsSqlVersion`, `CompzeInternalsLoggingVersion`, `CompzeInternalsSerializationVersion`,
-  `CompzeInternalsUnitOfWorkVersion` and `CompzeInternalsTransactionsBXVersion`. Adopting a newer one
-  is a Compze change.
+  `CompzeInternalsUnitOfWorkVersion`, `CompzeInternalsTransactionsBXVersion`, `CompzeAbstractionsVersion`,
+  `CompzeInternalsSystemBXVersion` and `CompzeInternalsTestingVersion`. Adopting a newer one is a Compze change.
 - **Work on those packages belongs to infra-head.** A bug or a wish found from Compze goes to it; never change them from
   Compze.
 - **Compze's specifications follow their commands** through the `DiagnosticListener` `Compze.Sql.Specifications`, event

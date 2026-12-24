@@ -109,28 +109,33 @@ a prohibition. The fproj takes, in this order:
    [Compze.UnitOfWork and the transaction helpers move into Compze.Infrastructure](cloyt:topic?id=89a776fd48414a738888d87c15aa89e8).
    A unit of work is a DI scope paired with a transaction, which Tessaging and Teventive both run on. Compze takes them
    since 0.78.0-alpha at `CompzeInternalsUnitOfWorkVersion` and `CompzeInternalsTransactionsBXVersion`.
+5. **Compze.Abstractions, Compze.Internals.SystemBX and Compze.Internals.Testing,** which Tessaging and Teventive both build
+   on, so that Tessaging can become an fproj of its own without needing packages from Compze: topic
+   [Extract Tessaging 3: move the four packages beneath to Compze.Infrastructure](cloyt:topic?id=ae058db0c26246ea8ac7876e5e035221).
+   Magnus decided it on topic [Extracting tessaging](cloyt:topic?id=7460b0b312ad4fef88b19041e0c8307b). Compze released them
+   last at 0.109.0-alpha, and takes them since 0.110.0-alpha at `CompzeAbstractionsVersion`,
+   `CompzeInternalsSystemBXVersion` and `CompzeInternalsTestingVersion`.
 
-Compze last released them at 0.75.0-alpha. It takes the eleven SQL packages at `CompzeInternalsSqlVersion`
+Compze last released the SQL plumbing and Logging at 0.75.0-alpha. It takes the eleven SQL packages at `CompzeInternalsSqlVersion`
 and the two Logging packages at `CompzeInternalsLoggingVersion`. `C-Export-ProjectsWithHistory` copied the
 15 sprojs, with their history and release tags, into mlidbom/Compze.Internals, now
 [mlidbom/Compze.Infrastructure](https://github.com/mlidbom/Compze.Infrastructure),
 on Magnus's go on topic [Go to create mlidbom/Compze.Internals and move Compze's SQL code into it?](cloyt:topic?id=1a8ad0033d2a4a56b3c3a93d1d9f668d),
 and its own fproj does the rest: build, CI and publishing.
 
-## What stays in Compze
+## What stayed in Compze for a while
 
-- **Compze.Internals.SystemBX:** Compze's own small conveniences that the BCL lacks. It grows with Compze's daily work, so
-  it stays with it (Magnus: "our kitchen sink missing BCL convenience methods project"). A library that moves out takes
-  copies of the few helpers it uses. Its transaction helpers left it for Compze.Internals.TransactionsBX.
-- **Compze's SQL plumbing, Compze.Internals.Logging, serialization and Compze.UnitOfWork** stayed under this heading
-  until they were decided to move: see "Compze.Infrastructure".
+Compze's SQL plumbing, Compze.Internals.Logging, serialization, Compze.UnitOfWork and Compze.Internals.SystemBX were to stay
+in Compze until they were decided to move: see "Compze.Infrastructure". While Compze.Internals.SystemBX was Compze's, a
+library that moved out took copies of the few helpers it used.
 
 ## How a move is made
 
 1. **Cut the couplings in Compze first,** where they cost a release of Compze: internals a library grants to Compze, and
-   Compze code a library uses. The library's own couplings, such as Compze.Internals.SystemBX helpers, can go in its new repository.
+   Compze code a library uses. The library's own couplings can go in its new repository.
 2. **`C-Export-ProjectsWithHistory`** copies the projects into the new repository, or one that already holds others,
-   with their history and their packages' release tags, and rewrites their references.
+   with their history and their packages' release tags, and rewrites their references. Each package gets a tag of its own,
+   `<package id>/v<version>`, at each release since 0.101.0-alpha, which Compze tags once for all of its packages.
 3. **The new repository** gets its build, CI, publishing (the shared feed through its own deploy key, nuget.org through a
    Trusted Publishing policy), the shared Claude catalog and its rules, and releases the packages.
 4. **`C-Replace-ProjectsWithPackages`** deletes the projects from Compze and has every project that referenced them take
