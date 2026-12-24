@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Prints what SQL Server LocalDB waited for during a job's run (.github/actions/sql-server-on-windows starts it): its waits, with
+Prints what SQL Server LocalDB waited for during a job's run (DbPool's action start-dbpool-service starts it): its waits, with
 the longest single wait of each kind, the latches it waited for, and how long its reads and writes took on each drive.
 
 .DESCRIPTION
@@ -15,6 +15,8 @@ A wait that ends in a timeout is counted too, for as long as it lasted: a comman
 LCK_M_* wait at least that long. The first run of a system procedure in the instance reads its pages from the resource database,
 one at a time: in CI run 48805197963, sp_rename's first run waited 30 s for C:.
 
+When LocalDB doesn't run, such as in a job whose build failed before anything started it, it says only that.
+
 .EXAMPLE
 pwsh -NoProfile -File .github/scripts/Show-SqlServerLocalDbWaits.ps1
 #>
@@ -22,7 +24,14 @@ pwsh -NoProfile -File .github/scripts/Show-SqlServerLocalDbWaits.ps1
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$instance = '(localdb)\MSSQLLocalDB'
+$instanceName = 'MSSQLLocalDB'
+# A connection to an instance that doesn't run starts it, or times out, which would add a failure to the job's own.
+if (-not (& SqlLocalDB.exe info $instanceName | Select-String '^State:\s+Running')) {
+    Write-Host "The SQL Server LocalDB instance $instanceName doesn't run, so there are no waits to show."
+    return
+}
+
+$instance = "(localdb)\$instanceName"
 Import-Module SqlServer
 
 function Show-Query([string]$title, [string]$query) {

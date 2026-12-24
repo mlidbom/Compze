@@ -1,4 +1,4 @@
-# Prints what SQL Server LocalDB's own log says about a job's run (.github/actions/sql-server-on-windows starts it), as the Linux
+# Prints what SQL Server LocalDB's own log says about a job's run (DbPool's action start-dbpool-service starts it), as the Linux
 # jobs print PostgreSQL's: how often it started up the DbPool service's databases again after they were created, how often it
 # flushed its plan cache, how long it took to create each of them, and each error it logged, with the end of the log. A SQL
 # Server that is slow while the DbPool service's log says nothing may say why here.

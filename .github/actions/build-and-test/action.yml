@@ -40,6 +40,7 @@ runs:
         dotnet-version: '11.0.x'
 
     - name: Configure test pluggable components
+      id: components
       shell: bash
       env:
         COMBINATIONS: ${{ inputs.pluggable-components }}
@@ -55,9 +56,12 @@ runs:
         # A test whose own timeout runs out writes a dump of its process here (TestProcessDump), inside the results folder the
         # upload step below collects, so the dump is read in the log by the analysis step and stored with the job's artifacts.
         echo "COMPZE_TEST_DIAGNOSTICS_DIRECTORY=$GITHUB_WORKSPACE/TestResults/diagnostics" >> "$GITHUB_ENV"
+        # The database servers that the combinations use, for the DbPool service to own: none in the script specifications' jobs.
+        servers=$(cut -d: -f1 src/TestUsingPluggableComponentCombinations | grep -xE 'MsSql|MySql|PgSql' | sort -u | tr '\n' ' ' || true)
+        echo "servers=$servers" >> "$GITHUB_OUTPUT"
 
-    # The tools .config/dotnet-tools.json names: the DbPool service, which start-dbpool-service.sh starts, and FlexRef and
-    # DocFX, which the script specifications' scenarios run DevScripts with.
+    # Of the tools .config/dotnet-tools.json names, the script specifications' scenarios run DevScripts with FlexRef and DocFX.
+    # The tests' DbPool service is not the one named there: the step "Start the DbPool service" installs its own.
     - name: Restore the repository's dotnet tools
       shell: bash
       run: dotnet tool restore > /dev/null
@@ -85,11 +89,16 @@ runs:
             exit 1 ;;
         esac
 
+    # The PostgreSQL, MySQL and SQL Server tests reserve their databases from it. On Windows the action first starts the servers,
+    # the PostgreSQL and the SQL Server LocalDB of GitHub's image; on Linux the job has started them. The tag is the service's
+    # version: CompzeDbPoolVersion in CompzePackagesFromOtherRepositories.props says what is raised with it. The service's log is
+    # printed after the tests.
     - name: Start the DbPool service
-      shell: bash
-      # The PostgreSQL, MySQL and SQL Server tests reserve their databases from it, the tool at the version .config/dotnet-tools.json
-      # names: see the script. Its log is printed after the tests.
-      run: bash .github/scripts/start-dbpool-service.sh
+      id: dbpool-service
+      if: steps.components.outputs.servers != ''
+      uses: mlidbom/Compze.DbPool/.github/actions/start-dbpool-service@v0.43.0-alpha
+      with:
+        servers: ${{ steps.components.outputs.servers }}
 
     - name: Test
       shell: bash
@@ -261,10 +270,9 @@ runs:
         exit $test_exit
 
     - name: The DbPool service's log
-      if: always()
+      if: always() && steps.dbpool-service.outputs.service-script != ''
       shell: bash
-      run: |
-        if [ -f "$RUNNER_TEMP/dbpool-service.log" ]; then tail -n 200 "$RUNNER_TEMP/dbpool-service.log"; else echo "No DbPool service ran."; fi
+      run: bash "${{ steps.dbpool-service.outputs.service-script }}" log | tail -n 200
 
     - name: Analyze dumps
       if: failure()

@@ -241,7 +241,8 @@ jobs:
         run: sudo cat /var/log/postgresql/postgresql-*-main.log
 
   # Windows coverage, on the PostgreSQL and the SQL Server LocalDB that GitHub's Windows image has installed:
-  # .github/scripts/lib/CiTestJobs.ps1 says why.
+  # .github/scripts/lib/CiTestJobs.ps1 says why. DbPool's action start-dbpool-service, which the build-and-test action uses once
+  # it has built, starts them.
   # A separate job rather than an os matrix axis so the services block above stays off Windows entirely: GitHub's service
   # containers can't run on a Windows runner.
   build-and-test-windows:
@@ -267,12 +268,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-
-      - if: matrix.persistence == 'PgSql'
-        uses: ./.github/actions/postgresql-on-windows
-
-      - if: matrix.persistence == 'MsSql'
-        uses: ./.github/actions/sql-server-on-windows
 
       - name: Build and Test
         uses: ./.github/actions/build-and-test
