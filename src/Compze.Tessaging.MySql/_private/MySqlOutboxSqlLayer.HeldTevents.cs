@@ -39,7 +39,7 @@ partial class MySqlOutboxSqlLayer
                                 INSERT INTO {_tables.OutboxHeldTeventTypeClosures} ({ClosureTable.TypeClosureId}, {ClosureTable.TypeId})
                                     SELECT @{ClosureTable.TypeClosureId}, types.id
                                     FROM JSON_TABLE(@TypeIds, '$[*]' COLUMNS (id MEDIUMTEXT PATH '$')) AS types
-                                    WHERE NOT EXISTS (SELECT 1 FROM {_tables.OutboxHeldTeventTypeClosures} AS stored WHERE stored.{ClosureTable.TypeClosureId} = @{ClosureTable.TypeClosureId});
+                                    WHERE NOT EXISTS (SELECT 1 FROM {_tables.OutboxHeldTeventTypeClosures} AS existing WHERE existing.{ClosureTable.TypeClosureId} = @{ClosureTable.TypeClosureId});
 
                                 """)
                             .AddParameter(ClosureTable.TypeClosureId, typeClosure.Id)
