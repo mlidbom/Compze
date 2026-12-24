@@ -1,6 +1,8 @@
 <Project>
-  <!-- Focused solutions restore sibling packages from nupkgs. Even a local pack at a release version belongs
-       only to Compze's checkouts. An explicit packages folder (including a specification's) still wins. -->
+  <!-- Compze's checkouts restore into a packages folder of their own. They try packages that no feed has served, from the folder
+       nupkgs: see nuget.config. In the packages folder that everything on the machine shares, one packed at a version that is
+       released later would be every consumer's from then on, in place of the released one, silently. An explicit packages
+       folder (including a specification's) still wins. -->
   <PropertyGroup Condition="'$(RestorePackagesPath)' == ''">
     <RestorePackagesPath Condition="'$(NUGET_PACKAGES)' == ''">$([MSBuild]::ValueOrDefault('$(USERPROFILE)', '$(HOME)'))/.nuget/compze-packages</RestorePackagesPath>
     <RestorePackagesPath Condition="'$(NUGET_PACKAGES)' != ''">$(NUGET_PACKAGES)</RestorePackagesPath>
