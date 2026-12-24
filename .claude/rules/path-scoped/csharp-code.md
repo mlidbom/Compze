@@ -15,17 +15,19 @@ and design rules no inspection covers.
 ## Contracts & null handling
 
 - **Nullable reference types enabled** in all projects.
-- Use Compze.Contracts' asserters, `Contract.Argument`, `Contract.State` and `Contract.Invariant`:
+- Use Compze.Internals.Contracts' asserters, `Contract.Argument`, `Contract.State` and `Contract.Invariant`:
   - `Argument.Assert(condition)` and `Argument.NotNull(value)`: an `ArgumentAssertionFailedException`, which is an
     `ArgumentException`, or an `ArgumentNullException` for a null.
   - `State.Assert(condition)`, `State.NotNull(value)` and `State.NotDisposed(...)`: a `StateAssertionFailedException`,
     which is an `InvalidOperationException`.
   - `Invariant.Assert(condition)`: an `InvariantAssertionFailedException`.
-  - `Assert` takes a message where the condition's source text, which it reports, isn't message enough: `$"…{value}"`,
-    formatted only if the assertion fails, or `() => "…"` for a constant one, `nameof(…)` holes included, which as a
-    plain string would be taken for the condition's source text.
-- A project's `.GlobalUsings.cs` usually has `global using static Compze.Contracts.Contract;`, so that `Argument` and
-  `State` need no `Contract.` prefix; the assertion methods are extension methods, which need `using Compze.Contracts;`.
+  - `Assert` takes a message where the condition's source text, which it reports, isn't message enough: one interpolated
+    string, `$"…{value}"`, formatted only if the assertion fails, also when it has no values, `$"…"`. A plain string
+    doesn't compile, nor does an interpolated string joined with a plain one. A message that takes real work is a
+    lambda, `() => …`.
+- A project's `.GlobalUsings.cs` usually has `global using static Compze.Internals.Contracts.Contract;`, so that `Argument`
+  and `State` need no `Contract.` prefix; the assertion methods are extension methods, which need
+  `using Compze.Internals.Contracts;`.
 - In an expression, `value._assert().NotNull()` asserts a value and returns it as not null.
 - Prefer these over manual if clauses and throwing.
 
