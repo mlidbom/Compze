@@ -7,6 +7,9 @@ metadata:
   originSessionId: ccfeb39f-048a-4567-84bb-e191fd0227ca
 ---
 
+**Compze has had no focused solutions since 2026-12-24,** only `Compze.AllProjects.slnx`, which builds every project from
+source. This applies again only to a solution that leaves projects out.
+
 Focused `.slnx` solutions resolve absent projects as packages from `nupkgs/` (FlexRef), so behavior there can
 lag `Compze.AllProjects.slnx` (all source) until `C-Pack` refreshes the feed. When a cross-package behavioral
 dependency lands (e.g. 2026-07-14: `ForSet` contributions in Compze.Internals.Transport require the

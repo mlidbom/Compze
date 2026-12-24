@@ -1,8 +1,0 @@
-<Solution>
-  <Project Path="src/Compze.Serialization.Testing/Compze.Serialization.Testing.csproj" />
-  <Folder Name="/Tests/">
-    <Project Path="test/Compze.Serialization.Testing.Specifications/Compze.Serialization.Testing.Specifications.csproj" />
-    <Project Path="test/Compze.StoredFormats.Specifications/Compze.StoredFormats.Specifications.csproj" />
-    <Project Path="test/Compze.Tests.Infrastructure/Compze.Tests.Infrastructure.csproj" />
-  </Folder>
-</Solution>

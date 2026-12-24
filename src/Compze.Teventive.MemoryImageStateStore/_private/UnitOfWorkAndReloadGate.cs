@@ -16,6 +16,8 @@ sealed class UnitOfWorkAndReloadGate
 
    internal void EnterUnitOfWork(CancellationToken transactionEnded)
    {
+      //todo: The caller of the store can't cancel this wait: it ends only with a reload or rewrite, or with the transaction. A token
+      //   would be part of the public API, on the call that first uses the store in a unit of work. No application has needed it yet.
       try
       {
          _state.UpdateWhen(it => !it.AreUnitsOfWorkBlocked, it => it.OpenUnitsOfWork++, cancellationToken: transactionEnded);

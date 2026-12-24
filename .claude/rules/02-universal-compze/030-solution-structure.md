@@ -4,7 +4,7 @@ Flat layout — each project has its own top-level directory:
 
 - Library projects: `src/<ProjectName>/<ProjectName>.csproj`
 - Test projects: `test/<ProjectName>/<ProjectName>.csproj`
-- Multiple `.slnx` files exist for different subsets; `Compze.AllProjects.slnx` is the monolith
+- `Compze.AllProjects.slnx`, at the repository root, is the only solution, and holds every project
 
 ## Test project naming
 

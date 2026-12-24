@@ -28,6 +28,8 @@ namespace Compze.Teventive.Specifications.TestInfrastructure;
 /// </remarks>
 static class ConsumerBuild
 {
+   //refactor: This compiles a consumer's code much as ConsumerProjects.ConsumerProject does. Let ConsumerProject do it for these
+   //   specifications too: it lacks the SDK's warnings, and a way to report the suppressed ones.
    const string TeventStructureDiagnosticPrefix = "CompzeTeventive";
    static readonly ImmutableArray<string> RelevantSdkWarningIds = ["CA1040", "CA1715", "CA1034", "CA1812"];
    static readonly ImmutableArray<string> TeventStructureWarningIds = [..Enumerable.Range(1, 14).Select(it => $"{TeventStructureDiagnosticPrefix}{it:D4}")];
