@@ -132,7 +132,8 @@ interface ITessagingSqlLayer
       Task<long> GetUnnumberedUpperBoundAsync(CancellationToken cancellationToken);
 
       ///<summary>The committed, unstranded dispatching rows that have no sequence number, and whose write order is at most<br/>
-      /// <paramref name="bound"/>, in write order, and a tessage's rows in the order of their receivers' ids, at most <paramref name="maxCount"/>.</summary>
+      /// <paramref name="bound"/>, in write order, and a tessage's rows in the order of their receivers' ids, at most <paramref name="maxCount"/>.<br/>
+      /// Unless that cuts it off, a tessage's rows are all there or none are, also when it commits meanwhile.</summary>
       Task<IReadOnlyList<UnnumberedTessage>> GetUnnumberedTessagesUpToAsync(long bound, int maxCount, CancellationToken cancellationToken);
 
       ///<summary>Gives each of <paramref name="numbers"/>' tessages its sequence number in the stream to <paramref name="receiverId"/>, and<br/>
