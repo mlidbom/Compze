@@ -4,6 +4,12 @@ All notable changes to Compze.Tessaging.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.115.0-alpha
+
+- **Two new tables for each exactly-once endpoint,** `«Name»_OutboxHeldTevents` and `«Name»_OutboxHeldTeventTypeClosures`, created as the
+  endpoint starts, also in an existing database. The outbox stores in them which exactly-once tevents it holds for endpoints that
+  are required and not discovered yet. Compze.Tessaging's changelog says more.
+
 ## 0.114.0-alpha
 
 - **A failed assertion throws an exception of another type, with the same .NET base type:** the `StateAssertionFailedException` or

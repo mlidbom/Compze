@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.TeventStore.Typermedia will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.115.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.114.0-alpha
 
 - **Requires Compze.Infrastructure's packages at the versions that are built on Compze.Internals.Contracts,** the only change in
