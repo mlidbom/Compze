@@ -15,7 +15,9 @@
       <PackageReference Include="Compze.Abstractions" Version="$(CompzeAbstractionsVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <ProjectReference Include="..\Compze.Tessaging\Compze.Tessaging.csproj" />
+      <PackageReference Include="Compze.Tessaging" Version="$(CompzeTessagingVersion)" />
+   </ItemGroup>
+   <ItemGroup>
       <ProjectReference Include="..\Compze.Teventive\Compze.Teventive.csproj" />
       <ProjectReference Include="..\Compze.Teventive.TeventStore\Compze.Teventive.TeventStore.csproj" />
       <ProjectReference Include="..\Compze.Teventive.TeventStore.Abstractions\Compze.Teventive.TeventStore.Abstractions.csproj" />

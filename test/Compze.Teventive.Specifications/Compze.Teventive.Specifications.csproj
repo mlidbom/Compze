@@ -25,13 +25,19 @@
       <ProjectReference Include="..\Compze.Tests.Infrastructure.ConsumerProjects\Compze.Tests.Infrastructure.ConsumerProjects.csproj" />
    </ItemGroup>
    <ItemGroup>
-      <ProjectReference Include="..\..\src\Compze.Tessaging.Abstractions.Analyzers\Compze.Tessaging.Abstractions.Analyzers.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
       <ProjectReference Include="..\..\src\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
       <ProjectReference Include="..\..\src\Compze.Teventive.CodeFixes\Compze.Teventive.CodeFixes.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
    </ItemGroup>
+   <!-- The analyzers of every tevent hierarchy, from the package Compze.Tessaging.Abstractions -->
+   <ItemGroup>
+      <PackageReference Include="Compze.Tessaging.Abstractions" Version="$(CompzeTessagingVersion)" GeneratePathProperty="true" />
+      <Content Include="$(PkgCompze_Tessaging_Abstractions)\analyzers\dotnet\cs\Compze.Tessaging.Abstractions.Analyzers.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+   </ItemGroup>
    <Import Project="..\Compze.Tests.Infrastructure.ConsumerProjects\SdkCodeQualityAnalyzers.targets" />
    <ItemGroup>
-      <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
+      <PackageReference Include="Compze.Tessaging" Version="$(CompzeTessagingVersion)" />
+   </ItemGroup>
+   <ItemGroup>
       <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
    </ItemGroup>
 </Project>

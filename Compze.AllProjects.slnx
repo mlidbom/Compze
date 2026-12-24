@@ -7,14 +7,6 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Folder Name="/Compze.Tessaging/Hosting-Transport/">
-    <Project Path="src/Compze.Tessaging.Hosting.Testing/Compze.Tessaging.Hosting.Testing.csproj" />
-  </Folder>
-  <Folder Name="/Compze.Tessaging/Hosting-Transport/SqlLayers/">
-    <Project Path="src/Compze.Tessaging.MicrosoftSql/Compze.Tessaging.MicrosoftSql.csproj" />
-    <Project Path="src/Compze.Tessaging.MySql/Compze.Tessaging.MySql.csproj" />
-    <Project Path="src/Compze.Tessaging.PostgreSql/Compze.Tessaging.PostgreSql.csproj" />
-  </Folder>
   <Folder Name="/Compze.Teventive/">
     <Project Path="src/Compze.Teventive/Compze.Teventive.csproj" />
     <Project Path="src/Compze.Teventive.CodeFixes/Compze.Teventive.CodeFixes.csproj" />
@@ -114,41 +106,19 @@
     <Project Path="src/Compze.DocumentDb.MySql/Compze.DocumentDb.MySql.csproj" />
     <Project Path="src/Compze.DocumentDb.PostgreSql/Compze.DocumentDb.PostgreSql.csproj" />
   </Folder>
-  <Folder Name="/Compze.Hosting/">
-    <Project Path="src/Compze.Hosting.Testing/Compze.Hosting.Testing.csproj" />
-    <Project Path="src/Compze.Hosting/Compze.Hosting.csproj" />
-  </Folder>
   <Folder Name="/Compze.Serialization/Specifications/">
     <Project Path="test/Compze.SerializedDataMigrations.Specifications/Compze.SerializedDataMigrations.Specifications.csproj" />
     <Project Path="test/Compze.StoredFormats.Specifications/Compze.StoredFormats.Specifications.csproj" />
   </Folder>
-  <Folder Name="/Compze.Tessaging/">
-    <Project Path="src/Compze.Tessaging.Abstractions/Compze.Tessaging.Abstractions.csproj" />
-    <Project Path="src/Compze.Tessaging.Abstractions.Analyzers/Compze.Tessaging.Abstractions.Analyzers.csproj" />
-    <Project Path="src/Compze.Tessaging/Compze.Tessaging.csproj" />
-  </Folder>
-  <Folder Name="/Compze.Tessaging/Specifications/">
-    <Project Path="test/Compze.Tessaging.Abstractions.Specifications/Compze.Tessaging.Abstractions.Specifications.csproj" />
-    <Project Path="test/Compze.Tessaging.IntegrationSpecifications/Compze.Tessaging.IntegrationSpecifications.csproj" />
-    <Project Path="test/Compze.Tessaging.InternalSpecifications/Compze.Tessaging.InternalSpecifications.csproj" />
-    <Project Path="test/Compze.Tessaging.PerformanceSpecifications/Compze.Tessaging.PerformanceSpecifications.csproj" />
-    <Project Path="test/Compze.Tessaging.SerializedDataMigrations.Specifications/Compze.Tessaging.SerializedDataMigrations.Specifications.csproj" />
-    <Project Path="test/Compze.Tessaging.Specifications/Compze.Tessaging.Specifications.csproj" />
-    <Project Path="test/Compze.Tessaging.StoredFormats.Specifications/Compze.Tessaging.StoredFormats.Specifications.csproj" />
-  </Folder>
   <Folder Name="/_Tests/">
     <Project Path="test/Compze.Tests.CodePolicies/Compze.Tests.CodePolicies.csproj" />
-    <Project Path="test/Compze.Tests.AbstractionsOnlyTapi/Compze.Tests.AbstractionsOnlyTapi.csproj" />
-    <Project Path="test/Compze.Tests.AcrossMachines.Lab/Compze.Tests.AcrossMachines.Lab.csproj" />
     <Project Path="test/Compze.Tests.Benchmarks/Compze.Tests.Benchmarks.csproj" />
     <Project Path="test/Compze.Tests.Common/Compze.Tests.Common.csproj" />
-    <Project Path="test/Compze.Tessaging.Tests.Infrastructure/Compze.Tessaging.Tests.Infrastructure.csproj" />
     <Project Path="test/Compze.Tests.Infrastructure/Compze.Tests.Infrastructure.csproj" />
     <Project Path="test/Compze.Tests.Infrastructure.ConsumerProjects/Compze.Tests.Infrastructure.ConsumerProjects.csproj" />
     <Project Path="test/Compze.Tests.Infrastructure.Endpoints/Compze.Tests.Infrastructure.Endpoints.csproj" />
     <Project Path="test/Compze.Tests.Integration/Compze.Tests.Integration.csproj" />
     <Project Path="test/Compze.Tests.Performance.Internals/Compze.Tests.Performance.Internals.csproj" />
-    <Project Path="test/Compze.Tests.SameMachine.EndpointHostProcess/Compze.Tests.SameMachine.EndpointHostProcess.csproj" />
     <Project Path="test/Compze.Tests.ScratchPad/Compze.Tests.ScratchPad.csproj" />
     <Project Path="test/Compze.Tests.Unit/Compze.Tests.Unit.csproj" />
   </Folder>

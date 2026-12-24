@@ -59,7 +59,7 @@ For full BDD rationale and examples, see the [Compze.xUnitBDD package documentat
 
 ## Performance Tests
 
-- Performance tests live in `Compze.Tessaging.PerformanceSpecifications`, Tessaging's, and `Compze.Tests.Performance.Internals`, the rest.
+- Performance tests live in `Compze.Tests.Performance.Internals`.
 - Use `TimeAsserter.Execute(action, iterations: N, maxTotal: duration)` for timed assertions.
 - Use `EnvDivide()` / `EnvMultiply()` on thresholds to adjust for slow/instrumented machines.
 - Warm up with `StopwatchBX.TimeExecution()` before measuring.

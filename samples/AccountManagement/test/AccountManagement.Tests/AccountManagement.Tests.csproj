@@ -7,8 +7,10 @@
       <RootNamespace>AccountManagement</RootNamespace>
    </PropertyGroup>
    <ItemGroup>
-      <ProjectReference Include="..\..\..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
-      <ProjectReference Include="..\..\..\..\src\Compze.Tessaging.Hosting.Testing\Compze.Tessaging.Hosting.Testing.csproj" />
+      <PackageReference Include="Compze.Tessaging.Hosting.Testing" Version="$(CompzeTessagingVersion)" />
+      <PackageReference Include="Compze.Tessaging" Version="$(CompzeTessagingVersion)" />
+   </ItemGroup>
+   <ItemGroup>
       <ProjectReference Include="..\..\..\..\test\Compze.Tests.Infrastructure.Endpoints\Compze.Tests.Infrastructure.Endpoints.csproj" />
       <ProjectReference Include="..\..\..\..\test\Compze.Tests.Common\Compze.Tests.Common.csproj" />
       <ProjectReference Include="..\..\..\..\test\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />

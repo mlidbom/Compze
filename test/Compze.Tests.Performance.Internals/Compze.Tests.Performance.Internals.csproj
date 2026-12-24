@@ -4,10 +4,12 @@
       <IsPackable>false</IsPackable>
    </PropertyGroup>
    <ItemGroup>
+      <PackageReference Include="Compze.Hosting.Testing" Version="$(CompzeTessagingVersion)" />
+   </ItemGroup>
+   <ItemGroup>
       <ProjectReference Include="..\Compze.Tests.Infrastructure.Endpoints\Compze.Tests.Infrastructure.Endpoints.csproj" />
       <ProjectReference Include="..\Compze.Tests.Common\Compze.Tests.Common.csproj" />
       <ProjectReference Include="..\Compze.Tests.Integration\Compze.Tests.Integration.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Hosting.Testing\Compze.Hosting.Testing.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.Abstractions\Compze.Teventive.TeventStore.Abstractions.csproj" />
    </ItemGroup>

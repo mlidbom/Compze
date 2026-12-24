@@ -17,7 +17,7 @@ inputs:
     required: false
     default: ""
   test-projects:
-    description: "Which test projects run: every, or with-pct-tests, only those with [PCT] tests, when another job runs every test project; for a job whose tests are split with others', only:<folders>, those alone, or every-but:<folders> or with-pct-tests-but:<folders>, all of those but them, the folders separated by commas (.github/scripts/lib/CiTestJobs.ps1 says why)."
+    description: "Which test projects run: every, or with-pct-tests, only those with [PCT] tests, when another job runs every test project; or only:<folders>, those alone, or every-but:<folders>, all but those, the folders separated by commas (.github/scripts/lib/CiTestJobs.ps1 says why)."
     required: false
     default: every
   build:
@@ -114,9 +114,8 @@ runs:
         # What this job's dotnet test runs: the whole solution, or, when another job of its operating system runs every test
         # project, each test project with [PCT] tests, the only tests whose runs depend on the job's pluggable components
         # (.github/scripts/lib/CiTestJobs.ps1 says why).
-        # A job whose tests are split with others' runs some test projects alone (only:<folders>), or all of those it would
-        # run but those (every-but:<folders>, with-pct-tests-but:<folders>), which other jobs run: the folders separated by
-        # commas.
+        # Some test projects run in jobs of their own (only:<folders>), which the other jobs leave out (every-but:<folders>):
+        # the folders separated by commas.
         left_out=()
         case "$TEST_PROJECTS" in
           every)
@@ -125,21 +124,16 @@ runs:
             IFS=',' read -ra left_out <<< "${TEST_PROJECTS#every-but:}"
             test_targets=(Compze.AllProjects.slnx)
             echo "This job runs every test project but ${left_out[*]}, which other jobs run." ;;
-          with-pct-tests|with-pct-tests-but:*)
+          with-pct-tests)
             projects_with_pct_tests=$(pwsh -NoProfile -File .github/scripts/Get-TestProjectsWithPctTests.ps1 | tr -d '\r')
             mapfile -t test_targets <<< "$projects_with_pct_tests"
-            if [[ "$TEST_PROJECTS" == with-pct-tests-but:* ]]; then
-              IFS=',' read -ra left_out <<< "${TEST_PROJECTS#with-pct-tests-but:}"
-              mapfile -t test_targets < <(printf '%s\n' "${test_targets[@]}" | grep -vxF -f <(printf '%s\n' "${left_out[@]}"))
-            fi
             echo "Another job of this operating system runs every test project. This one runs those with [PCT] tests:"
-            printf '  %s\n' "${test_targets[@]}"
-            if [ ${#left_out[@]} -gt 0 ]; then echo "but ${left_out[*]}, which other jobs run."; fi ;;
+            printf '  %s\n' "${test_targets[@]}" ;;
           only:*)
             IFS=',' read -ra test_targets <<< "${TEST_PROJECTS#only:}"
             echo "This job runs only ${test_targets[*]}. Other jobs run the others." ;;
           *)
-            echo "::error::test-projects is '$TEST_PROJECTS', where it must be every, with-pct-tests, only:<folders>, every-but:<folders> or with-pct-tests-but:<folders>."
+            echo "::error::test-projects is '$TEST_PROJECTS', where it must be every, with-pct-tests, only:<folders> or every-but:<folders>."
             exit 1 ;;
         esac
         runs_every_test_project() { [ "$TEST_PROJECTS" = every ] || [[ "$TEST_PROJECTS" == every-but:* ]]; }

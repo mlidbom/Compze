@@ -91,7 +91,7 @@ jobs:
           --health-retries 10
 
     env:
-      HUNTED_TEST_PROJECT: test/Compze.Tessaging.InternalSpecifications/Compze.Tessaging.InternalSpecifications.csproj
+      HUNTED_TEST_PROJECT: test/Compze.Tests.Integration/Compze.Tests.Integration.csproj
       # Empty runs every test of the project. Otherwise dotnet test's --filter, such as FullyQualifiedName~When_a_thing_happens:
       # a hunt of a few tests of a big project then runs them many more times in a job's time.
       HUNTED_TEST_FILTER: ""

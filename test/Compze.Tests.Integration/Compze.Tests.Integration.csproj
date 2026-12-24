@@ -4,12 +4,14 @@
       <IsPackable>false</IsPackable>
    </PropertyGroup>
    <ItemGroup>
+      <PackageReference Include="Compze.Hosting.Testing" Version="$(CompzeTessagingVersion)" />
+      <PackageReference Include="Compze.Hosting" Version="$(CompzeTessagingVersion)" />
+      <PackageReference Include="Compze.Tessaging" Version="$(CompzeTessagingVersion)" />
+   </ItemGroup>
+   <ItemGroup>
       <ProjectReference Include="..\Compze.Tests.Infrastructure.Endpoints\Compze.Tests.Infrastructure.Endpoints.csproj" />
       <ProjectReference Include="..\Compze.Tests.Common\Compze.Tests.Common.csproj" />
       <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Hosting\Compze.Hosting.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Hosting.Testing\Compze.Hosting.Testing.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore\Compze.Teventive.MemoryImageStateStore.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.MemoryPack\Compze.Teventive.MemoryImageStateStore.MemoryPack.csproj" />

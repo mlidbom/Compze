@@ -64,7 +64,7 @@ else {
 Write-CiSummary ""
 Write-CiSummary "The jobs marked so run every test project but the script specifications, which the script specifications' jobs run. The others run only the test projects with [PCT] tests, the only tests that depend on a job's pluggable components: lib/CiTestJobs.ps1 says why."
 Write-CiSummary ""
-$chosenJobs | ForEach-Object { Write-CiSummary "- $(NameOfCiTestJob $_)$(if ($_.RunsEveryTestProject) { ': every test project' + $(if ($_.WithoutTestProject) { " but $($_.WithoutTestProject)" }) })" }
+$chosenJobs | ForEach-Object { Write-CiSummary "- $(NameOfCiTestJob $_)$(if ($_.RunsEveryTestProject) { ': every test project' })" }
 
 if ($env:GITHUB_OUTPUT) {
     "linux=$(Get-OperatingSystemMatrix Linux)" >> $env:GITHUB_OUTPUT
