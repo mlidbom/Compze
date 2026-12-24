@@ -122,6 +122,17 @@ and the two Logging packages at `CompzeInternalsLoggingVersion`. `C-Export-Proje
 on Magnus's go on topic [Go to create mlidbom/Compze.Internals and move Compze's SQL code into it?](cloyt:topic?id=1a8ad0033d2a4a56b3c3a93d1d9f668d),
 and its own fproj does the rest: build, CI and publishing.
 
+## Compze.Tessaging
+
+Tessaging left Compze on 2026-12-24, into [mlidbom/Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging), as Magnus decided on topic
+[Extracting tessaging](cloyt:topic?id=7460b0b312ad4fef88b19041e0c8307b): Compze.Tessaging, Compze.Tessaging.Abstractions with its analyzers, the
+three SQL layers, Compze.Tessaging.Hosting.Testing, Compze.Hosting and Compze.Hosting.Testing. Compze released them last at 0.116.0-alpha, and takes
+them at `CompzeTessagingVersion`. First every coupling to the stores was cut, so that Tessaging knows no taggregate and no store.
+
+Compze is left with Teventive, its two taggregate stores and the document db, the AccountManagement sample and compze.net. Tessaging's pages stay on
+compze.net, in `src/Websites/Website/docs`, their example code compiled against its packages. The stores' specifications that need an endpoint
+compose it with Compze.Tests.Infrastructure.Endpoints.
+
 ## What stayed in Compze for a while
 
 Compze's SQL plumbing, Compze.Internals.Logging, serialization, Compze.UnitOfWork and Compze.Internals.SystemBX were to stay

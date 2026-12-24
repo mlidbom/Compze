@@ -185,8 +185,8 @@ function C-Test {
     Builds, then runs the taggregate store tests on PostgreSQL only
 
     .EXAMPLE
-    C-Test -NoBuild -Filter "FullyQualifiedName~ExactlyOnceThroughputPerformanceTests" -ShowOutput
-    Runs the exactly-once throughput tests, without building, and shows the rate each measured
+    C-Test -NoBuild -Filter "FullyQualifiedName~DocumentDbPerformanceTests" -ShowOutput
+    Runs the document db's performance tests, without building, and shows what each measured
 
     .EXAMPLE
     C-Test -NoBuild -Combinations 'MsSql:Microsoft:NamedPipes', 'MySql:Microsoft:NamedPipes'

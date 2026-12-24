@@ -13,16 +13,18 @@ Never mix the two: `dev_docs` content must not become part of the website, and w
 ## File Organization
 
 ```
-src/Compze.Tessaging/
-├── Compze.Tessaging.csproj
+src/Compze.Teventive/Taggregates/
 ├── ...production code...
 ├── _docs/                          ← Public documentation (published on the website)
 │   ├── introduction.md             ← Documentation markdown
 │   ├── toc.yml                     ← DocFX table of contents for this folder
-│   └── in-one-process.cs           ← Example code for the docs (compiled ONLY into the Website project)
+│   └── introduction.cs             ← Example code for the docs (compiled ONLY into the Website project)
 └── dev_docs/                       ← Internal development documentation (never published)
-    └── tevent-delivery-model.md
 ```
+
+The pages on what other repositories release, such as Tessaging and serialized data, are in the website's own folder,
+`src/Websites/Website/docs`, with their example code beside them. When a page moves, its old address goes into
+`src/Websites/Website/moved-pages.redirects`: published packages link to it.
 
 Files in `_docs/` folders:
 - Contain markdown documentation and code examples

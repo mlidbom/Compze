@@ -8,7 +8,7 @@ using Compze.SerializedDataMigrations.Specifications.TheStoredTypes;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
-using Compze.Tessaging.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.Endpoints;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.UnitOfWork;
 

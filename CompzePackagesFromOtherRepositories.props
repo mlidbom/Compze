@@ -18,40 +18,43 @@
     <CompzeDbPoolVersion>0.44.0-alpha</CompzeDbPoolVersion>
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
     <CompzeXUnitVersion>0.18.0-beta</CompzeXUnitVersion>
-    <CompzeMustVersion>0.22.0</CompzeMustVersion>
+    <CompzeMustVersion>0.23.0</CompzeMustVersion>
     <CompzeInternalsContractsVersion>0.9.0</CompzeInternalsContractsVersion>
     <CompzeUnitVersion>0.8.0</CompzeUnitVersion>
     <CompzeUnderscoreVersion>0.8.0</CompzeUnderscoreVersion>
     <CompzeSystemBXVersion>0.8.0-beta</CompzeSystemBXVersion>
     <!-- Interprocess requires the exact Threading version whose internals it uses.
          Testing uses Threading's public API and sets a minimum version. -->
-    <CompzeThreadingVersion>0.32.1</CompzeThreadingVersion>
-    <CompzeThreadingInterprocessVersion>0.33.2-alpha</CompzeThreadingInterprocessVersion>
-    <CompzeThreadingTestingVersion>0.30.0-alpha</CompzeThreadingTestingVersion>
+    <CompzeThreadingVersion>0.33.0</CompzeThreadingVersion>
+    <CompzeThreadingInterprocessVersion>0.34.0-alpha</CompzeThreadingInterprocessVersion>
+    <CompzeThreadingTestingVersion>0.31.0-alpha</CompzeThreadingTestingVersion>
     <!-- mlidbom/Compze.DependencyInjection: one version for the core, both adapters and their hosting packages. -->
-    <CompzeDependencyInjectionVersion>0.74.0-alpha</CompzeDependencyInjectionVersion>
+    <CompzeDependencyInjectionVersion>0.75.0-alpha</CompzeDependencyInjectionVersion>
     <!-- mlidbom/Compze.TypeIdentifiers supplies the core and DI, and the interner with its three SQL backends. The interner
          requires the core's exact version, so the two move together; its backends have a version of their own. -->
-    <CompzeTypeIdentifiersVersion>0.73.0-alpha</CompzeTypeIdentifiersVersion>
-    <CompzeTypeIdentifiersDependencyInjectionVersion>0.70.1-alpha</CompzeTypeIdentifiersDependencyInjectionVersion>
-    <CompzeTypeIdentifiersInterningVersion>0.75.0-alpha</CompzeTypeIdentifiersInterningVersion>
-    <CompzeTypeIdentifiersInterningBackendsVersion>0.73.1-alpha</CompzeTypeIdentifiersInterningBackendsVersion>
+    <CompzeTypeIdentifiersVersion>0.74.0-alpha</CompzeTypeIdentifiersVersion>
+    <CompzeTypeIdentifiersDependencyInjectionVersion>0.71.0-alpha</CompzeTypeIdentifiersDependencyInjectionVersion>
+    <CompzeTypeIdentifiersInterningVersion>0.76.0-alpha</CompzeTypeIdentifiersInterningVersion>
+    <CompzeTypeIdentifiersInterningBackendsVersion>0.74.0-alpha</CompzeTypeIdentifiersInterningBackendsVersion>
     <!-- mlidbom/Compze.Infrastructure releases the SQL plumbing, domain database declarations and testing packages together.
          Logging and its Serilog backend have their own version, and so does Compze's serializer, with the serialization
          samples, Compze.Serialization.Testing. So does Compze.SerializedData, what an application declares about its serialized data. -->
-    <CompzeInternalsSqlVersion>0.85.0-alpha</CompzeInternalsSqlVersion>
-    <CompzeInternalsLoggingVersion>0.77.0-alpha</CompzeInternalsLoggingVersion>
-    <CompzeInternalsSerializationVersion>0.116.0-alpha</CompzeInternalsSerializationVersion>
+    <CompzeInternalsSqlVersion>0.86.0-alpha</CompzeInternalsSqlVersion>
+    <CompzeInternalsLoggingVersion>0.78.0-alpha</CompzeInternalsLoggingVersion>
+    <CompzeInternalsSerializationVersion>0.117.0-alpha</CompzeInternalsSerializationVersion>
     <CompzeSerializedDataVersion>0.4.0-alpha</CompzeSerializedDataVersion>
     <!-- The unit of work, released from there since 0.78.0-alpha, with its hooks for Compze's frameworks in a package of
          their own, and Compze's helpers for System.Transactions, which it and the SQL plumbing build on. -->
-    <CompzeInternalsTransactionsBXVersion>0.80.0-alpha</CompzeInternalsTransactionsBXVersion>
-    <CompzeInternalsUnitOfWorkVersion>0.82.0-alpha</CompzeInternalsUnitOfWorkVersion>
+    <CompzeInternalsTransactionsBXVersion>0.81.0-alpha</CompzeInternalsTransactionsBXVersion>
+    <CompzeInternalsUnitOfWorkVersion>0.83.0-alpha</CompzeInternalsUnitOfWorkVersion>
     <!-- What Tessaging and Teventive both build on, released from there since 0.110.0-alpha: EntityId and Option, Compze's own
          small conveniences, and what the specifications measure time with. Each has a version of its own. -->
-    <CompzeAbstractionsVersion>0.111.0-alpha</CompzeAbstractionsVersion>
-    <CompzeInternalsSystemBXVersion>0.111.0-alpha</CompzeInternalsSystemBXVersion>
-    <CompzeInternalsTestingVersion>0.111.0-alpha</CompzeInternalsTestingVersion>
+    <CompzeAbstractionsVersion>0.112.0-alpha</CompzeAbstractionsVersion>
+    <CompzeInternalsSystemBXVersion>0.112.0-alpha</CompzeInternalsSystemBXVersion>
+    <CompzeInternalsTestingVersion>0.112.0-alpha</CompzeInternalsTestingVersion>
+    <!-- mlidbom/Compze.Tessaging: one version for all its packages, Compze.Hosting and Compze.Hosting.Testing among them. It releases them
+         since 0.116.1-alpha. -->
+    <CompzeTessagingVersion>0.117.0-alpha</CompzeTessagingVersion>
   </PropertyGroup>
   <!-- Compze's packages, the projects under src/, depend on Internals.Contracts, Unit and Underscore at the versions they were
        released with, so that a newer release of those raises no floor of Compze's packages; a consumer that upgrades runs them

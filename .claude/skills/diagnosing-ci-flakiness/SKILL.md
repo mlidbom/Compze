@@ -142,10 +142,10 @@ but one blocked their pool threads waiting for the deck, and the one holding it 
 arrived; endpoint tests beside it timed out in the same starvation. Blocking actors of a test belong on threads of
 their own (`Task.RunOnDedicatedThreadAsync` from Compze.Threading, `TestingTaskRunner`).
 
-A specification that holds every pool thread on purpose belongs in its project's `WithEveryThreadPoolThreadHeld`
+A specification that holds every pool thread on purpose belongs in its project's `WithAnExhaustedThreadPool`
 namespace, which CI runs on Linux with `DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1`, so that the epoll thread wakes
 every reader itself: see `dev_docs/synchronous-database-sockets-on-linux.md`. The namespace's policy sees only a
-specification that holds the pool through `EveryThreadPoolThreadHeld`. The 2026-12-05 case: a tevent store specification
+specification that holds the pool through `Testing.ExhaustedThreadPool`. The 2026-12-05 case: a tevent store specification
 held it by starting 128 blocking units of work with `Task.Run`, so CI ran it with the default sockets, and it failed about
 one run in fifty. In a dump (flake hunt 47513053549), `threadpool -wi` showed the reader's wake-up, a
 `SocketAsyncEngine+SocketIOEvent` in the global queue, behind 114 of the units of work in the high-priority global queue,
@@ -294,7 +294,7 @@ took 41 to 55 s in all there, up to 8 s for one, against 3 s here: a passing run
 test fails. With `TEMP` in `C:\Dev\AgentTMP`, which Defender excludes there too, they took 15 s, none over a second.
 Three things that looked like evidence and weren't:
 
-- **"It finished 0 ms after the pool was released"** from `EveryThreadPoolThreadHeld`: writing the dump freezes the
+- **"It finished 0 ms after the pool was released":** writing the dump freezes the
   process, so a wait that ended meanwhile went on only as the pool was released. The pool now stays held after the dump.
 - **Defender's own performance recording** (`New-MpPerformanceRecording`) showed no scan over half a second: the time
   is spent queued for a scan, which it doesn't count.
@@ -322,7 +322,7 @@ GROUP BY qs.query_hash ORDER BY SUM(qs.total_worker_time) DESC;
 ```
 
 The 2026-12-05 case: a release gate on threadripper had five MsSql failures in Compze.Tests.Integration, all in
-`WithEveryThreadPoolThreadHeld`. Three failed at teardown, with `DbPoolServiceRefusedException: ... didn't get to it
+`WithAnExhaustedThreadPool`. Three failed at teardown, with `DbPoolServiceRefusedException: ... didn't get to it
 within 30 seconds`. Two timed out in SQL that needed no thread-pool thread. The service's log held only its tallies, and
 kymo showed sqlservr on 15 to 25 of the 32 cores while Cloyt's specifications ran beside the gate. The
 plan cache had the service's own search for the sessions holding locks in a returned database first: 12,000 s of

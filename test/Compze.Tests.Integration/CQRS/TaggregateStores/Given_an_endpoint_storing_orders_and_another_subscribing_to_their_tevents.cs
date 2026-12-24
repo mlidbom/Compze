@@ -9,7 +9,7 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.Endpoints;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Tests.Common.Matrix;

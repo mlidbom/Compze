@@ -3,9 +3,9 @@
 - name: Teventive
   href: Compze/Teventive/Taggregates/_docs/
 - name: Tessaging
-  href: Compze/Tessaging/_docs/
+  href: docs/tessaging/
 - name: Typermedia
-  href: Compze/Tessaging/Typermedia/_docs/
+  href: docs/typermedia/
 - name: Type ids
   href: docs/type-ids.md
 - name: Serialized data

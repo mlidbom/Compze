@@ -91,12 +91,12 @@ jobs:
           --health-retries 10
 
     env:
-      HUNTED_TEST_PROJECT: test/Compze.Tessaging.InternalSpecifications/Compze.Tessaging.InternalSpecifications.csproj
+      HUNTED_TEST_PROJECT: test/Compze.Tests.Integration/Compze.Tests.Integration.csproj
       # Empty runs every test of the project. Otherwise dotnet test's --filter, such as FullyQualifiedName~When_a_thing_happens:
       # a hunt of a few tests of a big project then runs them many more times in a job's time.
       HUNTED_TEST_FILTER: ""
       # Empty, or an environment variable for the test process, NAME=value, which dotnet test's --environment sets: such as
-      # DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1, with which CI runs the specifications that hold every thread-pool thread.
+      # DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1, with which CI runs the specifications that exhaust the thread pool.
       HUNTED_TEST_ENVIRONMENT: ""
       RUNS_PER_RUNNER: "20"
       # No run starts after this many minutes, so that a hunt of many short runs leaves time to analyze its dumps before the job's timeout.

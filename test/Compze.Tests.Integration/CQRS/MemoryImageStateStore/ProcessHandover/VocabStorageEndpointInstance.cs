@@ -4,7 +4,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
-using Compze.Tessaging.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.Endpoints;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure.Clock;
 using Compze.Threading;

@@ -42,8 +42,10 @@
       <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
    </ItemGroup>
    <ItemGroup>
+      <PackageReference Include="Compze.Tessaging" Version="$(CompzeTessagingVersion)" />
+   </ItemGroup>
+   <ItemGroup>
       <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
    </ItemGroup>
 </Project>

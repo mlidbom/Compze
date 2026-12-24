@@ -36,6 +36,6 @@
       <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <ProjectReference Include="..\Compze.Tessaging\Compze.Tessaging.csproj" />
+      <PackageReference Include="Compze.Tessaging" Version="$(CompzeTessagingVersion)" />
    </ItemGroup>
 </Project>

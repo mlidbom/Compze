@@ -8,8 +8,7 @@ Each project lives in its own top-level directory under `src/` (library) or `tes
 - **Test projects**: `test/<ProjectName>/<ProjectName>.csproj`
 
 Examples:
-  - `src/Compze.Core/Compze.Core.csproj`
-  - `src/Compze.Tessaging/Compze.Tessaging.csproj`
+  - `src/Compze.Teventive/Compze.Teventive.csproj`
   - `test/Compze.Tests.Unit/Compze.Tests.Unit.csproj`
 
 ## Solution Folder Organization
@@ -18,7 +17,7 @@ Projects are organized into solution folders by category:
 
 | Solution Folder | Contents |
 |----------------|----------|
-| `/Compze/` | Root-level library projects (e.g., Compze.Core, Compze.Tessaging, Compze.Utilities) |
+| `/Compze/` | Root-level library projects (e.g., Compze.Teventive, Compze.DocumentDb) |
 | `/Compze/<SubGroup>/` | Library projects grouped by first component after "Compze." (e.g., `/Compze/Utilities/`, `/Compze/Sql/`) |
 | `/_Tests/` | All test projects |
 | `/_Samples/` | Sample applications |

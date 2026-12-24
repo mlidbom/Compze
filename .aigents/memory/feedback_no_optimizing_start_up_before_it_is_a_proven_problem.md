@@ -15,5 +15,4 @@ optimizing this."
 **Why:** every earlier worry that something starts too slowly turned out to be nonsense, and each cost time.
 
 **How to apply:** don't raise start-up time as an open question or a condition of a design, and don't measure or optimize it in advance. If a
-user of the program really notices it, prove that first. The numbers in [[project_typermedia_client_start_cost]] say what a start costs, not
-that it is a problem.
+user of the program really notices it, prove that first.

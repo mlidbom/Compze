@@ -3,7 +3,7 @@
 A [taggregate store](~/docs/concepts.md#taggregate-store) stores taggregates between the units of work that change them.
 A *unit of work* is a scope of the container paired with a `System.Transactions` transaction, begun together and
 completed together, so that everything it changes commits, or rolls back, as one: see
-[Tessaging in one process](~/Compze/Tessaging/_docs/in-one-process.md#publishing-tevents).
+[Tessaging in one process](~/docs/tessaging/in-one-process.md#publishing-tevents).
 
 Compze has two taggregate stores:
 
@@ -34,7 +34,7 @@ that either store can persist, and uses it; each store's own page composes it.
 - **JSON files** suit taggregates that people read, or that version control tracks: a file for each taggregate, holding
   its snapshot.
 - **A database's tables** suit a unit of work that also writes other data to the database, such as an exactly-once
-  [endpoint](~/Compze/Tessaging/_docs/endpoints.md)'s inbox and outbox: the rows commit in the same database transaction. A unit of work that writes the JSON
+  [endpoint](~/docs/tessaging/endpoints.md)'s inbox and outbox: the rows commit in the same database transaction. A unit of work that writes the JSON
   files can't also hold a database connection, as [its page](the-memory-image-state-store.md#its-limits) says.
 - **A container can hold both stores,** each persisting taggregate classes of its own.
 
@@ -93,7 +93,7 @@ Changing it:
   applier, a handler or an invariant of the taggregate that throws leaves its state untrustworthy.
 - **A taggregate's tevents are published synchronously,** with Tessaging's `Publish`, as the taggregate raises them,
   exactly-once tevents too. So every handler of them in its process must be synchronous: one that returns a `Task` fails
-  the publish, before any handler runs. See [what publishing does](~/Compze/Tessaging/_docs/in-one-process.md#what-publishing-does).
+  the publish, before any handler runs. See [what publishing does](~/docs/tessaging/in-one-process.md#what-publishing-does).
 - **A taggregate is deleted** by publishing a tevent that implements `ITaggregateDeletedTevent`, from one of its own
   methods. From then on the unit of work no longer finds it, and when the unit of work commits, the taggregate leaves
   its store. The tevent store retains its history.
@@ -157,20 +157,20 @@ stands for the taggregate for as long as it exists:
 ## Where the tevents go
 
 A stored taggregate publishes its tevents to the handlers of the container's LocalTessagingEngine, which
-[Tessaging in one process](~/Compze/Tessaging/_docs/in-one-process.md) describes. These are the handlers both stores
+[Tessaging in one process](~/docs/tessaging/in-one-process.md) describes. These are the handlers both stores
 were composed with above:
 
 [!code-csharp[](taggregate-stores.cs#handlers)]
 
 - **A tevent reaches the handlers inside the unit of work:** right after the taggregate has applied it, before the method
   that published it returns, on the same thread, in the unit of work's transaction. The handlers participate in the
-  change, as [What publishing does](~/Compze/Tessaging/_docs/in-one-process.md#what-publishing-does) explains: what they
+  change, as [What publishing does](~/docs/tessaging/in-one-process.md#what-publishing-does) explains: what they
   do commits, or rolls back, with it.
 - **A handler that throws fails the publish,** and the unit of work rolls back.
 - **A handler takes what it needs** from the unit of work, such as its `ITaggregateStoreUpdater`, to change other
   taggregates in the same unit of work.
-- **[Observers](~/Compze/Tessaging/_docs/observing-tevents.md)** observe the tevents once the unit of work has committed.
+- **[Observers](~/docs/tessaging/observing-tevents.md)** observe the tevents once the unit of work has committed.
 - **Loading dispatches nothing.** Restoring a taggregate from its snapshot, or building it from its history, publishes no
   tevent.
 - **Whether a tevent also reaches other endpoints is its type's to say,** as for every tevent: see
-  [Tessage types](~/Compze/Tessaging/_docs/tessage-types.md).
+  [Tessage types](~/docs/tessaging/tessage-types.md).

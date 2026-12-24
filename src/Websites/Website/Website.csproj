@@ -3,19 +3,11 @@
       <Nullable>enable</Nullable>
       <IsPackable>false</IsPackable>
       <WarnOnPackingNonPackableProject>false</WarnOnPackingNonPackableProject>
+      <!-- _site is DocFX's output. The Compze folder holds the junctions Ensure-CoLocatedDocsJunctions.ps1 creates for DocFX (see
+           src/Documentation-CoLocation.README.md): the SDK's default globs would compile the junctioned projects' entire production
+           source into this assembly, and fail the build on a junction to a project that is gone. -->
+      <DefaultItemExcludes>$(DefaultItemExcludes);_site/**;Compze/**</DefaultItemExcludes>
    </PropertyGroup>
-   <ItemGroup>
-      <Compile Remove="_site\**" />
-   </ItemGroup>
-   <ItemGroup>
-      <EmbeddedResource Remove="_site\**" />
-   </ItemGroup>
-   <ItemGroup>
-      <Content Remove="_site\**" />
-   </ItemGroup>
-   <ItemGroup>
-      <None Remove="_site\**" />
-   </ItemGroup>
    <ItemGroup>
       <_ContentIncludedByDefault Remove="_site\docs\toc.json" />
       <_ContentIncludedByDefault Remove="_site\index.json" />
@@ -25,14 +17,6 @@
    <ItemGroup>
       <Watch Include="_site/**/*.*" />
       <Watch Include="**/*.cs" />
-   </ItemGroup>
-   <!-- The Compze folder holds the junctions Ensure-CoLocatedDocsJunctions.ps1 creates for DocFX (see
-          src/Documentation-CoLocation.README.md). Hide everything they expose from MSBuild: without this the
-          SDK's default globs would compile the junctioned projects' entire production source into this assembly. -->
-   <ItemGroup>
-      <Compile Remove="Compze\**" />
-      <Content Remove="Compze\**" />
-      <None Remove="Compze\**" />
    </ItemGroup>
    <!-- Compile every co-located _docs example file in the framework so the compiler catches documentation rot.
           The production projects exclude _docs from compilation (see src/Documentation-CoLocation.README.md);
@@ -59,9 +43,11 @@
       <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <ProjectReference Include="..\..\Compze.Hosting\Compze.Hosting.csproj" />
-      <ProjectReference Include="..\..\Compze.Tessaging\Compze.Tessaging.csproj" />
-      <ProjectReference Include="..\..\Compze.Tessaging.PostgreSql\Compze.Tessaging.PostgreSql.csproj" />
+      <PackageReference Include="Compze.Hosting" Version="$(CompzeTessagingVersion)" />
+      <PackageReference Include="Compze.Tessaging.PostgreSql" Version="$(CompzeTessagingVersion)" />
+      <PackageReference Include="Compze.Tessaging" Version="$(CompzeTessagingVersion)" />
+   </ItemGroup>
+   <ItemGroup>
       <ProjectReference Include="..\..\Compze.Teventive\Compze.Teventive.csproj" />
       <ProjectReference Include="..\..\Compze.Teventive.MemoryImageStateStore\Compze.Teventive.MemoryImageStateStore.csproj" />
       <ProjectReference Include="..\..\Compze.Teventive.MemoryImageStateStore.PostgreSql\Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj" />

@@ -3,18 +3,14 @@
   <Import Project="$(MSBuildThisFileDirectory)CompzePackagesFromOtherRepositories.props" />
   <!-- Every program Compze builds declares long-path support in its manifest: the file says why. -->
   <Import Project="$(MSBuildThisFileDirectory)build/LongPathSupportOfEveryProgram.targets" />
-  <!-- The analyzers that Compze.Teventive's and Compze.Tessaging.Abstractions' packages give their consumers' compilers, of the
-       structure of a taggregate's tevents and of every tevent hierarchy, in every project of the repository, as a consumer's takes
-       them from the package: Compze's own code, its samples and its specifications keep to the structure too. Not in the package's
-       own project, which packs them, nor in an analyzer's project, which runs in the compiler. -->
+  <!-- The analyzers that Compze.Teventive's package gives its consumers' compilers, of the structure of a taggregate's tevents, in every
+       project of the repository, as a consumer's takes them from the package: Compze's own code, its samples and its specifications keep
+       to the structure too. Not in the package's own project, which packs them, nor in an analyzer's project, which runs in the compiler.
+       The analyzers of every tevent hierarchy come with the package Compze.Tessaging.Abstractions, to each project that reaches it. -->
   <ItemGroup Condition="'$(MSBuildProjectName)' != 'Compze.Teventive' And '$(IsRoslynComponent)' != 'true'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.Teventive.Analyzers/Compze.Teventive.Analyzers.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.Teventive.CodeFixes/Compze.Teventive.CodeFixes.csproj"
-                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Compze.Tessaging.Abstractions' And '$(IsRoslynComponent)' != 'true'">
-    <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.Tessaging.Abstractions.Analyzers/Compze.Tessaging.Abstractions.Analyzers.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
   </ItemGroup>
   <!-- A pack for a consumer to try before the release: C-Pack appends a timestamp to the version, with

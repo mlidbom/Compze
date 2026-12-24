@@ -48,21 +48,13 @@
 #     no pluggable component, and the jobs that run every test project leave them out. Until 2026-12-11 those two jobs, the
 #     longest of a run at about 12 minutes, ran them too, and DevScripts.Specifications would have made them 4 to 5 minutes
 #     longer (compze-owner-rep, 2026-12-11).
-#   - Each Windows combination's tests are split between two jobs: Compze.Tessaging.Specifications in one, the other test
-#     projects in the other, so 8 Windows jobs, and 16 in all with the script specifications' two. On PostgreSQL a Windows
-#     job took 7.3-8.6 minutes, about 4.5 of them its tests, against 4.3-5.6 for a Linux job, and was what a run waited for;
-#     the project is about a third of those tests. Magnus, 2026-12-06, topic 951281e7ff5a40c38209d6e6dc842746: "Yes. Split it." The account, on GitHub Pro,
-#     runs 40 jobs at once, so the more jobs don't queue a run behind another.
 
 # The script specifications' folders (see above), which a job of their own runs on each operating system.
 $TheScriptSpecifications = @('.github/scripts/ReleaseScripts.Specifications', 'DevScripts/DevScripts.Specifications')
 
 # A job runs every test project of the solution but the script specifications, or only those with [PCT] tests (see above).
-# A job whose tests are split with another's runs one test project alone (-OnlyTestProject), or all of those but that one
-# (-WithoutTestProject): its folder, such as test/Compze.Tessaging.Specifications.
 function NewCiTestJob([string]$OperatingSystem, [string]$Persistence, [string]$Transport, [string[]]$Containers,
-                      [string]$Configuration = 'Debug', [switch]$RunsEveryTestProject,
-                      [string]$OnlyTestProject = '', [string]$WithoutTestProject = '') {
+                      [string]$Configuration = 'Debug', [switch]$RunsEveryTestProject) {
     [PSCustomObject]@{
         OperatingSystem             = $OperatingSystem
         Persistence                 = $Persistence
@@ -70,8 +62,6 @@ function NewCiTestJob([string]$OperatingSystem, [string]$Persistence, [string]$T
         Combinations                = @($Containers | ForEach-Object { NewCiCombination $Persistence $_ $Transport })
         Configuration               = $Configuration
         RunsEveryTestProject        = [bool]$RunsEveryTestProject
-        OnlyTestProject             = $OnlyTestProject
-        WithoutTestProject          = $WithoutTestProject
         RunsTheScriptSpecifications = $false
         TestFilter                  = ''
     }
@@ -86,8 +76,6 @@ function NewCiScriptSpecificationsJob([string]$OperatingSystem) {
         Combinations                = @()
         Configuration               = 'Debug'
         RunsEveryTestProject        = $false
-        OnlyTestProject             = ''
-        WithoutTestProject          = ''
         RunsTheScriptSpecifications = $true
         TestFilter                  = ''
     }
@@ -113,15 +101,10 @@ function GetTheFullCiMatrix {
     NewCiTestJob Linux MsSql NamedPipes Microsoft
     NewCiTestJob Linux MsSql Tcp Autofac
 
-    $splitOff = 'test/Compze.Tessaging.Specifications'
-    NewCiTestJob Windows PgSql NamedPipes Microsoft -RunsEveryTestProject -WithoutTestProject $splitOff
-    NewCiTestJob Windows PgSql NamedPipes Microsoft -OnlyTestProject $splitOff
-    NewCiTestJob Windows PgSql Tcp Autofac -WithoutTestProject $splitOff
-    NewCiTestJob Windows PgSql Tcp Autofac -OnlyTestProject $splitOff
-    NewCiTestJob Windows MsSql NamedPipes Autofac -WithoutTestProject $splitOff
-    NewCiTestJob Windows MsSql NamedPipes Autofac -OnlyTestProject $splitOff
-    NewCiTestJob Windows MsSql Tcp Microsoft -WithoutTestProject $splitOff
-    NewCiTestJob Windows MsSql Tcp Microsoft -OnlyTestProject $splitOff
+    NewCiTestJob Windows PgSql NamedPipes Microsoft -RunsEveryTestProject
+    NewCiTestJob Windows PgSql Tcp Autofac
+    NewCiTestJob Windows MsSql NamedPipes Autofac
+    NewCiTestJob Windows MsSql Tcp Microsoft
 
     NewCiScriptSpecificationsJob Linux
     NewCiScriptSpecificationsJob Windows
@@ -163,8 +146,6 @@ function NameOfCiTestJob($Job) {
     $whatItTests = if ($Job.RunsTheScriptSpecifications) { 'the script specifications' } else { @($Job.Combinations | ForEach-Object { TextOfCiCombination $_ }) -join ', ' }
     $name = "$test ($whatItTests)"
     if ($Job.Configuration -eq 'Release') { $name += ', Release build' }
-    if ($Job.OnlyTestProject) { $name += ", only $(Split-Path -Leaf $Job.OnlyTestProject)" }
-    if ($Job.WithoutTestProject) { $name += ", without $(Split-Path -Leaf $Job.WithoutTestProject)" }
     if ($Job.TestFilter) { $name += ", only the tests $($Job.TestFilter)" }
     return $name
 }
@@ -172,13 +153,11 @@ function NameOfCiTestJob($Job) {
 function GetTheNamesOfTheFullCiMatrix { GetTheFullCiMatrix | ForEach-Object { NameOfCiTestJob $_ } }
 
 # The test projects the job runs, as the build-and-test action's test-projects input spells them: only:<folders>,
-# every-but:<folders>, with-pct-tests or with-pct-tests-but:<folders>, the folders separated by commas. Every job that runs
-# every test project leaves out the script specifications, which jobs of their own run; they have no [PCT] tests.
+# every-but:<folders> or with-pct-tests, the folders separated by commas. Every job that runs every test project leaves
+# out the script specifications, which jobs of their own run; they have no [PCT] tests.
 function Get-CiTestProjectSelection($Job) {
     if ($Job.RunsTheScriptSpecifications) { return "only:$($TheScriptSpecifications -join ',')" }
-    if ($Job.OnlyTestProject) { return "only:$($Job.OnlyTestProject)" }
-    if ($Job.RunsEveryTestProject) { return "every-but:$(@(@($Job.WithoutTestProject) + $TheScriptSpecifications | Where-Object { $_ }) -join ',')" }
-    if ($Job.WithoutTestProject) { return "with-pct-tests-but:$($Job.WithoutTestProject)" }
+    if ($Job.RunsEveryTestProject) { return "every-but:$($TheScriptSpecifications -join ',')" }
     return 'with-pct-tests'
 }
 
@@ -186,14 +165,11 @@ function Get-CiTestProjectSelection($Job) {
 # jobs, only the test projects they run and what those reference, as building the solution took 3 minutes of a job.
 function Get-CiBuildScope($Job) { if ($Job.RunsTheScriptSpecifications) { 'test-projects' } else { 'solution' } }
 
-# What the job's dumps artifact is named after, unique in a run: its combinations, and its part of their test projects.
+# What the job's dumps artifact is named after, unique in a run: its combinations.
 # Artifact names may not contain a colon.
 function Get-CiDumpArtifactLabel($Job) {
     if ($Job.RunsTheScriptSpecifications) { return 'the-script-specifications' }
-    $label =@($Job.Combinations | ForEach-Object { (TextOfCiCombination $_) -replace ':', '-' }) -join '_'
-    if ($Job.OnlyTestProject) { $label += "-only-$(Split-Path -Leaf $Job.OnlyTestProject)" }
-    if ($Job.WithoutTestProject) { $label += "-without-$(Split-Path -Leaf $Job.WithoutTestProject)" }
-    return $label
+    return @($Job.Combinations | ForEach-Object { (TextOfCiCombination $_) -replace ':', '-' }) -join '_'
 }
 
 # The values a choice is made from, such as each persistence layer, as the full matrix spells them, from a list separated
@@ -234,7 +210,7 @@ function Select-CiMatrixJobs([string]$PersistenceLayers, [string]$Transports, [s
     foreach ($operatingSystem in @($chosenJobs | ForEach-Object OperatingSystem | Select-Object -Unique)) {
         $platformJobs = @(Select-CiCombinationJobs ($chosenJobs | Where-Object OperatingSystem -eq $operatingSystem))
         if ($platformJobs.Count -gt 0 -and -not ($platformJobs | Where-Object RunsEveryTestProject)) {
-            @($platformJobs | Where-Object { -not $_.OnlyTestProject })[0].RunsEveryTestProject = $true
+            $platformJobs[0].RunsEveryTestProject = $true
         }
     }
     $chosenJobs

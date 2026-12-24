@@ -4,7 +4,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Tessaging.Tests.Infrastructure.Wiring;
+using Compze.Tests.Infrastructure.Endpoints;
 using Compze.Tests.Common.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;

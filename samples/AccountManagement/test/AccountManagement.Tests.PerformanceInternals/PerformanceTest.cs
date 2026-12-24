@@ -14,7 +14,7 @@ using System.Collections.Concurrent;
 using Compze.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Must;
-using Compze.Tessaging.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.Endpoints;
 using Compze.Tessaging.Typermedia;
 using Compze.Tests.Common.Matrix;
 

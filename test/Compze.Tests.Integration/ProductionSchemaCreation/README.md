@@ -12,8 +12,8 @@ tables beside the endpoint's. Those of the endpoint's own tables are in Compze.T
 
 Others elsewhere create schemas as production does too:
 
-- `WithEveryThreadPoolThreadHeld.The_schema_creation_of_an_empty_domain_database` and `The_memory_image_state_store_stored_in_tables.on_an_empty_domain_database`,
-  which first use the database while every thread-pool thread is held. `CodePolicies.EveryThreadPoolThreadHeldNamespacePolicy` checks their namespace.
+- `WithAnExhaustedThreadPool.The_schema_creation_of_an_empty_domain_database` and `The_memory_image_state_store_stored_in_tables.on_an_empty_domain_database`,
+  which first use the database while the thread pool is exhausted. `CodePolicies.ExhaustedThreadPoolNamespacePolicy` checks their namespace.
 
 Every other specification's pool sets its databases' schemas up as it reserves them, and numbers Tessaging's tables, such
 as `E1_InboxTessages`, instead of naming them after their endpoints.

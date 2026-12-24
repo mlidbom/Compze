@@ -20,4 +20,4 @@ standards already ban "claims that something is settled forever".
 
 **How to apply:** when the sweep runs, grep for hedges like "degrades", "corner", "acceptable", "by design"
 near known-costly behavior; judge each against "would Magnus call this a bug?"; never delete the information —
-convert it to a todo:urgent that names the bug and the fix directions. Related: [[tessaging-reliability-effort]].
+convert it to a todo:urgent that names the bug and the fix directions.

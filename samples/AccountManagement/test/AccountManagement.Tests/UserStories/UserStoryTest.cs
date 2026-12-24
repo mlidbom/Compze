@@ -3,7 +3,7 @@ using AccountManagement.UserStories.Scenarios;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.Endpoints;
 using Compze.Tests.Common.Matrix;
 using Compze.Tests.Infrastructure;
 

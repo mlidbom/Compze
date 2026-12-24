@@ -11,30 +11,23 @@
       <None Include="$(MSBuildProjectExtensionsPath)/project.assets.json" Link="CodePolicyRestoreGraph.json" CopyToOutputDirectory="PreserveNewest" />
    </ItemGroup>
    <ItemGroup>
+      <PackageReference Include="Compze.Hosting.Testing" Version="$(CompzeTessagingVersion)" />
+      <PackageReference Include="Compze.Tessaging.Hosting.Testing" Version="$(CompzeTessagingVersion)" />
+      <PackageReference Include="Compze.Tessaging" Version="$(CompzeTessagingVersion)" />
+   </ItemGroup>
+   <ItemGroup>
       <ProjectReference Include="..\Compze.SerializedDataMigrations.Specifications\Compze.SerializedDataMigrations.Specifications.csproj" />
       <ProjectReference Include="..\Compze.StoredFormats.Specifications\Compze.StoredFormats.Specifications.csproj" />
-      <ProjectReference Include="..\Compze.Tessaging.Abstractions.Specifications\Compze.Tessaging.Abstractions.Specifications.csproj" />
-      <ProjectReference Include="..\Compze.Tessaging.IntegrationSpecifications\Compze.Tessaging.IntegrationSpecifications.csproj" />
-      <ProjectReference Include="..\Compze.Tessaging.InternalSpecifications\Compze.Tessaging.InternalSpecifications.csproj" />
-      <ProjectReference Include="..\Compze.Tessaging.PerformanceSpecifications\Compze.Tessaging.PerformanceSpecifications.csproj" />
-      <ProjectReference Include="..\Compze.Tessaging.SerializedDataMigrations.Specifications\Compze.Tessaging.SerializedDataMigrations.Specifications.csproj" />
-      <ProjectReference Include="..\Compze.Tessaging.Specifications\Compze.Tessaging.Specifications.csproj" />
-      <ProjectReference Include="..\Compze.Tessaging.StoredFormats.Specifications\Compze.Tessaging.StoredFormats.Specifications.csproj" />
-      <ProjectReference Include="..\Compze.Tessaging.Tests.Infrastructure\Compze.Tessaging.Tests.Infrastructure.csproj" />
-      <ProjectReference Include="..\Compze.Tests.AcrossMachines.Lab\Compze.Tests.AcrossMachines.Lab.csproj" />
       <ProjectReference Include="..\Compze.Tests.Benchmarks\Compze.Tests.Benchmarks.csproj" />
       <ProjectReference Include="..\Compze.Tests.Common\Compze.Tests.Common.csproj" />
       <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
+      <ProjectReference Include="..\Compze.Tests.Infrastructure.Endpoints\Compze.Tests.Infrastructure.Endpoints.csproj" />
       <ProjectReference Include="..\Compze.Tests.Integration\Compze.Tests.Integration.csproj" />
       <ProjectReference Include="..\Compze.Tests.Performance.Internals\Compze.Tests.Performance.Internals.csproj" />
       <ProjectReference Include="..\Compze.Tests.ScratchPad\Compze.Tests.ScratchPad.csproj" />
       <ProjectReference Include="..\Compze.Tests.Unit\Compze.Tests.Unit.csproj" />
       <ProjectReference Include="..\Compze.Teventive.Specifications\Compze.Teventive.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Teventive.TeventStore.InternalSpecifications\Compze.Teventive.TeventStore.InternalSpecifications.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Hosting.Testing\Compze.Hosting.Testing.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Tessaging.Abstractions.Analyzers\Compze.Tessaging.Abstractions.Analyzers.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Tessaging.Hosting.Testing\Compze.Tessaging.Hosting.Testing.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive.CodeFixes\Compze.Teventive.CodeFixes.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore\Compze.Teventive.MemoryImageStateStore.csproj" />
@@ -57,6 +50,7 @@
       <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
    </ItemGroup>
    <ItemGroup>
+      <PackageReference Include="Compze.Threading.Testing" Version="$(CompzeThreadingTestingVersion)" />
       <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
    </ItemGroup>
    <ItemGroup>

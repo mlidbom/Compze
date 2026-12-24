@@ -217,7 +217,7 @@ at exact versions. So the ways out are:
   repository, its `EachSqlLayerTheoryAttribute` reads Compze's combinations file. `EveryThreadPoolThreadHeldNamespacePolicy`
   counts its copy of `EveryThreadPoolThreadHeld`.
 - **Much of what Compze.Sql promises is specified only through Compze's integration tests:** among others
-  `WithOneConnectionPerDatabase`, `WithEveryThreadPoolThreadHeld`, `ProductionSchemaCreation` and the memory image state
+  `WithOneConnectionPerDatabase`, `WithAnExhaustedThreadPool`, `ProductionSchemaCreation` and the memory image state
   store's and endpoint handover's tests in Compze.Tests.Integration. They stay in Compze. A release of Compze.Sql would be
   verified by its own suite only, so that suite needs black-box specifications of the public API above first.
 - **Code policies:** `CodePolicies.DirectReaderExecutionPolicy` and `NpgsqlCommandExecuteReaderPolicy` hold the backends

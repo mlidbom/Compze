@@ -44,7 +44,7 @@ synchronous waiter needs a pool thread to be woken, which Compze's PostgreSQL co
 Fixed 2026-12-03 on branch `tessaging-synchronous-calls` (topic `274330df508746019883f3673acaf4b2`): Tessaging's
 synchronous remote calls, `IRemotableTypermediaNavigator.Post` and `Get` and `NavigationSpecification.NavigateOn`, which
 need no pool thread now over named pipes and TCP. Discovery still runs on the pool: a `todo:` at
-`TessagingRouter.ReconcileLoopAsync` says so. The same work built the helper that holds the pool, `Threading.EveryThreadPoolThreadHeld` in Compze.Tests.Infrastructure.
+`TessagingRouter.ReconcileLoopAsync` says so. The same work built what proves a call free of the pool, published since 2026-12-24 as `Testing.ExhaustedThreadPool` in Compze.Threading.Testing.
 
 Fixed 2026-12-03 on branch `synchronous-publishing` (topics `475f0f43cf5e4d8a8340058093a45a76` and
 `1072e44eed7d471b9258b1dda96f180d`): a synchronous call runs only handlers registered in their synchronous form, and
@@ -94,10 +94,10 @@ possibly the strange errors, which the commit doesn't describe.
    its reason, and a `todo:urgent` unless it is surely safe. The waits through `TaskBX.WaitUnwrappingException` and
    `ResultUnwrappingException`, which the analyzer can't see, have a `todo:urgent` at each call; a new call of them is
    not flagged.
-2. **Done 2026-12-03: pool-held specifications for each synchronous surface and operation,** in the namespace
-   `WithEveryThreadPoolThreadHeld` of Compze.Tessaging.IntegrationSpecifications, of Compze.Tests.Integration and of Compze.DbPool.Tests, whose `README.md` holds the
-   checklist: each surface and operation on each persistence layer and OS, and each stall's cause and topic. A code
-   policy requires every such specification to be there. Each runs its call with `Threading.EveryThreadPoolThreadHeld`, whose timeout names
+2. **Done 2026-12-03: specifications with an exhausted thread pool for each synchronous surface and operation,** in a
+   namespace of their own of Compze.Tests.Integration, `WithAnExhaustedThreadPool`, of Compze.Tessaging.IntegrationSpecifications and of
+   Compze.DbPool.Tests, whose `README.md` holds the checklist: each surface and operation on each persistence layer and OS, and each stall's cause and topic. A code
+   policy requires every such specification to be there. Each runs its call with `Testing.ExhaustedThreadPool`, and its timeout names
    the stack the call waited in.
 3. **The fixes** of what the policy and the specifications find. Found 2026-12-03: the document db's PostgreSQL writes
    (fixed the same day, topic `0d90b1f6553f49d4ba45313bb623533c`), and the race in Linux's sockets above. Confirmed with

@@ -5,7 +5,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Tessaging.Tests.Infrastructure.Wiring;
+using Compze.Tests.Infrastructure.Endpoints;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore;
 using Compze.Teventive.TeventStore.Abstractions;

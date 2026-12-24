@@ -105,3 +105,6 @@ Compze.Tessaging.Testing                            -> Compze.Serialization.Test
 Compze.Teventive.MemoryImageStateStore.Testing      -> Compze.Serialization.Testing
 Compze.Teventive.Tessaging.Testing                  -> Compze.Serialization.Testing
 Compze.Teventive.TeventStore.Testing                -> Compze.Serialization.Testing
+
+# ── Compze.Contracts was for Compze's own code, so its successor is an Internals package (2026-12-24) ──
+Compze.Contracts                                    -> Compze.Internals.Contracts

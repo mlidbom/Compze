@@ -80,16 +80,9 @@ the `compze-dbpool-service` tool. Compze's tests borrow databases through the pr
 
 ---
 
-### Tessaging
-> Type-based messaging (Typermedia) + Teventive programming.
-
-This is the largest sub-product, and the one that composes everything else.
-
-- `src/Compze.Tessaging` — messaging infrastructure
-- `src/Compze.Teventive.TeventStore` — the tevent store
-- `src/Compze.Tessaging.Hosting.Testing` — testing host
-- **Dependencies**: Nearly everything — Contracts, Functional, Sql, DI, Logging, SystemBX, ThreadingBX, Serialization, Testing, DbPool
-- **Done since**: Teventive is extracted as a top-level sub-product (`Compze.Teventive`). Typermedia was extracted too, then deliberately re-merged (2026-07-17): `Compze.Tessaging` is the paradigm project carrying both siblings - see src/Compze.Tessaging/dev_docs/DONE/tessaging-migration-plan.md.
+### Tessaging: the fproj Compze.Tessaging
+> Type-routed messaging, between endpoints and within one process, and typermedia APIs. Its own fproj since 2026-12-24,
+> `mlidbom/Compze.Tessaging`, with Compze.Hosting. Compze takes its packages at `CompzeTessagingVersion`.
 
 ---
 
@@ -121,12 +114,10 @@ These projects currently span multiple sub-products. Over time, tests should mig
 | Project | Current Role | Natural Home |
 |---------|-------------|-------------|
 | `test/Compze.Tests.Infrastructure` | The neutral part of the test infrastructure: XUnit attributes, UniversalTestBase, PCT. Uses no part of Compze | Each fproj has its own copy |
-| `test/Compze.Tessaging.Tests.Infrastructure` | Tessaging's part: endpoint hosts, clients, registries, stand-ins for peers. Uses no store | Tessaging |
+| `test/Compze.Tests.Infrastructure.Endpoints` | What the stores' specifications compose endpoints and in-process engines with, on Tessaging's packages | Teventive and the document db |
 | `test/Compze.Tests.Common` | The stores' part: the tevent store's and the document db's layers, and what their tests share | Teventive and the document db |
 | `test/Compze.Tests.Unit` | Mixed unit tests | Decompose into per-sub-product test projects |
-| `test/Compze.Tessaging.IntegrationSpecifications` | Tessaging's integration specifications, with no store | Tessaging |
 | `test/Compze.Tests.Integration` | The stores' integration tests, some with endpoints | Teventive and the document db |
-| `test/Compze.Tessaging.PerformanceSpecifications` | Tessaging's performance tests | Tessaging |
 | `test/Compze.Tests.Performance.Internals` | The other performance tests | Decompose — the stores', and some of Compze.Threading's and Compze.Internals.SystemBX's |
 | `test/Compze.Tests.CodePolicies` | Policy enforcement across all projects | Stays at root (references everything by design) |
 | `test/Compze.Tests.ScratchPad` | Experimental/scratch | Stays at root |

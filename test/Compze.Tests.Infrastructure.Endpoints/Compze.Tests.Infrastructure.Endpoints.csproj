@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <IsPackable>false</IsPackable>
+      <IsTestProject>false</IsTestProject>
+   </PropertyGroup>
+   <!-- What the specifications of the stores compose endpoints and in-process engines with, on the matrix row's components. A csproj of its own,
+        apart from Compze.Tests.Infrastructure, so that only specifications that have an endpoint or an engine take Tessaging. -->
+   <ItemGroup>
+      <PackageReference Include="Compze.Hosting" Version="$(CompzeTessagingVersion)" />
+      <PackageReference Include="Compze.Tessaging.Hosting.Testing" Version="$(CompzeTessagingVersion)" />
+      <PackageReference Include="Compze.Tessaging.MicrosoftSql" Version="$(CompzeTessagingVersion)" />
+      <PackageReference Include="Compze.Tessaging.MySql" Version="$(CompzeTessagingVersion)" />
+      <PackageReference Include="Compze.Tessaging.PostgreSql" Version="$(CompzeTessagingVersion)" />
+      <PackageReference Include="Compze.Tessaging" Version="$(CompzeTessagingVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
+   </ItemGroup>
+</Project>

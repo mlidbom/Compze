@@ -12,4 +12,4 @@ During the namespace-flattening sweep (dropping `.Abstractions`) I moved the tes
 
 **Why:** Deep, browsable namespace hierarchies are a stated goal of the code standards (cater to the human mind). A flattening sweep whose purpose is removing ONE stale segment must not also dissolve purposeful grouping segments as collateral.
 
-**How to apply:** When a sweep rewrites namespaces, treat each existing sub-namespace as deliberate grouping to preserve (or improve into a better-named group) — never merge it upward unless that merge is itself the requested change. A complex family of related types (like the tessage type interface hierarchy) is exactly what deserves its own dedicated namespace. See [[structure-strategy-effort]].
+**How to apply:** When a sweep rewrites namespaces, treat each existing sub-namespace as deliberate grouping to preserve (or improve into a better-named group) — never merge it upward unless that merge is itself the requested change. A complex family of related types (like the tessage type interface hierarchy) is exactly what deserves its own dedicated namespace.
