@@ -38,7 +38,8 @@ A taggregate that [inherits another](taggregate-inheritance.md) publishes the ot
 extends the other's root, such as `ICatTevent : IAnimalTevent`, and its tevent classes derive from the other's.
 
 The levels of a tevent hierarchy may drop their `I`, and are visible nested types: the analyzers turn off the .NET SDK's
-warnings about those, CA1715 and CA1034, for them, and CA1812 for the wrapper tevent classes, whose instances Compze makes.
+warnings about those, CA1715 and CA1034, for them, CA1040 (avoid empty interfaces) for every tevent interface, which may say all
+there is to say by its type, and CA1812 for the wrapper tevent classes, whose instances Compze makes.
 Every other warning of those kinds stands.
 
 ## The warnings of the tevent interfaces

@@ -18,7 +18,7 @@ namespace Compze.Teventive.Specifications.TestInfrastructure;
 /// <summary>
 /// Code a consumer of Compze.Teventive writes, compiled as the consumer's build compiles it: with the analyzers Compze.Teventive's and<br/>
 /// Compze.Tessaging.Abstractions' packages give their consumers' compilers, and with the .NET SDK's warnings that the structure of<br/>
-/// tevents breaks on purpose turned on: CA1715, CA1034 and CA1812, which the SDK's default analysis level leaves off. The warnings of the<br/>
+/// tevents breaks on purpose turned on: CA1040, CA1715, CA1034 and CA1812, which the SDK's default analysis level leaves off. The warnings of the<br/>
 /// structure of tevents, CompzeTeventive0001 to CompzeTeventive0014, are on by default.
 /// </summary>
 /// <remarks>
@@ -29,7 +29,7 @@ namespace Compze.Teventive.Specifications.TestInfrastructure;
 static class ConsumerBuild
 {
    const string TeventStructureDiagnosticPrefix = "CompzeTeventive";
-   static readonly ImmutableArray<string> RelevantSdkWarningIds = ["CA1715", "CA1034", "CA1812"];
+   static readonly ImmutableArray<string> RelevantSdkWarningIds = ["CA1040", "CA1715", "CA1034", "CA1812"];
    static readonly ImmutableArray<string> TeventStructureWarningIds = [..Enumerable.Range(1, 14).Select(it => $"{TeventStructureDiagnosticPrefix}{it:D4}")];
 
    /// <summary>
@@ -116,7 +116,7 @@ static class ConsumerBuild
          .Select(it => it.GetMessage(System.Globalization.CultureInfo.InvariantCulture))];
 
    /// <summary>
-   /// Each warning of the .NET SDK's CA1715, CA1034 and CA1812 that compiling <paramref name="code"/> gives, in the order of the code, and<br/>
+   /// Each warning of the .NET SDK's CA1040, CA1715, CA1034 and CA1812 that compiling <paramref name="code"/> gives, in the order of the code, and<br/>
    /// of their ids where two are at the same code:<br/>
    /// its id and the code it is reported at, followed by <c>warns</c>, or by <c>is suppressed</c> when an analyzer of the package<br/>
    /// suppresses it, so that the consumer's build doesn't show it: <c>CA1715 at Renamed is suppressed</c>.
@@ -168,7 +168,7 @@ static class ConsumerBuild
    static string GetDiagnosticSource(Diagnostic warning, string source) => source.Substring(warning.Location.SourceSpan.Start, warning.Location.SourceSpan.Length);
 
    /// <summary>
-   /// The analyzers of the .NET SDK that report CA1715, CA1034 and CA1812, from the SDK's code-quality analyzers the build copies beside<br/>
+   /// The analyzers of the .NET SDK that report CA1040, CA1715, CA1034 and CA1812, from the SDK's code-quality analyzers the build copies beside<br/>
    /// the specifications, and the analyzers of Compze.Teventive's and Compze.Tessaging.Abstractions' packages, from their assemblies<br/>
    /// beside the specifications: each loaded as a compiler loads it.
    /// </summary>

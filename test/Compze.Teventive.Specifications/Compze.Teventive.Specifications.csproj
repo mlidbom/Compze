@@ -20,7 +20,7 @@
    <!-- What the specifications of the analyzers and the code fix that Compze.Teventive's and Compze.Tessaging.Abstractions' packages give
         their consumers' compilers and IDEs compile and fix consumer code with: the consumer projects of
         Compze.Tests.Infrastructure.ConsumerProjects, and, beside the specifications, the packages' analyzers' and code fix's assemblies and
-        the .NET SDK's code-quality analyzers, which every build of this project runs too, CA1715, CA1034 and CA1812 among them. -->
+        the .NET SDK's code-quality analyzers, which every build of this project runs too, CA1040, CA1715, CA1034 and CA1812 among them. -->
    <ItemGroup>
       <ProjectReference Include="..\Compze.Tests.Infrastructure.ConsumerProjects\Compze.Tests.Infrastructure.ConsumerProjects.csproj" />
    </ItemGroup>

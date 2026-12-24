@@ -11,7 +11,7 @@ public class still_warn_of
                                                     public interface UserTevent : ITaggregateTevent;
                                                     public interface Named;
                                                     """))
-     .Must().SequenceEqual(["CA1715 at UserTevent warns", "CA1715 at Named warns"]);
+     .Must().SequenceEqual(["CA1715 at UserTevent warns", "CA1040 at Named warns", "CA1715 at Named warns"]);
 
    [XF] public async Task a_nested_interface_without_its_I_that_is_no_level_below_the_level_it_is_nested_in() =>
       (await ConsumerBuild.GetSdkWarningsAsync("""
@@ -20,7 +20,11 @@ public class still_warn_of
                                                        interface NameRules;
                                                     }
                                                     """))
-     .Must().SequenceEqual(["CA1034 at NameRules warns", "CA1715 at NameRules warns"]);
+     .Must().SequenceEqual(["CA1034 at NameRules warns", "CA1040 at NameRules warns", "CA1715 at NameRules warns"]);
+
+   [XF] public async Task an_interface_without_members_that_is_no_tevent_interface() =>
+      (await ConsumerBuild.GetSdkWarningsAsync("public interface IMarker;"))
+     .Must().SequenceEqual(["CA1040 at IMarker warns"]);
 
    [XF] public async Task a_visible_nested_class_that_is_no_tevent_class_nested_in_the_tevent_class_it_derives_from() =>
       (await ConsumerBuild.GetSdkWarningsAsync(ConsumerCode.UserSource + """
