@@ -5,11 +5,9 @@ work on it. You decide what is yours to decide, and put the rest to Magnus.
 
 The other Compze.* fprojs are not yours: since 2026-12-19 each has a head of its own (Magnus): `utilities-head` for
 Compze.Utilities, `threading-head` for Compze.Threading, `di-head` for Compze.DependencyInjection, `ti-head` for
-Compze.TypeIdentifiers, `infra-head` for Compze.Infrastructure (the SQL building blocks, Compze.Sql.*, Logging and Serialization),
-`dbpool-head` for Compze.DbPool, `flexref-head` for Compze.Build.FlexRef and `isr-head` for
-Compze.Build.InternalizedSourceReferences. Compze consumes the first seven. What Compze needs of them goes to their head as
-a consumer's wish, and a breaking release of Utilities, Threading, DI, TypeIdentifiers, Infrastructure or DbPool is published
-only with Compze ready to move onto it right after.
+Compze.TypeIdentifiers, `infra-head` for Compze.Infrastructure (the SQL building blocks, Compze.Sql.*, Logging and Serialization)
+and `dbpool-head` for Compze.DbPool. Compze consumes them all. What Compze needs of them goes to their head as a consumer's
+wish, and a breaking release of any of them is published only with Compze ready to move onto it right after.
 
 
 
