@@ -201,7 +201,7 @@ Re-home concepts before restructuring — truthful names and homes first, wiring
 ## Phase 1 — Debris, defects, stale prose, safe renames *(mechanical, no design risk)*
 
 1. Delete the nine husk directories (seven `Compze.ServiceBus*`, `Compze.Tessaging.Hosting.AspNetCore`,
-   `Compze.Typermedia.Hosting.AspNetCore`) and the vestigial `Compze.Core` FlexRef blocks in the six csprojs
+   `Compze.Typermedia.Hosting.AspNetCore`) and the vestigial `Compze.Core` references in the six csprojs
    (a stale-nupkg hazard), plus the two stale `// Compze.Core` comments.
 2. Fix the two Typermedia defects: `TypermediaRouter.RebuildRouteTables`'s `Dictionary.Add` crash-loop
    becomes the TessageBus policy (a duplicate route is a diagnosable send-time condition, decommission the

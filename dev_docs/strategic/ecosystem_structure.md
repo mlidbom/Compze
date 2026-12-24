@@ -98,7 +98,7 @@ This is the largest sub-product, and the one that composes everything else.
 These are published as NuGet packages (since other Compze packages depend on them), but are **not intended as standalone offerings for external consumers**. They use the `Compze.Internals.*` naming prefix to clearly signal this. The API may change without notice. A future analyzer will prohibit client code from referencing `Compze.Internals.*` namespaces.
 
 ### Core
-Core was designed around minimizing project count to avoid overloading Visual Studio. FlexRef + partial solutions solve that problem far better. **Done since**: Core has been dissolved — the taggregate/tevent interfaces live in Teventive and `Compze.Abstractions`, tommand/tuery routing in Tessaging and Typermedia.
+Core was designed around minimizing project count to avoid overloading Visual Studio. **Done since**: Core has been dissolved — the taggregate/tevent interfaces live in Teventive and `Compze.Abstractions`, tommand/tuery routing in Tessaging and Typermedia.
 
 ### Sql and Logging: the fproj Compze.Infrastructure
 > For building Compze components: the SQL plumbing Compze's stores are built on, the domain database declarations that

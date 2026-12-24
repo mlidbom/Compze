@@ -21,13 +21,11 @@ dotnet sln CompzeForNCrunch.sln add <all projects from slnx>
 Copy-Item Compze.v3.ncrunchsolution CompzeForNCrunch.v3.ncrunchsolution
 ```
 
-The `.ncrunchsolution` copy is required so NCrunch picks up `CustomBuildProperties` (like `UsePackageReference_Compze_Utilities = true`).
+The `.ncrunchsolution` copy is required so NCrunch picks up the solution's settings, such as its engine modes.
 
-## The FlexRef + NuGet Restore Problem
+## NCrunch doesn't restore packages
 
-FlexRef.props only parses `.slnx` files (XML regex on `<Project Path="...">`). When building/restoring with a `.sln`, `_FlexRef_SolutionProjects` stays empty. Under NCrunch (`$(NCrunch) = 1`), slnx parsing is also skipped entirely.
-
-In both cases the `UsePackageReference_*` flags remain unset, which *should* default to `ProjectReference`. However, **NuGet restore uses the existing `project.assets.json`**. If that file was previously generated in a context where packages were resolved (e.g. a focused solution), it will contain stale `PackageReference` entries that fail if the packages aren't in the local feed.
+NCrunch builds with package restore disabled, and copies each project's `obj/project.assets.json` into its workspace as it is. When that file is missing, or older than a change to the project's references, the build fails, with errors such as "The type or namespace name … does not exist".
 
 ### Workaround: Restore via `.slnx` first
 
@@ -35,7 +33,7 @@ In both cases the `UsePackageReference_*` flags remain unset, which *should* def
 dotnet restore Compze.AllProjects.slnx
 ```
 
-This regenerates valid `project.assets.json` files with FlexRef evaluated correctly. After that, the NCrunch console tool run succeeds.
+This writes current `project.assets.json` files. After that, the NCrunch console tool run succeeds.
 
 ## Running Successfully
 
