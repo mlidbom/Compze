@@ -31,8 +31,9 @@ sealed class Sample
    ///<summary>What the store knows the value as: a type id, or a name that outlives renaming the class.</summary>
    internal string StoredAs { get; }
 
-   ///<summary>Whether the store knows the value by a type id, which names an assembly after a comma, rather than by a name.</summary>
-   //todo: ITypeMap.TryGetId throws for text that isn't shaped as a type id. Once Compze.TypeIdentifiers returns false for it, FindSampleType needs no check of the shape.
+   ///<summary>Whether <see cref="StoredAs"/> is shaped as a type id, which names an assembly after a comma, rather than as a name.</summary>
+   ///<remarks>The file doesn't say which it is. A name with a comma in it is taken for a type id, unless a value is listed by it. The type map<br/>
+   /// can't be asked instead: it throws for text that isn't shaped as a type id, so that corrupt stored data is noticed.</remarks>
    internal bool IsKnownByTypeId => StoredAs.Contains(',', StringComparison.Ordinal);
 
    ///<summary>The .NET name of the value's type when it was written: for whoever reads the file.</summary>
