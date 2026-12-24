@@ -421,7 +421,7 @@ production the wait is one commit's.
 
 - **The prototype,** on the branch `in-order-per-key-prototype`, measured by `OrderOfHandlingThroughputMeasurements`, a
   test class beside the exactly-once throughput performance test
-  (`test/Compze.Tests.Performance.Internals/Tessaging/ExactlyOnce/`). That test's own handler does nothing, and the
+  (`test/Compze.Tessaging.PerformanceSpecifications/ExactlyOnce/`). That test's own handler does nothing, and the
   order of handling can only matter when handlers take time, so these rounds vary the handler's time.
 - **A round:** a Sender publishes exactly-once tevents to a Receiver, each in a unit of work of its own, ten units of
   work at once, each key's tevents from one of them. The Receiver's handler waits a set time, as a handler that waits

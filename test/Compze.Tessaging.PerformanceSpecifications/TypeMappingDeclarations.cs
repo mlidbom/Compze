@@ -1,0 +1,21 @@
+using Compze.TypeIdentifiers;
+
+[assembly: AssemblyTypeMapper(typeof(Compze.Tessaging.PerformanceSpecifications.AssemblyTypeMapper))]
+
+namespace Compze.Tessaging.PerformanceSpecifications;
+
+#pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
+class AssemblyTypeMapper : IAssemblyTypeMapper
+{
+   public void Map(IAssemblyTypeMappingRegistrar map)
+   {
+      map.Map<Typermedia.PerformanceTestBase.MyRemoteTuery>("1061c1d5-f5cd-4885-88ad-1fd48d405ff0")
+         .Map<ExactlyOnce.ThroughputTommand>("90ab2e1f-707f-48dd-b2f6-532f9bb36697")
+         .Map<ExactlyOnce.IThroughputTevent>("b39949f3-976f-43af-a6e9-d7744e06c0f3")
+         .Map<ExactlyOnce.IThroughputTevent.Published>("8f6065eb-a9ec-44b8-87ac-4041fb69eaa3")
+         .Map<ExactlyOnce.ThroughputTevent>("57d43b78-5fd4-4d72-90f9-b89abf4ab4db")
+         .Map<ExactlyOnce.IKeyedThroughputTevent>("0d6f7a51-2f0c-4a5e-9a0b-6f1f6b3c8e01")
+         .Map<ExactlyOnce.IKeyedThroughputTevent.Published>("4b9d1c73-8e2a-4f6d-b1c5-2a7e9d0f3b02")
+         .Map<ExactlyOnce.KeyedThroughputTevent>("9c3e5f17-6a4b-4d8c-a2e1-7b0c4d5e6f03");
+   }
+}

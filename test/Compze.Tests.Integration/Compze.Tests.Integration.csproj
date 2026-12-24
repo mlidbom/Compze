@@ -2,14 +2,7 @@
    <PropertyGroup>
       <Nullable>enable</Nullable>
       <IsPackable>false</IsPackable>
-      <!-- Its tests start Compze.Tests.SameMachine.EndpointHostProcess from that project's own output folder: C-Test, which
-           skips a test assembly when its inputs are unchanged since it passed, counts that folder's files among its inputs. -->
-      <CompzeTestsReadTheOutputFolderOf>Compze.Tests.SameMachine.EndpointHostProcess</CompzeTestsReadTheOutputFolderOf>
    </PropertyGroup>
-   <ItemGroup>
-      <!-- For a generic host, as an application hosts a container through Compze's service provider factories. -->
-      <FrameworkReference Include="Microsoft.AspNetCore.App" />
-   </ItemGroup>
    <ItemGroup>
       <ProjectReference Include="..\Compze.Tessaging.Tests.Infrastructure\Compze.Tessaging.Tests.Infrastructure.csproj" />
       <ProjectReference Include="..\Compze.Tests.Common\Compze.Tests.Common.csproj" />
@@ -30,17 +23,12 @@
       <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
       <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
       <PackageReference Include="NCrunch.Framework" Version="5.11.0" />
-      <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+      <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
          <PrivateAssets>all</PrivateAssets>
          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       </PackageReference>
       <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
       <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
-   </ItemGroup>
-   <ItemGroup>
-      <!-- The endpoint host process, referenced so the multi-process specifications can locate its built executable and share its
-           tessage types. -->
-      <ProjectReference Include="..\Compze.Tests.SameMachine.EndpointHostProcess\Compze.Tests.SameMachine.EndpointHostProcess.csproj" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />

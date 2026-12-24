@@ -15,8 +15,12 @@
       <ProjectReference Include="..\Compze.Serialization.Testing.Specifications\Compze.Serialization.Testing.Specifications.csproj" />
       <ProjectReference Include="..\Compze.SerializedDataMigrations.Specifications\Compze.SerializedDataMigrations.Specifications.csproj" />
       <ProjectReference Include="..\Compze.StoredFormats.Specifications\Compze.StoredFormats.Specifications.csproj" />
+      <ProjectReference Include="..\Compze.Tessaging.IntegrationSpecifications\Compze.Tessaging.IntegrationSpecifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.InternalSpecifications\Compze.Tessaging.InternalSpecifications.csproj" />
+      <ProjectReference Include="..\Compze.Tessaging.PerformanceSpecifications\Compze.Tessaging.PerformanceSpecifications.csproj" />
+      <ProjectReference Include="..\Compze.Tessaging.SerializedDataMigrations.Specifications\Compze.Tessaging.SerializedDataMigrations.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.Specifications\Compze.Tessaging.Specifications.csproj" />
+      <ProjectReference Include="..\Compze.Tessaging.StoredFormats.Specifications\Compze.Tessaging.StoredFormats.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.Testing.Specifications\Compze.Tessaging.Testing.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.Tests.Infrastructure\Compze.Tessaging.Tests.Infrastructure.csproj" />
       <ProjectReference Include="..\Compze.Tests.AcrossMachines.Lab\Compze.Tests.AcrossMachines.Lab.csproj" />
@@ -45,7 +49,7 @@
    <ItemGroup>
       <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
       <PackageReference Include="NCrunch.Framework" Version="5.11.0" />
-      <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+      <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
          <PrivateAssets>all</PrivateAssets>
          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       </PackageReference>

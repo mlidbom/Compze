@@ -3,14 +3,12 @@ using Compze.DependencyInjection.Abstractions;
 
 namespace Compze.Tests.Benchmarks.Serialization;
 
-///<summary>The serializers Compze's components build on Compze's serializer, which are internal: a test project may reach internals only if<br/>
+///<summary>The serializers Compze's stores build on Compze's serializer, which are internal: a test project may reach internals only if<br/>
 /// its name says Internals (the code policy TestProjectInternalsVisibleToPolicy), so the benchmarks reach them by reflection.</summary>
 static class InternalSerializers
 {
    internal static readonly Type SnapshotSerializer = GetSerializerType("Compze.Teventive.MemoryImageStateStore._internal.TaggregateSnapshotSerializer, Compze.Teventive.MemoryImageStateStore");
    internal static readonly Type DocumentDbSerializer = GetSerializerType("Compze.DocumentDb._internal.DocumentDbSerializer, Compze.DocumentDb");
-   internal static readonly Type TypermediaSerializer = GetSerializerType("Compze.Tessaging.Typermedia._private.TypermediaSerializer, Compze.Tessaging");
-   internal static readonly Type TessagingSerializer = GetSerializerType("Compze.Tessaging.TessageBus._internal.TessagingSerializer, Compze.Tessaging");
    internal static readonly Type TeventStoreSerializer = GetSerializerType("Compze.Teventive.TeventStore._internal.TeventStoreSerializer, Compze.Teventive.TeventStore");
 
    ///<summary>Registers the <paramref name="serializer"/> with <paramref name="registrar"/>, as its component does.</summary>
