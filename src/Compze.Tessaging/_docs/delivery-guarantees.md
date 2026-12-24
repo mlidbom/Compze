@@ -42,6 +42,8 @@ handles it in a transaction that also records that it was handled, so its handle
 - **A subscriber that is down gets it when it returns.** An exactly-once tevent goes to every endpoint whose
   subscription the publisher *knows*, not only to those connected when it is published. An endpoint knows every
   other endpoint it has discovered, connected or not, with what that endpoint handles and subscribes to: its *known peers*.
+  What it publishes before it has discovered a subscriber at all isn't stored for that subscriber, unless it requires it:
+  see [Required endpoints](#required-endpoints).
 - **A tommand is bound to one receiver when it is sent:** the endpoint that handles its type and is connected, or else
   the one known endpoint that handles it. When that endpoint is down, the tommand waits for it.
 - **In order.** What one endpoint sends another, tevents and tommands alike, the other receives in order, across restarts
@@ -114,7 +116,7 @@ away.
   new instance of the publisher. The subscriber finishes with the old instance before it handles anything of the new
   one: it handles the one tevent the old instance may still be delivering, or sees the old instance's connection
   close, or waits for it at most ten seconds on the subscriber's registered `TimeProvider`.
-- **What can be lost:** what was published before a subscriber was first discovered, the one tevent being delivered when a
+- **What can be lost:** what was published before a subscriber that the publisher doesn't require was first discovered, the one tevent being delivered when a
   delivery fails, what is queued when the publisher's process ends, and what an old instance of the publisher still
   delivers once the subscriber has gone on to a new one. A failed delivery pauses the queue until the subscriber
   responds again: the tevents behind the lost one are delivered, in order, never skipped.
@@ -123,14 +125,54 @@ away.
 
 Two declarations adjust this for chosen endpoints:
 
-- **`RequiredPeers`:** endpoints this one requires. Everything published before a required endpoint is first discovered is
-  held for it, so tevents aren't lost to the moments it takes the endpoints to find each other at startup.
+- **`RequiredPeers`** lists endpoints that everything published is held for until they are discovered: see
+  [Required endpoints](#required-endpoints).
 - **`UnqueuedPeers`** lists subscribers for which the publisher queues nothing while they are away. A subscriber
   detached when the publisher reserves queue space misses that publication, even if it reconnects before commit.
   Detaching discards its unsent queue. A failed send discards the tevent in flight and its queued tail.
 
 The publisher reserves space before serializing. If every candidate declines, it skips serialization. Any number of
 accepting peers share one serialization inside the publishing transaction. Local handlers still participate.
+
+## Required endpoints
+
+A publisher delivers a tevent to the endpoints that it knows subscribe to it. It knows nothing of an endpoint that it has
+yet to discover, such as one deployed for the first time. And of one that was down when the publisher started, it knows only what that
+endpoint subscribed to before, which its next version may add to. An endpoint names those it can't do without in `RequiredPeers`, in its
+declaration, or with `RequirePeers`, on its builder:
+
+[!code-csharp[](delivery-guarantees.cs#requiring_an_endpoint)]
+
+**Each time the publisher starts, it holds every tevent it publishes for each required endpoint, until it discovers that
+endpoint.** Then it delivers, in order, those that the endpoint subscribes to, and drops the rest. So it doesn't matter
+which of the two starts first. Publishing never waits for a required endpoint, and each required endpoint is on its own: one that is
+missing holds up nothing for the others.
+
+| | Exactly-once tevents | Best-effort tevents |
+|---|---|---|
+| **Held** | in the publisher's outbox, stored in the publishing transaction | in memory |
+| **When the publisher restarts** | stay held | are lost |
+| **How many** | without a limit. The log warns at 1,000 for an endpoint, and at each tenfold of that | at most 10,000 for an endpoint, as [above](#best-effort-delivery) |
+
+- **From the discovery until the publisher restarts,** a required endpoint is a known peer like any other. What it subscribes to is
+  decided when a tevent is published, also while it is down.
+- **The first discovery after the publisher's start settles what the endpoint gets of what was held.** Say that Shop requires
+  Billing, that both are replaced by new versions, one after the other, and that only the new Billing subscribes to
+  `OrderShipped`. If Shop is replaced first, the new Shop discovers the old Billing, which still runs. The old Billing doesn't
+  subscribe to `OrderShipped`, so Shop drops those that it held, and stores no more of them for Billing until it discovers the new one. If Billing is
+  replaced first, it gets every `OrderShipped` that the new Shop publishes.
+- **Require an endpoint that will come.** What is held for one that never does stays stored, and grows. The next version
+  can stop requiring it: then nothing more is held for it. What is held already stays until the endpoint is discovered, or until
+  [you delete it](administration.md#tevents-held-for-a-required-endpoint).
+
+## The types a publisher must know
+
+A subscription names a type by its [type id](~/docs/type-ids.md). A publisher ignores a subscription to an id that it doesn't
+map, since it could be to a type that it never publishes.
+
+**So when a type is merged into another, its publishers must go on mapping the old id,** with `ReadRetiredTypeAs`, for as long as
+any subscriber may run a version from before the merge. Such a subscriber still asks for the old id. A publisher that no longer
+maps it sends that subscriber none of the tevents, and says nothing: neither endpoint can tell that something is missing.
 
 ## Refreshing a subscriber after a gap
 

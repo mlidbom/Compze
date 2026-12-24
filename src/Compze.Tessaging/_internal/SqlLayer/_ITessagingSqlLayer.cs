@@ -79,12 +79,40 @@ interface ITessagingSqlLayer
       ///<summary>Every tessage bound to <paramref name="endpointId"/> and not yet received: those the outbox's numbering has numbered,<br/>
       /// the endpoint's recovery backlog, in the pair's delivery stream sequence order, so that recovery re-establishes in-order<br/>
       /// delivery; and those it has yet to number, with no sequence number. Stranded tessages are excluded — a stranded tommand<br/>
-      /// waits for explicit resolution (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>), never for delivery.</summary>
+      /// waits for explicit resolution (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>), never for delivery. So are the tevents held<br/>
+      /// for the endpoint (<see cref="GetHeldTeventsAsync"/>), which aren't bound to it.</summary>
       Task<IReadOnlyList<UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken);
 
       ///<summary>How many undelivered tessages of each type that is gone from this deployment there are for each receiver, stranded ones not counted,<br/>
       /// and the SQL that deletes them. None of them can be sent: loading the receiver's backlog fails on the first.</summary>
       Task<UndeliveredTessagesOfGoneTypes> GetUndeliveredTessagesOfGoneTypesAsync(CancellationToken cancellationToken);
+
+      ///<summary>Stores <paramref name="typeClosure"/>, for the tevents held with it to refer to, unless it is stored already: one<br/>
+      /// statement, in the ambient transaction if there is one.</summary>
+      void StoreTypeClosure(TeventTypeClosure typeClosure);
+
+      ///<summary>The type ids of the stored <see cref="TeventTypeClosure"/> with <paramref name="typeClosureId"/>: none if it isn't stored.</summary>
+      Task<IReadOnlyList<string>> GetTypeClosureTypeIdsAsync(Guid typeClosureId, CancellationToken cancellationToken);
+
+      ///<summary>How many tevents are held for each peer that any are held for.</summary>
+      Task<IReadOnlyList<(EndpointId PeerId, long Count)>> CountHeldTeventsAsync(CancellationToken cancellationToken);
+
+      ///<summary>At most <paramref name="maxCount"/> of the tevents held for <paramref name="peerId"/>, in no particular order.</summary>
+      ///<remarks>Returns every tevent whose mark was committed before the call, unless there are more than <paramref name="maxCount"/>. One<br/>
+      /// that commits meanwhile may be left out.</remarks>
+      Task<IReadOnlyList<HeldTevent>> GetHeldTeventsAsync(EndpointId peerId, int maxCount, CancellationToken cancellationToken);
+
+      ///<summary>Those of the tevents <paramref name="tessageIds"/> that are held for <paramref name="peerId"/>.</summary>
+      Task<IReadOnlyList<HeldTevent>> GetHeldTeventsAmongAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
+
+      ///<summary>Deletes the marks that hold <paramref name="tessageIds"/> for <paramref name="peerId"/>: their dispatching rows are then<br/>
+      /// like any other. Runs in the caller's ambient transaction.</summary>
+      Task DeleteHeldTeventMarksAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
+
+      ///<summary>Deletes the undelivered dispatching rows of <paramref name="tessageIds"/> to <paramref name="receiverId"/>, and each tessage that no<br/>
+      /// other receiver's row refers to, in the caller's ambient transaction. Locks the tessage rows first, as<br/>
+      /// <see cref="DeleteReceivedTessagesAsync"/> does.</summary>
+      Task DeleteUndeliveredTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
       ///<summary>Marks these undelivered tessages bound to <paramref name="endpointId"/> stranded, stored and visible, but<br/>
       /// excluded from the recovery backlog — the fate of every undelivered tessage whose bound receiver's shrunk advertisement<br/>
@@ -104,7 +132,8 @@ interface ITessagingSqlLayer
       Task<long> GetUnnumberedUpperBoundAsync(CancellationToken cancellationToken);
 
       ///<summary>The committed, unstranded dispatching rows that have no sequence number, and whose write order is at most<br/>
-      /// <paramref name="bound"/>, in write order, and a tessage's rows in the order of their receivers' ids, at most <paramref name="maxCount"/>.</summary>
+      /// <paramref name="bound"/>, in write order, and a tessage's rows in the order of their receivers' ids, at most <paramref name="maxCount"/>.<br/>
+      /// Unless that cuts it off, a tessage's rows are all there or none are, also when it commits meanwhile.</summary>
       Task<IReadOnlyList<UnnumberedTessage>> GetUnnumberedTessagesUpToAsync(long bound, int maxCount, CancellationToken cancellationToken);
 
       ///<summary>Gives each of <paramref name="numbers"/>' tessages its sequence number in the stream to <paramref name="receiverId"/>, and<br/>
@@ -204,14 +233,47 @@ interface ITessagingSqlLayer
       public IReadOnlySet<string> HandledTessageTypes { get; } = handledTessageTypes;
    }
 
-   public class OutboxTessageWithReceivers(string serializedTessage, TypeId typeId, TessageId tessageId, IEnumerable<EndpointId> receiverEndpointIds)
+   ///<param name="serializedTessage">The tessage's body.</param>
+   ///<param name="typeId">The type it is stored as.</param>
+   ///<param name="tessageId">Its identity.</param>
+   ///<param name="receiverEndpointIds">The bound receivers.</param>
+   ///<param name="heldFor">The peers it is held for, beside those receivers. Null if there are none.</param>
+   public class OutboxTessageWithReceivers(string serializedTessage, TypeId typeId, TessageId tessageId, IEnumerable<EndpointId> receiverEndpointIds, HeldDeliveries? heldFor = null)
    {
       internal string SerializedTessage { get; } = serializedTessage;
       internal TypeId TypeId { get; } = typeId;
       internal TessageId TessageId { get; } = tessageId;
 
-      ///<summary>The bound receivers.</summary>
-      internal IReadOnlyList<EndpointId> ReceiverEndpointIds { get; } = [.. receiverEndpointIds];
+      ///<summary>Every endpoint with a dispatching row: the bound receivers, and the peers the tessage is held for.</summary>
+      internal IReadOnlyList<EndpointId> ReceiverEndpointIds { get; } = [.. receiverEndpointIds, ..heldFor?.PeerIds ?? []];
+
+      ///<summary>The peers with a mark that holds the tessage for them.</summary>
+      internal HeldDeliveries? HeldFor { get; } = heldFor;
+   }
+
+   ///<summary>The required peers that a tevent is stored for before their first advertisement since the endpoint started, which decides<br/>
+   /// whether they get it: see <c>src/Compze.Tessaging/dev_docs/holding-exactly-once-tevents-for-required-peers.md</c>.</summary>
+   public class HeldDeliveries
+   {
+      internal HeldDeliveries(IReadOnlyList<EndpointId> peerIds, TeventTypeClosure typeClosure)
+      {
+         Argument.Assert(peerIds.Count > 0);
+         PeerIds = peerIds;
+         TypeClosure = typeClosure;
+      }
+
+      internal IReadOnlyList<EndpointId> PeerIds { get; }
+
+      ///<summary>What could match the tevent's type when it was published.</summary>
+      internal TeventTypeClosure TypeClosure { get; }
+   }
+
+   ///<summary>One tevent held for a peer: its type now, and the <see cref="TeventTypeClosure"/> it was published with.</summary>
+   public class HeldTevent(TessageId tessageId, TypeId typeId, Guid typeClosureId)
+   {
+      internal TessageId TessageId { get; } = tessageId;
+      internal TypeId TypeId { get; } = typeId;
+      internal Guid TypeClosureId { get; } = typeClosureId;
    }
 
    ///<summary>One tessage the outbox still owes delivery of, as loaded into a connection's recovery backlog: exactly what<br/>
@@ -462,6 +524,22 @@ interface ITessagingSqlLayer
    {
       public const string EndpointId = "EndpointId"; //Not nameof so that code refactoring does not break storage
       public const string LastAssignedSequenceNumber = "LastAssignedSequenceNumber"; //Not nameof so that code refactoring does not break storage
+   }
+
+   ///<summary>The marks of the outbox's held tevents: one row for each tevent and required peer it is held for, beside the ordinary<br/>
+   /// dispatching row. A dispatching row without one is bound to its receiver.</summary>
+   public static class OutboxHeldTeventsSchemaStrings
+   {
+      public const string EndpointId = "EndpointId"; //Not nameof so that code refactoring does not break storage
+      public const string TessageId = "TessageId"; //Not nameof so that code refactoring does not break storage
+      public const string TypeClosureId = "TypeClosureId"; //Not nameof so that code refactoring does not break storage
+   }
+
+   ///<summary>The type closures that the held tevents were published with (<see cref="TeventTypeClosure"/>): one row for each type in one.</summary>
+   public static class OutboxHeldTeventTypeClosuresSchemaStrings
+   {
+      public const string TypeClosureId = "TypeClosureId"; //Not nameof so that code refactoring does not break storage
+      public const string TypeId = "TypeId"; //Not nameof so that code refactoring does not break storage
    }
 
    public static class PeersDatabaseSchemaStrings

@@ -32,7 +32,7 @@ public abstract class CallerSpecification : UniversalTestBase
 
    ///<summary>What the specification disposes, in order, once it has disposed the Caller.</summary>
    private protected List<IAsyncDisposable> Disposables { get; } = [];
-   private protected FakeTimeProvider Clock { get; } = new();
+   private protected CallerClock Clock { get; } = new();
    private protected ControlledEndpointDiscovery Discovery { get; }
    private protected BestEffortEndpoint Caller { get; }
    private protected IRemotableTypermediaNavigator Navigator => Caller.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
@@ -48,11 +48,19 @@ public abstract class CallerSpecification : UniversalTestBase
       Discovery.Dispose();
    }
 
-   private protected async Task<ServerInstance> StartServerInstanceAsync()
+   private protected async Task<ServerInstance> StartServerInstanceAsync(TimeProvider? clock = null)
    {
-      var instance = await ServerInstance.StartAsync();
+      var instance = await ServerInstance.StartAsync(clock);
       Disposables.Add(instance);
       return instance;
+   }
+
+   private protected async Task<BestEffortEndpoint> StartOtherServerAsync(OtherServerDeclaration declaration)
+   {
+      var endpoint = declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
+      Disposables.Add(endpoint);
+      await endpoint.StartAsync();
+      return endpoint;
    }
 
    private protected Task DiscoverAsync(params ControlledEndpointDiscovery.Peer[] peers) => ReconcileUntilCompletedAsync(Discovery.DiscoverAsync(Caller, peers));
@@ -88,6 +96,16 @@ public abstract class CallerSpecification : UniversalTestBase
    private protected Task AwaitCallersHandlerCallingTheServerAsync() => _callerDeclaration.ServerCallStarted.Task.WaitAsync(WaitTimeout);
 
    private protected static void AssertStillWaiting(Task call) => (call.IsCompleted ? $"The call ended: {call.Exception?.InnerException}" : "waiting").Must().Be("waiting");
+
+   ///<summary>Waits until a call of the Caller's waits for another endpoint with <paramref name="remaining"/> left of the handler-availability timeout,<br/>
+   /// and advances the clock to the timeout's end. Asserts that <paramref name="call"/> still waits one second before it.</summary>
+   private protected async Task AdvanceToEndOfTimeoutAsync(Task call, TimeSpan remaining)
+   {
+      await Clock.AwaitTimedWaitAsync(remaining);
+      Clock.Advance(remaining - TimeSpan.FromSeconds(1));
+      AssertStillWaiting(call);
+      Clock.Advance(TimeSpan.FromSeconds(1));
+   }
 
    private protected static Task<TResult> CallSynchronously<TResult>(Func<TResult> call) => Task.Run(call);
 

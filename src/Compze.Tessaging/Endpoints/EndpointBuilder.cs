@@ -67,6 +67,10 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 
    readonly List<IEndpointAddressAnnouncer> _addressAnnouncers = [];
    readonly List<EndpointId> _requiredPeers = [];
+
+   ///<summary>The peers declared with <see cref="RequirePeers"/>, once the declaration is complete.</summary>
+   private protected IReadOnlySet<EndpointId> RequiredPeerIds => _requiredPeers.ToHashSet();
+
    readonly BestEffortSubscriptionDeclarations _subscriptionDeclarations;
 
    ///<summary>Registers local handlers for best-effort tevent delivery from a publisher starting or resuming.</summary>
@@ -225,12 +229,15 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       return this;
    }
 
-   ///<summary>Declares peers this endpoint requires — peers it works with whose <see cref="EndpointId"/> the composition knows.<br/>
-   /// The declaration is the durable record of known peers that a database-less endpoint cannot store anywhere else: it survives restarts by<br/>
-   /// being code. Every tevent published before a required peer's first advertisement is held for it — in order, within the<br/>
-   /// queue bound — and the subset matching its subscriptions delivers when it is first discovered, so startup ordering stops<br/>
-   /// mattering: nothing a required peer should see is lost to the discovery race<br/>
-   /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
+   ///<summary>Declares peers this endpoint requires: peers it works with whose <see cref="EndpointId"/> the composition knows.<br/>
+   /// Each time the endpoint starts, every remotable tevent it publishes is held for each required peer until it has discovered that<br/>
+   /// peer. Then those that the peer subscribes to are delivered, in order, and the rest are dropped. So nothing that a<br/>
+   /// required peer should see is lost to which of the two starts first. Publishing never waits for a required peer.</summary>
+   ///<remarks>An <see cref="IExactlyOnceTevent"/> is held in the outbox, stored in the publishing transaction. It stays held when the endpoint<br/>
+   /// restarts, and nothing limits how many are: what is held for a peer that never comes grows. Any other tevent is held in<br/>
+   /// memory, within the bound of the peer's queue, and is lost when the endpoint's process ends.</remarks>
+   ///<remarks>The peer's first advertisement since the endpoint started settles which of the held tevents it gets. From then on, until the<br/>
+   /// endpoint restarts, its stored subscriptions decide as each tevent is published, as they do for a peer that isn't required.</remarks>
    public EndpointBuilder RequirePeers(params EndpointId[] requiredPeers)
    {
       AssertStillComposing();

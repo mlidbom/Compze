@@ -3,7 +3,7 @@ using Compze.DependencyInjection;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
-using Compze.Tessaging.TessageBus._internal;
+using Compze.Tessaging.Peers;
 using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging.TessageTypes;
@@ -79,10 +79,11 @@ sealed class OutboxStorage : Outbox.ITessageStorage
 
    public Task<int> DeleteReceivedTessagesExceptRequiredPredecessorsAsync(EndpointId peer, int maxCount, CancellationToken cancellationToken) => _inner.DeleteReceivedTessagesExceptRequiredPredecessorsAsync(peer, maxCount, cancellationToken);
    public Task<bool> TryMarkStrandedTessageAsReceivedAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => _inner.TryMarkStrandedTessageAsReceivedAsync(peer, sequence, cancellationToken);
-   public Task StartAsync() => _inner.StartAsync();
+   public Task<IReadOnlyList<(EndpointId PeerId, long Count)>> StartAsync() => _inner.StartAsync();
+   public Task ResolveHeldTeventsAsync(KnownPeer peer, CancellationToken cancellationToken) => _inner.ResolveHeldTeventsAsync(peer, cancellationToken);
    public TransportTessage.Outgoing CreateWireRepresentation(ITessage tessage, TessageId deduplicationId) => _inner.CreateWireRepresentation(tessage, deduplicationId);
-   public void SaveTessage(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> peers) => _inner.SaveTessage(tessage, peers);
-   public Task SaveTessageAsync(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> peers) => _inner.SaveTessageAsync(tessage, peers);
+   public void SaveTessage(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> peers, ITessagingSqlLayer.HeldDeliveries? heldFor = null) => _inner.SaveTessage(tessage, peers, heldFor);
+   public Task SaveTessageAsync(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> peers, ITessagingSqlLayer.HeldDeliveries? heldFor = null) => _inner.SaveTessageAsync(tessage, peers, heldFor);
    public Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => _inner.GetDeliveryStreamPredecessorSequenceNumberAsync(peer, sequence, cancellationToken);
    public Task RecordDeliveryFailureAsync(TessageId id, EndpointId peer, Exception? failure, CancellationToken cancellationToken) => _inner.RecordDeliveryFailureAsync(id, peer, failure, cancellationToken);
    public Task StrandUndeliveredTessagesAsync(EndpointId peer, IReadOnlyList<TessageId> ids, CancellationToken cancellationToken) => _inner.StrandUndeliveredTessagesAsync(peer, ids, cancellationToken);

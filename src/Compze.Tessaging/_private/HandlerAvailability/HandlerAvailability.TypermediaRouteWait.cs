@@ -26,8 +26,8 @@ partial class HandlerAvailability
       readonly HandlerAvailabilityTimeout.Countdown _timeout;
       bool _isEndpointStopping;
       bool _hasLookedForRoutes;
-      ///<summary>What the call failed with when it was last sent, to an endpoint that was stopping or couldn't be reached. Null until it has<br/>
-      /// been sent in vain.</summary>
+      ///<summary>What the call failed with when it was last sent: to an endpoint that was stopping or couldn't be reached, or over a connection<br/>
+      /// that was lost. Null until it has been sent in vain.</summary>
       PeerExchangeFailedException? _lastFailure;
 
       protected TypermediaRouteWait(HandlerAvailability availability, Type tessageType)
@@ -71,6 +71,12 @@ partial class HandlerAvailability
          _timeout.CancelPause();
          RecordFailure(failure);
          Router.SuspendTypermediaRoute(route, failure);
+      }
+
+      public void ResumeAfterLostConnection(PeerExchangeFailedException lostConnection)
+      {
+         _timeout.Resume();
+         RecordFailure(lostConnection);
       }
 
       ///<summary>Records that the call was sent in vain over the route it had, and failed with <paramref name="failure"/>.</summary>

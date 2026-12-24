@@ -63,8 +63,10 @@ sealed class GoneTypesGuard
       var endpointNames = undelivered.Counts.Count == 0 ? [] : (await _catalog.GetEntriesAsync().caf()).ToDictionary(it => it.EndpointId, it => it.EndpointName);
       return new PendingTessageTypesGoneException.Section(
          "Tessages to send",
-         undelivered.Counts.Select(it => $"{it.Type.Name}: {Format(it.Count)} to the endpoint {endpointNames.GetValueOrDefault(it.ReceiverId) ?? it.ReceiverId.ToString()}"),
+         undelivered.Counts.Select(it => $"{it.Type.Name}: {Format(it.Count)} to the endpoint {endpointNames.GetValueOrDefault(it.ReceiverId) ?? it.ReceiverId.ToString()}{DescribeHeld(it.HeldCount)}"),
          undelivered.DeletionStatements);
+
+      static string DescribeHeld(long heldCount) => heldCount == 0 ? "" : $", of which {Format(heldCount)} held until it is discovered, whether or not it subscribes to them";
    }
 
    PendingTessageTypesGoneException.Section DescribeTessagesToHandle(IReadOnlyList<ITessagingSqlLayer.UnhandledTessage> unhandled)

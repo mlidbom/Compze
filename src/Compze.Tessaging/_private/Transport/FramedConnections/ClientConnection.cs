@@ -99,13 +99,16 @@ sealed class ClientConnection : IAsyncDisposable
    internal PeerExchangeFailedException CreatePreSendFailure() => _state.Read(() =>
    {
       var details = $"Could not send to {_address}: {_closed!.Message}";
-      return IsServerUnreachable ? PeerExchangeFailedException.FromUnreachablePeer(details, _closed) : PeerExchangeFailedException.FromSendPreparationFailure(details, _closed);
+      return IsConnectionFailure ? PeerExchangeFailedException.FromUnreachablePeer(details, _closed) : PeerExchangeFailedException.FromSendPreparationFailure(details, _closed);
    });
 
-   ///<summary>Whether the connection ended because no server could be reached at the address: none is there, it did not respond in time, or<br/>
-   /// the connection broke. Every other end has a cause that calling again does not remove, such as a server that denies access or speaks<br/>
-   /// another version of the protocol, or this client's disposal.</summary>
-   bool IsServerUnreachable => _closed is IOException or SocketException or TimeoutException;
+   PeerExchangeFailedException CreateMissingReplyFailure() =>
+      IsConnectionFailure ? PeerExchangeFailedException.FromLostConnection(_address, _closed!) : PeerExchangeFailedException.FromMissingReply(_address, _closed!);
+
+   ///<summary>Whether the connection itself failed: no server is at the address, it did not respond in time, or the connection broke. Every other<br/>
+   /// end has a cause that calling again does not remove, such as a server that denies access or speaks another version of the protocol, or<br/>
+   /// this client's disposal.</summary>
+   bool IsConnectionFailure => _closed is IOException or SocketException or TimeoutException;
 
    ///<summary>Whether a replacement connection to the same address could work where this one ended. Not when no server<br/>
    /// is at the address, when the server denies access, does not speak the protocol or speaks another version of it, or when<br/>
@@ -248,7 +251,7 @@ sealed class ClientConnection : IAsyncDisposable
          _closed = cause;
          stream = _stream;
          foreach(var exchange in _writeQueue) exchange.Complete(reply: null);
-         foreach(var exchange in _inFlight.Values) exchange.Fail(PeerExchangeFailedException.FromMissingReply(_address, cause));
+         foreach(var exchange in _inFlight.Values) exchange.Fail(CreateMissingReplyFailure());
          _writeQueue.Clear();
          _inFlight.Clear();
          _cancellations.Clear();

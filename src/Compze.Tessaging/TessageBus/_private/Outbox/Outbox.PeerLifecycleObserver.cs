@@ -18,7 +18,8 @@ partial class Outbox
 {
    ///<summary>Reconciles pending deliveries with each peer advertisement. If a peer drops a subscription or handler,<br/>
    /// the outbox marks the affected undelivered tessages as stranded. They remain stored and visible until explicitly<br/>
-   /// resolved. A newly discovered peer cannot have pending deliveries because binding requires a known peer.</summary>
+   /// resolved. A newly discovered peer cannot have pending deliveries because binding requires a known peer. Once the<br/>
+   /// advertisement is in effect, it resolves the tevents that the outbox holds for the peer.</summary>
    ///<remarks><see cref="IPeerRegistry.RecordAdvertisementAsync"/> notifies observers before persisting the advertisement<br/>
    /// and before the connection loads its recovery backlog. Recheck every replacement because a concurrent publication<br/>
    /// using the previous advertisement can commit after reconciliation.<br/>
@@ -30,9 +31,11 @@ partial class Outbox
    {
       readonly ITessageStorage _storage;
       readonly TeventTypeClosures _teventTypeClosures;
+      readonly HeldTeventLog _heldTeventLog;
 
-      internal PeerLifecycleObserver(ITessageStorage storage, TeventTypeClosures teventTypeClosures)
+      internal PeerLifecycleObserver(ITessageStorage storage, TeventTypeClosures teventTypeClosures, HeldTeventLog heldTeventLog)
       {
+         _heldTeventLog = heldTeventLog;
          _storage = storage;
          _teventTypeClosures = teventTypeClosures;
       }
@@ -40,11 +43,18 @@ partial class Outbox
       public async Task PeerDiscoveredAsync(KnownPeer peer, CancellationToken cancellationToken)
       {
          //The registry notifies observers outside any transaction. Only a known peer can have stranded rows,
-         //so the recovery backlog covers every possible binding at first discovery.
+         //so the recovery backlog covers every possible binding at first discovery. Tevents held for a required peer aren't in it:
+         //they are bound only once its advertisement is stored, so a crash can't leave one bound to a peer this endpoint doesn't know.
          var existingDeliveries = await _storage.GetUndeliveredTessagesForEndpointAsync(peer.Id, cancellationToken).caf();
          State.Assert(existingDeliveries.Count == 0,
                       $"First contact with peer {peer.Id}, but {existingDeliveries.Count} tessage(s) are already bound to its identity (types: {FormatDistinctTypeNames(existingDeliveries.Select(it => it.TypeId))}). "
-                          + $"These rows violate the binding invariant. A tessage can be bound to a peer only after its first advertisement is recorded.");
+                          + $"These rows violate the binding invariant. A tessage can be bound to a peer only after its first advertisement is recorded. Before that, a tevent can only be held for it.");
+      }
+
+      public async Task AdvertisementInEffectAsync(KnownPeer peer, CancellationToken cancellationToken)
+      {
+         await _storage.ResolveHeldTeventsAsync(peer, cancellationToken).caf();
+         _heldTeventLog.ReportResolved(peer.Id);
       }
 
       public async Task<bool> PeerAdvertisementReplacedAsync(KnownPeer previous, KnownPeer current, CancellationToken cancellationToken)

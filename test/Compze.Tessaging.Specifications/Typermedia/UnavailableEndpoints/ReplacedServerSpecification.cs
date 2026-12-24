@@ -11,14 +11,25 @@ public abstract class ReplacedServerSpecification : CallerSpecification
    ///<summary>The process of the Server that the Caller has discovered.</summary>
    private protected ServerInstance Server { get; private set; } = null!;
 
+   ///<summary>The clock on which the first process of the Server measures time.</summary>
+   protected virtual TimeProvider ServerClock => TimeProvider.System;
+
    ///<summary>Where the Caller discovers <paramref name="server"/>.</summary>
    protected virtual Task<EndpointAddress> GetDiscoveredAddressAsync(BestEffortEndpoint server) => Task.FromResult(server.Address!);
 
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      Server = await StartServerInstanceAsync();
+      Server = await StartServerInstanceAsync(ServerClock);
       await DiscoverAsync(new ControlledEndpointDiscovery.Peer(Server.Endpoint, typeof(NumberTuery), await GetDiscoveredAddressAsync(Server.Endpoint)));
+   }
+
+   ///<summary>Starts a relay that leads to <paramref name="server"/>. Its address stays the same whatever process it leads to later.</summary>
+   private protected async Task<DeliveryRelay> StartRelayAsync(BestEffortEndpoint server)
+   {
+      var relay = await DeliveryRelay.StartAsync(server.Address!);
+      Disposables.Add(relay);
+      return relay;
    }
 
    ///<summary>Has the Caller discover <paramref name="next"/>, the Server's next process.</summary>

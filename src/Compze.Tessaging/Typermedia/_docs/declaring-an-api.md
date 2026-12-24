@@ -64,7 +64,8 @@ An endpoint serves an API by handling its tueries and tommands, each kind in an 
 
 [!code-csharp[](declaring-an-api.cs#serving_endpoint)]
 
-- **A tuery handler gets a scope, and no transaction:** a tuery changes nothing.
+- **A tuery handler gets a scope, and no transaction:** a tuery changes nothing. Its handler can run twice for one call: see
+  [What a navigation guarantees](navigating.md#what-a-navigation-guarantees).
 - **An at-most-once tommand's handler runs in a unit of work of its own:** its transactional effects commit when it
   returns, and roll back if it throws.
 - **A non-transactional tommand's handler runs outside any unit of work,** in a scope with no transaction, as a tuery's

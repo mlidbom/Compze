@@ -79,8 +79,6 @@ Three facts, the first two by construction:
    every stream; of two that different rounds numbered, the earlier round's comes first in every stream. Until 2026-12-24 a
    round's limit of 500 rows could fall between a tessage's rows. The next round then first numbered any tessage written
    earlier that had committed meanwhile, and the two receivers got the two tessages in opposite orders.
-   **On SQL Server there is one gap in the construction,** never seen: a round's read could return only some of the rows of a
-   tessage that commits while it scans, and then number them without the others. See "What the reads see".
 
 The proof of 2. Write orders are allocated in increasing order as rows are inserted (below, per engine), and A's rows
 were inserted before A committed, so before B's: A's write orders are lower than B's. Say a round gives B's rows their
@@ -204,10 +202,13 @@ bound first, and doesn't number past it.
   may pass where a row will be inserted, and see a row inserted after it. Reading the bound in a statement of its own
   first is what makes the construction hold there too. Both reads lock (`READCOMMITTEDLOCK`), whichever way the
   database reads committed, so that they wait for a row whose commit is in doubt, as above.
-- **Whether a read sees all of a tessage's rows or none,** which the receivers' shared order rests on: from a snapshot it
-  does. SQL Server's scan could in theory pass the place of one of the rows just before the tessage's rows are inserted, and
-  see another of them, whose commit it then waits for. The `todo:` at `MsSqlOutboxSqlLayer.GetUnnumberedTessagesUpToAsync` says
-  what would close that.
+- **A read sees all of a tessage's rows or none,** which the receivers' shared order rests on. From a snapshot it does. SQL
+  Server's scan of the unnumbered rows alone doesn't: it can pass the place of one of a tessage's rows, come upon another,
+  wait for its commit, and return it without the first. That happened every time when the tessage had been written and rolled
+  back before, and never otherwise (2026-12-24). So there, one statement scans for the tessages, and then seeks all the rows of
+  each tessage that the scan found. A tessage of which the scan returned a row has committed, and the seek comes after that. It
+  costs no more than the scan alone. `InternalSpecifications.When_a_numbering_round_reads_the_rows_of_a_tessage_as_they_commit`
+  specifies it.
 - **The unique index on a pair's numbers** stays. MySQL and PostgreSQL let it hold many nulls. SQL Server lets a unique
   constraint hold one null, so there it becomes a unique index filtered to rows that have a number.
 

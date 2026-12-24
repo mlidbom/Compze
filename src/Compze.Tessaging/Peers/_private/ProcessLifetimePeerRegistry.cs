@@ -31,11 +31,14 @@ namespace Compze.Tessaging.Peers._private;
       var previous = _knownPeers.Find(peer.Id);
       await _lifecycleObservers.NotifyAdvertisementRecordedAsync(previous, peer, cancellationToken).caf();
       _knownPeers.AddOrUpdate(peer);
+      await _lifecycleObservers.NotifyAdvertisementInEffectAsync(peer, cancellationToken).caf();
    }
 
    public IReadOnlyList<KnownPeer> Peers => _knownPeers.Peers;
 
    public IReadOnlyList<EndpointId> GetSubscriberIds(IPublisherTevent<IRemotableTevent> wrappedTevent) => _knownPeers.GetSubscriberIds(wrappedTevent);
+
+   public TeventReceivers GetTeventReceivers(IPublisherTevent<IRemotableTevent> wrappedTevent, IReadOnlySet<EndpointId> requiredPeerIds) => _knownPeers.GetTeventReceivers(wrappedTevent, requiredPeerIds);
 
    public IReadOnlyList<EndpointId> GetHandlerIds(Type tessageType) => _knownPeers.GetHandlerIds(tessageType);
 }
