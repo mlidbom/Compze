@@ -43,8 +43,10 @@ synchronous waiter needs a pool thread to be woken, which Compze's PostgreSQL co
 
 Fixed 2026-12-03 on branch `tessaging-synchronous-calls` (topic `274330df508746019883f3673acaf4b2`): Tessaging's
 synchronous remote calls, `IRemotableTypermediaNavigator.Post` and `Get` and `NavigationSpecification.NavigateOn`, which
-need no pool thread now over named pipes and TCP. Discovery still runs on the pool: a `todo:` at
-`TessagingRouter.ReconcileLoopAsync` says so. The same work built what proves a call free of the pool, published since 2026-12-24 as `Testing.ExhaustedThreadPool` in Compze.Threading.Testing.
+need no pool thread now over named pipes and TCP. Discovery has had a thread of its own since Compze.Tessaging
+0.118.0-alpha, and an endpoint's goes on in the pool only where it has to wait, such as for the database. The same work
+built what proves a call free of the pool, published since 2026-12-24 as `Testing.ExhaustedThreadPool` in
+Compze.Threading.Testing.
 
 Fixed 2026-12-03 on branch `synchronous-publishing` (topics `475f0f43cf5e4d8a8340058093a45a76` and
 `1072e44eed7d471b9258b1dda96f180d`): a synchronous call runs only handlers registered in their synchronous form, and
@@ -53,9 +55,10 @@ rejects an asynchronous one before any runs, in the local navigators, the publis
 `TaggregateUnitOfWork.Dispatch` lost its bridge, and `IUnitOfWorkTommandSender` got a synchronous `Send`.
 
 Fixed 2026-12-04 on branch `synchronous-typermedia-connect` (topic `2170db22a9a5477bb7c9b4ceeb41ee65`): a process's first
-reservation from a DbPool service. `TypermediaClient.Connect` connects a pure client with no pool thread over named pipes
-and TCP; `NetworkEndpointRegistry`'s client side connects and converses with blocking calls on threads of its own; and the
-DbPool service's client checks that the registry server responds with a blocking connect and connects with `Connect`.
+reservation from a DbPool service. A `TypermediaClient`'s first synchronous call finds its endpoint and connects to it with
+no pool thread, over named pipes and TCP; `NetworkEndpointRegistry`'s client side connects and converses with blocking
+calls on threads of its own; and the DbPool service's client checked that the registry server responds with a blocking
+connect.
 Since DbPool's own protocol (branch `dbpool-own-protocol`, 2026-12-05), the DbPool service's client uses neither: it
 connects, writes and reads with blocking sockets of its own.
 
