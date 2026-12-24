@@ -3,7 +3,7 @@
   "isRoot": true,
   "tools": {
     "compze.dbpool.service": {
-      "version": "0.45.0-alpha",
+      "version": "0.42.0-alpha",
       "commands": [
         "compze-dbpool-service"
       ],
