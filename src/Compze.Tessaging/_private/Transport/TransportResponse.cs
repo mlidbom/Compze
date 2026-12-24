@@ -69,11 +69,13 @@ sealed class TransportResponse
 
    ///<summary>The handler threw <paramref name="exception"/>, or preparing its result did.</summary>
    internal static TransportResponse HandlerFailed(Exception exception) =>
-      // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract Nothing holds a consumer's override of Exception.Message to its annotation, and one that returns null must reach the caller too.
-      HandlerFailed(exception.GetType().FullName!, exception.ToString(), exception.Message ?? "");
+      HandlerFailed(exception.GetType().FullName!, exception.ToString(), exception.Message);
 
-   internal static TransportResponse HandlerFailed(string failureType, string detail, string failureMessage) =>
-      new(TransportOutcome.HandlerFailed, failureType: failureType, detail: detail, failureMessage: failureMessage);
+   ///<summary>The handler, or preparing its result, failed with an exception of the type <paramref name="failureType"/>.</summary>
+   ///<remarks><paramref name="failureMessage"/> can be null, whatever the annotation of <see cref="Exception.Message"/> says: a consumer's<br/>
+   /// exception can override it to return null. The caller then gets an empty message.</remarks>
+   internal static TransportResponse HandlerFailed(string failureType, string detail, string? failureMessage) =>
+      new(TransportOutcome.HandlerFailed, failureType: failureType, detail: detail, failureMessage: failureMessage ?? "");
 
    ///<summary>The receiver's inbox rejected the tessage awaiting its predecessor, its last admitted from the sender's delivery stream<br/>
    /// being <paramref name="lastAdmittedSequenceNumber"/>.</summary>
