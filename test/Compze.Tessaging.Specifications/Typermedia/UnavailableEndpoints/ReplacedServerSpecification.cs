@@ -61,9 +61,9 @@ public abstract class ReplacedServerSpecification : UniversalTestBase
       Discovery.Dispose();
    }
 
-   private protected async Task<ServerInstance> StartServerInstanceAsync()
+   private protected async Task<ServerInstance> StartServerInstanceAsync(TimeProvider? clock = null)
    {
-      var instance = await ServerInstance.StartAsync();
+      var instance = await ServerInstance.StartAsync(clock);
       Disposables.Add(instance);
       return instance;
    }
@@ -72,6 +72,16 @@ public abstract class ReplacedServerSpecification : UniversalTestBase
 
    ///<summary>Has the Caller discover <paramref name="next"/>, the Server's next process.</summary>
    private protected Task DiscoverNextProcessAsync(ServerInstance next) => DiscoverAsync(new ControlledEndpointDiscovery.Peer(next.Endpoint, typeof(NumberTuery)));
+
+   ///<summary>Starts a process of the Server that measures time on <paramref name="clock"/>, and has the Caller discover it in place of the process<br/>
+   /// it had discovered, to which no call goes any more once this has returned.</summary>
+   private protected async Task<ServerInstance> ReplaceDiscoveredServerAsync(TimeProvider clock)
+   {
+      var replacement = await StartServerInstanceAsync(clock);
+      await DiscoverAsync();
+      await DiscoverNextProcessAsync(replacement);
+      return replacement;
+   }
 
    ///<summary>Has the Caller reconcile its connections with its registry, as it does every second, until <paramref name="task"/> has completed.</summary>
    private protected async Task ReconcileUntilCompletedAsync(Task task)

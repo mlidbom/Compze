@@ -102,6 +102,9 @@ sealed class ClientConnection : IAsyncDisposable
       return IsServerUnreachable ? PeerExchangeFailedException.FromUnreachablePeer(details, _closed) : PeerExchangeFailedException.FromSendPreparationFailure(details, _closed);
    });
 
+   PeerExchangeFailedException CreateMissingReplyFailure(Exception cause) =>
+      IsServerUnreachable ? PeerExchangeFailedException.FromLostConnection(_address, cause) : PeerExchangeFailedException.FromMissingReply(_address, cause);
+
    ///<summary>Whether the connection ended because no server could be reached at the address: none is there, it did not respond in time, or<br/>
    /// the connection broke. Every other end has a cause that calling again does not remove, such as a server that denies access or speaks<br/>
    /// another version of the protocol, or this client's disposal.</summary>
@@ -248,7 +251,7 @@ sealed class ClientConnection : IAsyncDisposable
          _closed = cause;
          stream = _stream;
          foreach(var exchange in _writeQueue) exchange.Complete(reply: null);
-         foreach(var exchange in _inFlight.Values) exchange.Fail(PeerExchangeFailedException.FromMissingReply(_address, cause));
+         foreach(var exchange in _inFlight.Values) exchange.Fail(CreateMissingReplyFailure(cause));
          _writeQueue.Clear();
          _inFlight.Clear();
          _cancellations.Clear();

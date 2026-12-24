@@ -25,8 +25,8 @@ partial class HandlerAvailability
       readonly HandlerAvailability _availability;
       readonly HandlerAvailabilityTimeout.Countdown _timeout;
       bool _isRouterStopped;
-      ///<summary>What the call failed with when it was last sent, to an endpoint that was stopping or couldn't be reached. Null until it has<br/>
-      /// been sent in vain.</summary>
+      ///<summary>What the call failed with when it was last sent: to an endpoint that was stopping or couldn't be reached, or over a connection<br/>
+      /// that was lost. Null until it has been sent in vain.</summary>
       PeerExchangeFailedException? _lastFailure;
       ///<summary>The <see cref="_lastFailure"/>, once the call itself fails with it: see <see cref="IsOver"/>.</summary>
       PeerExchangeFailedException? _finalFailure;
@@ -72,6 +72,12 @@ partial class HandlerAvailability
          _timeout.CancelPause();
          _lastFailure = failure;
          Router.SuspendTypermediaRoute(route, failure);
+      }
+
+      public void ResumeAfterLostConnection(PeerExchangeFailedException lostConnection)
+      {
+         _timeout.Resume();
+         _lastFailure = lostConnection;
       }
 
       ///<summary>Whether the wait has ended. A call that was sent in vain doesn't wait on once the stop of its own endpoint, which may be waiting<br/>

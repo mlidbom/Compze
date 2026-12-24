@@ -11,9 +11,12 @@ using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>The endpoint that the Caller calls. Each <see cref="ServerInstance"/> is one process's instance of it.</summary>
-sealed class ServerDeclaration : BestEffortEndpointDeclaration<ServerDeclaration>, IEndpointIdentity
+///<summary>The endpoint that the Caller calls. Each <see cref="ServerInstance"/> is one process's instance of it, which measures the time that<br/>
+/// remains for a call on <paramref name="clock"/>.</summary>
+sealed class ServerDeclaration(TimeProvider clock) : BestEffortEndpointDeclaration<ServerDeclaration>, IEndpointIdentity
 {
+   readonly TimeProvider _clock = clock;
+
    public static string Name => "Server";
    public static EndpointId Id { get; } = new(Guid.Parse("2f1c7b0e-6d94-4a3b-8e57-c0a9d1f4e628"));
 
@@ -26,13 +29,25 @@ sealed class ServerDeclaration : BestEffortEndpointDeclaration<ServerDeclaration
    internal TaskCompletionSource GreetingBegun { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
    internal TaskCompletionSource GreetingRelease { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-   protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
+   int _greetingExecutions;
+   ///<summary>How many times the handler of <see cref="GreetingTuery"/> has begun. <see cref="Executed"/> doesn't contain it.</summary>
+   internal int GreetingExecutions => Volatile.Read(ref _greetingExecutions);
+
+   ///<summary>What every handler whose execution <see cref="Executed"/> contains fails with, if anything.</summary>
+   internal Exception? HandlerFailure { get; set; }
+
+   protected override void RegisterComponents(IComponentRegistrar registrar)
+   {
+      registrar.RequireTessagingSpecificationTypeMappings();
+      registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
+   }
 
    protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
       .ForTuery((NumberTuery _) => Record(nameof(NumberTuery), new NumberResource { Value = 1 }))
       .ForTuery((GetDocumentTuery tuery) => Record(nameof(GetDocumentTuery), new DocumentResource(Id, Name, tuery.Path)))
       .ForTuery(async (GreetingTuery tuery) =>
        {
+          Interlocked.Increment(ref _greetingExecutions);
           GreetingBegun.TrySetResult();
           await GreetingRelease.Task;
           return new Greeting { Message = tuery.Name };
@@ -45,7 +60,7 @@ sealed class ServerDeclaration : BestEffortEndpointDeclaration<ServerDeclaration
    TResult Record<TResult>(string tessageType, TResult result)
    {
       _executed.Enqueue(tessageType);
-      return result;
+      return HandlerFailure == null ? result : throw HandlerFailure;
    }
 }
 
@@ -79,18 +94,26 @@ sealed class ServerInstance : IAsyncDisposable
 {
    static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
 
-   readonly ServerDeclaration _declaration = new();
+   readonly ServerDeclaration _declaration;
    ExternalCall? _admittedCall;
    Task _stopping = Task.CompletedTask;
 
-   ServerInstance() => Endpoint = _declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
+   ServerInstance(TimeProvider clock)
+   {
+      _declaration = new ServerDeclaration(clock);
+      Endpoint = _declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
+   }
 
    internal BestEffortEndpoint Endpoint { get; }
    internal IReadOnlyList<string> Executed => _declaration.Executed;
+   internal int GreetingExecutions => _declaration.GreetingExecutions;
+   internal Task GreetingBegun => _declaration.GreetingBegun.Task.WaitAsync(WaitTimeout);
+   internal void ReleaseGreeting() => _declaration.GreetingRelease.TrySetResult();
+   internal void FailHandlersWith(Exception failure) => _declaration.HandlerFailure = failure;
 
-   internal static async Task<ServerInstance> StartAsync()
+   internal static async Task<ServerInstance> StartAsync(TimeProvider? clock = null)
    {
-      var instance = new ServerInstance();
+      var instance = new ServerInstance(clock ?? TimeProvider.System);
       await instance.Endpoint.StartAsync();
       return instance;
    }
