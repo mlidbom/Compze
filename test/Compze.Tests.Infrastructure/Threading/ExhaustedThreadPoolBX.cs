@@ -24,13 +24,6 @@ public static class ExhaustedThreadPoolBX
          RequireInlineSocketCompletionsForLinuxDatabaseServers();
          return ExhaustedThreadPool.Run(call, timeout, WriteDump);
       }
-
-      ///<summary>Like <see cref="RunWithTimeoutDump{TResult}"/>, for a call that returns nothing.</summary>
-      public static void RunWithTimeoutDump(Action call, WaitTimeout? timeout = null)
-      {
-         RequireInlineSocketCompletionsForLinuxDatabaseServers();
-         ExhaustedThreadPool.Run(call, timeout, WriteDump);
-      }
    }
 
    ///<summary>Writes the dump, and returns the function that reads from it where <paramref name="callThread"/> waited. That one must run after<br/>
