@@ -1,4 +1,3 @@
-using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
@@ -18,15 +17,15 @@ using Compze.Threading.Testing;
 
 namespace Compze.Tests.Integration.Tessaging.ProcessHandover;
 
-///<summary>An instance of an exactly-once endpoint that hands over between processes, and stores a vocab in its memory image state store, runs,<br/>
-/// and has added the vocab, with the meaning "to eat". It takes part in a registry of the specification's own, through which a peer, a<br/>
+///<summary>An instance of an exactly-once endpoint that hands over between processes runs,<br/>
+/// and has given the vocab the meaning "to eat". It takes part in a registry of the specification's own, through which a peer, a<br/>
 /// best-effort endpoint (<see cref="VocabReader"/>), discovers it, and can request the vocab's meaning (<see cref="VocabMeaningTuery"/>).<br/>
 /// A second instance of the endpoint, which hands over too and takes part in no registry, is built.</summary>
 public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_and_a_peer_that_requests_its_vocabs_meaning : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _root;
    readonly TemporaryEndpointRegistry _registry = new();
-   readonly EntityId _vocabId = new(Guid.NewGuid());
+   readonly SharedVocab _vocab = new();
    readonly BestEffortEndpoint _peer;
 
    private protected VocabEndpointInstance First { get; }
@@ -37,16 +36,15 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       _root = builder.Build();
-      First = new VocabEndpointInstance(_root, _vocabId, WaitTimeout.Seconds(30), registry: _registry.Registry);
-      Second = new VocabEndpointInstance(_root, _vocabId, WaitTimeout.Seconds(30));
+      First = new VocabEndpointInstance(_root, _vocab, WaitTimeout.Seconds(30), registry: _registry.Registry);
+      Second = new VocabEndpointInstance(_root, _vocab, WaitTimeout.Seconds(30));
       _peer = new VocabReader().Build(_root.CreateCloneContainerBuilder(), MatrixBestEffortEnvironment.WithDiscovery(_registry.Registry));
    }
 
    protected override async Task InitializeAsyncInternal()
    {
       await First.Endpoint.StartAsync();
-      First.AddVocab(_vocabId, "taberu");
-      First.ChangeMeaning(_vocabId, "to eat", onPrepare: () => {});
+      First.ChangeMeaning("to eat", onPrepare: () => {});
       await _peer.StartAsync();
       await _peer.AwaitReadinessAsync(ReadinessTypes.From(typeof(VocabMeaningTuery)));
    }

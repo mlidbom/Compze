@@ -1,6 +1,7 @@
 using Compze.Tessaging.Endpoints;
 using Compze.Must;
 using Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
+using Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
 
@@ -31,7 +32,7 @@ public class ReadinessTypes_specification
       types.Must().Contain(typeof(LateEndpointExactlyOnceTommand));
       types.Must().Contain(typeof(LateEndpointTuery));
       //A tevent in the same assembly is filtered out, never an error: it is simply not a readiness concern.
-      types.Contains(typeof(CQRS.MigratedBeforeUserRegisteredTevent)).Must().BeFalse();
+      types.Contains(typeof(Given_an_exactly_once_endpoint_whose_placed_orders_are_observed.OrderPlaced)).Must().BeFalse();
    }
 
    [XF] public void a_reflected_assembly_set_that_would_be_empty_fails_loud() =>

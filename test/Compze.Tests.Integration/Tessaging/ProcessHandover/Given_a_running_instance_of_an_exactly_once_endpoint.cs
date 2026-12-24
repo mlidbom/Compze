@@ -22,22 +22,21 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tests.Integration.Tessaging.ProcessHandover;
 
-///<summary>An instance of an exactly-once endpoint whose container stores vocabs in a memory image state store in the endpoint's domain database<br/>
-/// runs, and has added a vocab, so its store holds the tables. Each instance is a container of its own, as each process of an endpoint is<br/>
-/// (<see cref="VocabEndpointInstance"/>), and each instance's store waits for no other to release the tables: its first load, once the<br/>
-/// instance has claimed the endpoint, fails at once if another holds them. Each instance runs on a clock of its own<br/>
-/// (<see cref="VocabEndpointInstance.Clock"/>), which a specification advances past what the instance would otherwise wait out.</summary>
-public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_vocab_in_its_memory_image_state_store : UniversalTestBase
+///<summary>An instance of an exactly-once endpoint runs. Each instance is a container of its own, as each process of an endpoint is<br/>
+/// (<see cref="VocabEndpointInstance"/>). They work on one <see cref="SharedVocab"/>, as processes work on what their domain database holds.<br/>
+/// Each instance runs on a clock of its own (<see cref="VocabEndpointInstance.Clock"/>), which a specification advances past what the instance<br/>
+/// would otherwise wait out.</summary>
+public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoint : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _root;
    readonly List<VocabEndpointInstance> _instances = [];
 
-   protected EntityId VocabId { get; } = new(Guid.NewGuid());
+   private protected SharedVocab Vocab { get; } = new();
 
    private protected VocabEndpointInstance First { get; }
 
    ///<param name="firstHandoverTimeout">Whether the first instance hands over between processes, and how long its start waits for it.</param>
-   protected Given_a_running_instance_of_an_endpoint_storing_a_vocab_in_its_memory_image_state_store(WaitTimeout? firstHandoverTimeout)
+   protected Given_a_running_instance_of_an_exactly_once_endpoint(WaitTimeout? firstHandoverTimeout)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.RegisterMatrixDbPoolIfNeeded();
@@ -48,24 +47,20 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
    ///<summary>A new instance of the endpoint, not yet started, which hands over between processes if <paramref name="handoverTimeout"/> is given.</summary>
    private protected VocabEndpointInstance CreateInstance(WaitTimeout? handoverTimeout)
    {
-      var instance = new VocabEndpointInstance(_root, VocabId, handoverTimeout);
+      var instance = new VocabEndpointInstance(_root, Vocab, handoverTimeout);
       _instances.Add(instance);
       return instance;
    }
 
    ///<summary>The endpoint's domain database, which every instance joins.</summary>
-   private protected IReservedDatabase DomainDatabase => _root.RootResolver.Resolve<IDbPool>().GetDatabase(VocabStorageEndpoint.Id.ToString());
+   private protected IReservedDatabase DomainDatabase => _root.RootResolver.Resolve<IDbPool>().GetDatabase(VocabEndpoint.Id.ToString());
 
-   protected override async Task InitializeAsyncInternal()
-   {
-      await First.Endpoint.StartAsync();
-      First.AddVocab(VocabId, "taberu");
-   }
+   protected override async Task InitializeAsyncInternal() => await First.Endpoint.StartAsync();
 
    ///<summary>Whether <paramref name="command"/> records the holder of the endpoint's process lock, which it runs on the session that has just<br/>
    /// taken the lock: the session that holds it.</summary>
    private protected static bool IsProcessLockHolderRegistration(DbCommand command) =>
-      command.Parameters.Contains("LockName") && Equals(command.Parameters["LockName"].Value, $"Compze.Tessaging.Endpoint:{nameof(VocabStorageEndpoint)}");
+      command.Parameters.Contains("LockName") && Equals(command.Parameters["LockName"].Value, $"Compze.Tessaging.Endpoint:{nameof(VocabEndpoint)}");
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -73,7 +68,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
       await _root.DisposeAsync();
    }
 
-   public partial class that_hands_over_between_processes() : Given_a_running_instance_of_an_endpoint_storing_a_vocab_in_its_memory_image_state_store(WaitTimeout.Seconds(30))
+   public partial class that_hands_over_between_processes() : Given_a_running_instance_of_an_exactly_once_endpoint(WaitTimeout.Seconds(30))
    {
       public class when_another_instance_that_hands_over_starts : that_hands_over_between_processes
       {
@@ -92,9 +87,6 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
          [PCT] public void the_first_has_stopped() => First.Endpoint.Stopped.IsCompletedSuccessfully.Must().BeTrue();
 
          [PCT] public void the_first_has_run_its_handover_request_callback_once() => First.HandoverRequestCount.Must().Be(1);
-
-         [PCT] public void the_seconds_first_load_when_claimed_finds_the_tables_free_and_reads_the_vocab_the_first_added() =>
-            _second.QuestionReadWhenClaimed.Must().Be("taberu");
 
          [PCT] public async Task disposing_the_first_throws_nothing() => await First.DisposeAsync();
       }
@@ -126,7 +118,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
             await Task.Delay(TimeSpan.FromMilliseconds(500)); //Time enough for a tommand handled twice to show.
          }
 
-         [PCT] public void the_second_appends_each_number_once_the_firsts_in_the_order_it_sent_them_then_its_own() => _second.GetMeaning(VocabId).Must().Be("123456");
+         [PCT] public void the_second_appends_each_number_once_the_firsts_in_the_order_it_sent_them_then_its_own() => Vocab.Meaning.Must().Be("123456");
 
          [PCT] public void the_second_attempts_to_append_once_for_each_number() => _second.AppendAttemptGate.Passed.Must().Be(FirstAppendNumbers.Count + SecondClaimAppendNumbers.Count);
       }
@@ -401,12 +393,11 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
          [PCT] public void the_second_has_not_claimed_the_endpoint_while_the_firsts_container_is_being_disposed() =>
             _secondStartupStatusDuringDisposal.Must().Be(TaskStatus.WaitingForActivation);
 
-         [PCT] public void the_seconds_first_load_when_claimed_finds_the_tables_free_and_reads_the_vocab_the_first_added() =>
-            _second.QuestionReadWhenClaimed.Must().Be("taberu");
+         [PCT] public void the_second_runs_once_the_first_is_disposed() => _second.Endpoint.IsRunning.Must().BeTrue();
       }
 
-      ///<summary>A unit of work of the first changes the vocab's meaning, and its commit is held while it prepares, with the store's write under<br/>
-      /// way. Another instance that hands over then starts, and once the first has begun to hand itself over, the commit goes on.</summary>
+      ///<summary>A unit of work of the first changes the vocab's meaning, and its commit is held while it prepares.<br/>
+      /// Another instance that hands over then starts, and once the first has begun to hand itself over, the commit goes on.</summary>
       public class when_another_instance_that_hands_over_starts_while_a_unit_of_work_of_the_first_changing_the_vocab_commits : that_hands_over_between_processes
       {
          readonly VocabEndpointInstance _second;
@@ -418,7 +409,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
          {
             await base.InitializeAsyncInternal();
             var committing = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
-            var unitOfWork = Task.RunOnDedicatedThreadAsync(() => First.ChangeMeaning(VocabId, "to eat", onPrepare: () => committing.AwaitPassThrough()));
+            var unitOfWork = Task.RunOnDedicatedThreadAsync(() => First.ChangeMeaning("to eat", onPrepare: () => committing.AwaitPassThrough()));
             Task starting = Task.CompletedTask;
             try
             {
@@ -435,13 +426,13 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
             }
          }
 
-         [PCT] public void the_second_has_not_started_while_the_firsts_store_is_still_writing() => _secondStartedBeforeCommitResumed.Must().BeFalse();
+         [PCT] public void the_second_has_not_started_while_the_firsts_unit_of_work_commits() => _secondStartedBeforeCommitResumed.Must().BeFalse();
 
-         [PCT] public void the_seconds_first_load_when_claimed_reads_the_meaning_the_unit_of_work_committed() => _second.MeaningReadWhenClaimed.Must().Be("to eat");
+         [PCT] public void the_second_reads_the_meaning_the_unit_of_work_committed_when_claimed() => _second.MeaningReadWhenClaimed.Must().Be("to eat");
       }
    }
 
-   public class that_does_not_hand_over_between_processes() : Given_a_running_instance_of_an_endpoint_storing_a_vocab_in_its_memory_image_state_store(firstHandoverTimeout: null)
+   public class that_does_not_hand_over_between_processes() : Given_a_running_instance_of_an_exactly_once_endpoint(firstHandoverTimeout: null)
    {
       public class when_another_instance_that_hands_over_waiting_a_second_starts : that_does_not_hand_over_between_processes
       {
@@ -460,7 +451,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
             _rejection.Message.Must().Contain("is still running in another process, which didn't respond to this process's request to hand the endpoint over");
 
          [PCT] public void the_rejection_names_the_process_running_the_endpoint() =>
-            _rejection.Message.Must().Contain($"held for running the endpoint {nameof(VocabStorageEndpoint)}, by process {Environment.ProcessId}");
+            _rejection.Message.Must().Contain($"held for running the endpoint {nameof(VocabEndpoint)}, by process {Environment.ProcessId}");
 
          [PCT] public void the_rejection_names_the_domain_database_holding_the_endpoints_process_lock_and_its_server_as_a_connection_to_it_names_them() =>
             _rejection.Message.Must().Contain($"its process lock in the domain database {DomainDatabase.GetDatabaseDescription()} is still held for running the endpoint");
@@ -506,7 +497,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
          }
 
          [PCT] public void the_seconds_start_is_rejected_naming_the_first_as_the_process_running_the_endpoint() =>
-            _secondStartupRejection.Message.Must().Contain($"held for running the endpoint {nameof(VocabStorageEndpoint)}, by process {Environment.ProcessId}");
+            _secondStartupRejection.Message.Must().Contain($"held for running the endpoint {nameof(VocabEndpoint)}, by process {Environment.ProcessId}");
 
          [PCT] public void the_seconds_rejection_names_the_domain_database_holding_the_endpoints_process_lock_and_its_server_as_a_connection_to_it_names_them() =>
             _secondStartupRejection.Message.Must().Contain($"its process lock in the domain database {DomainDatabase.GetDatabaseDescription()} is held for running the endpoint");
@@ -526,9 +517,6 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
             }
 
             [PCT] public void the_third_runs() => _third.Endpoint.IsRunning.Must().BeTrue();
-
-            [PCT] public void the_thirds_first_load_when_claimed_finds_the_tables_free_and_reads_the_vocab_the_first_added() =>
-               _third.QuestionReadWhenClaimed.Must().Be("taberu");
          }
       }
 
@@ -571,7 +559,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
             _thirdStartupRejection.Message.Must().Contain("which this process never requested to hand the endpoint over: another process requested it all the 2 seconds this one waits");
 
          [PCT] public void the_thirds_rejection_names_the_process_running_the_endpoint() =>
-            _thirdStartupRejection.Message.Must().Contain($"held for running the endpoint {nameof(VocabStorageEndpoint)}, by process {Environment.ProcessId}");
+            _thirdStartupRejection.Message.Must().Contain($"held for running the endpoint {nameof(VocabEndpoint)}, by process {Environment.ProcessId}");
 
          [PCT] public void the_thirds_rejection_names_the_domain_database_holding_the_endpoints_process_lock_and_its_server_as_a_connection_to_it_names_them() =>
             _thirdStartupRejection.Message.Must().Contain($"Its process lock in the domain database {DomainDatabase.GetDatabaseDescription()} is held for running the endpoint");

@@ -12,7 +12,7 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tests.Integration.Tessaging.ProcessHandover;
 
-public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_vocab_in_its_memory_image_state_store
+public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoint
 {
    public partial class that_hands_over_between_processes
    {
@@ -33,7 +33,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
             First.HandoverRequestCallback = async cancellationToken =>
             {
                _firstRunningAtCallbackStart = First.Endpoint.IsRunning;
-               First.ChangeMeaning(VocabId, "to eat", onPrepare: () => {});
+               First.ChangeMeaning("to eat", onPrepare: () => {});
                await First.SendAppendTommandsToSelfAsync([7]);
                await First.AppendAttemptGate.AwaitPassedThroughCountEqualToAsync(1);
                await _firstHandoverGate.AwaitPassThroughAsync(cancellationToken);
@@ -67,7 +67,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
          [PCT] public void the_second_has_not_claimed_the_endpoint_while_the_firsts_handover_request_callback_is_held() =>
             _secondStartupStatusDuringCallback.Must().Be(TaskStatus.WaitingForActivation);
 
-         [PCT] public void the_seconds_first_load_when_claimed_reads_the_meaning_the_firsts_work_changed_with_the_number_it_sent_itself_appended() =>
+         [PCT] public void the_second_reads_the_meaning_the_firsts_work_changed_with_the_number_it_sent_itself_appended_when_claimed() =>
             _second.MeaningReadWhenClaimed.Must().Be("to eat7");
 
          [PCT] public async Task the_firsts_stop_completes_without_failure() => await First.Endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(10));

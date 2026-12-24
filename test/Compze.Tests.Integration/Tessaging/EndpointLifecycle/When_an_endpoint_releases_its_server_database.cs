@@ -7,6 +7,7 @@ using Compze.Internals.Testing.Utilities.Awaiting;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Sql;
@@ -45,7 +46,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       await using var nextHost = MatrixEndpointHost.Create(endpointRoot);
       var nextEndpoint = nextHost.RegisterEndpoint(new EndpointDeclaration());
       await nextHost.StartAsync();
-      RoundTripInternedType(nextEndpoint).Must().Be(typeof(CQRS.UserRegistered));
+      RoundTripInternedType(nextEndpoint).Must().Be(typeof(MyExactlyOnceTommand));
    }
 
    protected override void DisposeInternal() => _database?.Dispose();
@@ -53,7 +54,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
    static Type RoundTripInternedType(ExactlyOnceEndpoint endpoint)
    {
       var interner = endpoint.ServiceLocator.Resolve<ITypeIdInterner>();
-      var typeId = endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(CQRS.UserRegistered));
+      var typeId = endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(MyExactlyOnceTommand));
       return interner.GetTypeId(interner.GetOrInternId(typeId)).Type;
    }
 

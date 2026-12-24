@@ -1,4 +1,3 @@
-using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;
@@ -6,22 +5,19 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Typermedia;
-using Compze.Teventive.MemoryImageStateStore;
-using Compze.Teventive.TaggregateStores;
-using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Tessaging.ProcessHandover;
 
-///<summary>An exactly-once endpoint that stores vocabs in a memory image state store. Its claim callback<br/>
-/// loads the vocab before listening and can send itself deferred <see cref="AppendMeaningTommand"/>s.<br/>
+///<summary>An exactly-once endpoint whose instances work on one <see cref="SharedVocab"/>. Its claim callback<br/>
+/// reads the vocab before the endpoint listens, and can send itself deferred <see cref="AppendMeaningTommand"/>s.<br/>
 /// Each handling attempt passes through a gate and can fail on demand. A separate gate controls container<br/>
 /// disposal. An optional handover request callback runs before shutdown.</summary>
-sealed class VocabStorageEndpoint : ExactlyOnceEndpointDeclaration<VocabStorageEndpoint>, IEndpointIdentity
+sealed class VocabEndpoint : ExactlyOnceEndpointDeclaration<VocabEndpoint>, IEndpointIdentity
 {
-   readonly EntityId _vocabId;
+   readonly SharedVocab _vocab;
    readonly WaitTimeout? _handoverTimeout;
    readonly IThreadGate _containerDisposal;
    readonly IThreadGate _appendAttemptGate;
@@ -31,9 +27,9 @@ sealed class VocabStorageEndpoint : ExactlyOnceEndpointDeclaration<VocabStorageE
    readonly Func<IRootResolver, CancellationToken, Task>? _handoverRequestCallback;
    readonly TimeProvider _clock;
 
-   internal VocabStorageEndpoint(EntityId vocabId, WaitTimeout? handoverTimeout, IThreadGate containerDisposal, IThreadGate appendAttemptGate, Func<bool> shouldFailAppend, Func<IReadOnlyList<int>> getClaimAppendNumbers, IThreadGate claimCallbackGate, Func<IRootResolver, CancellationToken, Task>? handoverRequestCallback, TimeProvider clock)
+   internal VocabEndpoint(SharedVocab vocab, WaitTimeout? handoverTimeout, IThreadGate containerDisposal, IThreadGate appendAttemptGate, Func<bool> shouldFailAppend, Func<IReadOnlyList<int>> getClaimAppendNumbers, IThreadGate claimCallbackGate, Func<IRootResolver, CancellationToken, Task>? handoverRequestCallback, TimeProvider clock)
    {
-      _vocabId = vocabId;
+      _vocab = vocab;
       _handoverTimeout = handoverTimeout;
       _containerDisposal = containerDisposal;
       _appendAttemptGate = appendAttemptGate;
@@ -44,20 +40,14 @@ sealed class VocabStorageEndpoint : ExactlyOnceEndpointDeclaration<VocabStorageE
       _clock = clock;
    }
 
-   public static string Name => nameof(VocabStorageEndpoint);
-   public static EndpointId Id { get; } = new(Guid.Parse("5B0E7C2A-93D4-4E1F-8A6B-2C7D9F31E480"));
+   public static string Name => nameof(VocabEndpoint);
+   public static EndpointId Id { get; } = new(Guid.Parse("4285779B-ADBE-4748-9E4F-AF2EE389D768"));
 
-   ///<summary>The question of the vocab the store's first load read once the endpoint was claimed: null until then, and when the store held no<br/>
-   /// such vocab.</summary>
-   internal string? QuestionReadWhenClaimed { get; private set; }
-
-   ///<summary>The meaning of the vocab the store's first load read once the endpoint was claimed, as <see cref="QuestionReadWhenClaimed"/>.</summary>
+   ///<summary>The vocab's meaning as the claim callback read it: null until the endpoint is claimed.</summary>
    internal string? MeaningReadWhenClaimed { get; private set; }
 
    protected override void RegisterComponents(IComponentRegistrar registrar) =>
       registrar.RequireIntegrationTestTypeMappings()
-               .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                     .StoreInDomainDatabase())
                .Register(Singleton.For<GatedDisposable>().CreatedBy(() => new GatedDisposable(_containerDisposal)));
 
    protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle
@@ -65,12 +55,11 @@ sealed class VocabStorageEndpoint : ExactlyOnceEndpointDeclaration<VocabStorageE
       {
          await _appendAttemptGate.AwaitPassThroughAsync();
          if(_shouldFailAppend()) throw new InvalidOperationException($"This instance fails every handling attempt to append {tommand.Number} to the meaning.");
-         var vocab = await unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdateAsync<StoredVocab>(_vocabId);
-         vocab.ChangeMeaning(vocab.Meaning + tommand.Number);
+         _vocab.AppendToMeaning(tommand.Number, unitOfWork);
       });
 
    protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) =>
-      handle.ForTuery((VocabMeaningTuery _, IScopeResolver scope) => new VocabMeaningResource(scope.Resolve<ITaggregateStoreReader>().Get<StoredVocab>(_vocabId).Meaning));
+      handle.ForTuery((VocabMeaningTuery _) => new VocabMeaningResource(_vocab.Meaning));
 
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
    {
@@ -80,11 +69,7 @@ sealed class VocabStorageEndpoint : ExactlyOnceEndpointDeclaration<VocabStorageE
       endpoint.OnClaimed(async (resolver, cancellationToken) =>
       {
          resolver.Resolve<GatedDisposable>(); //Created, so that the container disposes it.
-         if(resolver.Resolve<ITaggregateStoreReader>().TryGet<StoredVocab>(_vocabId, out var vocab))
-         {
-            QuestionReadWhenClaimed = vocab.Question;
-            MeaningReadWhenClaimed = vocab.Meaning;
-         }
+         MeaningReadWhenClaimed = _vocab.Meaning;
 
          if(_getClaimAppendNumbers() is [_, ..] numbers) await SendAppendTommandsToSelfAsync(resolver, numbers);
          await _claimCallbackGate.AwaitPassThroughAsync(cancellationToken);
@@ -110,13 +95,13 @@ sealed class GatedDisposable(IThreadGate gate) : IDisposable
    public void Dispose() => _gate.AwaitPassThrough();
 }
 
-///<summary>Appends <see cref="Number"/> to the stored meaning. The inbox handles deferred tommands in send order.</summary>
+///<summary>Appends <see cref="Number"/> to the vocab's meaning. The inbox handles deferred tommands in send order.</summary>
 sealed class AppendMeaningTommand(int number) : Remotable.ExactlyOnce.Tommand
 {
    public int Number { get; } = number;
 }
 
-///<summary>Requests the stored meaning from <see cref="VocabStorageEndpoint"/>.</summary>
+///<summary>Requests the vocab's meaning from <see cref="VocabEndpoint"/>.</summary>
 sealed class VocabMeaningTuery : Remotable.NonTransactional.Tueries.Tuery<VocabMeaningResource>;
 
 ///<summary>The result of <see cref="VocabMeaningTuery"/>.</summary>

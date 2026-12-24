@@ -1,4 +1,3 @@
-using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
@@ -16,7 +15,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Compze.Tests.Integration.Tessaging.ProcessHandover;
 
-///<summary>An instance of an exactly-once endpoint that hands over between processes, and stores a vocab in its memory image state store, runs,<br/>
+///<summary>An instance of an exactly-once endpoint that hands over between processes runs,<br/>
 /// taking part in a registry of the specification's own. A second instance of the endpoint, which hands over and takes part in the registry<br/>
 /// too, is built.</summary>
 public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_and_takes_part_in_a_registry : UniversalTestBase
@@ -24,7 +23,7 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
    readonly IDependencyInjectionContainer _root;
    readonly FakeTimeProvider _clock = new();
    readonly TemporaryEndpointRegistry _registry;
-   readonly EntityId _vocabId = new(Guid.NewGuid());
+   readonly SharedVocab _vocab = new();
 
    private protected VocabEndpointInstance First { get; }
    private protected VocabEndpointInstance Second { get; }
@@ -35,18 +34,14 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       _root = builder.Build();
-      First = new VocabEndpointInstance(_root, _vocabId, WaitTimeout.Seconds(30), registry: _registry.Registry);
-      Second = new VocabEndpointInstance(_root, _vocabId, WaitTimeout.Seconds(30), registry: _registry.Registry);
+      First = new VocabEndpointInstance(_root, _vocab, WaitTimeout.Seconds(30), registry: _registry.Registry);
+      Second = new VocabEndpointInstance(_root, _vocab, WaitTimeout.Seconds(30), registry: _registry.Registry);
    }
 
-   protected override async Task InitializeAsyncInternal()
-   {
-      await First.Endpoint.StartAsync();
-      First.AddVocab(_vocabId, "taberu");
-   }
+   protected override async Task InitializeAsyncInternal() => await First.Endpoint.StartAsync();
 
    ///<summary>A client's lookup of the endpoint in the registry, begun now.</summary>
-   private protected Task<EndpointAddress?> LookupEndpointAsync() => _registry.Registry.GetAddressAsync(VocabStorageEndpoint.Id);
+   private protected Task<EndpointAddress?> LookupEndpointAsync() => _registry.Registry.GetAddressAsync(VocabEndpoint.Id);
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -64,7 +59,7 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
          _clock.Advance(TimeSpan.FromMinutes(2));
          using var client = _registry.OpenAnotherInstance();
          using var lookupCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-         var lookup = client.GetAddressAsync(VocabStorageEndpoint.Id, lookupCancellation.Token);
+         var lookup = client.GetAddressAsync(VocabEndpoint.Id, lookupCancellation.Token);
          _clock.Advance(TimeSpan.FromSeconds(59));
          lookup.IsCompleted.Must().BeFalse();
          _clock.Advance(TimeSpan.FromSeconds(1));
