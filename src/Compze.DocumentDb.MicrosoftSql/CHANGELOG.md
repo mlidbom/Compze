@@ -4,6 +4,10 @@ All notable changes to Compze.DocumentDb.MicrosoftSql will be documented in this
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.121.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.120.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
