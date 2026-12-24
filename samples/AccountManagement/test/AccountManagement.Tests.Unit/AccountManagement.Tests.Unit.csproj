@@ -8,12 +8,12 @@
       <ProjectReference Include="..\..\src\AccountManagement.Tapi\AccountManagement.Tapi.csproj" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
+      <PackageReference Include="xunit.runner.visualstudio" Version="$(XUnitRunnerVisualStudioVersion)">
          <PrivateAssets>all</PrivateAssets>
          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       </PackageReference>
-      <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
-      <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
+      <PackageReference Include="xunit.v3.mtp-off" Version="$(XUnitV3Version)" />
+      <PackageReference Include="Microsoft.NET.Test.Sdk" Version="$(MicrosoftNetTestSdkVersion)" />
       <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
    </ItemGroup>
    <ItemGroup>

@@ -7,9 +7,8 @@ function Get-PackageIdsPublishedFromOtherRepositories {
 
     .DESCRIPTION
     These ids have no project in this solution and never will, yet they are ours and very much alive.
-    From nuget.org's side they are indistinguishable from an id we retired, and from the NuGet cache's
-    side they are indistinguishable from a package this repository just packed — so every command that
-    reasons about "our packages" from the outside in has to know about them.
+    From nuget.org's side they are indistinguishable from an id we retired, so every command that
+    reasons about "our packages" from there has to know about them.
 
     The packages each repository releases now (dev_docs/strategic/library-extraction-plan.md says where each library
     lives): add a package here when it moves out of this repository.

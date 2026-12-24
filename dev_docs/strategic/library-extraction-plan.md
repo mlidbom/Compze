@@ -28,7 +28,7 @@ have released against the new one.
 | Compze.Infrastructure | mlidbom/Compze.Infrastructure | Compze.Internals.Sql.Common and its SQL layers, Compze.Sql.MicrosoftSql, .MySql and .PostgreSql with their testing packages and Compze.Sql.Testing, Compze.Internals.Logging and its Serilog backend, Compze.Internals.Serialization | as its own fproj decides |
 
 DevScripts' `Get-PackageIdsPublishedFromOtherRepositories` lists their packages, for the commands that reason about
-Compze's packages from nuget.org's side or the NuGet cache's.
+Compze's packages from nuget.org's side.
 
 ### Compze.Utilities' release families
 

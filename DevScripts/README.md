@@ -124,7 +124,7 @@ C-Prepare-Release, C-SimulateRelease and the release checks
 C-Test and CI run. Each builds a small throwaway repository with packages, Compze's one version, changelogs and release tags,
 runs a command on it, and asserts what it does. A change to these commands, or to the checks, gets its scenario there.
 
-- **C-Pack** - Packs every package into the local `nupkgs/` feed, from which a solution that leaves some of Compze's projects out restores their packages
+- **C-Pack** - Packs every package into the folder `nupkgs/`, for a consumer to try a build before its release, or for the release
   - Default: timestamped dev versions (`0.6.0-alpha.dev.20261110093000`), each a fresh NuGet cache entry
   - `-CI` - Real versions, as the release workflow packs them, each with its changelog section for its version as its release notes (what nuget.org's package page shows)
   - `-NoBuild` - Pack without building first
@@ -146,8 +146,6 @@ runs a command on it, and asserts what it does. A change to these commands, or t
   - `-NoBuild`, `-NoPack`
   - Before packing, rejects a changelog's section for a released version that differs from what its release published, as C-Prepare-Release does, and entry files left while the version awaits its release
   - The real release is the Create Releases workflow (`.github/workflows/publish-nuget.yml`), run by hand only after a CI run that covers the commit has passed: see `.claude/rules/02-universal-compze/100-releasing.md`
-
-- **C-Clear-NuGetCache** - Removes this repository's packages from Compze's restore folder (`~/.nuget/compze-packages` by default). Use it before restoring a focused solution when a local pack reused a version. Ordinary C-Pack gives each build a timestamped version.
 
 ### Code Quality & Structure
 

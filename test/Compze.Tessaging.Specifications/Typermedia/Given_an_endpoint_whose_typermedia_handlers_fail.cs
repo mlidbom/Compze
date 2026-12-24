@@ -87,9 +87,7 @@ public class Given_an_endpoint_whose_typermedia_handlers_fail : UniversalTestBas
 
       [PCT] public void each_caller_gets_the_type_of_the_exception_that_the_encoding_failed_with() => AssertEachCallerGets(it => it.OriginalExceptionType, typeof(EncoderFallbackException).FullName!);
 
-      //Asserts on the comparison, not on the message: a failed assertion that prints half a surrogate pair is lost from the test run's results.
-      [PCT] public void each_caller_gets_a_message_that_says_that_the_failure_could_not_be_encoded() =>
-         AssertEachCallerGets(it => it.OriginalExceptionMessage == EncodingFailureMessage, expected: true);
+      [PCT] public void each_caller_gets_a_message_that_says_that_the_failure_could_not_be_encoded() => AssertEachCallerGets(it => it.OriginalExceptionMessage, EncodingFailureMessage);
    }
 
    public class because_the_handler_throws_an_exception_whose_message_is_null : Given_an_endpoint_whose_typermedia_handlers_fail

@@ -5,13 +5,13 @@
    </PropertyGroup>
    <ItemGroup>
       <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
-      <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
+      <PackageReference Include="Microsoft.NET.Test.Sdk" Version="$(MicrosoftNetTestSdkVersion)" />
       <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
-      <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
+      <PackageReference Include="xunit.runner.visualstudio" Version="$(XUnitRunnerVisualStudioVersion)">
          <PrivateAssets>all</PrivateAssets>
          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       </PackageReference>
-      <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
+      <PackageReference Include="xunit.v3.mtp-off" Version="$(XUnitV3Version)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />

@@ -17,8 +17,8 @@
     <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.Tessaging.Abstractions.Analyzers/Compze.Tessaging.Abstractions.Analyzers.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
   </ItemGroup>
-  <!-- Local dev pack: append timestamp suffix to avoid NuGet cache staleness.
-       Set CompzeLocalPackSuffix via /p:CompzeLocalPackSuffix=dev.TIMESTAMP from C-Pack.
+  <!-- A pack for a consumer to try before the release: C-Pack appends a timestamp to the version, with
+       /p:CompzeLocalPackSuffix=dev.TIMESTAMP, so that no NuGet cache serves an earlier pack in its place.
        This runs in .targets (after project evaluation) so $(Version) has the real project version.
        Pre-release versions (with '-') get a dot separator; stable versions get a hyphen. -->
   <PropertyGroup Condition="'$(CompzeLocalPackSuffix)' != ''">
