@@ -38,6 +38,9 @@ sealed class WaitingTypermediaSend
    ///<remarks>It is asked again at once: only that shows whether the endpoint's process is still there. If it isn't, the tuery waits for the<br/>
    /// endpoint's next process, as every call does that can't reach its endpoint. It is asked again only once, since the tuery may itself be what<br/>
    /// makes each process crash.</remarks>
+   ///<remarks>A stopping process can't use up that one time. From before it closes its first connection, it negotiates no new one, and nothing is<br/>
+   /// sent over a connection that isn't negotiated. So asking it again fails as when it can't be reached, and the tuery waits for the next<br/>
+   /// process.</remarks>
    internal async Task<TResult> SendTueryAsync<TResult>(Func<EndpointAddress, Task<TResult>> send)
    {
       try { return await SendUntilTakenAsync(send).caf(); }
