@@ -4,6 +4,16 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.108.0-alpha
+
+- **No longer depends on Microsoft.Extensions.Caching.Memory,** which it didn't use. Code that got that package only through this one
+  must reference it itself.
+- **Tessaging no longer rejects a taggregate's tevent.** `IUnitOfWorkTeventPublisher` and `IIndependentTeventPublisher` threw an
+  `ArgumentException` for one, as did `TommandHandlerResult`. They now publish or schedule it like any other tevent, and its
+  subscribers are told of a change that no taggregate made. Compze.Teventive's build warning CompzeTeventive0007 (a taggregate's tevent
+  is published from outside the taggregate) still warns of it, except of a tevent held as an `ITevent`, or in code built without the
+  analyzer.
+
 ## 0.107.0-alpha
 
 - **Fixed: an endpoint started inside a `TransactionScope` that suppresses the transaction could stop on a fatal failure,** "The

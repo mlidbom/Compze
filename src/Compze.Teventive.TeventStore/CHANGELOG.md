@@ -4,6 +4,16 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.108.0-alpha
+
+- **No longer depends on Compze.DocumentDb,** of which it used one small cache. An application that uses the document db, and got its
+  package only through this one, must reference Compze.DocumentDb itself.
+- **Fixed: `QueryModelGeneratingQueryModelReader` threw when a query model was requested a second time as a base class of its class.**
+  It now returns the model it generated the first time, as it does for a model requested as its own class.
+- **Depends on Compze.Tessaging.Abstractions instead of Compze.Tessaging,** which it used nothing of. The store still publishes its
+  taggregates' tevents through Tessaging, which the application composes. An application that got the Compze.Tessaging package only
+  through this one must reference it itself.
+
 ## 0.107.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

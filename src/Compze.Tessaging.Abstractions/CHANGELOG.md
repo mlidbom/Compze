@@ -4,6 +4,17 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.108.0-alpha
+
+- **`TessageTypeDesignRules.AssertValidForSubscription(teventType)` asserts that a handler can subscribe to a tevent type:** it is an
+  `ITevent`, it is an interface, and it satisfies every tessage-type design rule. It is what subscribing to the bus asserts, now
+  public, for code that registers tevent handlers of its own.
+- **Tessaging no longer rejects a taggregate's tevent.** `IUnitOfWorkTeventPublisher` and `IIndependentTeventPublisher` threw an
+  `ArgumentException` for one, as did `TommandHandlerResult`. They now publish or schedule it like any other tevent, and its
+  subscribers are told of a change that no taggregate made. Compze.Teventive's build warning CompzeTeventive0007 (a taggregate's tevent
+  is published from outside the taggregate) still warns of it, except of a tevent held as an `ITevent`, or in code built without the
+  analyzer.
+
 ## 0.107.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

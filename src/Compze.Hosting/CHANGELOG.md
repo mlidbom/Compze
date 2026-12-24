@@ -4,6 +4,10 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.108.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.107.0-alpha
 
 - **Fixed: a host started inside a `TransactionScope` that suppresses the transaction could fail to stop its other endpoints when

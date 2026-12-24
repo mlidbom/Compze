@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.108.0-alpha
+
+- **Publishing a taggregate's tevent from outside the taggregate no longer throws:** only the build warning CompzeTeventive0007 (a
+  taggregate's tevent is published from outside the taggregate) now stops it. Its message no longer mentions an `ArgumentException`.
+
 ## 0.107.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
