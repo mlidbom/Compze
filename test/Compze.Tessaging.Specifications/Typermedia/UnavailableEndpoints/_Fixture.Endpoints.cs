@@ -123,20 +123,20 @@ sealed class ServerInstance : IAsyncDisposable
    internal async Task BeginStopAsync()
    {
       _admittedCall = await ExternalCall.StartAsync(Endpoint, navigator => navigator.GetAsync(new GreetingTuery { Name = "admitted before the stop" }));
-      await _declaration.GreetingBegun.Task.WaitAsync(WaitTimeout);
+      await GreetingBegun;
       _stopping = Endpoint.StopAsync();
    }
 
    internal async Task CompleteStopAsync()
    {
-      _declaration.GreetingRelease.TrySetResult();
+      ReleaseGreeting();
       if(_admittedCall != null) await _admittedCall.Outcome.WaitAsync(WaitTimeout);
       await _stopping.WaitAsync(WaitTimeout);
    }
 
    public async ValueTask DisposeAsync()
    {
-      _declaration.GreetingRelease.TrySetResult();
+      ReleaseGreeting();
       if(_admittedCall != null) await _admittedCall.DisposeAsync();
       await Endpoint.DisposeAsync();
    }

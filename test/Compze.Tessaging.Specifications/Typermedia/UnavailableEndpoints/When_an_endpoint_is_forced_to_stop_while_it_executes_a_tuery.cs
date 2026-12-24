@@ -12,12 +12,13 @@ namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 /// asked again.</summary>
 public class When_an_endpoint_is_forced_to_stop_while_it_executes_a_tuery : ReplacedServerSpecification
 {
+   protected override TimeProvider ServerClock { get; } = new FakeTimeProvider(); //The Server's stop never gives up waiting for the handler.
+
    async Task AssertAnsweredByTheNextProcessAsync(Func<IRemotableTypermediaNavigator, Task<Greeting>> call)
    {
-      var stoppingServer = await ReplaceDiscoveredServerAsync(new FakeTimeProvider()); //Its stop never gives up waiting for the handler.
       var outcome = call(Navigator);
-      await stoppingServer.GreetingBegun;
-      var stopping = stoppingServer.Endpoint.StopAsync(new CancellationToken(canceled: true));
+      await Server.GreetingBegun;
+      var stopping = Server.Endpoint.StopAsync(new CancellationToken(canceled: true));
       await AwaitRouteClosedAsync(outcome);
       AssertStillWaiting(outcome);
       stopping.IsCompleted.Must().BeFalse();
@@ -28,9 +29,9 @@ public class When_an_endpoint_is_forced_to_stop_while_it_executes_a_tuery : Repl
 
       (await outcome.WaitAsync(WaitTimeout)).Message.Must().Be("asked again");
       next.GreetingExecutions.Must().Be(1);
-      stoppingServer.GreetingExecutions.Must().Be(1);
+      Server.GreetingExecutions.Must().Be(1);
 
-      stoppingServer.ReleaseGreeting();
+      Server.ReleaseGreeting();
       await stopping.WaitAsync(WaitTimeout);
    }
 

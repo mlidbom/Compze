@@ -5,7 +5,6 @@ using Compze.Tessaging.Specifications.BestEffort;
 using Compze.Tessaging.Specifications.FramedConnections;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -66,9 +65,7 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
       async Task AssertFailsWhenTheTimeoutEndsAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
          var outcome = await StartWaitingCallAsync(call);
-         Clock.Advance(HandlerTimeout - TimeSpan.FromSeconds(1));
-         AssertStillWaiting(outcome);
-         Clock.Advance(TimeSpan.FromSeconds(1));
+         AdvanceToEndOfTimeout(outcome, remaining: HandlerTimeout);
          (await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome)).Message.Must().Contain(ServerDeclaration.Id.ToString())
                                                                               .Contain("known and currently down");
       }
@@ -95,14 +92,8 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
 
       protected override async Task<EndpointAddress> GetDiscoveredAddressAsync(BestEffortEndpoint server)
       {
-         Relay = await DeliveryRelay.StartAsync(server.Address!);
+         Relay = await StartRelayAsync(server);
          return Relay.Address;
-      }
-
-      protected override async Task DisposeAsyncInternal()
-      {
-         await base.DisposeAsyncInternal();
-         await Relay.DisposeAsync();
       }
 
       async Task AssertExecutedOnceByTheSameProcessAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
@@ -142,9 +133,7 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
          blockade.EndConnections();
          await AwaitRouteClosedAsync(outcome);
 
-         Clock.Advance(TimeSpan.FromSeconds(19));
-         AssertStillWaiting(outcome);
-         Clock.Advance(TimeSpan.FromSeconds(1));
+         AdvanceToEndOfTimeout(outcome, remaining: TimeSpan.FromSeconds(20));
          await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome);
       }
    }

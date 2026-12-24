@@ -55,6 +55,14 @@ public abstract class CallerSpecification : UniversalTestBase
       return instance;
    }
 
+   private protected async Task<BestEffortEndpoint> StartOtherServerAsync(OtherServerDeclaration declaration)
+   {
+      var endpoint = declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
+      Disposables.Add(endpoint);
+      await endpoint.StartAsync();
+      return endpoint;
+   }
+
    private protected Task DiscoverAsync(params ControlledEndpointDiscovery.Peer[] peers) => ReconcileUntilCompletedAsync(Discovery.DiscoverAsync(Caller, peers));
 
    ///<summary>Has the Caller reconcile its connections with its registry, as it does every second, until <paramref name="task"/> has completed.</summary>
@@ -88,6 +96,15 @@ public abstract class CallerSpecification : UniversalTestBase
    private protected Task AwaitCallersHandlerCallingTheServerAsync() => _callerDeclaration.ServerCallStarted.Task.WaitAsync(WaitTimeout);
 
    private protected static void AssertStillWaiting(Task call) => (call.IsCompleted ? $"The call ended: {call.Exception?.InnerException}" : "waiting").Must().Be("waiting");
+
+   ///<summary>Advances the Caller's clock by <paramref name="remaining"/>, which is what is left of the handler-availability timeout, and asserts that<br/>
+   /// <paramref name="call"/> still waits one second before the end.</summary>
+   private protected void AdvanceToEndOfTimeout(Task call, TimeSpan remaining)
+   {
+      Clock.Advance(remaining - TimeSpan.FromSeconds(1));
+      AssertStillWaiting(call);
+      Clock.Advance(TimeSpan.FromSeconds(1));
+   }
 
    private protected static Task<TResult> CallSynchronously<TResult>(Func<TResult> call) => Task.Run(call);
 

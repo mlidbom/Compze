@@ -11,28 +11,29 @@ public abstract class ReplacedServerSpecification : CallerSpecification
    ///<summary>The process of the Server that the Caller has discovered.</summary>
    private protected ServerInstance Server { get; private set; } = null!;
 
+   ///<summary>The clock on which the first process of the Server measures time.</summary>
+   protected virtual TimeProvider ServerClock => TimeProvider.System;
+
    ///<summary>Where the Caller discovers <paramref name="server"/>.</summary>
    protected virtual Task<EndpointAddress> GetDiscoveredAddressAsync(BestEffortEndpoint server) => Task.FromResult(server.Address!);
 
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      Server = await StartServerInstanceAsync();
+      Server = await StartServerInstanceAsync(ServerClock);
       await DiscoverAsync(new ControlledEndpointDiscovery.Peer(Server.Endpoint, typeof(NumberTuery), await GetDiscoveredAddressAsync(Server.Endpoint)));
+   }
+
+   ///<summary>Starts a relay that leads to <paramref name="server"/>. Its address stays the same whatever process it leads to later.</summary>
+   private protected async Task<DeliveryRelay> StartRelayAsync(BestEffortEndpoint server)
+   {
+      var relay = await DeliveryRelay.StartAsync(server.Address!);
+      Disposables.Add(relay);
+      return relay;
    }
 
    ///<summary>Has the Caller discover <paramref name="next"/>, the Server's next process.</summary>
    private protected Task DiscoverNextProcessAsync(ServerInstance next) => DiscoverAsync(new ControlledEndpointDiscovery.Peer(next.Endpoint, typeof(NumberTuery)));
-
-   ///<summary>Starts a process of the Server that measures time on <paramref name="clock"/>, and has the Caller discover it in place of the process<br/>
-   /// it had discovered, to which no call goes any more once this has returned.</summary>
-   private protected async Task<ServerInstance> ReplaceDiscoveredServerAsync(TimeProvider clock)
-   {
-      var replacement = await StartServerInstanceAsync(clock);
-      await DiscoverAsync();
-      await DiscoverNextProcessAsync(replacement);
-      return replacement;
-   }
 
    ///<summary>Starts <paramref name="call"/>, waits until it has been sent to the Server in vain, and asserts that it goes on. No route leads to the<br/>
    /// Server any more then.</summary>

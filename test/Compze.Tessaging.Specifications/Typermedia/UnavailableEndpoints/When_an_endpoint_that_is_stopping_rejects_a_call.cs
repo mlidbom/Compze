@@ -1,4 +1,3 @@
-using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.Discovery;
@@ -6,7 +5,6 @@ using Compze.Tessaging.Specifications.BestEffort;
 using Compze.Tessaging.Specifications.Typermedia.EndpointAddressed;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -70,14 +68,8 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
 
       protected override async Task<EndpointAddress> GetDiscoveredAddressAsync(BestEffortEndpoint server)
       {
-         _relay = await DeliveryRelay.StartAsync(server.Address!);
+         _relay = await StartRelayAsync(server);
          return _relay.Address;
-      }
-
-      protected override async Task DisposeAsyncInternal()
-      {
-         await base.DisposeAsyncInternal();
-         await _relay.DisposeAsync();
       }
 
       async Task AssertExecutedOnceByTheNextProcessAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
@@ -103,9 +95,7 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
       async Task AssertFailsWhenTheTimeoutEndsAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
          var outcome = await StartWaitingCallAsync(call);
-         Clock.Advance(HandlerTimeout - TimeSpan.FromSeconds(1));
-         AssertStillWaiting(outcome);
-         Clock.Advance(TimeSpan.FromSeconds(1));
+         AdvanceToEndOfTimeout(outcome, remaining: HandlerTimeout);
          (await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome)).Message.Must().Contain(ServerDeclaration.Id.ToString())
                                                                               .Contain("known and currently down");
          Server.Executed.Must().BeEmpty();
@@ -156,9 +146,7 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _otherServer = _otherServerDeclaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
-         Disposables.Add(_otherServer);
-         await _otherServer.StartAsync();
+         _otherServer = await StartOtherServerAsync(_otherServerDeclaration);
          await DiscoverAsync(new ControlledEndpointDiscovery.Peer(Server.Endpoint, typeof(RecordNumberTommand)),
                              new ControlledEndpointDiscovery.Peer(_otherServer, typeof(SecondEndpointOnlyTuery)));
       }
@@ -199,9 +187,7 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
          await ReconcileUntilCompletedAsync(AwaitRouteClosedAsync(outcome));
          AssertStillWaiting(outcome);
 
-         Clock.Advance(TimeSpan.FromSeconds(19));
-         AssertStillWaiting(outcome);
-         Clock.Advance(TimeSpan.FromSeconds(1));
+         AdvanceToEndOfTimeout(outcome, remaining: TimeSpan.FromSeconds(20));
          await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome);
       }
    }
