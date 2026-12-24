@@ -54,7 +54,8 @@ public class When_two_endpoints_whose_tevent_observers_call_each_other_stop : Un
    protected override async Task DisposeAsyncInternal()
    {
       _callingGate.Open();
-      await _host.DisposeAsync();
+      //Each endpoint subscribes to the other's tevent too, and can stop before it has delivered its own: the tevent then stays in flight.
+      await _host.DisposeWithoutAwaitingTessagesInFlightAsync();
    }
 
    [PCT] public void neither_stop_waits_for_the_other_endpoint() => _stopDurationFromCalls.Must().BeLessThan(TimeSpan.FromSeconds(10));
