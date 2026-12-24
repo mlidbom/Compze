@@ -167,8 +167,25 @@ world does.
 This is what absorbs steady-state churn: a handler endpoint restarting mid-day creates a seconds-wide
 window with no route, and calls in that window wait it out.
 
+A request/response send can also find a route whose endpoint can't execute it any more. When the call certainly wasn't
+executed, `TypermediaRouting` has it wait for another route and sends it again. The transport says which it was, in the
+`PeerExchangeFailedException`:
+
+- **The endpoint rejected the call because it is stopping** (`PeerExchangeFailedException.IsPeerStopping`).
+  `ITessagingRouter.CloseTypermediaRoute` closes the route for good, since a stop is final.
+- **No process could be reached at the endpoint's address** (`PeerExchangeFailedException.IsPeerUnreachable`), such as
+  during the second it can take until a reconciliation pass notices that a process has crashed.
+  `ITessagingRouter.SuspendTypermediaRoute` closes the route until the same process responds to discovery again.
+
+Both close the *connection* for calls, not the address, since the endpoint's next process can listen at the same address:
+while such a connection's address is registered, every reconciliation pass asks who listens there. Neither touches the
+connection's delivery streams, so exactly-once and best-effort delivery don't depend on it. A call whose outcome is
+unknown is never sent again.
+
 - **The timeout is the endpoint's handler-availability timeout**: a flat 30 seconds unless the
-  composition declares otherwise (`EndpointBuilder.SetHandlerAvailabilityTimeout`).
+  composition declares otherwise (`EndpointBuilder.SetHandlerAvailabilityTimeout`). It covers all the waits of one call
+  together. The time an endpoint has the call before it rejects it doesn't count; the time spent failing to connect does
+  (`HandlerAvailabilityTimeout.Countdown`).
 - **The no-handler exception family says that waiting failed, or could not help**
   (`NoHandlerForTessageTypeException` / `NoHandlerForTypermediaTypeException` /
   `MultipleHandlersForTessageTypeException`, the last internal on purpose): it is thrown when the timeout expires, and
@@ -187,6 +204,10 @@ window with no route, and calls in that window wait it out.
   carry it stay open until the container is disposed, so what the stop waits for, such as a tevent observer, can still call
   other endpoints. The stop closes the routes (`ITessagingRouter.CloseTypermediaRoutes`) when it closes the typermedia
   loopback: once the last work that it waits for has ended, or has outlived its final join.
+- **A call sent in vain doesn't outwait its own endpoint's stop.** From the moment the stop is requested
+  (`ITessagingRouter.OnStopRequested`), such a call fails with what it last failed with, also if it was already waiting for
+  another route. The stop first drains the endpoint's handlers, before it stops the router, so a handler's call that waited
+  for the other endpoint's next process would hold the stop up for as long as the timeout, as when a host stops both.
 - **The exactly-once cold-start bind waits too**: a tommand sent before its handler was discovered waits for
   the first contact and *then* binds — the wait strictly precedes the one bind-at-send, so the pair's
   single ordered receiver-deduped stream is untouched and exactly-once in-order holds unchanged.

@@ -88,9 +88,10 @@ navigates endpoints' typermedia and hosts none:
 - **During a handover, the look-up waits for the successor,** and returns its address, or with none once the
   successor's time has passed.
 - **With no handover, it returns at once:** with the endpoint's address, or with none.
-- **A call the stopping endpoint rejected is made again after a new look-up.** An endpoint retracts its address before it
-  rejects anything, so when it rejects a call with `EndpointStoppingBeforeExecutionException`, the next look-up waits
-  for its successor.
+- **A call the stopping endpoint rejected is made again after a new look-up.** When an endpoint rejects a client's call
+  with `EndpointStoppingBeforeExecutionException`, the next look-up waits for its successor. A call from one endpoint to
+  another needs none of this: it
+  [waits for the successor by itself](readiness-and-waiting-sends.md#calls-during-a-restart).
 
 In a specification, open every instance of the registry with the same test clock, using
 `InterprocessEndpointRegistry.OpenOrCreate(registryName, directory, clock)`. The registry stores the UTC instant

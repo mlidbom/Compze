@@ -165,7 +165,8 @@ endpoints, other processes still starting, a peer restarting mid-day — has bee
 convergence. Two composing mechanisms make that nobody's race to lose (see
 [peers](../../Compze.Tessaging/dev_docs/peers.md)):
 
-- **Waiting sends** wait for a single handler. The handler-availability timeout defaults to 30 seconds
+- **Waiting sends** wait for a single handler, and a call that meets a process which is stopping or gone waits for the
+  endpoint's next one. The handler-availability timeout defaults to 30 seconds
   and can be set with `EndpointBuilder.SetHandlerAvailabilityTimeout`. Timeout diagnostics distinguish
   an offline handler from one the endpoint has never discovered and identify conflicting handlers.
 - **Readiness** — explicit: `IEndpoint.AwaitReadinessAsync(ReadinessTypes, cancellationToken?, timeout?)` completes when the

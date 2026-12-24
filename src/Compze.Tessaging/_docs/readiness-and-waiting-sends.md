@@ -31,6 +31,26 @@ endpoint not deployed or not configured to find this one.
 
 A send that could never succeed fails at once instead, such as one of a type that isn't remotable.
 
+## Calls during a restart
+
+A tuery or typermedia tommand can also be sent just as the process of the endpoint that handles it goes away, such as
+when a new version of the application replaces it. As long as the call certainly wasn't executed, it waits, and is sent to
+the endpoint's next process once that is connected:
+
+- **The endpoint rejected the call because it is stopping.**
+- **No process can be reached at the endpoint's address any more,** such as in the first second after a crash. Should the
+  same process turn out to be reachable after all, the call is sent to it again.
+
+It waits within the same handler-availability timeout, which counts all the waiting of one call together, however many
+processes it meets. So a call to an endpoint that stops for good fails when the timeout expires, as a call to an endpoint
+that has been away for longer does. The call's own deadline and cancellation end the wait sooner.
+
+A call that is cut off after it was sent, before its result arrives, may have been executed. It is never sent again, and
+fails with `TessageOutcomeUnknownException`.
+
+A `TypermediaClient` waits for nothing, since it connects to the addresses it is given: see
+[Processes on one machine](on-one-machine.md#handing-an-endpoint-over-to-its-successor).
+
 ## Sending while the endpoint stops
 
 An endpoint that stops first ends its discovery of other endpoints and its deliveries to them, and then finishes
@@ -54,7 +74,9 @@ tueries and typermedia tommands to other endpoints too. The caller waits for the
 later:
 
 - **The endpoint that handles it was connected when the stop ended the discovery:** the call goes through, and the stop
-  waits for it, within its 30 seconds. If the other endpoint has stopped too, the call fails at once.
+  waits for it, within its 30 seconds. If the other endpoint is stopping or has stopped too, the call fails at once. From
+  the moment its own stop begins, an endpoint waits for no other endpoint's next process, and a call that was already
+  waiting for one fails then.
 - **None was:** the call throws `NoHandlerForTypermediaTypeException` at once, even if it was already waiting. When several
   were, and the call isn't addressed to one of them, it throws `MultipleHandlersForTypermediaTypeException`.
 
