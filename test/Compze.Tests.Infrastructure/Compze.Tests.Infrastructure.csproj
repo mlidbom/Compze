@@ -26,6 +26,7 @@
       <PackageReference Include="Compze.xUnitMatrix" Version="$(CompzeXUnitVersion)" />
    </ItemGroup>
    <ItemGroup>
+      <PackageReference Include="Compze.Threading.Testing" Version="$(CompzeThreadingTestingVersion)" />
       <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
    </ItemGroup>
    <ItemGroup>

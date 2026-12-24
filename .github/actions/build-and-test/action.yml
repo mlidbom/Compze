@@ -202,15 +202,15 @@ runs:
         test_exit=0
         if [ "$RUNNER_OS" = Linux ] && grep -Eq '^(MsSql|PgSql|MySql):' src/TestUsingPluggableComponentCombinations; then
           # A synchronous server call on Linux can need a worker to complete socket I/O. Only the specifications that
-          # hold every worker opt into inline socket completions. Their namespace is enforced by a code policy.
-          namespace=.WithEveryThreadPoolThreadHeld.
+          # exhaust the thread pool opt into inline socket completions. Their namespace is enforced by a code policy.
+          namespace=.WithAnExhaustedThreadPool.
           run_the_jobs_tests --filter "$(filtered "FullyQualifiedName!~$namespace")"
           # Each project's such specifications must be found, unless the job's test filter matches none of them.
           if [ -n "$TEST_FILTER" ]; then no_tests_is_an_error=false; else no_tests_is_an_error=true; fi
-          for specifications in test/*/WithEveryThreadPoolThreadHeld; do
+          for specifications in test/*/WithAnExhaustedThreadPool; do
             test_project=${specifications%/*}
             runs_the_test_project "$test_project" || continue
-            echo "Testing $test_project with every worker held and inline socket completions"
+            echo "Testing $test_project with an exhausted thread pool and inline socket completions"
             run_tests "$test_project" --filter "$(filtered "FullyQualifiedName~$namespace")" \
               --environment DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1 -- RunConfiguration.TreatNoTestsAsError=$no_tests_is_an_error || test_exit=$?
           done

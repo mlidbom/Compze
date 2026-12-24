@@ -11,16 +11,17 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Threading;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.Threading.Testing;
 using Compze.Tests.Integration.CQRS;
 using Xunit;
 using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
+namespace Compze.Tests.Integration.WithAnExhaustedThreadPool;
 
-///<summary>The tevent store holding a user, and the taggregate store over it: each synchronous operation runs while every thread-pool<br/>
-/// thread is held (<see cref="EveryThreadPoolThreadHeld"/>). One that finishes needs no pool thread. One that waits for one stalls<br/>
+///<summary>The tevent store holding a user, and the taggregate store over it: each synchronous operation runs while the thread<br/>
+/// pool is exhausted (<see cref="ExhaustedThreadPool"/>). One that finishes needs no pool thread. One that waits for one stalls<br/>
 /// whenever the pool is busy, as it is under load.</summary>
 ///<remarks>On Linux, .NET emulates a synchronous call on a socket that anything has used asynchronously, as an asynchronous unit of<br/>
 /// work does the database connection it then returns to the provider's pool. So each operation runs both on connections only<br/>
@@ -28,8 +29,8 @@ namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 public class The_tevent_store : UniversalTestBase
 {
    const string RegisteredEmail = "registered@example.com";
-   const string SynchronousUpdateEmail = "changed-with-the-pool-held@example.com";
-   const string SynchronousRegistrationEmail = "added-with-the-pool-held@example.com";
+   const string SynchronousUpdateEmail = "changed-with-the-pool-exhausted@example.com";
+   const string SynchronousRegistrationEmail = "added-with-the-pool-exhausted@example.com";
 
    readonly IDependencyInjectionContainer _container;
    readonly EntityId _userId = EntityId.New();
@@ -44,7 +45,7 @@ public class The_tevent_store : UniversalTestBase
    protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();
 
    string UpdateUserEmailSynchronously() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
+      ExhaustedThreadPool.RunWithTimeoutDump(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var user = unitOfWork.TaggregateStoreUpdater().GetForUpdate<User>(_userId);
          user.ChangeEmail(SynchronousUpdateEmail);
@@ -52,35 +53,35 @@ public class The_tevent_store : UniversalTestBase
       }));
 
    string RegisterUserAndReadEmailSynchronously() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
+      ExhaustedThreadPool.RunWithTimeoutDump(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          User.Register(unitOfWork.TaggregateStoreUpdater(), SynchronousRegistrationEmail, "password", EntityId.New()).Email));
 
    string ReadUserEmailSynchronously() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Get<User>(_userId).Email));
+      ExhaustedThreadPool.RunWithTimeoutDump(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Get<User>(_userId).Email));
 
    ///<summary>The types of the tevents in the user's history after a synchronous unit of work deletes it, which the call reads too.</summary>
    IReadOnlyList<string> DeleteUserAndReadHistoryTypesSynchronously() =>
-      EveryThreadPoolThreadHeld.Run(() =>
+      ExhaustedThreadPool.RunWithTimeoutDump(() =>
       {
          _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<User>(_userId).Delete());
          return GetUserHistoryTeventTypes();
       });
 
-   IReadOnlyList<string> ReadUserHistoryTypesWithPoolHeld() => EveryThreadPoolThreadHeld.Run(GetUserHistoryTeventTypes);
+   IReadOnlyList<string> ReadUserHistoryTypesSynchronously() => ExhaustedThreadPool.RunWithTimeoutDump(GetUserHistoryTeventTypes);
 
    IReadOnlyList<string> GetUserHistoryTeventTypes() =>
       [.._container.RootResolver.Resolve<ITeventStoreReader>().GetHistory(_userId).Select(it => it.Tevent.GetType().Name)];
 
    IReadOnlyList<EntityId> StreamTaggregateIdsInCreationOrderSynchronously() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().StreamTaggregateIdsInCreationOrder().ToList()));
+      ExhaustedThreadPool.RunWithTimeoutDump(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().StreamTaggregateIdsInCreationOrder().ToList()));
 
    IReadOnlyList<string> StreamAllTeventTypesSynchronously() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
-                                                                                                    .Select(it => it.Tevent.GetType().Name)
-                                                                                                    .ToList()));
+      ExhaustedThreadPool.RunWithTimeoutDump(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
+                                                                                                             .Select(it => it.Tevent.GetType().Name)
+                                                                                                             .ToList()));
 
    ///<summary>Every call to the database so far was synchronous: the user's registration.</summary>
-   [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+   [Collection(nameof(ThreadPoolExhaustingSpecifications))]
    public class on_connections_only_synchronous_calls_have_used : The_tevent_store
    {
       [PCT] public void a_synchronous_unit_of_work_gets_the_user_for_update_and_changes_its_email() =>
@@ -96,7 +97,7 @@ public class The_tevent_store : UniversalTestBase
          DeleteUserAndReadHistoryTypesSynchronously().Must().SequenceEqual([nameof(UserRegistered), nameof(UserDeleted)]);
 
       [PCT] public void a_synchronous_read_of_the_users_history_returns_its_registration() =>
-         ReadUserHistoryTypesWithPoolHeld().Must().SequenceEqual([nameof(UserRegistered)]);
+         ReadUserHistoryTypesSynchronously().Must().SequenceEqual([nameof(UserRegistered)]);
 
       [PCT] public void a_synchronous_stream_of_the_taggregate_ids_in_creation_order_returns_the_users_id() =>
          StreamTaggregateIdsInCreationOrderSynchronously().Must().Contain(_userId);
@@ -107,7 +108,7 @@ public class The_tevent_store : UniversalTestBase
 
    ///<summary>After the user's registration, an asynchronous unit of work got the user for update, reading its history asynchronously<br/>
    /// on the connection of its transaction, and changed its email.</summary>
-   [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+   [Collection(nameof(ThreadPoolExhaustingSpecifications))]
    public class on_a_connection_an_asynchronous_unit_of_work_has_used : The_tevent_store
    {
       const string AsynchronousUpdateEmail = "changed-asynchronously@example.com";
@@ -132,7 +133,7 @@ public class The_tevent_store : UniversalTestBase
          DeleteUserAndReadHistoryTypesSynchronously().Must().SequenceEqual([nameof(UserRegistered), nameof(UserChangedEmail), nameof(UserDeleted)]);
 
       [PCT] public void a_synchronous_read_of_the_users_history_returns_its_registration_and_its_email_change() =>
-         ReadUserHistoryTypesWithPoolHeld().Must().SequenceEqual([nameof(UserRegistered), nameof(UserChangedEmail)]);
+         ReadUserHistoryTypesSynchronously().Must().SequenceEqual([nameof(UserRegistered), nameof(UserChangedEmail)]);
 
       [PCT] public void a_synchronous_stream_of_the_taggregate_ids_in_creation_order_returns_the_users_id() =>
          StreamTaggregateIdsInCreationOrderSynchronously().Must().Contain(_userId);

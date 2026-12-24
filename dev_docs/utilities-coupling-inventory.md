@@ -253,7 +253,7 @@ work, some of it prepared before. This one has no protocol to replace, DbPool's 
      `ManagedAllocation`, `TaskTimeoutDiagnosticsBX`, `XUnit.ExplicitTestProcess`, `EveryThreadPoolThreadHeld`,
      `TimeAsserter` with `StopwatchBX` and `EnvMultiply`: some 800 lines. DbPool's harness already holds copies of most of
      them, so this would be the third copy. Better: `EveryThreadPoolThreadHeld` becomes public in Threading.Testing, as
-     DbPool's plan already proposed, and Compze and DbPool take it from there.
+     DbPool's plan already proposed, and Compze and DbPool take it from there. (Done 2026-12-24, as `Testing.ExhaustedThreadPool`.)
    - **Specifications that aren't Threading's:** the four files specifying SystemCE's async locks move to
      Compze.Internals.SystemCE.Tests; Must.Specifications stops using `EntityId`.
    - **Benchmarks:** Threading's three move to a benchmarks sproj of the utilities' repository in step 5.

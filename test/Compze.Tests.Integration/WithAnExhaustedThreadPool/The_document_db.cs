@@ -11,15 +11,16 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Threading;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.Threading.Testing;
 using Xunit;
 using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
+namespace Compze.Tests.Integration.WithAnExhaustedThreadPool;
 
 ///<summary>A document db holding a dog, in a domain database that a tevent store holding a user shares: the document db's synchronous<br/>
-/// reads and writes, each run while every thread-pool thread is held (<see cref="EveryThreadPoolThreadHeld"/>). A call that finishes<br/>
+/// reads and writes, each run while the thread pool is exhausted (<see cref="ExhaustedThreadPool"/>). A call that finishes<br/>
 /// needs no pool thread. One that waits for one stalls whenever the pool is busy, as it is under load.</summary>
 ///<remarks>On Linux, .NET emulates a synchronous call on a socket that anything has used asynchronously. The document db has no<br/>
 /// asynchronous calls, but the stores beside it in its domain database do, such as the tevent store's: an asynchronous unit of work<br/>
@@ -44,16 +45,16 @@ public class The_document_db : UniversalTestBase
    protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();
 
    string ReadDogNameSynchronously() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<Dog>(_dog.Id).Name));
+      ExhaustedThreadPool.RunWithTimeoutDump(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<Dog>(_dog.Id).Name));
 
    IReadOnlyList<string> ReadAllDogNamesSynchronously() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAll<Dog>().Select(it => it.Name).ToList()));
+      ExhaustedThreadPool.RunWithTimeoutDump(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAll<Dog>().Select(it => it.Name).ToList()));
 
    IReadOnlyList<string> ReadDogNamesByIdSynchronously() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().GetAll<Dog>([_dog.Id]).Select(it => it.Name).ToList()));
+      ExhaustedThreadPool.RunWithTimeoutDump(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().GetAll<Dog>([_dog.Id]).Select(it => it.Name).ToList()));
 
    string SaveDogAndReadNameSynchronously() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
+      ExhaustedThreadPool.RunWithTimeoutDump(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var newDog = new Dog { Name = NewDogName };
          unitOfWork.DocumentDbUpdater().Save(newDog);
@@ -61,7 +62,7 @@ public class The_document_db : UniversalTestBase
       }));
 
    string UpdateDogNameSynchronously() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
+      ExhaustedThreadPool.RunWithTimeoutDump(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var dog = unitOfWork.DocumentDbUpdater().GetForUpdate<Dog>(_dog.Id);
          dog.Name = UpdatedDogName;
@@ -69,14 +70,14 @@ public class The_document_db : UniversalTestBase
       }));
 
    IReadOnlyList<Guid> DeleteDogAndReadRemainingIdsSynchronously() =>
-      EveryThreadPoolThreadHeld.Run(() =>
+      ExhaustedThreadPool.RunWithTimeoutDump(() =>
       {
          _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.DocumentDbUpdater().Delete<Dog>(_dog.Id));
          return _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAllIds<Dog>().ToList());
       });
 
    ///<summary>Every call to the database so far was synchronous: the dog's save and the user's registration.</summary>
-   [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+   [Collection(nameof(ThreadPoolExhaustingSpecifications))]
    public class on_connections_only_synchronous_calls_have_used : The_document_db
    {
       [PCT] public void a_synchronous_read_gets_the_dog() => ReadDogNameSynchronously().Must().Be("Fido");
@@ -89,7 +90,7 @@ public class The_document_db : UniversalTestBase
 
    ///<summary>After the dog's save and the user's registration, an asynchronous unit of work got the user for update from the tevent<br/>
    /// store, reading its history asynchronously on the connection of its transaction, and changed its email.</summary>
-   [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+   [Collection(nameof(ThreadPoolExhaustingSpecifications))]
    public class on_a_connection_an_asynchronous_unit_of_work_has_used : The_document_db
    {
       protected override async Task InitializeAsyncInternal()
