@@ -45,8 +45,14 @@ It waits within the same handler-availability timeout, which counts all the wait
 processes it meets. So a call to an endpoint that stops for good fails when the timeout expires, as a call to an endpoint
 that has been away for longer does. The call's own deadline and cancellation end the wait sooner.
 
-A call that is cut off after it was sent, before its result arrives, may have been executed. It is never sent again, and
-fails with `TessageOutcomeUnknownException`.
+A call whose connection is lost after it was sent, before its result arrives, may have been executed. What happens then
+depends on its kind:
+
+- **A tuery is asked once more,** since it only reads. If the endpoint's process is gone, the tuery waits for the next one, as
+  above, and all its waiting counts together. If no process comes in time, or the connection is lost a second time, the call
+  fails with `TessageOutcomeUnknownException`. Its handler [must only read](~/Compze/Tessaging/Typermedia/_docs/navigating.md#what-a-navigation-guarantees),
+  since it can run twice for one call.
+- **A typermedia tommand is never sent again,** and fails with `TessageOutcomeUnknownException` at once.
 
 A `TypermediaClient` waits for nothing, since it connects to the addresses it is given: see
 [Processes on one machine](on-one-machine.md#handing-an-endpoint-over-to-its-successor).
@@ -76,7 +82,7 @@ later:
 - **The endpoint that handles it was connected when the stop ended the discovery:** the call goes through, and the stop
   waits for it, within its 30 seconds. If the other endpoint is stopping or has stopped too, the call fails at once. From
   the moment its own stop begins, an endpoint waits for no other endpoint's next process, and a call that was already
-  waiting for one fails then.
+  waiting for one fails then. Nor does it ask a tuery again whose connection is lost.
 - **None was:** the call throws `NoHandlerForTypermediaTypeException` at once, even if it was already waiting. When several
   were, and the call isn't addressed to one of them, it throws `MultipleHandlersForTypermediaTypeException`.
 
