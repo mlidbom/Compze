@@ -4,12 +4,6 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.107.0-alpha
-
-- **Fixed: a host started inside a `TransactionScope` that suppresses the transaction could fail to stop its other endpoints when
-  one of them stopped on a fatal failure,** once the scope had ended. `IEndpointHost.Stopped` then didn't complete until the
-  application had stopped the others itself.
-
 ## 0.106.0-alpha
 
 - **Starting a host inside a transaction now throws an `InvalidOperationException`,** before any of its endpoints has started:
