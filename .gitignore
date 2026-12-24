@@ -63,3 +63,6 @@ BenchmarkDotNet.Artifacts
 
 # What Python writes beside the scripts it runs, such as the measurement tools in dev_docs
 __pycache__/
+
+# What wrangler writes when it serves the website on this machine: its cache holds the location of the connection
+.wrangler/

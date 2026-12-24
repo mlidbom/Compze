@@ -4,3 +4,6 @@ Compze/
 # DocFX build output
 _site/
 obj/
+
+# What wrangler writes when it serves the site on this machine: its cache holds the location of the connection
+.wrangler/
