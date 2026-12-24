@@ -165,7 +165,7 @@ sealed class TransportRequestHandlerMap : IDisposable
          case TypermediaRequestRejectedException rejection:
             return TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, rejection.InnerException!);
          case TypermediaHandlerFailureException failure:
-            return TransportResponse.Failure(TransportOutcome.HandlerFailed, failure.InnerException!);
+            return TransportResponse.HandlerFailed(failure.InnerException!);
          case TessageRejectedAwaitingPredecessorException rejection:
             return TransportResponse.RejectedAwaitingPredecessor(rejection.GetType().FullName!, rejection.ToString(), rejection.LastAdmittedSequenceNumber);
          case TessageRejectedByInboxException rejection:

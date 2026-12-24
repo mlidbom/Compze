@@ -6,7 +6,6 @@ using Compze.Threading.Tasks;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.Typermedia._internal;
 
 namespace Compze.Tessaging.Typermedia._private;
 
@@ -135,6 +134,7 @@ class TypermediaLoopback
       {
          TransportText.Utf8.GetByteCount(reply.FailureType);
          TransportText.Utf8.GetByteCount(reply.Detail);
+         TransportText.Utf8.GetByteCount(reply.FailureMessage ?? "");
          return reply;
       });
       try { return encoded.GetResult(request, "this endpoint, through its loopback"); }
