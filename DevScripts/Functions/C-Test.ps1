@@ -186,7 +186,7 @@ function C-Test {
 
     .EXAMPLE
     C-Test -NoBuild -Filter "FullyQualifiedName~DocumentDbPerformanceTests" -ShowOutput
-    Runs the exactly-once throughput tests, without building, and shows the rate each measured
+    Runs the document db's performance tests, without building, and shows what each measured
 
     .EXAMPLE
     C-Test -NoBuild -Combinations 'MsSql:Microsoft:NamedPipes', 'MySql:Microsoft:NamedPipes'
