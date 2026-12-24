@@ -15,7 +15,7 @@
            start-dbpool-service, which starts the service that CI's tests reserve from, and the servers that GitHub's images have
            installed. DbPool has the action since 0.43.0-alpha, and it starts the servers on Linux too since 0.44.0-alpha. The tag
            may be ahead of the version here: pools can reserve from a newer service, unless DbPool's changelog says otherwise. -->
-    <CompzeDbPoolVersion>0.44.0-alpha</CompzeDbPoolVersion>
+    <CompzeDbPoolVersion>0.46.1-alpha</CompzeDbPoolVersion>
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
     <CompzeXUnitVersion>0.18.0-beta</CompzeXUnitVersion>
     <CompzeMustVersion>0.23.0</CompzeMustVersion>
@@ -39,7 +39,7 @@
     <!-- mlidbom/Compze.Infrastructure releases the SQL plumbing, domain database declarations and testing packages together.
          Logging and its Serilog backend have their own version, and so does Compze's serializer, with the serialization
          samples, Compze.Serialization.Testing. So does Compze.SerializedData, what an application declares about its serialized data. -->
-    <CompzeInternalsSqlVersion>0.86.0-alpha</CompzeInternalsSqlVersion>
+    <CompzeInternalsSqlVersion>0.86.1-alpha</CompzeInternalsSqlVersion>
     <CompzeInternalsLoggingVersion>0.78.0-alpha</CompzeInternalsLoggingVersion>
     <CompzeInternalsSerializationVersion>0.117.0-alpha</CompzeInternalsSerializationVersion>
     <CompzeSerializedDataVersion>0.4.0-alpha</CompzeSerializedDataVersion>

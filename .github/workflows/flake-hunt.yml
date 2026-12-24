@@ -139,7 +139,7 @@ jobs:
       # container above. The Hunt step starts the service afresh for each run, with the script the action offers for it.
       - if: matrix.persistence != 'None'
         id: dbpool-service
-        uses: mlidbom/Compze.DbPool/.github/actions/start-dbpool-service@v0.45.0-alpha
+        uses: mlidbom/Compze.DbPool/.github/actions/start-dbpool-service@v0.46.1-alpha
         with:
           servers: ${{ matrix.persistence }}
 
