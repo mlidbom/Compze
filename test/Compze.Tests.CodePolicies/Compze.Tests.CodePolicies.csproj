@@ -56,7 +56,7 @@
       <PackageReference Include="xunit.v3.mtp-off" Version="$(XUnitV3Version)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+      <PackageReference Include="Compze.Internals.Contracts" Version="$(CompzeInternalsContractsVersion)" />
       <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
    </ItemGroup>
    <ItemGroup>

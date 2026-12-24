@@ -4,6 +4,23 @@ All notable changes to Compze.Teventive.TeventStore.PostgreSql will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.114.0-alpha
+
+- **A failed assertion throws an exception of another type, with the same .NET base type:** the `StateAssertionFailedException` or
+  `ArgumentAssertionFailedException` of `Compze.Internals.Contracts.Exceptions`, where it threw the one of
+  `Compze.Contracts.Exceptions`. A specification that names the first should name `InvalidOperationException`, and one that names
+  the second `ArgumentException`, which works before and after the upgrade. Unchanged, it compiles while another package still
+  brings in Compze.Contracts, and fails. A `catch` that names one of them catches nothing.
+- **Requires Compze.Infrastructure's packages at the versions that are built on Compze.Internals.Contracts.** Raise those that
+  you pin together with Compze's:
+  - the Compze.Internals.Sql and Compze.Sql packages 0.85.0-alpha (was 0.84.0-alpha). If you use the Compze.Sql testing
+    packages, such as Compze.Sql.PostgreSql.Testing, raise the Compze.DbPool packages that you pin to 0.44.0-alpha too (was
+    0.42.0-alpha).
+
+## 0.113.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.112.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

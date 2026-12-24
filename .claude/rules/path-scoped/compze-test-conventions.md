@@ -33,6 +33,11 @@ For full BDD rationale and examples, see the [Compze.xUnitBDD package documentat
 - **The one exception: it's proven that a fact on a `FakeTimeProvider` can't cover what it specifies.** Magnus,
   2026-12-19: "Unless it is proven that TimeProvider based tests are insufficient, we don't write tests that wait for
   30 seconds". The endpoint handover specifications had slept through 30-second timeouts, about 5 minutes of every CI job.
+- **Advance the clock only once the wait counts on it.** Code often determines how much time is left, and then begins to wait
+  for that long. If the clock is advanced between the two, the wait counts from the later time, on a clock that then stands
+  still, and never ends. So the fact first waits until the wait has set its timer, as with
+  `UnavailableEndpoints.CallerClock.AwaitTimedWaitAsync`, or `Clock.RunningFakeTimeProvider.AwaitTimerCreationAsync`, which sees
+  only timers created after it is called. Make sure that it is that wait's own timer: a call's deadline sets one too.
 
 ## Base Class
 

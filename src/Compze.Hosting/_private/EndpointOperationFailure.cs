@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging.Endpoints;
 
 namespace Compze.Hosting._private;

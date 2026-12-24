@@ -1,6 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Hosting.AcrossMachines._private;
 using Compze.Internals.Logging;
 using Compze.Threading.Tasks;

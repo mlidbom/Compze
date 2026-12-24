@@ -6,7 +6,6 @@ using System.Text;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Specifications.FramedConnections;
 using Compze.Tests.Infrastructure.Net;
-using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
@@ -96,8 +95,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
             await ForwardExchangesAsync(pipe);
          }
       }
-      catch(EndOfStreamException) {}
-      catch(IOException) when(IsEnding()) {}
+      catch(IOException) {} //One end closed its connection, or its process is gone. TCP reports a reset when bytes were still unread.
       catch(OperationCanceledException) when(IsEnding()) {}
 
       //Asks the tokens themselves: what is cancelled with them can end before the token linked to them has been cancelled.

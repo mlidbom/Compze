@@ -5,19 +5,24 @@
        evaluates every property, those of the .targets files included, before any item, so the PackageReferences of the
        project files see them. -->
   <PropertyGroup>
-    <!-- mlidbom/Compze.DbPool: one version for all its packages. Raise it together with the DbPool service's version, in:
+    <!-- mlidbom/Compze.DbPool: one version for all its packages. It must be the version that Compze.Infrastructure's
+         Compze.Sql.*.Testing packages, at CompzeInternalsSqlVersion below, bring with them: they bring DbPool's SQL layers, and
+         each of those requires exactly its own version of Compze.DbPool. Any other version here gives NU1608 [Detected package
+         version outside of dependency constraint] in every project that has them. So raise it only with CompzeInternalsSqlVersion,
+         and with it the DbPool service's version, in:
          - .config/dotnet-tools.json: the tool compze.dbpool.service, which DevScripts runs.
          - .github/actions/build-and-test/action.yml and .github/workflows/flake-hunt.yml: the tag of DbPool's GitHub action
            start-dbpool-service, which starts the service that CI's tests reserve from, and the servers that GitHub's images have
-           installed. DbPool has the action since 0.43.0-alpha, and it starts the servers on Linux too since 0.44.0-alpha. -->
-    <CompzeDbPoolVersion>0.42.0-alpha</CompzeDbPoolVersion>
+           installed. DbPool has the action since 0.43.0-alpha, and it starts the servers on Linux too since 0.44.0-alpha. The tag
+           may be ahead of the version here: pools can reserve from a newer service, unless DbPool's changelog says otherwise. -->
+    <CompzeDbPoolVersion>0.44.0-alpha</CompzeDbPoolVersion>
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
     <CompzeXUnitVersion>0.18.0-beta</CompzeXUnitVersion>
-    <CompzeMustVersion>0.21.0</CompzeMustVersion>
-    <CompzeContractsVersion>0.8.0</CompzeContractsVersion>
+    <CompzeMustVersion>0.22.0</CompzeMustVersion>
+    <CompzeInternalsContractsVersion>0.9.0</CompzeInternalsContractsVersion>
     <CompzeUnitVersion>0.8.0</CompzeUnitVersion>
     <CompzeUnderscoreVersion>0.8.0</CompzeUnderscoreVersion>
-    <CompzeSystemBXVersion>0.7.0-beta</CompzeSystemBXVersion>
+    <CompzeSystemBXVersion>0.8.0-beta</CompzeSystemBXVersion>
     <!-- Interprocess requires the exact Threading version whose internals it uses.
          Testing uses Threading's public API and sets a minimum version. -->
     <CompzeThreadingVersion>0.32.1</CompzeThreadingVersion>
@@ -34,26 +39,26 @@
     <!-- mlidbom/Compze.Infrastructure releases the SQL plumbing, domain database declarations and testing packages together.
          Logging and its Serilog backend have their own version, and so does Compze's serializer, which Compze released last
          at 0.77.0-alpha. So does Compze.SerializedData, what an application declares about its serialized data. -->
-    <CompzeInternalsSqlVersion>0.84.0-alpha</CompzeInternalsSqlVersion>
-    <CompzeInternalsLoggingVersion>0.76.0-alpha</CompzeInternalsLoggingVersion>
-    <CompzeInternalsSerializationVersion>0.80.0-alpha</CompzeInternalsSerializationVersion>
+    <CompzeInternalsSqlVersion>0.85.0-alpha</CompzeInternalsSqlVersion>
+    <CompzeInternalsLoggingVersion>0.77.0-alpha</CompzeInternalsLoggingVersion>
+    <CompzeInternalsSerializationVersion>0.81.0-alpha</CompzeInternalsSerializationVersion>
     <CompzeSerializedDataVersion>0.4.0-alpha</CompzeSerializedDataVersion>
     <!-- The unit of work, released from there since 0.78.0-alpha, with its hooks for Compze's frameworks in a package of
          their own, and Compze's helpers for System.Transactions, which it and the SQL plumbing build on. -->
-    <CompzeInternalsTransactionsBXVersion>0.79.0-alpha</CompzeInternalsTransactionsBXVersion>
-    <CompzeInternalsUnitOfWorkVersion>0.81.0-alpha</CompzeInternalsUnitOfWorkVersion>
+    <CompzeInternalsTransactionsBXVersion>0.80.0-alpha</CompzeInternalsTransactionsBXVersion>
+    <CompzeInternalsUnitOfWorkVersion>0.82.0-alpha</CompzeInternalsUnitOfWorkVersion>
     <!-- What Tessaging and Teventive both build on, released from there since 0.110.0-alpha: EntityId and Option, Compze's own
          small conveniences, and what the specifications measure time with. Each has a version of its own. -->
-    <CompzeAbstractionsVersion>0.110.0-alpha</CompzeAbstractionsVersion>
-    <CompzeInternalsSystemBXVersion>0.110.0-alpha</CompzeInternalsSystemBXVersion>
-    <CompzeInternalsTestingVersion>0.110.0-alpha</CompzeInternalsTestingVersion>
+    <CompzeAbstractionsVersion>0.111.0-alpha</CompzeAbstractionsVersion>
+    <CompzeInternalsSystemBXVersion>0.111.0-alpha</CompzeInternalsSystemBXVersion>
+    <CompzeInternalsTestingVersion>0.111.0-alpha</CompzeInternalsTestingVersion>
   </PropertyGroup>
-  <!-- Compze's packages, the projects under src/, depend on Contracts, Unit and Underscore at the versions they were released
-       with, so that a newer release of those raises no floor of Compze's packages; a consumer that upgrades runs them against
-       it, as the utilities' releases check. The rest, such as the test projects, run the newest, which Compze.Must requires.
-       Raise these when a package needs what a newer version has. -->
+  <!-- Compze's packages, the projects under src/, depend on Internals.Contracts, Unit and Underscore at the versions they were
+       released with, so that a newer release of those raises no floor of Compze's packages; a consumer that upgrades runs them
+       against it, as the utilities' releases check. The rest, such as the test projects, run the newest, which Compze.Must
+       requires. Raise these when a package needs what a newer version has. -->
   <PropertyGroup Condition="$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)').StartsWith('$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', 'src'))'))">
-    <CompzeContractsVersion>0.8.0</CompzeContractsVersion>
+    <CompzeInternalsContractsVersion>0.9.0</CompzeInternalsContractsVersion>
     <CompzeUnitVersion>0.8.0</CompzeUnitVersion>
     <CompzeUnderscoreVersion>0.8.0</CompzeUnderscoreVersion>
   </PropertyGroup>

@@ -1,5 +1,5 @@
 using Compze.Tessaging.TessageBus.Exceptions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Internals.Logging;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._internal.TessagesInFlight;

@@ -11,6 +11,8 @@ namespace Compze.Tessaging.Typermedia;
 /// <see cref="IIndependentLocalTypermediaNavigator"/>. For a remotable one it is the remote call's token, which<br/>
 /// <see cref="IRemoteTypermediaCall"/> also gives: cancelled at the call's deadline, when its caller cancels or disconnects,<br/>
 /// or when the endpoint is forced to stop.</remarks>
+///<remarks>A handler must only read. That of a remotable tuery can run twice for one call, the second time possibly before the first has<br/>
+/// ended: another endpoint that loses its connection while it waits for the result asks once more.</remarks>
 public interface ITueryHandlerRegistrar
 {
    ///<summary>Registers the handler for <typeparamref name="TTuery"/>. Tuery handlers receive a plain <see cref="IScopeResolver"/>,<br/>

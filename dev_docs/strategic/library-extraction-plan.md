@@ -34,7 +34,7 @@ Compze's packages from nuget.org's side.
 
 | Family | Packages | Moved |
 |---|---|---|
-| Compze.Contracts | Compze.Contracts | 2026-12-05 |
+| Compze.Internals.Contracts | Compze.Internals.Contracts, named Compze.Contracts up to 0.8.0 | 2026-12-05 |
 | Compze.Unit | Compze.Unit | 2026-12-05 |
 | Compze.Underscore | Compze.Underscore | 2026-12-05 |
 | Compze.xUnit | Compze.xUnit, Compze.xUnitBDD, Compze.xUnitMatrix | 2026-12-05 |

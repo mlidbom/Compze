@@ -14,7 +14,7 @@ using Compze.Tests.Integration.CQRS.TeventRefactoring.Migrations;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemBX.LinqBX;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging.Tests.Infrastructure.Wiring;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations.Tevents;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;

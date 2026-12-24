@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 
 namespace Compze.Tessaging._private.CommitOrder;
 

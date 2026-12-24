@@ -1,5 +1,5 @@
 using Compze.Abstractions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
@@ -16,7 +16,7 @@ using Compze.Teventive.TeventStore.Abstractions;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
 using Compze.TypeIdentifiers;
 using JetBrains.Annotations;
-using static Compze.Contracts.Contract;
+using static Compze.Internals.Contracts.Contract;
 using Compze.Teventive.TeventStore.Refactoring.Migrations._private;
 using Compze.Teventive.Taggregates.Tevents._internal;
 

@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive._private;
 using Compze.Teventive.Taggregates.BaseClasses.Shared._private;

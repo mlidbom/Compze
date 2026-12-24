@@ -55,7 +55,7 @@ id's canonical string. `StoredTessageTypes.TeventTypeClosure` is one.
 statements then. SQL Server's script has an `IF NOT EXISTS` of their own for them: the one for the outbox's other tables creates
 all of them or none.
 
-**Going back to a version from before the tables, 0.112.0-alpha or earlier,** is safe only when nothing is held. Such a version doesn't
+**Going back to a version from before the tables, 0.114.0-alpha or earlier,** is safe only when nothing is held. Such a version doesn't
 know the marks. It would deliver held tevents that the peer never subscribed to, and stop on a fatal failure when it discovers a peer
 that it had never met. The changelog gives the SQL that deletes what is held.
 

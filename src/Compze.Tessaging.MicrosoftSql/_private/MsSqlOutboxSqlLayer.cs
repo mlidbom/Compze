@@ -1,5 +1,5 @@
 using System.Globalization;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging.Endpoints;
 using Microsoft.Data.SqlClient;
 using Compze.Internals.SystemBX.LinqBX;

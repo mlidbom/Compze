@@ -1,4 +1,4 @@
-using Compze.Contracts.Exceptions;
+using Compze.Internals.Contracts.Exceptions;
 using Compze.DependencyInjection;
 using Compze.Internals.Testing;
 using Compze.Must;

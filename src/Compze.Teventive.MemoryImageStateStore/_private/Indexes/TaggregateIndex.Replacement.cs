@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Teventive.TaggregateStores;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Indexes;

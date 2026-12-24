@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Abstractions;
 using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Must;

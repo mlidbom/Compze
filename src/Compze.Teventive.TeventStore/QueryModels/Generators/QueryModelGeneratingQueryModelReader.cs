@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Compze.Abstractions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Teventive.TeventStore.Abstractions.QueryModels.Generators;
 using Compze.Teventive.TeventStore.Abstractions.QueryModels.Generators._internal;
 using Compze.Teventive.TeventStore.QueryModels.Generators._private;

@@ -1,6 +1,6 @@
 using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Internals.SystemBX.LinqBX;
 using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Teventive;

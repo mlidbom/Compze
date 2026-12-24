@@ -9,7 +9,7 @@
       <InternalsVisibleTo Include="Compze.Tessaging.Hosting.Testing" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+      <PackageReference Include="Compze.Internals.Contracts" Version="$(CompzeInternalsContractsVersion)" />
       <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
       <PackageReference Include="Compze.Unit" Version="$(CompzeUnitVersion)" />
    </ItemGroup>

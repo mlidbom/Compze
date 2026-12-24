@@ -1,5 +1,5 @@
 using Compze.Abstractions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Teventive._internal;
 
 namespace Compze.Teventive.Taggregates._internal;

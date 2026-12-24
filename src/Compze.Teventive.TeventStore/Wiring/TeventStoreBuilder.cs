@@ -1,10 +1,10 @@
 using Compze.Teventive.Taggregates.BaseClasses;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Teventive._internal;
 using Compze.Teventive.TaggregateStores._internal;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore._private;
-using static Compze.Contracts.Contract;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Teventive.TeventStore.Wiring;
 

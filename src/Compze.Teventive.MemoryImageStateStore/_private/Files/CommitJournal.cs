@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.SystemBX;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;

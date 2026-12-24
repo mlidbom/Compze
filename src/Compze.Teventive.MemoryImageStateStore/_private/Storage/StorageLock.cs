@@ -1,8 +1,8 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
 using Compze.Threading.Tasks;
-using static Compze.Contracts.Contract;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Storage;
 

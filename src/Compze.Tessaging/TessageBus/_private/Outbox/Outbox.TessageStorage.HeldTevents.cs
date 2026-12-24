@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Internals.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Peers;

@@ -5,7 +5,7 @@ using System.Globalization;
 using System.IO.Pipes;
 using System.Net;
 using System.Text;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tests.Infrastructure.Diagnostics;
 using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Infrastructure.Matrix;

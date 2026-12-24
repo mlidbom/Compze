@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Internals.SystemBX.CollectionsBX.GenericBX;
 using Compze.Internals.SystemBX.LinqBX;
 using Compze.Teventive.Taggregates.Tevents;

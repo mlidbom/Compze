@@ -8,7 +8,7 @@ using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.TypeIdentifiers;
 using Compze.Internals.TypeIdentifiers.Interning;
 using Compze.DocumentDb._internal;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 

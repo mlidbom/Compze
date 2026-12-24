@@ -4,7 +4,7 @@ using System.Globalization;
 using System.IO.Pipes;
 using System.Net;
 using System.Runtime.Loader;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
@@ -489,6 +489,11 @@ public static class Program
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
          .ForTuery((HostEndpointIdentityTuery _) => new ResponderIdentity(answeredBy: EndpointHostProcessEndpointIdentity.Name))
          .ForTuery((RespondingProcessTuery _) => new ResponderIdentity(answeredBy: CurrentProcessIdentity))
+         .ForTuery((ProcessKillingTuery tuery) =>
+         {
+            if(tuery.ProcessToKill == Environment.ProcessId) Process.GetCurrentProcess().Kill();
+            return new ResponderIdentity(answeredBy: CurrentProcessIdentity);
+         })
          .ForTuery(async (NonRespondingHostTuery _, IRemoteTypermediaCall call) =>
          {
             await Task.Delay(Timeout.InfiniteTimeSpan, call.CancellationToken);
@@ -500,7 +505,7 @@ public static class Program
          .ForTommand((HostProcessVoidTommand _) => {});
    }
 
-   ///<summary>The response to <see cref="RespondingProcessTuery"/> from the process whose id is <paramref name="processId"/>.</summary>
+   ///<summary>The response to <see cref="RespondingProcessTuery"/> and <see cref="ProcessKillingTuery"/> from the process whose id is <paramref name="processId"/>.</summary>
    public static string FormatProcessIdentity(int processId) => $"process {processId.ToString(CultureInfo.InvariantCulture)}";
 
    static string CurrentProcessIdentity => FormatProcessIdentity(Environment.ProcessId);

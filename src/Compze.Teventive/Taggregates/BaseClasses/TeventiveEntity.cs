@@ -1,5 +1,5 @@
 using Compze.Abstractions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Teventive._private.Implementation;
 using Compze.Teventive.Taggregates.Tevents;

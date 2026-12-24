@@ -1,7 +1,7 @@
 using System.Transactions;
 using Compze.Threading;
 using Compze.Threading.Tasks;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
 using Compze.Tessaging.TessageBus._private.AtLeastOnce;
 using Compze.Tessaging.TessageTypes;

@@ -1,13 +1,13 @@
 using System.Linq.Expressions;
 using BenchmarkDotNet.Attributes;
 using Compze.Abstractions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Teventive.Taggregates;
 using Compze.TypeIdentifiers.DependencyInjection;
 
-using static Compze.Contracts.Contract;
+using static Compze.Internals.Contracts.Contract;
 using System.Diagnostics;
 
 namespace Compze.Tests.Benchmarks.Serialization;

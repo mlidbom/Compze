@@ -1,5 +1,5 @@
-using Compze.Contracts;
-using Compze.Contracts.Exceptions;
+using Compze.Internals.Contracts;
+using Compze.Internals.Contracts.Exceptions;
 using Compze.Tessaging._private.CommitOrder;
 using Compze.Tessaging.TessageTypes;
 using Compze.UnitOfWork;

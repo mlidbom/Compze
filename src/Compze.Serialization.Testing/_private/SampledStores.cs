@@ -1,5 +1,5 @@
-using Compze.Contracts;
-using static Compze.Contracts.Contract;
+using Compze.Internals.Contracts;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Serialization.Testing._private;
 
@@ -13,7 +13,7 @@ sealed class SampledStores : ISampledStoresBuilder
    {
       var stores = new SampledStores();
       declareStores(stores);
-      Argument.Assert(stores._stores.Count > 0, "No store is declared, so the samples would guard nothing. Declare each store that persists your types, such as stores => stores.Tessaging(), with the method of the store's testing package.");
+      Argument.Assert(stores._stores.Count > 0, $"No store is declared, so the samples would guard nothing. Declare each store that persists your types, such as stores => stores.Tessaging(), with the method of the store's testing package.");
       return stores;
    }
 

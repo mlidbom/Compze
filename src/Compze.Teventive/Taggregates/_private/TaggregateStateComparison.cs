@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Threading;
 using Compze.Teventive.Taggregates.BaseClasses._private;
 

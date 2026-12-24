@@ -1,8 +1,8 @@
 using System.Text;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.Taggregates._internal;
-using static Compze.Contracts.Contract;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Storage;
 

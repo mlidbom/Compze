@@ -1,7 +1,7 @@
 using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Tessaging.TessageBus.AtLeastOnce;
 using Compze.Tessaging.TessageBus._private.AtLeastOnce;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using System.Transactions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;

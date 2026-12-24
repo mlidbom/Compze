@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 
 namespace Compze.Tessaging.Endpoints._private;
 

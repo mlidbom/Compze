@@ -1,5 +1,5 @@
 using Compze.Abstractions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.SystemBX.ReactiveBX;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive._internal;

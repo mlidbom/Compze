@@ -70,9 +70,9 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
 - **The handler can cooperate.** A handler that takes a `CancellationToken`, after its scope or unit of work, is
   passed the call's token, which signals caller abandonment, expiry or forced stop. `IRemoteTypermediaCall`,
   resolved from the handler's scope or unit of work, gives the same token, and the call's `Deadline`, which can be passed
-  unchanged to an onward call where remote navigation is permitted. Forced stop can end a submitted call with
-  `TessageOutcomeUnknownException` while its handler is still running. The endpoint keeps the handler's scope
-  alive until it finishes.
+  unchanged to an onward call where remote navigation is permitted. Forced stop can end a submitted tommand's call with
+  `TessageOutcomeUnknownException`, and have a tuery asked again, while its handler is still running. The endpoint keeps
+  the handler's scope alive until it finishes.
 - **Caller cancellation follows .NET conventions.** `RemoteCallCanceledException` derives from
   `OperationCanceledException` and carries the original token. `MayHaveExecuted` indicates whether a repeated post
   could duplicate work. Deadline expiry gives the corresponding execution outcome with a `TimeoutException`
@@ -82,6 +82,14 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   waits for that to resolve. An endpoint-addressed tuery or tommand waits for its own endpoint. A call that the server
   rejects because it is stopping, or that can't reach the server's process any more, wasn't executed: it waits for the
   server's next process in the same way, and is sent again. See [Readiness and waiting sends](~/Compze/Tessaging/_docs/readiness-and-waiting-sends.md).
+- **A tuery whose connection is lost is asked once more,** such as when the server's process is replaced or crashes while
+  the tuery is on its way or being executed. The navigating endpoint asks the same process if it is still there, and
+  otherwise waits for the server's next process. In a navigation of several steps, only that tuery is asked again, not the
+  steps before it. If the connection is lost a second time, or no next process comes in time, the call fails with
+  `TessageOutcomeUnknownException`. A tommand is not sent again, since it may have taken effect. Nor does a
+  `TypermediaClient` ask again.
+- **So a tuery's handler can run twice for one call, and must only read.** Its first run may still be going when the second
+  begins. If a handler changes something, its tessage is a tommand.
 - **Never within a transaction.** Navigating from code within a transaction fails at once: a remote tuery or tommand
   can't take part in the caller's transaction, so it never seems to.
 - **Its own endpoint's API too.** A type the navigating endpoint serves itself is executed there, at once, even when
@@ -112,8 +120,8 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   handler throws or if its result cannot be serialized and encoded in UTF-8. A non-transactional tommand's handler leaves
   done what it did before it threw. A result failure ends the attempt without repeating the handler.
 - **A call can end without the caller knowing whether it took effect.** `TessageOutcomeUnknownException` means execution
-  may have taken effect, for example when a commit acknowledgement or a reply is lost. Consult application state before
-  repeating an uncertain post.
+  may have taken effect, for example when a commit acknowledgement or a tommand's reply is lost. Consult application
+  state before repeating an uncertain post.
 - **An at-most-once tommand's transactional effects commit at most once for each post.** A handler that throws is not
   run again, unless the endpoint's domain database chose its unit of work as a deadlock's victim, which the database's own
   error code indicates. Then it is run again at once, in a new unit of work, up to five times in all, and its effects outside
