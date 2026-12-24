@@ -29,11 +29,7 @@
       <ProjectReference Include="..\..\src\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
       <ProjectReference Include="..\..\src\Compze.Teventive.CodeFixes\Compze.Teventive.CodeFixes.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
    </ItemGroup>
-   <Target Name="CompzeCopyTheSdksCodeQualityAnalyzersBesideTheSpecifications" AfterTargets="CopyFilesToOutputDirectory">
-      <Copy SourceFiles="@(Analyzer)" DestinationFolder="$(OutDir)SdkCodeQualityAnalyzers" SkipUnchangedFiles="true" Condition="'%(Analyzer.Filename)' == 'Microsoft.CodeAnalysis.NetAnalyzers' Or '%(Analyzer.Filename)' == 'Microsoft.CodeAnalysis.CSharp.NetAnalyzers'">
-         <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
-      </Copy>
-   </Target>
+   <Import Project="..\Compze.Tests.Infrastructure.ConsumerProjects\SdkCodeQualityAnalyzers.targets" />
    <ItemGroup>
       <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />

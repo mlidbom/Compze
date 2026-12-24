@@ -13,6 +13,7 @@
    <ItemGroup>
       <ProjectReference Include="..\Compze.SerializedDataMigrations.Specifications\Compze.SerializedDataMigrations.Specifications.csproj" />
       <ProjectReference Include="..\Compze.StoredFormats.Specifications\Compze.StoredFormats.Specifications.csproj" />
+      <ProjectReference Include="..\Compze.Tessaging.Abstractions.Specifications\Compze.Tessaging.Abstractions.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.IntegrationSpecifications\Compze.Tessaging.IntegrationSpecifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.InternalSpecifications\Compze.Tessaging.InternalSpecifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.PerformanceSpecifications\Compze.Tessaging.PerformanceSpecifications.csproj" />

@@ -128,6 +128,7 @@
     <Project Path="src/Compze.Tessaging/Compze.Tessaging.csproj" />
   </Folder>
   <Folder Name="/Compze.Tessaging/Specifications/">
+    <Project Path="test/Compze.Tessaging.Abstractions.Specifications/Compze.Tessaging.Abstractions.Specifications.csproj" />
     <Project Path="test/Compze.Tessaging.IntegrationSpecifications/Compze.Tessaging.IntegrationSpecifications.csproj" />
     <Project Path="test/Compze.Tessaging.InternalSpecifications/Compze.Tessaging.InternalSpecifications.csproj" />
     <Project Path="test/Compze.Tessaging.PerformanceSpecifications/Compze.Tessaging.PerformanceSpecifications.csproj" />
