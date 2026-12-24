@@ -3,6 +3,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
 using Compze.Tessaging.TessageBus;
+using Compze.Tessaging.Tests.Infrastructure.Wiring;
 using Compze.Tests.Common;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations.Tevents;
@@ -14,7 +15,6 @@ using Compze.Teventive.TeventStore.Refactoring.Migrations;
 using Microsoft.Extensions.Time.Testing;
 using static Compze.Must.MustActions;
 using Compze.UnitOfWork;
-using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

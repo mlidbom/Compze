@@ -13,6 +13,7 @@ using Compze.Threading.Tasks;
 using Compze.Threading.Testing;
 using Compze.TypeIdentifiers;
 using Compze.Internals.TypeIdentifiers.Interning;
+using Compze.Tests.Common.Matrix;
 using static Compze.Must.MustActions;
 using Dog = Compze.Tests.Common.Sql.DocumentDb.Dog;
 using Compze.UnitOfWork;

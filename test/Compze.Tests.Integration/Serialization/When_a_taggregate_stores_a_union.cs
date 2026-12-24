@@ -7,6 +7,8 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Engine.Wiring;
+using Compze.Tessaging.Tests.Infrastructure.Wiring;
+using Compze.Tests.Common.Matrix;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.xUnitBDD;
@@ -17,7 +19,6 @@ using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 using Compze.Tests.Infrastructure.FileSystem;
 using Compze.UnitOfWork;
-using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.Serialization;
 

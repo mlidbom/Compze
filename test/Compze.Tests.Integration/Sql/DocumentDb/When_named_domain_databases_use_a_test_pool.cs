@@ -8,6 +8,7 @@ using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.MicrosoftSql.Wiring;
 using Compze.Sql.PostgreSql.Wiring;
+using Compze.Tests.Common.Matrix;
 using Compze.Tests.Common;
 using Compze.Tests.Common.Sql.DocumentDb;
 using Compze.Tests.Infrastructure.Matrix;

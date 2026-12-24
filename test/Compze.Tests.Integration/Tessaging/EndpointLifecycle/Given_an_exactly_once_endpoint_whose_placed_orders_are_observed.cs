@@ -1,21 +1,17 @@
+using System.Collections.Concurrent;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
+using Compze.Tessaging;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Typermedia;
-using Compze.Teventive;
-using Compze.Teventive.Taggregates.BaseClasses;
-using Compze.Teventive.Taggregates.Tevents;
-using Compze.Teventive.TaggregateStores;
-using Compze.Teventive.TeventStore.Wiring;
-using Compze.Tests.Common;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
@@ -26,8 +22,8 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
-///<summary>An exactly-once endpoint whose tevent store persists orders, each of whose tevents is an exactly-once tevent, whose orders a<br/>
-/// strictly local tommand places through the endpoint's <see cref="IIndependentLocalTypermediaNavigator"/>, and whose placed orders a<br/>
+///<summary>An exactly-once endpoint whose orders a strictly local tommand places through the endpoint's<br/>
+/// <see cref="IIndependentLocalTypermediaNavigator"/>, publishing an exactly-once tevent for each, and whose placed orders a<br/>
 /// composed observer observes. Its stop closes it to every unit of work that would begin publishing or sending through it, and waits<br/>
 /// for those that began before: nothing commits through it once the stop has begun, and what commits before is observed before the<br/>
 /// stop completes, and written before the endpoint gives up its process lock.</summary>
@@ -37,6 +33,7 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
    readonly ExactlyOnceEndpoint _endpoint;
    readonly IThreadGate _observerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), nameof(_observerGate));
    readonly IThreadGate _orderPlacementGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), nameof(_orderPlacementGate));
+   readonly ConcurrentDictionary<EntityId, bool> _committedOrders = new();
    IIndependentLocalTypermediaNavigator _navigator = null!;
 
    public Given_an_exactly_once_endpoint_whose_placed_orders_are_observed() => _endpoint = _host.RegisterEndpoint(new OrdersEndpointDeclaration(this));
@@ -58,8 +55,14 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
 
    Task PlaceOrderThroughNavigatorAsync(EntityId orderId) => _navigator.ExecuteAsync(new PlaceOrderTommand(orderId));
 
-   bool IsOrderStored(EntityId orderId) =>
-      _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<ITaggregateStoreReader>().TryGet<Order>(orderId, out _));
+   ///<summary>Publishes that the order is placed, and records the order once the unit of work has committed.</summary>
+   void PlaceOrder(EntityId orderId, IUnitOfWorkResolver unitOfWork)
+   {
+      unitOfWork.OnCommittedSuccessfully(() => _committedOrders.TryAdd(orderId, true));
+      unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new OrderPlaced());
+   }
+
+   bool IsOrderCommitted(EntityId orderId) => _committedOrders.ContainsKey(orderId);
 
    public class after_it_stops : Given_an_exactly_once_endpoint_whose_placed_orders_are_observed
    {
@@ -76,7 +79,7 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
          try { await PlaceOrderThroughNavigatorAsync(_navigatorOrderId); }
          catch(InvalidOperationException rejection) { _navigatorRejection = rejection; }
 
-         try { _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork => Order.Place(unitOfWork.TaggregateStoreUpdater(), _independentOrderId)); }
+         try { _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork => PlaceOrder(_independentOrderId, unitOfWork)); }
          catch(InvalidOperationException rejection) { _unitOfWorkRejection = rejection; }
       }
 
@@ -86,9 +89,7 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
       [PCT] public void placing_an_order_in_a_unit_of_work_of_its_own_is_rejected_naming_the_endpoint() =>
          _unitOfWorkRejection.Must().NotBeNull().Actual.Message.Must().Contain(EndpointDescription);
 
-      [PCT] public void neither_order_is_stored() =>
-         new { NavigatorOrderStored = IsOrderStored(_navigatorOrderId), IndependentOrderStored = IsOrderStored(_independentOrderId) }
-           .Must().Satisfy(it => !it.NavigatorOrderStored && !it.IndependentOrderStored);
+      [PCT] public void neither_order_is_committed() => _committedOrders.Must().BeEmpty();
 
       [PCT] public void the_observer_observes_neither_order() => _observerGate.Passed.Must().Be(0);
    }
@@ -128,9 +129,9 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
 
       [PCT] public void the_stop_does_not_complete_while_the_unit_of_work_is_held() => _stopCompletedDuringUnitOfWork.Must().BeFalse();
 
-      [PCT] public void the_unit_of_work_commits_without_failing() => _unitOfWorkFailure.Must().BeNull();
+      [PCT] public void the_unit_of_work_does_not_fail() => _unitOfWorkFailure.Must().BeNull();
 
-      [PCT] public void the_order_is_stored() => IsOrderStored(_orderPlaced).Must().BeTrue();
+      [PCT] public void the_order_is_committed() => IsOrderCommitted(_orderPlaced).Must().BeTrue();
 
       [PCT] public void the_observer_has_observed_the_order_when_the_stop_completes() => _observationCountAtStop.Must().Be(1);
    }
@@ -147,7 +148,7 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
          await base.InitializeAsyncInternal();
          _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
          {
-            Order.Place(unitOfWork.TaggregateStoreUpdater(), _orderPlaced);
+            PlaceOrder(_orderPlaced, unitOfWork);
             var stopping = _endpoint.StopAsync();
             _stopFaultedSynchronously = stopping.IsFaulted;
             _stopFailureMessage = stopping.Exception?.InnerException?.Message ?? "";
@@ -161,7 +162,7 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
 
       [PCT] public void the_endpoint_goes_on_running() => _endpoint.IsRunning.Must().BeTrue();
 
-      [PCT] public void the_order_the_unit_of_work_placed_is_stored() => IsOrderStored(_orderPlaced).Must().BeTrue();
+      [PCT] public void the_order_the_unit_of_work_placed_is_committed() => IsOrderCommitted(_orderPlaced).Must().BeTrue();
    }
 
    ///<summary>The disposal's stop would wait for the unit of work it runs in, which can't end before the disposal does. The endpoint<br/>
@@ -177,7 +178,7 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
          await base.InitializeAsyncInternal();
          _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
          {
-            Order.Place(unitOfWork.TaggregateStoreUpdater(), _orderPlaced);
+            PlaceOrder(_orderPlaced, unitOfWork);
             var disposing = _endpoint.DisposeAsync().AsTask();
             _disposalFaultedSynchronously = disposing.IsFaulted;
             _disposalFailureMessage = disposing.Exception?.InnerException?.Message ?? "";
@@ -191,12 +192,12 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
 
       [PCT] public void the_endpoint_goes_on_running() => _endpoint.IsRunning.Must().BeTrue();
 
-      [PCT] public void the_order_the_unit_of_work_placed_is_stored() => IsOrderStored(_orderPlaced).Must().BeTrue();
+      [PCT] public void the_order_the_unit_of_work_placed_is_committed() => IsOrderCommitted(_orderPlaced).Must().BeTrue();
    }
 
    void Place(PlaceOrderTommand tommand, IUnitOfWorkResolver unitOfWork)
    {
-      Order.Place(unitOfWork.TaggregateStoreUpdater(), tommand.OrderId);
+      PlaceOrder(tommand.OrderId, unitOfWork);
       _orderPlacementGate.AwaitPassThrough();
    }
 
@@ -217,8 +218,6 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
 
       protected override void ObserveTevents(ITeventObservationRegistrar observe) =>
          observe.ForTevent<IOrderTevent.IPlaced>((placed, _) => _specification.Observe(placed));
-
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.TeventStore(store => store.Taggregate(dependencies => new Order(dependencies)));
    }
 
    sealed class PlaceOrderTommand(EntityId orderId) : StrictlyLocal.Tommands.StrictlyLocalTommand
@@ -226,31 +225,13 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
       internal EntityId OrderId { get; } = orderId;
    }
 
-   public interface IOrderTevent : ITaggregateTeventWithIdentity, IExactlyOnceTevent
+   public interface IOrderTevent : IExactlyOnceTevent
    {
-      public interface IPlaced : IOrderTevent, ITaggregateCreatedTevent;
+      public interface IPlaced : IOrderTevent;
    }
 
-   public interface IOrderTevent<out TTevent> : ITaggregateTevent<TTevent> where TTevent : IOrderTevent;
-
-   public class OrderTevent : TaggregateTeventWithIdentity, IOrderTevent
+   public class OrderPlaced : IOrderTevent.IPlaced
    {
-      OrderTevent(EntityId orderId) : base(orderId) {}
-
-      public class Placed(EntityId orderId) : OrderTevent(orderId), IOrderTevent.IPlaced;
-   }
-
-   public class OrderTevent<TTevent>(TTevent tevent) : TaggregateTevent<TTevent>(tevent), IOrderTevent<TTevent> where TTevent : IOrderTevent;
-
-   public sealed class Order : Taggregate<Order, IOrderTevent, OrderTevent, IOrderTevent<IOrderTevent>, OrderTevent<OrderTevent>>
-   {
-      //An order maintains no state, so no tevent has an applier.
-      static readonly TeventRouting<Order, IOrderTevent> Appliers = DeclareAppliers(it => it.IgnoreUnhandled<IOrderTevent>());
-
-      protected override TeventRouting TeventAppliers => Appliers;
-
-      internal Order(TaggregateDependencies dependencies) : base(dependencies) {}
-
-      internal static void Place(ITaggregateStoreUpdater taggregates, EntityId id) => taggregates.Create<Order>().Publish(new OrderTevent.Placed(id));
+      public TessageId Id { get; private set; } = TessageId.New();
    }
 }

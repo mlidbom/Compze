@@ -1,6 +1,7 @@
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Threading;
