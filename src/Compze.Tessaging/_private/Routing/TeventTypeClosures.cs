@@ -30,20 +30,22 @@ class TeventTypeClosures
       registrar.Register(Singleton.For<TeventTypeClosures>().CreatedBy((ITypeMap typeMap) => new TeventTypeClosures(typeMap)));
 
    readonly ITypeMap _typeMap;
+   readonly ConcurrentDictionary<Type, IReadOnlyList<string>> _mappedTypeIdsByWrapperType = new();
    readonly ConcurrentDictionary<Type, TeventTypeClosure> _closuresByWrapperType = new();
 
    TeventTypeClosures(ITypeMap typeMap) => _typeMap = typeMap;
 
    ///<summary>Throws unless this endpoint maps every type in the type-closure of tevents published in a wrapper of<br/>
    /// <paramref name="publishedWrapperType"/>, or if that type-closure has a contravariant type parameter.</summary>
-   internal void AssertTypeClosureMapped(Type publishedWrapperType) => GetTypeClosure(publishedWrapperType);
+   internal void AssertTypeClosureMapped(Type publishedWrapperType) => GetMappedTypeIds(publishedWrapperType);
 
-   ///<summary>Returns the type-closure of tevents published in a wrapper of <paramref name="publishedWrapperType"/>. Throws as<br/>
-   /// <see cref="AssertTypeClosureMapped"/> does.</summary>
+   ///<summary>Returns the type-closure of tevents published in a wrapper of <paramref name="publishedWrapperType"/>, as it is stored with a<br/>
+   /// tevent held for a required peer. Throws as <see cref="AssertTypeClosureMapped"/> does.</summary>
    internal TeventTypeClosure GetTypeClosure(Type publishedWrapperType) =>
-      _closuresByWrapperType.TryGetValue(publishedWrapperType, out var closure)
-         ? closure
-         : _closuresByWrapperType.GetOrAdd(publishedWrapperType, new TeventTypeClosure(new Walk(publishedWrapperType, _typeMap).GetMappedTypeIds()));
+      _closuresByWrapperType.GetOrAdd(publishedWrapperType, static (type, @this) => new TeventTypeClosure(@this.GetMappedTypeIds(type)), this);
+
+   IReadOnlyList<string> GetMappedTypeIds(Type publishedWrapperType) =>
+      _mappedTypeIdsByWrapperType.GetOrAdd(publishedWrapperType, static (type, typeMap) => new Walk(type, typeMap).GetMappedTypeIds(), _typeMap);
 
    class Walk
    {
