@@ -13,8 +13,8 @@ The navigator belongs to an endpoint. This one serves nothing itself: it navigat
 
 [!code-csharp[](navigating.cs#navigating_endpoint)]
 
-Both endpoints are hosted here in one process, in the environment of the [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#the-environment)
-page. In separate processes, the code is the same: see [Processes on one machine](~/Compze/Tessaging/_docs/on-one-machine.md).
+Both endpoints are hosted here in one process, in the environment of the [Endpoints](~/docs/tessaging/endpoints.md#the-environment)
+page. In separate processes, the code is the same: see [Processes on one machine](~/docs/tessaging/on-one-machine.md).
 
 [!code-csharp[](navigating.cs#hosting)]
 
@@ -81,7 +81,7 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   navigating endpoint's handler-availability timeout, and a navigation to a type that two connected endpoints serve
   waits for that to resolve. An endpoint-addressed tuery or tommand waits for its own endpoint. A call that the server
   rejects because it is stopping, or that can't reach the server's process any more, wasn't executed: it waits for the
-  server's next process in the same way, and is sent again. See [Readiness and waiting sends](~/Compze/Tessaging/_docs/readiness-and-waiting-sends.md).
+  server's next process in the same way, and is sent again. See [Readiness and waiting sends](~/docs/tessaging/readiness-and-waiting-sends.md).
 - **Never within a transaction.** Navigating from code within a transaction fails at once: a remote tuery or tommand
   can't take part in the caller's transaction, so it never seems to.
 - **Its own endpoint's API too.** A type the navigating endpoint serves itself is executed there, at once, even when

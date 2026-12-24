@@ -2,7 +2,7 @@
 
 An API needn't cross processes. Strictly-local tueries and tommands are executed in the process that declares their
 handlers, starting on the caller's thread: nothing is serialized and no endpoint is needed. The LocalTessagingEngine of
-[Tessaging in one process](~/Compze/Tessaging/_docs/in-one-process.md) executes them.
+[Tessaging in one process](~/docs/tessaging/in-one-process.md) executes them.
 
 ## Strictly-local tueries and tommands
 

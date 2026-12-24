@@ -13,7 +13,7 @@ harness already did. Independent short units of work committed by the handler su
 
 Implementation of Magnus's handler registration on `8af19babb6f64cf1a21602a7a59dd802`. The current deferred
 handler design explains why putting a long action inside today's handling transaction ties up the connection.
-[Current delivery guarantees](../../_docs/delivery-guarantees.md) · [Deferred handlers and self-admission](durable-multi-step-work-on-one-endpoint.md)
+[Current delivery guarantees](https://compze.net/docs/tessaging/delivery-guarantees.html) · [Deferred handlers and self-admission](durable-multi-step-work-on-one-endpoint.md)
 
 ## What the two ends declare
 
@@ -202,7 +202,7 @@ MachineGuid and Linux supplies its machine id when available. A different machin
 generation fails startup with the prior owner and recovery instructions. The OS lock proves exclusion on one machine.
 A restored copy of the directory, or a cloned machine running concurrently with the original, is unsupported. A
 container needs the original persistent volume to recover automatically. A configurable shared directory stays out
-until a consumer needs it. [Deploying and restarting a worker](../../_docs/tommand-handling-attempts.md#deploying-and-restarting-a-worker)
+until a consumer needs it. [Deploying and restarting a worker](https://compze.net/docs/tessaging/tommand-handling-attempts.html#deploying-and-restarting-a-worker)
 
 1. A process must own the endpoint, then acquire the OS hold before opening a durable generation for these
    registrations. In a short transaction record its lock-domain identifier and fresh generation. When recovering

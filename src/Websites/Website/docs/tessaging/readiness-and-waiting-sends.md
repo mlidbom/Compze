@@ -13,7 +13,7 @@ kind:
 ## Waiting sends
 
 A send waits when no handler of its tessage's type is reachable: a tuery or a typermedia tommand when no endpoint that
-handles it is connected, one [addressed to an endpoint](~/Compze/Tessaging/Typermedia/_docs/endpoint-addressed-tessages.md)
+handles it is connected, one [addressed to an endpoint](~/docs/typermedia/endpoint-addressed-tessages.md)
 when that endpoint isn't, and an exactly-once tommand when it can't be bound to one endpoint: none that handles it has
 been discovered, or several have and none of them is connected. It waits for the endpoint's *handler-availability timeout*,
 30 seconds unless its declaration says otherwise:
@@ -95,7 +95,7 @@ rather pay before it takes any traffic awaits its endpoint's readiness:
 `AwaitReadinessAsync` completes when the endpoint can reach a handler for each of the types: its own handlers count, an
 exactly-once tommand counts when its handler's endpoint is connected or known, and a tuery or typermedia tommand
 when exactly one endpoint that handles it is connected. An
-[endpoint-addressed](~/Compze/Tessaging/Typermedia/_docs/endpoint-addressed-tessages.md) type, which several endpoints may
+[endpoint-addressed](~/docs/typermedia/endpoint-addressed-tessages.md) type, which several endpoints may
 handle, counts when at least one of them is connected. These are the conditions under which a send doesn't wait.
 
 `ReadinessTypes` gathers the types by reflection, so that a type added later isn't forgotten:

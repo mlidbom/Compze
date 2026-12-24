@@ -4,7 +4,7 @@
 
 **Done for typermedia, 2026-12-21.** A tuery or typermedia tommand carries the endpoint it goes to, by implementing
 `IEndpointAddressedTypermediaTessage`, and the navigators send it there. The published page
-[An API that several endpoints serve](../../Typermedia/_docs/endpoint-addressed-tessages.md) describes it.
+[An API that several endpoints serve](https://compze.net/docs/typermedia/endpoint-addressed-tessages.html) describes it.
 
 **Not designed: the same for tommands sent on the TessageBus.** Build it when a consumer needs it.
 

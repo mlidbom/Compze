@@ -34,7 +34,7 @@ Tessaging carries two communication styles:
 - **TessageBus:** tell, and trust that it arrives. Code publishes tevents and sends tommands, and doesn't wait for the
   handlers in other endpoints to run. These pages cover the TessageBus, and what the two styles share.
 - **Typermedia:** ask, and get the answer now. Tueries and typermedia tommands are executed like requests to a browsable
-  API: see [Typermedia](~/Compze/Tessaging/Typermedia/_docs/introduction.md).
+  API: see [Typermedia](~/docs/typermedia/introduction.md).
 
 A subsystem's tommands and tueries, the tevents it publishes, and the values they carry make up its *tapi*: its
 tessaging and typermedia API, as types. A tapi is declared in an assembly of its own, which the code that talks to the

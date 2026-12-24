@@ -129,7 +129,7 @@ Deskmancer is going to run its specifications from a process on a Hyper-V host a
 guest: the Deskmancer worker's observation endpoint and a test driver's endpoint. Host and guest share a
 network that reaches nothing else. Today the same conversation runs on one machine, over the named-pipe
 transport and `InterprocessEndpointRegistry` (see
-[on one machine](../../_docs/on-one-machine.md)).
+[on one machine](https://compze.net/docs/tessaging/on-one-machine.html)).
 
 - The endpoints are best-effort endpoints: observed tevents (`ObserveTevents`, `RequirePeers`), tueries and
   tommands.

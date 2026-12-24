@@ -22,7 +22,7 @@ public sealed class TeventInterfaceNestingAnalyzer : DiagnosticAnalyzer
    //   log, in the IDE, and in a #pragma or an .editorconfig line that turns one off. In the family of Compze.Teventive's warnings
    //   of the structure of a taggregate's tevents, as the suppressions here are, since consumers see both together.
    const string Category = "Design";
-   const string TessageTypesPageUrl = "https://compze.net/Compze/Tessaging/_docs/tessage-types.html";
+   const string TessageTypesPageUrl = "https://compze.net/docs/tessaging/tessage-types.html";
 
    static readonly DiagnosticDescriptor InvalidTeventInterfaceContainer = Warning(
       "CompzeTeventive0013",

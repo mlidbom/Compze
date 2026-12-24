@@ -33,8 +33,8 @@ routing keys to configure, and its type also declares whether it may leave its p
 guarantees. A tessage reaches the handlers whose type it is compatible with, by .NET's own rules of type compatibility.
 
 There are three kinds of tessage, the three kinds of message above: tevents, tommands and tueries.
-[Tessaging](~/Compze/Tessaging/_docs/introduction.md) sends and delivers them, and
-[Tessage types](~/Compze/Tessaging/_docs/tessage-types.md) shows how each is declared.
+[Tessaging](~/docs/tessaging/introduction.md) sends and delivers them, and
+[Tessage types](~/docs/tessaging/tessage-types.md) shows how each is declared.
 
 ### Tevent
 A tessage that says something happened: a type-routed event. It reaches every handler subscribed to a type it is
@@ -48,12 +48,12 @@ defines them in full.
 ### Tommand
 A tessage that tells its one handler to do something: a type-routed command. Its sender either doesn't wait for it to
 be handled, as with a durable TessageBus tommand, or waits and may get a result, as with Typermedia's tommands.
-See [Tessage types](~/Compze/Tessaging/_docs/tessage-types.md#tommands-exactly-one-handler).
+See [Tessage types](~/docs/tessaging/tessage-types.md#tommands-exactly-one-handler).
 
 ### Tuery
 A tessage that asks its one handler a question, and changes nothing: a type-routed query. Its type declares the type
 of its result: a tuery that returns an account is an `ITuery<AccountResource>`.
-See [Declaring a typermedia API](~/Compze/Tessaging/Typermedia/_docs/declaring-an-api.md).
+See [Declaring a typermedia API](~/docs/typermedia/declaring-an-api.md).
 
 ## Teventive domain models
 
@@ -101,26 +101,26 @@ Teventive programming: tevents, taggregates, and the stores that persist them. S
 ### Tessaging
 Compze's messaging: it sends and delivers tessages, within one process and between endpoints. Its two communication
 styles are the *TessageBus*, which publishes tevents and sends tommands without waiting for them to be handled, and
-Typermedia. Start with [Tessaging](~/Compze/Tessaging/_docs/introduction.md).
+Typermedia. Start with [Tessaging](~/docs/tessaging/introduction.md).
 
 ### Endpoint
 What lets tessages cross between the parts of a system that don't share a container: handlers of its own, a transport
 through which the other endpoints reach it, and an identity that stays the same across processes and restarts.
-See [Endpoints](~/Compze/Tessaging/_docs/endpoints.md).
+See [Endpoints](~/docs/tessaging/endpoints.md).
 
 ### Domain database
 The database of an application's domain: its exactly-once endpoints join it, Compze's stores have their tables in it, and
 the domain stores its own data there too, so that one transaction covers them all. Any number of endpoints can share one.
-See [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#the-environment).
+See [Endpoints](~/docs/tessaging/endpoints.md#the-environment).
 
 ### Ordering partition
 A set of an endpoint's exactly-once tessages that it handles one at a time, in the order they arrived, at the same time
 as the tessages of its other partitions: such as the tevents of one order. The endpoint's ordering partitioner names
-each tessage's partition. [Ordering partitions](~/Compze/Tessaging/_docs/ordering-partitions.md)
+each tessage's partition. [Ordering partitions](~/docs/tessaging/ordering-partitions.md)
 
 ### Offline ordering partition
 An ordering partition whose tessages the endpoint holds, unhandled, until the application brings it back online, while it
-handles its other partitions' tessages. [Offline ordering partitions](~/Compze/Tessaging/_docs/offline-ordering-partitions.md)
+handles its other partitions' tessages. [Offline ordering partitions](~/docs/tessaging/offline-ordering-partitions.md)
 
 ### Type id
 The GUID by which Compze stores and sends a type, which the type's assembly maps it to in its type mapper: a type renamed or
@@ -138,39 +138,39 @@ serialized data versions there. [Migrating a domain database](~/docs/serialized-
 ### Scheduled tevent
 A plain exactly-once tevent an endpoint commits to publish once its UTC clock reaches a specified time. The
 publishing endpoint stores it in its inbox until then. Publication selects the subscribers.
-[Scheduled tevents](~/Compze/Tessaging/_docs/scheduled-tevents.md)
+[Scheduled tevents](~/docs/tessaging/scheduled-tevents.md)
 
 ### Nontransactional at-least-once tommand handler
 A method that acts outside a transaction after the receiving endpoint has durably claimed the tommand. A crash
-can repeat its outside action. Its result commits once. [Nontransactional tommand handlers](~/Compze/Tessaging/_docs/nontransactional-tommand-handlers.md)
+can repeat its outside action. Its result commits once. [Nontransactional tommand handlers](~/docs/tessaging/nontransactional-tommand-handlers.md)
 
 ### Tommand execution policy
 The limits on concurrent handling attempts and execution time, the decision after a failure, and the result to send when
-the handler gives up. [Tommand execution policies](~/Compze/Tessaging/_docs/tommand-execution-policies.md)
+the handler gives up. [Tommand execution policies](~/docs/tessaging/tommand-execution-policies.md)
 
 ### Tommand handling attempt
 One durably identified attempt to handle a tommand with a nontransactional handler. Its identity lets the handler
 reconcile an earlier attempt with no committed outcome.
-[Tommand handling attempts](~/Compze/Tessaging/_docs/tommand-handling-attempts.md)
+[Tommand handling attempts](~/docs/tessaging/tommand-handling-attempts.md)
 
 ### Tommand handler result
 The tevents and tommands the inbox dispatches in the transaction that completes a nontransactionally handled
-tommand. [Tommand handler results](~/Compze/Tessaging/_docs/tommand-handler-results.md)
+tommand. [Tommand handler results](~/docs/tessaging/tommand-handler-results.md)
 
 ### Typermedia
 APIs that are browsed much like a website. A typermedia API's tueries are its links, its tommands are its forms, and
 the resources they return carry the links and forms that lead on. Start with
-[Typermedia APIs](~/Compze/Tessaging/Typermedia/_docs/introduction.md).
+[Typermedia APIs](~/docs/typermedia/introduction.md).
 
 ### Endpoint-addressed tuery or tommand
 A typermedia tuery or tommand that carries the id of the one endpoint that executes it, as a URL carries its host. It is
 for an API that several endpoints serve, such as each running instance of an application. Every other one goes to the only
 endpoint that handles its type.
-[An API that several endpoints serve](~/Compze/Tessaging/Typermedia/_docs/endpoint-addressed-tessages.md)
+[An API that several endpoints serve](~/docs/typermedia/endpoint-addressed-tessages.md)
 
 ### Tapi
 The tessaging and typermedia API of one subsystem or domain, as types: the tommands and tueries it handles, the tevents
 it publishes for other parts of the system to subscribe to, and the values they carry, such as the resources its tueries
 return. A tapi is declared in an assembly of its own, so the code that talks to the subsystem compiles against the
 tapi and nothing else of the subsystem. An endpoint can serve more than one tapi.
-See [An application of two processes](~/Compze/Tessaging/_docs/on-one-machine.md#an-application-of-two-processes).
+See [An application of two processes](~/docs/tessaging/on-one-machine.md#an-application-of-two-processes).

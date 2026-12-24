@@ -18,7 +18,7 @@ Compze.Teventive's package gives your compiler analyzers that warn of each devia
 references the package, itself or through another package. Each warning says what is wrong and what to do instead, and links to
 its section below. A line in your `.editorconfig`'s `[*.cs]` section turns one off, such as
 `dotnet_diagnostic.CompzeTeventive0001.severity = none`. Compze.Tessaging.Abstractions' package warns of the nesting of every tevent hierarchy, a taggregate's or any
-other: see [tessage types](~/Compze/Tessaging/_docs/tessage-types.md#tevents-nest-only-in-tevents).
+other: see [tessage types](~/docs/tessaging/tessage-types.md#tevents-nest-only-in-tevents).
 
 ## The parts of the structure
 

@@ -39,7 +39,7 @@ A handler gets its own endpoint's id as a dependency, and passes it to the resou
 
 Each instance needs an `EndpointId` of its own. This editor's id lasts as long as its process. An instance that others
 should still reach after it restarts stores its id, and uses it again. So does one that exactly-once endpoints discover:
-they store every endpoint they discover as a [known peer](~/Compze/Tessaging/_docs/delivery-guarantees.md), and a new id
+they store every endpoint they discover as a [known peer](~/docs/tessaging/delivery-guarantees.md), and a new id
 at each start would add another each time.
 
 ## Navigating it
@@ -69,7 +69,7 @@ Each editor adds itself once it has started:
   caller gets a `TessageNotExecutedException`.
 - **It waits for its endpoint.** If the endpoint isn't connected, the navigation waits for it within the navigating
   endpoint's handler-availability timeout, and then fails with a `NoHandlerForTypermediaTypeException` that names it. See
-  [Readiness and waiting sends](~/Compze/Tessaging/_docs/readiness-and-waiting-sends.md).
+  [Readiness and waiting sends](~/docs/tessaging/readiness-and-waiting-sends.md).
 - **It survives a restart.** An endpoint that restarts with the same id gets a new network address, and a tuery or tommand
   created before the restart reaches it there.
 - **A `TypermediaClient` can be connected to several endpoints that serve the same API.** Its navigator sends each

@@ -105,7 +105,7 @@ The same senders admit it durably. Its outside method can run again and its resu
 Typermedia has tommands of its own, whose callers wait for them to be handled, and may get a result: strictly-local
 tommands, executed in-process, and two kinds of remotable typermedia tommand, executed by the endpoint that serves them:
 at-most-once typermedia tommands, in a unit of work, and non-transactional typermedia tommands, outside any: see
-[Typermedia](~/Compze/Tessaging/Typermedia/_docs/introduction.md).
+[Typermedia](~/docs/typermedia/introduction.md).
 
 ## Tueries: a question with one answer
 
@@ -113,7 +113,7 @@ A tuery asks its one handler for an answer, and changes nothing. Its type declar
 
 [!code-csharp[](tessage-types.cs#tuery)]
 
-Tueries are Typermedia's: see [Typermedia](~/Compze/Tessaging/Typermedia/_docs/introduction.md).
+Tueries are Typermedia's: see [Typermedia](~/docs/typermedia/introduction.md).
 
 ## One handler, and declarations that fail loud
 

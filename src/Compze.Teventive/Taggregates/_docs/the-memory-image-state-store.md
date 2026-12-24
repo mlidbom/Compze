@@ -61,7 +61,7 @@ snapshot:
 
 [!code-csharp[](taggregate-stores.cs#stored-in-tables)]
 
-Each class the store persists is mapped to a [type identity](~/Compze/Tessaging/_docs/endpoints.md#type-identities) of
+Each class the store persists is mapped to a [type identity](~/docs/tessaging/endpoints.md#type-identities) of
 its own, as [the tevent store's tevents are](the-tevent-store.md): `.Map<User>("12c90a36-c746-4abc-9073-05cbef8a9cf1")`.
 So the class can be renamed or moved, and its rows are still read. The store declares the class's assembly to the type
 map itself, and a store that persists a class with no mapping fails at its first use, naming the class. A store reads only the rows of the classes it persists, and leaves the rows of a class it
@@ -140,7 +140,7 @@ store directly.
   `WaitForStorageRelease(...)` has it wait for the holder instead. A batch holding the tables
   blocks memory images the same way.
 - **Handing it over between processes.** A store in the container of an exactly-once endpoint that
-  [hands over between processes](~/Compze/Tessaging/_docs/endpoints.md#the-lifecycle) goes with its endpoint: the running
+  [hands over between processes](~/docs/tessaging/endpoints.md#the-lifecycle) goes with its endpoint: the running
   process disposes the container, which releases the store, before it gives up the endpoint. So the new process's first
   load, made in the endpoint's `OnClaimed`, finds the storage free, and needs no wait.
 - **Files and a database don't commit as one.** A unit of work that writes the store's files and holds a database

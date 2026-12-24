@@ -30,7 +30,7 @@ tessages above. Its links and forms can be methods, which create them from that 
 You can add a member to a result, such as a display name on `AccountResource`. A client whose version of the
 resource lacks it still reads the account id and email. If you add an option to `ChangeEmailTommand` or
 `GetAccountTuery`, upgrade the serving endpoint before callers send it. An endpoint that cannot read the option rejects
-the call before the handler runs. See [Evolving a tapi](~/Compze/Tessaging/_docs/endpoints.md#evolving-a-tapi).
+the call before the handler runs. See [Evolving a tapi](~/docs/tessaging/endpoints.md#evolving-a-tapi).
 
 ## The kinds of typermedia tessage
 
@@ -46,7 +46,7 @@ inheriting a base class, from `Compze.Tessaging.TessageTypes`:
 | Strictly-local tommand | `StrictlyLocal.Tommands.StrictlyLocalTommand`, or `...StrictlyLocalTommand<TResult>` | In its own process. |
 
 The TessageBus's exactly-once tommand is not among them: it is sent, and its sender doesn't wait for it to be handled,
-see [Tessage types](~/Compze/Tessaging/_docs/tessage-types.md).
+see [Tessage types](~/docs/tessaging/tessage-types.md).
 
 ## The start
 
@@ -79,7 +79,7 @@ An endpoint serves an API by handling its tueries and tommands, each kind in an 
   one of them: an `IUnitOfWorkResolver` for a handler that runs in a unit of work, an `IScopeResolver` for any handler. One
   that needs more than fifteen resolves the others from it. A non-transactional tommand's handler may also take the
   call's `CancellationToken` as its last parameter. An endpoint checks them all when it is built: see
-  [What handlers depend on](~/Compze/Tessaging/_docs/endpoints.md#what-handlers-depend-on).
+  [What handlers depend on](~/docs/tessaging/endpoints.md#what-handlers-depend-on).
 - **Exactly one handler for each type.** Declaring a second one fails when it is declared. Across endpoints, when two
   connected endpoints serve the same type, navigating to it waits for that to resolve, and fails, naming both, when it
   doesn't within the navigating endpoint's handler-availability timeout. An API that several endpoints are meant to serve
@@ -87,7 +87,7 @@ An endpoint serves an API by handling its tueries and tommands, each kind in an 
 
 Best-effort and exactly-once endpoints serve typermedia alike. A tuery or tommand crosses between endpoints like any
 tessage, so the API's tueries and tommands are mapped to type identities, and both the serving endpoint and the endpoints
-that navigate it require those mappings: see [type identities](~/Compze/Tessaging/_docs/endpoints.md#type-identities).
+that navigate it require those mappings: see [type identities](~/docs/tessaging/endpoints.md#type-identities).
 The resources need no mapping.
 
 The resources, tueries and tommands belong in the [tapi](~/docs/concepts.md#tapi) of the subsystem that serves them: an

@@ -25,7 +25,7 @@ These were the paths at `b3be1782f`. The two failure policies are materially dif
 | A required peer has never been met | Its queue holds everything. On first contact the advertised subscriptions select what to retain. An ordinary, previously unknown subscriber has no such queue of held publications. |
 | The publisher process ends | In-memory queues and any unsent evidence of a gap go with it. A publisher starting under the same `EndpointId` must establish delivery afresh. |
 
-[Delivery guarantees](../../_docs/delivery-guarantees.md) ·
+[Delivery guarantees](https://compze.net/docs/tessaging/delivery-guarantees.html) ·
 [BestEffortDeliveryStream](../../_private/Routing/TessagingConnection.BestEffortDeliveryStream.cs) ·
 [PeerQueue](../../TessageBus/_private/BestEffortDelivery/BestEffortTeventQueues.PeerQueue.cs)
 
@@ -39,7 +39,7 @@ outgoing tueries and tommands. It has no evidence about this reverse path.
 
 [TessageHandlerRoster](../../Engine/HandlerRegistration/TessageHandlerRoster.cs) ·
 [TessagingRouter](../../_private/Routing/TessagingRouter.cs) ·
-[Readiness and waiting sends](../../_docs/readiness-and-waiting-sends.md)
+[Readiness and waiting sends](https://compze.net/docs/tessaging/readiness-and-waiting-sends.html)
 
 ## The public contract
 
@@ -274,8 +274,8 @@ and commits. A sleep or inspection of `PeerQueue` cannot establish these interle
 3. A lost send requests a notification after the opt-out queue has discarded its tail, or after the retaining
    queue's probe succeeds. The notice retries independently. A publisher restart and a fresh subscriber
    instance each establish their own obligation.
-4. The public contract is in [Delivery guarantees](../../_docs/delivery-guarantees.md) and
-   [Readiness and waiting sends](../../_docs/readiness-and-waiting-sends.md).
+4. The public contract is in [Delivery guarantees](https://compze.net/docs/tessaging/delivery-guarantees.html) and
+   [Readiness and waiting sends](https://compze.net/docs/tessaging/readiness-and-waiting-sends.html).
 
 The public specifications use independent discovery registries, committed effects observed by handlers, and a
 relay in front of the real subscriber. They control delivery or loss of individual requests and replies over

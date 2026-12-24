@@ -74,7 +74,7 @@ too, so a tevent published at that moment has that very time as its `UtcTimeStam
 
 ## Where its tevents go
 Taggregates are persisted by a [taggregate store](taggregate-stores.md). A taggregate that a store persists
-publishes its tevents to the handlers of [Tessaging](~/Compze/Tessaging/_docs/in-one-process.md) right after each
+publishes its tevents to the handlers of [Tessaging](~/docs/tessaging/in-one-process.md) right after each
 publish, inside the unit of work that changes it, as the user tevents on the [introduction](introduction.md) page are
 handled.
 

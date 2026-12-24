@@ -274,7 +274,7 @@ wire, so no discovery is needed for an endpoint's conversation with itself. For 
 machine the registry is the `InterprocessEndpointRegistry`, which is also the announcer, so an endpoint
 declares both sides at once with `ParticipateIn(registry)` — endpoints announce their freshly generated
 addresses and discover each other with zero configuration; the whole story is the published page
-[on one machine](../../Compze.Tessaging/_docs/on-one-machine.md).
+[on one machine](https://compze.net/docs/tessaging/on-one-machine.html).
 
 ## Testing hosting
 

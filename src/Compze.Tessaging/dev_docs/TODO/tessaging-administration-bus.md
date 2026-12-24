@@ -4,7 +4,7 @@
 
 **Increment 1 is built:** an endpoint's own failed tessages, listed and retried in its own process, and the administration
 tevents for a failed handling attempt and a tessage marked failed, observed in its own process. The published page
-[administration](../../_docs/administration.md) describes it, and [the tevent delivery model](../tevent-delivery-model.md)
+[administration](https://compze.net/docs/tessaging/administration.html) describes it, and [the tevent delivery model](../tevent-delivery-model.md)
 walks through a retry. Increment 2, endpoint-addressed tessages, is built for the application's bus. Increments 3 to 8,
 below, are designed, and are built when a consumer needs them.
 
@@ -260,7 +260,7 @@ navigation on another endpoint can't take part in the caller's transaction.
 - **Addressed by `EndpointId`, a capability both buses need.** Every endpoint serves the same administration tueries and
   tommands, so routing by type can't pick one. The application's bus has met the same need: several endpoints serving one
   role, such as one per running IDE for Cloyt's IDE plugin. So it is built once: each administration tuery and tommand is an
-  `IEndpointAddressedTypermediaTessage`, as [An API that several endpoints serve](../../Typermedia/_docs/endpoint-addressed-tessages.md)
+  `IEndpointAddressedTypermediaTessage`, as [An API that several endpoints serve](https://compze.net/docs/typermedia/endpoint-addressed-tessages.html)
   describes, and every one carries its endpoint.
 - **To the address the router has for that id now,** so a link or form taken from a resource keeps working across the
   endpoint's restart, which moves its generated address. On the administration bus, an endpoint not reachable now fails the

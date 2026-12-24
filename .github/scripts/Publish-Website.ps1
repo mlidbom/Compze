@@ -29,9 +29,9 @@ if ($served -ne $commit -and (Test-IsAncestor $commit $served)) { Write-Host "$S
 Set-Content -LiteralPath (Join-Path $built released-commit.txt) -Value $commit
 
 # Cloudflare serves each file at its own address only. The front page has a second one, /, and GitHub Pages, which served the
-# site until December 2026, also answered for each page without its .html.
+# site until December 2026, also answered for each page without its .html. The first matching line applies.
 $pages = Get-ChildItem $built -Recurse -Filter *.html | ForEach-Object { [IO.Path]::GetRelativePath($built, $_.FullName).Replace('\', '/') }
-@('/ /index.html 200') + ($pages | ForEach-Object { "/$($_ -replace '\.html$') /$_ 301" }) | Set-Content -LiteralPath (Join-Path $built _redirects)
+@('/ /index.html 200') + ($pages | ForEach-Object { "/$($_ -replace '\.html$') /$_ 301" }) + (Get-Content (Join-Path $website moved-pages.redirects)) | Set-Content -LiteralPath (Join-Path $built _redirects)
 
 npx --yes wrangler@4.177.0 deploy --config (Join-Path $website wrangler.jsonc)
 

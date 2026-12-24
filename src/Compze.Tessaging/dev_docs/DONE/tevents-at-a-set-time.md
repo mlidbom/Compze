@@ -65,7 +65,7 @@ local participation together. Its next try is another ordinary publication again
 Local observers see a successfully committed publication. Remote observers follow normal admission on their
 endpoint. The public tevent gets ordinary observation batching, failure and ordering behavior in both cases.
 Every remote receiver receives a normal exactly-once tevent. Its clock, inbox storage format, handling order and
-transport protocol need no scheduled-delivery capability. [Delivery guarantees](../../_docs/delivery-guarantees.md) · [Observing tevents](../../_docs/observing-tevents.md)
+transport protocol need no scheduled-delivery capability. [Delivery guarantees](https://compze.net/docs/tessaging/delivery-guarantees.html) · [Observing tevents](https://compze.net/docs/tessaging/observing-tevents.html)
 
 ## Publisher's clock and private inbox wait
 

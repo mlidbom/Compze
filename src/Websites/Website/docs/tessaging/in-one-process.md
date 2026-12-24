@@ -136,4 +136,4 @@ exactly-once tommand takes an exactly-once [endpoint](endpoints.md): `IUnitOfWor
 `IIndependentTommandSender` are registered by those endpoints, not by the engine.
 
 The engine also executes strictly-local tueries and tommands, through `ILocalTypermediaNavigatorSession` and
-`IIndependentLocalTypermediaNavigator`: see [Typermedia](~/Compze/Tessaging/Typermedia/_docs/introduction.md).
+`IIndependentLocalTypermediaNavigator`: see [Typermedia](~/docs/typermedia/introduction.md).

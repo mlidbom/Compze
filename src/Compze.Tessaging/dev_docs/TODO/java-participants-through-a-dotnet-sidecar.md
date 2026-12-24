@@ -143,10 +143,10 @@ busiest, about 5 hours on a busy day. See the ephemeral subscriber under "Open d
 
 compze-rep found most of these by reading. Five of them, from the missing deadline to the missing "not done" outcome, have been
 closed since: see [the wire protocol](../the-wire-protocol.md) and
-[what a navigation guarantees](../../Typermedia/_docs/navigating.md#what-a-navigation-guarantees).
+[what a navigation guarantees](https://compze.net/docs/typermedia/navigating.html#what-a-navigation-guarantees).
 
 - **No way to address one endpoint among several.** Built for typermedia since, 2026-12-21:
-  [An API that several endpoints serve](../../Typermedia/_docs/endpoint-addressed-tessages.md).
+  [An API that several endpoints serve](https://compze.net/docs/typermedia/endpoint-addressed-tessages.html).
 - **No per-call deadline.** The handler-availability timeout bounds only the wait for a route; the wait for the response has no timeout.
 - **No cancellation,** locally or across the wire.
 - **A request holds one of the 8 pooled connections to its peer for its handler's whole run,** so long requests block
@@ -181,7 +181,7 @@ Magnus's, put to him on 2026-11-20 and deferred with the work:
 
 ## Related
 
-- [On one machine](../../_docs/on-one-machine.md)
+- [On one machine](https://compze.net/docs/tessaging/on-one-machine.html)
 - [Peers](../peers.md)
 - [A TCP transport and discovery across machines](tcp-transport-and-discovery-across-machines.md), released in
   Compze.Tessaging 0.21.0-alpha and Compze.Hosting 0.9.0-alpha.

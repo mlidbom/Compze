@@ -47,9 +47,9 @@ Once you've used APIs like this, how would you feel about an API that gives you 
 
 ## The pages, in reading order
 
-Typermedia is one of the two communication styles of [Tessaging](~/Compze/Tessaging/_docs/introduction.md), and these
+Typermedia is one of the two communication styles of [Tessaging](~/docs/tessaging/introduction.md), and these
 pages build on Tessaging's: tueries and tommands are tessages, and remote APIs are served and navigated by
-[endpoints](~/Compze/Tessaging/_docs/endpoints.md).
+[endpoints](~/docs/tessaging/endpoints.md).
 
 1. [Declaring a typermedia API](declaring-an-api.md): resources, their links and forms, the start, and the endpoint
    that serves them.
