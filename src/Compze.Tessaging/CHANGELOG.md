@@ -28,6 +28,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `MultipleHandlersForTypermediaTypeException`, and an exactly-once tommand with a `NoHandlerForTessageTypeException`. So a
   handler that runs while its endpoint stops no longer finds an endpoint that connects only then. One that is connected already,
   it can still call. `IEndpoint.AwaitReadinessAsync` also throws as soon as the stop begins.
+- **Fixed: an endpoint's stop could fail when a subscription notification handler failed just as the stop cancelled it.** If a
+  handler registered with `IBestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom` ended with an exception other
+  than the cancellation, stopping or disposing the endpoint threw it. It is now logged, and the endpoint's next start runs the
+  handler again.
 
 ## 0.111.0-alpha
 
