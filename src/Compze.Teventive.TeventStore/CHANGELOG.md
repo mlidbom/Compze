@@ -4,10 +4,6 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.111.0-alpha
-
-- No changes of its own: every release publishes all of Compze's packages.
-
 ## 0.110.0-alpha
 
 - Requires Compze.Internals.SystemBX 0.110.0-alpha, which Compze.Infrastructure releases from now on, with
