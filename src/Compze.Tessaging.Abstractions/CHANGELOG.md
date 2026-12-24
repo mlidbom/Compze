@@ -4,6 +4,14 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.110.0-alpha
+
+- Requires Compze.Abstractions and Compze.Internals.SystemBX 0.110.0-alpha, which Compze.Infrastructure releases from now on, with
+  their code unchanged. Compze.Tessaging's changelog says how to raise them.
+- **.NET's warning CA1040 (avoid empty interfaces) is suppressed on tevent interfaces,** in code that turns it on. A tevent interface may
+  say all there is to say by its type. Since 0.108.0-alpha, when `ITevent` lost its one internal member, each one without members got
+  the warning. A suppression of your own can go.
+
 ## 0.109.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

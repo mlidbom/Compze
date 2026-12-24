@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.110.0-alpha
+
+- Requires Compze.Abstractions 0.110.0-alpha, which Compze.Infrastructure releases from now on, with
+  its code unchanged. Compze.Tessaging's changelog says how to raise it.
+
 ## 0.109.0-alpha
 
 - **An exactly-once tevent is sampled as the outbox stores it:** in the wrapper it is published in. `Tessage` sampled it without one, so

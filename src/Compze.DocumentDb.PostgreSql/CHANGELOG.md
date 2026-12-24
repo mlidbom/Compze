@@ -4,6 +4,10 @@ All notable changes to Compze.DocumentDb.PostgreSql will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.110.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.109.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
