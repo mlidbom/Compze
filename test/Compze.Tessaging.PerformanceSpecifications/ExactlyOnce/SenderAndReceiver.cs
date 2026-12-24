@@ -12,7 +12,7 @@ using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.UnitOfWork;
 
-namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
+namespace Compze.Tessaging.PerformanceSpecifications.ExactlyOnce;
 
 ///<summary>Two exactly-once endpoints in a host of their own, with databases of their own: a Sender, with no handlers, and a<br/>
 /// Receiver, which handles the <see cref="ThroughputTommand"/>s and <see cref="IThroughputTevent.Published"/>s the Sender<br/>
@@ -108,7 +108,7 @@ class SenderAndReceiver : IAsyncDisposable
       public static string Name => "Sender";
       public static EndpointId Id => new(Guid.Parse("838E198E-0A60-44AE-ACCD-70F4C05D71D3"));
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceTestTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceSpecificationTypeMappings();
    }
 
    class ReceiverDeclaration : ExactlyOnceEndpointDeclaration<ReceiverDeclaration>, IEndpointIdentity
@@ -125,7 +125,7 @@ class SenderAndReceiver : IAsyncDisposable
          _handlingOrder = handlingOrder;
       }
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceTestTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceSpecificationTypeMappings();
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand((ThroughputTommand _, IUnitOfWorkResolver _) => _handled.AwaitPassThroughAsync(), _handlingOrder);

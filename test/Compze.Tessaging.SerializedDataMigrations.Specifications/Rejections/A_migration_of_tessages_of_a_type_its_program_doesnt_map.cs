@@ -1,7 +1,7 @@
 using Compze.DependencyInjection;
 using Compze.Must;
-using Compze.SerializedDataMigrations.Specifications.TestInfrastructure;
-using Compze.SerializedDataMigrations.Specifications.TheStoredTypes;
+using Compze.Tessaging.SerializedDataMigrations.Specifications.TestInfrastructure;
+using Compze.Tessaging.SerializedDataMigrations.Specifications.TheStoredTypes;
 using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure.Clock;
 using Compze.Tessaging.Tests.Infrastructure.Hosting;
@@ -9,7 +9,7 @@ using Compze.Tests.Infrastructure.XUnit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.SerializedDataMigrations.Specifications.Rejections;
+namespace Compze.Tessaging.SerializedDataMigrations.Specifications.Rejections;
 
 ///<summary>The clerk of the build of version 0 sends the archive a <see cref="FileReceiptAsOfVersion0"/>, which the archive admits and fails to<br/>
 /// handle: it waits in the archive's inbox, and the clerk's outbox stores it as the last tessage the archive received. Both stop, and a<br/>
@@ -27,9 +27,9 @@ public class A_migration_of_tessages_of_a_type_its_program_doesnt_map : Applicat
       await using(var archiveEndpoint = archive.Build(CreateContainerBuilder(0), environment))
       {
          await archiveEndpoint.StartAsync();
-         await using var clerkEndpoint = new Clerk(version: 0, clock).Build(CreateContainerBuilder(0), environment);
+         await using var clerkEndpoint = new Clerk(clock).Build(CreateContainerBuilder(0), environment);
          await clerkEndpoint.StartAsync();
-         await clerkEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new FileReceiptAsOfVersion0(Receipts[0].AsOfVersion0()));
+         await clerkEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new FileReceiptAsOfVersion0(new Receipt(Guid.NewGuid(), accepted: true, refusalReason: null).AsOfVersion0()));
          await archive.AwaitFailedHandlingAttemptsAsync(typeof(FileReceiptAsOfVersion0));
       }
 

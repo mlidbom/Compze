@@ -115,8 +115,8 @@ These use `[PCT]`/`[PCTSerializer]`/`[PCTDIContainer]` and inherit from `Univers
 
 | # | File | Tests | Notes |
 |---|------|-------|-------|
-| 47 | [Remote_Tuery_Performance_tests.cs](../../test/Compze.Tests.Performance.Internals/Tessaging/Hypermedia/Remote_Tuery_Performance_tests.cs) | 11 | Could group: `single_threaded` / `multi_threaded` / `async` |
-| 48 | [Local_Tuery_Performance_tests.cs](../../test/Compze.Tests.Performance.Internals/Tessaging/Hypermedia/Local_Tuery_Performance_tests.cs) | 4 | `single_threaded` / `multi_threaded` |
+| 47 | [Remote_Tuery_Performance_tests.cs](../../test/Compze.Tessaging.PerformanceSpecifications/Typermedia/Remote_Tuery_Performance_tests.cs) | 11 | Could group: `single_threaded` / `multi_threaded` / `async` |
+| 48 | [Local_Tuery_Performance_tests.cs](../../test/Compze.Tessaging.PerformanceSpecifications/Typermedia/Local_Tuery_Performance_tests.cs) | 4 | `single_threaded` / `multi_threaded` |
 | 49 | [TeventStoreTeventSerializerPerformanceTests.cs](../../test/Compze.Tests.Performance.Internals/Serialization/TeventStoreTeventSerializerPerformanceTests.cs) | 2 | Serialization performance comparisons. |
 | 50 | [TeventMigrationPerformanceTest.cs](../../test/Compze.Tests.Performance.Internals/CQRS/TeventRefactoring/Migrations/TeventMigrationPerformanceTest.cs) | 3 | Complex event migration performance. |
 

@@ -12,7 +12,5 @@ sealed class TypeIdsOfTheStoredTypes : IAssemblyTypeMapper
          .Map<OrderTevent.LineAdded>("6935981f-abe8-49ef-a060-2d73c9ad7be4")
          .MapOpenGeneric(typeof(OrderTevent<>), "bf14d056-5ad9-4117-b164-017cc02ef388")
          .Map<OrderLine>("b9d058e1-dcf9-4657-9a1e-e4f38da826d0")
-         .Map<ShipOrder>("1ae007dc-3e4e-4e6f-8871-cc7ca27cfd24")
-         .Map<CarrierDelayed>("6b82d50c-253f-49b1-a6e7-550d4a7c3f29")
          .Map<OrderSummary>("86c9778c-d5f1-4fed-937d-711ccc201341");
 }

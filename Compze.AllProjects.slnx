@@ -143,7 +143,10 @@
   <Folder Name="/Compze.Tessaging/Specifications/">
     <Project Path="test/Compze.Tessaging.IntegrationSpecifications/Compze.Tessaging.IntegrationSpecifications.csproj" />
     <Project Path="test/Compze.Tessaging.InternalSpecifications/Compze.Tessaging.InternalSpecifications.csproj" />
+    <Project Path="test/Compze.Tessaging.PerformanceSpecifications/Compze.Tessaging.PerformanceSpecifications.csproj" />
+    <Project Path="test/Compze.Tessaging.SerializedDataMigrations.Specifications/Compze.Tessaging.SerializedDataMigrations.Specifications.csproj" />
     <Project Path="test/Compze.Tessaging.Specifications/Compze.Tessaging.Specifications.csproj" />
+    <Project Path="test/Compze.Tessaging.StoredFormats.Specifications/Compze.Tessaging.StoredFormats.Specifications.csproj" />
     <Project Path="test/Compze.Tessaging.Testing.Specifications/Compze.Tessaging.Testing.Specifications.csproj" />
   </Folder>
   <Folder Name="/_Tests/">

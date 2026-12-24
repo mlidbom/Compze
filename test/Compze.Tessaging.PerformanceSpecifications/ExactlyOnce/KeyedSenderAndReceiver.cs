@@ -10,7 +10,7 @@ using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.UnitOfWork;
 
-namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
+namespace Compze.Tessaging.PerformanceSpecifications.ExactlyOnce;
 
 ///<summary>Two exactly-once endpoints in a host of their own, with databases of their own: a Sender, with no handlers, and a<br/>
 /// Receiver, which partitions its handling order by the key of the <see cref="IKeyedThroughputTevent.Published"/>s the Sender<br/>
@@ -87,7 +87,7 @@ class KeyedSenderAndReceiver : IAsyncDisposable
       public static string Name => "KeyedSender";
       public static EndpointId Id => new(Guid.Parse("5E0E9C56-9D0B-4D0E-8A39-0B5E1A2A7C11"));
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceTestTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceSpecificationTypeMappings();
    }
 
    class ReceiverDeclaration : ExactlyOnceEndpointDeclaration<ReceiverDeclaration>, IEndpointIdentity
@@ -98,7 +98,7 @@ class KeyedSenderAndReceiver : IAsyncDisposable
       readonly KeyedSenderAndReceiver _pair;
       internal ReceiverDeclaration(KeyedSenderAndReceiver pair) => _pair = pair;
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceTestTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceSpecificationTypeMappings();
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
          endpoint.PartitionHandlingOrderBy(tessage => tessage is IKeyedThroughputTevent keyed ? keyed.Key : null);

@@ -7,7 +7,7 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tessaging.Typermedia;
 
-namespace Compze.Tests.Performance.Internals.Tessaging.Hypermedia;
+namespace Compze.Tessaging.PerformanceSpecifications.Typermedia;
 
 public class Local_Tuery_performance_tests : PerformanceTestBase
 {

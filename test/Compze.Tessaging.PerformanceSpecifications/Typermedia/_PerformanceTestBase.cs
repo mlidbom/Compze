@@ -10,7 +10,7 @@ using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Tests.Infrastructure.Matrix;
 
-namespace Compze.Tests.Performance.Internals.Tessaging.Hypermedia;
+namespace Compze.Tessaging.PerformanceSpecifications.Typermedia;
 
 public abstract class PerformanceTestBase : UniversalTestBase
 {
@@ -30,7 +30,7 @@ public abstract class PerformanceTestBase : UniversalTestBase
       public static string Name => "Backend";
       public static EndpointId Id => new(Guid.Parse("DDD0A67C-D2A2-4197-9AF8-38B6AEDF8FA7"));
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceTestTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
          .ForTuery((MyRemoteTuery _) => new MyTueryResult())
@@ -40,7 +40,7 @@ public abstract class PerformanceTestBase : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await Host.StartAsync().caf();
-      Client = await MatrixTypermediaClient.ConnectToAsync(ServerEndpoint.Address!, registrar => registrar.RequirePerformanceTestTypeMappings()).caf();
+      Client = await MatrixTypermediaClient.ConnectToAsync(ServerEndpoint.Address!, registrar => registrar.RequirePerformanceSpecificationTypeMappings()).caf();
    }
 
    protected override async Task DisposeAsyncInternal()

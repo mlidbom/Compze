@@ -74,7 +74,6 @@ static class ApplicationBuilds
             MapUnlessExcluded<ReceiptBookTevent.ReceiptAdded>("d4e5f6a7-b8c9-4d0e-8f1a-2b3c4d5e6f10");
             MapUnlessExcluded<ReceiptBookTevent.ReceiptNoted>("f6a7b8c9-d0e1-4f2a-8b3c-4d5e6f7a8b12");
             MapUnlessExcluded<ReceiptAsOfVersion0>("5e4d3c2b-1a09-4f87-9e6d-5c4b3a2f1e08");
-            MapUnlessExcluded<FileReceiptAsOfVersion0>("7b6a5948-3726-4154-8e3f-2a1b0c9d8e06");
             MapUnlessExcluded<ReceiptFiledAsOfVersion0>("2d3c4b5a-6978-4f6e-9d0c-1b2a3f4e5d07");
          }
          else
@@ -85,7 +84,6 @@ static class ApplicationBuilds
             MapUnlessExcluded<ReceiptBookTevent.ReceiptAddedAsOfVersion0>("e5f6a7b8-c9d0-4e1f-9a2b-3c4d5e6f7a11");
             MapUnlessExcluded<ReceiptBookTevent.ReceiptNoted>("b8c9d0e1-f2a3-4b4c-8d5e-6f7a8b9c0d14");
             MapUnlessExcluded<Receipt>("5e4d3c2b-1a09-4f87-9e6d-5c4b3a2f1e08");
-            MapUnlessExcluded<FileReceipt>("7b6a5948-3726-4154-8e3f-2a1b0c9d8e06");
             MapUnlessExcluded<ReceiptFiled>("2d3c4b5a-6978-4f6e-9d0c-1b2a3f4e5d07");
          }
 

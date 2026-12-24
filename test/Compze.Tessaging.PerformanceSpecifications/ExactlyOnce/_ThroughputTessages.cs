@@ -3,7 +3,7 @@ using Compze.Tessaging.TessageTypes;
 
 // ReSharper disable MemberCanBeInternal serialization...
 
-namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
+namespace Compze.Tessaging.PerformanceSpecifications.ExactlyOnce;
 
 ///<summary>An exactly-once tommand that a <see cref="SenderAndReceiver"/>'s Sender sends to its Receiver, to measure how many<br/>
 /// the two get through a second.</summary>

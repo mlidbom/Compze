@@ -8,9 +8,9 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Xunit;
-using static Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.SenderAndReceiver;
+using static Compze.Tessaging.PerformanceSpecifications.ExactlyOnce.SenderAndReceiver;
 
-namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
+namespace Compze.Tessaging.PerformanceSpecifications.ExactlyOnce;
 
 ///<summary>How many exactly-once tessages a Sender gets through to a Receiver's handler a second. Each fact times the<br/>
 /// tessages its limit allows half a second for, and at least 20 a pair, from the first transmission through the Receiver's<br/>

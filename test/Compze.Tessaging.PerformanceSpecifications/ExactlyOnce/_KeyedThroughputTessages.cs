@@ -3,7 +3,7 @@ using Compze.Tessaging.TessageTypes;
 
 // ReSharper disable MemberCanBeInternal serialization...
 
-namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
+namespace Compze.Tessaging.PerformanceSpecifications.ExactlyOnce;
 
 ///<summary>An exactly-once tevent about the thing with the key <see cref="Key"/>, that a <see cref="KeyedSenderAndReceiver"/>'s<br/>
 /// Sender publishes to its Receiver, which partitions its handling order by that key.</summary>

@@ -3,10 +3,10 @@ using Compze.Internals.Testing.Performance;
 using Compze.SystemBX;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tests.Infrastructure.XUnit;
-using NewableResultLink = Compze.Tessaging.TessageTypes.Remotable.NonTransactional.Tueries.NewableResultLink<Compze.Tests.Performance.Internals.Tessaging.Hypermedia.PerformanceTestBase.MyTueryResult>;
+using NewableResultLink = Compze.Tessaging.TessageTypes.Remotable.NonTransactional.Tueries.NewableResultLink<Compze.Tessaging.PerformanceSpecifications.Typermedia.PerformanceTestBase.MyTueryResult>;
 using Compze.Tessaging.Typermedia;
 
-namespace Compze.Tests.Performance.Internals.Tessaging.Hypermedia;
+namespace Compze.Tessaging.PerformanceSpecifications.Typermedia;
 
 public class RemoteTueryPerformanceTests : PerformanceTestBase
 {
