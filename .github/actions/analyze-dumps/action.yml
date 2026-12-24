@@ -25,7 +25,9 @@ runs:
     - name: Analyze dumps
       shell: bash
       run: |
-        dumps=$(find "${{ inputs.directory }}" -name '*.dmp' 2>/dev/null)
+        # A job that failed before its tests, such as in its build, has no such folder.
+        dumps=""
+        if [ -d "${{ inputs.directory }}" ]; then dumps=$(find "${{ inputs.directory }}" -name '*.dmp'); fi
         if [ -z "$dumps" ]; then
           echo "No dumps under ${{ inputs.directory }}."
           exit 0
