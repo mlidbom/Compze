@@ -1,6 +1,6 @@
 # `EndpointBuilder.RequirePeers` holds exactly-once tevents too
 
-**Status, 2026-12-24: a design, reviewed by compze-head. Nothing is built.** Magnus decided what it should do on the topic
+**Status, 2026-12-24: being built, on Magnus's go of that day.** They decided what it should do on the topic
 [Compze: let an endpoint await its first contact with a known subscriber](cloyt:topic?id=14bf02fe353b434b9f06ed02a787f211),
 entries 4 and 6. This document says how, and builds on
 [how the outbox numbers each pair's tessages](../how-the-outbox-numbers-each-pairs-tessages.md).
@@ -12,6 +12,8 @@ entries 4 and 6. This document says how, and builds on
 - **A held tevent is an ordinary row of the outbox, numbered at once like any other.** A row in a new table marks it as held.
 - **When the peer's advertisement arrives,** the outbox resolves what is held for it, before it sends the peer anything: what the
   peer subscribes to loses its mark, and the rest is deleted.
+- **A held tevent is deleted only when the peer doesn't subscribe to it by the types it was published with.** What those could be
+  matched by is stored with it, since a later build may have changed them.
 - **From then on, until the endpoint restarts,** the peer's receivers are decided at publication, as today.
 - **No existing table changes,** and an existing database needs no script. There is no new public API.
 
@@ -23,24 +25,34 @@ Two words, used throughout:
 
 ## What is stored
 
-One new table for each exactly-once endpoint, `«Name»_OutboxHeldTevents`, with one row for each held tevent and peer:
+Two new tables for each exactly-once endpoint. `«Name»_OutboxHeldTevents` has one row, a *mark*, for each held tevent and peer:
 
 | Column | Type | |
 |---|---|---|
 | `EndpointId` | as in `«Name»_OutboxTessageDispatching` | the required peer |
 | `TessageId` | as in `«Name»_OutboxTessageDispatching` | the tevent |
+| `TypeClosureId` | the engine's GUID type | what the tevent's type could be matched by when it was published |
 
 The primary key is (`EndpointId`, `TessageId`), so that what is held for a peer is found by a seek. There is no other index, and no
 foreign key: a foreign key would have every deletion from `«Name»_OutboxTessageDispatching` look for a mark, also in endpoints that
 require nobody.
 
+`«Name»_OutboxHeldTeventTypeClosures` has the type closures themselves, one row for each type in one: `TypeClosureId`, and `TypeId`, a type
+id's canonical string.
+
+- **A type closure is every type that a subscription matching the tevent can be built from,** as `TeventTypeClosures` walks it. It is stored
+  as its building blocks: a constructed type's definition and arguments apart.
+- **Its id is computed from its content.** So the same closure is stored once, whichever build publishes, and two builds with different
+  type hierarchies store two. It's stored before the first tevent that refers to it, in a transaction of its own, and never deleted. A few
+  dozen rows for each tevent type is all there will be.
+
 - **A held tevent also has its ordinary rows** in `«Name»_OutboxTessages` and `«Name»_OutboxTessageDispatching`, written in the same
   transaction as its mark.
-- **MySQL, PostgreSQL and SQL Server** get the same table. SQL Server's script needs an `IF NOT EXISTS` of its own: the one it has
+- **MySQL, PostgreSQL and SQL Server** get the same tables. SQL Server's script needs an `IF NOT EXISTS` of its own: the one it has
   creates all the outbox's tables or none, so a table added inside it would never reach an existing database.
-- **An existing database** gets the table the first time the new build uses it: every process runs the schema's creation statements
+- **An existing database** gets the tables the first time the new build uses it: every process runs the schema's creation statements
   then. Nothing is converted, for Cloyt or anyone else.
-- **The longest identifier** it adds is 23 characters beyond the endpoint's name (`«Name»_OutboxHeldTevents_pkey`), within the 35
+- **The longest identifier** they add is 29 characters beyond the endpoint's name (`«Name»_OutboxHeldTeventTypeClosures`), within the 35
   that `EndpointTableSet` allows.
 - **Going back to an earlier Compze version** is safe only when nothing is held. The earlier version doesn't know the marks. It would
   deliver held tevents that the peer never subscribed to, and stop on a fatal failure when it discovers a peer that it had never met. The
@@ -72,8 +84,8 @@ read two sources in the right order for that.
 A round of `Outbox.Numbering` numbers held rows with all the others, in write order. For a held row whose peer is discovered, which is a
 publication that raced the discovery, the round resolves it on the spot:
 
-- **the peer subscribes to it:** the round numbers it and deletes its mark;
-- **otherwise:** the round deletes it, and it never gets a number.
+- **bound:** the round numbers it and deletes its mark;
+- **stranded or deleted:** it never gets a number.
 
 The round reads who is discovered while it holds the numbering row's lock. It passes only bound rows to the delivery streams.
 
@@ -93,8 +105,20 @@ the endpoint runs, only its own publications for required peers write marks, so 
 
 Only then does `TessagingRouter` install the connection and start its delivery stream.
 
-- **By type:** each held tevent's wrapper type is matched against the advertisement as a publication's is, after
-  `TeventTypeClosures` has checked that every subscription that could match it can be resolved.
+- **By type,** with the rule that a round uses too:
+
+  | The advertisement matches the tevent's type | The held tevent is |
+  |---|---|
+  | by today's types | bound, and delivered |
+  | not by today's types, but it could have by the stored type closure | stranded, with a warning, as a bound tevent is today |
+  | by neither | deleted |
+
+- **By the stored type closure** a subscription could have matched if all of its own building blocks are in it. That needs none of today's
+  types, so it also covers a subscription that this build can't resolve. It holds for every subscription that matched, since each is built
+  from the closure's types. It may also hold for one that didn't, which then strands a tevent that nobody wanted, and never deletes one
+  that somebody did.
+- **A type that has gained an interface since,** through which the peer subscribes, matches by today's types: the tevent is delivered.
+- **A type id that this build no longer reads** as the type it once was merged into is not recognized, here as in every subscription today.
 - **A deletion** follows the outbox cleanup's order: it locks the tessage rows, deletes the peer's rows, then deletes each tessage that
   no other receiver's row refers to.
 - **It runs for every recorded advertisement,** for any peer, required or not. When nothing is held it is one read
@@ -201,25 +225,13 @@ In the administration: the API lists only failed tessages today, and I suggest n
 lists what an endpoint has yet to send gets a column that says which of it is held. Counts belong to the administration bus's
 [work counts](tessaging-administration-bus.md#increments), which should then include held tevents.
 
-### A held tevent whose type is gone in the next build
+### A held tevent whose type has changed in the next build
 
-Today an endpoint doesn't start while it has a tessage left to send whose type is gone from its code. With held tevents, that rule would
-stop a build that deletes a tevent type which nobody ever subscribed to, only because a required peer was away when the last build ran.
-
-- **The start goes on.** `GoneTypesGuard` counts only bound tessages. The SQL that it gives also deletes only those.
-- **The tevent stays held** until the peer is discovered. Until then, going back to the earlier build loses nothing. A round numbers such a row
-  without needing its type, since it doesn't send it.
-- **At the discovery it is deleted, with a warning** that names the type, the peer and the count. Without the type, the endpoint can't tell whether
-  the peer subscribes to it.
-
-**The guarantee this gives up:** if the peer did subscribe to that type, it never gets those tevents, and only the log says so. That is for Magnus to
-decide: see [the decision](#for-magnus-to-decide).
-
-Stranding them instead would be worse: a stranded row stops the outbox's cleanup for its receiver, as
-[described below](#two-flaws-that-exist-today).
-
-The same applies to a tevent whose own type is still there while the endpoint no longer maps all of its type closure: it is delivered if a subscription
-that the endpoint can resolve matches it, and otherwise deleted with the warning.
+- **The type is gone:** the endpoint doesn't start, as for any other tessage it has yet to send. `GoneTypesGuard` counts held tevents too, and
+  the SQL it gives deletes them and their marks. Magnus decided on 2026-12-24 against an exception for held tevents: it could lose one that
+  the peer wants.
+- **The type has lost an interface,** or the endpoint no longer maps one: the stored type closure still has it. So if the peer subscribes through
+  that interface, the tevent is stranded, not deleted. If it doesn't, nobody notices anything.
 
 A migration of the database's serialized data still needs every stored type mapped, held or not, as today.
 
@@ -254,44 +266,38 @@ On PostgreSQL, with experiments that aren't committed:
 - **The stream crosses holes** once and in order, also among tevents that wait to be sent. A specification that exists proves it on every
   engine: `GoneTypes.When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery`.
 - **What holes cost:** the numbers above.
-- **The two flaws below.**
 
-The rest of this design is from reading the code. Nothing of it has run.
+The rest of this design was from reading the code.
 
-## Two flaws that exist today
+## What the peer's first advertisement settles
 
-Found while checking what this rests on. Both are in the code as it is, whatever is decided here.
+What the peer gets of the tevents held for it is settled by its first advertisement since the publisher started. Say Shop restarts while
+Billing's old build still runs, and Billing's new build, which subscribes to more, starts a moment later. Shop has met the old build, and
+what only the new one wants of the tevents published until then is deleted. The old build never asked for it. From the discovery on it's
+as today: a new subscription counts from when Shop hears of it.
 
-- **Two receivers can get the same two tessages in opposite orders.** A round numbers at most 500 rows, and the limit can fall between the
-  rows of one tessage. If a unit of work that wrote earlier commits just then, the next round numbers its rows first. The receiver whose row
-  was numbered before the limit gets the two in one order, and the other receiver gets them in the opposite one. The experiment, with
-  a limit of one row: one receiver got B, A and the other A, B. It needs more than 500 rows waiting at once. The order within each pair
-  holds. **The fix is small:** a round that reaches its limit leaves the last tessage to the next round, unless it is the only one. This
-  design adds rows to each tessage and rests on that shared order, so I'd fix it first, as a commit of its own.
-- **One stranded tessage stops the outbox's cleanup for its receiver, for good.** The cleanup deletes only what lies below the first row
-  that wasn't received, and a stranded row never is. The experiment: 40 tevents delivered after a stranded one were all still stored
-  four seconds later, where the outbox otherwise stores one. This design never strands a held tevent, so it doesn't make it worse. It
-  deserves an effort of its own.
+## SQL Server's scans
 
-## For Magnus to decide
+On SQL Server a read at read committed can miss a row that commits while it scans. For each new read:
 
-**May a held tevent whose type is gone be deleted with a warning when the peer arrives?**
-
-- **Yes, recommended:** a deleted tevent type never prevents a start because of a peer that may not even want it. The risk is small: it takes a
-  tevent type that is deleted while a subscriber still uses it, and a required subscriber that the last build never met.
-- **No:** the endpoint doesn't start, as for any other tessage it has yet to send. The error gives the SQL that deletes them. Nothing is
-  lost without someone deciding it, but a start can then fail over tevents that nobody wants.
+- **A round's rows:** a scan could return only some of a tessage's rows, which breaks the order that receivers share. So on SQL Server a round
+  reads, in a second statement, all the rows of the tessages it found. A tessage of which one row was read has committed.
+- **The marks of a round's rows** are read in a statement after the rows. A mark commits with its row, so it is there.
+- **The resolution's batches:** the proof needs every mark whose row a round has numbered. Such a mark committed before that round, so before
+  the batch's statement began, and it never moves in the index. A mark that is missed has no numbered row, and the round that numbers the
+  row resolves it.
 
 ## Building it
 
 Commits that each build and pass:
 
-1. A round never numbers only some of a tessage's rows: the first of the two flaws.
+1. A round never numbers only some of a tessage's rows. Built, on a branch of its own.
 2. The peer registry knows who is discovered.
 3. The table, the marks written at publication, and the rounds that number and resolve them, on all three engines.
 4. The resolution when an advertisement is recorded, and the first-contact assertion.
-5. Held tevents of gone types, and the log.
-6. The documentation and the changelog entries.
+5. Gone types, and the log.
+6. SQL Server's second statement in a round.
+7. The documentation and the changelog entries.
 
 ### The files
 
@@ -331,7 +337,9 @@ Through the public API, on every engine:
 - a bound tevent is still stranded when the peer comes back without the subscription;
 - a build that no longer requires the peer still delivers what was held for it, and none of what the peer doesn't subscribe to, also when the last build stopped
   before it had numbered it;
-- a held tevent whose type is gone doesn't prevent the start, and what is published afterwards arrives in order;
+- a held tevent whose type is gone prevents the start, and the SQL of the error deletes it and its mark;
+- a held tevent whose type has lost the interface that the peer subscribes through is stranded, and one that the peer never subscribed to is
+  deleted;
 - the testing host's disposal doesn't wait for a required peer that never comes;
 - after the discovery, the outbox no longer stores what the peer didn't subscribe to.
 
