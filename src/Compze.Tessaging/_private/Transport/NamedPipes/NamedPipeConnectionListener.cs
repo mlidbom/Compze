@@ -1,5 +1,5 @@
 using System.IO.Pipes;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;

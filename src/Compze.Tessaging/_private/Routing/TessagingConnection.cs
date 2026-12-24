@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Internals.Logging;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._internal.TessagesInFlight;

@@ -1,9 +1,9 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.MemoryImageStateStore._private.Files;
 using Compze.Teventive.MemoryImageStateStore.Testing;
 using Compze.TypeIdentifiers;
-using static Compze.Contracts.Contract;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore;
 

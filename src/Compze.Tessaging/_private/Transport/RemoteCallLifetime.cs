@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Typermedia;
 

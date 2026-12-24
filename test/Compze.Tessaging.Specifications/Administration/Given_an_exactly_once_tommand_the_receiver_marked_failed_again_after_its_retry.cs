@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Must;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.Endpoints.ExactlyOnce;

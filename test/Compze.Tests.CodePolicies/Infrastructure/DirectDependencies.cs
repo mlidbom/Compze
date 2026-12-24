@@ -1,6 +1,6 @@
 using System.Text.Json;
-using Compze.Contracts;
-using static Compze.Contracts.Contract;
+using Compze.Internals.Contracts;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Tests.CodePolicies.Infrastructure;
 

@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Threading.Tasks;
 using Compze.Internals.SystemBX.ReflectionBX;

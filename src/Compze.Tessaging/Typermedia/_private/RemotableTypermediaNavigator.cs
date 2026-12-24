@@ -1,5 +1,5 @@
 using Compze.Tessaging._private.Transport;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging.Validation._internal;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.Administration._private;

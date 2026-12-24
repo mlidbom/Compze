@@ -11,9 +11,9 @@ These are the lowest-level building blocks. Each is a promotable concept in its 
 
 #### Contracts
 > Argument validation, preconditions, postconditions.
-- `Compze.Contracts`, released by Compze.Utilities.
+- `Compze.Internals.Contracts`, released by Compze.Utilities. It was the public package `Compze.Contracts` up to 0.8.0.
 - **Dependencies**: _(none)_
-- **Status**: Already published as a separate NuGet package.
+- **Status**: Published as NuGet package (internal).
 
 #### Functional
 > Pipe forward operator, unit type, Action/Func converters, chainable extensions.

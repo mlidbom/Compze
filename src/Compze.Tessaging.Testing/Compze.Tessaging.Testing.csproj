@@ -4,7 +4,7 @@
       <Description>Serialization samples of the tessages an exactly-once endpoint stores, for a consumer's specifications: the Tessaging part of Compze.Serialization.Testing.</Description>
    </PropertyGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+      <PackageReference Include="Compze.Internals.Contracts" Version="$(CompzeInternalsContractsVersion)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.TypeIdentifiers" Version="$(CompzeTypeIdentifiersVersion)" />

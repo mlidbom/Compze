@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 
 namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 

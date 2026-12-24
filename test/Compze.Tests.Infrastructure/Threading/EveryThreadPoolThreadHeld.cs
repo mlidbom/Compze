@@ -1,11 +1,11 @@
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tests.Infrastructure.Diagnostics;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
-using static Compze.Contracts.Contract;
+using static Compze.Internals.Contracts.Contract;
 using static Compze.UnitStatics;
 
 namespace Compze.Tests.Infrastructure.Threading;

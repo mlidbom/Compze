@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints._private;
 

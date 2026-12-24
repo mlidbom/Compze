@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageTypes;

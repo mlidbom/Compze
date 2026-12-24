@@ -1,5 +1,5 @@
 using Compze.Abstractions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging;
 using Compze.Tessaging.TessageTypes;
 using JetBrains.Annotations;

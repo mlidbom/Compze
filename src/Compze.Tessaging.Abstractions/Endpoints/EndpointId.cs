@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json.Serialization;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging.Endpoints._private;
 
 namespace Compze.Tessaging.Endpoints;

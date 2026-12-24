@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging._private.CommitOrder;
 using Compze.Tessaging._private.Transport;
 

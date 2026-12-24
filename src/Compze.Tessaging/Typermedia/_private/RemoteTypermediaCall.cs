@@ -1,5 +1,5 @@
 using Compze.Tessaging._private.Transport;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 
 namespace Compze.Tessaging.Typermedia._private;
 

@@ -9,7 +9,7 @@ using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageBus._private.GoneTypes;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Threading;
 
 namespace Compze.Tessaging._internal.SqlLayer;

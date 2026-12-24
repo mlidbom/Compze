@@ -4,7 +4,7 @@ using System.Globalization;
 using System.IO.Pipes;
 using System.Net;
 using System.Runtime.Loader;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;

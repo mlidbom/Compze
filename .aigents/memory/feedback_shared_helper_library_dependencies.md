@@ -7,7 +7,7 @@ metadata:
   originSessionId: 8426194a-a60c-4eb4-b40c-433b4564a1d9
 ---
 
-When reviewing dependencies, do NOT recommend minimizing dependencies on the shared helper libraries — `Compze.Internals.SystemCE` (ReflectionCE/TextCE/LinqCE/ThreadingCE `caf`), `Compze.Underscore` (`__`, `_mutate`), `Compze.Unit` (`unit`), `Compze.Contracts`. These hold the small helpers that conceptually belong *on system types*, and depending on them widely across the 100+ project solution is intentional.
+When reviewing dependencies, do NOT recommend minimizing dependencies on the shared helper libraries — `Compze.Internals.SystemCE` (ReflectionCE/TextCE/LinqCE/ThreadingCE `caf`), `Compze.Underscore` (`__`, `_mutate`), `Compze.Unit` (`unit`), `Compze.Internals.Contracts`. These hold the small helpers that conceptually belong *on system types*, and depending on them widely across the 100+ project solution is intentional.
 
 **Why:** The user is very big on (1) not reinventing the wheel and (2) aggressively moving things to where they conceptually belong (behavior belongs with data; logic belongs where it fits). You cannot have both unless there is a shared home for helpers-on-system-types. "Minimize internal dependencies" is in direct tension with that and is the wrong lens for this solution. This is how the solution stays readable/maintainable/extensible.
 

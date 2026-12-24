@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Threading.ResourceAccess;
 
 namespace Compze.DocumentDb._private;

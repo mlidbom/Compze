@@ -1,5 +1,5 @@
 using Compze.Tessaging.Validation._internal;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;

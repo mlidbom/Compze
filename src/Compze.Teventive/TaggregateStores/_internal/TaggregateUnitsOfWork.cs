@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Transactions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Internals.TransactionsBX;
 using Compze.UnitOfWork;
 using Compze.Internals.UnitOfWork;

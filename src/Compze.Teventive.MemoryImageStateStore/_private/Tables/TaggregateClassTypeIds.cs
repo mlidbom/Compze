@@ -1,7 +1,7 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Teventive.Taggregates._internal;
 using Compze.TypeIdentifiers;
-using static Compze.Contracts.Contract;
+using static Compze.Internals.Contracts.Contract;
 using Schema = Compze.Teventive.MemoryImageStateStore._internal.SqlLayer.IMemoryImageStateStoreSqlLayer.TableSchemaStrings;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Tables;

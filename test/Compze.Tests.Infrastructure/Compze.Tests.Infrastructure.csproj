@@ -21,7 +21,7 @@
       <PackageReference Include="Compze.DbPool" Version="$(CompzeDbPoolVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+      <PackageReference Include="Compze.Internals.Contracts" Version="$(CompzeInternalsContractsVersion)" />
       <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
       <PackageReference Include="Compze.xUnitMatrix" Version="$(CompzeXUnitVersion)" />
    </ItemGroup>

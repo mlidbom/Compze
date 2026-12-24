@@ -2,8 +2,8 @@ using System.Reflection;
 using System.Text.Json;
 using Compze.Internals.Serialization;
 using Compze.TypeIdentifiers;
-using Compze.Contracts;
-using static Compze.Contracts.Contract;
+using Compze.Internals.Contracts;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Serialization.Testing._private;
 

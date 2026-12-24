@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.TessageTypes;

@@ -1,11 +1,11 @@
 using System.Buffers.Binary;
 using System.Collections;
 using System.Reflection;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Teventive.MemoryImageStateStore._internal;
 using MemoryPack;
-using static Compze.Contracts.Contract;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore.MemoryPack._private;
 

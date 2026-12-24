@@ -1,6 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.Tessaging.Administration._private.Tevents;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.Engine._private;

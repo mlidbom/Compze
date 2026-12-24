@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Internals.Logging;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.Typermedia._private;

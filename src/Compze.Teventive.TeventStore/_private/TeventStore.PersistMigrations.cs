@@ -1,6 +1,6 @@
 using System.Transactions;
 using Compze.Abstractions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Internals.SystemBX.LinqBX;
 using Compze.SystemBX;
 using Compze.Tessaging;

@@ -3,8 +3,8 @@ using Compze.Teventive.TeventStore.Testing._private;
 using Compze.Teventive;
 using Compze.Teventive._internal;
 using Compze.Teventive.Taggregates.Tevents;
-using Compze.Contracts;
-using static Compze.Contracts.Contract;
+using Compze.Internals.Contracts;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Teventive.TeventStore.Testing;
 

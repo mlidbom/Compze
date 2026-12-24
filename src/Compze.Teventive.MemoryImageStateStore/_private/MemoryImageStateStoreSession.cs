@@ -1,6 +1,6 @@
 using System.Transactions;
 using Compze.Abstractions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.SystemBX.ReactiveBX;
 using Compze.Threading.Tasks;
 using Compze.Internals.TransactionsBX;
@@ -9,7 +9,7 @@ using Compze.Teventive.MemoryImageStateStore._private.Indexes;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
 using Compze.Teventive.TaggregateStores._internal;
 using Compze.Teventive.Taggregates.Tevents;
-using static Compze.Contracts.Contract;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private;
 

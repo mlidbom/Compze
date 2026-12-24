@@ -1,5 +1,5 @@
 using System.Transactions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting._private;
 using Compze.Internals.Logging;

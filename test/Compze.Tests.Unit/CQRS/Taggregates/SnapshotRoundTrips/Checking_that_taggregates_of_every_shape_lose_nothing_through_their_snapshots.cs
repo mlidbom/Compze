@@ -1,5 +1,5 @@
 using Compze.Abstractions;
-using Compze.Contracts.Exceptions;
+using Compze.Internals.Contracts.Exceptions;
 using Compze.Must;
 using Compze.Teventive.Taggregates;
 using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.Domain;

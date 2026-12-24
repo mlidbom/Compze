@@ -2,8 +2,8 @@ using Compze.Serialization.Testing;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Testing._private;
 using Compze.Tessaging.TessageTypes;
-using Compze.Contracts;
-using static Compze.Contracts.Contract;
+using Compze.Internals.Contracts;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Tessaging.Testing;
 

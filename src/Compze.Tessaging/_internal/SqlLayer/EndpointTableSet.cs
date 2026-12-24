@@ -1,5 +1,5 @@
 using Compze.Tessaging.Endpoints;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 
 namespace Compze.Tessaging._internal.SqlLayer;
 

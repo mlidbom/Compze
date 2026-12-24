@@ -4,7 +4,7 @@
       <Description>Serialization samples for a consumer's specifications: the JSON its stores wrote of its types, stored in files and read back by every later build, so that a change that would prevent a new build from reading what an earlier build stored fails before it ships. It knows no store: each store's testing package adds its own.</Description>
    </PropertyGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+      <PackageReference Include="Compze.Internals.Contracts" Version="$(CompzeInternalsContractsVersion)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.TypeIdentifiers" Version="$(CompzeTypeIdentifiersVersion)" />

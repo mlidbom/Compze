@@ -1,11 +1,11 @@
 using Compze.Abstractions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.SystemBX.ReactiveBX;
 using Compze.Threading.Tasks;
 using Compze.Teventive._internal;
 using Compze.Teventive.TaggregateStores._internal;
 using Compze.Teventive.Taggregates.Tevents;
-using static Compze.Contracts.Contract;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Teventive.TeventStore._private;
 

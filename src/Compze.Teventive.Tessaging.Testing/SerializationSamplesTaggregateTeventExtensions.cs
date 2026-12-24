@@ -1,10 +1,10 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Serialization.Testing;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Testing;
 using Compze.Teventive._internal;
 using Compze.Teventive.Taggregates.Tevents;
-using static Compze.Contracts.Contract;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Teventive.Tessaging.Testing;
 

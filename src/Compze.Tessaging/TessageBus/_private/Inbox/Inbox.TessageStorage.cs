@@ -1,6 +1,6 @@
 using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Internals.TransactionsBX;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Tessaging.Administration;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints;

@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Internals.Serialization;
 using Compze.SerializedData;
 using Compze.Teventive._internal;
@@ -7,7 +7,7 @@ using Compze.Teventive.Taggregates;
 using Compze.Threading;
 using Compze.Threading.Tasks;
 using Compze.TypeIdentifiers;
-using static Compze.Contracts.Contract;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 

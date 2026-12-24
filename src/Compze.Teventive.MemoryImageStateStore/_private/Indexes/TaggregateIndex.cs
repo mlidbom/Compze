@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using Compze.Abstractions;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Teventive.TaggregateStores;
 using Compze.Threading;
-using static Compze.Contracts.Contract;
+using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Indexes;
 

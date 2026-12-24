@@ -1,5 +1,5 @@
 using Compze.Threading.ResourceAccess;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Threading.Tasks;
 using Compze.Threading.Interprocess;
 using Compze.Internals.TransactionsBX;

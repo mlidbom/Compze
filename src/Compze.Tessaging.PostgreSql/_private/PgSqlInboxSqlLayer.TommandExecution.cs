@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Internals.Sql.Common.Commands;
 using Compze.Internals.Sql.PostgreSql.Commands;
 using Compze.Threading.Tasks;

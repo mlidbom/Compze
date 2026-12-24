@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 

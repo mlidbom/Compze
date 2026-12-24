@@ -619,7 +619,7 @@ sealed class UsageReport
       text.AppendLine("- **Overloads** that differ in how many parameters or generic parameters they take are listed one by one, by the line");
       text.AppendLine("  its body starts at. Only the builds distinguish them: every other column counts the name, which all of them share.");
       text.AppendLine("- **Approved exception in its file:** a file that declares it holds a `rationale:violation-approved:` comment. Read it");
-      text.AppendLine("  before proposing a change: Magnus may have approved retaining it without users, as he did Compze.Contracts' overloads.");
+      text.AppendLine("  before proposing a change: Magnus may have approved retaining it without users, as he did Compze.Internals.Contracts' overloads.");
       foreach(var library in Listed().GroupBy(it => it.Item.Library).OrderBy(it => it.Key))
       {
          text.AppendLine();

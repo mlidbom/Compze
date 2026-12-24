@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.Internals.Contracts;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.SystemBX;
