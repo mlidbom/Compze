@@ -3,13 +3,12 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Typermedia;
-using Compze.Teventive.TeventStore.Typermedia;
 
 namespace Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
 public abstract partial class EndpointHostTestBase
 {
-   ///<summary>The Backend endpoint: the fixture's taggregate tevent store and a gated handler of every tessage kind, so specs<br/>
+   ///<summary>The Backend endpoint: a gated handler of every tessage kind, so specs<br/>
    /// script timing through the fixture's thread gates. Identity fixed, not generated: an endpoint retains its identity — and<br/>
    /// thereby its pooled database — across host rebuilds, which is what lets specs script an endpoint's restart.</summary>
    protected class BackendEndpointDeclaration : ExactlyOnceEndpointDeclaration<BackendEndpointDeclaration>, IEndpointIdentity
@@ -32,28 +31,21 @@ public abstract partial class EndpointHostTestBase
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireCommonTestTypeMappings();
 
-      //The handlers the endpoint's inbox runs pass their gates asynchronously, without blocking a thread while a gate is closed. A
-      //taggregate publishes its tevents synchronously, so the handler of this endpoint's own taggregate's tevents is synchronous.
+      //The handlers the endpoint's inbox runs pass their gates asynchronously, without blocking a thread while a gate is closed.
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand((MyExactlyOnceTommand _) => _fixture.BackendExactlyOnceTommandHandlerThreadGate.AwaitPassThroughAsync());
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((IMyPaymentTevent.Received _) => _fixture.MyExactlyOnceTeventLocalHandlerThreadGate.AwaitPassThroughAsync())
-         .ForTevent((IMyTaggregateTevent _) => _fixture.MyLocalTaggregateTeventHandlerThreadGate.AwaitPassThrough());
+         .ForTevent((IMyPaymentTevent.Received _) => _fixture.MyExactlyOnceTeventLocalHandlerThreadGate.AwaitPassThroughAsync());
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
          .ForTevent((IMyPriceTevent.Quoted _) => _fixture.MyBestEffortTeventLocalHandlerThreadGate.AwaitPassThrough());
 
       protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
-         .ForTommand((MyCreateTaggregateTommand tommand, ILocalTypermediaNavigatorSession navigator) =>
+         .ForTommand(async (MyReceivePaymentTommand _, IUnitOfWorkTeventPublisher publisher) =>
           {
-             _fixture.MyCreateTaggregateTommandHandlerThreadGate.AwaitPassThrough();
-             MyTaggregate.Create(tommand.TaggregateId, navigator);
-          })
-         .ForTommand((MyUpdateTaggregateTommand tommand, ILocalTypermediaNavigatorSession navigator) =>
-          {
-             _fixture.MyUpdateTaggregateTommandHandlerThreadGate.AwaitPassThrough();
-             navigator.Execute(new TeventStoreApi().Tueries.GetForUpdate<MyTaggregate>(tommand.TaggregateId)).Update();
+             await _fixture.MyReceivePaymentTommandHandlerThreadGate.AwaitPassThroughAsync();
+             await publisher.PublishAsync(new MyShopTevent<MyExactlyOnceTevent>(new MyExactlyOnceTevent()));
           })
          .ForTommand((MyAtMostOnceTypermediaTommandWithResult _) =>
           {
@@ -72,11 +64,6 @@ public abstract partial class EndpointHostTestBase
       //Observation - the transaction-ignoring subscription kind: the Backend's own locally published tevents are queued for
       //this observer when their publishing unit of work commits, and dispatched off-thread.
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
-         .ForTevent((IMyTaggregateTevent _) => _fixture.MyTaggregateTeventBackendObserverThreadGate.AwaitPassThrough())
          .ForTevent((IMyPaymentTevent.Received _) => _fixture.MyExactlyOnceTeventBackendObserverThreadGate.AwaitPassThrough());
-
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
-         endpoint.RegisterTeventStore()
-                 .HandleTaggregate<MyTaggregate, IMyTaggregateTevent>(dependencies => new MyTaggregate(dependencies));
    }
 }

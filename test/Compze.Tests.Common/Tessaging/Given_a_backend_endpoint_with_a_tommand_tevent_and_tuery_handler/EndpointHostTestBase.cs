@@ -31,19 +31,15 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
    public IThreadGate RemoteExactlyOnceTommandHandlerThreadGate { get; }
    public IThreadGate RemoteSuccessorTommandHandlerThreadGate { get; }
    public IThreadGate TommandHandlerWithResultThreadGate { get; }
-   public IThreadGate MyCreateTaggregateTommandHandlerThreadGate { get; }
-   public IThreadGate MyUpdateTaggregateTommandHandlerThreadGate { get; }
-   public IThreadGate MyRemoteTaggregateTeventHandlerThreadGate { get; }
+   public IThreadGate MyReceivePaymentTommandHandlerThreadGate { get; }
    public IThreadGate MyRemotePublisherConsciousTeventHandlerThreadGate { get; }
-   public IThreadGate MyLocalTaggregateTeventHandlerThreadGate { get; }
    public IThreadGate MyBestEffortTeventLocalHandlerThreadGate { get; }
    public IThreadGate MyBestEffortTeventRemoteHandlerThreadGate { get; }
-   public IThreadGate MyTaggregateTeventBackendObserverThreadGate { get; }
-   public IThreadGate MyTaggregateTeventRemoteObserverThreadGate { get; }
    public IThreadGate MyBestEffortTeventRemoteObserverThreadGate { get; }
    public IThreadGate MyExactlyOnceTeventLocalHandlerThreadGate { get; }
    public IThreadGate MyExactlyOnceTeventRemoteHandlerThreadGate { get; }
    public IThreadGate MyExactlyOnceTeventBackendObserverThreadGate { get; }
+   public IThreadGate MyExactlyOnceTeventRemoteObserverThreadGate { get; }
    public IThreadGate TueryHandlerThreadGate { get; }
 
    ///<summary>Every <see cref="IMyPriceTevent.Quoted"/> the Remote endpoint's handler has received, in handling order — best-effort delivery promises in-order arrival within a connected session.</summary>
@@ -66,19 +62,15 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
          RemoteExactlyOnceTommandHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(RemoteExactlyOnceTommandHandlerThreadGate)),
          RemoteSuccessorTommandHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(RemoteSuccessorTommandHandlerThreadGate)),
          TommandHandlerWithResultThreadGate = IThreadGate.NewOpen(_timeout, nameof(TommandHandlerWithResultThreadGate)),
-         MyCreateTaggregateTommandHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyCreateTaggregateTommandHandlerThreadGate)),
-         MyUpdateTaggregateTommandHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyUpdateTaggregateTommandHandlerThreadGate)),
-         MyRemoteTaggregateTeventHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyRemoteTaggregateTeventHandlerThreadGate)),
+         MyReceivePaymentTommandHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyReceivePaymentTommandHandlerThreadGate)),
          MyRemotePublisherConsciousTeventHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyRemotePublisherConsciousTeventHandlerThreadGate)),
-         MyLocalTaggregateTeventHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyLocalTaggregateTeventHandlerThreadGate)),
          MyBestEffortTeventLocalHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyBestEffortTeventLocalHandlerThreadGate)),
          MyBestEffortTeventRemoteHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyBestEffortTeventRemoteHandlerThreadGate)),
-         MyTaggregateTeventBackendObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyTaggregateTeventBackendObserverThreadGate)),
-         MyTaggregateTeventRemoteObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyTaggregateTeventRemoteObserverThreadGate)),
          MyBestEffortTeventRemoteObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyBestEffortTeventRemoteObserverThreadGate)),
          MyExactlyOnceTeventLocalHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyExactlyOnceTeventLocalHandlerThreadGate)),
          MyExactlyOnceTeventRemoteHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyExactlyOnceTeventRemoteHandlerThreadGate)),
          MyExactlyOnceTeventBackendObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyExactlyOnceTeventBackendObserverThreadGate)),
+         MyExactlyOnceTeventRemoteObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyExactlyOnceTeventRemoteObserverThreadGate)),
          TueryHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(TueryHandlerThreadGate))
       ];
    }

@@ -12,9 +12,6 @@ using Compze.Must;
 using Compze.Sql.MicrosoftSql.Wiring;
 using Compze.Sql.MySql.Wiring;
 using Compze.Sql.PostgreSql.Wiring;
-using Compze.DocumentDb.MicrosoftSql.Wiring;
-using Compze.DocumentDb.MySql.Wiring;
-using Compze.DocumentDb.PostgreSql.Wiring;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.MicrosoftSql.Wiring;
@@ -23,9 +20,6 @@ using Compze.Tessaging.PostgreSql.Wiring;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
-using Compze.Teventive.TeventStore.MicrosoftSql.Wiring;
-using Compze.Teventive.TeventStore.MySql.Wiring;
-using Compze.Teventive.TeventStore.PostgreSql.Wiring;
 using System.Diagnostics;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -35,7 +29,7 @@ namespace Compze.Tests.Integration.Hosting;
 ///<summary>
 /// The consumer-proof for the domain-database registrar extensions: an exactly-once endpoint whose environment declares its persistence
 /// exactly the way a consumer declares it — the current backend's public registrar extension (<c>MsSqlDomainDatabase(...)</c>,
-/// <c>MySqlDomainDatabase(...)</c>, <c>PgSqlDomainDatabase(...)</c>, which the test database pool backs) followed by the feature sql layers, never the testing hosts' backend switch. The
+/// <c>MySqlDomainDatabase(...)</c>, <c>PgSqlDomainDatabase(...)</c>, which the test database pool backs) followed by Tessaging's sql layer, never the testing hosts' backend switch. The
 /// endpoint then converses with itself, proving the whole durable vertical — schema creation included — stands on the
 /// extension-declared pool.
 ///</summary>
@@ -70,7 +64,7 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
    }
 
    ///<summary>The environment whose database binding is this specification's point: the domain database declared exactly the<br/>
-   /// way a consumer declares it — the current backend's public registrar extension followed by the feature sql layers, never the<br/>
+   /// way a consumer declares it — the current backend's public registrar extension followed by Tessaging's sql layer, never the<br/>
    /// testing hosts' backend switch — plus the current test's transport.</summary>
    class PublicBackendRegistrarEnvironment : IEndpointEnvironment
    {
@@ -84,17 +78,11 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
          TestEnv.SqlLayer switch
          {
             SqlLayer.MsSql => registrar.MsSqlDomainDatabase(connectionStringName)
-                                       .MsSqlDocumentDbSqlLayer()
-                                       .MsSqlTessagingSqlLayer()
-                                       .MsSqlTeventStoreSqlLayer(),
+                                       .MsSqlTessagingSqlLayer(),
             SqlLayer.MySql => registrar.MySqlDomainDatabase(connectionStringName)
-                                       .MySqlDocumentDbSqlLayer()
-                                       .MySqlTessagingSqlLayer()
-                                       .MySqlTeventStoreSqlLayer(),
+                                       .MySqlTessagingSqlLayer(),
             SqlLayer.PgSql => registrar.PgSqlDomainDatabase(connectionStringName)
-                                       .PgSqlDocumentDbSqlLayer()
-                                       .PgSqlTessagingSqlLayer()
-                                       .PgSqlTeventStoreSqlLayer(),
+                                       .PgSqlTessagingSqlLayer(),
             _ => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
          };
    }

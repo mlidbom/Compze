@@ -7,12 +7,9 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
-using Compze.Tessaging.TessageTypes;
-using Compze.Teventive;
-using Compze.Teventive.Taggregates.BaseClasses;
-using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Wiring;
 using Compze.Tests.Common;
+using Compze.Tests.Integration.CQRS.TaggregateStores.Orders;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
@@ -42,8 +39,10 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
    ///<summary>Registers the participation handler of the orders' tevents.</summary>
    protected abstract void RegisterParticipationHandler(IExactlyOnceTeventHandlerRegistrar handle);
 
-   protected void PlaceOrder() =>
-      _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork => Order.Place(unitOfWork.TaggregateStoreUpdater(), EntityId.New()));
+   protected void PlaceOrder() => PlaceOrder(EntityId.New());
+
+   protected void PlaceOrder(EntityId orderId) =>
+      _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork => Order.Place(unitOfWork.TaggregateStoreUpdater(), orderId));
 
    public class with_a_participation_handler_registered_in_its_synchronous_form : When_a_taggregate_publishes_an_exactly_once_tevent
    {
@@ -59,6 +58,24 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
          }
 
          [PCT] public void the_handler_has_run_once() => HandlerRuns.Must().Be(1);
+      }
+
+      public class after_the_endpoint_stops_and_a_unit_of_work_attempts_to_place_an_order : with_a_participation_handler_registered_in_its_synchronous_form
+      {
+         readonly EntityId _orderId = EntityId.New();
+         InvalidOperationException _rejection = null!;
+
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            await _endpoint.StopAsync();
+            _rejection = Invoking(() => PlaceOrder(_orderId)).Must().Throw<InvalidOperationException>().Which;
+         }
+
+         [PCT] public void the_attempt_is_rejected_naming_the_endpoint() => _rejection.Message.Must().Contain($"Endpoint '{OrdersEndpointDeclaration.Name}' ({OrdersEndpointDeclaration.Id})");
+
+         [PCT] public void the_order_is_not_stored() =>
+            _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<ITaggregateStoreReader>().TryGet<Order>(_orderId, out _)).Must().BeFalse();
       }
    }
 
@@ -123,38 +140,5 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => _specification.RegisterParticipationHandler(handle);
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.TeventStore(store => store.Taggregate(dependencies => new Order(dependencies)));
-   }
-
-   public interface IOrderTevent : ITaggregateTeventWithIdentity, IExactlyOnceTevent
-   {
-      public interface IPlaced : IOrderTevent, ITaggregateCreatedTevent;
-   }
-
-   public interface IOrderTevent<out TTevent> : ITaggregateTevent<TTevent> where TTevent : IOrderTevent;
-
-   public class OrderTevent : TaggregateTeventWithIdentity, IOrderTevent
-   {
-      OrderTevent(EntityId orderId) : base(orderId) {}
-
-      public class Placed(EntityId orderId) : OrderTevent(orderId), IOrderTevent.IPlaced;
-   }
-
-   public class OrderTevent<TTevent>(TTevent tevent) : TaggregateTevent<TTevent>(tevent), IOrderTevent<TTevent> where TTevent : IOrderTevent;
-
-   public sealed class Order : Taggregate<Order, IOrderTevent, OrderTevent, IOrderTevent<IOrderTevent>, OrderTevent<OrderTevent>>
-   {
-      //An order has no state, so no tevent has an applier.
-      static readonly TeventRouting<Order, IOrderTevent> Appliers = DeclareAppliers(it => it.IgnoreUnhandled<IOrderTevent>());
-
-      protected override TeventRouting TeventAppliers => Appliers;
-
-      internal Order(TaggregateDependencies dependencies) : base(dependencies) {}
-
-      internal static Order Place(ITaggregateStoreUpdater taggregates, EntityId id)
-      {
-         var order = taggregates.Create<Order>();
-         order.Publish(new OrderTevent.Placed(id));
-         return order;
-      }
    }
 }

@@ -34,12 +34,12 @@ public class Parallelism_policies : EndpointHostTestBase
 
    [PCT] public async Task Two_tevent_handlers_cannot_execute_in_parallel()
    {
-      MyRemoteTaggregateTeventHandlerThreadGate.Close();
-      await Navigator.PostAsync(MyCreateTaggregateTommand.Create());
-      await Navigator.PostAsync(MyCreateTaggregateTommand.Create());
+      MyExactlyOnceTeventRemoteHandlerThreadGate.Close();
+      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
+      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
 
-      await MyRemoteTaggregateTeventHandlerThreadGate.AwaitQueueLengthEqualToAsync(1);
-      (await MyRemoteTaggregateTeventHandlerThreadGate.TryAwaitQueueLengthEqualToAsync(2, WaitTimeout.Milliseconds(100))).Must().Be(false);
+      await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitQueueLengthEqualToAsync(1);
+      (await MyExactlyOnceTeventRemoteHandlerThreadGate.TryAwaitQueueLengthEqualToAsync(2, WaitTimeout.Milliseconds(100))).Must().Be(false);
    }
 
    [PCT] public async Task Two_exactly_once_tommand_handlers_cannot_execute_in_parallel()

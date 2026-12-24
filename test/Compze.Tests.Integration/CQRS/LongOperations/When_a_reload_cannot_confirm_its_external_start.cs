@@ -20,7 +20,7 @@ using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tests.Integration.Tessaging.LongOperations;
+namespace Compze.Tests.Integration.CQRS.LongOperations;
 
 public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
 {

@@ -1,7 +1,7 @@
 using Compze.Tessaging;
 using Compze.Teventive.Taggregates.Tevents;
 
-namespace Compze.Tests.Integration.Tessaging.LongOperations;
+namespace Compze.Tests.Integration.CQRS.LongOperations;
 
 public interface IReloadTevent : ITaggregateTeventWithIdentity
 {

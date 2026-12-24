@@ -26,8 +26,8 @@ public class EndpointHostTest_Tests : EndpointHostTestBase
 
    [PCT]  public async Task If_tevent_handler_throws_disposing_host_throws_AggregateException_containing_the_thrown_exception()
    {
-      MyRemoteTaggregateTeventHandlerThreadGate.ThrowPostPassThrough(_thrownException);
-      await Navigator.PostAsync(MyCreateTaggregateTommand.Create());
+      MyExactlyOnceTeventRemoteHandlerThreadGate.ThrowPostPassThrough(_thrownException);
+      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
       await AssertHostDisposalAggregatesHandlerFailureAsync();
    }
 

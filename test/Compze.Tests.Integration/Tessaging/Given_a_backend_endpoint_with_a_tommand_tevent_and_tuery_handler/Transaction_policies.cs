@@ -36,10 +36,10 @@ public class Transaction_policies : EndpointHostTestBase
 
    [PCT] public async Task Tevent_handler_runs_in_transaction_with_isolation_level_ReadCommitted()
    {
-      await Navigator.PostAsync(MyCreateTaggregateTommand.Create());
+      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
 
-      await MyRemoteTaggregateTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
-      var transaction = MyRemoteTaggregateTeventHandlerThreadGate.PassedThrough.Single().Transaction;
+      await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
+      var transaction = MyExactlyOnceTeventRemoteHandlerThreadGate.PassedThrough.Single().Transaction;
       transaction.Must().NotBeNull()
                  .Actual.IsolationLevel
                  .Must().Be(IsolationLevel.ReadCommitted);

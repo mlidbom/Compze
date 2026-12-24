@@ -137,4 +137,11 @@
    <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.Abstractions\Compze.Teventive.TeventStore.Abstractions.csproj" />
    </ItemGroup>
+   <!-- Compze.Teventive.TeventStore.Typermedia — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Typermedia)' == 'true'">
+      <PackageReference Include="Compze.Teventive.TeventStore.Typermedia" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Typermedia)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.Typermedia\Compze.Teventive.TeventStore.Typermedia.csproj" />
+   </ItemGroup>
 </Project>

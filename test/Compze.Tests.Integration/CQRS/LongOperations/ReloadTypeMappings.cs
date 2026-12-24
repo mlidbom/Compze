@@ -1,6 +1,6 @@
 using Compze.TypeIdentifiers;
 
-namespace Compze.Tests.Integration.Tessaging.LongOperations;
+namespace Compze.Tests.Integration.CQRS.LongOperations;
 
 static class ReloadTypeMappings
 {

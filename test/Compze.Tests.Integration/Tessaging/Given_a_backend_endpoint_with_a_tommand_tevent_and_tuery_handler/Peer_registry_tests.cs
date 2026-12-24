@@ -28,7 +28,7 @@ public class Peer_registry_tests : EndpointHostTestBase
                                             .Single(peer => peer.Id.Equals(BackendEndpointDeclaration.Id));
 
       var typeMap = BackendEndpoint.ServiceLocator.Resolve<ITypeMap>();
-      IReadOnlyList<Type> backendTypermediaTypes = [typeof(MyCreateTaggregateTommand), typeof(MyTuery), typeof(MyAtMostOnceTypermediaTommandWithResult)];
+      IReadOnlyList<Type> backendTypermediaTypes = [typeof(MyReceivePaymentTommand), typeof(MyTuery), typeof(MyAtMostOnceTypermediaTommandWithResult)];
 
       backendTypermediaTypes.All(typermediaType => knownBackend.HandledTessageTypes.Contains(typeMap.GetId(typermediaType).CanonicalString)).Must().BeTrue();
    }

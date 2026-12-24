@@ -1,11 +1,6 @@
-using Compze.Abstractions;
 using Compze.Tessaging;
+using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
-using Compze.Teventive;
-using Compze.Teventive.Taggregates.BaseClasses;
-using Compze.Teventive.Taggregates.Tevents;
-using Compze.Teventive.TeventStore.Typermedia;
-using Compze.Tessaging.Typermedia;
 
 // ReSharper disable ClassNeverInstantiated.Global
 // ReSharper disable once UnusedAutoPropertyAccessor.Local
@@ -27,8 +22,9 @@ public class MyAtMostOnceTypermediaTommandWithResult : Remotable.AtMostOnce.AtMo
 
 public class MyTueryResult;
 public class MyTuery : Remotable.NonTransactional.Tueries.Tuery<MyTueryResult>;
-///<summary>An exactly-once tevent of no taggregate's, which specifications publish through <see cref="Compze.Tessaging.TessageBus.IUnitOfWorkTeventPublisher"/><br/>
-/// and <see cref="Compze.Tessaging.TessageBus.IIndependentTeventPublisher"/> themselves: only a taggregate publishes its own tevents.</summary>
+
+///<summary>Published by the Backend's handler of <see cref="MyReceivePaymentTommand"/>, and by specifications themselves, through<br/>
+/// <see cref="IUnitOfWorkTeventPublisher"/> and <see cref="IIndependentTeventPublisher"/>.</summary>
 public class MyExactlyOnceTevent : IMyPaymentTevent.Received
 {
    public TessageId Id { get; private set; } = TessageId.New();
@@ -67,66 +63,14 @@ public class MyBestEffortTevent : IMyPriceTevent.Quoted
    public int SequenceNumber { get; set; }
 }
 
-class MyUpdateTaggregateTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand
+///<summary>Posted by a client. The Backend's handler publishes an <see cref="IMyPaymentTevent.Received"/>, wrapped in an <see cref="IMyShopTevent{T}"/>.</summary>
+public class MyReceivePaymentTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand
 {
-   [Obsolete("Used by serializer", error: true)]
-#pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
-   // ReSharper disable once UnusedMember.Global
-   public MyUpdateTaggregateTommand() {}
-#pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
-   public EntityId TaggregateId { get; private set; }
+   MyReceivePaymentTommand() {}
+   public static MyReceivePaymentTommand Create() => new() { Id = TessageId.New() };
 }
 
-public class MyCreateTaggregateTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand
-{
-   [Obsolete("Used by serializer", error: true)]
-#pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
-   // ReSharper disable once UnusedMember.Local
-   MyCreateTaggregateTommand() {}
-#pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
+///<summary>The wrapper of a publisher that has one of its own: the shop that received the payment.</summary>
+public interface IMyShopTevent<out T> : IPublisherTevent<T> where T : IMyPaymentTevent;
 
-   MyCreateTaggregateTommand(EntityId taggregateId) => TaggregateId = taggregateId;
-
-   public static MyCreateTaggregateTommand Create() => new(EntityId.New());
-
-   // ReSharper disable once MemberCanBeInternal — Serialized by Compze's serializer
-   public EntityId TaggregateId { get; set; }
-}
-
-public sealed class MyTaggregate : Taggregate<MyTaggregate, IMyTaggregateTevent, MyTaggregateTevent, IMyTaggregateTevent<IMyTaggregateTevent>, MyTaggregateTevent<MyTaggregateTevent>>
-{
-   //This test taggregate maintains no state, so no tevent has an applier.
-   static readonly TeventRouting<MyTaggregate, IMyTaggregateTevent> Appliers = DeclareAppliers(it => it.IgnoreUnhandled<IMyTaggregateTevent>());
-
-   protected override TeventRouting TeventAppliers => Appliers;
-
-   internal MyTaggregate(TaggregateDependencies dependencies) : base(dependencies) {}
-
-   internal void Update() => Publish(new MyTaggregateTevent.Updated());
-
-   internal static void Create(EntityId id, ILocalTypermediaNavigatorSession bus)
-   {
-      var created = bus.Execute(new TeventStoreApi().Tommands.Create<MyTaggregate>());
-      created.Publish(new MyTaggregateTevent.Created(id));
-   }
-}
-
-public interface IMyTaggregateTevent<out T> : ITaggregateTevent<T> where T : IMyTaggregateTevent;
-
-public interface IMyTaggregateTevent : ITaggregateTeventWithIdentity, IExactlyOnceTevent
-{
-   public interface Created : IMyTaggregateTevent, ITaggregateCreatedTevent;
-   public interface Updated : IMyTaggregateTevent;
-}
-
-public class MyTaggregateTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IMyTaggregateTevent<T> where T : IMyTaggregateTevent;
-
-public class MyTaggregateTevent : TaggregateTeventWithIdentity, IMyTaggregateTevent
-{
-   MyTaggregateTevent() {}
-   MyTaggregateTevent(EntityId accountId) : base(accountId) {}
-
-   public class Created(EntityId accountId) : MyTaggregateTevent(accountId), IMyTaggregateTevent.Created;
-
-   internal class Updated : MyTaggregateTevent, IMyTaggregateTevent.Updated;
-}
+public class MyShopTevent<T>(T tevent) : PublisherTevent<T>(tevent), IMyShopTevent<T> where T : IMyPaymentTevent;

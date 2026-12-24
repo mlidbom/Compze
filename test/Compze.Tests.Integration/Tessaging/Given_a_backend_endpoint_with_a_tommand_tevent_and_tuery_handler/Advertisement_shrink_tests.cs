@@ -19,8 +19,8 @@ public class Advertisement_shrink_tests : EndpointHostTestBase
       await Host.DisposeAsync();
       await StartBackendOnlyHostAsync();
 
-      //Published while Remote is down: its known taggregate subscription makes the outbox owe it the tevent.
-      await Navigator.PostAsync(MyCreateTaggregateTommand.Create());
+      //Published while Remote is down: its known subscription makes the outbox owe it the tevent.
+      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
       //Bound at send to the known Remote endpoint - the control proving recovery delivery runs when it returns.
       await BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RemoteExactlyOnceTommand());
 
@@ -31,7 +31,7 @@ public class Advertisement_shrink_tests : EndpointHostTestBase
       await RemoteExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
       //...while the tevent, whose subscription the returned advertisement renounced, is not delivered to an endpoint that no
       //longer subscribes.
-      (await MyRemoteTaggregateTeventHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(2))).Must().BeFalse();
+      (await MyExactlyOnceTeventRemoteHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(2))).Must().BeFalse();
    }
 
    [PCT] public async Task A_tommand_bound_to_a_down_handler_that_returns_no_longer_handling_its_type_is_not_delivered_to_it_while_its_retained_tevent_subscriptions_are()
@@ -42,14 +42,14 @@ public class Advertisement_shrink_tests : EndpointHostTestBase
 
       //Bound at send to the known Remote endpoint - the sole known handler of the type.
       await BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RemoteExactlyOnceTommand());
-      //Published while Remote is down: its retained taggregate subscription must still deliver on its return - the control proving recovery delivery runs.
-      await Navigator.PostAsync(MyCreateTaggregateTommand.Create());
+      //Published while Remote is down: its retained subscription must still deliver on its return - the control proving recovery delivery runs.
+      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
 
       await Host.DisposeWithoutAwaitingTessagesInFlightAsync(); //Both tessages are undelivered: waiting for no tessages in flight would wait for Remote's return.
       await StartHostWithoutRemoteTommandHandlerAsync();
 
       //The retained subscription's tevent delivers...
-      await MyRemoteTaggregateTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
+      await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
       //...while the tommand, whose type the returned advertisement no longer handles, is stranded rather than delivered to an
       //endpoint that would fail it - were it delivered, the failed handling would surface when the host disposes.
       (await RemoteExactlyOnceTommandHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(2))).Must().BeFalse();

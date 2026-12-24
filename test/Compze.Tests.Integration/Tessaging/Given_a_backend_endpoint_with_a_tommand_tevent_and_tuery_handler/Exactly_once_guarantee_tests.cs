@@ -27,10 +27,10 @@ public class Exactly_once_guarantee_tests : EndpointHostTestBase
 
    [PCT] public async Task ExactlyOnceTevent_remote_handler_executes_exactly_once()
    {
-      await Navigator.PostAsync(MyCreateTaggregateTommand.Create());
+      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
 
-      await MyRemoteTaggregateTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
-      (await MyRemoteTaggregateTeventHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(2, WaitTimeout.Seconds(2)))
+      await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
+      (await MyExactlyOnceTeventRemoteHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(2, WaitTimeout.Seconds(2)))
                                                     .Must()
                                                     .Be(false, "remote tevent handler should execute exactly once");
    }
@@ -70,16 +70,16 @@ public class Exactly_once_guarantee_tests : EndpointHostTestBase
    [PCT] public async Task If_transaction_fails_after_successfully_Publishing_ExactlyOnceTevent_tevent_never_reaches_remote_handler_but_does_reach_local_handler()
    {
       const string exceptionMessage = "82369B6E-80D4-4E64-92B6-A564A7195CC5";
-      MyCreateTaggregateTommandHandlerThreadGate.SetPostPassThroughAction(_ => Transaction.Current!.FailOnPrepare(new Exception(exceptionMessage)));
+      MyReceivePaymentTommandHandlerThreadGate.SetPostPassThroughAction(_ => Transaction.Current!.FailOnPrepare(new Exception(exceptionMessage)));
 
-      var frontEndException = Invoking(() => Navigator.Post(MyCreateTaggregateTommand.Create()))
+      var frontEndException = Invoking(() => Navigator.Post(MyReceivePaymentTommand.Create()))
                                     .Must().Throw<TessageOutcomeUnknownException>().Which;
 
       frontEndException.Message.Must().Contain(exceptionMessage);
 
-      MyLocalTaggregateTeventHandlerThreadGate.Passed.Must().BeGreaterThanOrEqualTo(1);
+      MyExactlyOnceTeventLocalHandlerThreadGate.Passed.Must().BeGreaterThanOrEqualTo(1);
 
-      (await MyRemoteTaggregateTeventHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(1)))
+      (await MyExactlyOnceTeventRemoteHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(1)))
                                                     .Must()
                                                     .Be(false, "tevent should not reach handler");
    }

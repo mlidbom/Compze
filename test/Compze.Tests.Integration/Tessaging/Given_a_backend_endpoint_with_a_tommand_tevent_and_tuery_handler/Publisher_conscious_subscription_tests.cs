@@ -5,9 +5,9 @@ namespace Compze.Tests.Integration.Tessaging.Given_a_backend_endpoint_with_a_tom
 
 public class Publisher_conscious_subscription_tests : EndpointHostTestBase
 {
-   [PCT] public async Task Remote_subscriber_to_the_taggregates_wrapper_type_receives_the_wrapped_tevent_the_taggregate_published()
+   [PCT] public async Task Remote_subscriber_to_the_publishers_wrapper_type_receives_the_wrapped_tevent_the_publisher_published()
    {
-      await Navigator.PostAsync(MyCreateTaggregateTommand.Create());
+      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
 
       await MyRemotePublisherConsciousTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
    }

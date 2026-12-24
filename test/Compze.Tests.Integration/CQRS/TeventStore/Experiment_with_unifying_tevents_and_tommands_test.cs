@@ -27,7 +27,7 @@ using Compze.Teventive.TeventStore.Wiring;
 using Compze.TypeIdentifiers.DependencyInjection;
 using Compze.UnitOfWork;
 
-namespace Compze.Tests.Integration.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
+namespace Compze.Tests.Integration.CQRS.TeventStore;
 
 public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestBase
 {

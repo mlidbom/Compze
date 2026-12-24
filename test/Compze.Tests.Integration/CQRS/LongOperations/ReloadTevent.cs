@@ -3,7 +3,7 @@ using Compze.Tessaging;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.Taggregates.BaseClasses;
 
-namespace Compze.Tests.Integration.Tessaging.LongOperations;
+namespace Compze.Tests.Integration.CQRS.LongOperations;
 
 public abstract class ReloadTevent(EntityId id) : TaggregateTeventWithIdentity(id), IReloadTevent
 {

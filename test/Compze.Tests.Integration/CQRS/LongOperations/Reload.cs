@@ -5,7 +5,7 @@ using Compze.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
 
-namespace Compze.Tests.Integration.Tessaging.LongOperations;
+namespace Compze.Tests.Integration.CQRS.LongOperations;
 
 public sealed class Reload : Taggregate<Reload, IReloadTevent, ReloadTevent, IReloadTevent<IReloadTevent>, ReloadTevent<ReloadTevent>>
 {
