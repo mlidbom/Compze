@@ -7,7 +7,7 @@ using Compze.Threading.Tasks;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._private.EndpointCatalog;
-using Compze.Tessaging._private.SystemBX.ThreadingBX;
+using Compze.Tessaging._internal.SystemBX.TransactionsBX;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.TessageBus._private.GoneTypes;
 using Compze.Tessaging.TessageBus._private.Inbox;
@@ -82,15 +82,14 @@ public class ExactlyOnceEndpoint : Endpoint
 
    ///<summary>Watches, on the thread pool, for another process requesting the endpoint, and starts the stop that hands the endpoint over to<br/>
    /// it once one does: once the work run when requested to hand over has run, if the endpoint's start has completed. That work, whatever<br/>
-   /// it starts and leaves running, and the stop inherit nothing from what started the endpoint, and are inside no<br/>
-   /// <see cref="System.Transactions.TransactionScope"/>.</summary>
+   /// it starts and leaves running, and the stop are inside no <see cref="System.Transactions.TransactionScope"/>.</summary>
    void StartHandoverMonitoring()
    {
       _handoverMonitoringCancellation = new CancellationTokenSource();
       _handoverCallbackCancellation = new CancellationTokenSource();
       var stopWatching = _handoverMonitoringCancellation.Token;
       //Never cancelled before it runs, which would fault the stop's join of it: it ends by its own token.
-      _handoverMonitor = ExecutionContext.RunWithFlowSuppressedAsync(() => Task.Run(() => HandOverOnRequestAsync(stopWatching), CancellationToken.None));
+      _handoverMonitor = Task.RunOutsideTransactionScopeAsync(() => HandOverOnRequestAsync(stopWatching));
    }
 
    async Task HandOverOnRequestAsync(CancellationToken stopWatching)

@@ -17,6 +17,7 @@ using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Tessaging._private.HandlerAvailability;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
+using Compze.Tessaging._internal.SystemBX.TransactionsBX;
 using Compze.Tessaging._private.Routing;
 using Compze.Tessaging._private.Transport;
 using Compze.UnitOfWork;
@@ -130,7 +131,8 @@ public abstract partial class Endpoint : IEndpoint
       Task? stopping;
       try
       {
-         stopping = await RunStartupUnlessStoppingAsync(cancellationToken).caf();
+         //What the start leaves running outlives any TransactionScope of the caller's, such as one that suppresses the transaction.
+         stopping = await Task.RunOutsideTransactionScopeAsync(() => RunStartupUnlessStoppingAsync(cancellationToken)).caf();
       }
       catch(OperationCanceledException cancellation) when(cancellationToken.IsCancellationRequested)
       {

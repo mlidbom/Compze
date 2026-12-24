@@ -8,6 +8,7 @@ using Compze.Internals.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging._internal.SystemBX.TransactionsBX;
 using Compze.Threading.Tasks;
 
 namespace Compze.Hosting;
@@ -100,7 +101,9 @@ public class EndpointHost : IEndpointHost
       if(!starts.Succeeded) throw await RollBackStartupAsync(starts, cancellationToken).caf();
 
       _isStarted = true;
-      _fatalStopMonitor = StopRemainingEndpointsOnFailureAsync([.._endpoints]);
+      //It outlives any TransactionScope of the caller's, such as one that suppresses the transaction.
+      IReadOnlyList<Endpoint> startedEndpoints = [.._endpoints];
+      _fatalStopMonitor = Task.RunOutsideTransactionScopeAsync(() => StopRemainingEndpointsOnFailureAsync(startedEndpoints));
    }
 
    ///<summary>Unwinds a start that failed or was cancelled, so that it leaves no endpoint running: stops each endpoint whose own start<br/>

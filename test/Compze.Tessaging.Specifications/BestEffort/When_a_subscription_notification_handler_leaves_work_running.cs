@@ -23,6 +23,7 @@ namespace Compze.Tessaging.Specifications.BestEffort;
 public class When_a_subscription_notification_handler_leaves_work_running : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
+   const string BuildersAsyncLocalValue = "set by what builds the endpoint";
    static readonly AsyncLocal<string?> BuildersAsyncLocal = new();
 
    readonly TaskCompletionSource _firstUnitOfWorkStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -37,7 +38,7 @@ public class When_a_subscription_notification_handler_leaves_work_running : Univ
    {
       _host = MatrixEndpointHost.Create();
       _host.RegisterEndpoint(new PublisherDeclaration());
-      BuildersAsyncLocal.Value = "set by what builds the endpoint";
+      BuildersAsyncLocal.Value = BuildersAsyncLocalValue;
       _subscriber = _host.RegisterEndpoint(new SubscriberDeclaration(this));
       BuildersAsyncLocal.Value = null;
    }
@@ -56,7 +57,7 @@ public class When_a_subscription_notification_handler_leaves_work_running : Univ
 
    [PCT] public void the_handler_runs_outside_any_transaction() => _transactionInHandler.Must().BeNull();
 
-   [PCT] public void the_handler_does_not_inherit_the_async_local_values_of_what_built_the_endpoint() => _asyncLocalInHandler.Must().BeNull();
+   [PCT] public void the_handler_sees_the_async_local_values_of_what_built_the_endpoint() => _asyncLocalInHandler.Must().Be(BuildersAsyncLocalValue);
 
    public class and_the_endpoint_stops_while_the_work_runs_a_unit_of_work : When_a_subscription_notification_handler_leaves_work_running
    {

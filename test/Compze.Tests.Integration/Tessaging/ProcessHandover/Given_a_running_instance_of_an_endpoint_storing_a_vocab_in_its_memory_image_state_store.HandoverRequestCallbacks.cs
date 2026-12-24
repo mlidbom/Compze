@@ -80,6 +80,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
       public class when_another_instance_that_hands_over_starts_and_the_firsts_handover_request_callback_leaves_work_running : that_hands_over_between_processes
       {
          readonly VocabEndpointInstance _second;
+         const string StartersAsyncLocalValue = "set by what starts the first";
          static readonly AsyncLocal<string?> StartersAsyncLocal = new();
          readonly TaskCompletionSource _firstStopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
          Task _work = Task.CompletedTask;
@@ -100,7 +101,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
 
          protected override async Task InitializeAsyncInternal()
          {
-            StartersAsyncLocal.Value = "set by what starts the first";
+            StartersAsyncLocal.Value = StartersAsyncLocalValue;
             await base.InitializeAsyncInternal();
             await _second.Endpoint.StartAsync();
             await First.Endpoint.Stopped;
@@ -117,7 +118,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_storing_a_
 
          [PCT] public void the_callback_runs_outside_any_transaction() => _transactionInCallback.Must().BeNull();
 
-         [PCT] public void the_callback_does_not_inherit_the_async_local_values_of_what_started_the_first() => _asyncLocalInCallback.Must().BeNull();
+         [PCT] public void the_callback_sees_the_async_local_values_of_what_started_the_first() => _asyncLocalInCallback.Must().Be(StartersAsyncLocalValue);
       }
 
       ///<summary>The first's handover request callback throws, and a component of the first's container is slow to dispose: as the first<br/>
