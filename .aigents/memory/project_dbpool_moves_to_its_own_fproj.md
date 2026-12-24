@@ -22,8 +22,11 @@ processes is something he "will frigging love".
 - **Compze takes DbPool's packages at one explicit version,** `CompzeDbPoolVersion` in
   `CompzePackagesFromOtherRepositories.props`, not as flex references: FlexRef's sync breaks a flex reference whose
   project has left the repository.
-- **Compze pins the service tool** `compze-dbpool-service` in `.config/dotnet-tools.json` for its CI. dbpool-head tells
-  compze-owner-rep after a release that changes the service, and a Compze release raises the pin.
+- **Compze's CI starts the service with DbPool's GitHub action** `start-dbpool-service` since 2026-12-24, at the tag that
+  `build-and-test/action.yml` and `flake-hunt.yml` name: the tag is the service's version. A fix to how CI starts the
+  service, or its servers on Windows, is made in the action, by dbpool-head.
+- **Compze pins the service tool** `compze-dbpool-service` in `.config/dotnet-tools.json` for DevScripts'
+  `C-Measure-DatabaseServerConnections`. The comment at `CompzeDbPoolVersion` lists everything raised together.
 - **The test-database adapters stay in Compze.**
 
 Related: [[standing-approvals-dbpool-service-and-superseded-ci-runs]], [[project_test_database_servers_on_threadripper]],

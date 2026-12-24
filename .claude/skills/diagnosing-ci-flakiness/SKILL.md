@@ -54,8 +54,9 @@ rather than theorise further:
   workflow's combination and test project set, and `HUNTED_TEST_FILTER` to run only the hunted tests of a big project,
   with `LOAD_WHILE_HUNTING` when they flake only under the rest of the project's load: the workflow's header says how.
   By default one push runs them 20 times on each of 8 runners. `ci.yml` skips such branches. As in CI, Linux starts
-  the runner's PostgreSQL or MySQL or runs SQL Server in a service container. Windows starts the runner's PostgreSQL
-  or SQL Server LocalDB. Unless `LOAD_WHILE_HUNTING` is on, a hunt with a database starts DbPool afresh for each run.
+  the runner's PostgreSQL or MySQL or runs SQL Server in a service container. Both start the DbPool service with
+  DbPool's GitHub action `start-dbpool-service`, which on Windows first starts the runner's PostgreSQL or SQL Server
+  LocalDB. Unless `LOAD_WHILE_HUNTING` is on, a hunt with a database starts the service afresh for each run.
   On PostgreSQL it also drops the pool databases and restarts PostgreSQL first. The hunt lists each run's slowest tests.
 - **One hunt at a time, across all aigents, on at most 8 runners at once.** A CI run takes nearly every runner the
   account has, and several hunts at once are a logjam that keeps anything else from running (Magnus, 2026-12-05, topic
