@@ -33,8 +33,8 @@ When the timeout expires, the send fails with `NoHandlerForTessageTypeException`
 `NoHandlerForTypermediaTypeException` for a tuery or typermedia tommand. The message distinguishes the two causes: an
 endpoint that handles the type is known and is down, or no endpoint ever discovered handles it, which is most likely an
 endpoint not deployed or not configured to find this one. A `NoHandlerForTypermediaTypeException` also has
-`FailedConnections`: the registered addresses that couldn't be connected to, each with the exception that says why, since
-the handler may be at one of them.
+`FailedConnections`: the registered addresses that couldn't be connected to, or where a call couldn't reach the process
+any more, each with the exception that says why. The handler may be at one of them.
 
 A send that could never succeed fails at once instead, such as one of a type that isn't remotable.
 
