@@ -20,8 +20,8 @@
 #
 # os in the matrix is the runner's operating system: ubuntu-latest, or windows-latest for a flake that CI shows only on Windows.
 # DbPool's action start-dbpool-service starts the runner's own server: PostgreSQL or MySQL on Linux, PostgreSQL or SQL Server
-# LocalDB on Windows. SQL Server on Linux runs in a service container. A hunt on Windows prints, as CI's Windows jobs do, the runner's load and how long each
-# drive's writes took, and on MsSql what LocalDB logged and waited for.
+# LocalDB on Windows. SQL Server on Linux runs in a service container. A hunt on Windows prints, as CI's Windows jobs do, the
+# runner's load and how long each drive's writes took, and on MsSql what LocalDB logged and waited for.
 #
 # RUNTIME_ASYNC in the env block says how the hunted code is compiled. "true", as everything is compiled since .NET 11, has
 # the runtime suspend and resume async methods. "false" has the compiler generate state machines instead, which is what

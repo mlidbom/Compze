@@ -23,10 +23,6 @@
         the .NET SDK's code-quality analyzers, which every build of this project runs too, CA1040, CA1715, CA1034 and CA1812 among them. -->
    <ItemGroup>
       <ProjectReference Include="..\Compze.Tests.Infrastructure.ConsumerProjects\Compze.Tests.Infrastructure.ConsumerProjects.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Serialization.Testing\Compze.Serialization.Testing.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Tessaging.Testing\Compze.Tessaging.Testing.csproj" />
-      <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
    </ItemGroup>
    <ItemGroup>
       <ProjectReference Include="..\..\src\Compze.Tessaging.Abstractions.Analyzers\Compze.Tessaging.Abstractions.Analyzers.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
@@ -38,4 +34,10 @@
          <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
       </Copy>
    </Target>
+   <ItemGroup>
+      <ProjectReference Include="..\..\src\Compze.Serialization.Testing\Compze.Serialization.Testing.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Tessaging.Testing\Compze.Tessaging.Testing.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
+   </ItemGroup>
 </Project>
