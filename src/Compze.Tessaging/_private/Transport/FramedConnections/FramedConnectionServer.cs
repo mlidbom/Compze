@@ -52,9 +52,12 @@ sealed class FramedConnectionServer : IAsyncDisposable
    public async Task StopAsync()
    {
       //todo: A client that writes a request just as its connection closes gets a TessageOutcomeUnknownException, although the server
-      //   executed nothing after it closed its admission. A last frame that names the last request the server took, as HTTP/2's GOAWAY
-      //   does, would let the client report a TessageNotExecutedException, so that a tommand could be sent again. It changes the wire
-      //   protocol's version, and no application has needed it yet. Seen in CI run 51509770372.
+      //   executed nothing after it closed its admission. So posting a tommand to an endpoint that is restarting can fail, by a race.
+      //   Magnus wants it fixed (2026-12-24): cloyt:topic?id=f6b403f37107473d8486c37c3652bfb3. A last frame that names the last request the
+      //   server took, as HTTP/2's GOAWAY does, would let the client report a TessageNotExecutedException, so that the tommand is sent again.
+      //   The server must then close the connection only once the client has read that frame, or after a short timeout: over TCP, closing a
+      //   connection that holds unread requests can discard what the client hasn't read yet. It changes the wire protocol's version.
+      //   Seen in CI run 51509770372.
       if(!_listening) return;
       _listening = false;
       _handlers.CloseRemoteAdmission();
