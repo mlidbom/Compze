@@ -55,9 +55,10 @@ interface ITessagingSqlLayer
       Task<int> MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId endpointId);
 
       ///<summary>Returns up to <paramref name="maxCount"/> received, unstranded tessage IDs for outbox cleanup without taking a lock.<br/>
-      /// Only rows below the stream floor qualify. The floor is the last received sequence number before the first<br/>
-      /// unreceived row, including stranded rows in that calculation. If all rows are received, the last one sets the floor.<br/>
-      /// Every unreceived or subsequently numbered delivery has a possible predecessor at or above the floor.<br/>
+      /// Only rows below the stream floor qualify. The floor is the last received sequence number before the first unreceived<br/>
+      /// row that isn't stranded, or the last received one of all if there is no such row. So every delivery still to be made<br/>
+      /// has its predecessor at or above the floor. A stranded row is never delivered, and never a predecessor while unreceived<br/>
+      /// (<see cref="GetDeliveryStreamPredecessorSequenceNumberAsync"/>), so rows above one are deleted as any other.<br/>
       /// A replay of an already received tessage is identified by its admission high-water mark alone, even if its<br/>
       /// declared predecessor changes. Receipt is irreversible, so selected rows remain eligible until deletion.</summary>
       Task<IReadOnlyList<TessageId>> GetDeletableReceivedTessageIdsAsync(EndpointId receiverId, int maxCount, CancellationToken cancellationToken);

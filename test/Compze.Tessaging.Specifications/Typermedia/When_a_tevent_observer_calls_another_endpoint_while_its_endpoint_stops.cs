@@ -22,7 +22,7 @@ using static Compze.Must.MustActions;
 namespace Compze.Tessaging.Specifications.Typermedia;
 
 ///<summary>The Caller observes a tevent that it publishes itself, and stops while its observer runs. The observer then calls other endpoints:<br/>
-/// only once the stop has ended the Caller's discovery of other endpoints, and with it two calls of an <see cref="UnhandledTuery"/>, which<br/>
+/// only once the stop has ended the Caller's discovery of other endpoints, and two calls of an <see cref="UnhandledTuery"/>, which<br/>
 /// would otherwise wait for a handler for an hour. The stop waits for the observer.</summary>
 public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_endpoint_stops : UniversalTestBase
 {
@@ -61,6 +61,7 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
 
       var stopping = _caller.StopAsync();
       WaitingCallFailures = [await StopEndedWait.GetFailureAsync(waitingCalls[0]), await StopEndedWait.GetFailureAsync(waitingCalls[1])];
+      await StopEndedWait.AwaitDiscoveryEndedAsync(_caller);
       await OnCallersDiscoveryEndedAsync();
       var callsStartedAt = Stopwatch.GetTimestamp();
       _callingGate.Open();

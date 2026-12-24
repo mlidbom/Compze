@@ -9,7 +9,7 @@ namespace Compze.Tessaging.Typermedia.Client;
 ///<summary>Thrown when a typermedia tessage's type has no handler anywhere the sender can reach. For an endpoint navigating<br/>
 /// remote typermedia, the send first waits for a route to appear, up to the endpoint's handler-availability timeout<br/>
 /// (see <c>IHandlerAvailability</c>). It throws this once the timeout has expired, or at once when the endpoint is stopping, since it<br/>
-/// then discovers no other endpoint any more. The message distinguishes known-but-down — a known peer serves the type and is down —<br/>
+/// then doesn't wait for another endpoint to connect. The message distinguishes known-but-down — a known peer serves the type and is down —<br/>
 /// from never-seen: nothing this endpoint has ever discovered serves it, almost certainly a deployment or configuration error. It<br/>
 /// also names each registered endpoint that this endpoint could not ask what it serves, because the two speak different<br/>
 /// versions of the transport protocol: the handler may be one of theirs. An<br/>

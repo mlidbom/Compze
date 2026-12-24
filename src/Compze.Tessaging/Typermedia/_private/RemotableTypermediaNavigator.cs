@@ -75,6 +75,10 @@ static class RemotableTypermediaNavigatorRegistrar
       {
          throw call.CreateCallerException(cancellation);
       }
+      catch(PeerExchangeFailedException failure)
+      {
+         throw failure.CallerException;
+      }
    }
 
    async Task<TResult> NavigateAsync<TResult>(ITypermediaTessage tessage, RemoteCallDeadline? deadline, CancellationToken caller, Func<RemoteCallLifetime, Task<TResult>> navigate)
@@ -89,6 +93,10 @@ static class RemotableTypermediaNavigatorRegistrar
       catch(OperationCanceledException cancellation) when(call.IsCallCancellation(cancellation))
       {
          throw call.CreateCallerException(cancellation);
+      }
+      catch(PeerExchangeFailedException failure)
+      {
+         throw failure.CallerException;
       }
       finally { await call.DisposeAsync().caf(); }
    }

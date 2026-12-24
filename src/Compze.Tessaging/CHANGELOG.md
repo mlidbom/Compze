@@ -4,6 +4,45 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.112.0-alpha
+
+- **A call no longer fails when it meets another endpoint in the middle of a restart.** A tuery or typermedia tommand from one
+  endpoint to another already waited, within the handler-availability timeout, when no endpoint that handles it was connected.
+  It now waits for the endpoint's next process in these two cases too, and is then sent again. In both it certainly wasn't
+  executed:
+  - **The other endpoint rejected the call because it was stopping.** Until now, the call failed at once, with an
+    `EndpointStoppingBeforeExecutionException`.
+  - **The other endpoint's process was gone, and the calling endpoint hadn't noticed yet,** such as in the first second after
+    a crash. Until now, the call failed at once, with a `TessageNotExecutedException`.
+- **What this changes for code that calls another endpoint:**
+  - A call to an endpoint that stops or crashes for good fails only when the handler-availability timeout expires, 30 seconds
+    unless declared otherwise, with a `NoHandlerForTypermediaTypeException`. That was already so for a call made a second later.
+  - Code that catches `EndpointStoppingBeforeExecutionException` to make the call again is no longer needed where one endpoint
+    calls another. Such a call gets it only when its own endpoint is stopping too.
+  - `TypermediaClient` is unchanged. It connects to the addresses it is given, and waits for nothing.
+  - A call that is cut off after it was sent still fails with a `TessageOutcomeUnknownException`, and is never sent again.
+- **Fixed: a handler that waited for another endpoint held up its own endpoint's stop,** for up to the handler-availability
+  timeout. A tuery handler or a typermedia tommand handler that sent something no known or connected endpoint handles went on
+  waiting for one while its endpoint stopped, and the stop waited for the handler. Now such a call or send fails at once when
+  the stop begins, as the documentation says: with a `NoHandlerForTypermediaTypeException` or
+  `MultipleHandlersForTypermediaTypeException`, and an exactly-once tommand with a `NoHandlerForTessageTypeException`. So a
+  handler that runs while its endpoint stops no longer finds an endpoint that connects only then. One that is connected already,
+  it can still call. `IEndpoint.AwaitReadinessAsync` also throws as soon as the stop begins.
+- **Fixed: an endpoint's stop could fail when a subscription notification handler failed just as the stop cancelled it.** If a
+  handler registered with `IBestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom` ended with an exception other
+  than the cancellation, stopping or disposing the endpoint threw it. It is now logged, and the endpoint's next start runs the
+  handler again.
+- **Fixed: two endpoints could receive two of the same exactly-once tevents in opposite orders.** It could happen when more than
+  500 deliveries waited to be sent at once, while another unit of work that had published to both endpoints was just
+  committing. The two tevents came from units of work that committed at about the same time, which may come in either order,
+  but in the same order to every endpoint. Each endpoint still received every tevent once.
+- **Fixed: once an endpoint had stranded a tessage, its outbox stored everything it delivered to the same receiver
+  afterwards, for good.** An endpoint strands an exactly-once tessage when the endpoint it is for comes back no longer
+  handling the tessage's type, or no longer subscribing to it. Nothing was lost or delivered twice, but the outbox's tables
+  grew. Now only the stranded tessages themselves stay stored.
+  - **What has piled up is deleted without anything to do:** up to 500 tessages a second for each receiver, from the next
+    tessage it acknowledges on.
+
 ## 0.111.0-alpha
 
 - **Upgrade all of an application's processes together: this version changes what they send each other.** The transport's

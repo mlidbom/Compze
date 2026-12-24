@@ -6,7 +6,6 @@ using Compze.Threading.Tasks;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
-using Compze.Tessaging.Typermedia._internal;
 
 namespace Compze.Tessaging.Typermedia._private;
 
@@ -57,29 +56,9 @@ class TypermediaTransport : ITypermediaTransport
    public void Post(IRemotableTypermediaTommand command, EndpointAddress address, RemoteCallLifetime call)
       => Send(TransportRequestKind.TypermediaVoidTommand, command, address, call);
 
-   async Task<string> SendAsync(TransportRequestKind kind, ITypermediaTessage tessage, EndpointAddress address, RemoteCallLifetime call)
-   {
-      var request = _requests.CreateRequest(kind, tessage, call.Budget);
-      try
-      {
-         return await _transportClient.SendAsync(request, address, call.Token).caf();
-      }
-      catch(PeerExchangeFailedException failure)
-      {
-         throw failure.CallerException;
-      }
-   }
+   async Task<string> SendAsync(TransportRequestKind kind, ITypermediaTessage tessage, EndpointAddress address, RemoteCallLifetime call) =>
+      await _transportClient.SendAsync(_requests.CreateRequest(kind, tessage, call.Budget), address, call.Token).caf();
 
-   string Send(TransportRequestKind kind, ITypermediaTessage tessage, EndpointAddress address, RemoteCallLifetime call)
-   {
-      var request = _requests.CreateRequest(kind, tessage, call.Budget);
-      try
-      {
-         return _transportClient.Send(request, address, call.Token);
-      }
-      catch(PeerExchangeFailedException failure)
-      {
-         throw failure.CallerException;
-      }
-   }
+   string Send(TransportRequestKind kind, ITypermediaTessage tessage, EndpointAddress address, RemoteCallLifetime call) =>
+      _transportClient.Send(_requests.CreateRequest(kind, tessage, call.Budget), address, call.Token);
 }

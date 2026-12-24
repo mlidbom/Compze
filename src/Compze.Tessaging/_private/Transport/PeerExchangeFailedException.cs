@@ -9,7 +9,18 @@ sealed class PeerExchangeFailedException : Exception
 {
    internal Exception CallerException { get; }
 
+   ///<summary>Whether the peer rejected the request because it is stopping: its handler never ran.</summary>
+   internal bool IsPeerStopping => CallerException is EndpointStoppingBeforeExecutionException;
+
+   ///<summary>Whether no process that serves the peer's address could be reached, so that the request was never sent. The peer's next process<br/>
+   /// may be reachable a moment later, and so may this one. Not when a process there denied the connection, or speaks another<br/>
+   /// protocol or another version of it.</summary>
+   internal bool IsPeerUnreachable { get; private init; }
+
    internal PeerExchangeFailedException(Exception callerException) : base(callerException.Message, callerException) => CallerException = callerException;
+
+   internal static PeerExchangeFailedException FromUnreachablePeer(string details, Exception cause) =>
+      new(new TessageNotExecutedException(details, cause)) { IsPeerUnreachable = true };
 
    internal static PeerExchangeFailedException FromSendPreparationFailure(string details, Exception? cause = null) =>
       new(new TessageNotExecutedException(details, cause));

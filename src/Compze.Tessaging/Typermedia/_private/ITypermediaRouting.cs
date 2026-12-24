@@ -3,6 +3,8 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Typermedia._private;
 
+///<summary>Routes typermedia tessages to the endpoints that execute them. A failed exchange surfaces as a<br/>
+/// <see cref="PeerExchangeFailedException"/>, whose caller exception <see cref="RemotableTypermediaNavigator"/> exposes.</summary>
 interface ITypermediaRouting
 {
    Task PostAsync(IRemotableTypermediaTommand tommand, RemoteCallLifetime call);

@@ -31,32 +31,53 @@ endpoint not deployed or not configured to find this one.
 
 A send that could never succeed fails at once instead, such as one of a type that isn't remotable.
 
+## Calls during a restart
+
+A tuery or typermedia tommand can also be sent just as the process of the endpoint that handles it goes away, such as
+when a new version of the application replaces it. As long as the call certainly wasn't executed, it waits, and is sent to
+the endpoint's next process once that is connected:
+
+- **The endpoint rejected the call because it is stopping.**
+- **No process can be reached at the endpoint's address any more,** such as in the first second after a crash. Should the
+  same process turn out to be reachable after all, the call is sent to it again.
+
+It waits within the same handler-availability timeout, which counts all the waiting of one call together, however many
+processes it meets. So a call to an endpoint that stops for good fails when the timeout expires, as a call to an endpoint
+that has been away for longer does. The call's own deadline and cancellation end the wait sooner.
+
+A call that is cut off after it was sent, before its result arrives, may have been executed. It is never sent again, and
+fails with `TessageOutcomeUnknownException`.
+
+A `TypermediaClient` waits for nothing, since it connects to the addresses it is given: see
+[Processes on one machine](on-one-machine.md#handing-an-endpoint-over-to-its-successor).
+
 ## Sending while the endpoint stops
 
-An endpoint that stops first ends its discovery of other endpoints and its deliveries to them, and then finishes
-handling the tessages it has begun to handle. A handler can still send a tommand to another endpoint meanwhile:
+An endpoint that stops finishes handling the tessages it has begun to handle. From the moment its stop begins, no send
+waits for another endpoint to be discovered or to connect any more, so that a waiting handler doesn't hold up the stop.
+A handler can still send a tommand to another endpoint meanwhile:
 
 - **The endpoint knows the endpoint that handles it:** the tommand is stored in the outbox when the handler's unit of work
   commits, as always, and delivered once the endpoint has started again. It arrives exactly once, after everything sent to
   that endpoint before it. If the endpoint knows several that handle it, the tommand goes to the one that was connected when
   the endpoint stopped.
 - **The endpoint knows none that handles it:** the send throws `NoHandlerForTessageTypeException` at once, even if it was
-  already waiting, since the endpoint can't discover one any more. It also fails at once when several are known and none of
-  them was connected.
+  already waiting. It also fails at once when several are known and none of them is connected.
 
 What a failed send leads to is the same as while the endpoint runs. In a transactional handler, the handling attempt
 fails, and the endpoint's retry policy decides what happens next. In the handler of a tevent that a nontransactional handler
 returned, it is fatal: the endpoint stops on the failure, and once it has started again, it runs the nontransactional
 handler again.
 
-A tevent observer that runs while the endpoint stops, and the endpoint's other work outside transactions, can still send
-tueries and typermedia tommands to other endpoints too. The caller waits for the result, so these can't be stored for
-later:
+A tuery handler or a tevent observer that runs while the endpoint stops, and the endpoint's other work outside
+transactions, can still send tueries and typermedia tommands to other endpoints too. The caller waits for the result, so
+these can't be stored for later:
 
-- **The endpoint that handles it was connected when the stop ended the discovery:** the call goes through, and the stop
-  waits for it, within its 30 seconds. If the other endpoint has stopped too, the call fails at once.
-- **None was:** the call throws `NoHandlerForTypermediaTypeException` at once, even if it was already waiting. When several
-  were, and the call isn't addressed to one of them, it throws `MultipleHandlersForTypermediaTypeException`.
+- **The endpoint that handles it is connected:** the call goes through, and the stop waits for it, within its 30 seconds.
+  If the other endpoint is stopping or has stopped too, the call fails at once, even if it was already waiting for that
+  endpoint's next process.
+- **None is:** the call throws `NoHandlerForTypermediaTypeException` at once, even if it was already waiting. When several
+  are, and the call isn't addressed to one of them, it throws `MultipleHandlersForTypermediaTypeException`.
 
 Once the stop has ended, every such call throws an `InvalidOperationException`.
 

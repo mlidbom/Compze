@@ -141,8 +141,9 @@ busiest, about 5 hours on a busy day. See the ephemeral subscriber under "Open d
 
 ## Gaps in Compze found on the way
 
-compze-rep found most of these by reading. Five of them, from the missing deadline to the retries, are written up in
-[remote typermedia calls: deadlines, cancellation and stopping](remote-typermedia-calls-deadlines-cancellation-and-stopping.md):
+compze-rep found most of these by reading. Five of them, from the missing deadline to the missing "not done" outcome, have been
+closed since: see [the wire protocol](../the-wire-protocol.md) and
+[what a navigation guarantees](../../Typermedia/_docs/navigating.md#what-a-navigation-guarantees).
 
 - **No way to address one endpoint among several.** Built for typermedia since, 2026-12-21:
   [An API that several endpoints serve](../../Typermedia/_docs/endpoint-addressed-tessages.md).

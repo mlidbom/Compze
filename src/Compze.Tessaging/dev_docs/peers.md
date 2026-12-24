@@ -116,7 +116,8 @@ tevent, publisher crash (memory is memory), and queue overflow.
   auto-un-stranded), retained and visible, never destroyed, awaiting explicit resolution
   ([removing known peers](#removing-known-peers-future-design-deliberately-unimplemented)). One the peer had admitted before its
   acknowledgement was lost is recorded as received once the peer reports admission as it rejects the next delivery (see Ordering in
-  [the tevent delivery model](tevent-delivery-model.md)). The warning names the kind:
+  [the tevent delivery model](tevent-delivery-model.md)). Only the stranded rows themselves stay: what is delivered after them is
+  deleted from the outbox like anything else. The warning names the kind:
   - **Tevents**: the subscriber renounced interest — the tevents lost their audience by that audience's
     own choice.
   - **Tommands**: someone commanded an action that now has no handler — almost certainly a deployment
@@ -167,8 +168,25 @@ world does.
 This is what absorbs steady-state churn: a handler endpoint restarting mid-day creates a seconds-wide
 window with no route, and calls in that window wait it out.
 
+A request/response send can also find a route whose endpoint can't execute it any more. When the call certainly wasn't
+executed, `TypermediaRouting` has it wait for another route and sends it again. The transport says which it was, in the
+`PeerExchangeFailedException`:
+
+- **The endpoint rejected the call because it is stopping** (`PeerExchangeFailedException.IsPeerStopping`).
+  `ITessagingRouter.CloseTypermediaRoute` closes the route for good, since a stop is final.
+- **No process could be reached at the endpoint's address** (`PeerExchangeFailedException.IsPeerUnreachable`), such as
+  during the second it can take until a reconciliation pass notices that a process has crashed.
+  `ITessagingRouter.SuspendTypermediaRoute` closes the route until the same process responds to discovery again.
+
+Both close the *connection* for calls, not the address, since the endpoint's next process can listen at the same address:
+while such a connection's address is registered, every reconciliation pass asks who listens there. Neither touches the
+connection's delivery streams, so exactly-once and best-effort delivery don't depend on it. A call whose outcome is
+unknown is never sent again.
+
 - **The timeout is the endpoint's handler-availability timeout**: a flat 30 seconds unless the
-  composition declares otherwise (`EndpointBuilder.SetHandlerAvailabilityTimeout`).
+  composition declares otherwise (`EndpointBuilder.SetHandlerAvailabilityTimeout`). It covers all the waits of one call
+  together. The time an endpoint has the call before it rejects it doesn't count; the time spent failing to connect does
+  (`HandlerAvailabilityTimeout.Countdown`).
 - **The no-handler exception family says that waiting failed, or could not help**
   (`NoHandlerForTessageTypeException` / `NoHandlerForTypermediaTypeException` /
   `MultipleHandlersForTessageTypeException`, the last internal on purpose): it is thrown when the timeout expires, and
@@ -183,10 +201,16 @@ window with no route, and calls in that window wait it out.
   router, so a handler can send one then. It binds to the handler that was connected as the router stopped, otherwise to
   the sole known one, and is only stored: the next start numbers it, after everything committed to that receiver before
   it, and delivers it. With no such receiver the send throws at once, since the endpoint can't discover one any more.
-- **A request/response send during shutdown takes the routes that were live as the router stopped.** The connections that
+- **A request/response send during shutdown takes the routes that are live, and once the router has stopped, those that were
+  live as it stopped.** The connections that
   carry it stay open until the container is disposed, so what the stop waits for, such as a tevent observer, can still call
   other endpoints. The stop closes the routes (`ITessagingRouter.CloseTypermediaRoutes`) when it closes the typermedia
   loopback: once the last work that it waits for has ended, or has outlived its final join.
+- **No send outwaits its own endpoint's stop.** From the moment the stop is requested
+  (`ITessagingRouter.OnStopRequested`), a send that finds no route or receiver fails at once, also if it was already waiting.
+  A call that was sent in vain before fails with what it last failed with, whatever routes there are by then. The stop drains the handlers of the calls it
+  has admitted before it stops the router, so a handler that waited for another endpoint would hold the stop up for as long
+  as the timeout. The cost is that an endpoint that would have connected while the stop drains is not waited for.
 - **The exactly-once cold-start bind waits too**: a tommand sent before its handler was discovered waits for
   the first contact and *then* binds — the wait strictly precedes the one bind-at-send, so the pair's
   single ordered receiver-deduped stream is untouched and exactly-once in-order holds unchanged.
