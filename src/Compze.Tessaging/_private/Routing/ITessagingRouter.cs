@@ -1,10 +1,8 @@
 using Compze.Tessaging._private.Transport;
-using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.Discovery._private;
 using Compze.Tessaging.Peers._internal;
-using Compze.Tessaging.TessageTypes;
 using Compze.Threading;
 
 namespace Compze.Tessaging._private.Routing;
