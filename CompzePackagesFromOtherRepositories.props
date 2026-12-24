@@ -54,7 +54,7 @@
     <CompzeInternalsTestingVersion>0.112.0-alpha</CompzeInternalsTestingVersion>
     <!-- mlidbom/Compze.Tessaging: one version for all its packages, Compze.Hosting and Compze.Hosting.Testing among them. It releases them
          since 0.116.1-alpha. -->
-    <CompzeTessagingVersion>0.118.0-alpha</CompzeTessagingVersion>
+    <CompzeTessagingVersion>0.119.0-alpha</CompzeTessagingVersion>
   </PropertyGroup>
   <!-- Compze's packages, the projects under src/, depend on Internals.Contracts, Unit and Underscore at the versions they were
        released with, so that a newer release of those raises no floor of Compze's packages; a consumer that upgrades runs them
