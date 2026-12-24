@@ -66,14 +66,11 @@ abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
       return interruption;
    }
 
-   ///<param name="exchange">What the relay is to forward.</param>
-   ///<param name="at">Whether it is to forward the exchange's request or its reply.</param>
-   ///<param name="stopping">Cancelled when the connection is to end, as it is when the relay stops.</param>
-   protected async Task<bool> DropAsync(Exchange exchange, At at, CancellationToken stopping)
+   protected async Task<bool> DropAsync(Exchange exchange, At at, CancellationToken connectionEnding)
    {
       if(at == At.Request && exchange is Exchange.DeliveryStartedOrResumedNotice or Exchange.SubscriberConfirmation)
          Interlocked.Increment(ref _notificationExchanges);
-      return _interruptions.TryRemove((exchange, at), out var interruption) && await interruption.ShouldDropAsync(stopping);
+      return _interruptions.TryRemove((exchange, at), out var interruption) && await interruption.ShouldDropAsync(connectionEnding);
    }
 
    internal sealed class Interruption
@@ -83,10 +80,10 @@ abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
       internal Task Arrived => _arrived.Task.WaitAsync(BaselineTopology.WaitTimeout);
       internal void Drop() => _release.TrySetResult(true);
       internal void Forward() => _release.TrySetResult(false);
-      internal async Task<bool> ShouldDropAsync(CancellationToken stopping)
+      internal async Task<bool> ShouldDropAsync(CancellationToken connectionEnding)
       {
          _arrived.TrySetResult();
-         return await _release.Task.WaitAsync(stopping);
+         return await _release.Task.WaitAsync(connectionEnding);
       }
    }
 
