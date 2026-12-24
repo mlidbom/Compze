@@ -3,7 +3,7 @@ using Compze.SerializedData;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
 
-namespace Compze.Serialization.Testing.Specifications.TheConsumersDomain;
+namespace Compze.Teventive.TeventStore.Testing.Specifications.TheConsumersDomain;
 
 #pragma warning disable CA1812 //Built by Compze, through reflection, never by the specifications.
 
@@ -17,6 +17,7 @@ interface IAnimalTevent : ITaggregateTeventWithIdentity
    interface Named : IAnimalTevent
    {
       [RenamedFrom("Called", version: 2)] string Name { get; }
+      Option<string> Nickname { get; }
    }
 }
 
@@ -33,8 +34,9 @@ abstract class AnimalTevent : TaggregateTeventWithIdentity, IAnimalTevent
 
    internal sealed class Born(EntityId animal) : AnimalTevent(animal), IAnimalTevent.Born;
 
-   internal sealed class Named(string name) : AnimalTevent, IAnimalTevent.Named
+   internal sealed class Named(string name, Option<string> nickname) : AnimalTevent, IAnimalTevent.Named
    {
       public string Name { get; private set; } = name;
+      public Option<string> Nickname { get; private set; } = nickname;
    }
 }

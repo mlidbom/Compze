@@ -4,8 +4,8 @@ using Compze.Serialization.Testing.Specifications.TheConsumersDomain;
 namespace Compze.Serialization.Testing.Specifications;
 
 ///<summary>Samples stored, then changed to be as a build of other serialized data versions of the consumer's domain stored them. The domain<br/>
-/// is at version 2, in which it renamed <see cref="FeedTheCat.Food"/> and <see cref="IAnimalTevent.Named.Name"/>, and removed a member of<br/>
-/// <see cref="CatPhoto"/>, and it migrates nothing stored before version 1.</summary>
+/// is at version 2, in which it renamed <see cref="FeedTheCat.Food"/> and removed a member of <see cref="TakeTheCatToTheVet"/>, and it<br/>
+/// migrates nothing stored before version 1.</summary>
 public class When_samples_were_stored_at_other_serialized_data_versions : Given_the_serialization_samples_of_a_consumers_stores
 {
    static readonly string DomainAssemblyName = typeof(FeedTheCat).Assembly.GetName().Name!;
@@ -18,16 +18,15 @@ public class When_samples_were_stored_at_other_serialized_data_versions : Given_
 
       public at_version_1_before_a_member_of_each_was_renamed_or_removed()
       {
-         UpdateSample("Tessages/FeedTheCat", it => RenameMember(StoredAtVersion(it, 1)["Stored"]!.AsObject(), "Food", "Meal"));
-         UpdateSample("Tevents/AnimalTevent.Named", it => RenameMember(StoredAtVersion(it, 1)["Stored"]!["Tevent"]!.AsObject(), "Name", "Called"));
-         UpdateSample("Documents/CatPhoto", it => StoredAtVersion(it, 1)["Stored"]!["Width"] = 640);
+         UpdateSample("Chores/FeedTheCat", it => RenameMember(StoredAtVersion(it, 1)["Stored"]!["Chore"]!.AsObject(), "Food", "Meal"));
+         UpdateSample("Chores/TakeTheCatToTheVet", it => StoredAtVersion(it, 1)["Stored"]!["Chore"]!["Urgency"] = "high");
          _failure = GetCheckFailureMessage();
       }
 
       [XF] public void each_reads_back_with_nothing_lost() => _failure.Must().NotContain("Don't read back").NotContain("Lost when read back");
 
       [XF] public void the_check_stores_a_sample_of_each_value_listed_as_the_build_stores_it() =>
-         _failure.Must().Contain("Stored new").Contain("Tessages/FeedTheCat.").Contain("Tevents/AnimalTevent.Named.").Contain("Documents/CatPhoto.");
+         _failure.Must().Contain("Stored new").Contain("Chores/FeedTheCat.").Contain("Chores/TakeTheCatToTheVet.");
 
       public class and_the_check_runs_again : at_version_1_before_a_member_of_each_was_renamed_or_removed
       {
@@ -35,13 +34,13 @@ public class When_samples_were_stored_at_other_serialized_data_versions : Given_
       }
    }
 
-   public class at_version_1_before_the_tommands_food_was_renamed_and_the_tommand_listed_has_no_food : When_samples_were_stored_at_other_serialized_data_versions
+   public class at_version_1_before_the_chores_food_was_renamed_and_the_chore_listed_has_no_food : When_samples_were_stored_at_other_serialized_data_versions
    {
       readonly string _failure;
 
-      public at_version_1_before_the_tommands_food_was_renamed_and_the_tommand_listed_has_no_food()
+      public at_version_1_before_the_chores_food_was_renamed_and_the_chore_listed_has_no_food()
       {
-         UpdateSample("Tessages/FeedTheCat", it => RenameMember(StoredAtVersion(it, 1)["Stored"]!.AsObject(), "Food", "Meal"));
+         UpdateSample("Chores/FeedTheCat", it => RenameMember(StoredAtVersion(it, 1)["Stored"]!["Chore"]!.AsObject(), "Food", "Meal"));
          _failure = GetCheckFailureMessage(feeding: new FeedTheCat(Tom, food: null));
       }
 
@@ -54,12 +53,12 @@ public class When_samples_were_stored_at_other_serialized_data_versions : Given_
 
       public at_no_version_which_is_below_the_minimum_the_domain_supports()
       {
-         UpdateSample("Tessages/FeedTheCat", it => it.Remove("SerializedDataVersions"));
+         UpdateSample("Chores/FeedTheCat", it => it.Remove("SerializedDataVersions"));
          _failure = GetCheckFailureMessage();
       }
 
       [XF] public void the_check_fails_naming_the_sample_and_the_version_it_was_stored_at() =>
-         _failure.Must().Contain("Stored at serialized data versions this build doesn't read").Contain("Tessages/FeedTheCat.").Contain($"stored at version 0 of {DomainAssemblyName}");
+         _failure.Must().Contain("Stored at serialized data versions this build doesn't read").Contain("Chores/FeedTheCat.").Contain($"stored at version 0 of {DomainAssemblyName}");
 
       [XF] public void the_failure_names_the_minimum_and_says_to_delete_the_sample() => _failure.Must().Contain("MinimumSupportedVersion = 1").Contain("Delete the sample");
    }
@@ -70,7 +69,7 @@ public class When_samples_were_stored_at_other_serialized_data_versions : Given_
 
       public at_a_later_version_than_the_build_declares()
       {
-         UpdateSample("Tessages/FeedTheCat", it => StoredAtVersion(it, 3));
+         UpdateSample("Chores/FeedTheCat", it => StoredAtVersion(it, 3));
          _failure = GetCheckFailureMessage();
       }
 
@@ -83,12 +82,5 @@ public class When_samples_were_stored_at_other_serialized_data_versions : Given_
    {
       sample["SerializedDataVersions"] = new JsonObject { [DomainAssemblyName] = version };
       return sample;
-   }
-
-   static void RenameMember(JsonObject holder, string member, string renamed)
-   {
-      var value = holder[member]!.DeepClone();
-      holder.Remove(member);
-      holder[renamed] = value;
    }
 }

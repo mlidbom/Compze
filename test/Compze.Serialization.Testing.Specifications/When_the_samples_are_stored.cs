@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Compze.Serialization.Testing.Specifications.TheConsumersDomain;
+using Compze.Serialization.Testing.Specifications.TheConsumersStores;
 
 namespace Compze.Serialization.Testing.Specifications;
 
@@ -13,7 +14,7 @@ public class When_the_samples_are_stored : Given_the_serialization_samples_of_a_
 
       public and_a_cats_sample_holds_its_name_under_a_member_the_snapshot_no_longer_has()
       {
-         UpdateSample("Snapshots/cat", it => RenameStoredMember(it, "Name", "Nom"));
+         UpdateSample("Snapshots/cat", it => RenameMember(it["Stored"]!.AsObject(), "Name", "Nom"));
          _failure = GetCheckFailureMessage();
       }
 
@@ -21,24 +22,24 @@ public class When_the_samples_are_stored : Given_the_serialization_samples_of_a_
 
       [XF] public void it_recommends_the_serialized_data_declarations_for_what_a_domain_database_stores() => _failure.Must().Contain("[RenamedFrom(").Contain("[RemovedMember(");
 
-      [XF] public void it_recommends_JsonPropertyName_for_a_snapshot_stored_in_json_files() => _failure.Must().Contain("persists in JSON files").Contain("[JsonPropertyName(");
+      [XF] public void it_adds_what_the_cat_store_says_of_changing_a_member() => _failure.Must().Contain(CatStore.Guidance);
    }
 
-   public class and_a_tommands_sample_holds_its_food_under_a_member_the_tommand_no_longer_has : When_the_samples_are_stored
+   public class and_a_chores_sample_holds_its_food_under_a_member_the_chore_no_longer_has : When_the_samples_are_stored
    {
       readonly string _failure;
 
-      public and_a_tommands_sample_holds_its_food_under_a_member_the_tommand_no_longer_has()
+      public and_a_chores_sample_holds_its_food_under_a_member_the_chore_no_longer_has()
       {
-         UpdateSample("Tessages/FeedTheCat", it => RenameStoredMember(it, "Food", "Fodder"));
+         UpdateSample("Chores/FeedTheCat", it => RenameMember(it["Stored"]!["Chore"]!.AsObject(), "Food", "Fodder"));
          _failure = GetCheckFailureMessage();
       }
 
-      [XF] public void the_check_fails_naming_the_sample_and_the_member() => _failure.Must().Contain("Don't read back").Contain("Tessages/FeedTheCat.").Contain("Fodder");
+      [XF] public void the_check_fails_naming_the_sample_and_the_member() => _failure.Must().Contain("Don't read back").Contain("Chores/FeedTheCat.").Contain("Fodder");
 
       [XF] public void it_recommends_the_serialized_data_declarations() => _failure.Must().Contain("[RenamedFrom(").Contain("[RemovedMember(");
 
-      [XF] public void it_recommends_nothing_for_json_files_which_store_no_tessage() => _failure.Must().NotContain("JSON files").NotContain("[JsonPropertyName(");
+      [XF] public void it_says_nothing_of_the_cat_store_whose_samples_all_read_back() => _failure.Must().NotContain(CatStore.Guidance);
    }
 
    public class and_a_cats_sample_holds_a_member_the_snapshot_names_as_removed : When_the_samples_are_stored
@@ -74,13 +75,13 @@ public class When_the_samples_are_stored : Given_the_serialization_samples_of_a_
       [XF] public void the_check_fails_naming_what_was_lost() => _failure.Must().Contain("Lost when read back").Contain("NameLength: stored 99, read back 3");
    }
 
-   public class and_a_tommands_sample_is_stored_as_a_type_id_that_maps_to_no_type : When_the_samples_are_stored
+   public class and_a_chores_sample_is_stored_as_a_type_id_that_maps_to_no_type : When_the_samples_are_stored
    {
       readonly string _failure;
 
-      public and_a_tommands_sample_is_stored_as_a_type_id_that_maps_to_no_type()
+      public and_a_chores_sample_is_stored_as_a_type_id_that_maps_to_no_type()
       {
-         UpdateSample("Tessages/FeedTheCat", it => it["StoredAs"] = it["StoredAs"]!.GetValue<string>().Replace(FeedTheCatTypeId, NoTypesId, StringComparison.Ordinal));
+         UpdateSample("Chores/FeedTheCat", it => it["StoredAs"] = it["StoredAs"]!.GetValue<string>().Replace(FeedTheCatTypeId, NoTypesId, StringComparison.Ordinal));
          _failure = GetCheckFailureMessage();
       }
 
@@ -104,20 +105,12 @@ public class When_the_samples_are_stored : Given_the_serialization_samples_of_a_
       readonly string _failure;
 
       public and_a_value_of_a_shape_no_sample_has_is_listed() =>
-         _failure = GetCheckFailureMessage(listMore: it => it.Snapshot<Cat, CatSnapshot>("cat", new CatSnapshot(new(Guid.NewGuid()), "Felix", nickname: null, collar: "blue", toys: [new Toy("yarn", squeak: "eek")], favourite: new Toy("bone", squeak: "eek"), livesLeft: 7)));
+         _failure = GetCheckFailureMessage(listMore: it => it.Cat("cat", new CatSnapshot(new(Guid.NewGuid()), "Felix", nickname: null, collar: "blue", toys: [new Toy("yarn", squeak: "eek")], favourite: new Toy("bone", squeak: "eek"), livesLeft: 7)));
 
       [XF] public void it_stores_a_sample_of_it_beside_the_one_stored() => GetStoredSampleNames().Count(it => it == "Snapshots/cat").Must().Be(2);
 
-      [XF] public void the_check_fails_listing_that_sample_alone() => _failure.Must().Contain("Stored new").NotContain("Tessages/FeedTheCat.");
+      [XF] public void the_check_fails_listing_that_sample_alone() => _failure.Must().Contain("Stored new").NotContain("Chores/FeedTheCat.");
 
       [XF] public void a_member_it_leaves_without_a_value_is_guarded_by_the_sample_stored_before() => _failure.Must().NotContain("Members no sample holds a value in");
-   }
-
-   static void RenameStoredMember(JsonObject sample, string member, string renamed)
-   {
-      var stored = sample["Stored"]!.AsObject();
-      var value = stored[member]!.DeepClone();
-      stored.Remove(member);
-      stored[renamed] = value;
    }
 }

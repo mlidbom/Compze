@@ -1,4 +1,5 @@
 using Compze.Serialization.Testing.Specifications.TheConsumersDomain;
+using Compze.Serialization.Testing.Specifications.TheConsumersStores;
 
 namespace Compze.Serialization.Testing.Specifications;
 
@@ -7,7 +8,7 @@ public class When_a_classes_snapshots_are_listed_by_its_TypeId_and_its_assembly_
    readonly string _failure;
 
    public When_a_classes_snapshots_are_listed_by_its_TypeId_and_its_assembly_is_declared_to_no_type_map() =>
-      _failure = Invoking(() => ISerializationSamples.FromFolder(SamplesFolder.FullName, [typeof(Cat).Assembly], stores => stores.MemoryImageStateStore()).Snapshot<Cat, CatSnapshot>(TomsSnapshot))
+      _failure = Invoking(() => ISerializationSamples.FromFolder(SamplesFolder.FullName, [typeof(Cat).Assembly], stores => stores.CatStore()).Cat(TomsSnapshot))
                    .Must().Throw<Exception>().Which.Message;
 
    [XF] public void listing_it_fails_naming_the_class() => _failure.Must().Contain(typeof(Cat).FullName!);

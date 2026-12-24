@@ -12,6 +12,7 @@
    </ItemGroup>
    <ItemGroup>
       <ProjectReference Include="..\Compze.Abstractions.Specifications\Compze.Abstractions.Specifications.csproj" />
+      <ProjectReference Include="..\Compze.DocumentDb.Testing.Specifications\Compze.DocumentDb.Testing.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Internals.Testing.Specifications\Compze.Internals.Testing.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Internals.SystemBX.Tests\Compze.Internals.SystemBX.Tests.csproj" />
       <ProjectReference Include="..\Compze.Serialization.Testing.Specifications\Compze.Serialization.Testing.Specifications.csproj" />
@@ -19,6 +20,7 @@
       <ProjectReference Include="..\Compze.StoredFormats.Specifications\Compze.StoredFormats.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.InternalSpecifications\Compze.Tessaging.InternalSpecifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.Specifications\Compze.Tessaging.Specifications.csproj" />
+      <ProjectReference Include="..\Compze.Tessaging.Testing.Specifications\Compze.Tessaging.Testing.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Tests.AcrossMachines.Lab\Compze.Tests.AcrossMachines.Lab.csproj" />
       <ProjectReference Include="..\Compze.Tests.Benchmarks\Compze.Tests.Benchmarks.csproj" />
       <ProjectReference Include="..\Compze.Tests.Common\Compze.Tests.Common.csproj" />
@@ -26,8 +28,10 @@
       <ProjectReference Include="..\Compze.Tests.Performance.Internals\Compze.Tests.Performance.Internals.csproj" />
       <ProjectReference Include="..\Compze.Tests.ScratchPad\Compze.Tests.ScratchPad.csproj" />
       <ProjectReference Include="..\Compze.Tests.Unit\Compze.Tests.Unit.csproj" />
+      <ProjectReference Include="..\Compze.Teventive.MemoryImageStateStore.Testing.Specifications\Compze.Teventive.MemoryImageStateStore.Testing.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Teventive.Specifications\Compze.Teventive.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Teventive.TeventStore.InternalSpecifications\Compze.Teventive.TeventStore.InternalSpecifications.csproj" />
+      <ProjectReference Include="..\Compze.Teventive.TeventStore.Testing.Specifications\Compze.Teventive.TeventStore.Testing.Specifications.csproj" />
       <ProjectReference Include="..\..\src\Compze.Tessaging.Abstractions.Analyzers\Compze.Tessaging.Abstractions.Analyzers.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive.CodeFixes\Compze.Teventive.CodeFixes.csproj" />

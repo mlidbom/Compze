@@ -1,4 +1,5 @@
 using Compze.Serialization.Testing.Specifications.TheConsumersDomain;
+using Compze.Serialization.Testing.Specifications.TheConsumersStores;
 
 namespace Compze.Serialization.Testing.Specifications;
 
@@ -7,8 +8,8 @@ public class When_the_stored_classes_are_named_by_their_assembly_and_no_type_ids
    readonly string _failure;
 
    public When_the_stored_classes_are_named_by_their_assembly_and_no_type_ids_are_declared() =>
-      _failure = Invoking(() => ISerializationSamples.FromFolder(SamplesFolder.FullName, [typeof(Cat).Assembly], stores => stores.MemoryImageStateStore().TeventStore().Tessaging().DocumentDb())
-                                                     .Snapshot<Cat, CatSnapshot>("cat", TomsSnapshot)
+      _failure = Invoking(() => ISerializationSamples.FromFolder(SamplesFolder.FullName, [typeof(Cat).Assembly], stores => stores.CatStore().ChoreQueue())
+                                                     .Cat("cat", TomsSnapshot)
                                                      .AssertEachReadsBack())
                    .Must().Throw<Exception>().Which.Message;
 
@@ -18,5 +19,5 @@ public class When_the_stored_classes_are_named_by_their_assembly_and_no_type_ids
       ReadSample("Snapshots/cat").ContainsKey("SerializedDataVersions").Must().BeFalse();
 
    [XF] public void the_check_fails_naming_each_class_of_the_assembly_with_no_value_listed() =>
-      _failure.Must().Contain(typeof(AnimalTevent.Born).FullName!).Contain(typeof(FeedTheCat).FullName!);
+      _failure.Must().Contain(typeof(FeedTheCat).FullName!).Contain(typeof(TakeTheCatToTheVet).FullName!);
 }
