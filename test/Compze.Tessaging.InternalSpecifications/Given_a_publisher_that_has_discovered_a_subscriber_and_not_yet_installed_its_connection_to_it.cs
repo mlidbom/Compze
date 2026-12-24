@@ -10,7 +10,6 @@ using Compze.Tessaging.Peers._private;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging._private.Routing;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Tasks;

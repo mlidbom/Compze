@@ -7,7 +7,6 @@ using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.Peers;
 using Compze.Tessaging.Peers._private;
 using Compze.Tessaging.TessageBus._private.Outbox;
-using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.TypeIdentifiers;

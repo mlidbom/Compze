@@ -1,5 +1,4 @@
 using Compze.Tessaging.Endpoints;
-using Compze.Tessaging._private.Routing;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Peers._private;
 

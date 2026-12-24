@@ -4,7 +4,6 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Peers;
-using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging.TessageTypes;

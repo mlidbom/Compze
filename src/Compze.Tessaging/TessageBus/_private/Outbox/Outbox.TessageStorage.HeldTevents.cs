@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using Compze.Contracts;
 using Compze.Internals.TransactionsBX;
-using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Peers;
 using Compze.Tessaging.Peers._private;
 using Compze.Tessaging._internal.SqlLayer;
@@ -16,7 +15,7 @@ partial class Outbox
 {
    ///<summary>The tevents held for required peers: see<br/>
    /// <c>src/Compze.Tessaging/dev_docs/holding-exactly-once-tevents-for-required-peers.md</c>.</summary>
-   internal partial class TessageStorage
+   partial class TessageStorage
    {
       ///<summary>Maximum held tevents resolved in one transaction, which holds the numbering's lock: as many as a round numbers rows.</summary>
       const int MaxHeldTeventsPerBatch = 500;

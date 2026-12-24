@@ -2,7 +2,6 @@ using Compze.Internals.SystemBX.CollectionsBX.GenericBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading;
-using Compze.Tessaging.Peers._internal;
 
 namespace Compze.Tessaging.Peers._private;
 

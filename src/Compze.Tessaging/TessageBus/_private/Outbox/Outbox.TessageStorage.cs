@@ -18,7 +18,7 @@ namespace Compze.Tessaging.TessageBus._private.Outbox;
 // ReSharper disable once ClassCannotBeInstantiated rider is plain confused
 partial class Outbox
 {
-   internal partial class TessageStorage : ITessageStorage
+   partial class TessageStorage : ITessageStorage
    {
       // ReSharper disable once MemberHidesStaticFromOuterClass
       internal static void RegisterWith(IComponentRegistrar registrar)

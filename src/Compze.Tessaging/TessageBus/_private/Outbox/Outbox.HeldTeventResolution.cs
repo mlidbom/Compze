@@ -1,6 +1,5 @@
 using Compze.Internals.Logging;
 using Compze.Tessaging.Peers;
-using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 using Compze.TypeIdentifiers;
