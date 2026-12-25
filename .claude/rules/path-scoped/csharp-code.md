@@ -74,18 +74,20 @@ This codebase uses **default interface methods and extension methods extensively
 
 **Always check interfaces for default method implementations AND extension methods** before assuming a method doesn't exist or writing workarounds.
 
+For example, in Compze.Threading's `IAwaitableCriticalSection`:
+
 ```csharp
-// Abstract — the only members implementors need to provide
-IDisposable TakeReadLock(TimeSpan? timeout = null);
-IDisposable TakeUpdateLock(TimeSpan? timeout = null);
+// Abstract — implementors must provide these
+IReadLock TakeReadLock(CancellationToken cancellationToken = default, LockTimeout? timeout = null);
+IUpdateLock TakeUpdateLock(CancellationToken cancellationToken = default, LockTimeout? timeout = null);
 
 // Default — delegates Action overload to Func overload
-unit Read(Action action, TimeSpan? timeout = null) => Read(action.ToFunc(), timeout);
+Unit Update(Action action, CancellationToken cancellationToken = default, LockTimeout? timeout = null) => Update(action.ToFunc(), cancellationToken, timeout);
 
 // Default — delegates to abstract TakeReadLock
-TReturn Read<TReturn>(Func<TReturn> func, TimeSpan? timeout = null)
+TReturn Read<TReturn>(Func<TReturn> func, CancellationToken cancellationToken = default, LockTimeout? timeout = null)
 {
-   using(TakeReadLock(timeout)) return func();
+   using(TakeReadLock(cancellationToken, timeout)) return func();
 }
 ```
 
