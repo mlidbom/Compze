@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.TeventStore.Typermedia will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.123.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.122.0-alpha
 
 - **Requires Compze.Tessaging 0.121.0-alpha (was 0.120.0-alpha).** Nothing else changed in this package.

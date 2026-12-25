@@ -4,6 +4,13 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MemoryPack will be
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.123.0-alpha
+
+- **`UseMemoryPackCache` is called where the classes are declared,** since Compze.Teventive.MemoryImageStateStore's
+  `StoreInDomainDatabase` and `StoreInJsonFiles` now declare them:
+  `store.StoreInDomainDatabase(database => database.UseMemoryPackCache(cacheFolder).Taggregate(dependencies => new Vocab(dependencies)))`.
+  This package's own API and the caches it has written are unchanged. A store that uses both storages can have a cache for each.
+
 ## 0.122.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
