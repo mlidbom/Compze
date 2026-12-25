@@ -15,7 +15,7 @@ using static System.Console;
 // ReSharper disable UnusedType.Local
 // ReSharper disable PartialTypeWithSinglePart
 
-namespace Website.Teventive.Taggregates
+namespace Compze.Documentation.Teventive.Taggregates
 {
    namespace TeventNaming
    {

@@ -10,7 +10,7 @@ using static System.Console;
 // ReSharper disable RedundantAssignment
 
 // ReSharper disable once CheckNamespace
-namespace Website.Teventive.Taggregates.InheritingTaggregates;
+namespace Compze.Documentation.Teventive.Taggregates.InheritingTaggregates;
 
 #region noises1
 interface IAnimalTevent : ITaggregateTevent

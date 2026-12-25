@@ -4,7 +4,7 @@ using Compze.SerializedData;
 // ReSharper disable UnusedType.Global
 // ReSharper disable UnusedMember.Global
 
-//The website's assembly declares the version of the example below. An application's assembly declares its own.
+//This assembly, of Compze's documentation examples, declares the version of the example below. An application's assembly declares its own.
 #region version
 [assembly: SerializedDataVersion(2)]
 #endregion

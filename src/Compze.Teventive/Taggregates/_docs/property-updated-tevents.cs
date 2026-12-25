@@ -7,7 +7,7 @@ using static System.Console;
 // ReSharper disable UnusedType.Global
 // ReSharper disable UnusedMember.Global
 
-namespace Website.Teventive.Taggregates
+namespace Compze.Documentation.Teventive.Taggregates
 {
    namespace UserTeventsWithoutEmail
    {
