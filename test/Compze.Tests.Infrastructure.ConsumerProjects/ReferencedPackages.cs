@@ -19,8 +19,6 @@ namespace Compze.Tests.Infrastructure.ConsumerProjects;
 /// </remarks>
 public sealed class ReferencedPackages
 {
-   //review-naming: ReferencedPackages, which a ConsumerProject is given; named for what referencing Compze's packages gives a project.
-
    /// <summary>The id of the warning a compiler gives where an analyzer throws, in place of what the analyzer would have reported.</summary>
    const string AnalyzerExceptionDiagnosticId = "AD0001";
 

@@ -208,7 +208,7 @@ timeout that must fire.
   the consumer used. A consumer passes `clock.GetUtcNow().AddHours(1)` as it is, an instant
   can't be given in the wrong kind, and the `Kind` assertions go. `ITaggregateTevent` has carried a `todo` asking for this
   since before this work. The SQL layers go on storing UTC `DateTime`s, converting at their boundary. `Utc` leaves the
-  snames, which become `review-naming:` choices.
+  snames.
 - **Cost:** more breaking change in the same releases: Teventive, Tessaging.Abstractions and Tessaging's administration.
 
 ### 5. Truncating to whole microseconds

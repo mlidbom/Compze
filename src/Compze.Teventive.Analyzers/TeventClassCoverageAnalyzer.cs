@@ -17,7 +17,6 @@ namespace Compze.Teventive.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TeventClassCoverageAnalyzer : DiagnosticAnalyzer
 {
-   //review-naming: CompzeTeventive0015, new: the id of the warning, after the other warnings of the structure of a taggregate's tevents.
    /// <summary>The id of the warning of a tevent interface that no class implements, which Compze.Teventive.CodeFixes' code fix fixes.</summary>
    internal const string MissingTeventClassId = "CompzeTeventive0015";
 

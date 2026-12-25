@@ -14,7 +14,6 @@ namespace Compze.Teventive.CodeFixes;
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(TeventReferenceCodeFix))]
 public sealed class TeventReferenceCodeFix : CodeFixProvider
 {
-   //review-naming: TeventReferenceCodeFix, the code fix for a shortened reference to a nested tevent interface.
    const string Title = "Write the tevent interface's whole nesting";
 
    static readonly SymbolDisplayFormat FullyQualified = SymbolDisplayFormat.FullyQualifiedFormat.AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);

@@ -60,7 +60,6 @@ The sections below are the record as the work ran, in the tense they were writte
   READMEs that describe them, the live documents in `dev_docs` that mention them, and a changelog entry per package,
   `src/<PackageId>/changelog-entries/standard-terminology-renames.md`, that lists each old and new sname for consumers.
   Released changelog sections, documents under `DONE` and memories stay as history.
-- **A `review-naming:` comment on a sname Magnus has now decided is deleted.**
 
 ## Terms: one for each concept
 

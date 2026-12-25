@@ -163,8 +163,6 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    {
       get
       {
-         //review-naming: UtcNow, as DateTimeOffset.UtcNow, which it stands in for in a taggregate. Proposed by compze-owner-rep, and
-         //   approved by Magnus, on topic 12619393507348299455b158a4c712a1.
          return new DateTimeOffset(_dependencies.Clock.GetUtcNow().UtcDateTime.TruncateToMicroseconds());
       }
    }

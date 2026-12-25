@@ -9,9 +9,6 @@ namespace Compze.Teventive.Analyzers._private;
 /// </summary>
 static class TeventStructureRule
 {
-   //review-naming: CompzeTeventive0001 to CompzeTeventive0012, the ids of the warnings, which a consumer sees in the build's log, in the IDE,
-   //   and in a #pragma or an .editorconfig line that turns one off. Chosen without asking, after CompzeThreading1001's pattern. A rule
-   //   that survived Magnus's review retained its id. A new rule received a new id; 0006 and 0008, replaced and dropped, are retired.
    const string Category = "Design";
    const string TeventStructurePageUrl = "https://compze.net/Compze/Teventive/Taggregates/_docs/tevent-structure.html";
 

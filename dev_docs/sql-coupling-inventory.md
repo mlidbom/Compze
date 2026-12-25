@@ -33,8 +33,8 @@ Magnus's decisions, each on a topic of its own, 2026-12-19:
   any significant further splitting".
 - **What it is for:** public, but "specifically for implementing storage for Compze components": "It is not truly a general
   use thing, it is for building the next thing usable by compze, or to enable moving out the tevent store, memory image
-  store, document db etc". Its README says so. So the members the backends use are published largely as they are, with
-  `review-naming:` on doubtful names, rather than redesigned first.
+  store, document db etc". Its README says so. So the members the backends use are published largely as they are,
+  rather than redesigned first.
 - **The durable-resource registry is dropped:** topic
   [Compze.Sql blocker: where the durable-resource registry lives](cloyt:topic?id=879420b864a944ef866a51959d33be69).
 - **Its log lines stay, through one static setting in Compze.Sql** that Compze's SQL backends point at Compze's log as they

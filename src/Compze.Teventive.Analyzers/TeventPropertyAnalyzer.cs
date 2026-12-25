@@ -12,7 +12,6 @@ namespace Compze.Teventive.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TeventPropertyAnalyzer : DiagnosticAnalyzer
 {
-   //review-naming: CompzeTeventive0016, new: the id of the warning, after the other warnings of the structure of a taggregate's tevents.
    const string PropertyRestorationWarningTitle = "A tevent class's property is not read back when a stored or sent tevent is read";
 
    static readonly DiagnosticDescriptor ExplicitInterfaceProperty = TeventStructureRule.Warning(

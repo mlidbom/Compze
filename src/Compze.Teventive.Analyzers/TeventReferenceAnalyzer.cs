@@ -12,7 +12,6 @@ namespace Compze.Teventive.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TeventReferenceAnalyzer : DiagnosticAnalyzer
 {
-   //review-naming: TeventReferenceAnalyzer and CompzeTeventive0017, the warning about how a consumer refers to a nested tevent interface.
    internal const string ShortenedReferenceId = "CompzeTeventive0017";
 
    static readonly DiagnosticDescriptor ShortenedReference = TeventStructureRule.Warning(

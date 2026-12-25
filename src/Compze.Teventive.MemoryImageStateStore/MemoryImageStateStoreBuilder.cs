@@ -148,7 +148,6 @@ public sealed class MemoryImageStateStoreBuilder
    /// <see cref="StoreInJsonFiles"/>.</remarks>
    public MemoryImageStateStoreBuilder HoldInMemoryOnly(Action<ITaggregateClassesBuilder> declare)
    {
-      //review-naming: HoldInMemoryOnly, for a store with no storage, which until 2026-12-25 was a store that declared none.
       State.Assert(_inMemoryOnly == null, () => "That the memory image state store holds its taggregates in memory only is declared twice. Declare all its classes together.");
       _inMemoryOnly = new TaggregateClassesBuilder(_declarations, "memory only");
       declare(_inMemoryOnly);

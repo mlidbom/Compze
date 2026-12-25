@@ -13,9 +13,6 @@ namespace Compze.Teventive.MemoryImageStateStore;
 /// <c>static ITaggregateClassesBuilder DeclareVocabs(this ITaggregateClassesBuilder classes) =&gt; classes.Taggregate(dependencies =&gt; new Vocab(dependencies))</c>.</remarks>
 public interface ITaggregateClassesBuilder
 {
-   //review-naming: ITaggregateClassesBuilder, what TaggregateRowsBuilder, TaggregateFilesBuilder and MemoryImageStateStoreBuilder.HoldInMemoryOnly
-   //   have in common: declaring taggregate classes and their indexes.
-
    ///<summary>Declares that the store persists the taggregate class that <paramref name="createEmpty"/> builds new, empty instances of,<br/>
    /// passed the container's <see cref="TaggregateDependencies"/>, for the store to restore from snapshots and to create:<br/>
    /// <c>database.Taggregate(dependencies =&gt; new Vocab(dependencies))</c>. The class and its snapshot type are inferred from the instances it builds.</summary>

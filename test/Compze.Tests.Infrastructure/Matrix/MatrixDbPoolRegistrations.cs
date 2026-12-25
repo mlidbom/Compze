@@ -13,7 +13,6 @@ namespace Compze.Tests.Infrastructure.Matrix;
 ///<summary>Selects the current row's database pool for a standalone container or a shared root.</summary>
 public static class MatrixDbPoolRegistrations
 {
-   //review-naming: MatrixDbPoolRegistrations in the suite's matrix composition.
    extension(IComponentRegistrar @this)
    {
       ///<summary>Installs the active row's database pool the first time a root needs pooled storage. Clones reuse that selection.</summary>
