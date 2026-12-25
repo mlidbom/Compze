@@ -1,5 +1,5 @@
 // ReSharper disable ClassNeverInstantiated.Global
-namespace Website.Teventive.Taggregates;
+namespace Compze.Documentation.Teventive.Taggregates;
 
 #pragma warning disable CA1812
 

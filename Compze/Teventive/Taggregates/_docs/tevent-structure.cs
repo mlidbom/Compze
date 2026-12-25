@@ -8,7 +8,7 @@ using Compze.Teventive.Taggregates.Tevents;
 // ReSharper disable UnusedMember.Global
 
 // ReSharper disable once CheckNamespace
-namespace Website.Teventive.Taggregates.TeventStructure
+namespace Compze.Documentation.Teventive.Taggregates.TeventStructure
 {
    #region hierarchy
    interface IUserTevent : ITaggregateTevent

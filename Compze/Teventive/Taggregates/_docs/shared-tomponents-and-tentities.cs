@@ -14,7 +14,7 @@ using static System.Console;
 // ReSharper disable UnusedType.Global
 
 // ReSharper disable once CheckNamespace
-namespace Website.Teventive.Taggregates.SharedTomponentsAndTentities;
+namespace Compze.Documentation.Teventive.Taggregates.SharedTomponentsAndTentities;
 
 #region IPriceTevent
 interface IPriceTevent : ITevent

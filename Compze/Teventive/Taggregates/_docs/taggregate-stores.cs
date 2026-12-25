@@ -25,7 +25,7 @@ using Compze.UnitOfWork;
 // ReSharper disable UnusedMember.Global
 
 // ReSharper disable once CheckNamespace
-namespace Website.Teventive.Taggregates.TaggregateStores;
+namespace Compze.Documentation.Teventive.Taggregates.TaggregateStores;
 
 #region tevents
 interface IUserTevent : ITaggregateTeventWithIdentity
@@ -100,8 +100,7 @@ class UserSnapshot(EntityId id, string email)
 }
 #endregion
 
-//The website's assembly declares the mapper of Tessaging's examples as its one AssemblyTypeMapper. An application's assembly
-//   declares its own: [assembly: AssemblyTypeMapper(typeof(UserTypeMappings))].
+//An application's assembly declares its type mapper: [assembly: AssemblyTypeMapper(typeof(UserTypeMappings))].
 #region type-mappings
 class UserTypeMappings : IAssemblyTypeMapper
 {
