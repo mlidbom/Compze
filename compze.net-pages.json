@@ -1,0 +1,11 @@
+{
+  "pages": {
+    "Compze/Teventive/Taggregates/_docs": "src/Compze.Teventive/Taggregates/_docs",
+    "docs/serialized-data": "_docs/serialized-data",
+    "docs/type-ids.cs": "_docs/type-ids.cs",
+    "docs/type-ids.md": "_docs/type-ids.md"
+  },
+  "moved": {
+    "/Compze/TypeIdentifiers/_docs/type-ids.html": "/docs/type-ids.html"
+  }
+}
