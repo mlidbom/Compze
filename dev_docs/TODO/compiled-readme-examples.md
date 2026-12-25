@@ -31,4 +31,4 @@ Compze.Internals.Logging.Serilog.
   avoids a dependency, and can be a DevScripts command.
 - **Examples that aren't real code now** have to become real code, such as those that elide a class's body with `/**/`
   or use an undefined `ready`. Some may read worse as complete code; decide one by one.
-- **The website** (`src/Websites/Website/`): whether its pages' examples come from the same source.
+- **The pages on compze.net** (the `_docs/` folders): whether their examples come from the same source.

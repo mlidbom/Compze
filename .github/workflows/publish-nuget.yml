@@ -18,6 +18,8 @@ on:
     secrets:
       NUGET_FEED_KEY:
         required: false
+      COMPZE_NET_PUBLISHING_KEY:
+        required: false
 
 permissions:
   contents: read
@@ -152,35 +154,13 @@ jobs:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: .github/scripts/Publish-ReleaseArtifact.ps1 -Directory release -To NuGetOrg
 
-  # Builds compze.net once the shared feed serves the release, whatever nuget-org did: nuget.org has locked the account
-  # since 2026-12-10, and waiting for nuget-org left compze.net unpublished from then on.
-  website:
+  # compze.net describes the release once consumers can restore it, whatever nuget-org did: nuget.org has locked the account since
+  # 2026-12-10, and waiting for nuget-org left compze.net unpublished from then on. The workflow is Compze.Website's, whose README.md
+  # says what it does.
+  pages:
     needs: shared-feed
-    concurrency:
-      group: publish-compze-net
-      queue: max
-    runs-on: windows-latest
     permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: '11.0.x'
-      - name: Build compze.net from the released commit
-        shell: pwsh
-        run: |
-          dotnet tool install --global docfx --version 2.81.0
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Import-Module ./DevScripts/Compze.psm1 -DisableNameChecking
-          C-Build-Website
-          exit $LASTEXITCODE
-      # The key may update the Worker that serves compze.net, and nothing else in the Cloudflare account.
-      - name: Publish compze.net
-        shell: pwsh
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.COMPZE_NET_PUBLISHING_KEY }}
-        run: .github/scripts/Publish-Website.ps1
+      contents: write # For the branch published-pages
+    uses: mlidbom/Compze.Website/.github/workflows/publish.yml@main
+    secrets:
+      publishing-key: ${{ secrets.COMPZE_NET_PUBLISHING_KEY }}

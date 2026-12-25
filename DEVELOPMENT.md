@@ -108,9 +108,13 @@ If performance tests are failing:
 
 ## Contributing Documentation
 
-The documentation website is in the `Website/` directory and uses DocFX.
+Compze's pages on [compze.net](https://compze.net/) are in the `_docs/` folders, beside the code they document:
+[Documentation-CoLocation.README.md](src/Documentation-CoLocation.README.md) describes how. `C-Build-Website -Serve` builds the site
+with your changes, and shows it.
 
-See `Website/README.md` for instructions on building and running the documentation locally.
+The rest of the site, such as its front page, Concepts and the navigation, is in
+[Compze.Website](https://github.com/mlidbom/Compze.Website), and the pages on Tessaging and Typermedia are in
+[Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging).
 
 ## Additional Resources
 

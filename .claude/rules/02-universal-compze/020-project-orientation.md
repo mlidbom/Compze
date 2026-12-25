@@ -29,7 +29,7 @@ A .NET framework for building expressive domains through:
 - **Persistence**: Pluggable (SQL Server, PostgreSQL, MySQL)
 - **Serialization**: Compze's serializer, on System.Text.Json
 - **Transport**: Pluggable (named pipes, TCP)
-- **Documentation**: DocFX (site in `src/Websites/Website/`)
+- **Documentation**: Compze's pages on compze.net, in `_docs/` folders; the repository mlidbom/Compze.Website builds the site
 - **Development Tools**: PowerShell module (`DevScripts/Compze.psm1`)
 
 ## Documentation

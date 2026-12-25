@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+   <!-- Compiles the example code of Compze's pages on compze.net, which is beside them in the _docs folders, so that a change to the API
+        that breaks an example breaks the build. It has nothing to run. -->
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <IsPackable>false</IsPackable>
+      <IsTestProject>false</IsTestProject>
+   </PropertyGroup>
+   <ItemGroup>
+      <Compile Include="..\..\_docs\**\*.cs" LinkBase="Examples" />
+      <Compile Include="..\..\src\Compze.*\**\_docs\**\*.cs" Exclude="..\..\src\**\bin\**;..\..\src\**\obj\**" LinkBase="Examples" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="$(CompzeDependencyInjectionVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="$(CompzeTypeIdentifiersDependencyInjectionVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Abstractions" Version="$(CompzeAbstractionsVersion)" />
+      <PackageReference Include="Compze.SerializedData" Version="$(CompzeSerializedDataVersion)" />
+      <PackageReference Include="Compze.Sql.PostgreSql" Version="$(CompzeInternalsSqlVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Tessaging" Version="$(CompzeTessagingVersion)" />
+      <PackageReference Include="Compze.Tessaging.PostgreSql" Version="$(CompzeTessagingVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore\Compze.Teventive.MemoryImageStateStore.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.PostgreSql\Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore\Compze.Teventive.TeventStore.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.PostgreSql\Compze.Teventive.TeventStore.PostgreSql.csproj" />
+   </ItemGroup>
+</Project>

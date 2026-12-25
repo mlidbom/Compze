@@ -129,8 +129,9 @@ Tessaging left Compze on 2026-12-24, into [mlidbom/Compze.Tessaging](https://git
 three SQL layers, Compze.Tessaging.Hosting.Testing, Compze.Hosting and Compze.Hosting.Testing. Compze released them last at 0.116.0-alpha, and takes
 them at `CompzeTessagingVersion`. First every coupling to the stores was cut, so that Tessaging knows no taggregate and no store.
 
-Compze is left with Teventive, its two taggregate stores and the document db, the AccountManagement sample and compze.net. Tessaging's pages stay on
-compze.net, in `src/Websites/Website/docs`, their example code compiled against its packages. The stores' specifications that need an endpoint
+Compze is left with Teventive, its two taggregate stores and the document db, and the AccountManagement sample. The website, compze.net, left on 2026-12-25,
+into [mlidbom/Compze.Website](https://github.com/mlidbom/Compze.Website), which builds it from the pages that each fproj publishes: Tessaging's
+are in Compze.Tessaging, and those on Teventive, type ids and serialized data in Compze. The stores' specifications that need an endpoint
 compose it with Compze.Tests.Infrastructure.Endpoints.
 
 ## What stayed in Compze for a while

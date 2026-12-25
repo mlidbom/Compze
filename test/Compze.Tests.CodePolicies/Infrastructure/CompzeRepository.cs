@@ -64,7 +64,7 @@ static class CompzeRepository
    ///<summary>The names of the projects <paramref name="folder"/> holds in the repository's flat layout — <c>folder/Name/Name.csproj</c>,
    /// one top-level directory per project.</summary>
    ///<remarks>Projects nested deeper than that are deliberately skipped. They are the build's own scaffolding — the solution-structure
-   /// validators, the website, the msbuild tasks — not Compze libraries, and the code policies neither load nor govern them.</remarks>
+   /// validators, the msbuild tasks — not Compze libraries, and the code policies neither load nor govern them.</remarks>
    static IEnumerable<string> GetProjectNamesInFolder(string folder) =>
       ProjectPaths.Select(path => path.Split('/'))
                   .Where(segments => segments.Length == 3

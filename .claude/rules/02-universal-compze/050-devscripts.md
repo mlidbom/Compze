@@ -15,7 +15,7 @@ Discover all commands: `C-Get-Commands` or `C-<Tab>` in PowerShell.
 |---------|---------|
 | `C-Test` | Build + run the tests, skipping each test assembly unchanged since it passed (`-All` runs all); `-Filter` for a subset, `-Combinations` for chosen pluggable components, `-ShowOutput` for what the passing tests wrote |
 | `C-Build` | Build the solution, and count the warnings in every project, compiled or not; `-MaxCpuCount` sets its MSBuild nodes, 8 by default, as on every command that builds |
-| `C-Build-Website` | Build the website with DocFX; fails, listing them, on any DocFX warning |
+| `C-Build-Website` | Build compze.net with this checkout's pages; fails, listing them, on broken links in them; `-Serve` shows it |
 | `C-Clean` | Deep clean the solution |
 | `C-Create-Project` | Create new projects with proper structure |
 | `C-Delete-Project` | Delete a project |

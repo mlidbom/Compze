@@ -1,4 +1,0 @@
-# Pages that have moved, as Cloudflare's _redirects file has them: Publish-Website.ps1 adds these lines to it. Published packages link to the
-# old addresses, in their changelogs and in their warnings' help links.
-/Compze/Tessaging/_docs/* /docs/tessaging/:splat 301
-/Compze/Tessaging/Typermedia/_docs/* /docs/typermedia/:splat 301

@@ -10,7 +10,7 @@ using Compze.SerializedData;
 #endregion
 
 // ReSharper disable once CheckNamespace
-namespace Website.SerializedData.SerializedDataVersions;
+namespace Compze.Documentation.SerializedData.SerializedDataVersions;
 
 #region renamed
 public class Receipt

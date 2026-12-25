@@ -56,9 +56,6 @@
     <File Path="src/TestUsingPluggableComponentCombinations" />
     <File Path="src/TestUsingPluggableComponentCombinations.example" />
   </Folder>
-  <Folder Name="/_Websites/">
-    <Project Path="src/Websites/Website/Website.csproj" />
-  </Folder>
   <Folder Name="/~DevScripts Tooling/">
     <Project Path="DevScripts/DevScripts.Specifications/DevScripts.Specifications.csproj" />
     <Project Path="DevScripts/ScriptScenarios/ScriptScenarios.csproj" />
@@ -114,6 +111,7 @@
     <Project Path="test/Compze.Tests.CodePolicies/Compze.Tests.CodePolicies.csproj" />
     <Project Path="test/Compze.Tests.Benchmarks/Compze.Tests.Benchmarks.csproj" />
     <Project Path="test/Compze.Tests.Common/Compze.Tests.Common.csproj" />
+    <Project Path="test/Compze.Tests.DocumentationExamples/Compze.Tests.DocumentationExamples.csproj" />
     <Project Path="test/Compze.Tests.Infrastructure/Compze.Tests.Infrastructure.csproj" />
     <Project Path="test/Compze.Tests.Infrastructure.ConsumerProjects/Compze.Tests.Infrastructure.ConsumerProjects.csproj" />
     <Project Path="test/Compze.Tests.Infrastructure.Endpoints/Compze.Tests.Infrastructure.Endpoints.csproj" />

@@ -9,7 +9,7 @@ forwarded by compze-agent-rep): build levels 1 and 2 below, and not 3 or 4. Both
 
 1. **`ExecuteAsync` beside each `Execute`,** on `IIndependentLocalTypermediaNavigator` and
    `ILocalTypermediaNavigatorSession`, with `Execute`'s semantics. Documented in "Typermedia in one process"
-   (`src/Websites/Website/docs/typermedia/in-one-process.md`).
+   (`src/Compze.Tessaging/Typermedia/_docs/in-one-process.md` in Compze.Tessaging).
 2. **`GetForUpdateAsync` and `TryGetForUpdateAsync` on `ITaggregateStoreUpdater`,** which wait without blocking a thread
    while another unit of work holds the taggregate:
    - the memory image state store waits for its lock of the taggregate with `SemaphoreSlim.WaitAsync`, and reads nothing;

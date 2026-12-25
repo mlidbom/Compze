@@ -1,9 +1,0 @@
-# The per-project junctions Ensure-CoLocatedDocsJunctions.ps1 creates to bring co-located _docs into DocFX's content cone
-Compze/
-
-# DocFX build output
-_site/
-obj/
-
-# What wrangler writes when it serves the site on this machine: its cache holds the location of the connection
-.wrangler/

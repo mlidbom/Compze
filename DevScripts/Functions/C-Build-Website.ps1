@@ -1,57 +1,43 @@
-# NOTE: Scripts that make changes should NOT log everything they do. They should only write output if something goes wrong.
 function C-Build-Website {
     <#
     .SYNOPSIS
-    Builds the website with DocFX, and fails, listing them, when DocFX reports any warning
+    Builds compze.net with this checkout's pages, and fails, listing them, on broken links in them
 
     .DESCRIPTION
-    For checking a change to the documentation in one step.
+    For checking a change to this repository's pages, the _docs folders, before it is published. Takes them as they are
+    in the checkout, uncommitted changes included, and the rest of the site as it is published.
 
-    Builds the site in src/Websites/Website as `npm run build` does, without needing Node.js: it refreshes the
-    junctions that bring the co-located _docs folders into DocFX's content (Ensure-CoLocatedDocsJunctions.ps1), then
-    runs `docfx build docfx.json`, which writes the site to src/Websites/Website/_site.
-    src/Documentation-CoLocation.README.md describes how the site is put together.
+    The scripts of mlidbom/Compze.Website do the work, from a clone of its main made for the occasion. A broken link in another
+    repository's pages, such as one to a heading that this checkout renames, is a warning: tell that repository's head of it.
 
-    A DocFX warning is a broken page: a link or a code include that leads nowhere, or a table of contents entry for a
-    folder DocFX doesn't have. So a build with any warning fails, and lists the warnings.
+    It doesn't compile the pages' example code: the project Compze.Tests.DocumentationExamples does that, in C-Build.
 
-    It doesn't compile the pages' example code (the _docs/*.cs files): the Website project does that, in C-Build.
-
-    Sets $LASTEXITCODE to 0 on success and 1 on failure, and reports a failure as an error of its own. On success it
-    writes nothing.
+    .PARAMETER Serve
+    Serves the built site at http://localhost:8080 until it is stopped with Ctrl+C.
 
     .EXAMPLE
     C-Build-Website
-    Builds the website, and fails if DocFX warns
+    Checks the pages
+
+    .EXAMPLE
+    C-Build-Website -Serve
+    Checks the pages, and shows the site with them in it
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '')]
-    param()
+    param([switch]$Serve)
 
-    $websiteFolder = Join-Path $script:CompzeSrcRoot 'Websites\Website'
-
-    if (-not (Get-Command docfx -ErrorAction SilentlyContinue)) {
-        Write-CommandFailure -Command $PSCmdlet -Message "docfx isn't installed. Install it with: dotnet tool install -g docfx"
-        return
-    }
-
-    & (Join-Path $websiteFolder 'Ensure-CoLocatedDocsJunctions.ps1')
-
-    Push-Location $websiteFolder
+    $website = Join-Path ([IO.Path]::GetTempPath()) "Compze.Website-$([guid]::NewGuid())"
     try {
         $PSNativeCommandUseErrorActionPreference = $false
-        $docfxOutput = @(docfx build docfx.json --warningsAsErrors --logLevel warning 2>&1 | ForEach-Object { "$_" })
-        $docfxExitCode = $LASTEXITCODE
+        git clone --quiet --depth 1 https://github.com/mlidbom/Compze.Website $website
+        if ($LASTEXITCODE -ne 0) { Write-CommandFailure -Command $PSCmdlet -Message "Couldn't clone mlidbom/Compze.Website, whose scripts build the site."; return }
+
+        & (Join-Path $website scripts Build-Site.ps1) -PagesOf $script:CompzeRoot -Serve:$Serve
+        $global:LASTEXITCODE = 0
+    } catch {
+        Write-CommandFailure -Command $PSCmdlet -Message $_.Exception.Message
     } finally {
-        Pop-Location
+        if (Test-Path $website) { Remove-Item -Recurse -Force $website }
     }
-
-    if ($docfxExitCode -ne 0) {
-        $docfxOutput | Write-Host
-        Write-CommandFailure -Command $PSCmdlet -Message "DocFX reported a warning or error while building the website (exit $docfxExitCode)."
-        return
-    }
-
-    $global:LASTEXITCODE = 0
 }

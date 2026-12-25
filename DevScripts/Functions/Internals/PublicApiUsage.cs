@@ -381,10 +381,11 @@ sealed class CompzeCheckout
    public static (string area, string project) AreaOf(string relativePath)
    {
       var parts = relativePath.Split('/');
+      if(parts.Contains("_docs")) return ("docs", parts[0] == "src" ? parts[1] : "");
       if(parts.Length < 3) return ("other", "");
       return parts[0] switch
       {
-         "src" => parts[1] == "Websites" || parts.Contains("_docs") ? ("docs", parts[1]) : ("src", parts[1]),
+         "src" => ("src", parts[1]),
          "test" => ("test", parts[1]),
          "samples" => ("samples", parts[1]),
          "DevScripts" => ("devscripts", "DevScripts"),

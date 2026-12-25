@@ -169,7 +169,7 @@ interner can't read its spelling table, `Sql/DocumentDb/When_the_interner_cannot
   specifications, is shared with Compze.Teventive.Specifications. The new fproj takes a copy.
 - **The website's "Type ids" page** was `src/Compze.TypeIdentifiers/_docs/`: `type-ids.md`, `type-ids.cs` and `toc.yml`.
   It is written as Compze's documentation ("Compze stores and sends the type of a value by the type's type id"), and the
-  website builds from Compze's checkout. It moved to the website's own `src/Websites/Website/docs/`, so its address is
+  website builds from Compze's checkout. It moved to the website's own folder, and is in `_docs/` since 2026-12-25, so its address is
   now `https://compze.net/docs/type-ids.html`. The analyzer of 0.70.0-alpha links to the old address,
   `TypeIdAnalyzer.ThePageOnTypeIds`, which compze.net serves until Compze's next release publishes the website.
   mlidbom/Compze.TypeIdentifiers points it at the new one in `f036d03`, for its first release, and its copy of the page

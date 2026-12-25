@@ -5,7 +5,7 @@ Documentation markdown files and example code are co-located with the production
 
 There are two co-located documentation conventions, split by audience:
 
-- **`_docs/`** — public documentation, published as part of the website.
+- **`_docs/`** — public documentation: Compze's pages on [compze.net](https://compze.net/).
 - **`dev_docs/`** — internal documentation supporting development: design narratives, investigation notes, TODO plans. Never published to the website.
 
 Never mix the two: `dev_docs` content must not become part of the website, and website content does not belong in `dev_docs`. (The `Solution.UserDocs` and `Solution.DevDocs` projects in `src/SolutionStructure` surface each set in the solution explorer.)
@@ -15,16 +15,18 @@ Never mix the two: `dev_docs` content must not become part of the website, and w
 ```
 src/Compze.Teventive/Taggregates/
 ├── ...production code...
-├── _docs/                          ← Public documentation (published on the website)
+├── _docs/                          ← Public documentation (published on compze.net)
 │   ├── introduction.md             ← Documentation markdown
 │   ├── toc.yml                     ← DocFX table of contents for this folder
-│   └── introduction.cs             ← Example code for the docs (compiled ONLY into the Website project)
+│   └── introduction.cs             ← Example code for the docs (compiled ONLY into Compze.Tests.DocumentationExamples)
 └── dev_docs/                       ← Internal development documentation (never published)
 ```
 
-The pages on what other repositories release, such as Tessaging and serialized data, are in the website's own folder,
-`src/Websites/Website/docs`, with their example code beside them. When a page moves, its old address goes into
-`src/Websites/Website/moved-pages.redirects`: published packages link to it.
+The pages that belong to no sproj here are in `_docs/` at the root of the repository, with their example code beside them: on type ids,
+and on serialized data.
+
+[compze.net-pages.json](../compze.net-pages.json) says which address on compze.net each folder or page has. When a page moves, its old
+address goes under `moved` there: published packages link to it.
 
 Files in `_docs/` folders:
 - Contain markdown documentation and code examples
@@ -33,7 +35,7 @@ Files in `_docs/` folders:
 - Are visible and editable in production projects (appear in Solution Explorer)
 - Participate in refactoring (rename a class and it updates in `_docs/` files too)
 - Are NOT compiled into production assemblies
-- ARE compiled into the Website project — so the compiler catches documentation rot when the API changes
+- ARE compiled into the project Compze.Tests.DocumentationExamples — so the compiler catches documentation rot when the API changes
 
 ## Technical Implementation
 
@@ -49,30 +51,20 @@ Each documented project excludes its example code from compilation while keeping
 </ItemGroup>
 ```
 
-### Part 2: The Website project compiles every example
+### Part 2: Compze.Tests.DocumentationExamples compiles every example
 
-`src/Websites/Website/Website.csproj` links in and compiles every co-located example across the framework, so a rename or API change that breaks an example breaks the build instead of silently rotting:
+`test/Compze.Tests.DocumentationExamples` links in and compiles every example, so a rename or API change that breaks an example breaks the
+build instead of silently rotting. It references the projects and packages whose types the examples use.
 
-```xml
-<Compile Include="..\..\Compze.*\**\_docs\*.cs" LinkBase="CompzeDocsExamples" />
-```
+### Part 3: compze.net is assembled from each fproj's pages
 
-The Website project references the projects whose types the examples use.
+[Compze.Website](https://github.com/mlidbom/Compze.Website) builds the site from the pages that Compze, Compze.Tessaging and it
+publish. Its README.md says how. In a page, link to any other page by its address, whichever repository it is in, such as
+`~/Compze/Teventive/Taggregates/_docs/definition.md` or `~/docs/tessaging/introduction.md`.
 
-### Part 3: DocFX reads `_docs` through directory junctions
-
-DocFX only processes content located under the folder containing `docfx.json`. `src/Websites/Website/Ensure-CoLocatedDocsJunctions.ps1` therefore creates one git-ignored directory junction per documented project — `Compze\Teventive` → `..\..\Compze.Teventive`, and so on. It runs automatically before every docfx build (npm pre-hooks in `package.json` and `C-Build-Website`) and is safe to run by hand after giving a new project a `_docs` folder.
-
-`docfx.json` pulls the co-located docs in through the junctions — and ONLY `_docs`; `dev_docs` never enters the content set:
-
-```json
-{
-  "files": [ "Compze/**/_docs/**/*.{md,yml}" ],
-  "exclude": [ "Compze/**/bin/**", "Compze/**/obj/**" ]
-}
-```
-
-Site links address the junction paths, e.g. `~/Compze/Teventive/Taggregates/_docs/definition.md`.
+- **A release publishes its pages,** in the job `pages` of `publish-nuget.yml`.
+- **To publish a correction between releases,** make it on a branch from the last release's tag, push the branch, and run
+  `gh workflow run publish-pages.yml --ref <branch>`. Merge it into main too, or the next release takes the correction back.
 
 ## File Template
 
@@ -87,7 +79,7 @@ namespace Compze.Tessaging;
 
 /// <summary>
 /// Example code for documentation purposes.
-/// This file is visible in production projects but only compiled into the Website project.
+/// This file is visible in production projects but only compiled into Compze.Tests.DocumentationExamples.
 /// </summary>
 class MyFeatureExamples
 {
@@ -133,7 +125,7 @@ Note: Since the markdown file is in the same `_docs/` folder as the code file, y
 
 2. **Namespace Alignment**
    - Docs use real production namespaces
-   - No artificial `Website.docs.*` namespaces
+   - No artificial namespaces of the website
 
 3. **Automatic Refactoring**
    - Rename a type → it updates in example code automatically
@@ -164,9 +156,9 @@ Note: Since the markdown file is in the same `_docs/` folder as the code file, y
 To verify the setup works:
 
 ```powershell
-# Production projects do NOT compile _docs example files; the Website project DOES — and fails on rotted examples:
-dotnet build Compze.AllProjects.slnx
+# Production projects do NOT compile _docs example files; Compze.Tests.DocumentationExamples DOES — and fails on rotted examples:
+C-Build
 
-# The website builds and every DocFX include and link resolves: fails, listing them, on any warning:
-C-Build-Website           # the DevScripts command; or, in src/Websites/Website: npm run build
+# compze.net builds with this checkout's pages, and every include and link in them resolves: fails, listing them, if one doesn't:
+C-Build-Website           # with -Serve, it also shows the site
 ```

@@ -3,7 +3,7 @@ function C-Wait-ForReleaseToFinishPublishing {
     .SYNOPSIS
     Waits until a Create Releases run has published to the shared feed and created its GitHub release, which tags it.
     .DESCRIPTION
-    Returns as soon as both jobs succeed, even if nuget-org or website is still running.
+    Returns as soon as both jobs succeed, even if nuget-org or pages is still running.
     Throws with the run URL if packing or publishing fails, a required job is skipped, or 15 minutes elapse.
     Throws after 3 minutes if GitHub hasn't started the run. Start Create Releases again then: a run that GitHub starts
     late finds every package released by then, and releases nothing.

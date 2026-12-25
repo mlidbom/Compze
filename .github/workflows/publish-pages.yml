@@ -1,0 +1,40 @@
+# Publishes a correction to this repository's pages on compze.net without a release: src/Documentation-CoLocation.README.md says
+# how. A release publishes its pages itself, from publish-nuget.yml.
+name: Publish pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # compze.net describes the last release. So a correction is made on top of the commit it was made from, with the packages' code as it is
+  # there.
+  the-code-is-that-of-the-last-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Require a commit with the same code as the last release
+        run: |
+          release=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_SHA")
+          latest=$(git tag --list 'v*' --sort=-creatordate | head -n 1)
+          if [ "$release" != "$latest" ]; then
+            echo "::error::$GITHUB_REF_NAME is based on $release, and the last release is $latest. Make the correction on top of that."
+            exit 1
+          fi
+          if ! git diff --quiet "$release" "$GITHUB_SHA" -- 'src/Compze.*.cs' ':(exclude)src/**/_docs/**'; then
+            echo "::error::$GITHUB_REF_NAME has changes to the packages' code since $release, so its pages may describe what isn't released. Make the correction on a branch from $release."
+            git diff --stat "$release" "$GITHUB_SHA" -- 'src/Compze.*.cs' ':(exclude)src/**/_docs/**'
+            exit 1
+          fi
+
+  pages:
+    needs: the-code-is-that-of-the-last-release
+    permissions:
+      contents: write # For the branch published-pages
+    uses: mlidbom/Compze.Website/.github/workflows/publish.yml@main
+    secrets:
+      publishing-key: ${{ secrets.COMPZE_NET_PUBLISHING_KEY }}

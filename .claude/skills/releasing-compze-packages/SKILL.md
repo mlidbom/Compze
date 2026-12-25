@@ -108,12 +108,14 @@ main, memories included: commit them on your branch.
   nuget.org has locked the account, so `nuget-org` is paused: since 2026-12-19 its `if:` starts with `false && `, and
   it doesn't run (Magnus: a paused job neither tries nor fails). Resuming it is deleting that, once the account is
   unlocked.
-- `website` starts once `shared-feed` has succeeded, whatever `nuget-org` did, builds DocFX on Windows from the released
-  commit and publishes compze.net to Cloudflare.
+- `pages` starts once `shared-feed` has succeeded, whatever `nuget-org` did, and publishes the released commit's pages on
+  compze.net, with the workflow of mlidbom/Compze.Website, whose README.md says how. https://compze.net/built-from.json
+  says which commits the site is built from: for Compze, that of its branch `published-pages`, whose commit message names
+  the released commit.
 - The release doesn't remove its versions from the shared feed. A daily workflow of mlidbom/nuget-feed keeps the last
   week's versions, each package's newest 3, and what those depend on, and deletes the rest, whether nuget.org has them or
   not. [The shared feed's pruning](https://github.com/mlidbom/nuget-feed#pruning)
-- **Nobody waits for `nuget-org` or `website`.** Once the command returns and you have notified
+- **Nobody waits for `nuget-org` or `pages`.** Once the command returns and you have notified
   `compze-head`, the release is done for you: go on with your next work,
   or end. `compze-head` checks the run's outcome before it starts the next release, and has a failed job rerun.
   Magnus, 2026-12-05, on an aigent "Waiting for prune and compze.net to finish" before starting its next step: "Hmm.

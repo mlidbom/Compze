@@ -16,8 +16,7 @@ function C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolder
     line endings and all other content are preserved. Files with the correct sections in place are left untouched.
 
     Which projects and _docs folders there are is what git sees: the files it tracks, and the new ones it doesn't
-    ignore. Build output, such as the website's _site, and folders that link to others, such as its Compze junctions,
-    are ignored, so their copies of _docs folders and projects count for nothing.
+    ignore. Build output is ignored, so copies of _docs folders and projects in it count for nothing.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]
     param()

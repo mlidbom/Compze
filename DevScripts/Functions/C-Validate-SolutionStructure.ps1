@@ -9,8 +9,8 @@ function C-Validate-SolutionStructure {
     1. Every solution file at the repository root (*.slnx) names only project files that exist. A solution that names a
        project that is gone fails to restore.
     2. Every project under src/ and test/ has the flat layout: src/<ProjectName>/<ProjectName>.csproj, or the same under
-       test/, each project in a top-level folder of its own. The website, the solution-structure projects and the msbuild
-       tasks are exempt.
+       test/, each project in a top-level folder of its own. The solution-structure projects and the msbuild tasks are
+       exempt.
 
     Silent when the structure is sound. C-Build runs it before building, and the build-and-test action of the CI workflow
     runs the same checks before its builds (.github/scripts/Assert-SolutionStructure.ps1). The checks themselves are in

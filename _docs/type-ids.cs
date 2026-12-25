@@ -6,7 +6,7 @@ using Compze.TypeIdentifiers;
 // ReSharper disable UnusedTypeParameter
 
 // ReSharper disable once CheckNamespace
-namespace Website.TypeIdentifiers.TypeIds
+namespace Compze.Documentation.TypeIdentifiers.TypeIds
 {
    #region mapper
    class TypeIds : IAssemblyTypeMapper
@@ -24,7 +24,7 @@ namespace Website.TypeIdentifiers.TypeIds
    #endregion
 }
 
-namespace Website.TypeIdentifiers.TypeIdsOfEveryTypeThatCanBeAValue
+namespace Compze.Documentation.TypeIdentifiers.TypeIdsOfEveryTypeThatCanBeAValue
 {
    #region CompzeTypeIdentifiers0001
    class TypeIds : IAssemblyTypeMapper
@@ -38,7 +38,7 @@ namespace Website.TypeIdentifiers.TypeIdsOfEveryTypeThatCanBeAValue
    #endregion
 }
 
-namespace Website.TypeIdentifiers.ATypeMapperTheAnalyzerCanNotRead
+namespace Compze.Documentation.TypeIdentifiers.ATypeMapperTheAnalyzerCanNotRead
 {
    #region CompzeTypeIdentifiers0002
    class TypeIds : IAssemblyTypeMapper

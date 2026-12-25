@@ -7,14 +7,14 @@ using Compze.Tessaging.PostgreSql.Wiring;
 using Compze.Teventive.MemoryImageStateStore.PostgreSql.Wiring;
 using Compze.Teventive.TeventStore.PostgreSql.Wiring;
 using Compze.TypeIdentifiers.DependencyInjection;
-using Website.SerializedData.SerializedDataVersions;
+using Compze.Documentation.SerializedData.SerializedDataVersions;
 
 #pragma warning disable // Documentation example code: an application's migration program.
 // ReSharper disable UnusedType.Global
 // ReSharper disable UnusedMember.Global
 
 // ReSharper disable once CheckNamespace
-namespace Website.SerializedData.MigratingADomainDatabase;
+namespace Compze.Documentation.SerializedData.MigratingADomainDatabase;
 
 #region migration-program
 static class MigrationProgram

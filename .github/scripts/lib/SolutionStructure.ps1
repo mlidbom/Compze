@@ -5,7 +5,7 @@
 #   project that is gone fails to restore, and nothing else notices: Compze.Threading.slnx went on naming
 #   Compze.Internals.Threading for eight months after the project was dissolved, in March 2026.
 # - Every project under src/ and test/ has the flat layout: src/<ProjectName>/<ProjectName>.csproj, or the same under
-#   test/. The build's own scaffolding is exempt: the website, the solution-structure projects and the msbuild tasks.
+#   test/. The build's own scaffolding is exempt: the solution-structure projects and the msbuild tasks.
 #
 # The project files are those git knows of: tracked, or untracked and not ignored. A walk of the folders would descend
 # into every build's output too, which takes over a second in a built checkout.
@@ -17,7 +17,6 @@ $RepositoryRoot = git -C $PSScriptRoot rev-parse --show-toplevel
 
 # Folders whose projects are the build's own scaffolding rather than Compze's projects, so the flat layout doesn't apply.
 $FlatLayoutExemptFolders = @(
-    'src/Websites/'          # The website, with DocFX's folders around it.
     'src/SolutionStructure/' # The projects that show the repository's other files in the IDE.
     'src/msbuild/'           # The build's MSBuild files, shown in the IDE.
 )

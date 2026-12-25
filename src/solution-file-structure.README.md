@@ -21,7 +21,6 @@ Projects are organized into solution folders by category:
 | `/Compze/<SubGroup>/` | Library projects grouped by first component after "Compze." (e.g., `/Compze/Utilities/`, `/Compze/Sql/`) |
 | `/_Tests/` | All test projects |
 | `/_Samples/` | Sample applications |
-| `/_Websites/` | Documentation website |
 | `/~Solution Structure/` | MSBuild and solution structure projects |
 
 ## Key Rules
