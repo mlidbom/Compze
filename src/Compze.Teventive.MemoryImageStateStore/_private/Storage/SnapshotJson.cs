@@ -28,7 +28,7 @@ sealed class SnapshotJson
    {
       Argument.Assert(_classes.TryGetValue(taggregateClass, out var declared),
                       $"The memory image state store persists no {taggregateClass.FullName} in JSON files: it persists {string.Join(", ", _classes.Keys.Select(it => it.FullName))}.");
-      return declared!;
+      return declared;
    }
 
    ///<summary>What the storage holds of <paramref name="snapshot"/>, a snapshot of a <paramref name="taggregateClass"/>.</summary>

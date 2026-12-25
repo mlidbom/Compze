@@ -100,6 +100,58 @@ class UserSnapshot(EntityId id, string email)
 }
 #endregion
 
+interface IHelpPageTevent : ITaggregateTeventWithIdentity
+{
+   interface IWritten : IHelpPageTevent, ITaggregateCreatedTevent
+   {
+      string Text { get; }
+   }
+}
+
+interface IHelpPageTevent<out T> : ITaggregateTevent<T> where T : IHelpPageTevent;
+
+abstract class HelpPageTevent : TaggregateTeventWithIdentity, IHelpPageTevent
+{
+   protected HelpPageTevent() {}
+   HelpPageTevent(EntityId pageId) : base(pageId) {}
+
+   internal class Written(EntityId pageId, string text) : HelpPageTevent(pageId), IHelpPageTevent.IWritten
+   {
+      public string Text { get; } = text;
+   }
+}
+
+class HelpPageTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IHelpPageTevent<T> where T : IHelpPageTevent;
+
+class HelpPage : Taggregate<HelpPage, IHelpPageTevent, HelpPageTevent, IHelpPageTevent<IHelpPageTevent>, HelpPageTevent<HelpPageTevent>>,
+                 ISnapshotable<HelpPage, HelpPageSnapshot>
+{
+   static readonly TeventRouting<HelpPage, IHelpPageTevent> Appliers = DeclareAppliers(it => it
+     .For<IHelpPageTevent.IWritten>(static (page, written) => page.Text = written.Text));
+
+   protected override TeventRouting TeventAppliers => Appliers;
+
+   HelpPage(TaggregateDependencies dependencies) : base(dependencies) {}
+
+   public string Text { get; private set; } = "";
+
+   public static HelpPage Empty(TaggregateDependencies dependencies) => new(dependencies);
+
+   public HelpPageSnapshot TakeSnapshot() => new(Id, Text);
+
+   public void RestoreFrom(HelpPageSnapshot snapshot)
+   {
+      RestoreIdentity(snapshot.Id);
+      Text = snapshot.Text;
+   }
+}
+
+class HelpPageSnapshot(EntityId id, string text)
+{
+   public EntityId Id { get; } = id;
+   public string Text { get; } = text;
+}
+
 //An application's assembly declares its type mapper: [assembly: AssemblyTypeMapper(typeof(UserTypeMappings))].
 #region type-mappings
 class UserTypeMappings : IAssemblyTypeMapper
@@ -178,6 +230,25 @@ static class TaggregateStoresExample
       var container = containerBuilder.Build();
       container.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
       return container;
+   }
+
+   internal static IDependencyInjectionContainer ComposeMemoryImageStateStoreInTablesAndFiles(string connectionString, DirectoryInfo folder)
+   {
+      IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
+      #region stored-in-tables-and-files
+      containerBuilder.Registrar
+                      .PgSqlDomainDatabase("Users", connectionString)
+                      .PgSqlMemoryImageStateStoreSqlLayer()
+                      .MemoryImageStateStore(store => store
+                         .StoreInDomainDatabase(database => database
+                            .Taggregate(User.Empty)
+                            .Index<User, string>(user => [user.Email]))
+                         .StoreInJsonFiles(folder, files => files
+                            .AllowNonAtomicCommitsWithDatabase()
+                            .Taggregate(HelpPage.Empty, folder: "help-pages")))
+                      .LocalTessagingEngine(UserHandlers.Declare);
+      #endregion
+      return containerBuilder.Build();
    }
 
    internal static async Task DeleteRetiredMemberRowsAsync(string connectionString)

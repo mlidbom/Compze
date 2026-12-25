@@ -1,7 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Contracts;
-using Compze.Internals.SystemBX.LinqBX;
 using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.MemoryImageStateStore._private;
 using Compze.Teventive.MemoryImageStateStore._private.Declarations;

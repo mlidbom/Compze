@@ -5,8 +5,10 @@ namespace Compze.Teventive.MemoryImageStateStore;
 
 ///<summary>The JSON files of a memory image state store composed with<br/>
 /// <see cref="MemoryImageStateStoreBuilder.StoreInJsonFiles"/>:<br/>
-/// the path and text of each taggregate's file. Resolved from the container when the store is stored<br/>
+/// the path and text of the file of each taggregate it persists there. Resolved from the container when the store persists classes<br/>
 /// in JSON files, on the disk or on an in-memory file system.</summary>
+///<remarks>It knows only the classes the store persists in files: for one it persists in the domain database, it throws, as for one the<br/>
+/// store doesn't persist.</remarks>
 ///<remarks>The files are the consumer's artifact as much as the store's: JSON, so that they can be read, diffed and tracked in version<br/>
 /// control. This is how code around them, such as a view of what version control lists as changed, finds its way between files and<br/>
 /// taggregates without knowing the layout.<br/>
@@ -15,14 +17,14 @@ namespace Compze.Teventive.MemoryImageStateStore;
 public interface ITaggregateJsonFiles
 {
    ///<summary>The full path of the file of the <typeparamref name="TTaggregate"/> <paramref name="id"/>, whether it exists yet or not.<br/>
-   /// Throws if the store persists no <typeparamref name="TTaggregate"/>.</summary>
+   /// Throws if the store persists no <typeparamref name="TTaggregate"/> in files.</summary>
    string GetPath<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
    ///<summary>The full path of the file of <paramref name="taggregate"/>, whether it exists yet or not: the path<br/>
    /// <see cref="GetPath{TTaggregate}"/> gives for its class at runtime and its <see cref="IEntity.Id"/>.<br/>
    /// For code that holds taggregates of several classes through a type they share, such as a base class of theirs, and so can't<br/>
    /// name the class: it needs no switch over the classes the store persists.<br/>
-   /// Throws if the store persists no taggregate of <paramref name="taggregate"/>'s own class. The store persists exactly the classes<br/>
+   /// Throws if the store persists no taggregate of <paramref name="taggregate"/>'s own class in files. The store persists exactly the classes<br/>
    /// declared for it, so an instance of a class derived from a class the store persists throws too.</summary>
    string GetPath(ITaggregate taggregate);
 
@@ -34,7 +36,7 @@ public interface ITaggregateJsonFiles
    /// and its factory for that class. The class can come from <see cref="TaggregateFileIdentity.Class"/> when reading a version from source control.<br/>
    /// Reading the text leaves the store and its files untouched.</summary>
    ///<remarks>The same snapshot rules apply as when loading a file, including <see cref="RemovedMembersAttribute"/> for members<br/>
-   /// removed since the text was written. Both this and <see cref="GetFileText"/> require a class the store is declared to persist.</remarks>
+   /// removed since the text was written. Both this and <see cref="GetFileText"/> require a class the store is declared to persist in files.</remarks>
    ITaggregate DeserializeTaggregate(Type taggregateClass, string text);
 
    ///<summary>The taggregate whose file <paramref name="path"/> is, or null when it is no taggregate's file: a path outside the folders<br/>

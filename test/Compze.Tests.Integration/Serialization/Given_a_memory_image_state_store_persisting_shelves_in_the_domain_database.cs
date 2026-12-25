@@ -1,7 +1,5 @@
 using Compze.Abstractions;
-using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Teventive.MemoryImageStateStore;
 using Compze.Sql.Testing;
 using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;

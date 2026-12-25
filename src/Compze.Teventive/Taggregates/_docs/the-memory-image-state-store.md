@@ -2,7 +2,7 @@
 
 The memory image state store is a [taggregate store](taggregate-stores.md) that holds every taggregate in memory for
 the life of the container: a *memory image*. It stores a *snapshot* of each taggregate's state in its *storage*, JSON
-files or a database's tables, or in no storage at all, and restores every taggregate from its snapshot when it loads.
+files, a database's tables or both, or in no storage at all, and restores every taggregate from its snapshot when it loads.
 This page composes it for the `User` of [Taggregate stores](taggregate-stores.md).
 
 ## What it requires of a taggregate
@@ -32,13 +32,13 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
 ## Stored in JSON files
 [!code-csharp[](taggregate-stores.cs#composing-the-memory-image-state-store)]
 
-- **`Taggregate(User.Empty)`** declares a class the store persists, by the function that builds empty instances of it.
+- **`StoreInJsonFiles`** declares the classes the store persists in JSON files, in the folder it is given, and their indexes.
+- **`Taggregate(User.Empty, folder: "users")`** declares one of them, by the function that builds empty instances of it.
   A class whose instances need services of the container is declared by a registration instead, which takes the
   `TaggregateDependencies` as any other service: `TrackedTransient.For<User>().CreatedBy((TaggregateDependencies
   dependencies, Dictionary dictionary) => new User(dependencies, dictionary))`.
-- **`StoreInJsonFiles`** stores a file for each taggregate, in a folder of its class's own, which
-  `files => files.UseFolder<User>("users")` declares: a user's file is
-  `users/<the first two hex digits of its id>/<its id>.json`. Declared with no name, `UseFolder<User>()`, the folder is
+- **Each taggregate has a file,** in a folder of its class's own: a user's file is
+  `users/<the first two hex digits of its id>/<its id>.json`. Declared with no folder, `Taggregate(User.Empty)`, the folder is
   named by the GUID `User` is mapped to in the type map, such as `12c90a36-c746-4abc-9073-05cbef8a9cf1`, so that renaming
   or moving the class changes no path. A name of the folder's own suits files that people read by their paths, as in
   version control. The file holds the snapshot as Compze's serializer writes it:
@@ -69,8 +69,7 @@ no longer persists as they are.
 
 `PgSqlMemoryImageStateStoreSqlLayer()` is the store's SQL for PostgreSQL. Compze.Teventive.MemoryImageStateStore.MicrosoftSql
 and .MySql have the others. The rows are written in the unit of work's database transaction, so they commit
-with whatever else the unit of work writes to the database. Declared with no storage, with only `Taggregate(...)`, the
-store holds its taggregates in memory only.
+with whatever else the unit of work writes to the database.
 
 ### Holding the tables for a batch
 
@@ -91,6 +90,31 @@ the store's SQL layer, which registers `ITaggregateTables`: no store, and none o
   comes out of the call.
 - **It returns what the batch returns,** such as the number of rows deleted above, once the session is ended. A batch
   that returns nothing makes it return a plain `Task`.
+
+## Stored in both
+
+One store can persist some classes in tables and others in files. Here, the users are in the database, and the pages of the
+application's help, a taggregate class `HelpPage`, are in files that version control tracks:
+
+[!code-csharp[](taggregate-stores.cs#stored-in-tables-and-files)]
+
+- **Each class is declared where it is persisted,** with its indexes. Declared in both places, a class is rejected.
+- **It is still one memory image.** Reading, changing and indexing taggregates is the same whichever storage holds them, and
+  [`ConsistentRead`](#reading-taggregates-and-indexes-from-one-committed-state) reads taggregates of both from one committed state.
+- **`AllowNonAtomicCommitsWithDatabase()`** lets one unit of work change taggregates of both. The database commits first, and
+  the files after it, so a crash between the two loses the files' change. A power loss can lose the files' changes of the last
+  moments before it, since they are written, not flushed to the disk. Without the declaration, such a unit of work is rejected,
+  and rolls back.
+- **`LoadFromStorage()` and `WriteAllToStorage()`** load, or write anew, both storages.
+- **Moving a class from one storage to the other moves none of its taggregates.** The store loads each class only from where
+  it is declared.
+
+## Held in memory only
+
+`store.HoldInMemoryOnly(memory => memory.Taggregate(User.Empty))` declares a store that persists nothing: its taggregates are
+gone once the container is disposed. It suits specifications. A method that declares some of the application's classes on an
+`ITaggregateClassesBuilder` works in `HoldInMemoryOnly` as in `StoreInDomainDatabase` and `StoreInJsonFiles`, so that
+specifications hold in memory what the application persists.
 
 ## Loading on several threads
 
@@ -135,7 +159,7 @@ store directly.
 - **Dispose the container asynchronously.** Once the container has created the store, synchronous disposal throws
   `System.InvalidOperationException` before releasing anything. Use `await using` or await
   `IAsyncDisposable.DisposeAsync`. This applies to stores with their storage in files or in tables, and to stores in memory alone.
-- **One memory image at a time.** Its first load takes the storage's lock, and holds it until the container is disposed.
+- **One memory image at a time.** Its first load takes each storage's lock, and holds it until the container is disposed.
   A second memory image's first load throws a `TimeoutException` that names the holder.
   `WaitForStorageRelease(...)` has it wait for the holder instead. A batch holding the tables
   blocks memory images the same way.
@@ -144,7 +168,7 @@ store directly.
   process disposes the container, which releases the store, before it gives up the endpoint. So the new process's first
   load, made in the endpoint's `OnClaimed`, finds the storage free, and needs no wait.
 - **Files and a database don't commit as one.** A unit of work that writes the store's files and holds a database
-  connection, such as the tevent store's, is rejected, and rolls back: a crash between the two commits would lose the
+  connection, such as the tevent store's or that of the store's own tables, is rejected, and rolls back: a crash between the two commits would lose the
   files' change. Where that loss is acceptable, `files.AllowNonAtomicCommitsWithDatabase()` declares it.
 - **A commit that fails after its journal is written stops the process,** with `Environment.FailFast`, and the next start
   finishes the commit from the journal. The files are written, not flushed to the disk: a commit outlives the process,
@@ -164,9 +188,9 @@ item with MemoryPack's formatter for `T` and preserves the order, duplicates and
 Each class's cache is in parts of at most 1,000 snapshots, which a start reads on several threads, and the
 store writes it anew whenever a start finds it out of date.
 
-- **Stored in files:** `files => files.UseMemoryPackCache().UseFolder<User>("users")` stores the cache in the
+- **Stored in files:** `files => files.UseMemoryPackCache().Taggregate(User.Empty, folder: "users")` stores the cache in the
   store's own folder. A start reads only the files that are new, or whose length or last write time changed since.
-- **Stored in tables:** `rows => rows.UseMemoryPackCache(new DirectoryInfo(cacheFolder))`
+- **Stored in tables:** `database => database.UseMemoryPackCache(new DirectoryInfo(cacheFolder)).Taggregate(User.Empty)`
   stores the cache in a folder of the store's own on the application's machine. A start reads each row's id and the hash
   of its snapshot, takes from the cache each snapshot it holds with that hash, and reads only the other rows. The
   database computes the hash whenever a row is written, so a row that changed by any means, such as a restored backup or

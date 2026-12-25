@@ -1,7 +1,7 @@
 namespace Compze.Teventive.MemoryImageStateStore.Testing;
 
 ///<summary>Configures an in-memory file system for specifications of a memory image state store.<br/>
-/// <c>files =&gt; files.UseInMemoryFileSystem().UseFolder&lt;VocabNote&gt;("vocab")</c></summary>
+/// <c>files =&gt; files.UseInMemoryFileSystem().Taggregate(dependencies =&gt; new VocabNote(dependencies), folder: "vocab")</c></summary>
 public static class TaggregateFilesBuilderTestingExtensions
 {
    extension(TaggregateFilesBuilder @this)
@@ -17,7 +17,7 @@ public static class TaggregateFilesBuilderTestingExtensions
 
       ///<summary>Puts the files on <paramref name="fileSystem"/>, the in-memory file system of a store composed in another container, for a<br/>
       /// specification to start a store again on the same files, as the next start of an application does:<br/>
-      /// <c>files =&gt; files.UseInMemoryFileSystem(earlier.RootResolver.Resolve&lt;IInMemoryFileSystem&gt;()).UseFolder&lt;VocabNote&gt;("vocab")</c>.</summary>
+      /// <c>files =&gt; files.UseInMemoryFileSystem(earlier.RootResolver.Resolve&lt;IInMemoryFileSystem&gt;()).Taggregate(...)</c>.</summary>
       ///<remarks>Dispose the other container first, as a process that ends does; or leave it open, as a process that crashed leaves its store,<br/>
       /// and use it no more: on an in-memory file system, nothing prevents the two stores from both using the files. To start as after a power<br/>
       /// loss or a system crash, call <see cref="IInMemoryFileSystem.RestartMachine"/> first.</remarks>

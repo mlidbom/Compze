@@ -5,7 +5,7 @@ using Compze.Teventive.MemoryImageStateStore.MemoryPack._private;
 namespace Compze.Teventive.MemoryImageStateStore.MemoryPack;
 
 ///<summary>Has a memory image state store with its storage in tables start from a MemoryPack cache:<br/>
-/// <c>rows =&gt; rows.UseMemoryPackCache(new DirectoryInfo(cacheFolder))</c>.</summary>
+/// <c>database =&gt; database.UseMemoryPackCache(new DirectoryInfo(cacheFolder)).Taggregate(dependencies =&gt; new VocabNote(dependencies))</c>.</summary>
 public static class TaggregateRowsBuilderMemoryPackExtensions
 {
    extension(TaggregateRowsBuilder @this)

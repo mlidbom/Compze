@@ -26,7 +26,7 @@ sealed class DeclaredTaggregateClass
       where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot> =>
       new(declaration,
           typeof(TSnapshot),
-          instantiator => SnapshotableTaggregateClass.FromFactory(() => instantiator.Create<TTaggregate>()),
+          instantiator => SnapshotableTaggregateClass.FromFactory(instantiator.Create<TTaggregate>),
           registrar => registrar.RequireMappedTypesFromAssemblyContaining<TTaggregate>());
 
    internal Type Class => Declaration.Class;

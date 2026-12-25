@@ -4,7 +4,8 @@ using Compze.Teventive.MemoryImageStateStore.MemoryPack._private;
 
 namespace Compze.Teventive.MemoryImageStateStore.MemoryPack;
 
-///<summary>Has a memory image state store with its storage in files start from a MemoryPack cache: <c>files.UseMemoryPackCache().UseFolder&lt;VocabNote&gt;("vocab")</c>.</summary>
+///<summary>Has a memory image state store with its storage in files start from a MemoryPack cache: <br/>
+/// <c>files =&gt; files.UseMemoryPackCache().Taggregate(dependencies =&gt; new VocabNote(dependencies), folder: "vocab")</c>.</summary>
 public static class TaggregateFilesBuilderMemoryPackExtensions
 {
    extension(TaggregateFilesBuilder @this)

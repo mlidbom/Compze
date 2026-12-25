@@ -35,8 +35,8 @@ sealed class StorageLock : IAsyncDisposable
       _take = take;
    }
 
-   ///<summary>Runs <paramref name="load"/>, a load of the storage, holding the lock: the first load takes it first. A first load that fails<br/>
-   /// takes nothing, and the next tries again. Called under the store's loading monitor, so no two loads take the lock.</summary>
+   ///<summary>Runs <paramref name="load"/>, a load of the storage, holding the lock: the first load takes it first. If taking it fails,<br/>
+   /// nothing is taken, and the next load tries again. If <paramref name="load"/> fails, the lock stays held. Called under the store's loading monitor, so no two loads take the lock.</summary>
    internal TResult RunLoad<TResult>(Func<TResult> load)
    {
       var isTaken = _state.Update(it => it.StartLoad(_storageLocation));

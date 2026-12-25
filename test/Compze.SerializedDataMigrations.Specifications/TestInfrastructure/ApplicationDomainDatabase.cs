@@ -30,7 +30,6 @@ using Compze.Teventive.TeventStore.Wiring;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.XUnit;
 using Compze.TypeIdentifiers;
 using Compze.UnitOfWork;
 

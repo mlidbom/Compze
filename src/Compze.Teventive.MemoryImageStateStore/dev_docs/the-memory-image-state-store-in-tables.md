@@ -34,14 +34,16 @@ registrar.PgSqlDomainDatabase(connectionStringName)
          .PgSqlMemoryImageStateStoreSqlLayer();   //or MsSql..., MySql...MemoryImageStateStoreSqlLayer()
 
 registrar.MemoryImageStateStore(store => store
-   .Taggregate(() => new VocabNote())
-   .Taggregate(() => new KanjiNote())
    .WaitForStorageRelease(WaitTimeout.Seconds(30))   //for a hand-over, if any
-   .StoreInDomainDatabase(rows => rows.UseMemoryPackCache(new DirectoryInfo(cacheFolder))));   //the cache, if any
+   .StoreInDomainDatabase(database => database
+      .UseMemoryPackCache(new DirectoryInfo(cacheFolder))   //the cache, if any
+      .Taggregate(dependencies => new VocabNote(dependencies))
+      .Taggregate(dependencies => new KanjiNote(dependencies))));
 ```
 
-- **`MemoryImageStateStoreBuilder.StoreInDomainDatabase(Action<TaggregateRowsBuilder>? declare = null)`,**
-  beside `StoreInJsonFiles`. "The domain database" is Compze's term: the database an endpoint joins, declared with
+- **`MemoryImageStateStoreBuilder.StoreInDomainDatabase(Action<TaggregateRowsBuilder> declare)`,**
+  beside `StoreInJsonFiles`, each declaring the classes it stores: one store can have both
+  ([Tables and files in one store](#tables-and-files-in-one-store-2026-12-25)). "The domain database" is Compze's term: the database an endpoint joins, declared with
   `MsSqlDomainDatabase(...)` and its siblings, whose connection every SQL layer the endpoint registers uses.
 - **Each row holds its class by the class's `TypeId`,** as the type map writes it (`TypeId.CanonicalString`), so that
   renaming or moving a class leaves its rows readable. Every class the store keeps needs a mapping: the store's first use
@@ -227,6 +229,25 @@ really an optional feature to such a tool".
   go on the topic, 2026-12-07): `LoadingThreads.MapAsRead`. Only the reading thread is in the read's transaction.
 - **Not done:** reading in slices on several connections, which only a start with a cold cache would gain from (the
   topic, 2026-12-07).
+
+## Tables and files in one store, 2026-12-25
+
+**One store can persist some classes in tables and others in files, and is still one memory image.** Magnus's go, on
+[Compze: let one container have a memory image store in the database and one in JSON files](cloyt:topic?id=d60d4c356ee74099b72adac7d11ae1f6),
+for Cloyt's library of rules, which is JSON files under git.
+
+- **Why not two stores in one container:** `ConsistentRead` reads from one memory image. With two, a read could see a commit's
+  change in one and not yet in the other, and nested consistent reads could deadlock. Every consumer of
+  `IMemoryImageStateStore` would also have to say which store it means.
+- **`TaggregateStorages` holds the storages,** and gives each its own classes' part of every load, write and comparison. A
+  unit of work's writes, `UnitOfWorkWrites`, are prepared tables first: the rows asynchronously, where the unit of work is
+  asynchronous, and the files as the transaction prepares.
+- **The files join a transaction second,** so the message that rejects them beside a database connection is the store's own.
+- **With `AllowNonAtomicCommitsWithDatabase()`,** the database commits first. A crash before the files' journal is written loses
+  the files' part. A power loss can lose more: the database flushes its commits, and the files aren't flushed.
+- **The locks are taken, and released, tables first,** in every memory image, so two that wait for each other can't deadlock.
+- **A reload, a rewrite and a recovery from a commit in doubt cover both storages.** Reloading only the files would be a later
+  optimization, for a consumer whose files other programs change often.
 
 ## Crash windows
 
