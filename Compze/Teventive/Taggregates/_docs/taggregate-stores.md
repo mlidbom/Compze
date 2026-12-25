@@ -10,8 +10,8 @@ Compze has two taggregate stores:
 - **[The tevent store](the-tevent-store.md)** stores every tevent a taggregate has published, the taggregate's *history*, in a SQL database. It
   builds the taggregate by applying its history again.
 - **[The memory image state store](the-memory-image-state-store.md)** holds every taggregate in memory for the life of the container: a *memory image*. It
-  stores a *snapshot* of each taggregate's state in its *storage*, JSON files or a database's tables, or in no storage at
-  all, and restores every taggregate from its snapshot when it loads.
+  stores a *snapshot* of each taggregate's state in its *storage*, JSON files, a database's tables or both, or in no storage
+  at all, and restores every taggregate from its snapshot when it loads.
 
 Code reads and changes taggregates the same way whichever store persists them: through `ITaggregateStoreReader` and
 `ITaggregateStoreUpdater`, of Compze.Teventive. This page makes the `User` of [Taggregates](taggregates.md) a taggregate
@@ -36,6 +36,8 @@ that either store can persist, and uses it; each store's own page composes it.
 - **A database's tables** suit a unit of work that also writes other data to the database, such as an exactly-once
   [endpoint](~/docs/tessaging/endpoints.md)'s inbox and outbox: the rows commit in the same database transaction. A unit of work that writes the JSON
   files can't also hold a database connection, as [its page](the-memory-image-state-store.md#its-limits) says.
+- **One memory image state store can use both,** each for taggregate classes of its own: see
+  [Stored in both](the-memory-image-state-store.md#stored-in-both).
 - **A container can hold both stores,** each persisting taggregate classes of its own.
 
 ## A taggregate both stores can persist

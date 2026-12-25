@@ -56,9 +56,9 @@ when a container rejects it.
 
 ## Types stored in JSON files
 
-The declarations are for what a domain database stores: only a migration of a domain database reads them. A memory image
-state store with its storage in JSON files has nothing in a domain database, and no migration rewrites its
-files. So the types of the snapshots it persists retain a renamed member's stored name with System.Text.Json's
+The declarations are for what a domain database stores: only a migration of a domain database reads them. What a memory image
+state store persists in JSON files isn't in a domain database, and no migration rewrites its
+files. So the types of the snapshots it persists there retain a renamed member's stored name with System.Text.Json's
 `[JsonPropertyName("WhyRefused")]` on its property, and name a member removed on purpose on its type with Compze's
 `[RemovedMembers("Discount")]`. Both hold at every version.
 
