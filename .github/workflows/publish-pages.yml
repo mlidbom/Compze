@@ -9,15 +9,15 @@ permissions:
   contents: read
 
 jobs:
-  # compze.net describes the last release. So a correction is made on top of the commit it was made from, with the packages' code as it is
-  # there.
-  the-code-is-that-of-the-last-release:
+  # compze.net describes the last release. So a correction is made on top of the commit it was made from, with the packages' code
+  # and the versions they require as they are there.
+  the-packages-are-those-of-the-last-release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Require a commit with the same code as the last release
+      - name: Require a commit with the same code and required versions as the last release
         run: |
           release=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_SHA")
           latest=$(git tag --list 'v*' --sort=-creatordate | head -n 1)
@@ -25,14 +25,14 @@ jobs:
             echo "::error::$GITHUB_REF_NAME is based on $release, and the last release is $latest. Make the correction on top of that."
             exit 1
           fi
-          if ! git diff --quiet "$release" "$GITHUB_SHA" -- 'src/Compze.*.cs' ':(exclude)src/**/_docs/**'; then
-            echo "::error::$GITHUB_REF_NAME has changes to the packages' code since $release, so its pages may describe what isn't released. Make the correction on a branch from $release."
-            git diff --stat "$release" "$GITHUB_SHA" -- 'src/Compze.*.cs' ':(exclude)src/**/_docs/**'
+          if ! git diff --quiet "$release" "$GITHUB_SHA" -- CompzePackagesFromOtherRepositories.props 'src/Compze.*.csproj' 'src/Compze.*.cs' ':(exclude)src/**/_docs/**'; then
+            echo "::error::$GITHUB_REF_NAME has changes to the packages' code, or to the versions they require, since $release, so its pages may describe what isn't released. Make the correction on a branch from $release."
+            git diff --stat "$release" "$GITHUB_SHA" -- CompzePackagesFromOtherRepositories.props 'src/Compze.*.csproj' 'src/Compze.*.cs' ':(exclude)src/**/_docs/**'
             exit 1
           fi
 
   pages:
-    needs: the-code-is-that-of-the-last-release
+    needs: the-packages-are-those-of-the-last-release
     permissions:
       contents: write # For the branch published-pages
     uses: mlidbom/Compze.Website/.github/workflows/publish.yml@main
