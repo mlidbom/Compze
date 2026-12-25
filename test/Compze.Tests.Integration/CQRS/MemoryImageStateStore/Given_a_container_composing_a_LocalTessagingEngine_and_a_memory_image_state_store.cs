@@ -31,7 +31,7 @@ public class Given_a_container_composing_a_LocalTessagingEngine_and_a_memory_ima
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       //A taggregate's tevent declares no delivery guarantee of its own, so synchronous handlers subscribe to it, and the taggregate publishes it synchronously.
       builder.Registrar.RequireIntegrationTestTypeMappings()
-                       .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies)))
+                       .MemoryImageStateStore(store => store.HoldInMemoryOnly(memory => memory.Taggregate(dependencies => new StoredVocab(dependencies))))
                        .LocalTessagingEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
                           .ForTevent((IStoredVocabTevent tevent) => _taggregateInterfaceDeliveries.Add(tevent))
                           .ForTevent((IStoredVocabTevent<IStoredVocabTevent> wrappedTevent) => _wrappedTaggregateInterfaceDeliveries.Add(wrappedTevent))));

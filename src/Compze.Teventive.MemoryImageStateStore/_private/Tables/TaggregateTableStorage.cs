@@ -133,6 +133,8 @@ sealed class TaggregateTableStorage : ITransactionalTaggregateStorage
          throw new InvalidOperationException($"The memory image state store with its storage in {StorageLocation} lost its lock on them when the database session holding it died, so another memory image may have taken them since. This memory image commits nothing more: dispose its container, and start the store anew once the database is reachable.", sessionDeath);
    }
 
+   public IReadOnlySet<Type> TaggregateClasses => _snapshotJson.TaggregateClasses;
+
    ///<summary>Whether <paramref name="loaded"/> holds the state <paramref name="heldSnapshot"/> holds, as the rows hold state: see<br/>
    /// <see cref="SnapshotJson.HasSameState"/>.</summary>
    public bool HasSameState(TaggregateSnapshot loaded, object heldSnapshot) => _snapshotJson.HasSameState(loaded, heldSnapshot);

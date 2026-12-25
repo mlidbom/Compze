@@ -56,15 +56,12 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
       }
 
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.MemoryImageStateStore(store =>
+      builder.Registrar.MemoryImageStateStore(store => store.StoreInJsonFiles(_folder, files =>
       {
-         if(_persistVocabsWithTags)
-            store.Taggregate(dependencies => new CachedVocabWithTags(dependencies))
-                 .StoreInJsonFiles(_folder, files => files.UseMemoryPackCache().UseFolder<CachedVocabWithTags>("vocab"));
-         else
-            store.Taggregate(dependencies => new CachedVocab(dependencies))
-                 .StoreInJsonFiles(_folder, files => files.UseMemoryPackCache().UseFolder<CachedVocab>("vocab"));
-      });
+         files.UseMemoryPackCache();
+         if(_persistVocabsWithTags) files.Taggregate(dependencies => new CachedVocabWithTags(dependencies), folder: "vocab");
+         else files.Taggregate(dependencies => new CachedVocab(dependencies), folder: "vocab");
+      }));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _store = builder.Build();
       _containers.Add(_store);
@@ -221,8 +218,7 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
    {
       [PCT] public void fails_naming_the_snapshot_type() =>
          Invoking(() => TestEnv.DIContainer.CreateTestingContainerBuilder()
-                               .Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                                   .StoreInJsonFiles(_folder, files => files.UseMemoryPackCache().UseFolder<StoredVocab>("vocab"))))
+                               .Registrar.MemoryImageStateStore(store => store.StoreInJsonFiles(_folder, files => files.UseMemoryPackCache().Taggregate(dependencies => new StoredVocab(dependencies), folder: "vocab"))))
            .Must().Throw<InvalidOperationException>()
            .Which.Message.Must().Contain(nameof(StoredVocabSnapshot));
    }

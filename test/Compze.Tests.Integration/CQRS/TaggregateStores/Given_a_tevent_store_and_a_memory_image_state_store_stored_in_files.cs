@@ -36,15 +36,14 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_stored_in_files
 
    IDependencyInjectionContainer Container => _container ??= TestEnv.DIContainer.SetupTestingContainer(
                                                  registrar => registrar.RequireIntegrationTestTypeMappings(),
-                                                 configureContainer: register => register.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                                                                                    .StoreInJsonFiles(_folder, DeclareFiles)),
+                                                 configureContainer: register => register.MemoryImageStateStore(store => store.StoreInJsonFiles(_folder, DeclareFiles)),
                                                  declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)));
 
    void DeclareFiles(TaggregateFilesBuilder files)
    {
       files.UseInMemoryFileSystem();
       if(_allowNonAtomicDatabaseCommits) files.AllowNonAtomicCommitsWithDatabase();
-      files.UseFolder<StoredVocab>("vocab");
+      files.Taggregate(dependencies => new StoredVocab(dependencies), folder: "vocab");
    }
 
    protected override async Task DisposeAsyncInternal()

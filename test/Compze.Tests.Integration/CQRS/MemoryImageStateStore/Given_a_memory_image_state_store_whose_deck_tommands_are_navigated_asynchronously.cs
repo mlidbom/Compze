@@ -34,10 +34,9 @@ public class Given_a_memory_image_state_store_whose_deck_tommands_are_navigated_
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.RequireIntegrationTestTypeMappings();
       builder.Registrar.RegisterTestDomainDatabaseWithMemoryImageSqlLayer(DomainDatabase);
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                           .Taggregate(dependencies => new StoredSentence(dependencies))
-                                                           .Taggregate(StoredDeck.Empty)
-                                                           .StoreInDomainDatabase());
+      builder.Registrar.MemoryImageStateStore(store => store.StoreInDomainDatabase(database => database.Taggregate(dependencies => new StoredVocab(dependencies))
+                                                                                                        .Taggregate(dependencies => new StoredSentence(dependencies))
+                                                                                                        .Taggregate(StoredDeck.Empty)));
       builder.Registrar.LocalTessagingEngine(engine => engine.RegisterTypermediaHandlers(handle => handle.Tommands
          .ForTommand(async (AddDeckCardAfterAwaitTommand tommand, ITaggregateStoreUpdater taggregates) =>
           {

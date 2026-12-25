@@ -48,8 +48,7 @@ public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_wo
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
       builder.Registrar.RequireIntegrationTestTypeMappings()
              .LocalTessagingEngine(_ => {})
-             .MemoryImageStateStore(store => store.Taggregate(dependencies => new BookPile(dependencies))
-                                                  .StoreInJsonFiles(_folder.Directory, files => files.UseFolder<BookPile>("piles")));
+             .MemoryImageStateStore(store => store.StoreInJsonFiles(_folder.Directory, files => files.Taggregate(dependencies => new BookPile(dependencies), folder: "piles")));
       return builder.Build();
    }
 

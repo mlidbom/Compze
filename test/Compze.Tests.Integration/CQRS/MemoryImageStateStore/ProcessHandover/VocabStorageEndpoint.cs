@@ -38,8 +38,7 @@ sealed class VocabStorageEndpoint : ExactlyOnceEndpointDeclaration<VocabStorageE
 
    protected override void RegisterComponents(IComponentRegistrar registrar) =>
       registrar.RequireIntegrationTestTypeMappings()
-               .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                     .StoreInDomainDatabase());
+               .MemoryImageStateStore(store => store.StoreInDomainDatabase(database => database.Taggregate(dependencies => new StoredVocab(dependencies))));
 
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
    {

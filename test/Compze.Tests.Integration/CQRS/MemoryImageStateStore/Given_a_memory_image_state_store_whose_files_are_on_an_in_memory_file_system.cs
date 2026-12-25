@@ -28,17 +28,16 @@ public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_fi
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-files-in-memory", Guid.NewGuid().ToString("N")));
    readonly IDependencyInjectionContainer _store;
 
-   protected Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system(Action<MemoryImageStateStoreBuilder>? declareIndexes = null)
+   protected Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system(Action<ITaggregateClassesBuilder>? declareIndexes = null)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.MemoryImageStateStore(store =>
+      builder.Registrar.MemoryImageStateStore(store => store.StoreInJsonFiles(_folder, files =>
       {
-         store.Taggregate(dependencies => new StoredVocab(dependencies)).Taggregate(dependencies => new StoredSentence(dependencies))
-              .StoreInJsonFiles(_folder, files => files.UseInMemoryFileSystem()
-                                                        .UseFolder<StoredVocab>("vocab")
-                                                        .UseFolder<StoredSentence>("sentences"));
-         declareIndexes?.Invoke(store);
-      });
+         files.UseInMemoryFileSystem()
+              .Taggregate(dependencies => new StoredVocab(dependencies), folder: "vocab")
+              .Taggregate(dependencies => new StoredSentence(dependencies), folder: "sentences");
+         declareIndexes?.Invoke(files);
+      }));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _store = builder.Build();
    }

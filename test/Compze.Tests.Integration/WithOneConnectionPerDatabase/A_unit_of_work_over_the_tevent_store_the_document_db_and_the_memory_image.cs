@@ -68,8 +68,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
              .RegisterTestMemoryImageSqlLayer()
              .DocumentDb()
              .TeventStore(store => store.Taggregate(dependencies => new User(dependencies)))
-             .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                  .StoreInDomainDatabase())
+             .MemoryImageStateStore(store => store.StoreInDomainDatabase(database => database.Taggregate(dependencies => new StoredVocab(dependencies))))
              .LocalTessagingEngine(_ => {});
       return builder.Build();
    }

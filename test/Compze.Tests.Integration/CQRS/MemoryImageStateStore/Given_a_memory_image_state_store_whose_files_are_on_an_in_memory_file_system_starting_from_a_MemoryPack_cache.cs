@@ -43,9 +43,8 @@ public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_fi
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new CachedVocab(dependencies))
-                                                 .StoreInJsonFiles(_folder, files => configureFileSystem(files.UseMemoryPackCache())
-                                                                                                .UseFolder<CachedVocab>("vocab")));
+      builder.Registrar.MemoryImageStateStore(store => store.StoreInJsonFiles(_folder, files => configureFileSystem(files.UseMemoryPackCache())
+                                                                                              .Taggregate(dependencies => new CachedVocab(dependencies), folder: "vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       var container = builder.Build();
       _containers.Add(container);

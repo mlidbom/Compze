@@ -66,9 +66,8 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_the_domain_datab
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.RegisterTestDomainDatabaseWithMemoryImageSqlLayer(DomainDatabase);
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                           .WaitForStorageRelease(storageLockTimeout)
-                                                           .StoreInDomainDatabase());
+      builder.Registrar.MemoryImageStateStore(store => store.WaitForStorageRelease(storageLockTimeout)
+                                                           .StoreInDomainDatabase(database => database.Taggregate(dependencies => new StoredVocab(dependencies))));
       builder.Registrar.LocalTessagingEngine(_ => {});
       return builder.Build();
    }

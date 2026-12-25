@@ -100,6 +100,8 @@ sealed class TaggregateFileStorage : ITaggregateStorage
       }
    }
 
+   public IReadOnlySet<Type> TaggregateClasses => _jsonFiles.Snapshots.TaggregateClasses;
+
    ///<summary>Whether <paramref name="loaded"/> holds the state <paramref name="heldSnapshot"/> holds, as the files hold state: see<br/>
    /// <see cref="SnapshotJson.HasSameState"/>.</summary>
    public bool HasSameState(TaggregateSnapshot loaded, object heldSnapshot) => _jsonFiles.Snapshots.HasSameState(loaded, heldSnapshot);

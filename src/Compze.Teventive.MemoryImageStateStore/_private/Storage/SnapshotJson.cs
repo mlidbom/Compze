@@ -17,13 +17,17 @@ sealed class SnapshotJson
    {
       _serializer = serializer;
       _classes = classes.ToDictionary(it => it.Class);
+      TaggregateClasses = _classes.Keys.ToHashSet();
    }
+
+   ///<summary>The classes whose snapshots it writes and reads.</summary>
+   internal IReadOnlySet<Type> TaggregateClasses { get; }
 
    ///<summary>The declaration the store uses to take and restore snapshots of <paramref name="taggregateClass"/>.</summary>
    internal SnapshotableTaggregateClass GetDeclaredClass(Type taggregateClass)
    {
       Argument.Assert(_classes.TryGetValue(taggregateClass, out var declared),
-                      $"The memory image state store persists no {taggregateClass.FullName}: it persists {string.Join(", ", _classes.Keys.Select(it => it.FullName))}.");
+                      $"The memory image state store persists no {taggregateClass.FullName} in JSON files: it persists {string.Join(", ", _classes.Keys.Select(it => it.FullName))}.");
       return declared!;
    }
 

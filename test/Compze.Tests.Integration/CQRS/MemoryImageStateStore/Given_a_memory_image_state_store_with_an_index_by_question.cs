@@ -33,9 +33,9 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
    protected Given_a_memory_image_state_store_with_an_index_by_question()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                 .Taggregate(dependencies => new StoredSentence(dependencies))
-                                                 .Index<StoredVocab, string>(vocab => [vocab.Question]));
+      builder.Registrar.MemoryImageStateStore(store => store.HoldInMemoryOnly(memory => memory.Taggregate(dependencies => new StoredVocab(dependencies))
+                                                                                               .Index<StoredVocab, string>(vocab => [vocab.Question])
+                                                                                               .Taggregate(dependencies => new StoredSentence(dependencies))));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
       RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));

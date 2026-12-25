@@ -49,7 +49,7 @@ sealed class TaggregateClassFiles
          ? [..files.GetFiles(Folder.FullName, includeSubfolders: true).Where(it => it.FullPath.EndsWithOrdinalIgnoreCase(FileExtension))]
          : [];
 
-   ///<summary>The files of one class as <see cref="TaggregateFilesBuilder.UseFolder{TTaggregate}"/> declares them, before the store's folder is known.</summary>
+   ///<summary>The files of one class as <see cref="TaggregateFilesBuilder"/> declares them, before the store's folder is known.</summary>
    internal sealed class Declaration
    {
       const string ReservedFolderName = TaggregateJsonFiles.MetadataFolderName;
@@ -91,7 +91,7 @@ sealed class TaggregateClassFiles
       {
          var guid = typeMap.TryGetId(TaggregateClass, out var typeId) ? typeId.Guid : null;
          State.Assert(guid.HasValue,
-                      $"The memory image state store persists {TaggregateClass.FullName} in files, in a folder named by the GUID the type map maps the class to, and the type map maps it to none of its own. Map it, as your other types are mapped: map.Map<{TaggregateClass.Name}>(\"<a GUID of its own>\"). Or name its folder: UseFolder<{TaggregateClass.Name}>(\"<its folder>\").");
+                      $"The memory image state store persists {TaggregateClass.FullName} in files, in a folder named by the GUID the type map maps the class to, and the type map maps it to none of its own. Map it, as your other types are mapped: map.Map<{TaggregateClass.Name}>(\"<a GUID of its own>\"). Or name its folder where the class is declared: Taggregate(..., folder: \"<its folder>\").");
          return guid.Value.ToString();
       }
 

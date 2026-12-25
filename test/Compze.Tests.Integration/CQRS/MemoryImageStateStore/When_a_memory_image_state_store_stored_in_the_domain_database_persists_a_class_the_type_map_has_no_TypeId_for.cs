@@ -26,9 +26,8 @@ public class When_a_memory_image_state_store_stored_in_the_domain_database_persi
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.RegisterTestDomainDatabaseWithMemoryImageSqlLayer(DomainDatabase);
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                           .Taggregate(dependencies => new StoredTaggedNote(dependencies))
-                                                           .StoreInDomainDatabase());
+      builder.Registrar.MemoryImageStateStore(store => store.StoreInDomainDatabase(database => database.Taggregate(dependencies => new StoredVocab(dependencies))
+                                                                                                        .Taggregate(dependencies => new StoredTaggedNote(dependencies))));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
       _initialLoadFailure = Invoking(() => _container.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage()).Must().Throw<Exception>().Which;

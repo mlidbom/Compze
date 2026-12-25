@@ -32,9 +32,9 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_star
       : this(schemas, TestProcessDirectory.GetUnusedSubdirectoryPath("compze-memory-image-rows-cache")) {}
 
    Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache(TestDatabaseSchemas schemas, DirectoryInfo cacheFolder)
-      : base(schemas, store => store.Taggregate(dependencies => new CachedVocab(dependencies))
-                                    .Index<CachedVocab, string>(it => [it.Question])
-                                    .StoreInDomainDatabase(rows => rows.UseMemoryPackCache(cacheFolder))) =>
+      : base(schemas, database => database.UseMemoryPackCache(cacheFolder)
+                                          .Taggregate(dependencies => new CachedVocab(dependencies))
+                                          .Index<CachedVocab, string>(it => [it.Question])) =>
       _cacheFolder = cacheFolder;
 
    ///<summary>Starts the next memory image, as <see cref="Given_a_memory_image_state_store_stored_in_the_domain_database.RestartMemoryImageAsync"/> does,<br/>

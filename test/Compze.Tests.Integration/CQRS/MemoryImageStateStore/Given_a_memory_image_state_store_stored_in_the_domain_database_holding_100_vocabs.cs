@@ -39,9 +39,8 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_hold
       builder.Registrar.RequireIntegrationTestTypeMappings();
       builder.Registrar.RegisterTestDomainDatabaseWithMemoryImageSqlLayer(DomainDatabase);
       builder.Registrar.Register(Singleton.For<RecordedThreads>().CreatedBy(() => new RecordedThreads()));
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(TrackedTransient.For<ThreadRecordingVocab>().CreatedBy((TaggregateDependencies dependencies, RecordedThreads threads) => new ThreadRecordingVocab(dependencies, threads)))
-                                                                                                   .LoadOnThreads(4)
-                                                                                                   .StoreInDomainDatabase());
+      builder.Registrar.MemoryImageStateStore(store => store.LoadOnThreads(4).StoreInDomainDatabase(database =>
+         database.Taggregate(TrackedTransient.For<ThreadRecordingVocab>().CreatedBy((TaggregateDependencies dependencies, RecordedThreads threads) => new ThreadRecordingVocab(dependencies, threads)))));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _composition = builder.Build();
       _memoryImage = _composition.CloneAndBuild();

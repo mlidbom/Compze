@@ -16,8 +16,8 @@ namespace Compze.Teventive.MemoryImageStateStore._private;
 ///<summary>The memory image state store's part of one unit of work: the private copies of the taggregates it got for update, the new ones it<br/>
 /// created or added, and the locks of all of them. The tevents the copies publish go to the unit of work, which dispatches them as each<br/>
 /// publish cascade ends, inside the transaction. A copy that publishes an <see cref="ITaggregateDeletedTevent"/> is deleted: the<br/>
-/// unit of work no longer finds it, and the commit takes it out of the store. When the transaction prepares, this session prepares the storage's<br/>
-/// write and the indexes' changes, and at the commit it makes the copies the committed instances.</summary>
+/// unit of work no longer finds it, and the commit takes it out of the store. When the transaction prepares, this session prepares the storages'<br/>
+/// writes and the indexes' changes, and at the commit it makes the copies the committed instances.</summary>
 sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
 {
    readonly TaggregateMemoryImageStateStore _store;
@@ -30,8 +30,8 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    readonly HashSet<EntityId> _idsLockedForUpdate = [];
    readonly List<IDisposable> _teventStreamSubscriptions = [];
    readonly CancellationToken _transactionEnded;
-   IPreparedWrite? _preparedWrite;
-   IReadOnlyList<IPreparedIndexChange> _preparedIndexChanges = [];
+   readonly UnitOfWorkWrites _writes;
+   IReadOnlyList<IPreparedIndexChange>? _preparedIndexChanges;
 
    ///<summary>The session of <paramref name="unitOfWork"/> in <paramref name="store"/>. Its transaction's completion ends every wait<br/>
    /// and releases every lock the session took.</summary>
@@ -39,6 +39,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    {
       _store = store;
       _unitOfWork = unitOfWork;
+      _writes = store.Storages.CreateUnitOfWorkWrites();
       var completed = new CancellationTokenSource();
       _transactionEnded = completed.Token;
       Transaction.Current._assert().NotNull().OnCompleted(completed.Cancel);
@@ -168,64 +169,58 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
       State.Assert(failed == null, $"A publish failed on {failed!.GetType().Name} {failed.Id} in this unit of work, so its state can't be trusted. The unit of work rolls back.");
    }
 
-   ///<summary>Prepares the storage's write and the indexes' changes, unless <see cref="PrepareAsync"/> did.</summary>
+   ///<summary>Prepares the storages' writes and the indexes' changes, those that <see cref="PrepareAsync"/> didn't.</summary>
    public void Prepare()
    {
-      if(HasPrepared) return;
-      var changed = GetChangedTaggregates();
-      _preparedWrite = _store.Storage.Prepare(GetSnapshotsToSave(changed), GetIdsToDelete(changed));
-      PrepareIndexChanges(changed);
+      if(_writes.ArePrepared && _preparedIndexChanges != null) return;
+      _store.AssertNoCommitInDoubt();
+      _writes.Prepare(GetChanges());
+      _preparedIndexChanges ??= PrepareIndexChanges();
    }
 
-   ///<summary>Prepares the storage's write and the indexes' changes, if the storage writes in the unit of work's transaction: see<br/>
-   /// <see cref="ITransactionalTaggregateStorage"/>. Otherwise <see cref="Prepare"/> does, as the transaction prepares.</summary>
+   ///<summary>Prepares the writes of the storages that write in the unit of work's transaction, and the indexes' changes, if the store has such<br/>
+   /// a storage: see <see cref="ITransactionalTaggregateStorage"/>. <see cref="Prepare"/> prepares the rest, as the transaction prepares.</summary>
    public async Task PrepareAsync()
    {
-      if(_store.Storage is not ITransactionalTaggregateStorage storage) return;
-      var changed = GetChangedTaggregates();
-      _preparedWrite = await storage.PrepareAsync(GetSnapshotsToSave(changed), GetIdsToDelete(changed)).caf();
-      PrepareIndexChanges(changed);
-   }
-
-   bool HasPrepared => _preparedWrite != null;
-
-   ///<summary>The taggregates whose changes the unit of work commits, once the store has asserted that no commit of it is in doubt.</summary>
-   IReadOnlyList<HeldTaggregate> GetChangedTaggregates()
-   {
+      if(!_writes.HasTransactionalStorage) return;
       _store.AssertNoCommitInDoubt();
-      return [.._heldTaggregates.Values.Where(it => it.IsChanged)];
+      await _writes.PrepareAsync(GetChanges()).caf();
+      _preparedIndexChanges = PrepareIndexChanges();
    }
 
-   IReadOnlyList<TaggregateSnapshot> GetSnapshotsToSave(IReadOnlyList<HeldTaggregate> changed) => [..changed.Where(it => !it.IsDeleted).Select(TakeSnapshot)];
+   UnitOfWorkChanges? _changes;
 
-   static IReadOnlyList<EntityId> GetIdsToDelete(IReadOnlyList<HeldTaggregate> changed) => [..changed.Where(it => it is { IsDeleted: true, IsNew: false }).Select(it => it.Taggregate.Id)];
+   ///<summary>What the unit of work changes in the store. Its snapshots are taken once, at the first call: by then the unit of work changes no<br/>
+   /// taggregate any more.</summary>
+   UnitOfWorkChanges GetChanges() =>
+      _changes ??= new UnitOfWorkChanges(saved: [..ChangedTaggregates.Where(it => !it.IsDeleted).Select(it => _store.TakeSnapshot(it.Taggregate))],
+                                         deleted: [..ChangedTaggregates.Where(it => it is { IsDeleted: true, IsNew: false }).Select(it => (it.Taggregate.GetType(), it.Taggregate.Id))]);
 
-   TaggregateSnapshot TakeSnapshot(HeldTaggregate held) =>
-      new(held.Taggregate.GetType(), held.Taggregate.Id, _store.GetDeclaredClass(held.Taggregate.GetType()).TakeSnapshot(held.Taggregate));
+   ///<summary>The taggregates whose changes the unit of work commits.</summary>
+   IEnumerable<HeldTaggregate> ChangedTaggregates => _heldTaggregates.Values.Where(it => it.IsChanged);
 
-   void PrepareIndexChanges(IReadOnlyList<HeldTaggregate> changed)
+   IReadOnlyList<IPreparedIndexChange> PrepareIndexChanges()
    {
-      var changedStates = changed.Select(it => (it.Taggregate.Id, NewState: it.IsDeleted ? null : it.Taggregate)).ToList();
-      _preparedIndexChanges = [.._store.Indexes.Select(index => index.Prepare(changedStates))];
+      var changedStates = ChangedTaggregates.Select(it => (it.Taggregate.Id, NewState: it.IsDeleted ? null : it.Taggregate)).ToList();
+      return [.._store.Indexes.Select(index => index.Prepare(changedStates))];
    }
 
    ///<remarks>Called once the transaction has committed: every database in it has committed, as the transaction's decision, before<br/>
-   /// any participant is notified of the outcome. So the copies become the committed instances only once the storage holds them.</remarks>
+   /// any participant is notified of the outcome. So the copies become the committed instances only once the storages hold them.</remarks>
    public void Commit()
    {
-      var write = _preparedWrite._assert().NotNull();
-      write.Commit();
-      var changed = _heldTaggregates.Values.Where(it => it is { IsChanged: true, IsNewAndDeleted: false }).ToList();
-      _store.Committed.InstallCommit([..changed.Select(it => (it.Taggregate.Id, NewState: it.IsDeleted ? null : it.Taggregate))], _preparedIndexChanges);
+      _writes.Commit();
+      var changed = ChangedTaggregates.Where(it => !it.IsNewAndDeleted).ToList();
+      _store.Committed.InstallCommit([..changed.Select(it => (it.Taggregate.Id, NewState: it.IsDeleted ? null : it.Taggregate))], _preparedIndexChanges._assert().NotNull());
    }
 
-   public void Rollback() => _preparedWrite?.Discard(); //The copies and the new taggregates are simply never committed.
+   public void Rollback() => _writes.Discard(); //The copies and the new taggregates are simply never committed.
 
-   public void InDoubt() => _preparedWrite?.InDoubt(_store);
+   public void InDoubt() => _writes.InDoubt(_store);
 
    public void Complete()
    {
-      _preparedWrite?.Complete();
+      _writes.Complete();
       _teventStreamSubscriptions.ForEach(it => it.Dispose());
       foreach(var held in _heldTaggregates.Values.Select(it => it.Taggregate).Concat(_createdTaggregates)) ((ITaggregateStoreInternals)held).UnitOfWork = null;
    }

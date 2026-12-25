@@ -31,8 +31,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
    protected Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_serializations_are_watched()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                 .StoreInJsonFiles(_folder, files => files.UseInMemoryFileSystem().UseFolder<StoredVocab>("vocab")));
+      builder.Registrar.MemoryImageStateStore(store => store.StoreInJsonFiles(_folder, files => files.UseInMemoryFileSystem().Taggregate(dependencies => new StoredVocab(dependencies), folder: "vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
       WriteVocabFile(TaberuId, "taberu", "to eat");

@@ -57,8 +57,7 @@ public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_wo
    IDependencyInjectionContainer StartStore()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredTaggedNote(dependencies))
-                                                  .StoreInJsonFiles(_folder, files => files.UseFolder<StoredTaggedNote>("notes")));
+      builder.Registrar.MemoryImageStateStore(store => store.StoreInJsonFiles(_folder, files => files.Taggregate(dependencies => new StoredTaggedNote(dependencies), folder: "notes")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       var container = builder.Build();
       _containers.Add(container);

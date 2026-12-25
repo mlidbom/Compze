@@ -29,8 +29,8 @@ public class Given_a_memory_image_state_store_whose_index_key_function_reads_mor
    protected Given_a_memory_image_state_store_whose_index_key_function_reads_more_than_the_vocabs_state()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                 .Index<StoredVocab, string>(vocab => [_externalKeyPrefix + vocab.Question]));
+      builder.Registrar.MemoryImageStateStore(store => store.HoldInMemoryOnly(memory => memory.Taggregate(dependencies => new StoredVocab(dependencies))
+                                                                                               .Index<StoredVocab, string>(vocab => [_externalKeyPrefix + vocab.Question])));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
       RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, _vocabId, "taberu"));

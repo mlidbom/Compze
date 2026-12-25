@@ -15,9 +15,9 @@ namespace Compze.Teventive.MemoryImageStateStore;
 public static class MemoryImageStateStoreRegistrar
 {
    ///<summary>Composes a memory image state store: a memory image of taggregates, every one held in memory for the container's life and<br/>
-   /// rebuilt at its start from a snapshot of each, which the storage <paramref name="declare"/> declares holds, if it declares any. It<br/>
-   /// stores taggregates as their state, not their history. Its taggregates are read through the container's <see cref="ITaggregateStoreReader"/>,<br/>
-   /// and changed through each unit of work's <see cref="ITaggregateStoreUpdater"/>. The tevents they publish are dispatched through<br/>
+   /// rebuilt at its start from a snapshot of each. <paramref name="declare"/> declares which taggregate classes it persists, and where: in the<br/>
+   /// domain database, in JSON files, or some in each. It stores taggregates as their state, not their history.<br/>
+   /// Its taggregates are read through the container's <see cref="ITaggregateStoreReader"/>, and changed through each unit of work's <see cref="ITaggregateStoreUpdater"/>. The tevents they publish are dispatched through<br/>
    /// the container's Tessaging engine, such as a LocalTessagingEngine, as each publish cascade ends.</summary>
    ///<remarks><b>Its memory is its whole data set,</b> and what it costs follows from holding every taggregate:<br/>
    /// A read, through <see cref="ITaggregateStoreReader"/> or of a reference's <see cref="ITaggregateReference{TTaggregate}.Current"/>, gives<br/>
@@ -40,13 +40,13 @@ public static class MemoryImageStateStoreRegistrar
    /// load restores it at version 1, so the <see cref="ITaggregateTevent.TaggregateVersion"/> of its tevents repeats across loads.</remarks>
    ///<remarks><b>Most declarations that can't work are rejected here,</b> where the store is composed, before anything runs. The store<br/>
    /// resolves the instances of a taggregate class declared with a registration from the container's root: see<br/>
-   /// <see cref="MemoryImageStateStoreBuilder.Taggregate{TTaggregate}(ComponentRegistration{TTaggregate})"/>.</remarks>
+   /// <see cref="ITaggregateClassesBuilder.Taggregate{TTaggregate}(ComponentRegistration{TTaggregate})"/>.</remarks>
    public static IComponentRegistrar MemoryImageStateStore(this IComponentRegistrar @this, Action<MemoryImageStateStoreBuilder> declare)
    {
       var builder = new MemoryImageStateStoreBuilder(@this);
       declare(builder);
-      builder.ValidateDeclarations();
-      builder.RequireMappingsForClassesStoredByTypeId();
+      builder.AssertValid();
+      builder.RequireTypeMappings();
       TaggregateSnapshotSerializer.RegisterWith(@this);
       @this.Register(Singleton.For<IMemoryImageStateStore, TaggregateMemoryImageStateStore>()
                               .CreatedBy((TaggregateUnitsOfWork unitsOfWork, IRootResolver resolver, TaggregateInstantiator instantiator) => builder.Build(unitsOfWork, resolver, instantiator)));

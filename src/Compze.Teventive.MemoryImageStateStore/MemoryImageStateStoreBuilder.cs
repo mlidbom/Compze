@@ -1,150 +1,51 @@
-using System.Reflection;
-using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemBX.LinqBX;
+using Compze.Internals.Contracts;
 using Compze.SystemBX;
-using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.MemoryImageStateStore._private;
-using Compze.Teventive.MemoryImageStateStore._private.Files;
-using Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
-using Compze.Teventive.MemoryImageStateStore._private.Indexes;
+using Compze.Teventive.MemoryImageStateStore._private.Declarations;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
-using Compze.Teventive.MemoryImageStateStore._private.Tables;
-using Compze.Teventive.MemoryImageStateStore.Testing;
 using Compze.Teventive.TaggregateStores._internal;
-using Compze.Teventive.Taggregates;
-using Compze.Teventive.Taggregates.BaseClasses;
-using Compze.Teventive.Taggregates._internal;
 using Compze.Threading;
 using Compze.TypeIdentifiers;
-using Compze.TypeIdentifiers.DependencyInjection;
 using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore;
 
-///<summary>Declares, where a memory image state store is composed, the taggregate classes it persists, its indexes, and where it stores what it commits.<br/>
+///<summary>Declares, where a memory image state store is composed, where it persists its taggregates, and which classes it persists there:<br/>
+/// in the domain database (<see cref="StoreInDomainDatabase"/>), in JSON files (<see cref="StoreInJsonFiles"/>), or some in each, or<br/>
+/// nowhere (<see cref="HoldInMemoryOnly"/>).<br/>
 /// The store is a memory image of taggregates: every one held in memory for the container's life, rebuilt at its start from a snapshot of<br/>
-/// each, which the storage declared here holds.</summary>
+/// each, which the storages declared here hold.</summary>
+///<remarks><b>With both storages, it is still one memory image:</b> its taggregates are read, changed and indexed alike, wherever their class is<br/>
+/// persisted, and <see cref="IMemoryImageStateStore.ConsistentRead{TResult}"/> reads them all from one committed state.<br/>
+/// A unit of work that changes taggregates of both is rejected, since the files and a database can't commit as one, unless the files declare<br/>
+/// <see cref="TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase"/>: the database then commits first, and the files after it.<br/>
+/// Moving a class from one storage to the other moves none of its taggregates: the store loads each class only from where it is declared.</remarks>
 public sealed class MemoryImageStateStoreBuilder
 {
-   readonly IComponentRegistrar _registrar;
-   readonly Dictionary<Type, Func<TaggregateInstantiator, SnapshotableTaggregateClass>> _taggregateClasses = new();
-   readonly List<TaggregateClassDeclaration> _classDeclarations = [];
-   readonly Dictionary<Type, Type> _snapshotTypes = new();
-   readonly List<Func<TaggregateMemoryImageStateStore, ITaggregateIndexMaintenance>> _indexes = [];
-   readonly HashSet<(Type TaggregateClass, Type KeyType)> _indexTypes = [];
-   readonly Dictionary<Type, Action<IComponentRegistrar>> _typeMappingRequirements = new();
-   Func<IRootResolver, IReadOnlyList<SnapshotableTaggregateClass>, ITaggregateStorage>? _storage;
-   TaggregateFilesBuilder? _files;
+   readonly StoreDeclarations _declarations;
    TaggregateRowsBuilder? _rows;
+   TaggregateFilesBuilder? _files;
+   TaggregateClassesBuilder? _inMemoryOnly;
    WaitTimeout? _storageLockTimeout;
    LoadingThreads? _loadingThreads;
+
+   ///<summary>The storages declared. The domain database comes first: a unit of work prepares its writes in this order, so the files, which can't<br/>
+   /// commit atomically with a database, find it in the transaction already, and can say so if they reject it.</summary>
+   IEnumerable<IStorageDeclaration> Storages => new IStorageDeclaration?[] { _rows, _files }.OfType<IStorageDeclaration>();
 
    WaitTimeout StorageLockTimeout => _storageLockTimeout ?? WaitTimeout.Zero;
 
    ///<summary>The threads each load runs on: as <see cref="LoadOnThreads"/> declares, or as many as the machine has physical cores.</summary>
    LoadingThreads LoadingThreads => _loadingThreads ?? new LoadingThreads(Environment.PhysicalCoreCount);
 
-   internal MemoryImageStateStoreBuilder(IComponentRegistrar registrar) => _registrar = registrar;
+   internal MemoryImageStateStoreBuilder(IComponentRegistrar registrar) => _declarations = new StoreDeclarations(registrar);
 
-   ///<summary>Declares that the store persists the taggregate class that <paramref name="createEmpty"/> builds new, empty instances of,<br/>
-   /// passed the container's <see cref="TaggregateDependencies"/>, for the store to restore from snapshots and to create:<br/>
-   /// <c>store.Taggregate(dependencies =&gt; new Vocab(dependencies))</c>. The class and its snapshot type are inferred from the instances it builds.</summary>
-   ///<remarks>A factory, not a parameterless constructor, so that the taggregates can be passed what they need. To pass them services<br/>
-   /// of the container, use <see cref="Taggregate{TTaggregate}(ComponentRegistration{TTaggregate})"/>.</remarks>
-   ///<remarks><b>A load restores many taggregates at once,</b> on several threads (<see cref="LoadOnThreads"/>): <paramref name="createEmpty"/>,<br/>
-   /// and the class's constructor and <see cref="ISnapshotable{TSelf,TSnapshot}.RestoreFrom"/>, run for different taggregates at the same time.<br/>
-   /// So a restore must not share mutable state with another's, such as a cache or a table in a static field, unless that state is thread safe.</remarks>
-   public MemoryImageStateStoreBuilder Taggregate<TTaggregate, TSnapshot>(Func<TaggregateDependencies, ISnapshotable<TTaggregate, TSnapshot>> createEmpty)
-      where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot> =>
-      Declare<TTaggregate, TSnapshot>(TaggregateClassDeclaration.FromFactory(dependencies => (TTaggregate)createEmpty(dependencies)));
-
-   ///<summary>Declares that the store persists the taggregate class that <paramref name="registration"/>, a registration of the container,<br/>
-   /// builds new, empty instances of: for a class whose instances need services of the container, as many as its constructor takes,<br/>
-   /// besides the <see cref="TaggregateDependencies"/> it resolves as any other service, such as<br/>
-   /// <c>store.Taggregate(TrackedTransient.For&lt;VocabNote&gt;().CreatedBy((TaggregateDependencies dependencies, Dictionary dictionary) =&gt; new VocabNote(dependencies, dictionary)))</c>.<br/>
-   /// The snapshot type is found from the class's <see cref="ISnapshotable{TSelf,TSnapshot}"/>.</summary>
-   ///<remarks>The store registers <paramref name="registration"/>, and resolves a new instance from the container's root each time it<br/>
-   /// restores one: each taggregate at the load and at a reload, and each copy a unit of work gets for update. So the services are the<br/>
-   /// root's, and must be singletons, since a taggregate outlives every scope: the root rejects a registration that takes a scoped<br/>
-   /// service, directly or through a tracked transient it takes, when the store first restores an instance of the class. The registration<br/>
-   /// must be a <see cref="Lifestyle.TrackedTransient"/>, so that each instance is new, and the class mustn't be <see cref="IDisposable"/>:<br/>
-   /// the root disposes a tracked transient only with the container, so it would hold every instance the store built.<br/>
-   /// <b>A taggregate's state must be its own.</b> Its services are for what it does with its own state. Reaching other taggregates<br/>
-   /// through a service is what Compze doesn't recommend: a unit of work changes a private copy, so what a taggregate computes from<br/>
-   /// other taggregates goes stale.</remarks>
-   ///<remarks><b>A load restores many taggregates at once,</b> on several threads (<see cref="LoadOnThreads"/>): the registration, and the class's<br/>
-   /// constructor and <see cref="ISnapshotable{TSelf,TSnapshot}.RestoreFrom"/>, run for different taggregates at the same time. So a restore<br/>
-   /// must not share mutable state with another's, such as a cache in a service, unless that state is thread safe.</remarks>
-   public MemoryImageStateStoreBuilder Taggregate<TTaggregate>(ComponentRegistration<TTaggregate> registration) where TTaggregate : class, ITaggregate
-   {
-      AssertValidTaggregateRegistration(registration);
-      return (MemoryImageStateStoreBuilder)DeclareRegisteredMethod.MakeGenericMethod(typeof(TTaggregate), GetSnapshotType<TTaggregate>())
-                                                       .Invoke(this, BindingFlags.DoNotWrapExceptions, binder: null, [registration], culture: null)!;
-   }
-
-   static readonly MethodInfo DeclareRegisteredMethod = typeof(MemoryImageStateStoreBuilder).GetMethod(nameof(DeclareRegistered), BindingFlags.NonPublic | BindingFlags.Instance)!;
-
-   MemoryImageStateStoreBuilder DeclareRegistered<TTaggregate, TSnapshot>(ComponentRegistration<TTaggregate> registration)
-      where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot>
-   {
-      var declared = Declare<TTaggregate, TSnapshot>(TaggregateClassDeclaration.FromRootRegistration<TTaggregate>());
-      _registrar.Register(registration);
-      return declared;
-   }
-
-   static void AssertValidTaggregateRegistration<TTaggregate>(ComponentRegistration<TTaggregate> registration) where TTaggregate : class
-   {
-      Argument.Assert(registration.Lifestyle == Lifestyle.TrackedTransient,
-                      $"{typeof(TTaggregate).FullName} is declared to the memory image state store with a {registration.Lifestyle} registration. The store builds a new instance each time it restores one, so the registration must be a {nameof(Lifestyle.TrackedTransient)}: TrackedTransient.For<{typeof(TTaggregate).Name}>().CreatedBy(...).");
-      Argument.Assert(!typeof(IDisposable).IsAssignableFrom(typeof(TTaggregate)),
-                      $"{typeof(TTaggregate).FullName} is IDisposable. The memory image state store builds it through the container's root, which disposes a tracked transient only with the container, so the container would hold every instance the store built. A taggregate built through the container can't be IDisposable.");
-   }
-
-   static Type GetSnapshotType<TTaggregate>()
-   {
-      var snapshotables = typeof(TTaggregate).GetInterfaces()
-                                             .Where(it => it.IsGenericType && it.GetGenericTypeDefinition() == typeof(ISnapshotable<,>) && it.GenericTypeArguments[0] == typeof(TTaggregate))
-                                             .ToList();
-      Argument.Assert(snapshotables.Count == 1,
-                      $"{typeof(TTaggregate).FullName} implements ISnapshotable<{typeof(TTaggregate).Name}, TSnapshot> {snapshotables.Count} times. The memory image state store persists a class that implements it once, for a snapshot type of its own.");
-      return snapshotables[0].GenericTypeArguments[1];
-   }
-
-   MemoryImageStateStoreBuilder Declare<TTaggregate, TSnapshot>(TaggregateClassDeclaration declaration)
-      where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot>
-   {
-      State.Assert(!_taggregateClasses.ContainsKey(typeof(TTaggregate)), $"{typeof(TTaggregate).FullName} is declared twice for the memory image state store.");
-      _taggregateClasses.Add(typeof(TTaggregate), instantiator => SnapshotableTaggregateClass.FromFactory(() => instantiator.Create<TTaggregate>()));
-      _classDeclarations.Add(declaration);
-      _snapshotTypes.Add(typeof(TTaggregate), typeof(TSnapshot));
-      _typeMappingRequirements.Add(typeof(TTaggregate), registrar => registrar.RequireMappedTypesFromAssemblyContaining<TTaggregate>());
-      return this;
-   }
-
-   ///<summary>The declarations of the classes declared by now.</summary>
-   internal IEnumerable<TaggregateClassDeclaration> GetClassDeclarations() => _classDeclarations;
-
-   ///<summary>Declares an <see cref="ITaggregateIndex{TTaggregate,TKey}"/>, which files each <typeparamref name="TTaggregate"/> under the<br/>
-   /// keys <paramref name="getKeys"/> gives from its state. The container then resolves it.</summary>
-   ///<remarks>An index is known by its taggregate class and key type, as the container resolves it, so a class has at most one index<br/>
-   /// by each key type: two indexes of one class need key types of their own. Declaring a second throws.<br/>
-   /// <paramref name="getKeys"/> gives keys from the taggregate's own state alone, the same each time for the same state, and changes<br/>
-   /// nothing, since it runs on instances other threads read at the same time. A load runs it for many taggregates at once, on its<br/>
-   /// threads (<see cref="LoadOnThreads"/>), so whatever it shares with its other runs, such as a cache of its own, must be thread safe.<br/>
-   /// What a lookup costs, and what a lookup during a commit can find, is in <see cref="ITaggregateIndex{TTaggregate,TKey}"/>'s documentation.</remarks>
-   public MemoryImageStateStoreBuilder Index<TTaggregate, TKey>(Func<TTaggregate, IEnumerable<TKey>> getKeys) where TTaggregate : class, ITaggregate where TKey : notnull
-   {
-      State.Assert(_indexTypes.Add((typeof(TTaggregate), typeof(TKey))),
-                   $"The memory image state store already has an index of {typeof(TTaggregate).FullName} by {typeof(TKey).FullName}, and an index is known by its taggregate class and key type alone. Give each index a key type of its own.");
-      _indexes.Add(store => new TaggregateIndex<TTaggregate, TKey>(store, getKeys));
-      _registrar.Register(Singleton.For<ITaggregateIndex<TTaggregate, TKey>>().CreatedBy((TaggregateMemoryImageStateStore store) => store.GetIndex<TTaggregate, TKey>()));
-      return this;
-   }
-
-   ///<summary>Declares that the store persists what it commits in JSON files, in <paramref name="folder"/>: a file for each taggregate, in a<br/>
-   /// folder for each class, which <paramref name="declare"/> declares, holding exactly what Compze's serializer of snapshots makes of the<br/>
+   ///<summary>Declares that the store persists in JSON files, in <paramref name="folder"/>, the taggregate classes that<br/>
+   /// <paramref name="declare"/> declares:<br/>
+   /// <c>store.StoreInJsonFiles(folder, files => files.Taggregate(dependencies =&gt; new VocabNote(dependencies), folder: "vocab"))</c>.<br/>
+   /// A file for each taggregate, in a folder for each class, holds exactly what Compze's serializer of snapshots makes of the<br/>
    /// taggregate's snapshot. A unit of work's files are written all or none. The container then resolves <see cref="ITaggregateJsonFiles"/>,<br/>
    /// which gives each file's path and text and restores a taggregate from that text.</summary>
    ///<remarks><b>A snapshot is a consumer's type,</b> so the store serializes it as Compze serializes every<br/>
@@ -160,9 +61,9 @@ public sealed class MemoryImageStateStoreBuilder
    /// <b>A unit of work that writes the files can't also hold a database connection,</b> by default. The files and a database commit<br/>
    /// one after the other, and a crash between their commits would lose the files' change, or, in an endpoint with exactly-once<br/>
    /// delivery, deliver a tevent about a change that was lost, or count a tessage as handled while its change was lost. So such a unit<br/>
-   /// of work is rejected, and rolls back: with a message naming both when the connection is Compze's, as the tevent store's and the<br/>
-   /// exactly-once outbox's and inbox's are; by .NET itself for a SQL Server connection opened outside Compze. A PostgreSQL or MySQL<br/>
-   /// connection opened outside Compze isn't seen. A unit of work that only reads the store is never rejected, and a container<br/>
+   /// of work is rejected, and rolls back: with a message naming both when the connection is Compze's, as the tevent store's, the<br/>
+   /// exactly-once outbox's and inbox's, and this store's own for the classes it persists in the domain database, are; by .NET itself<br/>
+   /// for a SQL Server connection opened outside Compze. A PostgreSQL or MySQL connection opened outside Compze isn't seen. A unit of work that only reads the store is never rejected, and a container<br/>
    /// may hold this store and the tevent store: only one transaction holding both is rejected. A consumer to whom that loss is<br/>
    /// acceptable declares <see cref="TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase"/>.<br/>
    /// The files commit as their transaction's one durable participant, in a single phase, so they never commit as part of a<br/>
@@ -193,31 +94,20 @@ public sealed class MemoryImageStateStoreBuilder
    /// the container's root.</summary>
    MemoryImageStateStoreBuilder DeclareFiles(Func<IRootResolver, DirectoryInfo> getFolder, Action<TaggregateFilesBuilder> declare)
    {
-      var files = new TaggregateFilesBuilder();
-      declare(files);
-      _files = files;
-      DeclareStorage((resolver, _) => new TaggregateFileStorage(resolver.Resolve<TaggregateJsonFiles>(),
-                                                                files.LoadCache,
-                                                                files.UsesInMemoryFileSystem ? resolver.Resolve<InMemoryFileSystem>() : FilesOnDisk.Instance,
-                                                                files.AllowsNonAtomicCommitsWithDatabase,
-                                                                StorageLockTimeout,
-                                                                LoadingThreads));
-      _registrar.Register(Singleton.For<ITaggregateJsonFiles, TaggregateJsonFiles>()
-                                   .CreatedBy((IRootResolver resolver, TaggregateSnapshotSerializer serializer, TaggregateInstantiator instantiator, ITypeMap typeMap) =>
-                                                 new TaggregateJsonFiles(getFolder(resolver), files.Declarations, typeMap, new SnapshotJson(serializer, GetDeclaredClasses(instantiator)))));
-      if(files.UsesInMemoryFileSystem)
-         _registrar.Register(files.SharedFileSystem is {} sharedFileSystem
-                                ? Singleton.For<IInMemoryFileSystem, InMemoryFileSystem>().Instance(sharedFileSystem)
-                                : Singleton.For<IInMemoryFileSystem, InMemoryFileSystem>().CreatedBy((TimeProvider clock) => new InMemoryFileSystem(clock)));
+      State.Assert(_files == null, () => "That the memory image state store persists taggregates in JSON files is declared twice. Declare all the classes it persists in files together.");
+      _files = new TaggregateFilesBuilder(_declarations, getFolder);
+      declare(_files);
+      _files.RegisterServices(_declarations.Registrar);
       return this;
    }
 
-   ///<summary>Declares that the store persists what it commits in tables of the domain database: the database the container declares, such as<br/>
-   /// with <c>PgSqlDomainDatabase(...)</c>, beside the store's SQL layer for it, such as <c>PgSqlMemoryImageStateStoreSqlLayer()</c>,<br/>
+   ///<summary>Declares that the store persists in tables of the domain database the taggregate classes that <paramref name="declare"/> declares:<br/>
+   /// <c>store.StoreInDomainDatabase(database => database.Taggregate(dependencies =&gt; new User(dependencies)))</c>.<br/>
+   /// The domain database is the one the container declares, such as with <c>PgSqlDomainDatabase(...)</c>, beside the store's SQL layer for it, such as <c>PgSqlMemoryImageStateStoreSqlLayer()</c>,<br/>
    /// of the package Compze.Teventive.MemoryImageStateStore.PostgreSql or its siblings for SQL Server and MySQL. A row for each<br/>
    /// taggregate holds its class's <see cref="TypeId"/>, which the <see cref="ITypeMap"/> gives it, and exactly what Compze's serializer of<br/>
    /// snapshots makes of its snapshot, as for <see cref="StoreInJsonFiles"/>.<br/>
-   /// <paramref name="declare"/>, if given, declares the cache the store starts from.<br/>
+   /// <paramref name="declare"/> also declares the cache the rows are loaded from, if any.<br/>
    /// A unit of work commits as one database transaction, which also holds whatever else the unit of work writes to the<br/>
    /// domain database, such as an exactly-once endpoint's inbox and outbox.</summary>
    ///<remarks><b>Each class the store persists needs a mapping in the <see cref="ITypeMap"/>,</b> as a tevent does, in its assembly's<br/>
@@ -230,7 +120,7 @@ public sealed class MemoryImageStateStoreBuilder
    /// it until the container is disposed: the database releases it when the holder's process dies. A second memory image is rejected at its<br/>
    /// first load with a <see cref="TimeoutException"/> that names the holder: what for, which process, on which machine, since when. Unless<br/>
    /// it is declared to wait for the holder to release the tables, with <see cref="WaitForStorageRelease"/>.<br/>
-   /// One lock for the database, whichever classes a store persists: two stores can't share a database, even with classes of their own.</remarks>
+   /// One lock for the database, whichever classes a store persists in it: two stores can't share a database, even with classes of their own.</remarks>
    ///<remarks>What the store holds in memory is what the tables hold, since nothing else writes them, so it reads them only as it loads, and<br/>
    /// every read reads memory, with no round trip to the database. A unit of work's rows are written in its transaction as the transaction<br/>
    /// prepares, so they commit, or roll back, with it. Should the database session holding the lock die, as when the database becomes<br/>
@@ -243,20 +133,29 @@ public sealed class MemoryImageStateStoreBuilder
    /// <c>UseMemoryPackCache(folder)</c>, has a load read only each row's id and the hash of its snapshot, which the database computes<br/>
    /// whenever the row is written, take each snapshot the cache holds with the row's hash from the cache, and read only the other rows.<br/>
    /// Whatever changed a row, the store, a restored backup or a change by hand, changed its hash, so the cache can't hold it stale.</remarks>
-   public MemoryImageStateStoreBuilder StoreInDomainDatabase(Action<TaggregateRowsBuilder>? declare = null)
+   public MemoryImageStateStoreBuilder StoreInDomainDatabase(Action<TaggregateRowsBuilder> declare)
    {
-      var rows = new TaggregateRowsBuilder();
-      declare?.Invoke(rows);
-      _rows = rows;
-      return DeclareStorage((resolver, classes) => new TaggregateTableStorage(resolver.Resolve<IMemoryImageStateStoreSqlLayer>(),
-                                                                              new SnapshotJson(resolver.Resolve<TaggregateSnapshotSerializer>(), classes),
-                                                                              new TaggregateClassTypeIds(resolver.Resolve<ITypeMap>(), classes),
-                                                                              StorageLockTimeout,
-                                                                              LoadingThreads,
-                                                                              rows.LoadCache));
+      State.Assert(_rows == null, () => "That the memory image state store persists taggregates in the domain database is declared twice. Declare all the classes it persists there together.");
+      _rows = new TaggregateRowsBuilder(_declarations);
+      declare(_rows);
+      return this;
    }
 
-   ///<summary>Has the store's first load wait at most <paramref name="timeout"/> for another memory image to release the storage, its files or<br/>
+   ///<summary>Declares that the store persists nothing, and holds in memory only the taggregate classes that <paramref name="declare"/> declares:<br/>
+   /// <c>store.HoldInMemoryOnly(memory => memory.Taggregate(dependencies =&gt; new Vocab(dependencies)))</c>. Every taggregate is gone once the<br/>
+   /// container is disposed. For specifications, and for state that needn't outlive the process.</summary>
+   ///<remarks>A store that persists any class persists every one: this can't be combined with <see cref="StoreInDomainDatabase"/> or<br/>
+   /// <see cref="StoreInJsonFiles"/>.</remarks>
+   public MemoryImageStateStoreBuilder HoldInMemoryOnly(Action<ITaggregateClassesBuilder> declare)
+   {
+      //review-naming: HoldInMemoryOnly, for a store with no storage, which until 2026-12-25 was a store that declared none.
+      State.Assert(_inMemoryOnly == null, () => "That the memory image state store holds its taggregates in memory only is declared twice. Declare all its classes together.");
+      _inMemoryOnly = new TaggregateClassesBuilder(_declarations, "memory only");
+      declare(_inMemoryOnly);
+      return this;
+   }
+
+   ///<summary>Has the store's first load wait at most <paramref name="timeout"/> for another memory image to release each storage, its files and<br/>
    /// its tables, instead of failing at once: for a handover, as when a process starts its successor and the successor takes over the store<br/>
    /// once the process has disposed its container. If the other memory image still holds the storage when the wait has passed, the load<br/>
    /// fails with a <see cref="TimeoutException"/> that names the holder.</summary>
@@ -290,56 +189,33 @@ public sealed class MemoryImageStateStoreBuilder
       return this;
    }
 
-   MemoryImageStateStoreBuilder DeclareStorage(Func<IRootResolver, IReadOnlyList<SnapshotableTaggregateClass>, ITaggregateStorage> storage)
+   ///<summary>Asserts, once everything is declared, that the declarations fit together: that the store declares where it holds its taggregates, in<br/>
+   /// storages or in memory only, and that each of those declares its classes, as <see cref="IStorageDeclaration.AssertValid"/> says.</summary>
+   internal void AssertValid()
    {
-      State.Assert(_storage == null, () => "The memory image state store's storage is declared twice.");
-      _storage = storage;
-      return this;
+      State.Assert(Storages.Any() || _inMemoryOnly != null,
+                   $"The memory image state store doesn't declare where it persists its taggregates. Declare it, with the classes to persist there: {nameof(StoreInDomainDatabase)}, {nameof(StoreInJsonFiles)}, or, for a store that persists nothing, {nameof(HoldInMemoryOnly)}.");
+      State.Assert(!Storages.Any() || _inMemoryOnly == null,
+                   $"The memory image state store is declared to hold its taggregates in memory only, and to persist taggregates too. Declare every class in {nameof(StoreInDomainDatabase)} or {nameof(StoreInJsonFiles)}, or every one in {nameof(HoldInMemoryOnly)}.");
+      foreach(var storage in Storages) storage.AssertValid();
+      _inMemoryOnly?.AssertValid();
    }
 
-   ///<summary>Asserts, once everything is declared, that the declarations fit together: that a store with its storage in files declares the files<br/>
-   /// of each class it persists, and of no other, that no two classes share a folder, and that the cache it starts from, if any, can hold each<br/>
-   /// class's snapshots.</summary>
-   internal void ValidateDeclarations()
+   ///<summary>Declares that the container's <see cref="ITypeMap"/> covers the assembly of each class a storage holds by the class's<br/>
+   /// <see cref="TypeId"/>, as that assembly maps its types.</summary>
+   internal void RequireTypeMappings()
    {
-      AssertCacheSupportsSnapshotTypes(_files?.LoadCache ?? _rows?.LoadCache?.Format);
-      if(_files == null) return;
-      var fileDeclarations = _files.Declarations.ToList();
-      var classesWithoutFiles = _taggregateClasses.Keys.Where(taggregateClass => fileDeclarations.None(it => it.TaggregateClass == taggregateClass)).Select(it => it.FullName).ToList();
-      State.Assert(classesWithoutFiles.None(), $"The memory image state store has its storage in files, and no files are declared for {string.Join(", ", classesWithoutFiles)}. Declare each class's files where the store is composed.");
-      var filesForUndeclaredClasses = fileDeclarations.Where(it => !_taggregateClasses.ContainsKey(it.TaggregateClass)).Select(it => it.TaggregateClass.FullName).ToList();
-      State.Assert(filesForUndeclaredClasses.None(), $"Files are declared for {string.Join(", ", filesForUndeclaredClasses)}, which the memory image state store isn't declared to persist.");
-      var overlappingDeclarations = fileDeclarations.SelectMany(one => fileDeclarations.Where(other => other != one && one.HasOverlappingFolder(other)).Select(other => new[] { one, other })).FirstOrDefault();
-      State.Assert(overlappingDeclarations == null,
-                   $"The files of {overlappingDeclarations![0].TaggregateClass.FullName}, in \"{overlappingDeclarations[0].Folder}\", and of {overlappingDeclarations[1].TaggregateClass.FullName}, in \"{overlappingDeclarations[1].Folder}\", share a folder. Each class's files need a folder of their own.");
+      foreach(var storage in Storages) storage.RequireTypeMappings(_declarations.Registrar);
    }
 
-   ///<summary>Declares that the container's <see cref="ITypeMap"/> covers the assembly of each class the storage holds by the class's<br/>
-   /// <see cref="TypeId"/>, as that assembly maps its types: every class of a store with its storage in tables, whose rows hold it, and each class of a<br/>
-   /// store with its storage in files whose folder is named by the class's GUID.</summary>
-   internal void RequireMappingsForClassesStoredByTypeId()
-   {
-      foreach(var taggregateClass in GetClassesStoredByTypeId()) _typeMappingRequirements[taggregateClass](_registrar);
-
-      IEnumerable<Type> GetClassesStoredByTypeId() =>
-         _rows != null ? _taggregateClasses.Keys
-         : _files != null ? _files.Declarations.Where(it => it.UsesClassGuidFolder).Select(it => it.TaggregateClass)
-         : [];
-   }
-
-   void AssertCacheSupportsSnapshotTypes(ILoadCacheFormat? cache)
-   {
-      if(cache == null) return;
-      foreach(var snapshotType in _snapshotTypes.Values) cache.AssertSupportsSnapshotType(snapshotType);
-   }
+   ///<summary>The declarations of the classes declared by now.</summary>
+   internal IEnumerable<TaggregateClassDeclaration> GetClassDeclarations() => _declarations.Classes.Select(it => it.Declaration);
 
    ///<summary>The store, persisting the classes declared, and building their instances through <paramref name="instantiator"/>.</summary>
-   internal TaggregateMemoryImageStateStore Build(TaggregateUnitsOfWork unitsOfWork, IRootResolver resolver, TaggregateInstantiator instantiator)
-   {
-      var classes = GetDeclaredClasses(instantiator);
-      var storage = _storage?.Invoke(resolver, classes) ?? NoStorage.Instance;
-      return new(unitsOfWork, classes, _indexes, storage, LoadingThreads);
-   }
-
-   IReadOnlyList<SnapshotableTaggregateClass> GetDeclaredClasses(TaggregateInstantiator instantiator) => [.._taggregateClasses.Values.Select(declare => declare(instantiator))];
+   internal TaggregateMemoryImageStateStore Build(TaggregateUnitsOfWork unitsOfWork, IRootResolver resolver, TaggregateInstantiator instantiator) =>
+      new(unitsOfWork,
+          _declarations.CreateSnapshotableClasses(instantiator),
+          _declarations.Indexes,
+          [..Storages.Select(it => it.CreateStorage(resolver, instantiator, StorageLockTimeout, LoadingThreads))],
+          LoadingThreads);
 }

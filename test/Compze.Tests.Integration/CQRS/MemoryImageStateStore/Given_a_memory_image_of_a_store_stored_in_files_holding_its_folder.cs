@@ -48,9 +48,8 @@ public abstract class Given_a_memory_image_of_a_store_stored_in_files_holding_it
    IDependencyInjectionContainer StartMemoryImage(WaitTimeout storageLockTimeout)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                           .WaitForStorageRelease(storageLockTimeout)
-                                                           .StoreInJsonFiles(_folder, files => files.UseFolder<StoredVocab>("vocab")));
+      builder.Registrar.MemoryImageStateStore(store => store.WaitForStorageRelease(storageLockTimeout)
+                                                           .StoreInJsonFiles(_folder, files => files.Taggregate(dependencies => new StoredVocab(dependencies), folder: "vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       return builder.Build();
    }

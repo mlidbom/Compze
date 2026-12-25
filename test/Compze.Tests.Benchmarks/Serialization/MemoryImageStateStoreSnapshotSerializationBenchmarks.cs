@@ -63,8 +63,7 @@ public class MemoryImageStateStoreSnapshotSerializationBenchmarks
    {
       IContainerBuilder builder = new MicrosoftContainerBuilder();
       builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>()
-             .MemoryImageStateStore(store => store.Taggregate(Note.Empty)
-                                                  .StoreInJsonFiles(NotesFolder, files => files.UseInMemoryFileSystem().UseFolder<Note>("notes")))
+             .MemoryImageStateStore(store => store.StoreInJsonFiles(NotesFolder, files => files.UseInMemoryFileSystem().Taggregate(Note.Empty, folder: "notes")))
              .LocalTessagingEngine(_ => {});
       return builder.Build();
    }

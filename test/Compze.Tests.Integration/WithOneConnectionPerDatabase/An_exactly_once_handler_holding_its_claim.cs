@@ -148,8 +148,7 @@ public class An_exactly_once_handler_holding_its_claim : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) =>
          registrar.RequireIntegrationTestTypeMappings()
                   .DocumentDb()
-                  .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                       .StoreInDomainDatabase());
+                  .MemoryImageStateStore(store => store.StoreInDomainDatabase(database => database.Taggregate(dependencies => new StoredVocab(dependencies))));
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.TeventStore(store => store.Taggregate(dependencies => new User(dependencies)));
 

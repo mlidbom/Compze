@@ -89,12 +89,12 @@ public abstract class ApplicationDomainDatabase : UniversalTestBase
    {
       var builder = CreateContainerBuilder(version);
       ConfigureDomainDatabase(builder.Registrar).ConfigureMemoryImageSqlLayer();
-      builder.Registrar.MemoryImageStateStore(store => (version == 0 ? store.Taggregate(dependencies => new ReceiptBookAsOfVersion0(dependencies))
-                                                                     : store.Taggregate(dependencies => new ReceiptBook(dependencies)))
-                                                 .StoreInDomainDatabase(rows =>
-                                                  {
-                                                     if(loadCache != null) rows.UseMemoryPackCache(loadCache);
-                                                  }));
+      builder.Registrar.MemoryImageStateStore(store => store.StoreInDomainDatabase(database =>
+      {
+         if(loadCache != null) database.UseMemoryPackCache(loadCache);
+         if(version == 0) database.Taggregate(dependencies => new ReceiptBookAsOfVersion0(dependencies));
+         else database.Taggregate(dependencies => new ReceiptBook(dependencies));
+      }));
       builder.Registrar.LocalTessagingEngine(_ => {});
       var memoryImage = builder.Build();
       _containersWithEngines.Add(memoryImage);

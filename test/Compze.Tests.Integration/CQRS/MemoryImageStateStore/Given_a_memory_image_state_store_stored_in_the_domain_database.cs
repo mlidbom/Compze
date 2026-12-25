@@ -44,12 +44,12 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
 
    ///<summary>The memory images on a database whose test database pool sets its schema up, or leaves it to the memory images, as production<br/>
    /// does, as <paramref name="schemas"/> says.</summary>
-   protected Given_a_memory_image_state_store_stored_in_the_domain_database(TestDatabaseSchemas schemas) : this(schemas, ConfigureVocabSentenceAndDeckStorage) {}
+   protected Given_a_memory_image_state_store_stored_in_the_domain_database(TestDatabaseSchemas schemas) : this(schemas, DeclareVocabSentenceAndDeck) {}
 
    ///<summary>The memory images, on a database whose schema is set up as <paramref name="schemas"/> says, of the store that<br/>
-   /// <paramref name="configureStore"/> declares, which persists its changes in the domain database's tables.</summary>
-   protected Given_a_memory_image_state_store_stored_in_the_domain_database(TestDatabaseSchemas schemas, Action<MemoryImageStateStoreBuilder> configureStore) =>
-      _composition = BuildComposition(schemas, configureStore);
+   /// <paramref name="declare"/> declares, which persists its changes in the domain database's tables.</summary>
+   protected Given_a_memory_image_state_store_stored_in_the_domain_database(TestDatabaseSchemas schemas, Action<TaggregateRowsBuilder> declare) =>
+      _composition = BuildComposition(schemas, declare);
 
    ///<summary>The memory image started last, starting one if none is.</summary>
    protected IDependencyInjectionContainer MemoryImage => _memoryImage ??= _composition.CloneAndBuild();
@@ -67,23 +67,22 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
 
    protected IReservedDatabase ReservedDatabase => _composition.RootResolver.Resolve<global::Compze.DbPool.IDbPool>().GetDatabase(DomainDatabase);
 
-   static IDependencyInjectionContainer BuildComposition(TestDatabaseSchemas schemas, Action<MemoryImageStateStoreBuilder> configureStore)
+   static IDependencyInjectionContainer BuildComposition(TestDatabaseSchemas schemas, Action<TaggregateRowsBuilder> declare)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.RegisterMatrixDbPoolIfNeeded(schemas);
       builder.Registrar.RequireIntegrationTestTypeMappings();
       builder.Registrar.RegisterTestDomainDatabaseWithMemoryImageSqlLayer(DomainDatabase);
-      builder.Registrar.MemoryImageStateStore(configureStore);
+      builder.Registrar.MemoryImageStateStore(store => store.StoreInDomainDatabase(declare));
       builder.Registrar.LocalTessagingEngine(_ => {});
       return builder.Build();
    }
 
-   static void ConfigureVocabSentenceAndDeckStorage(MemoryImageStateStoreBuilder store) =>
-      store.Taggregate(dependencies => new StoredVocab(dependencies))
-           .Taggregate(dependencies => new StoredSentence(dependencies))
-           .Taggregate(StoredDeck.Empty)
-           .Index<StoredVocab, string>(it => [it.Question])
-           .StoreInDomainDatabase();
+   static void DeclareVocabSentenceAndDeck(TaggregateRowsBuilder database) =>
+      database.Taggregate(dependencies => new StoredVocab(dependencies))
+              .Index<StoredVocab, string>(it => [it.Question])
+              .Taggregate(dependencies => new StoredSentence(dependencies))
+              .Taggregate(StoredDeck.Empty);
 
    protected static void RunInUnitOfWork(IDependencyInjectionContainer memoryImage, Action<ITaggregateStoreUpdater> work) =>
       memoryImage.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));

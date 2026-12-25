@@ -30,10 +30,9 @@ public class Given_a_memory_image_state_store_holding_a_committed_vocab : Univer
    protected Given_a_memory_image_state_store_holding_a_committed_vocab()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.MemoryImageStateStore(store =>
-         store.Taggregate(dependencies => new StoredVocab(dependencies))
-              .StoreInJsonFiles(_folder, files => files.UseInMemoryFileSystem().UseFolder<StoredVocab>("vocab"))
-              .Index<StoredVocab, string>(vocab => [vocab.Question]));
+      builder.Registrar.MemoryImageStateStore(store => store.StoreInJsonFiles(_folder, files => files.UseInMemoryFileSystem()
+                                                                                              .Taggregate(dependencies => new StoredVocab(dependencies), folder: "vocab")
+                                                                                              .Index<StoredVocab, string>(vocab => [vocab.Question])));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _store = builder.Build();
       InUnitOfWork(updater => StoredVocab.Create(updater, _committedVocab, "taberu"));

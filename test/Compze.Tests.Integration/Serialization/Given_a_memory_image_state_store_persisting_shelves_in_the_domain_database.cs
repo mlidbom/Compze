@@ -24,8 +24,7 @@ public class Given_a_memory_image_state_store_persisting_shelves_in_the_domain_d
    protected EntityId ShelfId { get; } = EntityId.New();
 
    protected Given_a_memory_image_state_store_persisting_shelves_in_the_domain_database()
-      : base(TestDatabaseSchemas.CreatedByPool, store => store.Taggregate(dependencies => new Shelf(dependencies))
-                                                               .StoreInDomainDatabase()) {}
+      : base(TestDatabaseSchemas.CreatedByPool, database => database.Taggregate(dependencies => new Shelf(dependencies))) {}
 
    private protected void StockShelf(ShelfContents contents) => RunInUnitOfWork(MemoryImage, taggregates => Shelf.Stock(taggregates, ShelfId, contents));
 

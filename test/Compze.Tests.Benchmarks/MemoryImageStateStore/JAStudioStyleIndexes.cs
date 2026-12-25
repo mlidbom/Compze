@@ -10,7 +10,7 @@ namespace Compze.Tests.Benchmarks.MemoryImageStateStore;
 /// last digit, and some of most notes of a kind, such as a kanji every note's question holds, as many sentences hold a common word.</remarks>
 static class JAStudioStyleIndexes
 {
-   internal static MemoryImageStateStoreBuilder DeclareIndexes(MemoryImageStateStoreBuilder store) => store
+   internal static ITaggregateClassesBuilder DeclareIndexes(ITaggregateClassesBuilder classes) => classes
      .AddIndex<IKanjiQuestion>(Kind.Kanji, it => [it.Question])
      .AddIndex<IKanjiRadical>(Kind.Kanji, it => GetCharacters(it.Answer))
      .AddIndex<IKanjiReading>(Kind.Kanji, it => GetCharacters(it.Question))
@@ -32,11 +32,11 @@ static class JAStudioStyleIndexes
 
    enum Kind { Kanji, Vocab, Sentence }
 
-   extension(MemoryImageStateStoreBuilder @this)
+   extension(ITaggregateClassesBuilder @this)
    {
       ///<summary>Declares the index that <typeparamref name="TIndex"/> names: it files each note of <paramref name="kind"/> under the keys<br/>
       /// <paramref name="getKeys"/> gives its content, and no other note.</summary>
-      MemoryImageStateStoreBuilder AddIndex<TIndex>(Kind kind, Func<NoteContent, IEnumerable<string>> getKeys) =>
+      ITaggregateClassesBuilder AddIndex<TIndex>(Kind kind, Func<NoteContent, IEnumerable<string>> getKeys) =>
          @this.Index<Note, Key<TIndex>>(note => GetKind(note) == kind ? getKeys(note.Content).Distinct().Select(it => new Key<TIndex>(it)) : []);
    }
 

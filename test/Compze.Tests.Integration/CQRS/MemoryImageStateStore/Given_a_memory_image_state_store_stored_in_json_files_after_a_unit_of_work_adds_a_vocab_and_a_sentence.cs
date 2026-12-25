@@ -33,14 +33,12 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
    Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence(bool useInMemoryFileSystem)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                 .Taggregate(dependencies => new StoredSentence(dependencies))
-                                                 .StoreInJsonFiles(_folder, files =>
-                                                  {
-                                                     if(useInMemoryFileSystem) files.UseInMemoryFileSystem();
-                                                     files.UseFolder<StoredVocab>("vocab")
-                                                          .UseFolder<StoredSentence>("sentences");
-                                                  }));
+      builder.Registrar.MemoryImageStateStore(store => store.StoreInJsonFiles(_folder, files =>
+      {
+         if(useInMemoryFileSystem) files.UseInMemoryFileSystem();
+         files.Taggregate(dependencies => new StoredVocab(dependencies), folder: "vocab")
+              .Taggregate(dependencies => new StoredSentence(dependencies), folder: "sentences");
+      }));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _registrar = builder.Registrar;
       _container = builder.Build();

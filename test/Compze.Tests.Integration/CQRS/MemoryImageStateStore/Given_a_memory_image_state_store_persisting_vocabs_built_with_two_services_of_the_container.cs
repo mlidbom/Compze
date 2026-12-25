@@ -31,8 +31,10 @@ public class Given_a_memory_image_state_store_persisting_vocabs_built_with_two_s
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.Register(Singleton.For<VocabDictionary>().CreatedBy(() => new VocabDictionary()),
                                  Singleton.For<VocabReadings>().CreatedBy(() => new VocabReadings()));
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(TrackedTransient.For<StoredVocab>().CreatedBy((TaggregateDependencies dependencies, VocabDictionary dictionary, VocabReadings readings) => new StoredVocab(dependencies, dictionary, readings)))
-                                                 .StoreInJsonFiles(_folder, files => files.UseInMemoryFileSystem().UseFolder<StoredVocab>("vocab")));
+      builder.Registrar.MemoryImageStateStore(store => store.StoreInJsonFiles(_folder, files =>
+         files.UseInMemoryFileSystem()
+              .Taggregate(TrackedTransient.For<StoredVocab>().CreatedBy((TaggregateDependencies dependencies, VocabDictionary dictionary, VocabReadings readings) => new StoredVocab(dependencies, dictionary, readings)),
+                          folder: "vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
       RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));

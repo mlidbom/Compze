@@ -151,8 +151,8 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    IDependencyInjectionContainer CreateSnapshotStore()
    {
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
-      builder.Registrar.RequireIntegrationTestTypeMappings().LocalTessagingEngine(_ => {}).MemoryImageStateStore(store => store.Taggregate(dependencies => new Delivery(dependencies))
-         .StoreInJsonFiles(_folder.Directory, files => files.UseFolder<Delivery>("deliveries")));
+      builder.Registrar.RequireIntegrationTestTypeMappings().LocalTessagingEngine(_ => {}).MemoryImageStateStore(store =>
+         store.StoreInJsonFiles(_folder.Directory, files => files.Taggregate(dependencies => new Delivery(dependencies), folder: "deliveries")));
       return builder.Build();
    }
 

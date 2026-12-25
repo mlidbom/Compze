@@ -12,7 +12,7 @@ using static Compze.Internals.Contracts.Contract;
 namespace Compze.Teventive.MemoryImageStateStore._private;
 
 ///<summary>The memory image state store: the committed taggregates, as read only instances that any thread reads without a lock, their indexes,<br/>
-/// the lock each one is changed under, and the storage that persists committed state. What one unit of work changes is in its<br/>
+/// the lock each one is changed under, and the storages that persist committed state. What one unit of work changes is in its<br/>
 /// <see cref="MemoryImageStateStoreSession"/>, until the unit of work commits.</summary>
 sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageStateStore, IAsyncDisposable
 {
@@ -28,25 +28,25 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    internal TaggregateMemoryImageStateStore(TaggregateUnitsOfWork unitsOfWork,
                                  IEnumerable<SnapshotableTaggregateClass> declaredClasses,
                                  IEnumerable<Func<TaggregateMemoryImageStateStore, ITaggregateIndexMaintenance>> indexes,
-                                 ITaggregateStorage storage,
+                                 IReadOnlyList<ITaggregateStorage> storages,
                                  LoadingThreads loadingThreads)
    {
       _unitsOfWork = unitsOfWork;
       _declaredClasses = declaredClasses.ToDictionary(it => it.Class);
       TaggregateClasses = [.._declaredClasses.Keys];
-      Storage = storage;
+      Storages = new TaggregateStorages(storages);
       Indexes = [..indexes.Select(createIndex => createIndex(this))];
       Committed = new CommittedTaggregates(Indexes, loadingThreads);
    }
 
-   ///<summary>Rejects every use from now on, then releases the storage, and with it the storage's lock, for the next memory image to take,<br/>
+   ///<summary>Rejects every use from now on, then releases each storage, and with it the storage's lock, for the next memory image to take,<br/>
    /// once no write of this one can still land: see <see cref="StorageLock"/>.</summary>
    ///<remarks>A unit of work under way when disposal starts: one that has prepared its write commits or rolls back as it would have, and one<br/>
    /// that hasn't gets, adds and prepares nothing more, so it rolls back.</remarks>
    public ValueTask DisposeAsync()
    {
       _isDisposed = true;
-      return Storage.DisposeAsync();
+      return Storages.DisposeAsync();
    }
 
    ///<summary>Rejects use of a store that is disposed: what it holds in memory may no longer be what its storage holds, since another memory<br/>
@@ -58,7 +58,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
 
    public IReadOnlyList<Type> TaggregateClasses { get; }
 
-   internal ITaggregateStorage Storage { get; }
+   internal TaggregateStorages Storages { get; }
 
    internal IReadOnlyList<ITaggregateIndexMaintenance> Indexes { get; }
 
@@ -116,8 +116,8 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    public StorageChanges LoadFromStorage(Action? beforeLoad = null)
    {
       AssertCanChangeStore();
-      State.Assert(Storage is not NoStorage,
-                   () => "This memory image state store has no storage to reload from: it was composed without one, such as StoreInJsonFiles, so it holds its taggregates in memory only, and a reload would remove every one of them.");
+      State.Assert(!Storages.IsEmpty,
+                   () => $"This memory image state store has no storage to reload from: it was composed with {nameof(MemoryImageStateStoreBuilder.HoldInMemoryOnly)}, so it holds its taggregates in memory only, and a reload would remove every one of them.");
       State.Assert(!HasAmbientSession(), () => "A unit of work that has changed taggregates of the memory image state store can't reload it: the reload waits for every such unit of work to complete, this one included.");
       return _gate.RunExclusively(() =>
       {
@@ -125,7 +125,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
          return _loadingMonitor.Locked(() =>
          {
             var before = _loadState != LoadState.NeverLoaded ? Committed.Instances : new Dictionary<EntityId, ITaggregate>();
-            var stored = Storage.LoadAll();
+            var stored = Storages.LoadAll();
             var changed = stored.Where(it => before.TryGetValue(it.Id, out var held) && HasDifferentState(it, held)).Select(it => it.Id).ToList();
             var loadedIds = stored.Select(it => it.Id).ToHashSet();
             Install(stored);
@@ -141,22 +141,22 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    /// the storage doesn't know the state unchanged since the store last read or wrote it.</summary>
    bool HasDifferentState(TaggregateSnapshot loaded, ITaggregate held) =>
       loaded.TaggregateClass != held.GetType()
-   || (!loaded.IsUnchangedSinceLastReadOrWrite && !Storage.HasSameState(loaded, GetDeclaredClass(held.GetType()).TakeSnapshot(held)));
+   || (!loaded.IsUnchangedSinceLastReadOrWrite && !Storages.HasSameState(loaded, GetDeclaredClass(held.GetType()).TakeSnapshot(held)));
 
    public void WriteAllToStorage()
    {
       AssertCanChangeStore();
-      State.Assert(Storage is not NoStorage,
-                   () => "This memory image state store has no storage to write its taggregates to: it was composed without one, such as StoreInJsonFiles, so it holds its taggregates in memory only.");
+      State.Assert(!Storages.IsEmpty,
+                   () => $"This memory image state store has no storage to write its taggregates to: it was composed with {nameof(MemoryImageStateStoreBuilder.HoldInMemoryOnly)}, so it holds its taggregates in memory only.");
       State.Assert(!HasAmbientSession(), () => "A unit of work that has changed taggregates of the memory image state store can't have it write every taggregate anew: that waits for every such unit of work to complete, this one included.");
       _gate.RunExclusively(() => _loadingMonitor.Locked(() =>
       {
          if(_loadState != LoadState.Loaded) LoadEverything();
-         Storage.WriteAll([..Committed.Instances.Select(it => TakeSnapshot(it.Value))]);
+         Storages.WriteAll([..Committed.Instances.Select(it => TakeSnapshot(it.Value))]);
       }));
    }
 
-   TaggregateSnapshot TakeSnapshot(ITaggregate taggregate) => new(taggregate.GetType(), taggregate.Id, GetDeclaredClass(taggregate.GetType()).TakeSnapshot(taggregate));
+   internal TaggregateSnapshot TakeSnapshot(ITaggregate taggregate) => new(taggregate.GetType(), taggregate.Id, GetDeclaredClass(taggregate.GetType()).TakeSnapshot(taggregate));
 
    ///<summary>Inside a unit of work, as it left them: the instances of the class it holds, and the committed ones it doesn't hold.<br/>
    /// Otherwise the committed ones.</summary>
@@ -195,7 +195,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
 
    ITaggregate GetOrRestoreTaggregate(TaggregateSnapshot snapshot) => snapshot.RestoredTaggregate ?? GetDeclaredClass(snapshot.TaggregateClass).Restore(snapshot.Id, snapshot.Snapshot);
 
-   ///<summary>Fills the store from its storage, once, at its first use: every read, and every unit of work's first use of the store, starts<br/>
+   ///<summary>Fills the store from its storages, once, at its first use: every read, and every unit of work's first use of the store, starts<br/>
    /// here, so it rejects them all once the store is disposed.</summary>
    internal void EnsureLoaded()
    {
@@ -209,8 +209,8 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
       if(_loadState == LoadState.CommitInDoubt) RecoverOrRejectUse();
    }
 
-   ///<summary>Replaces the committed taggregates, and what the indexes file, with what the storage holds.</summary>
-   void LoadEverything() => Install(Storage.LoadAll());
+   ///<summary>Replaces the committed taggregates, and what the indexes file, with what the storages hold.</summary>
+   void LoadEverything() => Install(Storages.LoadAll());
 
    void RecoverOrRejectUse()
    {
@@ -231,7 +231,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
       State.Assert(_loadState != LoadState.CommitInDoubt, () => "A commit to the memory image state store's tables is in doubt. Once open units of work finish, the next use reloads the committed rows and indexes.");
 
    ///<summary>Replaces the committed taggregates, and what the indexes file, with the taggregates of <paramref name="stored"/>, what<br/>
-   /// the storage has just loaded. Called under <see cref="_loadingMonitor"/>.</summary>
+   /// the storages have just loaded. Called under <see cref="_loadingMonitor"/>.</summary>
    void Install(IReadOnlyList<TaggregateSnapshot> stored)
    {
       Committed.ReplaceWith([..stored.Select(GetOrRestoreTaggregate)]);

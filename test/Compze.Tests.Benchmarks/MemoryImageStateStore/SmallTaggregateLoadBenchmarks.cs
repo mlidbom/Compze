@@ -63,13 +63,8 @@ public class SmallTaggregateLoadBenchmarks
    {
       IContainerBuilder builder = new MicrosoftContainerBuilder();
       builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>()
-             .MemoryImageStateStore(store =>
-              {
-                 store.Taggregate(Note.Empty)
-                      .LoadOnThreads(maxThreads)
-                      .StoreInJsonFiles(NotesFolder, files => files.UseFolder<Note>("notes"));
-                 JAStudioStyleIndexes.DeclareIndexes(store);
-              })
+             .MemoryImageStateStore(store => store.LoadOnThreads(maxThreads)
+                                                  .StoreInJsonFiles(NotesFolder, files => JAStudioStyleIndexes.DeclareIndexes(files.Taggregate(Note.Empty, folder: "notes"))))
              .LocalTessagingEngine(_ => {});
       return builder.Build();
    }

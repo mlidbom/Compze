@@ -40,17 +40,17 @@ public class Given_a_memory_image_state_store_stored_in_files_holding_2500_vocab
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.Register(Singleton.For<RecordedThreads>().CreatedBy(() => new RecordedThreads()));
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(TrackedTransient.For<ThreadRecordingVocab>().CreatedBy((TaggregateDependencies dependencies, RecordedThreads threads) => new ThreadRecordingVocab(dependencies, threads)))
-                                                 .LoadOnThreads(maxThreads)
-                                                 .Index<ThreadRecordingVocab, string>(vocab =>
-                                                  {
-                                                     _keyFunctionThreads.Record();
-                                                     return GetMeaningKeys(vocab.Meaning);
-                                                  })
-                                                 .Index<ThreadRecordingVocab, int>(vocab => [vocab.Meaning.Length])
-                                                 .StoreInJsonFiles(_folder, files => files.UseMemoryPackCache()
-                                                                                                .UseInMemoryFileSystem()
-                                                                                                .UseFolder<ThreadRecordingVocab>("vocab")));
+      builder.Registrar.MemoryImageStateStore(store => store.LoadOnThreads(maxThreads).StoreInJsonFiles(_folder, files =>
+         files.UseMemoryPackCache()
+              .UseInMemoryFileSystem()
+              .Taggregate(TrackedTransient.For<ThreadRecordingVocab>().CreatedBy((TaggregateDependencies dependencies, RecordedThreads threads) => new ThreadRecordingVocab(dependencies, threads)),
+                          folder: "vocab")
+              .Index<ThreadRecordingVocab, string>(vocab =>
+               {
+                  _keyFunctionThreads.Record();
+                  return GetMeaningKeys(vocab.Meaning);
+               })
+              .Index<ThreadRecordingVocab, int>(vocab => [vocab.Meaning.Length])));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _store = builder.Build();
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>

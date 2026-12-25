@@ -122,11 +122,11 @@ public class LoadingFromTablesBenchmarks
       builder.Registrar.PgSqlDomainDatabase(DomainDatabaseName, new NpgsqlConnectionStringBuilder(MasterConnectionString) { Database = Database }.ConnectionString)
              .PgSqlMemoryImageStateStoreSqlLayer()
              .RequireMappedTypesFromAssemblyContaining<Note>()
-             .MemoryImageStateStore(store => store.Taggregate(CachedNote.Empty)
-                                                  .StoreInDomainDatabase(rows =>
-                                                   {
-                                                      if(useLoadCache) rows.UseMemoryPackCache(CacheFolder);
-                                                   }))
+             .MemoryImageStateStore(store => store.StoreInDomainDatabase(database =>
+              {
+                 if(useLoadCache) database.UseMemoryPackCache(CacheFolder);
+                 database.Taggregate(CachedNote.Empty);
+              }))
              .LocalTessagingEngine(_ => {});
       return builder.Build();
    }

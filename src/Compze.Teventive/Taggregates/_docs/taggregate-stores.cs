@@ -153,10 +153,9 @@ static class TaggregateStoresExample
       #region composing-the-memory-image-state-store
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
       containerBuilder.Registrar
-                      .MemoryImageStateStore(store => store
-                         .Taggregate(User.Empty)
-                         .Index<User, string>(user => [user.Email])
-                         .StoreInJsonFiles(folder, files => files.UseFolder<User>("users")))
+                      .MemoryImageStateStore(store => store.StoreInJsonFiles(folder, files => files
+                         .Taggregate(User.Empty, folder: "users")
+                         .Index<User, string>(user => [user.Email])))
                       .LocalTessagingEngine(UserHandlers.Declare);
 
       var container = containerBuilder.Build();
@@ -172,9 +171,8 @@ static class TaggregateStoresExample
       containerBuilder.Registrar
                       .PgSqlDomainDatabase("Users", connectionString)
                       .PgSqlMemoryImageStateStoreSqlLayer()
-                      .MemoryImageStateStore(store => store
-                         .Taggregate(User.Empty)
-                         .StoreInDomainDatabase())
+                      .MemoryImageStateStore(store => store.StoreInDomainDatabase(database => database
+                         .Taggregate(User.Empty)))
                       .LocalTessagingEngine(UserHandlers.Declare);
       #endregion
       var container = containerBuilder.Build();

@@ -38,13 +38,13 @@ public class Given_a_memory_image_state_store : UniversalTestBase
    ConcurrentQueue<string> ParticipationLog { get; } = new();
    ConcurrentQueue<string> ObservationLog { get; } = new();
 
-   void Compose(Action<IBestEffortTeventHandlerRegistrar>? participation = null, Action<ITeventObservationRegistrar>? observation = null, Action<MemoryImageStateStoreBuilder>? declare = null, Action<IComponentRegistrar>? register = null)
+   void Compose(Action<IBestEffortTeventHandlerRegistrar>? participation = null, Action<ITeventObservationRegistrar>? observation = null, Action<ITaggregateClassesBuilder>? declare = null, Action<IComponentRegistrar>? register = null)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       _registrar = builder.Registrar;
       builder.Registrar.RequireIntegrationTestTypeMappings();
       register?.Invoke(builder.Registrar);
-      builder.Registrar.MemoryImageStateStore(declare ?? (store => store.Taggregate(dependencies => new StoredVocab(dependencies)).Taggregate(dependencies => new StoredSentence(dependencies))));
+      builder.Registrar.MemoryImageStateStore(store => store.HoldInMemoryOnly(declare ?? (memory => memory.Taggregate(dependencies => new StoredVocab(dependencies)).Taggregate(dependencies => new StoredSentence(dependencies)))));
       builder.Registrar.LocalTessagingEngine(engine =>
       {
          if(participation != null) engine.RegisterTessageBusHandlers(handle => participation(handle.BestEffortTevents));

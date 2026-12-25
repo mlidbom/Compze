@@ -71,13 +71,12 @@ public class LoadingOnThreadsBenchmarks
    {
       IContainerBuilder builder = new MicrosoftContainerBuilder();
       builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>()
-             .MemoryImageStateStore(store =>
-              {
-                 store.Taggregate(Note.Empty)
-                      .LoadOnThreads(maxThreads)
-                      .StoreInJsonFiles(NotesFolder, files => files.UseFolder<Note>("notes"));
-                 if(useJAStudioStyleIndexes) JAStudioStyleIndexes.DeclareIndexes(store);
-              })
+             .MemoryImageStateStore(store => store.LoadOnThreads(maxThreads)
+                                                  .StoreInJsonFiles(NotesFolder, files =>
+                                                   {
+                                                      files.Taggregate(Note.Empty, folder: "notes");
+                                                      if(useJAStudioStyleIndexes) JAStudioStyleIndexes.DeclareIndexes(files);
+                                                   }))
              .LocalTessagingEngine(_ => {});
       return builder.Build();
    }
