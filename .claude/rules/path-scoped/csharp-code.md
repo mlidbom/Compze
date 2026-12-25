@@ -5,42 +5,42 @@ paths:
 
 # C# code conventions for Compze
 
-The design principles — OO, everything-in-its-place, naming, comments — live in the universal rules
-(`01-universal-shared`). Formatting and idiom-level style — indentation, braces, `var`, expression bodies,
-casing, namespace = folder path, collection expressions, and the like — is enforced by the ReSharper/Rider
-profile and surfaces automatically through the code-intelligence MCPs as inspections (with quick-fixes), so
-it is not documented here. This file holds only what the tooling can't know: Compze's library conventions
-and design rules no inspection covers.
+The design principles — OO, everything-in-its-place, naming, comments — are in the universal rules
+(`01-universal-shared`). Formatting and idiom-level style — indentation, braces, `var`, expression bodies, casing,
+namespace = folder path, collection expressions, and the like — is enforced by the ReSharper/Rider profile and reported
+automatically through the code-intelligence MCPs as inspections (with quick-fixes), so it is not documented here. This
+file contains only what the tooling can't know: Compze's library conventions and design rules no inspection covers.
 
 ## Contracts & null handling
 
-- **Nullable reference types enabled** in all projects.
+- **Nullable reference types are enabled** in all projects.
 - Use Compze.Internals.Contracts' asserters, `Contract.Argument`, `Contract.State` and `Contract.Invariant`:
-  - `Argument.Assert(condition)` and `Argument.NotNull(value)`: an `ArgumentAssertionFailedException`, which is an
+  - `Argument.Assert(condition)` and `Argument.NotNull(value)` throw an `ArgumentAssertionFailedException`, which is an
     `ArgumentException`, or an `ArgumentNullException` for a null.
-  - `State.Assert(condition)` and `State.NotNull(value)`: a `StateAssertionFailedException`, which is an `InvalidOperationException`.
-  - `Invariant.Assert(condition)`: an `InvariantAssertionFailedException`.
-  - `Assert` takes a message where the condition's source text, which it reports, isn't message enough: one interpolated
-    string, `$"…{value}"`, formatted only if the assertion fails, also when it has no values, `$"…"`. A plain string
-    doesn't compile, nor does an interpolated string joined with a plain one. A message that takes real work is a
+  - `State.Assert(condition)` and `State.NotNull(value)` throw a `StateAssertionFailedException`, which is an
+    `InvalidOperationException`.
+  - `Invariant.Assert(condition)` throws an `InvariantAssertionFailedException`.
+  - `Assert` reports the condition's source text. Where that isn't sufficient, pass a message: one interpolated string,
+    `$"…{value}"`, or `$"…"` when it has no values, formatted only if the assertion fails. A plain string doesn't
+    compile, nor does an interpolated string joined with a plain one. If creating the message requires real work, pass a
     lambda, `() => …`.
 - A project's `.GlobalUsings.cs` usually has `global using static Compze.Internals.Contracts.Contract;`, so that `Argument`
   and `State` need no `Contract.` prefix; the assertion methods are extension methods, which need
   `using Compze.Internals.Contracts;`.
 - In an expression, `value._assert().NotNull()` asserts a value and returns it as not null.
-- Prefer these over manual if clauses and throwing.
+- Prefer these to manual if statements that throw.
 
 ## Extension methods
 
-- Cross-cutting helpers, and logic that operates on a type it doesn't own, become extension methods —
-  usually on that type or its interface — for discoverability.
-- **A bux's classes carry BX:** the extensions of another library's type, `StringBX`, `TypeBX`, `DbCommandBX`. Our own
-  interface implemented over a BCL type is no bux, and has no mark: `IAsyncLock`.
-- **A mixin's class carries MI:** extension members that are part of the main API of a type of ours, declared beside the
-  type in its own package, are in `{TypeName}MI`: `ITaggregateReferenceMI`, `IExactlyOnceTommandHandlerRegistrarMI`.
-- **Extensions that another package adds to a type of ours are in `{TypeName}{Feature}Extensions`,** .NET's suffix: a
+- Write cross-cutting helpers, and logic that operates on a type it doesn't own, as extension methods — usually on that
+  type or its interface — for discoverability.
+- **A bux's classes end in BX:** the extensions of another library's type, `StringBX`, `TypeBX`, `DbCommandBX`. Our own
+  interface implemented over a BCL type is not a bux, and has no suffix: `IAsyncLock`.
+- **A mixin's class ends in MI:** extension members that are part of the main API of one of our types, declared beside
+  the type in its own package, are in `{TypeName}MI`: `ITaggregateReferenceMI`, `IExactlyOnceTommandHandlerRegistrarMI`.
+- **Extensions that another package adds to one of our types are in `{TypeName}{Feature}Extensions`,** .NET's suffix: a
   testing package's `EndpointBuilderTestingExtensions`, a storage format's `TaggregateFilesBuilderMemoryPackExtensions`.
-  No class of extensions ends in `CE`.
+  No extension class ends in `CE`.
 - **Use extension blocks, not the old `this T @this` syntax**, and always name the receiver `@this` —
   making it instantly recognizable:
   ```csharp
@@ -53,9 +53,9 @@ and design rules no inspection covers.
 
 ## Async
 
-- **`.caf()`** instead of `.ConfigureAwait(false)`, and `.caf(options)` instead of `.ConfigureAwait(options)` — apply to every
-  `await` in library code. Besides not capturing the synchronization context, it resumes on the thread pool, so that the
-  code after an await never runs on a thread outside the pool that completed the task (`ConfigureAwaitBX`'s documentation
+- Use **`.caf()`** instead of `.ConfigureAwait(false)`, and `.caf(options)` instead of `.ConfigureAwait(options)`, on
+  every `await` in library code. Besides not capturing the synchronization context, it resumes on the thread pool, so
+  the code after an await never runs on a non-pool thread that completed the task (`ConfigureAwaitBX`'s documentation
   says why, and what it costs).
 
 ## No records
@@ -95,15 +95,15 @@ TReturn Read<TReturn>(Func<TReturn> func, TimeSpan? timeout = null)
 
 ## File organization
 
-- Generally one primary type per file; nested classes and related small types in the same file are fine.
-- Partial classes split across files using `ClassName.Aspect.cs` naming.
-- Underscore-prefix filenames (`_MessageTypes..Interfaces.cs`) for grouped/supporting types.
-- `_docs/` subdirectories for co-located documentation.
+- Generally, declare one primary type per file; nested classes and related small types in the same file are fine.
+- Partial classes are split across files named `ClassName.Aspect.cs`.
+- Prefix filenames with an underscore (`_MessageTypes..Interfaces.cs`) for grouped/supporting types.
+- Put co-located documentation in `_docs/` subdirectories.
 
-## Tagged comments never in a doc comment
+## Never put a tagged comment in a doc comment
 
-- **Never in a doc comment.** Doc comments are published, in a package's documentation file and on the website, and
-  tagged comments are for us alone. Magnus, 2026-11-25: "We do NOT want our todo comments in published docs EVER."
-- When what a tagged comment concerns is the whole member or type, such as a type to be replaced, it goes first in that
-  member's or type's body; an expression-bodied member gets a block body for it. A `rationale:violation-approved:`
-  comment for an exception that is the whole member or type goes there too.
+- **Never put one in a doc comment.** Doc comments are published, in a package's documentation file and on the website,
+  and tagged comments are only for us. Magnus, 2026-11-25: "We do NOT want our todo comments in published docs EVER."
+- When a tagged comment concerns a whole member or type, such as a type to be replaced, put it first in that member's or
+  type's body; give an expression-bodied member a block body for it. Put a `rationale:violation-approved:` comment there
+  too when the exception is the whole member or type.

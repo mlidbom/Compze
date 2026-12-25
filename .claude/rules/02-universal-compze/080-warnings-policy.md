@@ -1,17 +1,17 @@
-# Warnings: fix the problem, never silence the messenger
+# Warnings: fix the problem instead of suppressing the warning
 
-**Fixing warnings well is always welcome.** The failure mode this rule exists to stop is *suppressing*
-warnings instead of fixing what they point at — pragma disables, `// ReSharper disable`, attribute
-suppressions, severity downgrades, or a lazy refactor whose only purpose is to dodge the analyzer.
+**Fixing warnings well is always welcome.** This rule exists to prevent *suppressing* warnings instead of
+fixing what they point at — pragma disables, `// ReSharper disable`, attribute suppressions, severity
+downgrades, or a lazy refactoring whose only purpose is to evade the analyzer.
 
-- The default response to a warning: understand what it is telling you and fix the real problem.
-- Suppression is the rare exception, justified only when the inspection genuinely doesn't fit the site —
-  never because the proper fix is work. If you believe a suppression is right, propose it and let the user
-  decide.
-- Every suppression carries its rationale **on the same line as the directive** — never on a separate
-  comment line above it:
+- The default response to a warning: understand what it indicates and fix the real problem.
+- Suppression is the rare exception, justified only when the inspection genuinely doesn't apply to the code
+  — never because the proper fix requires work. If you believe a suppression is right, propose it and let
+  the user decide.
+- Every suppression has its rationale **on the same line as the directive** — never on a separate comment
+  line above it:
   - ReSharper: `// ReSharper disable once SomeInspection <rationale>` (same for the block form).
   - Roslyn/CA: `#pragma warning disable CAxxxx // <rationale>`.
-- **Never enable `<TreatWarningsAsErrors>`.** Errors-on-warnings pressures contributors and AIs toward
-  whatever silences the analyzer fastest to get a build through — it breeds exactly the suppressions this
-  rule bans. Warnings staying warnings leaves room to fix them properly.
+- **Never enable `<TreatWarningsAsErrors>`.** It pressures contributors and AIs toward whatever silences the
+  analyzer fastest to make the build succeed — it causes exactly the suppressions this rule bans. Keeping
+  warnings as warnings leaves room to fix them properly.
