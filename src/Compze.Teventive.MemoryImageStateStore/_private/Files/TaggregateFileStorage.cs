@@ -66,6 +66,10 @@ sealed class TaggregateFileStorage : ITaggregateStorage
       var previousFiles = _storedFiles.Locked(it => it.Copy());
       var loaded = _jsonFiles.Classes.SelectMany(files => LoadClassFiles(files, previousFiles, discardLoadCache: hasPotentiallyTornFiles)).ToList();
       _openStoreMarker.WriteAfterInitialLoad();
+      //bug: This records the files as read before the store has installed what they hold. TaggregateStorages.AssertNoSharedIds, or an
+      //   index's key function in TaggregateMemoryImageStateStore.Install, can still make the reload fail. The next reload then considers
+      //   each file that changed before the failed one unchanged, so StorageChanges.Changed omits its taggregate, although the store
+      //   does install its new state. Record the files only once the store has installed what was loaded.
       _storedFiles.Locked(it => it.ReplaceWith(loaded.Select(load => (load.Taggregate!.Id.Value, load.File))));
       return [..loaded.Select(it => it.Snapshot)];
    });
