@@ -19,5 +19,5 @@ And the hosting design's whole point is that hosting has no concept of what kind
 genus inside hosting vocabulary hands hosting a concept the design forbids.
 
 **How to apply:** when writing any Compze doc or XML summary about hosting, never reach for "paradigm" as the
-genus. In Compze this concerns the website's pages about Tessaging and Typermedia, in `src/Websites/Website/docs`: hosting
-itself is in Compze.Tessaging, see [[tessaging-is-its-own-fproj]].
+genus. Hosting, and the pages about Tessaging and Typermedia, are in Compze.Tessaging, see
+[[tessaging-is-its-own-fproj]]; the front page and Concepts are in Compze.Website.

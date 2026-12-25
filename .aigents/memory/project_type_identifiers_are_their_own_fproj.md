@@ -1,6 +1,6 @@
 ---
 name: type-identifiers-are-their-own-fproj
-description: "The type identifiers are their own fproj since 2026-12-19, at mlidbom/Compze.TypeIdentifiers: the core with its analyzer, its DI sproj, and the interner with its SQL layers, renamed Compze.Internals.TypeIdentifiers.Interning.* since Compze 0.77.0-alpha; Compze takes them at three version properties; the Type ids page stayed on Compze's website"
+description: "The type identifiers are their own fproj since 2026-12-19, at mlidbom/Compze.TypeIdentifiers: the core with its analyzer, its DI sproj, and the interner with its SQL layers, renamed Compze.Internals.TypeIdentifiers.Interning.* since Compze 0.77.0-alpha; Compze takes them at three version properties; the Type ids page stayed in Compze"
 metadata:
   type: project
 ---
@@ -27,7 +27,7 @@ independent fproj". The couplings were cut first, in Compze, and released as 0.7
   core 0.70.2-alpha came with interning 0.71.0-alpha, and a consumer that pins the core raises it with the interner
   (topic a3422b06106248fba32a77b20346d69d).
 - **The analyzer reaches Compze's projects through the package,** also transitively, as it does a consumer's.
-- **The "Type ids" page stayed on compze.net,** in the website's own `src/Websites/Website/docs/`.
+- **The "Type ids" page stayed in Compze,** which publishes it on compze.net: `_docs/type-ids.md`.
 - **Work on the family belongs to its fproj.** A bug or a wish found from Compze goes to its head, never a change to the
   family from Compze.
 - `dev_docs/type-identifiers-coupling-inventory.md` is the analysis the move followed.
