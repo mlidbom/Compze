@@ -25,7 +25,7 @@
 - [Run CI when its results are needed](feedback_watch_ci_after_pushing.md) — since 2026-12-05 CI runs on main pushes only; start it on a branch with gh workflow run when needed (release, DI/persistence/transport changes), then read it
 - [Tevent hierarchies at the consumers](reference_tevent_hierarchies_at_the_consumers.md) — JAStudio's notes and Deskmancer's window events, with the documents that explain them
 - [Name reviews are for public API only](feedback_name_reviews_are_for_public_api_only.md) — put only public names to Magnus, each explained; internal and specification names are approved
-- [Alpha public names don't gate work](feedback_alpha_public_names_dont_gate_work.md) — in alpha packages, choose public names, mark review-naming:, go on, and show them in the report; Magnus 2026-11-24: "I'm embracing our alpha status"
+- [Alpha public names don't gate work](feedback_alpha_public_names_dont_gate_work.md) — in alpha packages, choose public names, go on, and show them in the report; Magnus 2026-11-24: "I'm embracing our alpha status"
 - [Compze.Threading is pit-of-success stable](feedback_compze_threading_pit_of_success.md) — only well-thought-out, stable, tested abstractions; one consumer's special need stays in its repository (IProcessSemaphore moved out 2026-11-26)
 - [Route what needs Magnus through compze-owner-rep](feedback_route_what_needs_magnus_through_compze_owner_rep.md) — since 2026-11-28, decisions, approvals, releases and anything he should know about Compze go to the session compze-owner-rep, not on my own topics
 - [No rerun loops of whole-solution test runs](feedback_no_rerun_loops_of_whole_solution_test_runs.md) — never on unchanged builds; whole-suite runs go to CI (C-Verify-ReleaseCommit -Branch), not threadripper nor here

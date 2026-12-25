@@ -1,6 +1,6 @@
 ---
 name: feedback-alpha-public-names-dont-gate-work
-description: "Public names of Compze's alpha packages don't wait for Magnus's decision: choose them well, mark them review-naming:, and go on; show them in the report"
+description: "Public names of Compze's alpha packages don't wait for Magnus's decision: choose them well and go on; show them in the report"
 metadata:
   node_type: memory
   type: feedback
@@ -9,8 +9,7 @@ metadata:
 ---
 
 Public API names in Compze's alpha packages don't gate the work or its release on Magnus's decision. The agent chooses
-them by the naming standards, marks each with a `review-naming:` comment at the code, and goes on; the report shows them,
-each explained, for him to object to if he wants.
+them by the naming standards and goes on; the report shows them, each explained, for him to object to if he wants.
 
 **Why:** Magnus, 2026-11-24, asked to approve the public names of the memory image state store kept in tables (new
 packages at 0.1.0-alpha): "You know what. I'm embracing our alpha status. We are moving too fast for me to be able to
