@@ -4,7 +4,7 @@
   - **A unit of work that changes classes of both is rejected,** and rolls back, unless the files declare
     `AllowNonAtomicCommitsWithDatabase()`. The database then commits first, and the files after it, so a crash between the two
     loses the files' change. A power loss can lose the files' changes of the last moments before it.
-  - [Stored in both](https://compze.net/docs/teventive/taggregates/the-memory-image-state-store.html#stored-in-both) has an example.
+  - [Stored in both](https://compze.net/Compze/Teventive/Taggregates/_docs/the-memory-image-state-store.html#stored-in-both) has an example.
 - **Breaking: each class is declared where it is persisted.** What is stored is unchanged, and so is the code that reads and
   changes taggregates. Code that composes a store no longer compiles, and changes like this:
 
