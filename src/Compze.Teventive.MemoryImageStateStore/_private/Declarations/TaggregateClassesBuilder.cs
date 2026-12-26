@@ -1,6 +1,5 @@
 using System.Reflection;
 using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Contracts;
 using Compze.Internals.SystemBX.LinqBX;
 using Compze.Teventive.MemoryImageStateStore._internal;
@@ -40,34 +39,20 @@ sealed class TaggregateClassesBuilder : ITaggregateClassesBuilder
 
    public ITaggregateClassesBuilder Taggregate<TTaggregate>(ComponentRegistration<TTaggregate> registration) where TTaggregate : class, ITaggregate
    {
-      AssertValidTaggregateRegistration(registration);
-      AddRegisteredMethod.MakeGenericMethod(typeof(TTaggregate), GetSnapshotType<TTaggregate>())
-                         .Invoke(this, BindingFlags.DoNotWrapExceptions, binder: null, [registration], culture: null);
+      var declaration = TaggregateClassDeclaration.FromRegistration(registration);
+      AddMethod.MakeGenericMethod(typeof(TTaggregate), GetSnapshotType<TTaggregate>())
+               .Invoke(this, BindingFlags.DoNotWrapExceptions, binder: null, [declaration], culture: null);
+      _store.Registrar.Register(registration);
       return this;
    }
 
-   static readonly MethodInfo AddRegisteredMethod = typeof(TaggregateClassesBuilder).GetMethod(nameof(AddRegistered), BindingFlags.NonPublic | BindingFlags.Instance)!;
-
-   void AddRegistered<TTaggregate, TSnapshot>(ComponentRegistration<TTaggregate> registration)
-      where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot>
-   {
-      Add<TTaggregate, TSnapshot>(TaggregateClassDeclaration.FromRootRegistration<TTaggregate>());
-      _store.Registrar.Register(registration);
-   }
+   static readonly MethodInfo AddMethod = typeof(TaggregateClassesBuilder).GetMethod(nameof(Add), BindingFlags.NonPublic | BindingFlags.Instance)!;
 
    void Add<TTaggregate, TSnapshot>(TaggregateClassDeclaration declaration) where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot>
    {
       var declared = DeclaredTaggregateClass.FromDeclaration<TTaggregate, TSnapshot>(declaration);
       _store.AddClass(declared);
       _classes.Add(declared);
-   }
-
-   static void AssertValidTaggregateRegistration<TTaggregate>(ComponentRegistration<TTaggregate> registration) where TTaggregate : class
-   {
-      Argument.Assert(registration.Lifestyle == Lifestyle.TrackedTransient,
-                      $"{typeof(TTaggregate).FullName} is declared to the memory image state store with a {registration.Lifestyle} registration. The store builds a new instance each time it restores one, so the registration must be a {nameof(Lifestyle.TrackedTransient)}: TrackedTransient.For<{typeof(TTaggregate).Name}>().CreatedBy(...).");
-      Argument.Assert(!typeof(IDisposable).IsAssignableFrom(typeof(TTaggregate)),
-                      $"{typeof(TTaggregate).FullName} is IDisposable. The memory image state store builds it through the container's root, which disposes a tracked transient only with the container, so the container would hold every instance the store built. A taggregate built through the container can't be IDisposable.");
    }
 
    static Type GetSnapshotType<TTaggregate>()

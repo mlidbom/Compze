@@ -22,10 +22,14 @@ sealed class TaggregateClassDeclaration
    internal static TaggregateClassDeclaration FromFactory<TTaggregate>(Func<TaggregateDependencies, TTaggregate> createEmpty) where TTaggregate : class, ITaggregate =>
       new(typeof(TTaggregate), (_, dependencies) => createEmpty(dependencies));
 
-   ///<summary>Declares <typeparamref name="TTaggregate"/>, whose new, empty instances its registration in the container builds, resolved<br/>
-   /// from the container's root.</summary>
-   internal static TaggregateClassDeclaration FromRootRegistration<TTaggregate>() where TTaggregate : class, ITaggregate =>
-      new(typeof(TTaggregate), (resolver, _) => resolver.Resolve<TTaggregate>());
+   ///<summary>Declares <typeparamref name="TTaggregate"/>, whose new, empty instances <paramref name="registration"/> builds, resolved from<br/>
+   /// the container's root. The store that persists the class registers it with the container.</summary>
+   internal static TaggregateClassDeclaration FromRegistration<TTaggregate>(ComponentRegistration<TTaggregate> registration) where TTaggregate : class, ITaggregate
+   {
+      AssertBuildsNewInstances(registration);
+      AssertNotDisposable<TTaggregate>();
+      return new TaggregateClassDeclaration(typeof(TTaggregate), (resolver, _) => resolver.Resolve<TTaggregate>());
+   }
 
    ///<summary>The class itself: an instance is of this exact class, never of a subclass of it.</summary>
    internal Type Class { get; }
@@ -37,5 +41,16 @@ sealed class TaggregateClassDeclaration
       var instance = _instanceFactory(resolver, dependencies);
       State.Assert(instance.GetType() == Class, $"The factory declared for {Class.FullName} built a {instance.GetType().FullName}. Declare each taggregate class with a factory of its own.");
       return instance;
+   }
+
+   static void AssertBuildsNewInstances<TTaggregate>(ComponentRegistration<TTaggregate> registration) where TTaggregate : class =>
+      Argument.Assert(registration.Lifestyle == Lifestyle.TrackedTransient,
+                      $"{typeof(TTaggregate).FullName} is declared to a taggregate store with a {registration.Lifestyle} registration. The store builds a new instance each time it creates or restores one, so the registration must be a {nameof(Lifestyle.TrackedTransient)}: TrackedTransient.For<{typeof(TTaggregate).Name}>().CreatedBy(...).");
+
+   static void AssertNotDisposable<TTaggregate>()
+   {
+      foreach(var disposableInterface in (Type[])[typeof(IDisposable), typeof(IAsyncDisposable)])
+         Argument.Assert(!typeof(TTaggregate).IsAssignableTo(disposableInterface),
+                         $"{typeof(TTaggregate).FullName} is {disposableInterface.Name}. A taggregate store builds a class declared with a registration through the container's root, which disposes a tracked transient only with the container, so the container would hold every instance the store built. A taggregate class declared with a registration can't be disposable.");
    }
 }

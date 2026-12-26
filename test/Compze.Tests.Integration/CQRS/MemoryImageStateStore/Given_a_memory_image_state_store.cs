@@ -416,6 +416,33 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       }
    }
 
+   public class when_a_class_that_is_only_IAsyncDisposable_is_declared_with_a_registration : Given_a_memory_image_state_store
+   {
+      readonly Exception _thrown;
+
+      public when_a_class_that_is_only_IAsyncDisposable_is_declared_with_a_registration() =>
+         _thrown = Invoking(() => Compose(declare: store => store.Taggregate(TrackedTransient.For<AsyncDisposableVocab>().CreatedBy((TaggregateDependencies dependencies) => new AsyncDisposableVocab(dependencies))))).Must().Throw<Exception>().Which;
+
+      [PCT] public void the_exception_names_the_class_and_says_it_is_IAsyncDisposable() => _thrown.Message.Must().Contain($"{typeof(AsyncDisposableVocab).FullName} is IAsyncDisposable");
+
+      ///<summary>A taggregate class that is only <see cref="IAsyncDisposable"/>. It is never built: the store rejects it where it is declared.</summary>
+      sealed class AsyncDisposableVocab : Taggregate<AsyncDisposableVocab, IStoredVocabTevent, StoredVocabTevent, IStoredVocabTevent<IStoredVocabTevent>, StoredVocabTevent<StoredVocabTevent>>,
+                                          ISnapshotable<AsyncDisposableVocab, StoredVocabSnapshot>, IAsyncDisposable
+      {
+         public AsyncDisposableVocab(TaggregateDependencies dependencies) : base(dependencies) {}
+
+         static readonly TeventRouting<AsyncDisposableVocab, IStoredVocabTevent> Appliers = DeclareAppliers(it => it.IgnoreUnhandled<IStoredVocabTevent>());
+
+         protected override TeventRouting TeventAppliers => Appliers;
+
+         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+         public StoredVocabSnapshot TakeSnapshot() => throw new NotSupportedException();
+
+         public void RestoreFrom(StoredVocabSnapshot snapshot) => throw new NotSupportedException();
+      }
+   }
+
    public class when_two_units_of_work_on_two_threads_change_one_vocab : Given_a_memory_image_state_store
    {
       readonly ManualResetEventSlim _firstVocabLockAcquired = new();

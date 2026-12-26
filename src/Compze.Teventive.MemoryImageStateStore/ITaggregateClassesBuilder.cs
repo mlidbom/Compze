@@ -35,8 +35,9 @@ public interface ITaggregateClassesBuilder
    /// restores one: each taggregate at the load and at a reload, and each copy a unit of work gets for update. So the services are the<br/>
    /// root's, and must be singletons, since a taggregate outlives every scope: the root rejects a registration that takes a scoped<br/>
    /// service, directly or through a tracked transient it takes, when the store first restores an instance of the class. The registration<br/>
-   /// must be a <see cref="Lifestyle.TrackedTransient"/>, so that each instance is new, and the class mustn't be <see cref="IDisposable"/>:<br/>
-   /// the root disposes a tracked transient only with the container, so it would hold every instance the store built.<br/>
+   /// must be a <see cref="Lifestyle.TrackedTransient"/>, so that each instance is new, and the class mustn't be <see cref="IDisposable"/><br/>
+   /// or <see cref="IAsyncDisposable"/>: the root disposes a tracked transient only with the container, so it would hold every instance<br/>
+   /// the store built.<br/>
    /// To read another taggregate, take the <see cref="TaggregateStores.ITaggregateStoreReader"/> and hold an<br/>
    /// <see cref="TaggregateStores.ITaggregateReference{TTaggregate}"/>, not an instance: an instance is one version of the taggregate, and<br/>
    /// the next commit that changes the taggregate replaces it.</remarks>
