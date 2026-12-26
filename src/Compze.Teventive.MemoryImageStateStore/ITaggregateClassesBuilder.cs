@@ -37,9 +37,9 @@ public interface ITaggregateClassesBuilder
    /// service, directly or through a tracked transient it takes, when the store first restores an instance of the class. The registration<br/>
    /// must be a <see cref="Lifestyle.TrackedTransient"/>, so that each instance is new, and the class mustn't be <see cref="IDisposable"/>:<br/>
    /// the root disposes a tracked transient only with the container, so it would hold every instance the store built.<br/>
-   /// <b>A taggregate's state must be its own.</b> Its services are for what it does with its own state. Reaching other taggregates<br/>
-   /// through a service is what Compze doesn't recommend: a unit of work changes a private copy, so what a taggregate computes from<br/>
-   /// other taggregates goes stale.</remarks>
+   /// To read another taggregate, take the <see cref="TaggregateStores.ITaggregateStoreReader"/> and hold an<br/>
+   /// <see cref="TaggregateStores.ITaggregateReference{TTaggregate}"/>, not an instance: an instance is one version of the taggregate, and<br/>
+   /// the next commit that changes the taggregate replaces it.</remarks>
    ///<remarks><b>A load restores many taggregates at once,</b> on several threads (<see cref="MemoryImageStateStoreBuilder.LoadOnThreads"/>): the<br/>
    /// registration, and the class's constructor and <see cref="ISnapshotable{TSelf,TSnapshot}.RestoreFrom"/>, run for different taggregates at<br/>
    /// the same time. So a restore must not share mutable state with another's, such as a cache in a service, unless that state is thread safe.</remarks>
