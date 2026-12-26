@@ -26,7 +26,7 @@ public sealed class TaggregateTeventWarningSuppressor : DiagnosticSuppressor
    const string VisibleNestedType = "CA1034";
    const string InternalClassNeverInstantiated = "CA1812";
 
-   //CompzeTeventive1006 is the next free id: Compze.Tessaging.Abstractions' suppressor, TeventWarningSuppressor, has 1001, 1002 and 1004.
+   //The ids from CompzeTeventive1001 on are shared with TeventWarningSuppressor, in the repository Compze.Tessaging: a new one must be free there too.
    static readonly SuppressionDescriptor ReflectedWrapperTeventConstruction = new(
       "CompzeTeventive1003",
       InternalClassNeverInstantiated,
