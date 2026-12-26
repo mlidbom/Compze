@@ -4,6 +4,25 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.125.0-alpha
+
+- **A `SelfGeneratingQueryModel` and its entities are compared by type and id, no longer by reference:** by `Equals`, `==`,
+  sets, dictionaries and `Contains`. If your code relies on two instances being different, use `ReferenceEquals`. An instance
+  that has not yet applied its created tevent has no id, and equals only itself: comparing it with another instance of its
+  type, or getting its hash code, throws.
+- **Fixed: a unit of work didn't say why it rolled back when the first publish on a new taggregate had failed,** and the code
+  had caught the exception. The message was only `_id._assert().NotNull()`. Now it says that a publish failed, and on which
+  class.
+- **Requires Compze.Tessaging.Abstractions 0.121.3-alpha (was 0.121.0-alpha).** Compze.Tessaging's
+  [changelog](https://github.com/mlidbom/Compze.Tessaging/blob/main/src/Compze.Tessaging/CHANGELOG.md) describes the bugs it
+  fixes, in connecting endpoints and in publishing tevents to other endpoints. Two changes may need something from you:
+  - **The texts of its exceptions and log messages are reworded.** If your code, your tests or a log monitor look for one,
+    check it.
+  - **Publishing a tevent to other endpoints can require a type mapping that it didn't require before.** The exception names
+    the type to map.
+- **Raise all the packages released with Compze.Tessaging at once,** since each requires those of the others that it uses at
+  exactly its own version.
+
 ## 0.124.0-alpha
 
 - **A taggregate class can take services of the container in its constructor,** as many as it needs, as in the memory image

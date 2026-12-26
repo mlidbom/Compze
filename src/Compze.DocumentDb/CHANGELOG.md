@@ -4,6 +4,22 @@ All notable changes to Compze.DocumentDb will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.125.0-alpha
+
+- **Requires Compze.Abstractions 0.113.0-alpha (was 0.112.0-alpha), which changes how documents that derive from its
+  `Entity<TEntity>` are compared:** by type and id, no longer by reference. Two instances of the same document, such as those
+  that two sessions loaded, are now equal to `Equals`, `==`, sets, dictionaries and `Contains`, even when one has been changed
+  since. If your code relies on them being different, use `ReferenceEquals`. What is stored is unchanged.
+- **Requires Compze.Tessaging 0.121.3-alpha (was 0.121.0-alpha).** Compze.Tessaging's
+  [changelog](https://github.com/mlidbom/Compze.Tessaging/blob/main/src/Compze.Tessaging/CHANGELOG.md) describes the bugs it
+  fixes, in connecting endpoints and in publishing tevents to other endpoints. Two changes may need something from you:
+  - **The texts of its exceptions and log messages are reworded.** If your code, your tests or a log monitor look for one,
+    check it.
+  - **Publishing a tevent to other endpoints can require a type mapping that it didn't require before.** The exception names
+    the type to map.
+- **Raise all the packages released with Compze.Tessaging at once,** since each requires those of the others that it uses at
+  exactly its own version.
+
 ## 0.124.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

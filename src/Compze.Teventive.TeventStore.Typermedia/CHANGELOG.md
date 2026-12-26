@@ -4,6 +4,20 @@ All notable changes to Compze.Teventive.TeventStore.Typermedia will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.125.0-alpha
+
+- Requires Compze.Abstractions 0.113.0-alpha (was 0.112.0-alpha), which compares taggregates by type and id. Compze.Teventive's
+  [changelog](https://github.com/mlidbom/Compze/blob/main/src/Compze.Teventive/CHANGELOG.md) describes the change.
+- **Requires Compze.Tessaging 0.121.3-alpha (was 0.121.0-alpha).** Compze.Tessaging's
+  [changelog](https://github.com/mlidbom/Compze.Tessaging/blob/main/src/Compze.Tessaging/CHANGELOG.md) describes the bugs it
+  fixes, in connecting endpoints and in publishing tevents to other endpoints. Two changes may need something from you:
+  - **The texts of its exceptions and log messages are reworded.** If your code, your tests or a log monitor look for one,
+    check it.
+  - **Publishing a tevent to other endpoints can require a type mapping that it didn't require before.** The exception names
+    the type to map.
+- **Raise all the packages released with Compze.Tessaging at once,** since each requires those of the others that it uses at
+  exactly its own version.
+
 ## 0.124.0-alpha
 
 - **`TeventStoreRegistrationBuilder.HandleTaggregate` takes a registration too,** for a taggregate class whose constructor takes

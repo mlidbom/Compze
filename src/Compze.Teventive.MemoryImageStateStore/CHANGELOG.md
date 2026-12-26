@@ -4,6 +4,23 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.125.0-alpha
+
+- **Fixed: a unit of work didn't say why it rolled back when the first publish on a new taggregate had failed,** and the code
+  had caught the exception. The message was only `_id._assert().NotNull()`. Now it says that a publish failed, and on which
+  class.
+- Requires Compze.Abstractions 0.113.0-alpha (was 0.112.0-alpha), which compares taggregates by type and id. Compze.Teventive's
+  [changelog](https://github.com/mlidbom/Compze/blob/main/src/Compze.Teventive/CHANGELOG.md) describes the change.
+- **Requires Compze.Tessaging.Abstractions 0.121.3-alpha (was 0.121.0-alpha).** Compze.Tessaging's
+  [changelog](https://github.com/mlidbom/Compze.Tessaging/blob/main/src/Compze.Tessaging/CHANGELOG.md) describes the bugs it
+  fixes, in connecting endpoints and in publishing tevents to other endpoints. Two changes may need something from you:
+  - **The texts of its exceptions and log messages are reworded.** If your code, your tests or a log monitor look for one,
+    check it.
+  - **Publishing a tevent to other endpoints can require a type mapping that it didn't require before.** The exception names
+    the type to map.
+- **Raise all the packages released with Compze.Tessaging at once,** since each requires those of the others that it uses at
+  exactly its own version.
+
 ## 0.124.0-alpha
 
 - **A taggregate class that is only `IAsyncDisposable` can no longer be declared with a registration,** as an `IDisposable`
