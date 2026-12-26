@@ -81,8 +81,10 @@ The store builds a taggregate from its history each time it is read, which deter
 
 - **An applier sees the other taggregate as it is now,** not as it was when the tevent was published, since the applier
   runs again each time the store builds the taggregate.
-- **Invariants are asserted each time the store builds the taggregate.** If the invariants of two taggregates each read
-  the other, building either builds the other, without end, and the process ends with a stack overflow.
+- **Invariants are asserted each time the store builds the taggregate,** against the other taggregate as it is now. So a
+  later change to the other one can make this one fail to load, for every reader and for update, until the other one, or
+  the invariant, is changed. And if the invariants of two taggregates each read the other, building either builds the
+  other, without end, and the process ends with a stack overflow.
 - **Each read of `Current` queries the database and applies the other taggregate's whole history,** unless the unit of
   work holds that taggregate.
 

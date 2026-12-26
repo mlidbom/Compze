@@ -47,8 +47,10 @@ public sealed class TeventStoreBuilder
    /// The store builds a taggregate from its history each time it is read, and that determines what reading another one means:<br/>
    /// An applier runs again at every such build, so what it reads of another taggregate is that taggregate as it is now, not as it<br/>
    /// was when the tevent was published.<br/>
-   /// The invariants are asserted at the end of every such build. If those of two taggregates each read the other, building either<br/>
-   /// builds the other, without end, and the process ends with a stack overflow.<br/>
+   /// The invariants are asserted at the end of every such build, against the other taggregate as it is now. So a later change to the<br/>
+   /// other one can make this one fail to load, for every reader and for update, until the other one, or the invariant, is changed.<br/>
+   /// And if the invariants of two taggregates each read the other, building either builds the other, without end, and the process<br/>
+   /// ends with a stack overflow.<br/>
    /// Each read of <see cref="TaggregateStores.ITaggregateReference{TTaggregate}.Current"/> queries the database and replays the other<br/>
    /// taggregate's history, unless the unit of work holds that taggregate.</remarks>
    public TeventStoreBuilder Taggregate<TTaggregate>(ComponentRegistration<TTaggregate> registration) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity>
