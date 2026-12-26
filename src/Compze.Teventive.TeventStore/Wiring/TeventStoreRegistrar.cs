@@ -1,4 +1,3 @@
-using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Teventive._internal;
@@ -42,7 +41,7 @@ public static class TeventStoreRegistrar
                                                                Func<IReadOnlyList<ITeventMigration>> getMigrations,
                                                                Action<TeventStoreBuilder>? declare = null)
    {
-      var builder = new TeventStoreBuilder();
+      var builder = new TeventStoreBuilder(registrar);
       declare?.Invoke(builder);
 
       _private.TeventStore.RegisterWith(registrar, getMigrations);

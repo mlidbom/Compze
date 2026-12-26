@@ -29,7 +29,7 @@ interface IUserImported : IUserRegistered;
 
 The tevent store routes and stores these tevents based on type compatibility, enabling expressive domain modeling without manual routing.
 
-A tevent store persists a taggregate's tevents by their identity, so their root interface declares `ITaggregateTeventWithIdentity`, and it persists only the taggregate classes declared for it, where it's composed: `TeventStore(connectionName, store => store.Taggregate(dependencies => new User(dependencies)))`. The tevents are published within the process only, unless their root interface also declares a delivery guarantee, such as `IExactlyOnceTevent`, for other processes to receive them.
+A tevent store persists a taggregate's tevents by their identity, so their root interface declares `ITaggregateTeventWithIdentity`, and it persists only the taggregate classes declared for it, where it's composed: `TeventStore(store => store.Taggregate(dependencies => new User(dependencies)))`. A class whose instances need services of the container is declared with a registration instead, which can take as many as the constructor does: `store.Taggregate(TrackedTransient.For<Invoice>().CreatedBy((TaggregateDependencies dependencies, TaxRates taxRates) => new Invoice(dependencies, taxRates)))`. The tevents are published within the process only, unless their root interface also declares a delivery guarantee, such as `IExactlyOnceTevent`, for other processes to receive them.
 
 ## Installation
 

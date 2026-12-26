@@ -1,3 +1,4 @@
+using Compze.DependencyInjection;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Typermedia;
@@ -40,6 +41,25 @@ public class TeventStoreRegistrationBuilder
       where TTevent : class, ITaggregateTeventWithIdentity
    {
       _teventStore.Taggregate(createEmpty);
+      return RegisterHandlers<TTaggregate, TTevent>();
+   }
+
+   ///<summary>As <see cref="HandleTaggregate{TTaggregate,TTevent}(Func{TaggregateDependencies,TTaggregate})"/>, for a class whose instances need<br/>
+   /// services of the container: <paramref name="registration"/>, a registration of the container, builds its new, empty instances.</summary>
+   ///<remarks>What the store requires of the registration and of the class, and what reading another taggregate means in the tevent store, is<br/>
+   /// in <see cref="TeventStoreBuilder.Taggregate{TTaggregate}(ComponentRegistration{TTaggregate})"/>'s documentation.</remarks>
+   public TeventStoreRegistrationBuilder HandleTaggregate<TTaggregate, TTevent>(ComponentRegistration<TTaggregate> registration)
+      where TTaggregate : class, ITaggregate<TTevent>
+      where TTevent : class, ITaggregateTeventWithIdentity
+   {
+      _teventStore.Taggregate(registration);
+      return RegisterHandlers<TTaggregate, TTevent>();
+   }
+
+   TeventStoreRegistrationBuilder RegisterHandlers<TTaggregate, TTevent>()
+      where TTaggregate : class, ITaggregate<TTevent>
+      where TTevent : class, ITaggregateTeventWithIdentity
+   {
       _registerTypermediaHandlers(TeventStoreApi.RegisterHandlersForTaggregate<TTaggregate, TTevent>);
       return this;
    }

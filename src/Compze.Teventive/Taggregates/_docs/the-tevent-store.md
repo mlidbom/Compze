@@ -62,8 +62,27 @@ as after a restart.
   by its type identity.
 - **`TeventStore` declares the classes the store persists,** each by the function that builds empty instances of it:
   `store => store.Taggregate(dependencies => new User(dependencies))`.
+  A class whose instances need services of the container is declared by a registration instead, which takes the
+  `TaggregateDependencies` as any other service: `store.Taggregate(TrackedTransient.For<User>().CreatedBy((TaggregateDependencies
+  dependencies, Dictionary dictionary) => new User(dependencies, dictionary)))`. The registration is a
+  `TrackedTransient`, the services it takes are singletons, and the class isn't disposable.
 - **The LocalTessagingEngine** delivers the users' tevents to the handlers `UserHandlers.Declare` declares: see
   [Where the tevents go](taggregate-stores.md#where-the-tevents-go).
 
 A user's `Version`, in the tevent store, counts the tevents of its history.
+
+## A taggregate that reads another
+
+A taggregate can read another one, such as an invoice its customer. Its class is declared by a registration that takes the
+`ITaggregateStoreReader`. The taggregate gets an `ITaggregateReference` to the other one from the reader's `GetReference`,
+holds the reference, not an instance, and reads the reference's `Current` each time it needs the other taggregate.
+
+The store builds a taggregate from its history each time it is read, which determines what reading another one means:
+
+- **An applier sees the other taggregate as it is now,** not as it was when the tevent was published, since the applier
+  runs again each time the store builds the taggregate.
+- **Invariants are asserted each time the store builds the taggregate.** If the invariants of two taggregates each read
+  the other, building either builds the other, without end, and the process ends with a stack overflow.
+- **Each read of `Current` queries the database and applies the other taggregate's whole history,** unless the unit of
+  work holds that taggregate.
 
