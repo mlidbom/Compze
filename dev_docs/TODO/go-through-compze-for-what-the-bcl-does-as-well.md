@@ -3,7 +3,7 @@
 Agreed with Magnus 2026-11-14 as a task to do later; not started.
 
 The rule "Compze has only what improves on the BCL"
-(`.claude/rules/02-universal-compze/01-strategy/001-compze-has-only-what-improves-on-the-bcl.md`) says a Compze type or
+(the airule `Fprojs/Compze/02-universal-compze/01-strategy/001-compze-has-only-what-improves-on-the-bcl`) says a Compze type or
 member is worth having only where it improves on what .NET's base class library offers, and to recommend removing what the
 BCL does as well. Compze may have such things because the BCL gained them since, or because they were written without
 knowing the BCL had them. Nothing has been gone through for them yet, and finding them only by coming across them is slow.

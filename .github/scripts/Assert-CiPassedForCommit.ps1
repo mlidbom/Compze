@@ -8,7 +8,7 @@
 # conclusion alone proves nothing.
 #
 # Used by the Create Releases workflow (publish-nuget.yml) as its first step. See
-# .claude/rules/02-universal-compze/100-releasing.md for the release procedure.
+# the airule Fprojs/Compze/02-universal-compze/100-releasing for the release procedure.
 #
 # Exits 0 when a CI run that covers the commit has passed, 1 otherwise, saying why. Needs gh, with read access to the
 # repository's Actions (GH_TOKEN in a workflow), and a clone of the repository that has the commit with its history.

@@ -84,7 +84,7 @@ runs a command on it, and asserts what it does. A change to these commands, or t
 - **C-SimulateRelease** - Packs with real versions and runs the release's checks, as Create Releases runs them before publishing (`.github/scripts/Invoke-ReleaseChecks.ps1`): every package at Compze's one version, not yet released, with a changelog section for it; it shows the notes of the release
   - `-NoBuild`, `-NoPack`
   - Before packing, rejects a changelog's section for a released version that differs from what its release published, as C-Prepare-Release does, and entry files left while the version awaits its release
-  - The real release is the Create Releases workflow (`.github/workflows/publish-nuget.yml`), run by hand only after a CI run that covers the commit has passed: see `.claude/rules/02-universal-compze/100-releasing.md`
+  - The real release is the Create Releases workflow (`.github/workflows/publish-nuget.yml`), run by hand only after a CI run that covers the commit has passed: see the airule `Fprojs/Compze/02-universal-compze/100-releasing`
 
 ### Code Quality & Structure
 

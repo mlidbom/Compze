@@ -8,7 +8,7 @@ using Compze.xUnitBDD;
 namespace Compze.Tests.CodePolicies;
 
 ///<summary>Enforces the namespace-visibility strategy of
-/// <c>.claude/rules/02-universal-compze/01-strategy/020-highlight-public-vs-internal-parts-of-projects.md</c>:<br/>
+/// the airule <c>Fprojs/Compze/02-universal-compze/01-strategy/020-highlight-public-vs-internal-parts-of-projects</c>:<br/>
 /// a namespace with an <c>_internal</c> or <c>_private</c> section holds no public types, every top-level internal type
 /// lives under such a section, and no namespace resurrects the legacy <c>Public</c> section.</summary>
 ///<remarks>Each assertion requires the current violations to exactly equal the burn-down list in

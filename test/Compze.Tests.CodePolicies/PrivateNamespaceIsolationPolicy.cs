@@ -10,7 +10,7 @@ using Compze.xUnitBDD;
 namespace Compze.Tests.CodePolicies;
 
 ///<summary>Enforces the distinction between the two non-public namespace kinds of
-/// <c>.claude/rules/02-universal-compze/01-strategy/020-highlight-public-vs-internal-parts-of-projects.md</c>:<br/>
+/// the airule <c>Fprojs/Compze/02-universal-compze/01-strategy/020-highlight-public-vs-internal-parts-of-projects</c>:<br/>
 /// an <c>_internal</c> namespace holds code deliberately shared with other Compze <em>libraries</em> through <see cref="InternalsVisibleToAttribute"/>,<br/>
 /// while a <c>_private</c> namespace holds code no other library may use — whether or not an InternalsVisibleTo grant happens to make it<br/>
 /// technically accessible. Both directions are enforced: <c>_private</c> is never reached into, and <c>_internal</c> never overstates —<br/>

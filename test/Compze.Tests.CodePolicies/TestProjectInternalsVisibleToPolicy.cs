@@ -8,7 +8,7 @@ using Compze.xUnitBDD;
 namespace Compze.Tests.CodePolicies;
 
 ///<summary>Enforces the white-box-isolation half of the black-box-testing strategy
-/// (<c>.claude/rules/02-universal-compze/01-strategy/005-only-black-box-tests.md</c>): specifications that reach into internal
+/// (the airule <c>Fprojs/Compze/02-universal-compze/01-strategy/005-only-black-box-tests</c>): specifications that reach into internal
 /// code live only in test projects dedicated to that — marked by <c>Internals</c> in their name, like the
 /// <c>*.InternalSpecifications</c> family. Every other test project tests the public API exclusively, so a test project without
 /// <c>Internals</c> in its name must receive ZERO <see cref="InternalsVisibleToAttribute"/> grants.</summary>

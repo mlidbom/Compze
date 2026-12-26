@@ -8,7 +8,7 @@ using Compze.xUnitBDD;
 namespace Compze.Tests.CodePolicies;
 
 ///<summary>Enforces that Compze's library code awaits through <c>caf()</c>, never through the BCL's ConfigureAwait methods that caf<br/>
-/// replaces, as <c>.claude/rules/path-scoped/csharp-code.md</c> requires of every await in library code: those of <see cref="Task"/>,<br/>
+/// replaces, as the airule <c>Fprojs/Compze/path-scoped/csharp-code</c> requires of every await in library code: those of <see cref="Task"/>,<br/>
 /// <see cref="Task{TResult}"/>, <see cref="ValueTask"/> and <see cref="ValueTask{TResult}"/>, every overload, the one for the<br/>
 /// <see cref="IAsyncDisposable"/> of an <c>await using</c>, and those for what an <c>await foreach</c> enumerates: of an<br/>
 /// <see cref="IAsyncEnumerable{T}"/>, and of the <see cref="ConfiguredCancelableAsyncEnumerable{T}"/> that its <c>WithCancellation</c> gives.</summary>
