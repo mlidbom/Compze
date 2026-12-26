@@ -9,7 +9,7 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.QueryMo
 [UsedImplicitly] partial class Entity : RootQueryModel.Entity<Entity, ICompositeTaggregateTevent.Entity, ICompositeTaggregateTevent.Entity.Created, ICompositeTaggregateTevent.Entity.Removed, CompositeTaggregateTevent.Entity.IdGetterSetter>
 #pragma warning restore CA1812
 {
-   static readonly TeventRouting<Entity, ICompositeTaggregateTevent.Entity> Appliers = DeclareAppliers(it => it
+   protected static readonly TeventRouting<Entity, ICompositeTaggregateTevent.Entity> Appliers = DeclareAppliers(it => it
      .Entities(static entity => entity._entities)
      .For<ICompositeTaggregateTevent.Entity.PropertyUpdated.Name>(static (entity, tevent) => entity.Name = tevent.Name));
 

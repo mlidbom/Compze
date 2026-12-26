@@ -33,7 +33,7 @@ class ChecklistItemTevent(EntityId entityId) : IChecklistItemTevent
 
 class ChecklistItem : SharedTentity<ChecklistItem, IChecklistItemTevent, IChecklistItemTevent.Added>
 {
-   static readonly TeventRouting<ChecklistItem, IChecklistItemTevent> Appliers = DeclareAppliers(it => it
+   protected static readonly TeventRouting<ChecklistItem, IChecklistItemTevent> Appliers = DeclareAppliers(it => it
      .For<IChecklistItemTevent.Added>(static (item, tevent) => item.Title = tevent.Title)
      .For<IChecklistItemTevent.Completed>(static (item, _) => item.IsCompleted = true));
 

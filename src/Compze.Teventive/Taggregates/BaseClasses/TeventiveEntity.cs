@@ -18,7 +18,7 @@ public abstract class Tentity<TParent,
                               TTentityTevent,
                               TTentityCreatedTevent,
                               TTentityTeventIdGetterSetter>
-   : TeventiveComponent<TParent, TParentTevent, TParentTeventImplementation, TTentity, TTentityTevent, TTentityTeventImplementation>
+   : TeventiveComponent<TParent, TParentTevent, TParentTeventImplementation, TTentity, TTentityTevent, TTentityTeventImplementation>, IEquatable<TTentity>
    where TParent : ITeventiveInternals<TParentTevent, TParentTeventImplementation>
    where TParentTevent : class, ITaggregateTevent
    where TTentityTevent : class, TParentTevent
@@ -36,6 +36,26 @@ public abstract class Tentity<TParent,
    public EntityId Id => _id._assert().NotNull();
 
    protected Tentity(TParent taggregate) : base(taggregate) {}
+
+   ///<summary>Whether <paramref name="obj"/> is the same tentity as this one: its actual type and its <see cref="Id"/> are the same. Their states may<br/>
+   /// differ, as those of an older and a newer instance do.</summary>
+   ///<remarks>A tentity gets its <see cref="Id"/> from its created tevent. Before that it equals only itself: comparing it with another of its type,<br/>
+   /// or getting its hash code, throws. A subclass that overrides this changes what <see cref="Equals(TTentity)"/>, <c>==</c> and <c>!=</c> return too.</remarks>
+   public override bool Equals(object? obj) => ReferenceEquals(this, obj) || obj is TTentity other && other.GetType() == GetType() && other.Id == Id;
+
+   ///<summary>Whether <paramref name="other"/> is the same tentity as this one, as <see cref="Equals(object)"/> determines it.</summary>
+   public bool Equals(TTentity? other) => Equals((object?)other);
+
+   ///<summary>The hash code of the <see cref="Id"/>.</summary>
+   public override int GetHashCode() => Id.GetHashCode();
+
+   ///<summary>Whether both are the same tentity, as <see cref="Equals(object)"/> determines it, or both are null.</summary>
+   public static bool operator ==(Tentity<TParent, TParentTevent, TParentTeventImplementation, TTentity, TTentityTeventImplementation, TTentityTevent, TTentityCreatedTevent, TTentityTeventIdGetterSetter>? left,
+                                  Tentity<TParent, TParentTevent, TParentTeventImplementation, TTentity, TTentityTeventImplementation, TTentityTevent, TTentityCreatedTevent, TTentityTeventIdGetterSetter>? right) => Equals(left, right);
+
+   ///<summary>Whether they are different tentities, as <see cref="Equals(object)"/> determines it, or only one is null.</summary>
+   public static bool operator !=(Tentity<TParent, TParentTevent, TParentTeventImplementation, TTentity, TTentityTeventImplementation, TTentityTevent, TTentityCreatedTevent, TTentityTeventIdGetterSetter>? left,
+                                  Tentity<TParent, TParentTevent, TParentTeventImplementation, TTentity, TTentityTeventImplementation, TTentityTevent, TTentityCreatedTevent, TTentityTeventIdGetterSetter>? right) => !Equals(left, right);
 
    ///<summary>Declares the tevent appliers of <typeparamref name="TTentity"/>, for it to store in a static field and return from its override of<br/>
    /// <see cref="TeventApplyingPart{TPart,TPartTevent}.TeventAppliers"/>. Every tevent dispatched to the entity must reach at least one of them.<br/>

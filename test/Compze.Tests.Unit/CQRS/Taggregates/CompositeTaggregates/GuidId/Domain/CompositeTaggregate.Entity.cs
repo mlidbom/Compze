@@ -16,7 +16,7 @@ partial class RemovableEntity :
         ICompositeTaggregateTevent.Entity.Removed,
         CompositeTaggregateTevent.Entity.IdGetterSetter>
 {
-    static readonly TeventRouting<RemovableEntity, ICompositeTaggregateTevent.Entity> Appliers = DeclareAppliers(it => it
+    protected static readonly TeventRouting<RemovableEntity, ICompositeTaggregateTevent.Entity> Appliers = DeclareAppliers(it => it
        .Entities(static entity => entity._entities)
        .For<ICompositeTaggregateTevent.Entity.PropertyUpdated.Name>(static (entity, tevent) => entity.Name = tevent.Name));
 

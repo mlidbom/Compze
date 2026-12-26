@@ -21,7 +21,7 @@ public interface ISharedTentityTevent : ITevent
 /// which occupies one slot of its owner's class: the whole collection publishes through one adopting wrapper tevent type, and individual tentities<br/>
 /// are distinguished by the <see cref="ISharedTentityTevent.EntityId"/> their tevents carry.</summary>
 [UsedImplicitly(ImplicitUseKindFlags.InstantiatedWithFixedConstructorSignature)]
-public abstract class SharedTentity<TTentity, TTentityTevent, TTentityCreatedTevent>
+public abstract class SharedTentity<TTentity, TTentityTevent, TTentityCreatedTevent> : IEquatable<TTentity>
    where TTentity : SharedTentity<TTentity, TTentityTevent, TTentityCreatedTevent>
    where TTentityTevent : class, ISharedTentityTevent
    where TTentityCreatedTevent : class, TTentityTevent
@@ -37,6 +37,26 @@ public abstract class SharedTentity<TTentity, TTentityTevent, TTentityCreatedTev
       TeventRouting.AssertTeventAppliersDeclared(this, TeventAppliers);
       _collection = collection;
    }
+
+   ///<summary>Whether <paramref name="obj"/> is the same tentity as this one: its actual type and its <see cref="Id"/> are the same. Their states may<br/>
+   /// differ, as those of an older and a newer instance do.</summary>
+   ///<remarks>A tentity gets its <see cref="Id"/> from its created tevent. Before that it equals only itself: comparing it with another of its type,<br/>
+   /// or getting its hash code, throws. A subclass that overrides this changes what <see cref="Equals(TTentity)"/>, <c>==</c> and <c>!=</c> return too.</remarks>
+   public override bool Equals(object? obj) => ReferenceEquals(this, obj) || obj is TTentity other && other.GetType() == GetType() && other.Id == Id;
+
+   ///<summary>Whether <paramref name="other"/> is the same tentity as this one, as <see cref="Equals(object)"/> determines it.</summary>
+   public bool Equals(TTentity? other) => Equals((object?)other);
+
+   ///<summary>The hash code of the <see cref="Id"/>.</summary>
+   public override int GetHashCode() => Id.GetHashCode();
+
+   ///<summary>Whether both are the same tentity, as <see cref="Equals(object)"/> determines it, or both are null.</summary>
+   public static bool operator ==(SharedTentity<TTentity, TTentityTevent, TTentityCreatedTevent>? left,
+                                  SharedTentity<TTentity, TTentityTevent, TTentityCreatedTevent>? right) => Equals(left, right);
+
+   ///<summary>Whether they are different tentities, as <see cref="Equals(object)"/> determines it, or only one is null.</summary>
+   public static bool operator !=(SharedTentity<TTentity, TTentityTevent, TTentityCreatedTevent>? left,
+                                  SharedTentity<TTentity, TTentityTevent, TTentityCreatedTevent>? right) => !Equals(left, right);
 
    ///<summary>The routing of this tentity's class to its tevent appliers: the table the class declares with <see cref="DeclareAppliers"/>, or a<br/>
    /// subclass with <see cref="TeventRouting{TInstance,TTevent}.Extend{TSubclass}"/>, stores in a static field, and returns from its override:<br/>

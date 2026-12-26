@@ -17,7 +17,7 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
    /// adds an entity to the collection, and every tevent of <typeparamref name="TEntityTevent"/> reaches the entity whose id it carries.</summary>
    ///<remarks>The collection creates an entity with its parameterless constructor.</remarks>
    [UsedImplicitly(ImplicitUseKindFlags.InstantiatedWithFixedConstructorSignature)]
-   public abstract class Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter> : Component<TEntity, TEntityTevent>
+   public abstract class Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter> : Component<TEntity, TEntityTevent>, IEquatable<TEntity>
       where TEntityTevent : class, TTaggregateTevent
       where TEntityCreatedTevent : TEntityTevent
       where TEntity : Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter>
@@ -27,6 +27,26 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
 
       EntityId? _id;
       public EntityId Id => _id._assert().NotNull();
+
+      ///<summary>Whether <paramref name="obj"/> is the same entity as this one: its actual type and its <see cref="Id"/> are the same. Their states may<br/>
+      /// differ, as those of an older and a newer instance do.</summary>
+      ///<remarks>An entity gets its <see cref="Id"/> from its created tevent. Before that it equals only itself: comparing it with another of its type,<br/>
+      /// or getting its hash code, throws. A subclass that overrides this changes what <see cref="Equals(TEntity)"/>, <c>==</c> and <c>!=</c> return too.</remarks>
+      public override bool Equals(object? obj) => ReferenceEquals(this, obj) || obj is TEntity other && other.GetType() == GetType() && other.Id == Id;
+
+      ///<summary>Whether <paramref name="other"/> is the same entity as this one, as <see cref="Equals(object)"/> determines it.</summary>
+      public bool Equals(TEntity? other) => Equals((object?)other);
+
+      ///<summary>The hash code of the <see cref="Id"/>.</summary>
+      public override int GetHashCode() => Id.GetHashCode();
+
+      ///<summary>Whether both are the same entity, as <see cref="Equals(object)"/> determines it, or both are null.</summary>
+      public static bool operator ==(Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter>? left,
+                                     Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter>? right) => Equals(left, right);
+
+      ///<summary>Whether they are different entities, as <see cref="Equals(object)"/> determines it, or only one is null.</summary>
+      public static bool operator !=(Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter>? left,
+                                     Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter>? right) => !Equals(left, right);
 
       ///<summary>Declares the tevent appliers of <typeparamref name="TEntity"/>, for it to store in a static field and return from its override of<br/>
       /// <see cref="TeventApplyingPart{TPart,TPartTevent}.TeventAppliers"/>. Every tevent dispatched to the entity must reach at least one of them.<br/>
