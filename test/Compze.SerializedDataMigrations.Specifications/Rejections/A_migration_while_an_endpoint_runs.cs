@@ -35,7 +35,7 @@ public class A_migration_while_an_endpoint_runs : ApplicationDomainDatabase
       _snapshotAfterRejection = GetStoredSnapshot();
    }
 
-   [PCT] public void the_rejection_says_the_endpoint_runs() => _rejection!.Message.Must().Contain("The endpoint Clerk runs");
+   [PCT] public void the_rejection_says_the_endpoint_runs() => _rejection!.Message.Must().Contain("The endpoint Clerk is running");
 
    [PCT] public void the_memory_image_is_not_migrated() => _snapshotAfterRejection.Must().Contain("\"WhyRefused\"");
 }
