@@ -165,8 +165,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
 
    public void AssertNoPublicationFailures()
    {
-      var failed = _heldTaggregates.Values.Select(it => it.Taggregate).Concat(_createdTaggregates).FirstOrDefault(it => ((ITaggregateStoreInternals)it).HasPublicationFailure);
-      State.Assert(failed == null, $"A publish failed on {failed!.GetType().Name} {failed.Id} in this unit of work, so its state can't be trusted. The unit of work rolls back.");
+      foreach(var taggregate in _heldTaggregates.Values.Select(it => it.Taggregate).Concat(_createdTaggregates)) ((ITaggregateStoreInternals)taggregate).AssertNoPublicationFailure();
    }
 
    ///<summary>Prepares the storages' writes and the indexes' changes, those that <see cref="PrepareAsync"/> didn't.</summary>

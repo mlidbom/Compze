@@ -210,7 +210,9 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    void ITaggregateStoreInternals.MakeReadOnly() => _isReadOnly = true;
    void ITaggregateStoreInternals.CompleteRestore() => _isBeingRestored = false;
    bool ITaggregateRestoreState.IsRestoringTaggregate => _isBeingRestored && !_isReadOnly;
-   bool ITaggregateStoreInternals.HasPublicationFailure => _hasPublicationFailure;
+   void ITaggregateStoreInternals.AssertNoPublicationFailure() =>
+      State.Assert(!_hasPublicationFailure,
+                   $"A publish failed on {(Version == 0 ? $"a new {GetType().Name}, which has no id yet," : $"{GetType().Name} {Id}")} in this unit of work, so its state can't be trusted. The unit of work rolls back.");
    TaggregateDependencies ITaggregateStoreInternals.Dependencies => _dependencies;
    void ITaggregateStoreInternals.ContinueVersion(int version) => Version = version;
 

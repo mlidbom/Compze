@@ -1,3 +1,4 @@
+using System.Transactions;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -264,6 +265,20 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store : Unive
 
       [PCT] public void creating_a_vocab_with_the_vocabs_id_throws_naming_the_vocab() =>
          GetInvalidOperationMessage(() => InUnitOfWork(taggregates => StoredVocab.Create(taggregates, _vocabId, "nomu"))).Must().Contain(_vocabId.ToString());
+   }
+
+   ///<summary>The taggregate has no id then, since only its created tevent gives it one.</summary>
+   public class completing_a_unit_of_work_that_caught_the_exception_of_publishing_another_tevent_than_the_created_on_a_new_taggregate : Given_a_tevent_store_and_a_memory_image_state_store
+   {
+      [PCT] public void throws_saying_a_publish_failed_on_the_new_user() =>
+         GetAbortedMessage(taggregates => taggregates.Create<User>().ChangeEmail("changed@example.com")).Must().Contain($"A publish failed on a new {nameof(User)}");
+
+      [PCT] public void throws_saying_a_publish_failed_on_the_new_vocab() =>
+         GetAbortedMessage(taggregates => taggregates.Create<StoredVocab>().ChangeMeaning("to eat")).Must().Contain($"A publish failed on a new {nameof(StoredVocab)}");
+
+      string GetAbortedMessage(Action<ITaggregateStoreUpdater> failingPublish) =>
+         Invoking(() => InUnitOfWork(taggregates => Invoking(() => failingPublish(taggregates)).Must().Throw<Exception>()))
+           .Must().Throw<TransactionAbortedException>().Which.Message;
    }
 
    public class after_a_unit_of_work_that_adds_a_user_and_a_vocab_fails : Given_a_tevent_store_and_a_memory_image_state_store

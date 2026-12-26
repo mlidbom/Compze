@@ -121,8 +121,7 @@ sealed class TeventStoreSession : ITaggregateStoreSession
 
    public void AssertNoPublicationFailures()
    {
-      var failed = _heldTaggregates.Values.Concat(_createdTaggregates).FirstOrDefault(it => ((ITaggregateStoreInternals)it).HasPublicationFailure);
-      State.Assert(failed == null, $"A publish failed on {failed!.GetType().Name} {failed.Id} in this unit of work, so its state can't be trusted. The unit of work rolls back.");
+      foreach(var taggregate in _heldTaggregates.Values.Concat(_createdTaggregates)) ((ITaggregateStoreInternals)taggregate).AssertNoPublicationFailure();
    }
 
    public void Prepare() {} //Each tevent was written as it was published, inside the transaction.
