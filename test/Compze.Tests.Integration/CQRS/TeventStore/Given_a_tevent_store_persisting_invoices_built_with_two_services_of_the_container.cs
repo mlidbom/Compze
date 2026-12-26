@@ -29,7 +29,7 @@ public class Given_a_tevent_store_persisting_invoices_built_with_two_services_of
    public Given_a_tevent_store_persisting_invoices_built_with_two_services_of_the_container() =>
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                              configureContainer: registrar => registrar.Register(Singleton.For<TaxRates>().CreatedBy(() => new TaxRates())),
-                                                             declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)).Taggregate(Invoice.Registration));
+                                                             declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)).Taggregate(Invoice.CreateRegistration()));
 
    protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();
 
@@ -38,6 +38,8 @@ public class Given_a_tevent_store_persisting_invoices_built_with_two_services_of
    ITeventStoreReader TeventStoreReader => _container.RootResolver.Resolve<ITeventStoreReader>();
 
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.TaggregateStoreUpdater()));
+
+   TResult InUnitOfWork<TResult>(Func<ITaggregateStoreUpdater, TResult> work) => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.TaggregateStoreUpdater()));
 
    bool HasContainerTaxRates(Invoice invoice) => ReferenceEquals(invoice.TaxRates, _container.RootResolver.Resolve<TaxRates>());
 
@@ -49,20 +51,14 @@ public class Given_a_tevent_store_persisting_invoices_built_with_two_services_of
       readonly Invoice _issued;
       readonly string _customerEmailInUnitOfWork;
 
-      public after_a_unit_of_work_registers_a_user_and_issues_it_an_invoice()
-      {
-         Invoice? issued = null;
-         var customerEmail = "";
-         InUnitOfWork(taggregates =>
+      public after_a_unit_of_work_registers_a_user_and_issues_it_an_invoice() =>
+         (_issued, _customerEmailInUnitOfWork) = InUnitOfWork(taggregates =>
          {
             User.Register(taggregates, "registered@example.com", "password", _customerId);
-            issued = taggregates.Create<Invoice>();
-            issued.Issue(_invoiceId, _customerId, amount: 100);
-            customerEmail = issued.Customer.Email;
+            var invoice = taggregates.Create<Invoice>();
+            invoice.Issue(_invoiceId, _customerId, amount: 100);
+            return (invoice, invoice.Customer.Email);
          });
-         _issued = issued!;
-         _customerEmailInUnitOfWork = customerEmail;
-      }
 
       [PCT] public void the_invoice_the_unit_of_work_created_was_built_with_the_containers_tax_rates() => HasContainerTaxRates(_issued).Must().BeTrue();
       [PCT] public void inside_the_unit_of_work_the_invoice_read_its_customer() => _customerEmailInUnitOfWork.Must().Be("registered@example.com");
@@ -74,16 +70,13 @@ public class Given_a_tevent_store_persisting_invoices_built_with_two_services_of
       {
          readonly Invoice _corrected;
 
-         public and_a_second_unit_of_work_corrects_the_invoices_amount()
-         {
-            Invoice? corrected = null;
-            InUnitOfWork(taggregates =>
+         public and_a_second_unit_of_work_corrects_the_invoices_amount() =>
+            _corrected = InUnitOfWork(taggregates =>
             {
-               corrected = taggregates.GetForUpdate<Invoice>(_invoiceId);
-               corrected.CorrectAmount(200);
+               var invoice = taggregates.GetForUpdate<Invoice>(_invoiceId);
+               invoice.CorrectAmount(200);
+               return invoice;
             });
-            _corrected = corrected!;
-         }
 
          [PCT] public void the_invoice_the_unit_of_work_got_for_update_was_built_with_the_containers_tax_rates() => HasContainerTaxRates(_corrected).Must().BeTrue();
          [PCT] public void the_reader_gets_the_correction() => Reader.Get<Invoice>(_invoiceId).AmountWithTax.Must().Be(250m);

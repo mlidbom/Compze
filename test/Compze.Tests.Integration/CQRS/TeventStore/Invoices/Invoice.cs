@@ -20,8 +20,8 @@ sealed class Invoice : Taggregate<Invoice, IInvoiceTevent, InvoiceTevent, IInvoi
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   ///<summary>The registration to declare the class to a taggregate store with.</summary>
-   internal static ComponentRegistration<Invoice> Registration =>
+   ///<summary>A registration to declare the class to a taggregate store with.</summary>
+   internal static ComponentRegistration<Invoice> CreateRegistration() =>
       TrackedTransient.For<Invoice>().CreatedBy((TaggregateDependencies dependencies, TaxRates taxRates, ITaggregateStoreReader taggregates) => new Invoice(dependencies, taxRates, taggregates));
 
    readonly ITaggregateStoreReader _taggregates;

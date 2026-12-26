@@ -34,7 +34,7 @@ public class Given_an_endpoint_whose_tevent_store_handles_invoices_built_with_tw
 
    IScopeFactory ScopeFactory => _endpoint.ServiceLocator.Resolve<IScopeFactory>();
 
-   public class after_a_unit_of_work_creates_an_invoice_through_the_stores_typermedia_api : Given_an_endpoint_whose_tevent_store_handles_invoices_built_with_two_services_of_the_container
+   public class after_a_unit_of_work_registers_a_user_and_issues_it_an_invoice_through_the_stores_typermedia_api : Given_an_endpoint_whose_tevent_store_handles_invoices_built_with_two_services_of_the_container
    {
       protected override async Task InitializeAsyncInternal()
       {
@@ -66,6 +66,6 @@ public class Given_an_endpoint_whose_tevent_store_handles_invoices_built_with_tw
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
          endpoint.RegisterTeventStore()
                  .HandleTaggregate<User, IUserTevent>(dependencies => new User(dependencies))
-                 .HandleTaggregate<Invoice, IInvoiceTevent>(Invoice.Registration);
+                 .HandleTaggregate<Invoice, IInvoiceTevent>(Invoice.CreateRegistration());
    }
 }

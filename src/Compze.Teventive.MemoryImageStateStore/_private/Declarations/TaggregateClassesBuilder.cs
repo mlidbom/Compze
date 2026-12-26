@@ -39,12 +39,16 @@ sealed class TaggregateClassesBuilder : ITaggregateClassesBuilder
 
    public ITaggregateClassesBuilder Taggregate<TTaggregate>(ComponentRegistration<TTaggregate> registration) where TTaggregate : class, ITaggregate
    {
-      var declaration = TaggregateClassDeclaration.FromRegistration(registration);
-      AddMethod.MakeGenericMethod(typeof(TTaggregate), GetSnapshotType<TTaggregate>())
-               .Invoke(this, BindingFlags.DoNotWrapExceptions, binder: null, [declaration], culture: null);
+      AddWithInferredSnapshotType<TTaggregate>(TaggregateClassDeclaration.FromRegistration(registration));
       _store.Registrar.Register(registration);
       return this;
    }
+
+   ///<summary>Adds <paramref name="declaration"/> with the snapshot type of <typeparamref name="TTaggregate"/>'s <see cref="ISnapshotable{TSelf,TSnapshot}"/>,<br/>
+   /// which is known only at run time.</summary>
+   void AddWithInferredSnapshotType<TTaggregate>(TaggregateClassDeclaration declaration) where TTaggregate : class, ITaggregate =>
+      AddMethod.MakeGenericMethod(typeof(TTaggregate), GetSnapshotType<TTaggregate>())
+               .Invoke(this, BindingFlags.DoNotWrapExceptions, binder: null, [declaration], culture: null);
 
    static readonly MethodInfo AddMethod = typeof(TaggregateClassesBuilder).GetMethod(nameof(Add), BindingFlags.NonPublic | BindingFlags.Instance)!;
 
