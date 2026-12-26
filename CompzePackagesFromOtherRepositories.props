@@ -49,7 +49,7 @@
     <CompzeInternalsUnitOfWorkVersion>0.84.0-alpha</CompzeInternalsUnitOfWorkVersion>
     <!-- What Tessaging and Teventive both build on, released from there since 0.110.0-alpha: EntityId and Option, Compze's own
          small conveniences, and what the specifications measure time with. Each has a version of its own. -->
-    <CompzeAbstractionsVersion>0.112.0-alpha</CompzeAbstractionsVersion>
+    <CompzeAbstractionsVersion>0.113.0-alpha</CompzeAbstractionsVersion>
     <CompzeInternalsSystemBXVersion>0.112.0-alpha</CompzeInternalsSystemBXVersion>
     <CompzeInternalsTestingVersion>0.112.0-alpha</CompzeInternalsTestingVersion>
     <!-- mlidbom/Compze.Tessaging: one version for all its packages, Compze.Hosting and Compze.Hosting.Testing among them. It releases them

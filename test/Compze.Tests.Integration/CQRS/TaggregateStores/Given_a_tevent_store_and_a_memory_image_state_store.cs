@@ -181,15 +181,24 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store : Unive
 
       public class and_a_second_unit_of_work_changes_both : after_one_unit_of_work_adds_a_user_and_a_vocab
       {
-         public and_a_second_unit_of_work_changes_both() =>
+         readonly User _userBefore;
+         readonly StoredVocab _vocabBefore;
+
+         public and_a_second_unit_of_work_changes_both()
+         {
+            _userBefore = Reader.Get<User>(_userId);
+            _vocabBefore = Reader.Get<StoredVocab>(_vocabId);
             InUnitOfWork(taggregates =>
             {
                taggregates.GetForUpdate<User>(_userId).ChangeEmail("changed@example.com");
                taggregates.GetForUpdate<StoredVocab>(_vocabId).ChangeMeaning("to eat");
             });
+         }
 
          [PCT] public void the_reader_gets_the_users_new_email() => Reader.Get<User>(_userId).Email.Must().Be("changed@example.com");
          [PCT] public void the_reader_gets_the_vocabs_new_meaning() => Reader.Get<StoredVocab>(_vocabId).Meaning.Must().Be("to eat");
+         [PCT] public void the_user_is_equal_to_the_user_before_the_change() => (Reader.Get<User>(_userId) == _userBefore).Must().BeTrue();
+         [PCT] public void the_vocab_is_equal_to_the_vocab_before_the_change() => (Reader.Get<StoredVocab>(_vocabId) == _vocabBefore).Must().BeTrue();
       }
 
       public class and_a_second_unit_of_work_changes_both_and_then_fails : after_one_unit_of_work_adds_a_user_and_a_vocab

@@ -33,6 +33,11 @@ public class Given_an_older_and_a_newer_instance_of_a_query_model
       _taggregate.Entities.Single().Rename("renamed since");
    }
 
+   [XF] public void they_are_equal() => _older.Equals(_newer).Must().BeTrue();
+   [XF] public void the_equality_operator_returns_true() => (_older == _newer).Must().BeTrue();
+   [XF] public void they_have_the_same_hash_code() => _older.GetHashCode().Must().Be(_newer.GetHashCode());
+   [XF] public void neither_is_equal_to_the_taggregate_which_has_the_same_id() => _newer.Equals(_taggregate).Must().BeFalse();
+
    public class the_two_instances_of_its_entity : Given_an_older_and_a_newer_instance_of_a_query_model
    {
       readonly Entity _olderEntity;

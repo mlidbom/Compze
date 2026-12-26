@@ -72,6 +72,19 @@ A taggregate reads the time by the same clock with its protected `UtcNow`, for a
 such as when a lease it grants expires: `Publish(new Granted(id, expiresAt: UtcNow + term))`. It is in whole microseconds
 too, so a tevent published at that moment has that very time as its `UtcTimeStamp`.
 
+## Equality
+
+Two instances of `User` are equal when they are of the same class and have the same id, whatever their states. `Equals`,
+`==`, `!=`, sets, dictionaries and `Contains` all compare them so. An instance is one version of a user, so the user as it
+was before a change equals the user after it.
+
+* **The class is the instance's actual class.** Where `Cat` and `Dog` [inherit](taggregate-inheritance.md) `Animal`, a cat
+  never equals a dog.
+* **`==` between two variables of an interface type compares references,** as it does for every interface in C#. Use `Equals`
+  there.
+* **A user has no id until it is registered,** so until then it equals only itself: comparing it with another user, or
+  adding it to a set, throws. Comparing it with `null` works.
+
 ## Where its tevents go
 Taggregates are persisted by a [taggregate store](taggregate-stores.md). A taggregate that a store persists
 publishes its tevents to the handlers of [Tessaging](~/docs/tessaging/in-one-process.md) right after each
