@@ -4,6 +4,12 @@ All notable changes to Compze.Teventive.TeventStore.Typermedia will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.124.0-alpha
+
+- **`TeventStoreRegistrationBuilder.HandleTaggregate` takes a registration too,** for a taggregate class whose constructor takes
+  services of the container: `HandleTaggregate<Invoice, IInvoiceTevent>(TrackedTransient.For<Invoice>().CreatedBy((TaggregateDependencies
+  dependencies, TaxRates taxRates) => new Invoice(dependencies, taxRates)))`.
+
 ## 0.123.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

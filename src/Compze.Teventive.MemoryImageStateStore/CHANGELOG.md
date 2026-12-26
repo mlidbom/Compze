@@ -4,6 +4,15 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.124.0-alpha
+
+- **A taggregate class that is only `IAsyncDisposable` can no longer be declared with a registration,** as an `IDisposable`
+  one already couldn't. The container held every instance of such a class that the store built until the container was
+  disposed.
+- **The documentation of `ITaggregateClassesBuilder.Taggregate(registration)` no longer advises against reading other
+  taggregates.** It says how: the taggregate takes the `ITaggregateStoreReader` in its constructor and holds an
+  `ITaggregateReference` to the other taggregate, not an instance.
+
 ## 0.123.0-alpha
 
 - **One store can persist some taggregate classes in the domain database and others in JSON files.** It is still one memory

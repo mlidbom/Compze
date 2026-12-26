@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MemoryPack will be
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.124.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.123.0-alpha
 
 - **`UseMemoryPackCache` is called where the classes are declared,** since Compze.Teventive.MemoryImageStateStore's
