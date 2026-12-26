@@ -144,8 +144,8 @@ asynchronous traffic before enabling it in production. [Socket inline completion
   when one class alone of those declared for it is one.
 
 An instance is one version of a taggregate's state, and a commit that changes the taggregate replaces it: an instance
-held across units of work goes stale. What code holds across units of work is an `ITaggregateReference<User>`, which
-stands for the taggregate for as long as it exists:
+held across units of work goes stale, though it still [equals](taggregates.md#equality) the one that replaced it. What code
+holds across units of work is an `ITaggregateReference<User>`, which stands for the taggregate for as long as it exists:
 
 [!code-csharp[](taggregate-stores.cs#referencing)]
 

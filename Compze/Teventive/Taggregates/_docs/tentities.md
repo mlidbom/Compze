@@ -39,6 +39,8 @@ the id getter-setter: until then its `AddressId` is null, which is why the class
   instead, which takes no removed tevent.
 * **Its constructor takes the user it belongs to.** Compze constructs it, when its created tevent is applied.
 * **Its `Id` is the id its created tevent carries.**
+* **Two instances of `Address` with the same id are [equal](taggregates.md#equality),** whatever their states, as two
+  instances of a taggregate are.
 * **It declares its tevent routing once, for the class,** as a taggregate does.
 * **It publishes through the user,** as a tomponent does: `MoveTo` publishes an address tevent, which carries the
   address's id and the user's.
