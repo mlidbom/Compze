@@ -15,14 +15,6 @@
 *.sh text eol=lf
 
 ###############################################################################
-# Symlinks into the .claude-shared catalog. Directory links need the
-# symlink=dir hint so Git for Windows creates them correctly regardless of
-# checkout order.
-###############################################################################
-# Every shared skill is linked as a folder, named shared-*: the glob covers one added later too.
-.claude/skills/shared-* symlink=dir
-
-###############################################################################
 # Set default behavior for command prompt diff.
 #
 # This is need for earlier builds of msysgit that does not have it on by

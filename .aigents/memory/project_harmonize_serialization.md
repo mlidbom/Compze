@@ -9,7 +9,8 @@ metadata:
 ---
 
 Magnus decided (2026-11-29, forwarded by compze-owner-rep) that every Compze component storing or sending a consumer's
-types serializes through Compze's serializer. The rule is `.claude/rules/02-universal-compze/01-strategy/016-...`.
+types serializes through Compze's serializer. The airule is
+`Compze/a-consumers-types-serialize-through-compzes-serializer`.
 
 - **Done:** the store serializes snapshots through `ITaggregateSnapshotSerializer` (Compze.Teventive internal seam),
   registered by `NewtonsoftTaggregateSnapshotSerializer()` or, since pluggable-serializers merged, the System.Text.Json

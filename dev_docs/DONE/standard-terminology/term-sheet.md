@@ -18,8 +18,8 @@ Only what is decided is here. A row was added when Magnus had answered its group
 - **The development commands** and **the mark of the classes of extensions:** on main with 0.96.0-alpha.
 - **What others still have of it:** the seven holder classes of Compze.Contracts are decided and wait in
   utilities-head's backlog for the next break of Compze.Contracts.
-- **Where the guidance lives now:** the skill `standard-snames-and-terms` in the shared catalog, with every decided
-  pair, and for the marks `.claude/rules/path-scoped/csharp-code.md`.
+- **Where the guidance lives now:** the skill `Universal Code Standards/standard-snames-and-terms` in Cloyt's libraries, with
+  every decided pair, and for the marks the airule `Compze/csharp-code`.
 
 The sections below are the record as the work ran, in the tense they were written in.
 
@@ -435,8 +435,8 @@ Decided 2026-12-20 on [The mark for extension classes of Compze's own types: `Ex
   question, and he had said that `CE` is a mistake on anything but a bux.
 - **Stay:** `EndpointBuilderDocumentDbExtensions`, `PollAwaitExtensions`, `TypeTExtensions` and
   `TeventStoreTestingExtensions`, which are no mixins.
-- Renamed in the commit "Extension classes: MI for a mixin, Extensions for the rest", released as Compze 0.96.0-alpha. The rule
-  `.claude/rules/path-scoped/csharp-code.md` says it. Compze.DependencyInjection's four `CE` classes are di-head's.
+- Renamed in the commit "Extension classes: MI for a mixin, Extensions for the rest", released as Compze 0.96.0-alpha. The airule
+  `Compze/csharp-code` says it. Compze.DependencyInjection's four `CE` classes are di-head's.
 
 ## Package moves in Compze for the sibling groups
 

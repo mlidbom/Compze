@@ -43,7 +43,7 @@ function C-Replace-ProjectsWithPackages {
         $found[0]
     })
     $remainingProjectFiles = @(Get-CsprojFiles -Path $script:CompzeRoot |
-                                   Where-Object { $Project -notcontains $_.BaseName -and $_.FullName -notmatch '[\\/](\.claude-shared|node_modules|bin|obj)[\\/]' })
+                                   Where-Object { $Project -notcontains $_.BaseName -and $_.FullName -notmatch '[\\/](node_modules|bin|obj)[\\/]' })
 
     $missingVersions = @(Get-ReferencesWithoutTarget -PackageVersion $PackageVersion `
                                                      -ProjectFile @($remainingProjectFiles | ForEach-Object FullName) `

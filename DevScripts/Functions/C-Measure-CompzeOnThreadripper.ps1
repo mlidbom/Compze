@@ -10,7 +10,7 @@ function C-Measure-CompzeOnThreadripper {
     many contributed. A failed round is reported and the command fails after writing the available results.
 
     Use the running-on-threadripper skill to reserve an undisturbed run, push each workload commit and the measuring
-    commit, and make their worktrees side by side. In each new worktree attach Compze's shared catalog before C-Build.
+    commit, and make their worktrees side by side.
     For an unreleased dependency, pin its trial version in the workload commit and use scp to send its nupkgs to
     that worktree's nupkgs folder before building. Other machines using the same database servers affect their counts.
 
@@ -34,7 +34,7 @@ function C-Measure-CompzeOnThreadripper {
     .EXAMPLE
     git push threadripper:C:/Dev/AgentTMP/runs/Compze.git HEAD:refs/heads/after
     ssh threadripper 'git -C C:/Dev/AgentTMP/runs/Compze.git worktree add --detach C:/Dev/AgentTMP/runs/Compze/after after'
-    ssh threadripper 'Set-Location C:/Dev/AgentTMP/runs/Compze/after -ErrorAction Stop; & "$env:ProgramFiles/Git/bin/sh.exe" .claude/attach-shared-claude-config.sessionstart-hook.sh; if ($LASTEXITCODE) { exit $LASTEXITCODE }; Import-Module ./DevScripts/Compze.psm1 -DisableNameChecking -ErrorAction Stop; C-Build; exit $LASTEXITCODE'
+    ssh threadripper 'Set-Location C:/Dev/AgentTMP/runs/Compze/after -ErrorAction Stop; Import-Module ./DevScripts/Compze.psm1 -DisableNameChecking -ErrorAction Stop; C-Build; exit $LASTEXITCODE'
     From the local after checkout, given the bare repository prepared by the skill. Prepare before in the same way.
 
     .EXAMPLE

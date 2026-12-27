@@ -7,10 +7,9 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tests.CodePolicies;
 
-///<summary>Enforces the use-the-real-thing half of the black-box-testing strategy
-/// (<c>.claude-shared/rules/path-scoped/csharp-bdd-specifications.md</c>: "All production components that can work in tests SHOULD
-/// be used in the tests, not be replaced by test doubles"): a test project may not declare its own implementation of an abstraction
-/// Compze itself implements.</summary>
+///<summary>Enforces the use-the-real-thing half of the black-box-testing strategy (the airule
+/// <c>Universal Code Standards/csharp-bdd-specifications</c>), by which the tests use every production component that can work in
+/// them: a test project may not declare its own implementation of an abstraction Compze itself implements.</summary>
 ///<remarks>A test double for a component Compze ships is not a shortcut, it is a different system under test. The specification then
 /// exercises wiring that exists nowhere in production, and the double tends to grow observation and synchronization the real
 /// component does not have — so the specification ends up asserting against, and timing itself by, machinery no consumer will ever

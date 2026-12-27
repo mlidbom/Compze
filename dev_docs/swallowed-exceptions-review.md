@@ -1,7 +1,7 @@
 # Review: improper swallowing of exceptions in Compze
 
 2026-11-28, on Magnus's request (topic 2 of the session unmappable-advertised-types), measured against
-`.claude-shared/rules/universal/code-standards/051-defensive-coding.md`. Scope: every project under `src/`, and the test
+the airule `Universal Code Standards/defensive-coding`. Scope: every project under `src/`, and the test
 infrastructure that consumers use. Research only: no production code was changed.
 
 ## Status, 2026-12-03
