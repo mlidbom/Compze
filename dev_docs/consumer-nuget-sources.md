@@ -26,10 +26,9 @@ Then every package on the shared feed is found, whatever its name (Magnus, 2026-
 [Why filter what we use from our nuget feed?](cloyt:topic?id=6a86d274f2cb4cf68ed46e45561c4dfd)).
 
 A mapping that keeps narrower patterns needs the same ones on both feeds. A more specific pattern wins over a wildcard on
-another source, so `Compze.*` on only the shared feed would prevent restore once the shared feed prunes a version.
-It retains every version of the last week, each package's newest 3 and what those depend on
-([its pruning](https://github.com/mlidbom/nuget-feed#pruning)), whether nuget.org has them or not: since 2026-12-10,
-while nuget.org has locked the account, a pruned version is on neither feed.
+another source, so `Compze.*` on only the shared feed would prevent restore of the versions that only nuget.org has, such
+as Compze.Teventive 0.23.1-alpha. The versions released since nuget.org locked the account on 2026-12-10 are on the shared
+feed alone. Nothing deletes a version from it: its pruning was deleted on 2026-12-27.
 
 For an immediate upgrade, run `dotnet restore --no-http-cache` on the machine or CI runner after Create Releases
 reports a successful shared-feed restore. NuGet normally caches version lists for about 30 minutes. This switch
