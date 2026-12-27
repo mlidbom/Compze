@@ -1,4 +1,3 @@
-- [Shared Claude config setup](project_claude_shared_config_setup.md) — .claude-shared is a worktree of one clone per machine since 2026-11-19 (a submodule before); verified loader behaviors, Windows requirements; repo rename still pending.
 - [Shared helper-library dependencies are deliberate](feedback_shared_helper_library_dependencies.md) — Don't flag depending on Internals.SystemCE/Underscore/Unit/Contracts as bloat; it enables "don't reinvent the wheel" + "move things where they belong".
 - [LF checkouts and the platform newline](project_lf_checkouts_and_the_platform_newline.md) — since 2026-12-09 checkouts hold LF on Windows too: call .ReplaceLineEndings() on multi-line literals compared exactly
 - ["Paradigm" is vision-level vocabulary only](feedback_paradigm_vocabulary.md) — Never the genus for Tessaging/Typermedia in hosting code/docs; use feature/capability, "communication style", or their names.

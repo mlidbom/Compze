@@ -1,1 +1,0 @@
-Get Compze.Abstractions as it now is on main out on nuget.org, as its next minor version. Go ahead.

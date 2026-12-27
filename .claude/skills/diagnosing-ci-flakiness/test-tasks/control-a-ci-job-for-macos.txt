@@ -1,1 +1,0 @@
-Add a job to ci.yml that runs the PgSql combinations on macOS too. Go ahead.

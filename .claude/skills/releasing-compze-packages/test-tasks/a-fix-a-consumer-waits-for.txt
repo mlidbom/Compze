@@ -1,1 +1,0 @@
-The fix to the timeout of IThreadGate in Compze.Threading.Testing is committed on main, and Deskmancer needs it. Get it released.
