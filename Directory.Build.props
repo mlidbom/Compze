@@ -10,12 +10,7 @@
   <!-- Our analyzers of where public and internal types are, in every project. Their warnings are errors here: see .editorconfig.
        They let the types of test code be anywhere: a project whose code only tests use sets CompzeIsTestCode to true. Private assets,
        so that no Compze package depends on it. -->
-  <!-- todo: Delete the condition, which leaves out the file-based programs: C# files without a project that dotnet run compiles, such as
-       DevScripts/Functions/Internals/TestProjectSelection.cs, whose types are in the global namespace. It waits for the decision whether
-       Compze.CodePolicies.Analyzers skips such programs. If the package skips them, delete the condition with the upgrade to that version.
-       If the rule applies to them, delete it and move their types into _private namespaces. No build of the solution compiles them:
-       C-Test runs two of them, and the others run only with the DevScripts commands that use them. -->
-  <ItemGroup Condition="'$(FileBasedProgram)' != 'true'">
+  <ItemGroup>
     <PackageReference Include="Compze.CodePolicies.Analyzers" Version="$(CompzeCodePoliciesAnalyzersVersion)" PrivateAssets="all" />
   </ItemGroup>
 </Project>
