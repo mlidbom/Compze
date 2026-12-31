@@ -11,7 +11,7 @@ using Compze.Teventive.TeventStore.Typermedia;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.TessageTypes;
 
-namespace AccountManagement.UI.QueryModels;
+namespace AccountManagement._private.UI.QueryModels;
 
 class AccountQueryModel : SelfGeneratingQueryModel<AccountQueryModel, IAccountTevent>, IAccountResourceData
 {

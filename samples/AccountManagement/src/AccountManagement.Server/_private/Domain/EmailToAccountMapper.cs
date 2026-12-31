@@ -4,9 +4,9 @@ using Compze.DocumentDb;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Typermedia;
 using JetBrains.Annotations;
-using AccountLink = Compze.Teventive.TeventStore.Typermedia.TeventStoreApi.TueryApi.GetTaggregateForUpdateTuery<AccountManagement.Domain.Account>;
+using AccountLink = Compze.Teventive.TeventStore.Typermedia.TeventStoreApi.TueryApi.GetTaggregateForUpdateTuery<AccountManagement._private.Domain.Account>;
 
-namespace AccountManagement.Domain;
+namespace AccountManagement._private.Domain;
 
 [UsedImplicitly] class EmailToAccountMapper
 {

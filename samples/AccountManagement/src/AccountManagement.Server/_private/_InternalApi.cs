@@ -1,5 +1,6 @@
 using AccountManagement.Domain;
-using AccountManagement.UI.QueryModels;
+using AccountManagement._private.Domain;
+using AccountManagement._private.UI.QueryModels;
 using CommunityToolkit.Diagnostics;
 using Compze.Abstractions;
 using Compze.Tessaging.TessageTypes;
@@ -7,7 +8,7 @@ using Compze.Teventive.TeventStore.Typermedia;
 
 // ReSharper disable MemberCanBeMadeStatic.Global we want _composable_ fluent APIs which does not happen with static members since we need instances to compose the API.
 
-namespace AccountManagement;
+namespace AccountManagement._private;
 
 static class InternalApi
 {

@@ -1,4 +1,4 @@
-namespace AccountManagement.UI.MVC;
+namespace AccountManagement.UI.MVC._private;
 
 static class Program
 {

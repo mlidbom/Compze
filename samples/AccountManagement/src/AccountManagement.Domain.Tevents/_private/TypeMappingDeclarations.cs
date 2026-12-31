@@ -1,8 +1,8 @@
 using Compze.TypeIdentifiers;
 
-[assembly: AssemblyTypeMapper(typeof(AccountManagement.Domain.Tevents.AssemblyTypeMapper), IsExhaustive = true)]
+[assembly: AssemblyTypeMapper(typeof(AccountManagement.Domain.Tevents._private.AssemblyTypeMapper), IsExhaustive = true)]
 
-namespace AccountManagement.Domain.Tevents;
+namespace AccountManagement.Domain.Tevents._private;
 
 #pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
 class AssemblyTypeMapper : IAssemblyTypeMapper

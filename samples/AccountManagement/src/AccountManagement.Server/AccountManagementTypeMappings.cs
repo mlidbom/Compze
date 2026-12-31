@@ -1,6 +1,6 @@
 using AccountManagement.Tapi;
-using AccountManagement.Domain;
 using AccountManagement.Domain.Tevents;
+using AccountManagement._private.Domain;
 using Compze.DependencyInjection.Abstractions;
 using Compze.TypeIdentifiers.DependencyInjection;
 

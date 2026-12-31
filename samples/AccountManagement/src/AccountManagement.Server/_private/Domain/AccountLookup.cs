@@ -1,4 +1,4 @@
-namespace AccountManagement.Domain;
+namespace AccountManagement._private.Domain;
 
 closed class AccountLookup
 {

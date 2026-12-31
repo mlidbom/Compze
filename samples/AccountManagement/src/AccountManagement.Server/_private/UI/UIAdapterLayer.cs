@@ -1,6 +1,6 @@
 using Compze.Tessaging.Typermedia;
 
-namespace AccountManagement.UI;
+namespace AccountManagement._private.UI;
 
 static class UIAdapterLayer
 {

@@ -3,11 +3,12 @@ using AccountManagement.Domain;
 using AccountManagement.Domain.Tevents;
 using AccountManagement.Domain.Passwords;
 using AccountManagement.Domain.Registration;
+using AccountManagement._private.Domain;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.TessageTypes;
 using System.Diagnostics;
 
-namespace AccountManagement.UI;
+namespace AccountManagement._private.UI;
 
 static class AccountUIAdapter
 {

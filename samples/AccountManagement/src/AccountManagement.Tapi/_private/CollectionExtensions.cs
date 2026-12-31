@@ -1,4 +1,4 @@
-namespace AccountManagement.Extensions;
+namespace AccountManagement._private;
 
 static class CollectionExtensions
 {

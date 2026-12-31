@@ -1,4 +1,5 @@
 using AccountManagement.Tapi;
+using AccountManagement.Domain;
 using AccountManagement.Domain.Passwords;
 using AccountManagement.Domain.Registration;
 using AccountManagement.Domain.Tevents;
@@ -9,7 +10,7 @@ using Compze.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Tessaging.Typermedia;
 
-namespace AccountManagement.Domain;
+namespace AccountManagement._private.Domain;
 
 ///Completely encapsulates all the business logic for an account.  Should make it impossible for clients to use the class incorrectly.
 class Account : Taggregate<Account, IAccountTevent, AccountTevent, IAccountTevent<IAccountTevent>, AccountTevent<AccountTevent>>, IAccountResourceData

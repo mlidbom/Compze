@@ -1,24 +1,12 @@
 // ReSharper disable MemberCanBeMadeStatic.Global we want the fluid navigation to be composable with other APIs (AccountApi as a member property in a composite API for a composite UI etc) so static navigation is out.
 // ReSharper disable MemberCanBeMadeStatic.Local
 
+using AccountManagement.Tapi._private;
 using Compze.Abstractions;
 using Compze.Internals.SystemBX;
-using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Typermedia;
 
 namespace AccountManagement.Tapi;
-
-/// <summary>
-/// This class provides the ability to use type safe navigation of the AccountManagement tapi from a type that does not run on .Net. For instance via Typescript in browser.
-/// We generate typescript interfaces for each of the resources exposed via the Tueries and tommands ultimately reachable through the Start Tuery.
-/// A generic browser type can then be used to navigate the whole tapi remotely.
-/// For .Net clients <see cref="AccountApi"/> is a far more convenient way to consume the tapi.
-/// </summary>
-static class AccountWebClientApi
-{
-   public static Remotable.NonTransactional.Tueries.NewableResultLink<StartResource> Start => new();
-}
-
 
 /// <summary>
 /// This is the entry point to the AccountManagement tapi for all .Net clients. It provides a simple intuitive fluent API for accessing all the functionality in the AccountManagement application.

@@ -1,7 +1,7 @@
-using AccountManagement.Domain;
 using AccountManagement.Domain.Tevents;
-using AccountManagement.UI;
-using AccountManagement.UI.QueryModels;
+using AccountManagement._private.Domain;
+using AccountManagement._private.UI;
+using AccountManagement._private.UI.QueryModels;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DocumentDb.Wiring;
 using Compze.Tessaging.Endpoints;

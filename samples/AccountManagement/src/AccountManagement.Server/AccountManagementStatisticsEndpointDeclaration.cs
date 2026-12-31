@@ -1,4 +1,4 @@
-using AccountManagement.UI.QueryModels;
+using AccountManagement._private.UI.QueryModels;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DocumentDb.Wiring;
 using Compze.Tessaging.Endpoints;

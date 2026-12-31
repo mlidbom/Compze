@@ -1,3 +1,4 @@
+using AccountManagement.UI.MVC._private;
 using Compze.DependencyInjection.Microsoft;
 using Compze.DocumentDb.MicrosoftSql.Wiring;
 using Compze.Hosting;

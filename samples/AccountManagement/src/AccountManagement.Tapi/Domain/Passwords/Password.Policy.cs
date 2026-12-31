@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using AccountManagement.Tapi;
-using AccountManagement.Extensions;
+using AccountManagement._private;
 
 namespace AccountManagement.Domain.Passwords;
 

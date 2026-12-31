@@ -2,7 +2,7 @@ using Compze.Hosting.SameMachine;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Typermedia.Client;
 
-namespace AccountManagement.UI.MVC;
+namespace AccountManagement.UI.MVC._private;
 
 ///<summary>The composition <see cref="Startup"/> builds, run for as long as the application runs: its start starts the<br/>
 /// endpoints before the application serves requests; its stop disposes everything once the application has stopped serving them.</summary>

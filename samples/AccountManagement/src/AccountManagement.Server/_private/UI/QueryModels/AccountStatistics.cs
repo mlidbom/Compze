@@ -8,7 +8,7 @@ using Compze.Teventive;
 using Compze.Teventive.TeventStore.QueryModels.SelfGeneratingQueryModels;
 using Compze.Tessaging.Typermedia;
 
-namespace AccountManagement.UI.QueryModels;
+namespace AccountManagement._private.UI.QueryModels;
 
 static class AccountStatistics
 {

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using AccountManagement.Domain.Passwords._private;
 
 namespace AccountManagement.Domain.Passwords;
 
