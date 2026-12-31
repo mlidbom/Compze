@@ -1,6 +1,9 @@
 <Project>
+	<!-- Every project under test/ is a test project. Those that hold no tests of their own set IsTestProject to false, or dotnet test
+	     would try to run them. CompzeIsTestCode stays true for them: it tells Compze.CodePolicies.Analyzers that only tests use their code. -->
 	<PropertyGroup>
 		<IsTestProject>true</IsTestProject>
+		<CompzeIsTestCode>true</CompzeIsTestCode>
 	</PropertyGroup>
 
 	<!-- Import src/Directory.Build.props for shared settings (must come after setting IsTestProject since the imported file depends on it) -->

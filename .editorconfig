@@ -31,6 +31,8 @@ csharp_style_expression_bodied_local_functions = when_on_single_line
 
 
 
+dotnet_analyzer_diagnostic.category-NamespaceVisibility.severity = error # Compze.CodePolicies.Analyzers: where public and internal types are. An error, as the tests that enforced it before failed.
+
 #Warnings we disagree with or have other good reasons for chosing to disable
 dotnet_diagnostic.CA1008.severity = none # Enums should have a Zero value. No because for many enums there IS no sane default, Zero is as bad as null, so intentionally avoiding 0 is the correct domain design. It is clear that it is invalid instead of mysterious
 dotnet_diagnostic.xUnit1006.severity = none # We have theory attributes that do not pass arguments to the test methods

@@ -17,6 +17,7 @@
            may be ahead of the version here: pools can reserve from a newer service, unless DbPool's changelog says otherwise. -->
     <CompzeDbPoolVersion>0.47.0-alpha</CompzeDbPoolVersion>
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
+    <CompzeCodePoliciesAnalyzersVersion>0.1.0-beta</CompzeCodePoliciesAnalyzersVersion>
     <CompzeXUnitVersion>0.18.1-beta</CompzeXUnitVersion>
     <CompzeMustVersion>0.23.0</CompzeMustVersion>
     <CompzeInternalsContractsVersion>0.9.0</CompzeInternalsContractsVersion>
