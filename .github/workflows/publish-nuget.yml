@@ -127,10 +127,9 @@ jobs:
 
   nuget-org:
     needs: pack
-    # Paused (Magnus, 2026-12-19): nuget.org has locked the account since 2026-12-10, so the job doesn't run. To resume
-    # once it is unlocked, delete `false && `; the releases it skipped are those whose run skipped or failed this job
-    # since 2026-12-10.
-    if: ${{ false && needs.pack.outputs.artifact && !inputs.dry-run }}
+    # nuget.org lacks the releases from 2026-12-10 until 0.125.0-alpha, which was pushed there on its own on 2026-12-31: it had
+    # locked the account. Magnus chose to publish only the current version of what it missed.
+    if: ${{ needs.pack.outputs.artifact && !inputs.dry-run }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -154,9 +153,8 @@ jobs:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: .github/scripts/Publish-ReleaseArtifact.ps1 -Directory release -To NuGetOrg
 
-  # compze.net describes the release once consumers can restore it, whatever nuget-org did: nuget.org has locked the account since
-  # 2026-12-10, and waiting for nuget-org left compze.net unpublished from then on. The workflow is Compze.Website's, whose README.md
-  # says what it does.
+  # compze.net describes the release once consumers can restore it, whatever nuget-org did: while nuget.org had locked the account,
+  # waiting for nuget-org left compze.net unpublished. The workflow is Compze.Website's, whose README.md says what it does.
   pages:
     needs: shared-feed
     permissions:
