@@ -1,9 +1,8 @@
-using AccountManagement.Tapi;
 using Compze.TypeIdentifiers;
 
-[assembly: AssemblyTypeMapper(typeof(AccountManagement._private.AssemblyTypeMapper))]
+[assembly: AssemblyTypeMapper(typeof(AccountManagement.Tapi._private.AssemblyTypeMapper))]
 
-namespace AccountManagement._private;
+namespace AccountManagement.Tapi._private;
 
 #pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
 class AssemblyTypeMapper : IAssemblyTypeMapper
