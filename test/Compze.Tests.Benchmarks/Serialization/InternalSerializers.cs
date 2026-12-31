@@ -3,8 +3,9 @@ using Compze.DependencyInjection.Abstractions;
 
 namespace Compze.Tests.Benchmarks.Serialization;
 
-///<summary>The serializers Compze's stores build on Compze's serializer, which are internal: a test project may reach internals only if<br/>
-/// its name says Internals (the code policy TestProjectInternalsVisibleToPolicy), so the benchmarks reach them by reflection.</summary>
+///<summary>The serializers Compze's stores build on Compze's serializer, which are internal: test code may be granted internals only<br/>
+/// if its name says that it tests them (<c>CompzeCodePolicies0004</c>, of Compze.CodePolicies.Analyzers), so the benchmarks reach them by<br/>
+/// reflection.</summary>
 static class InternalSerializers
 {
    internal static readonly Type SnapshotSerializer = GetSerializerType("Compze.Teventive.MemoryImageStateStore._private.TaggregateSnapshotSerializer, Compze.Teventive.MemoryImageStateStore");

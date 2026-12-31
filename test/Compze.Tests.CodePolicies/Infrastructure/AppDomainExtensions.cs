@@ -17,12 +17,6 @@ static class AppDomainExtensions
                     .Where(IsCompzeAssembly)
          ];
 
-      public IReadOnlyList<Type> AllCompzeTypes() =>
-         [
-            .. @this.AllCompzeAssemblies()
-                    .SelectMany(assembly => assembly.GetTypes())
-         ];
-
       ///<summary>The loaded Compze library assemblies — the shipped packages the code policies govern.<br/>
       /// Test assemblies (<c>*.Tests*</c>, <c>*.Specifications</c>, <c>*.InternalSpecifications</c>) are not policed.</summary>
       public IReadOnlyList<Assembly> AllCompzeLibraryAssemblies() =>

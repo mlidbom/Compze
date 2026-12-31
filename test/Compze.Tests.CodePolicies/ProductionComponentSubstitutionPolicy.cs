@@ -13,8 +13,9 @@ namespace Compze.Tests.CodePolicies;
 ///<remarks>A test double for a component Compze ships is not a shortcut, it is a different system under test. The specification then
 /// exercises wiring that exists nowhere in production, and the double tends to grow observation and synchronization the real
 /// component does not have — so the specification ends up asserting against, and timing itself by, machinery no consumer will ever
-/// run. The rule that catches this is not <see cref="TestProjectInternalsVisibleToPolicy"/>: substituting a component needs no
-/// <see cref="InternalsVisibleToAttribute"/> grant at all, because the seam it goes through is public by design.</remarks>
+/// run. The rule that catches this is not Compze.CodePolicies.Analyzers' <c>CompzeCodePolicies0004</c> [Test code whose name
+/// doesn't say that it tests internals is granted them]: substituting a component needs no <see cref="InternalsVisibleToAttribute"/>
+/// grant at all, because the seam it goes through is public by design.</remarks>
 ///<remarks>The discriminator is whether Compze implements the abstraction. An abstraction Compze declares but never implements is a
 /// pure extension point, and a test implementing one is doing exactly what a consumer's application does. An abstraction Compze
 /// <em>does</em> implement is a component Compze owns and composes, so a second implementation declared by a test stands in for the
@@ -87,8 +88,9 @@ public static partial class ProductionComponentSubstitutionPolicy
    ///<summary>Every public abstraction declared by a Compze library that a Compze library also implements, mapped to one such
    /// implementation so a violation can name the component the test is standing in for.</summary>
    ///<remarks>Public only, since only a public seam lets a test substitute a component without any <see cref="InternalsVisibleToAttribute"/>
-   /// grant. An internal abstraction is reachable only from a white-box specification project, whose grant
-   /// <see cref="TestProjectInternalsVisibleToPolicy"/> governs, and which specifies an internal component through the seams it has.</remarks>
+   /// grant. An internal abstraction is reachable only from a test project whose name says that it tests internals, as Compze.CodePolicies.Analyzers'
+   /// <c>CompzeCodePolicies0004</c> [Test code whose name doesn't say that it tests internals is granted them] enforces, and which
+   /// specifies an internal component through the seams it has.</remarks>
    static Dictionary<Type, Type> GetCompzeImplementationsByAbstraction()
    {
       var implementationByAbstraction = new Dictionary<Type, Type>();

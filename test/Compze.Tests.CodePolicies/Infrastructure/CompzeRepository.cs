@@ -1,6 +1,5 @@
 using System.Xml.Linq;
 using Compze.Internals.Contracts;
-using Compze.SystemBX;
 using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Tests.CodePolicies.Infrastructure;
@@ -53,13 +52,6 @@ static class CompzeRepository
 
    ///<summary>True when <paramref name="projectName"/> is any project in this repository — under <c>src/</c> or <c>test/</c>.</summary>
    public static bool IsRepoProject(string projectName) => ProjectPaths.Contains($"src/{projectName}/{projectName}.csproj") || IsTestProject(projectName);
-
-   ///<summary>True when <paramref name="projectName"/> is a test project that declares itself white-box — the <c>*.InternalSpecifications</c>
-   /// and <c>*.Internals</c> families, the only test projects allowed to reach past a library's public API.</summary>
-   ///<remarks>Matched on the name's ending, not on containing <c>Internals</c> anywhere: the <c>Compze.Internals.*</c> packages put that
-   /// word in the middle of the names of their perfectly ordinary black-box specification projects.</remarks>
-   public static bool IsWhiteBoxTestProject(string projectName) =>
-      IsTestProject(projectName) && (projectName.EndsWithOrdinal("InternalSpecifications") || projectName.EndsWithOrdinal(".Internals"));
 
    ///<summary>The names of the projects <paramref name="folder"/> holds in the repository's flat layout — <c>folder/Name/Name.csproj</c>,
    /// one top-level directory per project.</summary>

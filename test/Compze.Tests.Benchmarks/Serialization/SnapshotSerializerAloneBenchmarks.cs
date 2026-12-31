@@ -15,9 +15,9 @@ namespace Compze.Tests.Benchmarks.Serialization;
 ///<summary>What Compze's serializer of taggregate snapshots costs alone: writing and reading 5,000 notes shaped like JAStudio's, warm, in<br/>
 /// a process whose serializer has already built its contracts, and reading them once in a freshly composed container, as a cold load of<br/>
 /// the memory image state store does: <c>dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --filter *SerializerAlone*</c>.</summary>
-///<remarks>The serializer is the memory image state store's internal <c>TaggregateSnapshotSerializer</c>, which a test project may reach only<br/>
-/// if its name says Internals (the code policy TestProjectInternalsVisibleToPolicy). So it is resolved from the container by its type, and<br/>
-/// called through delegates compiled once, which cost what a direct call costs.</remarks>
+///<remarks>The serializer is the memory image state store's internal <c>TaggregateSnapshotSerializer</c>, which test code may be granted only<br/>
+/// if its name says that it tests internals (<c>CompzeCodePolicies0004</c>, of Compze.CodePolicies.Analyzers). So it is resolved from the<br/>
+/// container by its type, and called through delegates compiled once, which cost what a direct call costs.</remarks>
 [MemoryDiagnoser]
 public class SnapshotSerializerAloneBenchmarks
 {
