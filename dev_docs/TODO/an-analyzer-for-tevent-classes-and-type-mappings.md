@@ -27,7 +27,7 @@ with the other one." Not yet started. When is not decided: proposed as an effort
 - **It matches a class to an interface by the class implementing it, not by name,** so renaming only the interface is
   harmless.
 - **It runs inside the compiler,** at every build and as you type, and writes nothing on its own. Fixes are applied on
-  demand: in Rider or Visual Studio, by an agent through the dotnet-analysis-and-refactoring MCP's quick fixes, or with
+  demand: in Rider or Visual Studio, by an agent through Royder's quick fixes, or with
   `dotnet format analyzers` (believed, not checked).
 - **In CI its diagnostics are errors.**
 
