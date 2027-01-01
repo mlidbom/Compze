@@ -5,8 +5,10 @@
   <Import Project="..\CompzeVersion.props" />
   <!-- Enable package validation for all projects -->
   <Import Project="msbuild\EnablePackageValidation.props" />
-  <!-- Ensure test configuration file exists before build -->
-  <Import Project="msbuild\EnsurePluggableComponentsConfigExists.props" />
+  <!-- Ensure test configuration file exists before build. Not in NCrunch, which builds each project in a copy of the repository that
+       contains only the files that NCrunch knows the project uses. msbuild\PluggableComponentsConfig.proj, which a target calls, isn't
+       among them, so every build would fail. The test configuration file is, if it exists, because the test projects include it. -->
+  <Import Project="msbuild\EnsurePluggableComponentsConfigExists.props" Condition="'$(NCrunch)' != '1'" />
 	<PropertyGroup>
       <ImplicitUsings>enable</ImplicitUsings>
 	</PropertyGroup>

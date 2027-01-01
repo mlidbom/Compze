@@ -5,12 +5,8 @@
 	     A project file of its own copies it, so that projects that are built at the same time don't copy it at the same time. MSBuild
 	     runs a project's target once per build for each set of global properties, and every other call waits for that run. So each
 	     call removes the global properties that can differ between the calling projects. And each call is made even if the file
-	     exists, because another project's call may still be writing it.
-
-	     Not in NCrunch, which builds each project in a copy of the repository that has only the files that it knows the project uses. A
-	     project file that a target calls isn't among them, so the build would fail. The copy has TestUsingPluggableComponentCombinations
-	     if it exists in the repository, because the test projects include it. -->
-	<Target Name="EnsurePluggableComponentsConfig" BeforeTargets="PrepareForBuild" Condition="'$(NCrunch)' != '1'">
+	     exists, because another project's call may still be writing it. -->
+	<Target Name="EnsurePluggableComponentsConfig" BeforeTargets="PrepareForBuild">
 		<MSBuild Projects="$(MSBuildThisFileDirectory)PluggableComponentsConfig.proj"
 		         Targets="CreatePluggableComponentsConfig"
 		         RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained;Configuration;Platform" />
