@@ -99,7 +99,7 @@ sealed class TaggregateTableStorage : ITransactionalTaggregateStorage
       var toRead = new List<EntityId>();
       foreach(var row in listed)
       {
-         if(cached[row.TypeId].FindSnapshot(RowLoadCache.GetKey(row.Id), RowLoadCache.GetStamp(row.Version, row.SnapshotHash)) is {} cachedSnapshot)
+         if(cached[row.TypeId].FindSnapshot(RowLoadCache.GetKey(row.Id), RowStamp.FromRow(row).ToLoadCacheStamp()) is {} cachedSnapshot)
             submitRowLoad(() => RestoreCachedRow(row, cachedSnapshot.Snapshot));
          else
             toRead.Add(row.Id);
@@ -208,7 +208,7 @@ sealed class TaggregateTableStorage : ITransactionalTaggregateStorage
    }
 
    ///<summary><paramref name="row"/>, as read, with its snapshot and the taggregate restored from it. Called on the loading threads.</summary>
-   LoadedRow Read(TaggregateRow row) => new(row.TypeId, row.SnapshotHash, isFromLoadCache: false, RestoreSnapshot(row));
+   LoadedRow Read(TaggregateRow row) => new(row.TypeId, RowStamp.FromRow(row), isFromLoadCache: false, RestoreSnapshot(row));
 
    ///<summary><paramref name="row"/>, as listed, with <paramref name="snapshot"/>, which the load cache holds of it, and the taggregate restored<br/>
    /// from it: whatever fails is rethrown naming the row. Called on the loading threads.</summary>
@@ -218,7 +218,7 @@ sealed class TaggregateTableStorage : ITransactionalTaggregateStorage
       try
       {
          return new LoadedRow(row.TypeId,
-                              row.SnapshotHash,
+                              RowStamp.FromRow(row),
                               isFromLoadCache: true,
                               new TaggregateSnapshot(taggregateClass.Class, row.Id, row.Version, snapshot) { RestoredTaggregate = taggregateClass.Restore(row.Id, row.Version, snapshot) });
       }
@@ -231,12 +231,12 @@ sealed class TaggregateTableStorage : ITransactionalTaggregateStorage
    ///<summary>A row a load loaded: the snapshot, with the taggregate restored from it, and whether the load cache held it.</summary>
    sealed class LoadedRow
    {
-      readonly SnapshotHash _snapshotHash;
+      readonly RowStamp _stamp;
 
-      internal LoadedRow(string typeId, SnapshotHash snapshotHash, bool isFromLoadCache, TaggregateSnapshot snapshot)
+      internal LoadedRow(string typeId, RowStamp stamp, bool isFromLoadCache, TaggregateSnapshot snapshot)
       {
          TypeId = typeId;
-         _snapshotHash = snapshotHash;
+         _stamp = stamp;
          IsFromLoadCache = isFromLoadCache;
          Snapshot = snapshot;
       }
@@ -249,8 +249,8 @@ sealed class TaggregateTableStorage : ITransactionalTaggregateStorage
 
       internal TaggregateSnapshot Snapshot { get; }
 
-      ///<summary>The snapshot as the load cache is to hold it: by its taggregate's id, stamped with the row's version and snapshot hash.</summary>
-      internal CachedSnapshot CachedSnapshot => new(RowLoadCache.GetKey(Snapshot.Id), RowLoadCache.GetStamp(Snapshot.Version, _snapshotHash), Snapshot.Version, Snapshot.Snapshot);
+      ///<summary>The snapshot as the load cache is to hold it: by its taggregate's id, with the row's stamp.</summary>
+      internal CachedSnapshot CachedSnapshot => new(RowLoadCache.GetKey(Snapshot.Id), _stamp.ToLoadCacheStamp(), Snapshot.Version, Snapshot.Snapshot);
    }
 
    ///<summary>Rejects every load and write from now on, and releases the tables' lock, for the next memory image to take, once no write of<br/>
