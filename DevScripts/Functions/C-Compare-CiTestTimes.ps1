@@ -11,10 +11,13 @@ function C-Compare-CiTestTimes {
 
     It reads each job's log, whose every line carries the time GitHub wrote it, and times two parts of the build-and-test
     action (.github/actions/build-and-test):
-    - the build: from the start of its dotnet build to the start of the step after it;
+    - the build: from the start of its Build step to the start of the step after it;
     - the tests: from the start of its Test step to the list of the run's slowest tests, which the step prints after its
       last dotnet test.
     A change to the tests changes the build little, so the build times show how fast each run's runners were.
+
+    It throws when the log of a job that succeeded lacks either part: the action's steps have then changed, and this command
+    must follow.
 
     A job's log is cached under $env:TEMP once read, since the log of a job that has completed never changes.
 
@@ -33,8 +36,7 @@ function C-Compare-CiTestTimes {
     .OUTPUTS
     PSCustomObject for each test job of the run, with properties:
     - Job: its name
-    - TestSeconds, BuildSeconds: how long its tests and its build took; empty when its log lacks the part, as when it failed
-      before the end of its tests
+    - TestSeconds, BuildSeconds: how long its tests and its build took; empty when the job failed before the end of that part
     - BaselineTestMedianSeconds, BaselineTestMinimumSeconds, BaselineTestMaximumSeconds: the tests of the jobs of that name in
       the other runs
     - TestChangePercent: TestSeconds against BaselineTestMedianSeconds; negative when the run's tests were faster
@@ -87,12 +89,12 @@ function C-Compare-CiTestTimes {
 }
 
 function Get-CiTestJobs([string]$Repository, [long]$RunId) {
-    # The test jobs that ran in the run, each with its Id and Name. A run whose tests a run before it covered, as many of
-    # main's do, has none.
-    InvokeGitHubRead 'api', '--paginate', "repos/$Repository/actions/runs/$RunId/jobs", '--jq', '.jobs[] | select(.conclusion != "skipped" and (.name | test("^(Windows )?Test "))) | "\(.id)\t\(.name)"' |
+    # The test jobs that ran in the run, each with its RunId, Id, Conclusion and Name. A run whose tests a run before it
+    # covered, as many of main's do, has none.
+    InvokeGitHubRead 'api', '--paginate', "repos/$Repository/actions/runs/$RunId/jobs", '--jq', '.jobs[] | select(.conclusion != "skipped" and (.name | test("^(Windows )?Test "))) | "\(.id)\t\(.conclusion)\t\(.name)"' |
         ForEach-Object {
-            $id, $name = $_ -split "`t", 2
-            [pscustomobject]@{ Id = $id; Name = $name }
+            $id, $conclusion, $name = $_ -split "`t", 3
+            [pscustomobject]@{ RunId = $RunId; Id = $id; Conclusion = $conclusion; Name = $name }
         }
 }
 
@@ -116,14 +118,25 @@ function Get-EarlierRunsWithTheSameTestJobs([string]$Repository, [long]$RunId, [
 }
 
 function Get-CiTestJobTimes([string]$Repository, [object[]]$TestJobs) {
-    # Each test job with how long its build and its tests took, as C-Compare-CiTestTimes describes.
+    # Each test job with how long its build and its tests took, as C-Compare-CiTestTimes describes. GitHub starts each step in
+    # a job's log with the first line of the step's script.
     foreach ($job in $TestJobs) {
         $log = Get-CiJobLog -Repository $Repository -JobId $job.Id
-        [pscustomobject]@{
-            Job          = $job.Name
-            BuildSeconds = Get-SecondsBetween $log '^##\[group\]Run dotnet build ' '^##\[group\]Run '
-            TestSeconds  = Get-SecondsBetween $log "^##\[group\]Run # What this job's dotnet test runs" '^===== The slowest tests of the run =====$'
-        }
+        $buildSeconds = Get-SecondsBetween $log '^##\[group\]Run case "\$BUILD" in$' '^##\[group\]Run '
+        $testSeconds = Get-SecondsBetween $log "^##\[group\]Run # What this job's dotnet test runs" '^===== The slowest tests of the run =====$'
+        if ($job.Conclusion -eq 'success') { Assert-BuildAndTestsFoundInLog $job $buildSeconds $testSeconds }
+        [pscustomobject]@{ Job = $job.Name; BuildSeconds = $buildSeconds; TestSeconds = $testSeconds }
+    }
+}
+
+function Assert-BuildAndTestsFoundInLog([object]$Job, [object]$BuildSeconds, [object]$TestSeconds) {
+    # A job that succeeded built and ran its tests. When its log seems to lack either, Get-CiTestJobTimes looks for lines that
+    # the job's steps don't print. From 2026-12-11 to 2027-01-01 it didn't find the build, and every comparison was empty.
+    $missing = @(if ($null -eq $BuildSeconds) { 'build' }; if ($null -eq $TestSeconds) { 'tests' }) -join ' and '
+    if ($missing) {
+        throw "The job '$($Job.Name)' of CI run $($Job.RunId) succeeded, but C-Compare-CiTestTimes doesn't find its $missing in its log. " +
+              "If the steps of .github/actions/build-and-test have changed, change the patterns in Get-CiTestJobTimes. " +
+              "If the run is older than such a change, name runs with today's steps in -BaselineRunIds."
     }
 }
 
