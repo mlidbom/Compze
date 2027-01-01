@@ -7,9 +7,8 @@
     <XUnitV3Version>4.0.3</XUnitV3Version>
     <XUnitRunnerVisualStudioVersion>4.0.2</XUnitRunnerVisualStudioVersion>
   </PropertyGroup>
-  <!-- Our analyzers of where public and internal types are, in every project. Their warnings are errors here: see .editorconfig.
-       They let the types of test code be anywhere: a project whose code only tests use sets CompzeIsTestCode to true. Private assets,
-       so that no Compze package depends on it. -->
+  <!-- Our analyzers of where public and internal types are, in every project. They let the types of test code be anywhere: a project
+       whose code only tests use sets CompzeIsTestCode to true. Private assets, so that no Compze package depends on it. -->
   <ItemGroup>
     <PackageReference Include="Compze.CodePolicies.Analyzers" Version="$(CompzeCodePoliciesAnalyzersVersion)" PrivateAssets="all" />
   </ItemGroup>
