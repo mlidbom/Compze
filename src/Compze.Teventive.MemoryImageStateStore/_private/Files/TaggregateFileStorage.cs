@@ -209,34 +209,57 @@ sealed class TaggregateFileStorage : ITaggregateStorage
       }
    }
 
-   ///<summary><paramref name="file"/>'s snapshot and version, those of <paramref name="cachedSnapshot"/> where the load cache held them unchanged,<br/>
-   /// else read from the file, as a snapshot of <paramref name="taggregateClass"/>, whose folder it is in, and the taggregate restored from<br/>
-   /// them, whose id the snapshot supplies. Whatever fails is rethrown naming the file. Called on the loading threads.</summary>
-   ///<remarks>The snapshot indicates whether the file is as the store last read or wrote it, by <paramref name="previousFiles"/>, and, where it<br/>
-   /// isn't and the store held the taggregate, the text read from it, for a reload to compare. It retains no other text, so a load holds no<br/>
-   /// file's text it needn't.</remarks>
+   ///<summary><paramref name="file"/>'s snapshot and version, and the taggregate restored from them: from <paramref name="cachedSnapshot"/>, where the<br/>
+   /// load cache held the file unchanged, else from the file, as a snapshot of <paramref name="taggregateClass"/>, whose folder it is in.<br/>
+   /// Whatever fails is rethrown naming the file. Called on the loading threads.</summary>
+   ///<remarks>The snapshot indicates whether the file is as the store last read or wrote it, by <paramref name="previousFiles"/>.</remarks>
    LoadedFile Load(SnapshotableTaggregateClass taggregateClass, ListedFile file, CachedSnapshot? cachedSnapshot, StoredFiles previousFiles)
    {
       try
       {
-         var content = cachedSnapshot == null ? TaggregateFileContent.Parse(_files.ReadAllBytes(file.FullPath)) : null;
-         var snapshot = cachedSnapshot?.Snapshot ?? _jsonFiles.DeserializeSnapshot(content!, taggregateClass);
-         var taggregate = taggregateClass.Restore(cachedSnapshot?.Version ?? content!.Version, snapshot);
-         var hasMatchingPathAndStamp = previousFiles.HasMatchingPathAndStamp(taggregate.Id.Value, file);
-         var hasPreviousFile = previousFiles.HasFile(taggregate.Id.Value);
-         return new LoadedFile(file,
-                               isFromLoadCache: cachedSnapshot != null,
-                               new TaggregateSnapshot(taggregateClass.Class, taggregate.Id, taggregate.Version, snapshot)
-                               {
-                                  RestoredTaggregate = taggregate,
-                                  IsUnchangedSinceLastReadOrWrite = hasMatchingPathAndStamp,
-                                  StoredJson = !hasMatchingPathAndStamp && hasPreviousFile && content != null ? Encoding.UTF8.GetString(content.SnapshotJson.Span) : null
-                               });
+         return cachedSnapshot == null
+                   ? ReadFile(taggregateClass, file, previousFiles)
+                   : RestoreCachedFile(taggregateClass, file, cachedSnapshot, previousFiles);
       }
       catch(Exception exception)
       {
          throw new InvalidOperationException($"The memory image state store can't load {file.FullPath} as a {taggregateClass.Class.Name}: {exception.Message}", exception);
       }
+   }
+
+   ///<summary><paramref name="file"/>, with the snapshot and version read from it, and the taggregate restored from them, whose id the snapshot<br/>
+   /// supplies.</summary>
+   ///<remarks>The snapshot has the text read from the file, for a reload to compare, only where the file isn't as the store last read or wrote<br/>
+   /// it, and the store held the taggregate: so a load holds no file's text it needn't.</remarks>
+   LoadedFile ReadFile(SnapshotableTaggregateClass taggregateClass, ListedFile file, StoredFiles previousFiles)
+   {
+      var content = TaggregateFileContent.Parse(_files.ReadAllBytes(file.FullPath));
+      var snapshot = _jsonFiles.DeserializeSnapshot(content, taggregateClass);
+      var taggregate = taggregateClass.Restore(content.Version, snapshot);
+      var hasMatchingPathAndStamp = previousFiles.HasMatchingPathAndStamp(taggregate.Id.Value, file);
+      var hasPreviousFile = previousFiles.HasFile(taggregate.Id.Value);
+      return new LoadedFile(file,
+                            isFromLoadCache: false,
+                            new TaggregateSnapshot(taggregateClass.Class, taggregate.Id, taggregate.Version, snapshot)
+                            {
+                               RestoredTaggregate = taggregate,
+                               IsUnchangedSinceLastReadOrWrite = hasMatchingPathAndStamp,
+                               StoredJson = hasPreviousFile && !hasMatchingPathAndStamp ? Encoding.UTF8.GetString(content.SnapshotJson.Span) : null
+                            });
+   }
+
+   ///<summary><paramref name="file"/>, with the snapshot and version <paramref name="cachedSnapshot"/> holds of it, and the taggregate restored from<br/>
+   /// them.</summary>
+   static LoadedFile RestoreCachedFile(SnapshotableTaggregateClass taggregateClass, ListedFile file, CachedSnapshot cachedSnapshot, StoredFiles previousFiles)
+   {
+      var taggregate = taggregateClass.Restore(cachedSnapshot.Version, cachedSnapshot.Snapshot);
+      return new LoadedFile(file,
+                            isFromLoadCache: true,
+                            new TaggregateSnapshot(taggregateClass.Class, taggregate.Id, taggregate.Version, cachedSnapshot.Snapshot)
+                            {
+                               RestoredTaggregate = taggregate,
+                               IsUnchangedSinceLastReadOrWrite = previousFiles.HasMatchingPathAndStamp(taggregate.Id.Value, file)
+                            });
    }
 
    ///<summary>Rejects every load and write from now on, and releases the store's lock, for the next memory image to take, once no write of<br/>
