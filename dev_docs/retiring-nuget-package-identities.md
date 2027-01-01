@@ -54,8 +54,9 @@ C-Unlist-RetiredNuGetPackages
 gh workflow run unlist-retired-nuget-packages.yml --repo mlidbom/Compze -f execute=true
 ```
 
-Without `-f execute=true`, the run prints the plan, as the command does here. nuget.org accepts 250 requests to unlist for
-one key in an hour. So a run unlists at most 250 versions, and says how many are left for the next one.
+Without `-f execute=true`, the run prints the plan, as the command does here. nuget.org accepts about 250 requests to unlist
+in an hour, also when each run has a key of its own. So a run unlists at most 250 versions, and says how many are left. Start
+the next one an hour later.
 
 The run gets its key through nuget.org Trusted Publishing. The policy `Compze: unlist retired packages` on nuget.org trusts
 this workflow file, and allows only unlisting, of `Compze.*`. Magnus keeps it for this (2027-01-01, topic

@@ -14,8 +14,8 @@ function C-Unlist-RetiredNuGetPackages {
 
         gh workflow run unlist-retired-nuget-packages.yml --repo mlidbom/Compze -f execute=true
 
-    Unlists at most 250 versions, the number of requests to unlist that nuget.org accepts for one key in an hour. If
-    there are more, it says how many are left: run it again with a new key.
+    Unlists at most 250 versions, the number of requests to unlist that nuget.org accepts in an hour. If there are more,
+    it says how many are left: run it again an hour later. It stops when nuget.org says that the quota is exceeded.
 
     Rejects the request while any recorded id belongs to a project in the solution, because that means the
     record is stale and running it would hide a live package.
@@ -53,7 +53,7 @@ function C-Unlist-RetiredNuGetPackages {
         return
     }
 
-    $maxVersionsPerKey = 250 # https://learn.microsoft.com/en-us/nuget/api/rate-limits
+    $maxVersionsPerHour = 250 # https://learn.microsoft.com/en-us/nuget/api/rate-limits. It says for each key, but a second key got only 58 more 3 minutes later (2027-01-01).
     $listings = @(Get-NuGetPackageVersionListings -PackageId @($retired | ForEach-Object { $_.PackageId }))
     $toUnlist = @($listings | Where-Object { @($_.ListedVersions).Count -gt 0 } | Sort-Object PackageId)
     if ($toUnlist.Count -eq 0) {
@@ -81,22 +81,25 @@ function C-Unlist-RetiredNuGetPackages {
     }
 
     $versionsToUnlist = @($toUnlist | ForEach-Object { $packageId = $_.PackageId; $_.ListedVersions | ForEach-Object { @{ PackageId = $packageId; Version = $_ } } })
-    $versionsThisTime = @($versionsToUnlist | Select-Object -First $maxVersionsPerKey)
+    $versionsThisTime = @($versionsToUnlist | Select-Object -First $maxVersionsPerHour)
+    $unlistedCount = 0
     $failures = @()
+    $isQuotaExceeded = $false
     foreach ($package in $versionsThisTime) {
-        dotnet nuget delete $package.PackageId $package.Version `
+        $output = dotnet nuget delete $package.PackageId $package.Version `
             --source "https://api.nuget.org/v3/index.json" `
             --api-key $ApiKey `
-            --non-interactive
-        if ($LASTEXITCODE -ne 0) { $failures += "$($package.PackageId) $($package.Version)" }
+            --non-interactive 2>&1 | Out-String
+        if ($LASTEXITCODE -eq 0) { $unlistedCount++; continue }
+
+        $isQuotaExceeded = $output -match '403 \(Quota Exceeded\)' -or $output -match '\b429\b'
+        if ($isQuotaExceeded) { break }
+        $failures += "$($package.PackageId) $($package.Version): $($output.Trim())"
     }
 
-    if ($failures.Count -gt 0) {
-        Write-Error "Failed to unlist $($failures.Count) of $($versionsThisTime.Count) version(s): $($failures -join ', ')"
-        return
-    }
-
-    $remaining = $versionCount - $versionsThisTime.Count
-    Write-Host "Unlisted $($versionsThisTime.Count) version(s). nuget.org takes a few minutes to show it, so run C-Get-RetiredNuGetPackageStatus after that to confirm."
-    if ($remaining -gt 0) { Write-Host "$remaining version(s) are left, more than nuget.org accepts for one key in an hour. Once nuget.org shows what is unlisted, unlist the rest in the same way." }
+    $remaining = $versionCount - $unlistedCount
+    Write-Host "Unlisted $unlistedCount version(s). nuget.org takes a few minutes to show it, so run C-Get-RetiredNuGetPackageStatus after that to confirm."
+    if ($failures.Count -gt 0) { Write-Error "nuget.org refused to unlist $($failures.Count) version(s):`n$($failures -join "`n")" }
+    if ($isQuotaExceeded) { Write-Error "nuget.org accepts no more requests to unlist now: its quota is exceeded. $remaining version(s) are left. Unlist them in the same way in an hour." }
+    elseif ($remaining -gt 0) { Write-Host "$remaining version(s) are left. Unlist them in the same way in an hour, when nuget.org accepts more requests." }
 }
