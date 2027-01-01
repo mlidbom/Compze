@@ -20,8 +20,6 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// database and the folder, as each start of an application is, one after the other.</summary>
 public class Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache : Given_a_memory_image_state_store_stored_in_the_domain_database
 {
-   const string TaggregateTable = "MemoryImageStateStoreTaggregate";
-
    readonly DirectoryInfo _cacheFolder;
 
    public Given_a_memory_image_state_store_stored_in_the_domain_database_starting_from_a_MemoryPack_cache() : this(TestDatabaseSchemas.CreatedByPool) {}
@@ -46,6 +44,8 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_star
 
    protected string GetVocabMeaning(IDependencyInjectionContainer memoryImage) => GetReader(memoryImage).Get<CachedVocab>(VocabId).Meaning;
 
+   protected int GetVocabVersion(IDependencyInjectionContainer memoryImage) => GetReader(memoryImage).Get<CachedVocab>(VocabId).Version;
+
    ///<summary>How many times the memory images started since <see cref="RestartAndLoadMemoryImageAsync"/> last did read the vocab's snapshot from its JSON.</summary>
    protected int VocabJsonReadCount => VocabSnapshotJsonReads.GetReadCount(VocabId.Value);
 
@@ -62,24 +62,6 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_star
 
    ///<summary>Writes <paramref name="snapshot"/> to the vocab's row, as another program does: a restored backup, or someone changing it by hand.</summary>
    protected void WriteVocabSnapshot(string snapshot) => ExecuteScalar($"UPDATE {TaggregateTable} SET Snapshot = @snapshot WHERE Id = @id", ("@id", VocabId.Value), ("@snapshot", snapshot));
-
-   ///<summary>Runs <paramref name="sql"/>, with <paramref name="parameters"/>, on a session of its own, as another program does, and returns the first<br/>
-   /// column of its first row, if any.</summary>
-   protected object? ExecuteScalar(string sql, params (string Name, object Value)[] parameters)
-   {
-      using var session = ReservedDatabase.OpenIndependentSession();
-      using var command = session.CreateCommand();
-      command.CommandText = sql;
-      foreach(var (name, value) in parameters)
-      {
-         var parameter = command.CreateParameter();
-         parameter.ParameterName = name;
-         parameter.Value = value;
-         command.Parameters.Add(parameter);
-      }
-
-      return command.ExecuteScalar();
-   }
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -112,6 +94,8 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_star
          }
 
          [PCT] public void it_has_the_vocab_with_its_meaning() => GetVocabMeaning(MemoryImage).Must().Be("to eat");
+
+         [PCT] public void it_has_the_vocab_with_the_version_its_two_tevents_gave_it() => GetVocabVersion(MemoryImage).Must().Be(2);
 
          [PCT] public void it_has_the_vocab_with_its_id() => GetReader(MemoryImage).Get<CachedVocab>(VocabId).Id.Must().Be(VocabId);
 
@@ -161,6 +145,26 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_star
          [PCT] public void it_has_the_new_meaning() => GetVocabMeaning(MemoryImage).Must().Be("to drink");
 
          [PCT] public void it_reads_the_vocabs_snapshot_from_its_row_since_the_row_changed() => VocabJsonReadCount.Must().Be(1);
+      }
+
+      ///<summary>The vocab's row then holds the snapshot the cache holds, and another version.</summary>
+      public class and_a_unit_of_work_changes_the_vocabs_meaning_and_another_changes_it_back_and_a_third_memory_image_starts : after_a_unit_of_work_adds_a_vocab_and_the_next_memory_image_starts
+      {
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            RunInUnitOfWork(MemoryImage, taggregates => taggregates.GetForUpdate<CachedVocab>(VocabId).ChangeMeaning("to drink"));
+            RunInUnitOfWork(MemoryImage, taggregates => taggregates.GetForUpdate<CachedVocab>(VocabId).ChangeMeaning("to eat"));
+            await RestartAndLoadMemoryImageAsync();
+         }
+
+         [PCT] public void it_has_the_vocab_at_version_4_as_its_row_does() => GetVocabVersion(MemoryImage).Must().Be(4);
+
+         [PCT] public async Task the_memory_image_after_it_has_the_vocab_at_version_4_from_the_cache()
+         {
+            await RestartAndLoadMemoryImageAsync();
+            new { Version = GetVocabVersion(MemoryImage), VocabJsonReadCount }.Must().Be(new { Version = 4, VocabJsonReadCount = 0 });
+         }
       }
 
       public class and_a_unit_of_work_deletes_the_vocab_and_a_third_memory_image_starts : after_a_unit_of_work_adds_a_vocab_and_the_next_memory_image_starts

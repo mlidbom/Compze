@@ -112,7 +112,7 @@ public abstract class Given_a_memory_image_state_store_persisting_decks_in_the_d
       {
          public after_a_unit_of_work_adds_a_deck_and_a_vocab() => RunInUnitOfWork(AddDeckAndVocab);
 
-         [PCT] public void the_vocabs_file_holds_its_snapshot() => File.ReadAllText(VocabFile).Must().Be(SnapshotTexts.GetExpectedSnapshotJson(new StoredVocabSnapshot(VocabId, "taberu", "")));
+         [PCT] public void the_vocabs_file_holds_its_version_and_snapshot() => File.ReadAllText(VocabFile).Must().Be(SnapshotTexts.GetExpectedFileText(new StoredVocabSnapshot(VocabId, "taberu", ""), version: 1));
 
          [PCT] public void the_vocab_has_the_only_taggregate_file() =>
             Directory.EnumerateFiles(_folder.FullName, "*.json", SearchOption.AllDirectories).Must().SequenceEqual([VocabFile]);
@@ -222,7 +222,7 @@ public abstract class Given_a_memory_image_state_store_persisting_decks_in_the_d
             readonly StorageChanges _changes;
 
             public and_another_program_changes_the_vocabs_file_and_the_store_loads_again() =>
-               _changes = Store.LoadFromStorage(beforeLoad: () => File.WriteAllText(VocabFile, SnapshotTexts.GetExpectedSnapshotJson(new StoredVocabSnapshot(VocabId, "nomu", "to drink"))));
+               _changes = Store.LoadFromStorage(beforeLoad: () => File.WriteAllText(VocabFile, SnapshotTexts.GetExpectedFileText(new StoredVocabSnapshot(VocabId, "nomu", "to drink"), version: 2)));
 
             [PCT] public void it_reports_only_the_vocab_changed() => _changes.Changed.Must().SequenceEqual([VocabId]);
             [PCT] public void it_reports_nothing_added() => _changes.Added.Must().BeEmpty();
@@ -239,7 +239,7 @@ public abstract class Given_a_memory_image_state_store_persisting_decks_in_the_d
                Store.WriteAllToStorage();
             }
 
-            [PCT] public void the_vocabs_file_holds_its_snapshot_again() => File.ReadAllText(VocabFile).Must().Be(SnapshotTexts.GetExpectedSnapshotJson(new StoredVocabSnapshot(VocabId, "taberu", "")));
+            [PCT] public void the_vocabs_file_holds_its_version_and_snapshot_again() => File.ReadAllText(VocabFile).Must().Be(SnapshotTexts.GetExpectedFileText(new StoredVocabSnapshot(VocabId, "taberu", ""), version: 1));
 
             [PCT] public async Task the_next_memory_image_has_the_deck()
             {
@@ -254,7 +254,7 @@ public abstract class Given_a_memory_image_state_store_persisting_decks_in_the_d
             {
                var file = JsonFiles.GetPath<StoredVocab>(DeckId);
                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-               File.WriteAllText(file, SnapshotTexts.GetExpectedSnapshotJson(new StoredVocabSnapshot(DeckId, "nomu", "")));
+               File.WriteAllText(file, SnapshotTexts.GetExpectedFileText(new StoredVocabSnapshot(DeckId, "nomu", ""), version: 1));
             }
 
             [PCT] public void loading_from_the_storages_again_fails_naming_both_classes() =>

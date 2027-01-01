@@ -1,37 +1,50 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Compze.Abstractions;
 using Newtonsoft.Json;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>The texts a memory image state store's files and rows hold of the specifications' snapshots: exactly what Compze's serializer<br/>
-/// of snapshots writes, and what another program might write of the same state, and the snapshots a text holds. Written<br/>
-/// out here, so that a specification verifies the stored format. Newtonsoft's <c>JsonConvert.ToString</c> writes each text as<br/>
+///<summary>The texts a memory image state store's files hold of the specifications' taggregates: each taggregate's version, and exactly what<br/>
+/// Compze's serializer of snapshots writes, and what another program might write of the same state, and the snapshots a text holds.<br/>
+/// Written out here, so that a specification verifies the stored format. Newtonsoft's <c>JsonConvert.ToString</c> writes each text as<br/>
 /// Compze's serializer escapes it, as an oracle independent of it.</summary>
 static class SnapshotTexts
 {
-   ///<summary>The text Compze's serializer writes of <paramref name="snapshot"/>.</summary>
-   internal static string GetExpectedSnapshotJson(StoredVocabSnapshot snapshot) =>
+   ///<summary>The text the store writes of <paramref name="snapshot"/>, of a vocab at <paramref name="version"/>.</summary>
+   internal static string GetExpectedFileText(StoredVocabSnapshot snapshot, int version) =>
       $$"""
         {
+          "$version": {{version}},
           "Id": "{{snapshot.Id.Value}}",
           "Question": {{JsonConvert.ToString(snapshot.Question)}},
           "Meaning": {{JsonConvert.ToString(snapshot.Meaning)}}
         }
         """;
 
-   ///<summary>The text Compze's serializer writes of <paramref name="snapshot"/>.</summary>
-   internal static string GetExpectedSnapshotJson(StoredSentenceSnapshot snapshot) =>
+   ///<summary>The text the store writes of <paramref name="snapshot"/>, of a sentence at <paramref name="version"/>.</summary>
+   internal static string GetExpectedFileText(StoredSentenceSnapshot snapshot, int version) =>
       $$"""
         {
+          "$version": {{version}},
           "Id": "{{snapshot.Id.Value}}",
           "Text": {{JsonConvert.ToString(snapshot.Text)}}
         }
         """;
 
-   ///<summary>The same state as <see cref="GetExpectedSnapshotJson(Compze.Tests.Integration.CQRS.MemoryImageStateStore.StoredVocabSnapshot)"/>, written otherwise, as another program might: on<br/>
-   /// one line.</summary>
-   internal static string SerializeWithAlternateFormatting(StoredVocabSnapshot snapshot) => JsonNode.Parse(GetExpectedSnapshotJson(snapshot))!.ToJsonString();
+   ///<summary>The text the store wrote of <paramref name="snapshot"/> before its files held the version.</summary>
+   internal static string GetFileTextWithoutVersion(StoredVocabSnapshot snapshot)
+   {
+      var file = JsonNode.Parse(GetExpectedFileText(snapshot, version: 1))!.AsObject();
+      file.Remove("$version");
+      return file.ToJsonString(Indented);
+   }
+
+   static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, NewLine = "\n" };
+
+   ///<summary>The same version and state as <see cref="GetExpectedFileText(Compze.Tests.Integration.CQRS.MemoryImageStateStore.StoredVocabSnapshot,int)"/>, written otherwise, as another<br/>
+   /// program might: on one line.</summary>
+   internal static string SerializeWithAlternateFormatting(StoredVocabSnapshot snapshot, int version) => JsonNode.Parse(GetExpectedFileText(snapshot, version))!.ToJsonString();
 
    ///<summary>The vocab's snapshot that <paramref name="text"/>, written by the store, holds.</summary>
    internal static StoredVocabSnapshot ReadVocab(string text)

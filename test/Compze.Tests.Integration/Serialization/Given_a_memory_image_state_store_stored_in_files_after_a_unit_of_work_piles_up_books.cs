@@ -58,9 +58,10 @@ public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_wo
       _folder.Dispose();
    }
 
-   [XF] public void the_piles_file_holds_each_collection_as_the_json_array_of_its_items_in_the_order_it_enumerates_them_so_each_stack_top_first() =>
+   [XF] public void the_piles_file_holds_its_version_and_each_collection_as_the_json_array_of_its_items_in_the_order_it_enumerates_them_so_each_stack_top_first() =>
       File.ReadAllText(PileFile).Must().Be($$"""
                                                  {
+                                                   "$version": 1,
                                                    "Id": "{{_pileId.Value}}",
                                                    "Titles": {
                                                      "InAReadOnlyCollection": [

@@ -37,8 +37,8 @@ sealed class CachedClassSnapshots
 
    ///<summary>The snapshot the cache holds of what the storage holds under <paramref name="key"/>, if that has the <paramref name="stamp"/> it<br/>
    /// had when the cache was written. Null if it has another, or the cache holds no snapshot of it. Called on several threads at once.</summary>
-   internal object? FindSnapshot(string key, byte[] stamp) =>
-      _byKey.TryGetValue(key, out var cached) && cached.Stamp.AsSpan().SequenceEqual(stamp) ? cached.Snapshot : null;
+   internal CachedSnapshot? FindSnapshot(string key, byte[] stamp) =>
+      _byKey.TryGetValue(key, out var cached) && cached.Stamp.AsSpan().SequenceEqual(stamp) ? cached : null;
 
    ///<summary>What the store is to write as the cache, given every taggregate the load took, of which <paramref name="isFromCache"/> identifies<br/>
    /// those it took from this cache, and <paramref name="asCached"/> gives each as the cache is to hold it, with the key and stamp of what held<br/>

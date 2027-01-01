@@ -32,6 +32,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 public partial class Given_a_memory_image_state_store_stored_in_the_domain_database : UniversalTestBase
 {
    const string DomainDatabase = "memory-image-state-store-in-tables";
+   protected const string TaggregateTable = "MemoryImageStateStoreTaggregate";
 
    ///<summary>The container each memory image is a clone of: clones share its database of the test database pool. It never uses the store itself.</summary>
    readonly IDependencyInjectionContainer _composition;
@@ -66,6 +67,24 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
    protected void ReserveDomainDatabase() => ReservedDatabase.Reserve();
 
    protected IReservedDatabase ReservedDatabase => _composition.RootResolver.Resolve<global::Compze.DbPool.IDbPool>().GetDatabase(DomainDatabase);
+
+   ///<summary>Runs <paramref name="sql"/>, with <paramref name="parameters"/>, on a session of its own, as another program does, and returns the first<br/>
+   /// column of its first row, if any.</summary>
+   protected object? ExecuteScalar(string sql, params (string Name, object Value)[] parameters)
+   {
+      using var session = ReservedDatabase.OpenIndependentSession();
+      using var command = session.CreateCommand();
+      command.CommandText = sql;
+      foreach(var (name, value) in parameters)
+      {
+         var parameter = command.CreateParameter();
+         parameter.ParameterName = name;
+         parameter.Value = value;
+         command.Parameters.Add(parameter);
+      }
+
+      return command.ExecuteScalar();
+   }
 
    static IDependencyInjectionContainer BuildComposition(TestDatabaseSchemas schemas, Action<TaggregateRowsBuilder> declare)
    {

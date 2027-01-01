@@ -71,7 +71,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_stored_in_files
       InUnitOfWork(taggregates => StoredVocab.Create(taggregates, _vocabId, "taberu"));
    }
 
-   static string SerializedVocab(EntityId id, string question, string meaning) => SnapshotTexts.GetExpectedSnapshotJson(new StoredVocabSnapshot(id, question, meaning));
+   static string GetExpectedVocabFile(EntityId id, string question, string meaning, int version) => SnapshotTexts.GetExpectedFileText(new StoredVocabSnapshot(id, question, meaning), version);
 
    public class after_a_user_and_a_vocab_are_added_in_units_of_work_of_their_own : Given_a_tevent_store_and_a_memory_image_state_store_stored_in_files
    {
@@ -101,7 +101,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_stored_in_files
 
          [PCT] public void the_reader_gets_the_vocabs_meaning_committed_before() => Reader.Get<StoredVocab>(_vocabId).Meaning.Must().Be("");
 
-         [PCT] public void the_vocabs_file_still_holds_the_meaning_committed_before() => Files.ReadAllText(VocabFile).Must().Be(SerializedVocab(_vocabId, "taberu", ""));
+         [PCT] public void the_vocabs_file_still_holds_the_meaning_committed_before() => Files.ReadAllText(VocabFile).Must().Be(GetExpectedVocabFile(_vocabId, "taberu", "", version: 1));
 
          [PCT] public void the_stores_own_folder_holds_no_temporary_file() => MetadataFilesExcludingLockAndMarker.Must().BeEmpty();
       }
@@ -165,7 +165,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_stored_in_files
 
          [PCT] public void the_reader_gets_the_vocabs_new_meaning() => Reader.Get<StoredVocab>(_vocabId).Meaning.Must().Be("to eat");
 
-         [PCT] public void the_vocabs_file_holds_the_new_meaning() => Files.ReadAllText(VocabFile).Must().Be(SerializedVocab(_vocabId, "taberu", "to eat"));
+         [PCT] public void the_vocabs_file_holds_the_new_meaning() => Files.ReadAllText(VocabFile).Must().Be(GetExpectedVocabFile(_vocabId, "taberu", "to eat", version: 2));
 
          [PCT] public void the_stores_own_folder_holds_no_temporary_file_or_journal() => MetadataFilesExcludingLockAndMarker.Must().BeEmpty();
       }

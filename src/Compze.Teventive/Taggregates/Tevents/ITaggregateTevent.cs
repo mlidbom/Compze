@@ -13,8 +13,8 @@ public interface ITaggregateTevent<out TTeventInterface> : IPublisherTevent<TTev
 public interface ITaggregateTevent : ITevent
 {
    ///<summary>The version this tevent gave its taggregate: see <see cref="ITaggregate.Version"/>.</summary>
-   ///<remarks>In a tevent store's history it counts the taggregate's tevents, so with <see cref="TaggregateId"/> it is unique. A taggregate<br/>
-   /// that a memory image state store persists counts from 1 again at each load, so across loads two of its tevents can carry the same.</remarks>
+   ///<remarks>It counts the taggregate's tevents, so with <see cref="TaggregateId"/> it identifies the tevent, whichever store persists the<br/>
+   /// taggregate.</remarks>
    int TaggregateVersion { get; }
    EntityId TaggregateId { get; }
    ///<summary>When the taggregate published this tevent, at offset zero, by the clock of the container that built the taggregate, in<br/>

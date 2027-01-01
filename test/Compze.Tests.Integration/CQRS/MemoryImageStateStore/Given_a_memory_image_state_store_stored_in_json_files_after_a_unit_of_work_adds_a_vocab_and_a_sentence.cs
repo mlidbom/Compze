@@ -79,7 +79,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
    object SentenceFileTaggregate => new { Class = typeof(StoredSentence).FullName, SentenceId.Value };
 
-   static string GetExpectedVocabJson(EntityId id, string question, string meaning) => SnapshotTexts.GetExpectedSnapshotJson(new StoredVocabSnapshot(id, question, meaning));
+   static string GetExpectedVocabFile(EntityId id, string question, string meaning, int version) => SnapshotTexts.GetExpectedFileText(new StoredVocabSnapshot(id, question, meaning), version);
 
    ///<summary>The file of the taggregate <paramref name="id"/> in the layout, &lt;first two hex digits of the id&gt;/&lt;id&gt;.json, under <paramref name="classFolder"/>.</summary>
    static string GetExpectedFilePath(string classFolder, EntityId id) => Path.Combine(classFolder, id.Value.ToString("N")[..2], $"{id.Value}.json");
@@ -101,8 +101,8 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
       [PCT] public void ITaggregateJsonFiles_is_registered() => _registrar.IsRegistered<ITaggregateJsonFiles>().Must().BeTrue();
 
-      [PCT] public void the_file_at_the_vocabs_GetPath_holds_what_compzes_serializer_makes_of_its_snapshot() =>
-         ReadAllText(JsonFiles.GetPath<StoredVocab>(VocabId)).Must().Be(GetExpectedVocabJson(VocabId, "taberu", ""));
+      [PCT] public void the_file_at_the_vocabs_GetPath_holds_its_version_and_what_compzes_serializer_makes_of_its_snapshot() =>
+         ReadAllText(JsonFiles.GetPath<StoredVocab>(VocabId)).Must().Be(GetExpectedVocabFile(VocabId, "taberu", "", version: 1));
 
       [PCT] public void FindTaggregate_each_file_in_the_vocab_folder_gives_the_vocab_alone() => GetFiles("vocab").Select(FindTaggregate).Must().SequenceEqual([VocabFileTaggregate]);
 
@@ -140,8 +140,8 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
       [PCT] public void ITaggregateJsonFiles_is_registered() => _registrar.IsRegistered<ITaggregateJsonFiles>().Must().BeTrue();
 
-      [PCT] public void the_file_at_the_vocabs_GetPath_holds_what_compzes_serializer_makes_of_its_snapshot() =>
-         ReadAllText(JsonFiles.GetPath<StoredVocab>(VocabId)).Must().Be(GetExpectedVocabJson(VocabId, "taberu", ""));
+      [PCT] public void the_file_at_the_vocabs_GetPath_holds_its_version_and_what_compzes_serializer_makes_of_its_snapshot() =>
+         ReadAllText(JsonFiles.GetPath<StoredVocab>(VocabId)).Must().Be(GetExpectedVocabFile(VocabId, "taberu", "", version: 1));
 
       [PCT] public void FindTaggregate_each_file_in_the_vocab_folder_gives_the_vocab_alone() => GetFiles("vocab").Select(FindTaggregate).Must().SequenceEqual([VocabFileTaggregate]);
 

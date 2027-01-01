@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Compze.Abstractions;
 using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
@@ -8,7 +9,8 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Tables;
 
 ///<summary>The load cache (<see cref="ILoadCacheFormat"/>) of a memory image state store with its storage in tables: a file for each class, in a folder the<br/>
 /// consumer declares, holding the snapshots of the class's rows at an earlier load, each by its taggregate's id and stamped with its<br/>
-/// <see cref="SnapshotHash"/>. A load takes a row's snapshot from it only where the row has the hash the cache holds.</summary>
+/// version and its <see cref="SnapshotHash"/>. A load takes a row's snapshot from it only where the row has the version and the hash the<br/>
+/// cache holds.</summary>
 ///<remarks>Since the database computes the hash whenever a row is written, whatever writes it, the cache can't hold a row stale: not after a<br/>
 /// restored backup, nor a change by hand, nor a commit whose outcome was in doubt. A cache of another database's rows can cost a full read of<br/>
 /// the rows, never a wrong snapshot.</remarks>
@@ -30,6 +32,16 @@ sealed class RowLoadCache
 
    ///<summary>The key a row's snapshot has in the cache: its taggregate's id.</summary>
    internal static string GetKey(EntityId id) => id.Value.ToString("N");
+
+   ///<summary>The stamp a row has in the cache (<see cref="CachedSnapshot.Stamp"/>): <paramref name="version"/>, its taggregate's version, in four<br/>
+   /// bytes, then <paramref name="snapshotHash"/>.</summary>
+   internal static byte[] GetStamp(int version, SnapshotHash snapshotHash)
+   {
+      var stamp = new byte[sizeof(int) + SnapshotHash.Length];
+      BinaryPrimitives.WriteInt32LittleEndian(stamp, version);
+      snapshotHash.CopyTo(stamp.AsSpan(sizeof(int)));
+      return stamp;
+   }
 
    ///<summary>What the cache holds of the rows of the class whose TypeId is <paramref name="typeId"/>, as the rows hold it, whose snapshots are of<br/>
    /// <paramref name="snapshotType"/>, its parts read on <paramref name="threads"/>: nothing before its first write. Whatever fails is rethrown<br/>

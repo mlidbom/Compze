@@ -29,6 +29,13 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
       new { reloaded.Question, reloaded.Meaning }.Must().Be(new { Question = CommittedQuestion, Meaning = "a later meaning" });
    }
 
+   [PCT] public void the_first_read_recovers_the_version_the_committed_change_gave_the_vocab()
+   {
+      AddVocab();
+      ChangeQuestionWithLostCommitAcknowledgment(() => {});
+      GetReader(MemoryImage).Get<StoredVocab>(VocabId).Version.Must().Be(2);
+   }
+
    [PCT] public void a_rewrite_as_the_first_use_recovers_the_database_change_before_writing_every_row()
    {
       AddVocab();

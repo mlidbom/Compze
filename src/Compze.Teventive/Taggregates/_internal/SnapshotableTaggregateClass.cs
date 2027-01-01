@@ -52,32 +52,32 @@ sealed class SnapshotableTaggregateClass
       return instance;
    }
 
-   ///<summary>A new instance, holding the state <paramref name="snapshot"/> holds of the taggregate <paramref name="id"/>.</summary>
-   internal ITaggregate Restore(EntityId id, object snapshot)
+   ///<summary>A new instance, holding the state <paramref name="snapshot"/> holds of the taggregate <paramref name="id"/>, at <paramref name="version"/>,<br/>
+   /// the version the taggregate had when the snapshot was taken.</summary>
+   internal ITaggregate Restore(EntityId id, int version, object snapshot)
    {
-      var restored = Restore(snapshot);
+      var restored = Restore(version, snapshot);
       State.Assert(restored.Id == id, $"{Class.FullName}.{nameof(ISnapshotable<,>.RestoreFrom)} restored taggregate {restored.Id} from a snapshot of taggregate {id}.");
       return restored;
    }
 
-   ///<summary>A new instance, holding the state <paramref name="snapshot"/> holds, whichever taggregate that is: for a storage that<br/>
-   /// learns a taggregate's id only from its snapshot. Its restore is over when this returns, so that code receiving the instance, such<br/>
-   /// as a unit of work's, can't add entities to it without their tevents.</summary>
-   internal ITaggregate Restore(object snapshot)
+   ///<summary>A new instance, holding the state <paramref name="snapshot"/> holds, whichever taggregate that is, at <paramref name="version"/>, the<br/>
+   /// version the taggregate had when the snapshot was taken: for a storage that learns a taggregate's id only from its snapshot. Its<br/>
+   /// restore is over when this returns, so that code receiving the instance, such as a unit of work's, can't add entities to it without<br/>
+   /// their tevents.</summary>
+   internal ITaggregate Restore(int version, object snapshot)
    {
+      Argument.Assert(version > 0, $"A {Class.FullName} can't be restored at version {version}: a taggregate that exists has a version of at least 1.");
       var restored = CreateInstance();
       _restoreSnapshot(restored, snapshot);
       State.Assert(restored.Version > 0, $"{Class.FullName}.{nameof(ISnapshotable<,>.RestoreFrom)} gave the instance no id. It must call RestoreIdentity first.");
-      ((ITaggregateStoreInternals)restored).CompleteRestore();
+      var internals = (ITaggregateStoreInternals)restored;
+      internals.ContinueVersion(version);
+      internals.CompleteRestore();
       return restored;
    }
 
    ///<summary>A private copy of <paramref name="committed"/> for one unit of work, made through a snapshot: an instance of its own,<br/>
    /// with the same state and version.</summary>
-   internal ITaggregate CreateCopy(ITaggregate committed)
-   {
-      var copy = Restore(committed.Id, TakeSnapshot(committed));
-      ((ITaggregateStoreInternals)copy).ContinueVersion(committed.Version);
-      return copy;
-   }
+   internal ITaggregate CreateCopy(ITaggregate committed) => Restore(committed.Id, committed.Version, TakeSnapshot(committed));
 }
