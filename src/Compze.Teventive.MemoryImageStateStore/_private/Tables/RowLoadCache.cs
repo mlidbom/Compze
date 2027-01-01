@@ -7,8 +7,9 @@ using Compze.Teventive.MemoryImageStateStore._private.Storage;
 namespace Compze.Teventive.MemoryImageStateStore._private.Tables;
 
 ///<summary>The load cache (<see cref="ILoadCacheFormat"/>) of a memory image state store with its storage in tables: a file for each class, in a folder the<br/>
-/// consumer declares, holding the snapshots of the class's rows at an earlier load, each by its taggregate's id and stamped with its<br/>
-/// <see cref="SnapshotHash"/>. A load takes a row's snapshot from it only where the row has the hash the cache holds.</summary>
+/// consumer declares, holding the snapshots of the class's rows at an earlier load, each by its taggregate's id and with its<br/>
+/// <see cref="RowStamp"/>: its version and its <see cref="SnapshotHash"/>. A load takes a row's snapshot from it only where the row has the<br/>
+/// version and the hash the cache holds.</summary>
 ///<remarks>Since the database computes the hash whenever a row is written, whatever writes it, the cache can't hold a row stale: not after a<br/>
 /// restored backup, nor a change by hand, nor a commit whose outcome was in doubt. A cache of another database's rows can cost a full read of<br/>
 /// the rows, never a wrong snapshot.</remarks>

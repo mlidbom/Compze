@@ -70,9 +70,10 @@ public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_wo
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 
-   [PCT] public void the_notes_file_holds_the_tags_declared_as_the_type_itself_as_a_json_array_and_those_declared_as_an_IReadOnlyList_beside_the_type_id_of_an_immutable_value_equality_list_of_strings() =>
+   [PCT] public void the_notes_file_holds_its_version_and_the_tags_declared_as_the_type_itself_as_a_json_array_and_those_declared_as_an_IReadOnlyList_beside_the_type_id_of_an_immutable_value_equality_list_of_strings() =>
       File.ReadAllText(NoteFile).Must().Be($$"""
                                              {
+                                               "$version": 1,
                                                "Id": "{{NoteId.Value}}",
                                                "Tags": [
                                                  "red",

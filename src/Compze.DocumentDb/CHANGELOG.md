@@ -4,6 +4,10 @@ All notable changes to Compze.DocumentDb will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.126.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.125.0-alpha
 
 - **Requires Compze.Abstractions 0.113.0-alpha (was 0.112.0-alpha), which changes how documents that derive from its

@@ -30,7 +30,7 @@ sealed class MemoryPackLoadCacheFormat : ILoadCacheFormat
 
    ///<summary>The prefix identifying this cache format. A cache without this prefix is treated as empty and<br/>
    /// written anew, as one for another shape of the snapshot type is.</summary>
-   static ReadOnlySpan<byte> FormatMark => "CzMemImgLoadCache2"u8;
+   static ReadOnlySpan<byte> FormatMark => "CzMemImgLoadCache3"u8;
 
    public void AssertSupportsSnapshotType(Type snapshotType) =>
       State.Assert(CanSerialize(snapshotType),
@@ -62,7 +62,7 @@ sealed class MemoryPackLoadCacheFormat : ILoadCacheFormat
       var listings = MemoryPackSerializer.Deserialize<List<CachedListing>>(part.Span.Slice(sizeof(int), listingsLength))._assert().NotNull();
       var snapshots = (IList)MemoryPackSerializer.Deserialize(GetSnapshotListType(snapshotType), part.Span[(sizeof(int) + listingsLength)..])._assert().NotNull();
       State.Assert(snapshots.Count == listings.Count, $"A part of the cache lists {listings.Count} snapshots and holds {snapshots.Count}.");
-      return [..listings.Select((listing, index) => new CachedSnapshot(listing.Key, listing.Stamp, snapshots[index]._assert().NotNull()))];
+      return [..listings.Select((listing, index) => listing.ToCachedSnapshot(snapshots[index]._assert().NotNull()))];
    }
 
    public byte[] SerializePart(IReadOnlyList<CachedSnapshot> snapshots, Type snapshotType)
@@ -71,7 +71,7 @@ sealed class MemoryPackLoadCacheFormat : ILoadCacheFormat
       var snapshotList = (IList)Activator.CreateInstance(snapshotListType, snapshots.Count)!;
       foreach(var it in snapshots) snapshotList.Add(it.Snapshot);
 
-      var listingsBytes = MemoryPackSerializer.Serialize(new List<CachedListing>(snapshots.Select(it => new CachedListing { Key = it.Key, Stamp = it.Stamp })));
+      var listingsBytes = MemoryPackSerializer.Serialize(snapshots.Select(CachedListing.FromSnapshot).ToList());
       var snapshotsBytes = MemoryPackSerializer.Serialize(snapshotListType, snapshotList);
       var part = new byte[sizeof(int) + listingsBytes.Length + snapshotsBytes.Length];
       BinaryPrimitives.WriteInt32LittleEndian(part, listingsBytes.Length);

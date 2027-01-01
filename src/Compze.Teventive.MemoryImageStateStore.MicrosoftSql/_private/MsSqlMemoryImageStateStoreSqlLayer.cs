@@ -105,7 +105,7 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    {
       _schemaManager.EnsureSchemaInitialized();
       _loadConnectionPool.UseReader(command => command.SetCommandText($"""
-                                                                     SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)
+                                                                     SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Version}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)
                                                                      WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)});
                                                                      """),
                                      reader => ProcessRows(reader, eachRow));
@@ -116,10 +116,10 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    {
       _schemaManager.EnsureSchemaInitialized();
       return _loadConnectionPool.ReadRows(command => command.SetCommandText($"""
-                                                                            SELECT {Schema.Id}, {Schema.TypeId}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)
+                                                                            SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Version}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)
                                                                             WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)});
                                                                             """),
-                                           reader => new ListedRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), new SnapshotHash(reader.GetFieldValue<byte[]>(2))));
+                                           reader => new ListedRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetInt32(2), new SnapshotHash(reader.GetFieldValue<byte[]>(3))));
    }
 
    ///<remarks>In commands of at most <see cref="IdsPerCommand"/> ids each: SQL Server takes at most 2,100 parameters in a command.</remarks>
@@ -127,7 +127,7 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _loadConnectionPool.UseConnection(connection =>
       {
          foreach(var idBatch in ids.Chunk(IdsPerCommand))
-            connection.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.Id} IN ({IdParameters(command, idBatch)});"),
+            connection.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Version}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.Id} IN ({IdParameters(command, idBatch)});"),
                                  reader => ProcessRows(reader, eachRow));
       });
 
@@ -140,10 +140,11 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       return string.Join(", ", ids.Select((_, index) => $"@{Schema.Id}{index}"));
    }
 
-   ///<summary>Passes <paramref name="eachRow"/> each row of <paramref name="reader"/>'s result as it is read: its id, its class's TypeId, its snapshot and its hash.</summary>
+   ///<summary>Passes <paramref name="eachRow"/> each row of <paramref name="reader"/>'s result as it is read: its id, its class's TypeId, its version,<br/>
+   /// its snapshot and its hash.</summary>
    static void ProcessRows(SqlDataReader reader, Action<TaggregateRow> eachRow)
    {
-      while(reader.Read()) eachRow(new TaggregateRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetString(2), new SnapshotHash(reader.GetFieldValue<byte[]>(3))));
+      while(reader.Read()) eachRow(new TaggregateRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetInt32(2), reader.GetString(3), new SnapshotHash(reader.GetFieldValue<byte[]>(4))));
    }
 
    ///<summary>A parameter of <paramref name="command"/> for each of <paramref name="typeIds"/>, as a list for an IN clause; NULL, which<br/>
@@ -188,14 +189,15 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 
    static SqlCommand PrepareUpsert(SqlCommand command, TaggregateRowToSave row) =>
       command.SetCommandText($"""
-                              UPDATE {Schema.TaggregateTable} SET {Schema.TypeId} = @{Schema.TypeId}, {Schema.Snapshot} = @{Schema.Snapshot}
+                              UPDATE {Schema.TaggregateTable} SET {Schema.TypeId} = @{Schema.TypeId}, {Schema.Version} = @{Schema.Version}, {Schema.Snapshot} = @{Schema.Snapshot}
                               WHERE {Schema.Id} = @{Schema.Id};
                               IF @@ROWCOUNT = 0
-                                 INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.TypeId}, {Schema.Snapshot})
-                                 VALUES (@{Schema.Id}, @{Schema.TypeId}, @{Schema.Snapshot});
+                                 INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.TypeId}, {Schema.Version}, {Schema.Snapshot})
+                                 VALUES (@{Schema.Id}, @{Schema.TypeId}, @{Schema.Version}, @{Schema.Snapshot});
                               """)
              .AddParameter(Schema.Id, row.Id.Value)
              .AddNVarcharParameter(Schema.TypeId, Schema.TypeIdLength, row.TypeId)
+             .AddParameter(Schema.Version, row.Version)
              .AddNVarcharMaxParameter(Schema.Snapshot, row.Snapshot);
 
    static SqlCommand PrepareDelete(SqlCommand command, EntityId id) =>

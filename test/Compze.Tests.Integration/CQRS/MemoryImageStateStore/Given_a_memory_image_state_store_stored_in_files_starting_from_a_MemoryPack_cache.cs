@@ -199,6 +199,8 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
 
       [PCT] public void the_vocab_has_its_id() => Reader.Get<CachedVocab>(VocabId).Id.Must().Be(VocabId);
 
+      [PCT] public void the_vocab_has_the_version_its_two_tevents_gave_it() => Reader.Get<CachedVocab>(VocabId).Version.Must().Be(2);
+
       [PCT] public void the_vocab_is_a_synonym_of_no_vocab() => Reader.Get<CachedVocab>(VocabId).SynonymOf.Must().BeNull();
 
       [PCT] public void the_synonym_has_its_id() => Reader.Get<CachedVocab>(_synonymId).Id.Must().Be(_synonymId);

@@ -126,7 +126,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
          {
             var before = _loadState != LoadState.NeverLoaded ? Committed.Instances : new Dictionary<EntityId, ITaggregate>();
             var stored = Storages.LoadAll();
-            var changed = stored.Where(it => before.TryGetValue(it.Id, out var held) && HasDifferentState(it, held)).Select(it => it.Id).ToList();
+            var changed = stored.Where(it => before.TryGetValue(it.Id, out var held) && HasChanged(it, held)).Select(it => it.Id).ToList();
             var loadedIds = stored.Select(it => it.Id).ToHashSet();
             Install(stored);
             return new StorageChanges(added: [..loadedIds.Where(id => !before.ContainsKey(id))],
@@ -136,11 +136,12 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
       });
    }
 
-   ///<summary>Whether <paramref name="loaded"/> holds another state than <paramref name="held"/>, the instance the store held of the<br/>
-   /// taggregate: another class, or another state as the storage writes state. A snapshot of <paramref name="held"/> is taken only when<br/>
-   /// the storage doesn't know the state unchanged since the store last read or wrote it.</summary>
-   bool HasDifferentState(TaggregateSnapshot loaded, ITaggregate held) =>
+   ///<summary>Whether <paramref name="loaded"/> differs from <paramref name="held"/>, the instance the store held of the taggregate: in<br/>
+   /// class, in version, or in state as the storage writes state. A snapshot of <paramref name="held"/> is taken only when the storage<br/>
+   /// doesn't know the state unchanged since the store last read or wrote it.</summary>
+   bool HasChanged(TaggregateSnapshot loaded, ITaggregate held) =>
       loaded.TaggregateClass != held.GetType()
+   || loaded.Version != held.Version
    || (!loaded.IsUnchangedSinceLastReadOrWrite && !Storages.HasSameState(loaded, GetDeclaredClass(held.GetType()).TakeSnapshot(held)));
 
    public void WriteAllToStorage()
@@ -156,7 +157,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
       }));
    }
 
-   internal TaggregateSnapshot TakeSnapshot(ITaggregate taggregate) => new(taggregate.GetType(), taggregate.Id, GetDeclaredClass(taggregate.GetType()).TakeSnapshot(taggregate));
+   internal TaggregateSnapshot TakeSnapshot(ITaggregate taggregate) => new(taggregate.GetType(), taggregate.Id, taggregate.Version, GetDeclaredClass(taggregate.GetType()).TakeSnapshot(taggregate));
 
    ///<summary>Inside a unit of work, as it left them: the instances of the class it holds, and the committed ones it doesn't hold.<br/>
    /// Otherwise the committed ones.</summary>
@@ -193,7 +194,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
       return _declaredClasses[taggregateClass];
    }
 
-   ITaggregate GetOrRestoreTaggregate(TaggregateSnapshot snapshot) => snapshot.RestoredTaggregate ?? GetDeclaredClass(snapshot.TaggregateClass).Restore(snapshot.Id, snapshot.Snapshot);
+   ITaggregate GetOrRestoreTaggregate(TaggregateSnapshot snapshot) => snapshot.RestoredTaggregate ?? GetDeclaredClass(snapshot.TaggregateClass).Restore(snapshot.Id, snapshot.Version, snapshot.Snapshot);
 
    ///<summary>Fills the store from its storages, once, at its first use: every read, and every unit of work's first use of the store, starts<br/>
    /// here, so it rejects them all once the store is disposed.</summary>

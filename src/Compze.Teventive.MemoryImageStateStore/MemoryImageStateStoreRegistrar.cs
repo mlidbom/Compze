@@ -3,7 +3,6 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Teventive.MemoryImageStateStore._private;
 using Compze.Teventive.Taggregates;
-using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.TaggregateStores._internal;
 using Compze.Threading;
@@ -36,8 +35,6 @@ public static class MemoryImageStateStoreRegistrar
    /// and on which thread, call <see cref="IMemoryImageStateStore.LoadFromStorage"/> at the application's start. What a later load waits<br/>
    /// for is in <see cref="IMemoryImageStateStore"/>'s documentation, and what the store does when a commit of its files fails is in<br/>
    /// <see cref="MemoryImageStateStoreBuilder.StoreInJsonFiles"/>'s.</remarks>
-   ///<remarks>A taggregate's <see cref="ITaggregate.Version"/> counts the changes since the store loaded it, not its whole history: each<br/>
-   /// load restores it at version 1, so the <see cref="ITaggregateTevent.TaggregateVersion"/> of its tevents repeats across loads.</remarks>
    ///<remarks><b>Most declarations that can't work are rejected here,</b> where the store is composed, before anything runs. The store<br/>
    /// resolves the instances of a taggregate class declared with a registration from the container's root: see<br/>
    /// <see cref="ITaggregateClassesBuilder.Taggregate{TTaggregate}(ComponentRegistration{TTaggregate})"/>.</remarks>

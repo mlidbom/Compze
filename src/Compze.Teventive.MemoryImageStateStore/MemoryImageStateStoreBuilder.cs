@@ -45,12 +45,17 @@ public sealed class MemoryImageStateStoreBuilder
    ///<summary>Declares that the store persists in JSON files, in <paramref name="folder"/>, the taggregate classes that<br/>
    /// <paramref name="declare"/> declares:<br/>
    /// <c>store.StoreInJsonFiles(folder, files => files.Taggregate(dependencies =&gt; new VocabNote(dependencies), folder: "vocab"))</c>.<br/>
-   /// A file for each taggregate, in a folder for each class, holds exactly what Compze's serializer of snapshots makes of the<br/>
-   /// taggregate's snapshot. A unit of work's files are written all or none. The container then resolves <see cref="ITaggregateJsonFiles"/>,<br/>
+   /// A file for each taggregate, in a folder for each class, holds what Compze's serializer of snapshots makes of the taggregate's<br/>
+   /// snapshot, and the taggregate's <see cref="ITaggregate.Version"/> as a first member of its own, <c>"$version"</c>. A unit of work's<br/>
+   /// files are written all or none. The container then resolves <see cref="ITaggregateJsonFiles"/>,<br/>
    /// which gives each file's path and text and restores a taggregate from that text.</summary>
    ///<remarks><b>A snapshot is a consumer's type,</b> so the store serializes it as Compze serializes every<br/>
    /// consumer's type it stores: a polymorphic value in it is written with the <c>TypeId</c> the type map gives its type, which needs a<br/>
-   /// mapping, so that its type can be renamed freely. The snapshot type itself needs none.</remarks>
+   /// mapping, so that its type can be renamed freely. The snapshot type itself needs none. It must be a type that is serialized as a JSON<br/>
+   /// object with members, since the version is a member beside them: a unit of work that changes a taggregate whose snapshot is another<br/>
+   /// kind of value, such as a list, fails.</remarks>
+   ///<remarks>A file without a version, such as one that an earlier version of Compze wrote, holds a taggregate at version 1, and gets the<br/>
+   /// version when its taggregate next changes, or at a <see cref="IMemoryImageStateStore.WriteAllToStorage"/>.</remarks>
    ///<remarks><b>One memory image at a time uses the files,</b> whichever process on the machine it is in: the store's first load takes the<br/>
    /// lock of its files, a file in its own folder, and holds it until the container is disposed, and the operating system releases it<br/>
    /// when the process dies. A second memory image, in another process or another container of the same process, is rejected at its first<br/>
@@ -105,8 +110,8 @@ public sealed class MemoryImageStateStoreBuilder
    /// <c>store.StoreInDomainDatabase(database => database.Taggregate(dependencies =&gt; new User(dependencies)))</c>.<br/>
    /// The domain database is the one the container declares, such as with <c>PgSqlDomainDatabase(...)</c>, beside the store's SQL layer for it, such as <c>PgSqlMemoryImageStateStoreSqlLayer()</c>,<br/>
    /// of the package Compze.Teventive.MemoryImageStateStore.PostgreSql or its siblings for SQL Server and MySQL. A row for each<br/>
-   /// taggregate holds its class's <see cref="TypeId"/>, which the <see cref="ITypeMap"/> gives it, and exactly what Compze's serializer of<br/>
-   /// snapshots makes of its snapshot, as for <see cref="StoreInJsonFiles"/>.<br/>
+   /// taggregate holds its class's <see cref="TypeId"/>, which the <see cref="ITypeMap"/> gives it, its <see cref="ITaggregate.Version"/>, and<br/>
+   /// exactly what Compze's serializer of snapshots makes of its snapshot, as for <see cref="StoreInJsonFiles"/>.<br/>
    /// <paramref name="declare"/> also declares the cache the rows are loaded from, if any.<br/>
    /// A unit of work commits as one database transaction, which also holds whatever else the unit of work writes to the<br/>
    /// domain database, such as an exactly-once endpoint's inbox and outbox.</summary>
@@ -130,8 +135,9 @@ public sealed class MemoryImageStateStoreBuilder
    /// cannot yet recover the image throws. A failed reload leaves the image stopped until a subsequent use recovers it.</remarks>
    ///<remarks><b>A load deserializes the rows as they arrive,</b> on the loading threads (<see cref="LoadOnThreads"/>), while the rest are<br/>
    /// still being read. <b>A cache</b> that a package of its own plugs in, such as Compze.Teventive.MemoryImageStateStore.MemoryPack's<br/>
-   /// <c>UseMemoryPackCache(folder)</c>, has a load read only each row's id and the hash of its snapshot, which the database computes<br/>
-   /// whenever the row is written, take each snapshot the cache holds with the row's hash from the cache, and read only the other rows.<br/>
+   /// <c>UseMemoryPackCache(folder)</c>, has a load read only each row's id, its version and the hash of its snapshot, which the database<br/>
+   /// computes whenever the row is written, take each snapshot the cache holds with the row's version and hash from the cache, and read only<br/>
+   /// the other rows.<br/>
    /// Whatever changed a row, the store, a restored backup or a change by hand, changed its hash, so the cache can't hold it stale.</remarks>
    public MemoryImageStateStoreBuilder StoreInDomainDatabase(Action<TaggregateRowsBuilder> declare)
    {

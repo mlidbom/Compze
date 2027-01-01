@@ -1,7 +1,6 @@
 using Compze.Abstractions;
 using Compze.Must;
 using Compze.Sql.Testing;
-using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using static Compze.Must.MustActions;
@@ -14,8 +13,6 @@ namespace Compze.Tests.Integration.Serialization;
 /// each row holds a shelf's snapshot, whose <see cref="ShelfContents"/> are collections declared as the BCL's collection interfaces.</summary>
 public class Given_a_memory_image_state_store_persisting_shelves_in_the_domain_database : Given_a_memory_image_state_store_stored_in_the_domain_database
 {
-   const string TaggregateTable = "MemoryImageStateStoreTaggregate";
-
    ///<summary>The GUID that <see cref="Crate{T}"/>, a collection of the consumer's own, is mapped to.</summary>
    internal const string CrateTypeGuid = "aba0acb8-076d-4d3e-b0b3-6be7c39745e5";
 
@@ -34,24 +31,6 @@ public class Given_a_memory_image_state_store_persisting_shelves_in_the_domain_d
 
    ///<summary>Writes <paramref name="snapshot"/> to the shelf's row, as another program does: as a version of Compze that wrote it otherwise.</summary>
    protected void WriteShelfSnapshot(string snapshot) => ExecuteScalar($"UPDATE {TaggregateTable} SET Snapshot = @snapshot WHERE Id = @id", ("@id", ShelfId.Value), ("@snapshot", snapshot));
-
-   ///<summary>Runs <paramref name="sql"/>, with <paramref name="parameters"/>, on a session of its own, and returns the first column of its first row,<br/>
-   /// if any.</summary>
-   object? ExecuteScalar(string sql, params (string Name, object Value)[] parameters)
-   {
-      using var session = ReservedDatabase.OpenIndependentSession();
-      using var command = session.CreateCommand();
-      command.CommandText = sql;
-      foreach(var (name, value) in parameters)
-      {
-         var parameter = command.CreateParameter();
-         parameter.ParameterName = name;
-         parameter.Value = value;
-         command.Parameters.Add(parameter);
-      }
-
-      return command.ExecuteScalar();
-   }
 
    public class after_a_unit_of_work_stocks_a_shelf_with_lists_sets_and_dictionaries_of_types_no_type_mapper_maps : Given_a_memory_image_state_store_persisting_shelves_in_the_domain_database
    {

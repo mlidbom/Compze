@@ -24,6 +24,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 
    readonly MySqlSqlLayerSchemaManager _schemaManager;
    readonly IDatabaseProcessLocks _processLocks;
+   readonly VersionColumnCreation _versionColumnCreation;
 
    internal MySqlMemoryImageStateStoreSqlLayer(IMySqlConnectionPool connectionPool, MySqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks)
    {
@@ -31,6 +32,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _loadConnectionPool = connectionPool.CreateDedicatedPool(IMemoryImageStateStoreSqlLayer.LoadConnectionApplicationName, maxPoolSize: 1);
       _schemaManager = schemaManager;
       _processLocks = processLocks;
+      _versionColumnCreation = new VersionColumnCreation(_loadConnectionPool);
    }
 
    public IAsyncDisposable? TryTakeTablesLock(string purpose, WaitTimeout waitTimeout, Action<Exception> onLockLost, Action<long> onOwnershipAcquired) =>
@@ -75,17 +77,24 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    ///<remarks>The locking read, whose locks last until the transaction ends, waits for outstanding writes and prevents changes to the rows.</remarks>
    public void ReadAll(IReadOnlyList<string> typeIds, Action<TaggregateRow> eachRow)
    {
-      _schemaManager.EnsureSchemaInitialized();
-      _loadConnectionPool.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)}) FOR SHARE;"),
+      EnsureSchemaInitialized();
+      _loadConnectionPool.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Version}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)}) FOR SHARE;"),
                                      reader => ProcessRows(reader, eachRow));
    }
 
    ///<remarks>The locking read, whose locks last until the transaction ends, waits for outstanding writes and prevents changes to the rows.</remarks>
    public IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> typeIds)
    {
+      EnsureSchemaInitialized();
+      return _loadConnectionPool.ReadRows(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Version}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)}) FOR SHARE;"),
+                                           reader => new ListedRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetInt32(2), new SnapshotHash(reader.GetFieldValue<byte[]>(3))));
+   }
+
+   ///<summary>Creates the schema at the first use, and adds the version's column to a table created before rows held the version.</summary>
+   void EnsureSchemaInitialized()
+   {
       _schemaManager.EnsureSchemaInitialized();
-      return _loadConnectionPool.ReadRows(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)}) FOR SHARE;"),
-                                           reader => new ListedRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), new SnapshotHash(reader.GetFieldValue<byte[]>(2))));
+      _versionColumnCreation.EnsureColumnExists();
    }
 
    ///<remarks>In commands of at most <see cref="IdsPerCommand"/> ids each, so that no command's text grows with the store.</remarks>
@@ -93,7 +102,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _loadConnectionPool.UseConnection(connection =>
       {
          foreach(var idBatch in ids.Chunk(IdsPerCommand))
-            connection.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.Id} IN ({IdParameters(command, idBatch)});"),
+            connection.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Version}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.Id} IN ({IdParameters(command, idBatch)});"),
                                  reader => ProcessRows(reader, eachRow));
       });
 
@@ -106,10 +115,11 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       return string.Join(", ", ids.Select((_, index) => $"@{Schema.Id}{index}"));
    }
 
-   ///<summary>Passes <paramref name="eachRow"/> each row of <paramref name="reader"/>'s result as it is read: its id, its class's TypeId, its snapshot and its hash.</summary>
+   ///<summary>Passes <paramref name="eachRow"/> each row of <paramref name="reader"/>'s result as it is read: its id, its class's TypeId, its version,<br/>
+   /// its snapshot and its hash.</summary>
    static void ProcessRows(MySqlDataReader reader, Action<TaggregateRow> eachRow)
    {
-      while(reader.Read()) eachRow(new TaggregateRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetString(2), new SnapshotHash(reader.GetFieldValue<byte[]>(3))));
+      while(reader.Read()) eachRow(new TaggregateRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetInt32(2), reader.GetString(3), new SnapshotHash(reader.GetFieldValue<byte[]>(4))));
    }
 
    ///<summary>A parameter of <paramref name="command"/> for each of <paramref name="typeIds"/>, as a list for an IN clause; NULL, which<br/>
@@ -171,12 +181,13 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    /// unit of work's is: holding admission until the transaction ends.</summary>
    static MySqlCommand PrepareUpsert(MySqlCommand command, TaggregateRowToSave row, long? generationToAdmit) =>
       AddExpectedGeneration(command.SetCommandText($"""
-                          INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.TypeId}, {Schema.Snapshot})
-                          SELECT @{Schema.Id}, @{Schema.TypeId}, @{Schema.Snapshot} {(generationToAdmit.HasValue ? FromOwnedTables : "")}
-                          ON DUPLICATE KEY UPDATE {Schema.TypeId} = @{Schema.TypeId}, {Schema.Snapshot} = @{Schema.Snapshot};
+                          INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.TypeId}, {Schema.Version}, {Schema.Snapshot})
+                          SELECT @{Schema.Id}, @{Schema.TypeId}, @{Schema.Version}, @{Schema.Snapshot} {(generationToAdmit.HasValue ? FromOwnedTables : "")}
+                          ON DUPLICATE KEY UPDATE {Schema.TypeId} = @{Schema.TypeId}, {Schema.Version} = @{Schema.Version}, {Schema.Snapshot} = @{Schema.Snapshot};
                           """)
                        .AddParameter(Schema.Id, row.Id.Value)
                        .AddVarcharParameter(Schema.TypeId, Schema.TypeIdLength, row.TypeId)
+                       .AddParameter(Schema.Version, row.Version)
                        .AddParameter(Schema.Snapshot, MySqlDbType.LongText, row.Snapshot),
                 generationToAdmit);
 

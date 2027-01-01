@@ -5,8 +5,8 @@ namespace Compze.Teventive._internal;
 
 ///<summary>What a taggregate store needs of a taggregate beyond <see cref="ITaggregate"/>: to make an instance it serves to readers<br/>
 /// read only, to assert that no publish has failed on an instance a unit of work is changing, whose state then can't be trusted,<br/>
-/// and, for the store that persists taggregates as their state, to end an instance's restore from a snapshot, and to give a copy the<br/>
-/// version of the instance it was copied from.</summary>
+/// and, for the store that persists taggregates as their state, to end an instance's restore from a snapshot, and to give the instance<br/>
+/// the version the taggregate had when the snapshot was taken.</summary>
 interface ITaggregateStoreInternals
 {
    ///<summary>Ends this instance's restore from a snapshot, once its restoring code has returned: its entity collections take no more<br/>
@@ -26,7 +26,7 @@ interface ITaggregateStoreInternals
    ///<summary>Asserts that no exception has escaped a publish on this instance, whose state could then not be trusted.</summary>
    void AssertNoPublicationFailure();
 
-   ///<summary>Gives this instance, just restored from a snapshot, the version of the instance the snapshot was taken of, so that<br/>
+   ///<summary>Gives this instance, just restored from a snapshot, the version the taggregate had when the snapshot was taken, so that<br/>
    /// the versions of its tevents continue from there.</summary>
    void ContinueVersion(int version);
 }

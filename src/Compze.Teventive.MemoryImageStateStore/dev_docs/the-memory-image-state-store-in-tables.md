@@ -64,10 +64,16 @@ registrar.MemoryImageStateStore(store => store
 
 | Table | Columns |
 |---|---|
-| `MemoryImageStateStoreTaggregate` | `Id` (the taggregate's id, primary key), `TypeId` (the class's `TypeId`), `Snapshot` (the JSON), `SnapshotHash` (SHA-256 of the JSON, which the database computes) |
+| `MemoryImageStateStoreTaggregate` | `Id` (the taggregate's id, primary key), `TypeId` (the class's `TypeId`), `Version` (the taggregate's `ITaggregate.Version`, 1 for a row inserted without one), `Snapshot` (the JSON), `SnapshotHash` (SHA-256 of the JSON, which the database computes) |
 | `DatabaseProcessLockHolder` | the database server's process locks' holders: `LockName` (primary key), `Holder` |
 
 - **A deleted taggregate's row is deleted.**
+- **`Version` was added on 2027-01-01,** on the user's go on
+  [Compze: persist each taggregate's version in the memory image state store](cloyt:topic?id=3fac9439e57f45dd9b205cbe94712386):
+  until then, each load restored every taggregate at version 1. Compze adds the column to a table created before, with
+  every row at version 1, until Cloyt's databases have it: the todo comments at that code say what goes then. In
+  PostgreSQL, the function `WriteMemoryImageRow` got a parameter for it, so a database used before has the function
+  without one too, which a process of the earlier version still calls until the next one takes over.
 - **A store reads only the rows of the classes it keeps:** the rows of a class it no longer keeps are left as they
   are. Two stores can't use one database, even with classes of their own: the tables' lock is one for the database.
 - **Each SQL layer contributes its schema** through its database's schema contribution, created before the database's
@@ -180,8 +186,8 @@ What .NET's transactions do, verified on .NET 11 with Compze's participants:
   waiting for the load included, until the pool timed out. Found 2026-12-10 by
   `A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory_image`, which runs on a pool of one connection
   (topic 3db0645793aa402fa98d75c7ed524096, "Specify that Compze never holds one connection while waiting for another").
-- **`LoadFromStorage`** reads every row again, and reports a taggregate changed when the state its row holds isn't the state
-  the store held, as the store's serializer and the consumer's options write state: the row's text is compared with what
+- **`LoadFromStorage`** reads every row again, and reports a taggregate changed when its row holds another version than the
+  store held, or when the state its row holds isn't the state the store held, as the store's serializer and the consumer's options write state: the row's text is compared with what
   the store would write for the taggregate it held, and where it differs, the snapshot loaded from it is serialized too, as
   for files (`SnapshotJson.HasSameState`). For what another program changed, such as a restored backup.
 - **`WriteAllToStorage`** writes every row anew, as the consumer's options write the snapshot now, in one transaction of its
@@ -189,13 +195,15 @@ What .NET's transactions do, verified on .NET 11 with Compze's participants:
 
 ## The load cache, 2026-12-07
 
-**A start reads each row's id and snapshot hash, takes from a local MemoryPack cache each snapshot it holds with that
-hash, and reads only the other rows.** Step 3 of the plan on topic 3c9f7b2e637046e1a632db4f258e84e7; the parallel load,
+**A start reads each row's id, version and snapshot hash, takes from a local MemoryPack cache each snapshot it holds with
+that version and hash, and reads only the other rows.** Step 3 of the plan on topic 3c9f7b2e637046e1a632db4f258e84e7; the parallel load,
 step 2, made the cache's format partitioned and the load parallel. Magnus, 2026-12-07: "We are talking about an
 abstraction that by definition loads **everything** into memory on every start. Making that as fast as possible is not
 really an optional feature to such a tool".
 
-- **Keyed by a hash of the content, never a version number.** A database restored from a backup would hand out version
+- **Stamped with a hash of the content, never a version number alone.** The stamp includes the row's `Version`, so that a
+  row whose version alone changed, as by a change and its undoing, is read again, and the cache always holds the row's
+  version. The hash is what tells that the content is the same. A database restored from a backup would hand out version
   numbers again for different content (compze-owner-rep's design, Magnus's go). The same hash means the same JSON, so the
   cached snapshot is right, whatever happened to the database.
 - **The database computes the hash, as a stored generated column**, not the store as it writes:
@@ -214,7 +222,7 @@ really an optional feature to such a tool".
     connection string may not allow. So its layer checks `information_schema.COLUMNS` itself, once per process, and runs
     the `ALTER TABLE` outside any transaction, as MySQL commits the transaction an `ALTER TABLE` runs in.
 - **The load, in one read-committed transaction of its own, under the shared table lock of any load:** `ListAll` reads
-  each row's id, its class's TypeId and its hash; the cache's hits go to the loading threads at once; `ReadRows` reads the rows it
+  each row's id, its class's TypeId, its version and its hash; the cache's hits go to the loading threads at once; `ReadRows` reads the rows it
   missed by id (`= ANY` on PostgreSQL, lists of 1,000 parameters on SQL Server and MySQL), or `ReadAll` reads them all
   when it missed every row. Each row read keeps the hash it was read with, which the cache then stamps it with.
 - **A commit in doubt is safe by construction:** the recovery's reload compares each row's hash with the cache's, so a

@@ -52,7 +52,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
    string GetVocabPath(EntityId id) => Path.Combine(_folder.FullName, "vocab", id.Value.ToString("N")[..2], $"{id.Value}.json");
 
    ///<summary>Writes a vocab's file behind the store's back, as another program would.</summary>
-   void WriteVocabFile(EntityId id, string question, string meaning) => Files.WriteAllText(GetVocabPath(id), SnapshotTexts.GetExpectedSnapshotJson(new StoredVocabSnapshot(id, question, meaning)));
+   void WriteVocabFile(EntityId id, string question, string meaning) => Files.WriteAllText(GetVocabPath(id), TaggregateFileTexts.GetExpectedFileText(new StoredVocabSnapshot(id, question, meaning), version: 1));
 
    IReadOnlyList<EntityId> WrittenSnapshotIds => VocabSnapshotSerializations.GetWrittenIds(TaberuId, NomuId);
 

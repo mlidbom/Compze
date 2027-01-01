@@ -73,8 +73,11 @@ public interface IMemoryImageStateStore
    /// same length and gives it back its last write time isn't seen. And it compares what the serializer writes: where equal states can<br/>
    /// serialize differently, such as a <see cref="HashSet{T}"/> whose order depends on the order its items were added in, a taggregate<br/>
    /// may be reported changed whose state is the same, never the other way round.</remarks>
+   ///<remarks>A load gives each taggregate the <see cref="ITaggregate.Version"/> its storage holds. So after another program has set a<br/>
+   /// storage back to an earlier state, such as by checking out an older commit, a taggregate can have a lower version than before the load.<br/>
+   /// A taggregate whose version alone differs from the one the store held counts as changed too.</remarks>
    ///<remarks>If <paramref name="beforeLoad"/> throws, nothing is reloaded, and the exception comes out of this call.</remarks>
-   ///<returns>Which taggregates the storages held that the store didn't, which they held with another state, and which they no longer hold.</returns>
+   ///<returns>Which taggregates the storages held that the store didn't, which they held with another state or version, and which they no longer hold.</returns>
    StorageChanges LoadFromStorage(Action? beforeLoad = null);
 
    ///<summary>Writes every taggregate's row or file anew, as the store's serializer writes its snapshot now, whether it changed or not: after a<br/>
@@ -107,7 +110,7 @@ public sealed class StorageChanges
    ///<summary>The taggregates the storages held that the store didn't, in no particular order.</summary>
    public IReadOnlyCollection<EntityId> Added { get; }
 
-   ///<summary>The taggregates the storages held with another state than the store did: see <see cref="IMemoryImageStateStore.LoadFromStorage"/>.<br/>
+   ///<summary>The taggregates the storages held with another state or version than the store did: see <see cref="IMemoryImageStateStore.LoadFromStorage"/>.<br/>
    /// In no particular order.</summary>
    public IReadOnlyCollection<EntityId> Changed { get; }
 
