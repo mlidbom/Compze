@@ -40,7 +40,7 @@
          Logging and its Serilog backend have their own version, and so does Compze's serializer, with the serialization
          samples, Compze.Serialization.Testing. So does Compze.SerializedData, what an application declares about its serialized data. -->
     <CompzeInternalsSqlVersion>0.87.0-alpha</CompzeInternalsSqlVersion>
-    <CompzeInternalsLoggingVersion>0.80.0-alpha</CompzeInternalsLoggingVersion>
+    <CompzeInternalsLoggingVersion>0.81.0-alpha</CompzeInternalsLoggingVersion>
     <CompzeInternalsSerializationVersion>0.117.0-alpha</CompzeInternalsSerializationVersion>
     <CompzeSerializedDataVersion>0.4.0-alpha</CompzeSerializedDataVersion>
     <!-- The unit of work, released from there since 0.78.0-alpha, with its hooks for Compze's frameworks in a package of
