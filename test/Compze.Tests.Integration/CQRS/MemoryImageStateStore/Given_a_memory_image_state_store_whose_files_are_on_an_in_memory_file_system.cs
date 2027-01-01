@@ -59,7 +59,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_fi
    void RunInUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
-   static string GetExpectedVocabFile(EntityId id, string question, string meaning, int version) => SnapshotTexts.GetExpectedFileText(new StoredVocabSnapshot(id, question, meaning), version);
+   static string GetExpectedVocabFileText(EntityId id, string question, string meaning, int version) => TaggregateFileTexts.GetExpectedFileText(new StoredVocabSnapshot(id, question, meaning), version);
 
    protected override async Task DisposeAsyncInternal() => await _store.StopEngineAndDisposeAsync();
 
@@ -69,7 +69,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_fi
       [PCT] public void a_consistent_read_still_sees_the_previous_vocab_and_both_previous_indexes()
       {
          RunInUnitOfWork(updater => StoredVocab.Create(updater, VocabId, "taberu"));
-         Files.WriteAllText(VocabFile, GetExpectedVocabFile(VocabId, "", "", version: 1));
+         Files.WriteAllText(VocabFile, GetExpectedVocabFileText(VocabId, "", "", version: 1));
          Invoking(() => Reload()).Must().Throw<IndexOutOfRangeException>();
 
          var byQuestion = _store.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>();
@@ -86,14 +86,14 @@ public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_fi
 
       [PCT] public void the_files_are_the_vocabs_file_alone_in_the_default_layout() => WrittenFilePaths.Must().SequenceEqual([VocabFile]);
 
-      [PCT] public void the_vocabs_file_holds_its_version_and_exactly_what_compzes_serializer_makes_of_its_snapshot() => Files.ReadAllText(VocabFile).Must().Be(GetExpectedVocabFile(VocabId, "taberu", "", version: 1));
+      [PCT] public void the_vocabs_file_holds_its_version_and_exactly_what_compzes_serializer_makes_of_its_snapshot() => Files.ReadAllText(VocabFile).Must().Be(GetExpectedVocabFileText(VocabId, "taberu", "", version: 1));
 
       [PCT] public void nothing_is_written_to_the_disk() => Directory.Exists(_folder.FullName).Must().BeFalse();
 
       [PCT] public async Task a_reload_installs_the_changed_file_only_after_a_consistent_read_returns()
       {
          var store = _store.RootResolver.Resolve<IMemoryImageStateStore>();
-         Files.WriteAllText(VocabFile, GetExpectedVocabFile(VocabId, "taberu", "to eat", version: 2));
+         Files.WriteAllText(VocabFile, GetExpectedVocabFileText(VocabId, "taberu", "to eat", version: 2));
          var loadStarted = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
          var loadReturned = IThreadGate.NewOpen(WaitTimeout.Seconds(10));
          var reloading = Task.RunOnDedicatedThreadAsync(() =>
@@ -137,7 +137,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_fi
 
          public and_its_file_is_changed_behind_the_store_and_the_store_reloads()
          {
-            Files.WriteAllText(VocabFile, GetExpectedVocabFile(VocabId, "taberu", "to eat", version: 2));
+            Files.WriteAllText(VocabFile, GetExpectedVocabFileText(VocabId, "taberu", "to eat", version: 2));
             _reloaded = Reload();
          }
 
@@ -173,7 +173,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_fi
 
       public whose_files_hold_a_vocab_written_before_the_stores_first_use_which_then_gets_it()
       {
-         Files.WriteAllText(VocabFile, GetExpectedVocabFile(VocabId, "nomu", "to drink", version: 2));
+         Files.WriteAllText(VocabFile, GetExpectedVocabFileText(VocabId, "nomu", "to drink", version: 2));
          _loadedVocab = Reader.Get<StoredVocab>(VocabId);
       }
 
@@ -190,7 +190,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_fi
 
       public when_a_power_loss_tore_the_journal_of_a_commit()
       {
-         Files.WriteAllText(TemporaryFile, GetExpectedVocabFile(VocabId, "taberu", "to eat", version: 2));
+         Files.WriteAllText(TemporaryFile, GetExpectedVocabFileText(VocabId, "taberu", "to eat", version: 2));
          Files.WriteAllText(Journal, new string('\0', 200));
          _failure = Invoking(() => Reader.TryGet(VocabId, out StoredVocab? _)).Must().Throw<InvalidOperationException>().Which;
       }

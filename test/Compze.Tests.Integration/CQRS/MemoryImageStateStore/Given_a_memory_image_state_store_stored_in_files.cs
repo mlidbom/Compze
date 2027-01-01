@@ -89,7 +89,7 @@ public partial class Given_a_memory_image_state_store_stored_in_files : Universa
 
    const string LockedFolderReplacementSkipReason = "Only on Unix can a program replace the store's own folder while the store holds the lock in it.";
 
-   static string GetExpectedVocabFile(EntityId id, string question, string meaning, int version) => SnapshotTexts.GetExpectedFileText(new StoredVocabSnapshot(id, question, meaning), version);
+   static string GetExpectedVocabFileText(EntityId id, string question, string meaning, int version) => TaggregateFileTexts.GetExpectedFileText(new StoredVocabSnapshot(id, question, meaning), version);
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -105,7 +105,7 @@ public partial class Given_a_memory_image_state_store_stored_in_files : Universa
          VocabFiles.Must().SequenceEqual([Path.GetRelativePath(VocabFolder.FullName, DefaultVocabPath)]);
 
       [PCT] public void the_file_holds_the_vocabs_version_and_exactly_what_compzes_serializer_makes_of_its_snapshot_in_utf8_without_a_byte_order_mark() =>
-         File.ReadAllBytes(DefaultVocabPath).Must().SequenceEqual(Encoding.UTF8.GetBytes(GetExpectedVocabFile(VocabId, "taberu", "", version: 1)));
+         File.ReadAllBytes(DefaultVocabPath).Must().SequenceEqual(Encoding.UTF8.GetBytes(GetExpectedVocabFileText(VocabId, "taberu", "", version: 1)));
 
       [PCT] public void the_file_ends_its_lines_in_LF_alone_so_its_bytes_are_the_same_on_every_system() =>
          File.ReadAllText(DefaultVocabPath).Must().Contain("\n").NotContain("\r");
@@ -141,7 +141,7 @@ public partial class Given_a_memory_image_state_store_stored_in_files : Universa
       {
          public and_a_unit_of_work_changes_its_meaning() => RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat"));
 
-         [PCT] public void the_file_holds_the_new_meaning_and_version_2() => File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabFile(VocabId, "taberu", "to eat", version: 2));
+         [PCT] public void the_file_holds_the_new_meaning_and_version_2() => File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabFileText(VocabId, "taberu", "to eat", version: 2));
 
          public class and_the_store_then_reloads_from_its_files : and_a_unit_of_work_changes_its_meaning
          {
@@ -157,12 +157,12 @@ public partial class Given_a_memory_image_state_store_stored_in_files : Universa
       {
          public and_another_program_writes_its_file_otherwise_and_the_store_writes_every_taggregate_anew()
          {
-            File.WriteAllText(DefaultVocabPath, SnapshotTexts.SerializeWithAlternateFormatting(new StoredVocabSnapshot(VocabId, "taberu", ""), version: 1));
+            File.WriteAllText(DefaultVocabPath, TaggregateFileTexts.SerializeWithAlternateFormatting(new StoredVocabSnapshot(VocabId, "taberu", ""), version: 1));
             Store.RootResolver.Resolve<IMemoryImageStateStore>().WriteAllToStorage();
          }
 
          [PCT] public void the_file_again_holds_the_vocabs_version_and_exactly_what_compzes_serializer_makes_of_its_snapshot_in_utf8_without_a_byte_order_mark() =>
-            File.ReadAllBytes(DefaultVocabPath).Must().SequenceEqual(Encoding.UTF8.GetBytes(GetExpectedVocabFile(VocabId, "taberu", "", version: 1)));
+            File.ReadAllBytes(DefaultVocabPath).Must().SequenceEqual(Encoding.UTF8.GetBytes(GetExpectedVocabFileText(VocabId, "taberu", "", version: 1)));
 
          [PCT] public void the_stores_own_folder_again_holds_no_temporary_file_or_journal() => MetadataFilesExcludingLockAndMarker.Must().BeEmpty();
 
@@ -196,7 +196,7 @@ public partial class Given_a_memory_image_state_store_stored_in_files : Universa
                     }))
               .Must().Throw<TransactionAbortedException>();
 
-         [PCT] public void the_file_still_holds_the_meaning_committed_before() => File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabFile(VocabId, "taberu", "", version: 1));
+         [PCT] public void the_file_still_holds_the_meaning_committed_before() => File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabFileText(VocabId, "taberu", "", version: 1));
 
          [PCT] public void the_stores_own_folder_holds_no_temporary_file() => MetadataFilesExcludingLockAndMarker.Must().BeEmpty();
       }
@@ -224,7 +224,7 @@ public partial class Given_a_memory_image_state_store_stored_in_files : Universa
          public void the_reader_gets_the_meaning_committed_before() => Reader.Get<StoredVocab>(VocabId).Meaning.Must().Be("");
 
          [PCT(Skip = LockedFolderReplacementSkipReason, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(IsNonWindows))]
-         public void the_file_still_holds_the_meaning_committed_before() => File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabFile(VocabId, "taberu", "", version: 1));
+         public void the_file_still_holds_the_meaning_committed_before() => File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabFileText(VocabId, "taberu", "", version: 1));
       }
 
       ///<summary>The files are a transaction's one durable participant, so a transaction that has another, as a SQL Server connection<br/>
@@ -249,7 +249,7 @@ public partial class Given_a_memory_image_state_store_stored_in_files : Universa
 
          [PCT] public void the_reader_gets_the_meaning_committed_before() => Reader.Get<StoredVocab>(VocabId).Meaning.Must().Be("");
 
-         [PCT] public void the_file_still_holds_the_meaning_committed_before() => File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabFile(VocabId, "taberu", "", version: 1));
+         [PCT] public void the_file_still_holds_the_meaning_committed_before() => File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabFileText(VocabId, "taberu", "", version: 1));
 
          [PCT] public void the_stores_own_folder_holds_no_temporary_file() => MetadataFilesExcludingLockAndMarker.Must().BeEmpty();
       }
@@ -279,14 +279,14 @@ public partial class Given_a_memory_image_state_store_stored_in_files : Universa
          public void the_reader_gets_the_meaning_committed_before() => Reader.Get<StoredVocab>(VocabId).Meaning.Must().Be("");
 
          [PCT(Skip = LockedFolderReplacementSkipReason, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(IsNonWindows))]
-         public void the_file_still_holds_the_meaning_committed_before() => File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabFile(VocabId, "taberu", "", version: 1));
+         public void the_file_still_holds_the_meaning_committed_before() => File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabFileText(VocabId, "taberu", "", version: 1));
 
          [PCT(Skip = LockedFolderReplacementSkipReason, SkipType = typeof(Given_a_memory_image_state_store_stored_in_files), SkipUnless = nameof(IsNonWindows))]
          public void once_the_file_is_gone_a_unit_of_work_changing_it_commits()
          {
             File.Delete(MetadataFolder);
             RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to drink"));
-            File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabFile(VocabId, "taberu", "to drink", version: 2));
+            File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabFileText(VocabId, "taberu", "to drink", version: 2));
          }
       }
    }
@@ -324,7 +324,7 @@ public partial class Given_a_memory_image_state_store_stored_in_files : Universa
       public when_a_crash_left_a_journal_and_the_temporary_file_it_renames()
       {
          Directory.CreateDirectory(MetadataFolder);
-         File.WriteAllText(Path.Combine(MetadataFolder, "1.being-written"), GetExpectedVocabFile(VocabId, "taberu", "to eat", version: 2));
+         File.WriteAllText(Path.Combine(MetadataFolder, "1.being-written"), GetExpectedVocabFileText(VocabId, "taberu", "to eat", version: 2));
          var journal = new { Renames = new[] { new { From = Path.Combine(".state-store", "1.being-written"), To = Path.GetRelativePath(_folder.FullName, DefaultVocabPath) } }, Deletions = Array.Empty<string>() };
          File.WriteAllText(Path.Combine(MetadataFolder, "1.journal"), JsonSerializer.Serialize(journal));
       }
@@ -334,7 +334,7 @@ public partial class Given_a_memory_image_state_store_stored_in_files : Universa
       [PCT] public void once_the_store_has_started_the_vocabs_file_is_in_place()
       {
          _ = Reader.Get<StoredVocab>(VocabId);
-         File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabFile(VocabId, "taberu", "to eat", version: 2));
+         File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabFileText(VocabId, "taberu", "to eat", version: 2));
       }
 
       [PCT] public void once_the_store_has_started_its_own_folder_holds_no_file()
@@ -349,7 +349,7 @@ public partial class Given_a_memory_image_state_store_stored_in_files : Universa
       public when_a_crash_left_temporary_files_and_no_journal()
       {
          Directory.CreateDirectory(MetadataFolder);
-         File.WriteAllText(Path.Combine(MetadataFolder, "1.being-written"), GetExpectedVocabFile(VocabId, "taberu", "to eat", version: 2));
+         File.WriteAllText(Path.Combine(MetadataFolder, "1.being-written"), GetExpectedVocabFileText(VocabId, "taberu", "to eat", version: 2));
          File.WriteAllText(Path.Combine(MetadataFolder, "1.journal-being-written"), "{\"Renames\":[");
       }
 
@@ -379,7 +379,7 @@ public partial class Given_a_memory_image_state_store_stored_in_files : Universa
       public when_a_program_wrote_a_vocabs_file_with_a_byte_order_mark_before_its_json()
       {
          Directory.CreateDirectory(Path.GetDirectoryName(DefaultVocabPath)!);
-         File.WriteAllText(DefaultVocabPath, GetExpectedVocabFile(VocabId, "taberu", "to eat", version: 2), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+         File.WriteAllText(DefaultVocabPath, GetExpectedVocabFileText(VocabId, "taberu", "to eat", version: 2), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
       }
 
       [PCT] public void a_store_started_on_the_folder_has_the_vocab() => Reader.Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
@@ -393,8 +393,8 @@ public partial class Given_a_memory_image_state_store_stored_in_files : Universa
       {
          _otherFile = Path.Combine(VocabFolder.FullName, "copy.json");
          Directory.CreateDirectory(Path.GetDirectoryName(DefaultVocabPath)!);
-         File.WriteAllText(DefaultVocabPath, GetExpectedVocabFile(VocabId, "taberu", "", version: 1));
-         File.WriteAllText(_otherFile, GetExpectedVocabFile(VocabId, "taberu", "", version: 1));
+         File.WriteAllText(DefaultVocabPath, GetExpectedVocabFileText(VocabId, "taberu", "", version: 1));
+         File.WriteAllText(_otherFile, GetExpectedVocabFileText(VocabId, "taberu", "", version: 1));
       }
 
       [PCT] public void the_store_fails_at_its_first_use_naming_both_files() =>

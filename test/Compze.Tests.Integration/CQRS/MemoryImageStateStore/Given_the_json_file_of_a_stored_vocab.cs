@@ -46,14 +46,14 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
    {
       var vocab = CreateUnstoredVocab(EntityId.New(), "nomu");
       vocab.ChangeMeaning("to drink");
-      _files.GetFileText(vocab).Must().Be(SnapshotTexts.GetExpectedFileText(vocab.TakeSnapshot(), version: 2));
+      _files.GetFileText(vocab).Must().Be(TaggregateFileTexts.GetExpectedFileText(vocab.TakeSnapshot(), version: 2));
    }
 
    [XF] public void DeserializeTaggregate_restores_the_version_the_text_holds() =>
-      _files.DeserializeTaggregate(typeof(StoredVocab), SnapshotTexts.GetExpectedFileText(_vocab.TakeSnapshot(), version: 7)).Version.Must().Be(7);
+      _files.DeserializeTaggregate(typeof(StoredVocab), TaggregateFileTexts.GetExpectedFileText(_vocab.TakeSnapshot(), version: 7)).Version.Must().Be(7);
 
    [XF] public void DeserializeTaggregate_restores_a_vocab_whose_text_holds_no_version_at_version_1() =>
-      _files.DeserializeTaggregate(typeof(StoredVocab), SnapshotTexts.GetFileTextWithoutVersion(_vocab.TakeSnapshot())).Version.Must().Be(1);
+      _files.DeserializeTaggregate(typeof(StoredVocab), TaggregateFileTexts.GetFileTextWithoutVersion(_vocab.TakeSnapshot())).Version.Must().Be(1);
 
    [XF] public void DeserializeTaggregate_rejects_an_unknown_member_naming_how_to_declare_it_removed() =>
       Invoking(() => _files.DeserializeTaggregate(typeof(StoredVocab), CreateFileWithMember("Misspelled", "to eat").ToJsonString()))

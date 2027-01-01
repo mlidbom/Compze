@@ -1,12 +1,15 @@
 using System.Diagnostics;
 using Compze.Abstractions;
+using Compze.DependencyInjection;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.Testing;
 using Compze.Teventive.MemoryImageStateStore;
+using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Common.Teventive;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
@@ -15,18 +18,13 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
    int VocabVersion => GetReader(MemoryImage).Get<StoredVocab>(VocabId).Version;
 
    ///<summary>Changes the vocab's meaning in a unit of work, and returns the version of the tevent it publishes.</summary>
-   int ChangeVocabMeaning(string meaning)
+   int ChangeVocabMeaning(string meaning) => MemoryImage.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
    {
-      var teventVersion = 0;
-      RunInUnitOfWork(MemoryImage, taggregates =>
-      {
-         var vocab = taggregates.GetForUpdate<StoredVocab>(VocabId);
-         var published = new PublishedTeventRecorder(vocab);
-         vocab.ChangeMeaning(meaning);
-         teventVersion = published.All.Single().Tevent.TaggregateVersion;
-      });
-      return teventVersion;
-   }
+      var vocab = unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdate<StoredVocab>(VocabId);
+      var published = new PublishedTeventRecorder(vocab);
+      vocab.ChangeMeaning(meaning);
+      return published.All.Single().Tevent.TaggregateVersion;
+   });
 
    public class after_a_unit_of_work_adds_a_vocab_and_another_changes_its_meaning : Given_a_memory_image_state_store_stored_in_the_domain_database
    {

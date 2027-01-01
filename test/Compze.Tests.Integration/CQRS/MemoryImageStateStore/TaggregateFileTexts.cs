@@ -9,7 +9,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// Compze's serializer of snapshots writes, and what another program might write of the same state, and the snapshots a text holds.<br/>
 /// Written out here, so that a specification verifies the stored format. Newtonsoft's <c>JsonConvert.ToString</c> writes each text as<br/>
 /// Compze's serializer escapes it, as an oracle independent of it.</summary>
-static class SnapshotTexts
+static class TaggregateFileTexts
 {
    ///<summary>The text the store writes of <paramref name="snapshot"/>, of a vocab at <paramref name="version"/>.</summary>
    internal static string GetExpectedFileText(StoredVocabSnapshot snapshot, int version) =>

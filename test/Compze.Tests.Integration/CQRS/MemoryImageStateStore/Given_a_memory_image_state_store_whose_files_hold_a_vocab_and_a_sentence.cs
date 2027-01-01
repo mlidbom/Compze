@@ -80,23 +80,23 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
    string SentenceFile => Path.Combine(_folder.FullName, "sentences", SentenceId.Value.ToString("N")[..2], $"{SentenceId.Value}.json");
 
    ///<summary>Writes a vocab's file, as the store would write it of a vocab at version 1: what the store loads when it is first used or reloads.</summary>
-   void WriteVocabFile(EntityId id, string question, string meaning) => Files.WriteAllText(GetVocabPath(id), SnapshotTexts.GetExpectedFileText(new StoredVocabSnapshot(id, question, meaning), version: 1));
+   void WriteVocabFile(EntityId id, string question, string meaning) => Files.WriteAllText(GetVocabPath(id), TaggregateFileTexts.GetExpectedFileText(new StoredVocabSnapshot(id, question, meaning), version: 1));
 
-   void WriteSentenceFile(string text) => Files.WriteAllText(SentenceFile, SnapshotTexts.GetExpectedFileText(new StoredSentenceSnapshot(SentenceId, text), version: 1));
+   void WriteSentenceFile(string text) => Files.WriteAllText(SentenceFile, TaggregateFileTexts.GetExpectedFileText(new StoredSentenceSnapshot(SentenceId, text), version: 1));
 
    ///<summary>Writes a vocab's file as another program would, not indented: the same state as <see cref="WriteVocabFile"/> writes,<br/>
    /// written otherwise.</summary>
    void WriteVocabFileWithAlternateFormatting(EntityId id, string question, string meaning) =>
-      Files.WriteAllText(GetVocabPath(id), SnapshotTexts.SerializeWithAlternateFormatting(new StoredVocabSnapshot(id, question, meaning), version: 1));
+      Files.WriteAllText(GetVocabPath(id), TaggregateFileTexts.SerializeWithAlternateFormatting(new StoredVocabSnapshot(id, question, meaning), version: 1));
 
-   static string GetExpectedVocabFile(StoredVocabSnapshot snapshot) => SnapshotTexts.GetExpectedFileText(snapshot, version: 1);
+   static string GetExpectedVocabFileText(StoredVocabSnapshot snapshot) => TaggregateFileTexts.GetExpectedFileText(snapshot, version: 1);
 
    ///<summary>The vocabs the vocab files hold.</summary>
    IReadOnlyList<StoredVocabSnapshot> StoredVocabs =>
       [..Files.Paths.Where(it => it.StartsWith(VocabFolder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-              .Select(it => SnapshotTexts.ReadVocab(Files.ReadAllText(it)))];
+              .Select(it => TaggregateFileTexts.ReadVocab(Files.ReadAllText(it)))];
 
-   string StoredSentenceText => SnapshotTexts.ReadSentence(Files.ReadAllText(SentenceFile)).Text;
+   string StoredSentenceText => TaggregateFileTexts.ReadSentence(Files.ReadAllText(SentenceFile)).Text;
 
    ///<summary>Every file but the store's open marker, sorted, so that a specification can compare them with the files it expects.</summary>
    IReadOnlyList<string> SortedPaths => [..Files.Paths.Where(it => !StoreLockAndMarkerFiles.IsLockOrMarkerFile(it)).Order(StringComparer.OrdinalIgnoreCase)];
@@ -344,7 +344,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
          _reloaded = MemoryImageStateStore.LoadFromStorage();
       }
 
-      [PCT] public void the_file_holds_other_text_than_the_store_writes() => Files.ReadAllText(GetVocabPath(VocabId)).Must().NotBe(GetExpectedVocabFile(new StoredVocabSnapshot(VocabId, "taberu", "to eat")));
+      [PCT] public void the_file_holds_other_text_than_the_store_writes() => Files.ReadAllText(GetVocabPath(VocabId)).Must().NotBe(GetExpectedVocabFileText(new StoredVocabSnapshot(VocabId, "taberu", "to eat")));
       [PCT] public void the_reload_reports_nothing_changed() => _reloaded.Changed.Must().BeEmpty();
    }
 
@@ -362,10 +362,10 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       }
 
       [PCT] public void the_vocabs_file_holds_its_version_and_exactly_what_compzes_serializer_makes_of_its_snapshot() =>
-         Files.ReadAllText(GetVocabPath(VocabId)).Must().Be(GetExpectedVocabFile(new StoredVocabSnapshot(VocabId, "taberu", "to eat")));
+         Files.ReadAllText(GetVocabPath(VocabId)).Must().Be(GetExpectedVocabFileText(new StoredVocabSnapshot(VocabId, "taberu", "to eat")));
 
       [PCT] public void the_sentences_file_holds_its_version_and_exactly_what_compzes_serializer_makes_of_its_snapshot() =>
-         Files.ReadAllText(SentenceFile).Must().Be(SnapshotTexts.GetExpectedFileText(new StoredSentenceSnapshot(SentenceId, "taberu yo"), version: 1));
+         Files.ReadAllText(SentenceFile).Must().Be(TaggregateFileTexts.GetExpectedFileText(new StoredSentenceSnapshot(SentenceId, "taberu yo"), version: 1));
 
       [PCT] public void no_file_but_the_vocabs_and_the_sentences_is_left() => SortedPaths.Must().SequenceEqual(Sorted(GetVocabPath(VocabId), SentenceFile));
       [PCT] public void the_reader_gets_the_vocab_as_before() => new { CommittedVocab.Question, CommittedVocab.Meaning }.Must().DeepEqual(new { Question = "taberu", Meaning = "to eat" });
