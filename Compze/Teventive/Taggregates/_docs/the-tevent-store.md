@@ -69,8 +69,6 @@ as after a restart.
 - **The LocalTessagingEngine** delivers the users' tevents to the handlers `UserHandlers.Declare` declares: see
   [Where the tevents go](taggregate-stores.md#where-the-tevents-go).
 
-A user's `Version`, in the tevent store, counts the tevents of its history.
-
 ## A taggregate that reads another
 
 A taggregate can read another one, such as an invoice its customer. Its class is declared by a registration that takes the
