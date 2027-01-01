@@ -11,7 +11,7 @@ public static class TaggregateRowsBuilderMemoryPackExtensions
    extension(TaggregateRowsBuilder @this)
    {
       ///<summary>Has the store start from a cache of the snapshots its rows held at an earlier start, stored with MemoryPack in <paramref name="folder"/>,<br/>
-      /// so that a start reads each row's id and the hash of its snapshot, and the snapshots of only the rows that are new or changed since.</summary>
+      /// so that a start reads each row's id, version and snapshot hash, and the snapshots of only the rows that are new or changed since.</summary>
       ///<remarks>Each class's snapshot type must be one MemoryPack serializes, such as a <c>[MemoryPackable]</c> class: asserted where the store<br/>
       /// is composed. Mark each <see cref="EntityId"/> member <c>[MemoryPackAllowSerialize]</c> so MemoryPack's source generator accepts it.<br/>
       /// The cache writes it as its <see cref="Guid"/>. An <see cref="ImmutableValueEqualityList{T}"/> member needs no attribute, even for<br/>

@@ -28,12 +28,12 @@ public interface ITaggregateJsonFiles
    /// declared for it, so an instance of a class derived from a class the store persists throws too.</summary>
    string GetPath(ITaggregate taggregate);
 
-   ///<summary>The text the store would write for the current state of <paramref name="taggregate"/>, using its registered serializer.<br/>
+   ///<summary>The text the store would write for the current state and version of <paramref name="taggregate"/>, using its registered serializer.<br/>
    /// Encoding the result as UTF-8 gives the exact file bytes. The file need not exist.</summary>
    string GetFileText(ITaggregate taggregate);
 
-   ///<summary>Restores a new instance of <paramref name="taggregateClass"/> from <paramref name="text"/> using the store's serializer<br/>
-   /// and its factory for that class. The class can come from <see cref="TaggregateFileIdentity.Class"/> when reading a version from source control.<br/>
+   ///<summary>Restores a new instance of <paramref name="taggregateClass"/> from <paramref name="text"/>, at the version the text holds, using the<br/>
+   /// store's serializer and its factory for that class. The class can come from <see cref="TaggregateFileIdentity.Class"/> when reading a version from source control.<br/>
    /// Reading the text leaves the store and its files untouched.</summary>
    ///<remarks>The same snapshot rules apply as when loading a file, including <see cref="RemovedMembersAttribute"/> for members<br/>
    /// removed since the text was written. Both this and <see cref="GetFileText"/> require a class the store is declared to persist in files.</remarks>

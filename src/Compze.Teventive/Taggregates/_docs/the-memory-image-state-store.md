@@ -41,10 +41,12 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
   `users/<the first two hex digits of its id>/<its id>.json`. Declared with no folder, `Taggregate(User.Empty)`, the folder is
   named by the GUID `User` is mapped to in the type map, such as `12c90a36-c746-4abc-9073-05cbef8a9cf1`, so that renaming
   or moving the class changes no path. A name of the folder's own suits files that people read by their paths, as in
-  version control. The file holds the snapshot as Compze's serializer writes it:
+  version control. The file holds the snapshot as Compze's serializer writes it, and the user's `Version`, as
+  `"$version"`:
 
   ```json
   {
+    "$version": 1,
     "Id": "153b0d41-7581-467f-9914-4f502bc6acee",
     "Email": "ada@example.com"
   }
@@ -56,8 +58,8 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
   and on which thread: otherwise the store loads at its first use, on that use's thread.
 
 ## Stored in tables
-In the domain database's tables, a row for each taggregate holds its class, by the class's type identity, and its
-snapshot:
+In the domain database's tables, a row for each taggregate holds its class, by the class's type identity, its `Version`,
+and its snapshot:
 
 [!code-csharp[](taggregate-stores.cs#stored-in-tables)]
 
@@ -173,7 +175,6 @@ store directly.
 - **A commit that fails after its journal is written stops the process,** with `Environment.FailFast`, and the next start
   finishes the commit from the journal. The files are written, not flushed to the disk: a commit outlives the process,
   not the machine losing its power.
-- **A user's `Version` counts its changes since the store loaded it.** Each load restores it at version 1.
 
 ## Starting from a cache
 
@@ -191,7 +192,7 @@ store writes it anew whenever a start finds it out of date.
 - **Stored in files:** `files => files.UseMemoryPackCache().Taggregate(User.Empty, folder: "users")` stores the cache in the
   store's own folder. A start reads only the files that are new, or whose length or last write time changed since.
 - **Stored in tables:** `database => database.UseMemoryPackCache(new DirectoryInfo(cacheFolder)).Taggregate(User.Empty)`
-  stores the cache in a folder of the store's own on the application's machine. A start reads each row's id and the hash
-  of its snapshot, takes from the cache each snapshot it holds with that hash, and reads only the other rows. The
+  stores the cache in a folder of the store's own on the application's machine. A start reads each row's id, its version
+  and the hash of its snapshot, takes from the cache each snapshot it holds with them, and reads only the other rows. The
   database computes the hash whenever a row is written, so a row that changed by any means, such as a restored backup or
   a change by hand, is read, never taken from the cache as it was.

@@ -62,7 +62,8 @@ and uses it:
 [!code-csharp[](taggregates.cs#using)]
 
 Publishing a tevent applies it at once. The user's `Version` counts its changes: 1 when it is created, and one more for
-each tevent it publishes.
+each tevent it publishes. Every [taggregate store](taggregate-stores.md) persists it, so of two versions of a user, the
+higher is the newer.
 
 Each tevent is stamped when it is published, with `UtcTimeStamp`: the time by the clock of the container that built the
 taggregate, its `TimeProvider`, in whole microseconds. An applier may read it. A test that registers a
