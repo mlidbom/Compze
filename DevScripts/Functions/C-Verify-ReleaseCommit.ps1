@@ -11,6 +11,7 @@ Function C-Verify-ReleaseCommit {
     the builds reported no warnings.
 
     A server error from GitHub's API while waiting, such as an HTTP 502, doesn't end the wait unless it lasts for minutes.
+    Once the run has completed, waits up to five minutes for GitHub's list of the commit's runs to show it as completed.
     .PARAMETER Branch
     The pushed branch to verify. Defaults to the branch in the checkout the module was imported from.
     .PARAMETER RunId
@@ -53,6 +54,7 @@ Function C-Verify-ReleaseCommit {
     if ($RunId) {
         Write-Host "Verifying release commit $commit, waiting for https://github.com/$repository/actions/runs/$RunId"
         Wait-CiRunCompletion $repository $RunId
+        Wait-CompletedCiRunInList $repository $RunId
         $verification = Get-CiVerification $repository $commit
     }
 
@@ -96,6 +98,23 @@ function Wait-CiRunCompletion([string]$Repository, [long]$RunId) {
         if ($status -eq 'completed') { return }
         Start-Sleep -Seconds 15
     }
+}
+
+# GitHub's list of a commit's runs, which Get-CiVerification reads, can lag behind the run itself: on 2027-01-01 it lacked a run
+# that had just passed, and the commit failed its verification. Create Releases and CI on main look for the run in the same list,
+# without waiting. So this waits for the list, rather than judge the run by its id, which would pass the failure on to them.
+function Wait-CompletedCiRunInList([string]$Repository, [long]$RunId) {
+    $run = Get-CiRun $Repository $RunId
+    $minutes = 5
+    $secondsBetweenReads = 5
+    for ($seconds = 0; $seconds -le $minutes * 60; $seconds += $secondsBetweenReads) {
+        $listed = Get-CommitCiRuns $Repository $run.Commit | Where-Object { $_.Id -eq $RunId -and !(Test-PendingCiRun $_) }
+        if ($listed) { return }
+        Start-Sleep -Seconds $secondsBetweenReads
+    }
+    throw "$($run.Url) completed with the conclusion $($run.Conclusion), but GitHub's list of the CI runs of commit $($run.Commit) " +
+          "still lacks it, or has it as unfinished, after $minutes minutes. Create Releases reads the same list, so the commit isn't verified yet. " +
+          "Run C-Verify-ReleaseCommit again later."
 }
 
 # Writes how many warnings the builds of a CI run's jobs reported, and each of them once, with the path of the job's checkout

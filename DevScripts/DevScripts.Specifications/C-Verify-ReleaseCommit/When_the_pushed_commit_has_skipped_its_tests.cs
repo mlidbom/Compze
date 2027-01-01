@@ -9,10 +9,11 @@ namespace DevScripts.Specifications.C_Verify_ReleaseCommit;
 public abstract class When_the_pushed_commit_has_skipped_its_tests : ScenarioSpecification<ScenarioRepository, ScriptRun>
 {
    protected virtual string EarlierRun => "passed";
+   protected virtual string NewRunInGitHubsList => "completed";
    protected virtual string Verify => "C-Verify-ReleaseCommit -Branch main";
 
    protected override ScriptRun Run(ScenarioRepository repository) =>
-      repository.RunDevScriptsCommand($"$env:EARLIER_RUN = '{EarlierRun}'; {Verify}", "StandInForGitHub.ps1");
+      repository.RunDevScriptsCommand($"$env:EARLIER_RUN = '{EarlierRun}'; $env:NEW_RUN_IN_THE_LIST = '{NewRunInGitHubsList}'; {Verify}", "StandInForGitHub.ps1");
 
    /// <summary>A memory commit leaves everything CI tests unchanged.</summary>
    public class and_only_a_memory_changed : When_the_pushed_commit_has_skipped_its_tests
@@ -81,5 +82,32 @@ public abstract class When_the_pushed_commit_has_skipped_its_tests : ScenarioSpe
 
       [XF] public void it_starts_full_CI_and_verifies_the_new_run() =>
          Outcome.Must().Satisfy(it => it.ExitCode == 0 && it.PrintedText.Contains("actions/runs/3 ran succeeded", StringComparison.Ordinal));
+
+      /// <summary>As on 2027-01-01, GitHub's list of the commit's runs lacks the new run for a while after that run has completed.</summary>
+      public class and_GitHubs_list_lacks_the_completed_run_at_first : and_a_script_changed
+      {
+         protected override string NewRunInGitHubsList => "missing at first";
+
+         [XF] public void it_waits_for_the_list_then_verifies_the_new_run() =>
+            Outcome.Must().Satisfy(it => it.ExitCode == 0 && it.PrintedText.Contains("actions/runs/3 ran succeeded", StringComparison.Ordinal));
+      }
+
+      public class and_GitHubs_list_has_the_completed_run_in_progress_at_first : and_a_script_changed
+      {
+         protected override string NewRunInGitHubsList => "in progress at first";
+
+         [XF] public void it_waits_for_the_list_then_verifies_the_new_run() =>
+            Outcome.Must().Satisfy(it => it.ExitCode == 0 && it.PrintedText.Contains("actions/runs/3 ran succeeded", StringComparison.Ordinal));
+      }
+
+      public class but_GitHubs_list_never_contains_the_completed_run : and_a_script_changed
+      {
+         protected override string NewRunInGitHubsList => "missing";
+
+         [XF] public void it_rejects_verification_naming_the_run_its_conclusion_and_the_list() =>
+            Outcome.Must().Satisfy(it => it.ExitCode == 1
+                                      && it.PrintedText.Contains("https://github.com/mlidbom/Compze/actions/runs/3 completed with the conclusion success, but GitHub's list", StringComparison.Ordinal)
+                                      && !it.PrintedText.Contains("No CI run covers", StringComparison.Ordinal));
+      }
    }
 }
