@@ -1,12 +1,10 @@
 using System.Data.Common;
-using System.Globalization;
 using Compze.Abstractions;
 using Compze.Internals.Sql.Common.Commands;
 using Compze.Internals.Sql.Common.ProcessLocks;
 using Compze.Internals.Sql.MySql.Commands;
 using Compze.Internals.Sql.MySql.Connections;
 using Compze.Internals.Sql.MySql.Schema;
-using Compze.Internals.TransactionsBX;
 using Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 using Compze.Threading;
 using Compze.Threading.Tasks;
@@ -26,7 +24,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 
    readonly MySqlSqlLayerSchemaManager _schemaManager;
    readonly IDatabaseProcessLocks _processLocks;
-   readonly RunOnce _versionColumnCreation = new();
+   readonly VersionColumnCreation _versionColumnCreation;
 
    internal MySqlMemoryImageStateStoreSqlLayer(IMySqlConnectionPool connectionPool, MySqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks)
    {
@@ -34,6 +32,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _loadConnectionPool = connectionPool.CreateDedicatedPool(IMemoryImageStateStoreSqlLayer.LoadConnectionApplicationName, maxPoolSize: 1);
       _schemaManager = schemaManager;
       _processLocks = processLocks;
+      _versionColumnCreation = new VersionColumnCreation(_loadConnectionPool);
    }
 
    public IAsyncDisposable? TryTakeTablesLock(string purpose, WaitTimeout waitTimeout, Action<Exception> onLockLost, Action<long> onOwnershipAcquired) =>
@@ -92,20 +91,10 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    }
 
    ///<summary>Creates the schema at the first use, and adds the version's column to a table created before rows held the version.</summary>
-   ///<remarks>The column is checked for here, rather than in the schema's SQL: MySQL has no <c>ADD COLUMN IF NOT EXISTS</c>, and a conditional<br/>
-   /// in SQL would need a procedure, which each consumer's database user would need privileges to create, or a user variable, which a<br/>
-   /// connection string may not allow. Outside any transaction, since MySQL commits the transaction an <c>ALTER TABLE</c> runs in. Only one<br/>
-   /// memory image at a time uses the tables, holding their lock as it loads, so no other adds the column meanwhile.</remarks>
    void EnsureSchemaInitialized()
    {
-      //todo: Remove this method, and the SQL it runs, once Cloyt's databases have the column: see the todo in
-      //   MsSqlMemoryImageStateStoreSqlLayer.Schema.cs. The loads then call MySqlSqlLayerSchemaManager.EnsureSchemaInitialized, as the other layers' do.
       _schemaManager.EnsureSchemaInitialized();
-      _versionColumnCreation.RunIfFirstCall(() => TransactionScopeBX.SuppressAmbient(() =>
-      {
-         if(Convert.ToInt64(_loadConnectionPool.ExecuteScalar(CountVersionColumnsSql), CultureInfo.InvariantCulture) == 0)
-            _loadConnectionPool.ExecuteNonQuery(AddVersionColumnSql);
-      }));
+      _versionColumnCreation.EnsureColumnExists();
    }
 
    ///<remarks>In commands of at most <see cref="IdsPerCommand"/> ids each, so that no command's text grows with the store.</remarks>

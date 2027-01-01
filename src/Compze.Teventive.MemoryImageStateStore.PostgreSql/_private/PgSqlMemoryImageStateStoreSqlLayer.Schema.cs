@@ -11,6 +11,23 @@ partial class PgSqlMemoryImageStateStoreSqlLayer
 
    const string VersionColumn = $"{Schema.Version} INTEGER NOT NULL DEFAULT {Schema.InitialVersion}";
 
+   ///<summary>Adds the version's column to a table created before rows held the version.</summary>
+   ///<remarks>Checks for the column first, since <c>ALTER TABLE</c> locks the table against every other use even when<br/>
+   /// <c>ADD COLUMN IF NOT EXISTS</c> finds the column there, so each start would wait for the units of work that write it.</remarks>
+   //todo: Remove this statement once Cloyt's databases have the column: see the todo in MsSqlMemoryImageStateStoreSqlLayer.Schema.cs.
+   //   Also remove the WriteMemoryImageRow overload without a version, which those databases then still have and nothing calls.
+   const string AddMissingVersionColumnStatement =
+      $"""
+       DO $add$
+       BEGIN
+          IF NOT EXISTS (SELECT 1 FROM pg_attribute
+                         WHERE attrelid = '{Schema.TaggregateTable}'::regclass AND attname = lower('{Schema.Version}') AND NOT attisdropped) THEN
+             ALTER TABLE {Schema.TaggregateTable} ADD COLUMN {VersionColumn};
+          END IF;
+       END;
+       $add$
+       """;
+
    ///<summary>The statements that create the store's tables, each run as a command of its own.</summary>
    ///<remarks>WriteMemoryImageRow had no parameter for the version before rows held it. A database that was used then has that function<br/>
    /// too, as another overload, and keeps it: a process running the earlier version of Compze until this one takes over still calls it.</remarks>
@@ -30,20 +47,7 @@ partial class PgSqlMemoryImageStateStoreSqlLayer
            {SnapshotHashColumn}
        )
        """,
-      //todo: Remove this statement once Cloyt's databases have the column: see the todo in MsSqlMemoryImageStateStoreSqlLayer.Schema.cs.
-      //   Also remove the WriteMemoryImageRow overload without a version, which those databases then still have and nothing calls.
-      //A table created before rows held the version gets the column here. Checked first, since ALTER TABLE locks the table against every
-      //other use even when ADD COLUMN IF NOT EXISTS finds the column there, so each start would wait for the units of work that write it.
-      $"""
-       DO $add$
-       BEGIN
-          IF NOT EXISTS (SELECT 1 FROM pg_attribute
-                         WHERE attrelid = '{Schema.TaggregateTable}'::regclass AND attname = lower('{Schema.Version}') AND NOT attisdropped) THEN
-             ALTER TABLE {Schema.TaggregateTable} ADD COLUMN {VersionColumn};
-          END IF;
-       END;
-       $add$
-       """,
+      AddMissingVersionColumnStatement,
       $"CREATE SEQUENCE IF NOT EXISTS {Schema.Ownership} AS bigint CACHE 1",
       $"""
        CREATE OR REPLACE FUNCTION WriteMemoryImageRow(expectedGeneration bigint, rowId uuid, rowClass text, rowVersion integer, rowSnapshot text)

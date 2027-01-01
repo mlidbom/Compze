@@ -10,12 +10,6 @@ partial class MySqlMemoryImageStateStoreSqlLayer
 
    const string VersionColumn = $"{Schema.Version} INT NOT NULL DEFAULT {Schema.InitialVersion}";
 
-   ///<summary>How many version columns the taggregate table has: none, if it was created before rows held the version.</summary>
-   const string CountVersionColumnsSql =
-      $"SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{Schema.TaggregateTable}' AND COLUMN_NAME = '{Schema.Version}'";
-
-   const string AddVersionColumnSql = $"ALTER TABLE {Schema.TaggregateTable} ADD COLUMN {VersionColumn}";
-
    internal static readonly string SchemaCreationSql =
       $"""
 
