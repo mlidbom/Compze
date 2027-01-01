@@ -82,9 +82,11 @@ Compze.Teventive.TeventStore.Sqlite                 -> none: Compze.Teventive.Te
 Compze.Teventive.MemoryImageStateStore.Sqlite       -> none: Compze.Teventive.MemoryImageStateStore.MicrosoftSql, .PostgreSql or .MySql
 Compze.DocumentDb.Sqlite                            -> none: Compze.DocumentDb.MicrosoftSql, Compze.DocumentDb.PostgreSql or Compze.DocumentDb.MySql
 Compze.TypeIdentifiers.Interning.Sqlite             -> none: Compze.Internals.TypeIdentifiers.Interning.MicrosoftSql, .PostgreSql or .MySql
+Compze.DbPool.Sqlite                                -> none: Compze.DbPool.MicrosoftSql, Compze.DbPool.PostgreSql or Compze.DbPool.MySql
 
 # ── A bux is marked BX: CE said whose a thing is, BX what it is (Magnus, 2026-12-14, topic e710644d9ded48548122754e796a3fb6) ──
 Compze.Internals.SystemCE                           -> Compze.Internals.SystemBX
+Compze.SystemCE                                     -> Compze.SystemBX
 
 # ── Internals means for building Compze components: Compze.Sql's building blocks are Internals again (2026-12-19) ──
 Compze.Sql.Common                                   -> Compze.Internals.Sql.Common
@@ -108,3 +110,6 @@ Compze.Teventive.TeventStore.Testing                -> Compze.Serialization.Test
 
 # ── Compze.Contracts was for Compze's own code, so its successor is an Internals package (2026-12-24) ──
 Compze.Contracts                                    -> Compze.Internals.Contracts
+
+# ── FlexRef is no longer developed, and its repository is archived (Magnus, 2026-12-24, topic 0e18ee9447164121a1507f0879eff654) ──
+Compze.Build.FlexRef                                -> none: a ProjectReference to a project in the same solution, and a PackageReference to any other

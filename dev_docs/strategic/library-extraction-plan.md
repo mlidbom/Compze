@@ -20,7 +20,7 @@ have released against the new one.
 
 | Fproj | Repository | Packages | Released |
 |---|---|---|---|
-| Compze.DbPool | mlidbom/Compze.DbPool | Compze.DbPool, its SQL layers Compze.DbPool.MicrosoftSql, .MySql and .PostgreSql, Compze.DbPool.Service and Compze.DbPool.ServiceClient. Compze.DbPool.Sqlite is discontinued, and its last version is 0.18.1-alpha | together, at one version, tag `v<version>` |
+| Compze.DbPool | mlidbom/Compze.DbPool | Compze.DbPool, its SQL layers Compze.DbPool.MicrosoftSql, .MySql and .PostgreSql, Compze.DbPool.Service and Compze.DbPool.ServiceClient | together, at one version, tag `v<version>` |
 | Compze.Utilities | mlidbom/Compze.Utilities | release families, each at a version of its own, tag `<family>/v<version>` | per family |
 | Compze.Threading | mlidbom/Compze.Threading | Compze.Threading, Compze.Threading.Interprocess, Compze.Threading.Testing | each package at a version of its own, tag `<package id>/v<version>` |
 | Compze.Build.InternalizedSourceReferences | mlidbom/Compze.Build.InternalizedSourceReferences | Compze.Build.InternalizedSourceReferences | |

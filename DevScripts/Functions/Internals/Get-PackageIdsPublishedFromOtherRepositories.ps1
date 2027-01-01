@@ -20,7 +20,7 @@ function Get-PackageIdsPublishedFromOtherRepositories {
     param()
 
     $packageIdsByRepository = [ordered]@{
-        'https://github.com/mlidbom/Compze.DbPool'                             = @('Compze.DbPool', 'Compze.DbPool.MicrosoftSql', 'Compze.DbPool.MySql', 'Compze.DbPool.PostgreSql', 'Compze.DbPool.Service', 'Compze.DbPool.ServiceClient', 'Compze.DbPool.Sqlite')
+        'https://github.com/mlidbom/Compze.DbPool'                             = @('Compze.DbPool', 'Compze.DbPool.MicrosoftSql', 'Compze.DbPool.MySql', 'Compze.DbPool.PostgreSql', 'Compze.DbPool.Service', 'Compze.DbPool.ServiceClient')
         'https://github.com/mlidbom/Compze.Utilities'                          = @('Compze.CodePolicies.Analyzers', 'Compze.Internals.Contracts', 'Compze.Must', 'Compze.SystemBX', 'Compze.Underscore', 'Compze.Unit', 'Compze.xUnit', 'Compze.xUnitBDD', 'Compze.xUnitMatrix')
         'https://github.com/mlidbom/Compze.Threading'                          = @('Compze.Threading', 'Compze.Threading.Interprocess', 'Compze.Threading.Testing')
         'https://github.com/mlidbom/Compze.Build.InternalizedSourceReferences' = @('Compze.Build.InternalizedSourceReferences')
