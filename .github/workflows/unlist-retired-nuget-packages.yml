@@ -1,0 +1,47 @@
+# Unlists the package ids that RetiredNuGetPackageIds.txt records, on nuget.org: dev_docs/retiring-nuget-package-identities.md.
+# Started by hand, on main:
+#   gh workflow run unlist-retired-nuget-packages.yml --repo mlidbom/Compze -f execute=true
+# Without execute, the run prints the plan and changes nothing.
+name: Unlist retired packages on nuget.org
+
+on:
+  workflow_dispatch:
+    inputs:
+      execute:
+        description: Unlist the versions. Otherwise the run only prints which it would unlist.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: unlist-retired-nuget-packages
+
+jobs:
+  unlist:
+    # Only what main records as retired.
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+      # The Trusted Publishing policy on nuget.org is tied to this repository and workflow filename. Its keys can only unlist, and
+      # those of publish-nuget.yml's policy can only push, so that a broken release can't hide packages.
+      - uses: NuGet/login@v1
+        if: ${{ inputs.execute }}
+        id: nuget-login
+        with:
+          user: MagnusLidbom
+      - name: Unlist the retired packages, or print the plan
+        shell: pwsh
+        env:
+          NUGET_UNLIST_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+          EXECUTE: ${{ inputs.execute }}
+        run: |
+          Import-Module ./DevScripts/Compze.psm1 -DisableNameChecking
+          C-Unlist-RetiredNuGetPackages -Execute:($env:EXECUTE -eq 'true') -ErrorAction Stop

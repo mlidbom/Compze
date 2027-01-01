@@ -9,7 +9,13 @@ function C-Unlist-RetiredNuGetPackages {
     delete: nuget.org does not support deleting, and anyone already depending on an exact version can
     still restore it. What it stops is new adoption of an identity we have abandoned.
 
-    Prints the plan and stops. Pass -Execute to carry it out.
+    Prints the plan and stops. Pass -Execute to carry it out, as the workflow unlist-retired-nuget-packages.yml does
+    with a key that it gets through nuget.org Trusted Publishing:
+
+        gh workflow run unlist-retired-nuget-packages.yml --repo mlidbom/Compze -f execute=true
+
+    Unlists at most 250 versions, the number of requests to unlist that nuget.org accepts for one key in an hour. If
+    there are more, it says how many are left: run it again with a new key.
 
     Rejects the request while any recorded id belongs to a project in the solution, because that means the
     record is stale and running it would hide a live package.
@@ -18,10 +24,9 @@ function C-Unlist-RetiredNuGetPackages {
     Carry out the plan instead of only printing it
 
     .PARAMETER ApiKey
-    A nuget.org API key with the Unlist scope, defaulting to the NUGET_UNLIST_API_KEY environment
-    variable. This is deliberately separate from how CI publishes: CI gets a short-lived key through
-    nuget.org Trusted Publishing, whose policy is scoped to publishing, and a key that could both push
-    and unlist would let a broken publish run hide packages.
+    A nuget.org API key with the scope Unlist, defaulting to the NUGET_UNLIST_API_KEY environment variable, which the
+    workflow sets. A release's key can only push: a key that could both push and unlist would let a broken release hide
+    packages.
 
     .EXAMPLE
     C-Unlist-RetiredNuGetPackages
@@ -48,6 +53,7 @@ function C-Unlist-RetiredNuGetPackages {
         return
     }
 
+    $maxVersionsPerKey = 250 # https://learn.microsoft.com/en-us/nuget/api/rate-limits
     $listings = @(Get-NuGetPackageVersionListings -PackageId @($retired | ForEach-Object { $_.PackageId }))
     $toUnlist = @($listings | Where-Object { @($_.ListedVersions).Count -gt 0 } | Sort-Object PackageId)
     if ($toUnlist.Count -eq 0) {
@@ -64,31 +70,33 @@ function C-Unlist-RetiredNuGetPackages {
     Write-Host ""
 
     if (-not $Execute) {
-        Write-Host "Nothing was changed. Re-run as 'C-Unlist-RetiredNuGetPackages -Execute' to unlist the versions above."
+        Write-Host "Nothing was changed. To unlist the versions above, run: gh workflow run unlist-retired-nuget-packages.yml --repo mlidbom/Compze -f execute=true"
         Write-Host "nuget.org offers no API to re-list: undoing this means one checkbox per version on the website."
         return
     }
 
     if (-not $ApiKey) {
-        Write-Error "No API key. Set NUGET_UNLIST_API_KEY, or pass -ApiKey, with a nuget.org key scoped to Unlist for the glob pattern Compze.*"
+        Write-Error "No API key. The workflow unlist-retired-nuget-packages.yml gets one. To run this here, set NUGET_UNLIST_API_KEY, or pass -ApiKey, with a nuget.org key with the scope Unlist for the glob pattern Compze.*"
         return
     }
 
+    $versionsToUnlist = @($toUnlist | ForEach-Object { $packageId = $_.PackageId; $_.ListedVersions | ForEach-Object { @{ PackageId = $packageId; Version = $_ } } })
+    $versionsThisTime = @($versionsToUnlist | Select-Object -First $maxVersionsPerKey)
     $failures = @()
-    foreach ($listing in $toUnlist) {
-        foreach ($version in @($listing.ListedVersions)) {
-            dotnet nuget delete $listing.PackageId $version `
-                --source "https://api.nuget.org/v3/index.json" `
-                --api-key $ApiKey `
-                --non-interactive
-            if ($LASTEXITCODE -ne 0) { $failures += "$($listing.PackageId) $version" }
-        }
+    foreach ($package in $versionsThisTime) {
+        dotnet nuget delete $package.PackageId $package.Version `
+            --source "https://api.nuget.org/v3/index.json" `
+            --api-key $ApiKey `
+            --non-interactive
+        if ($LASTEXITCODE -ne 0) { $failures += "$($package.PackageId) $($package.Version)" }
     }
 
     if ($failures.Count -gt 0) {
-        Write-Error "Failed to unlist $($failures.Count) of $versionCount version(s): $($failures -join ', ')"
+        Write-Error "Failed to unlist $($failures.Count) of $($versionsThisTime.Count) version(s): $($failures -join ', ')"
         return
     }
 
-    Write-Host "Unlisted $versionCount version(s). nuget.org's search index takes a few minutes to catch up, so run C-Get-RetiredNuGetPackageStatus after that to confirm."
+    $remaining = $versionCount - $versionsThisTime.Count
+    Write-Host "Unlisted $($versionsThisTime.Count) version(s). nuget.org takes a few minutes to show it, so run C-Get-RetiredNuGetPackageStatus after that to confirm."
+    if ($remaining -gt 0) { Write-Host "$remaining version(s) are left, more than nuget.org accepts for one key in an hour. Once nuget.org shows what is unlisted, unlist the rest in the same way." }
 }

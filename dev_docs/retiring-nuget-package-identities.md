@@ -39,25 +39,30 @@ publishes (RECLAIMED), an id still listed on nuget.org with no project left in t
 and a recorded id that still has listed versions (AWAITING UNLISTING). Run it after any release wave that
 renamed or removed a packable project.
 
-**`C-Unlist-RetiredNuGetPackages`** — prints the plan and stops. `-Execute` carries it out. It rejects the
-operation if any recorded id belongs to a csproj in the solution.
+**`C-Unlist-RetiredNuGetPackages`** — prints the plan and stops. It rejects the operation if any recorded id
+belongs to a csproj in the solution. With `-Execute` it carries the plan out, which the workflow below does.
 
 nuget.org's search index takes a few minutes to catch up, so re-run the status command after that rather
 than immediately.
 
-## Prerequisite: an Unlist-scoped API key
+## Unlisting: the workflow `unlist-retired-nuget-packages.yml`
 
-CI publishes through nuget.org Trusted Publishing (see `.github/workflows/publish-nuget.yml`): it gets a
-short-lived key from a policy scoped to publishing, so nothing CI holds can unlist. Create an Unlist key —
-nuget.org → your account → API Keys → Create, scope **Unlist**, glob pattern `Compze.*` — and put it in the
-`NUGET_UNLIST_API_KEY` environment variable, or pass it as `-ApiKey`. nuget.org API keys last at most 30
-days, so expect to create a fresh one each time you retire packages.
+Read the plan first, then unlist what main records as retired:
 
-Unlisting is deliberately separate from publishing. A key that could do both would let a broken publish run
-hide packages.
+```powershell
+C-Unlist-RetiredNuGetPackages
+gh workflow run unlist-retired-nuget-packages.yml --repo mlidbom/Compze -f execute=true
+```
 
-This is why retiring is a local, deliberate, human-initiated action rather than a CI step. The unlist key
-never needs to reach GitHub.
+Without `-f execute=true`, the run prints the plan, as the command does here. nuget.org accepts 250 requests to unlist for
+one key in an hour. So a run unlists at most 250 versions, and says how many are left for the next one.
+
+The run gets its key through nuget.org Trusted Publishing. The policy `Compze: unlist retired packages` on nuget.org trusts
+this workflow file, and allows only unlisting, of `Compze.*`. Magnus keeps it for this (2027-01-01, topic
+7bef0421452645fd8201c9a4e60622c7). `publish-nuget.yml` has a policy of its own that allows only pushing: a key that could do
+both would let a broken release hide packages.
+
+Retiring stays a deliberate action: nothing starts the workflow but a person or an aigent, on Magnus's go.
 
 ## Deprecate before unlisting, when the successor matters
 
