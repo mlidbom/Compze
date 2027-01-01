@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Diagnostics;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
@@ -8,8 +9,10 @@ using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Common.Teventive;
 using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.UnitOfWork;
+using static Compze.Must.MustActions;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
@@ -165,6 +168,14 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
 
       [PCT] public void the_vocab_has_the_meaning_its_row_holds() => GetReader(MemoryImage).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
       [PCT] public void the_vocab_is_at_version_1() => VocabVersion.Must().Be(1);
+
+      [PCT] public void after_a_first_use_that_fails_as_it_adds_the_versions_column_the_next_use_adds_it()
+      {
+         using(InjectedDatabaseCommandFailure.FailNextCommand(ReservedDatabase, sql => sql.Contains("ALTER TABLE", StringComparison.Ordinal)))
+            Invoking(() => VocabVersion).Must().Throw<DbException>().Which.Message.Must().Contain(InjectedDatabaseCommandFailure.MissingTable);
+
+         VocabVersion.Must().Be(1);
+      }
 
       public class and_a_unit_of_work_changes_its_meaning_and_the_next_memory_image_starts : whose_table_was_created_before_rows_held_the_version
       {

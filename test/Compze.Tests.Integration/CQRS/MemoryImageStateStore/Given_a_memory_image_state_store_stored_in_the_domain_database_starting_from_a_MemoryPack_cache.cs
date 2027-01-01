@@ -8,7 +8,6 @@ using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.MemoryImageStateStore.MemoryPack;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles

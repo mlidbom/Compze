@@ -1,7 +1,6 @@
 using Compze.Abstractions;
 using Compze.Must;
 using Compze.Sql.Testing;
-using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using static Compze.Must.MustActions;

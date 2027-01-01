@@ -1,7 +1,6 @@
 using System.Globalization;
 using Compze.Internals.Sql.MySql.Connections;
 using Compze.Internals.TransactionsBX;
-using Compze.Threading;
 using Schema = Compze.Teventive.MemoryImageStateStore._internal.SqlLayer.IMemoryImageStateStoreSqlLayer.TableSchemaStrings;
 
 namespace Compze.Teventive.MemoryImageStateStore.MySql._private;
@@ -26,16 +25,22 @@ partial class MySqlMemoryImageStateStoreSqlLayer
       const string AddVersionColumnSql = $"ALTER TABLE {Schema.TaggregateTable} ADD COLUMN {VersionColumn}";
 
       readonly IMySqlConnectionPool _connectionPool;
-      readonly RunOnce _creation = new();
+      bool _columnExists;
 
       internal VersionColumnCreation(IMySqlConnectionPool connectionPool) => _connectionPool = connectionPool;
 
-      ///<summary>At the first call, adds the column if the table lacks it. Called once the table exists.</summary>
-      internal void EnsureColumnExists() => _creation.RunIfFirstCall(() => TransactionScopeBX.SuppressAmbient(() =>
+      ///<summary>Adds the column if the table lacks it, unless an earlier call has found or added it: a call that fails leaves it to the next.<br/>
+      /// Called once the table exists, as the store loads, so by one thread at a time.</summary>
+      internal void EnsureColumnExists()
       {
-         if(!ColumnExists()) _connectionPool.ExecuteNonQuery(AddVersionColumnSql);
-      }));
+         if(_columnExists) return;
+         TransactionScopeBX.SuppressAmbient(() =>
+         {
+            if(!HasColumn()) _connectionPool.ExecuteNonQuery(AddVersionColumnSql);
+         });
+         _columnExists = true;
+      }
 
-      bool ColumnExists() => Convert.ToInt64(_connectionPool.ExecuteScalar(CountVersionColumnsSql), CultureInfo.InvariantCulture) > 0;
+      bool HasColumn() => Convert.ToInt64(_connectionPool.ExecuteScalar(CountVersionColumnsSql), CultureInfo.InvariantCulture) > 0;
    }
 }
