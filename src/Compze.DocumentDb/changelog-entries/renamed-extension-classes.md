@@ -2,6 +2,11 @@
   Raise those that you reference yourself together with Compze's:
   - Compze.Internals.TransactionsBX 0.83.0-alpha (was 0.82.0-alpha)
   - Compze.Tessaging 0.122.0-alpha (was 0.121.3-alpha)
+- **If your own code uses Compze.Internals.TransactionsBX,** rebuild it. Some of its extension classes have new names, so an
+  assembly that was built with an earlier version can throw a `TypeLoadException` at run time. Its source needs a change only
+  where it names one of them. The changelog of
+  [Compze.Internals.TransactionsBX](https://github.com/mlidbom/Compze.Infrastructure/blob/main/src/Compze.Internals.TransactionsBX/CHANGELOG.md)
+  lists them.
 - **Raise all the packages released with Compze.Tessaging at once,** since each requires those of the others that it uses at
   exactly its own version.
 - **If you store data in SQL Server, MySQL or PostgreSQL, raise the SQL packages too, all together.** A mix of old and new
