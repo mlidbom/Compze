@@ -21,7 +21,6 @@
     <CompzeXUnitVersion>0.19.2-beta</CompzeXUnitVersion>
     <CompzeMustVersion>0.23.1</CompzeMustVersion>
     <CompzeInternalsContractsVersion>0.9.0</CompzeInternalsContractsVersion>
-    <CompzeUnitVersion>0.8.0</CompzeUnitVersion>
     <CompzeUnderscoreVersion>0.8.0</CompzeUnderscoreVersion>
     <CompzeSystemBXVersion>0.8.0-beta</CompzeSystemBXVersion>
     <!-- Interprocess requires the exact Threading version whose internals it uses.
@@ -57,13 +56,12 @@
          since 0.116.1-alpha. -->
     <CompzeTessagingVersion>0.122.0-alpha</CompzeTessagingVersion>
   </PropertyGroup>
-  <!-- Compze's packages, the projects under src/, depend on Internals.Contracts, Unit and Underscore at the versions they were
+  <!-- Compze's packages, the projects under src/, depend on Internals.Contracts and Underscore at the versions they were
        released with, so that a newer release of those raises no floor of Compze's packages; a consumer that upgrades runs them
        against it, as the utilities' releases check. The rest, such as the test projects, run the newest, which Compze.Must
        requires. Raise these when a package needs what a newer version has. -->
   <PropertyGroup Condition="$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)').StartsWith('$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', 'src'))'))">
     <CompzeInternalsContractsVersion>0.9.0</CompzeInternalsContractsVersion>
-    <CompzeUnitVersion>0.8.0</CompzeUnitVersion>
     <CompzeUnderscoreVersion>0.8.0</CompzeUnderscoreVersion>
   </PropertyGroup>
 </Project>
