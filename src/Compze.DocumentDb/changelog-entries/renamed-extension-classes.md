@@ -11,4 +11,4 @@
   exactly its own version.
 - **If you store data in SQL Server, MySQL or PostgreSQL, raise the SQL packages too, all together.** A mix of old and new
   can throw a `TypeLoadException` at run time, and the restore may give no warning. The changelog of the package for your
-  database, such as Compze.Teventive.TeventStore.MySql, lists them.
+  database, such as Compze.DocumentDb.MySql, lists them.
