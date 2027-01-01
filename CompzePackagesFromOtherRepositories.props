@@ -27,7 +27,7 @@
          Testing uses Threading's public API and sets a minimum version. -->
     <CompzeThreadingVersion>0.33.0</CompzeThreadingVersion>
     <CompzeThreadingInterprocessVersion>0.34.0-alpha</CompzeThreadingInterprocessVersion>
-    <CompzeThreadingTestingVersion>0.31.0-alpha</CompzeThreadingTestingVersion>
+    <CompzeThreadingTestingVersion>0.31.1-alpha</CompzeThreadingTestingVersion>
     <!-- mlidbom/Compze.DependencyInjection: one version for the core, both adapters and their hosting packages. -->
     <CompzeDependencyInjectionVersion>0.76.0-alpha</CompzeDependencyInjectionVersion>
     <!-- mlidbom/Compze.TypeIdentifiers supplies the core and DI, and the interner with its three SQL backends. The interner
