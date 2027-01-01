@@ -4,6 +4,13 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.PostgreSql will be
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.126.0-alpha
+
+- **Each row holds its taggregate's version,** in the new column `Version` of the table `MemoryImageStateStoreTaggregate`. The store
+  adds the column to an existing table when it first uses the database, with the version 1 in every row, so the database user
+  needs the right to alter the table at that start. An earlier version of Compze can still use the table afterwards, but it
+  doesn't raise the version of what it changes.
+
 ## 0.125.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

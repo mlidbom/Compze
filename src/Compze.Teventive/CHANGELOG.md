@@ -4,6 +4,12 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.126.0-alpha
+
+- **`ITaggregate.Version` means the same in every store.** A memory image state store now persists it, so it continues across
+  loads, as it always did in a tevent store. Until now, each load restored a taggregate at version 1, and two of its tevents
+  could have the same `ITaggregateTevent.TaggregateVersion`.
+
 ## 0.125.0-alpha
 
 - **Taggregates and tentities, shared ones included, are compared by type and id, no longer by reference.** Two instances of
