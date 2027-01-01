@@ -22,6 +22,7 @@ have released against the new one.
 |---|---|---|---|
 | Compze.DbPool | mlidbom/Compze.DbPool | Compze.DbPool and its SQL layers, service and client | together, at one version, tag `v<version>` |
 | Compze.Utilities | mlidbom/Compze.Utilities | release families, each at a version of its own, tag `<family>/v<version>` | per family |
+| Compze.Threading | mlidbom/Compze.Threading | Compze.Threading, Compze.Threading.Interprocess, Compze.Threading.Testing | each package at a version of its own, tag `<package id>/v<version>` |
 | Compze.Build.InternalizedSourceReferences | mlidbom/Compze.Build.InternalizedSourceReferences | Compze.Build.InternalizedSourceReferences | |
 | Compze.DependencyInjection | mlidbom/Compze.DependencyInjection | Compze.DependencyInjection, its Autofac and Microsoft adapters and their hosting adapters | as its own fproj decides |
 | Compze.TypeIdentifiers | mlidbom/Compze.TypeIdentifiers | Compze.TypeIdentifiers, its DI registration, its analyzer and code fix, the type-id interner with its SQL layers, and the interner's copies of Compze.Sql | as its own fproj decides |
@@ -39,15 +40,30 @@ Compze's packages from nuget.org's side.
 | Compze.Underscore | Compze.Underscore | 2026-12-05 |
 | Compze.xUnit | Compze.xUnit, Compze.xUnitBDD, Compze.xUnitMatrix | 2026-12-05 |
 | Compze.Must | Compze.Must | 2026-12-05 |
-| Compze.Threading | Compze.Threading, Compze.Threading.Interprocess, Compze.Threading.Testing | 2026-12-05 |
+| Compze.SystemBX | Compze.SystemBX, named Compze.SystemCE up to 0.4.0-beta | 2026-12-10, out of Compze.Internals.SystemCE |
+| Compze.CodePolicies.Analyzers | Compze.CodePolicies.Analyzers | never in Compze: first released on 2026-12-31 |
 
-`dev_docs/utilities-coupling-inventory.md` is the mapping that the move followed: what coupled each utility to Compze,
-and the steps. Compze.Utilities records the migration and first release of each family.
+`dev_docs/utilities-coupling-inventory.md` is the mapping that the move of 2026-12-05 followed: what coupled each utility to
+Compze, and the steps. Compze.Utilities records the migration and first release of each family.
 
-Compze takes each family's packages at the versions its own packages were released with, so a release of the utilities
-releases nothing of Compze's. The Threading family's newer releases can't reach even Compze's tests while its packages
-stay: Threading.Interprocess requires exactly its own family's Threading, and reaches the tests through Compze's packages
-and DbPool's. Compze moves to a newer family as a release of its own.
+A release of the utilities releases nothing of Compze's. Compze takes each family's packages at the version that
+`CompzePackagesFromOtherRepositories.props` sets, and a version raised there reaches Compze's consumers only with
+Compze's next release.
+
+### Compze.Threading
+
+Threading's three packages moved to Compze.Utilities on 2026-12-05, as a release family, and from there to a repository of
+their own, [mlidbom/Compze.Threading](https://github.com/mlidbom/Compze.Threading), on 2026-12-19. Magnus decided the second
+move on topic [Threading moves out of utilities](cloyt:topic?id=be020f14dd0845a8ba1dab6e058cd8cc).
+
+| Package | Last released from Compze.Utilities | First released from Compze.Threading | Compze takes it at |
+|---|---|---|---|
+| Compze.Threading | 0.31.0 | 0.32.0 | `CompzeThreadingVersion` |
+| Compze.Threading.Interprocess | 0.32.0-alpha | 0.33.0-alpha | `CompzeThreadingInterprocessVersion` |
+| Compze.Threading.Testing | 0.29.0-alpha | 0.30.0-alpha | `CompzeThreadingTestingVersion` |
+
+Compze.Threading.Interprocess requires the exact version of Compze.Threading that it was built against, so Compze raises
+Compze.Threading only together with it.
 
 ### Compze.DependencyInjection
 

@@ -37,13 +37,13 @@ These are the lowest-level building blocks. Each is a promotable concept in its 
 ### Threading
 > Thread safety made easy and reliable.
 
-Compze.Utilities releases three threading packages.
+An fproj of its own since 2026-12-19, at mlidbom/Compze.Threading. Compze takes its three packages:
 
 - `Compze.Threading` — in-process synchronization, including IMonitor.
 - `Compze.Threading.Interprocess` — synchronization across processes, including IProcessLock and IInterprocessObject.
 - `Compze.Threading.Testing` — testing utilities for threading code.
 - **Done since**: the interprocess-object candidate shipped as its own sub-product, `Compze.InterprocessObject` (+ `Compze.InterprocessObject.MemoryPack`), and on 2026-11-26 moved into `Compze.Threading.Interprocess`, beside the `IAwaitableProcessShared<T>` it extends (+ `Compze.Threading.Interprocess.MemoryPack`, retired on 2026-11-28 as unused: the built-in JSON serializer covers it).
-- **Dependencies**: Contracts, Functional, SystemBX
+- **Dependencies**: Contracts, Functional
 
 ---
 

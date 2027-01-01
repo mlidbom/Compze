@@ -23,8 +23,8 @@
     <CompzeInternalsContractsVersion>0.9.0</CompzeInternalsContractsVersion>
     <CompzeUnderscoreVersion>0.8.0</CompzeUnderscoreVersion>
     <CompzeSystemBXVersion>0.8.0-beta</CompzeSystemBXVersion>
-    <!-- Interprocess requires the exact Threading version whose internals it uses.
-         Testing uses Threading's public API and sets a minimum version. -->
+    <!-- mlidbom/Compze.Threading: a version per package. Interprocess requires the exact Threading version whose internals it
+         uses. Testing uses Threading's public API and sets a minimum version. -->
     <CompzeThreadingVersion>0.33.0</CompzeThreadingVersion>
     <CompzeThreadingInterprocessVersion>0.34.0-alpha</CompzeThreadingInterprocessVersion>
     <CompzeThreadingTestingVersion>0.31.1-alpha</CompzeThreadingTestingVersion>
