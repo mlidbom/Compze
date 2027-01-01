@@ -6,6 +6,7 @@
       <None Include="../../**/*.slnx" Exclude="$(CompzeExcludes)" KeepDuplicates="false" />
       <None Include="../**/*.props" Exclude="$(CompzeExcludes)" KeepDuplicates="false" />
       <None Include="../**/*.targets" Exclude="$(CompzeExcludes)" KeepDuplicates="false" />
+      <None Include="../**/*.proj" Exclude="$(CompzeExcludes)" KeepDuplicates="false" />
 
       <None Include="../../**/*.ps1" Exclude="$(CompzeExcludes)" KeepDuplicates="false" />
       <None Include="../../**/*.psm1" Exclude="$(CompzeExcludes)" KeepDuplicates="false" />

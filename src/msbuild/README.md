@@ -8,7 +8,10 @@ This directory contains modular MSBuild property files that are imported by `Dir
 Enables NuGet package validation.
 
 ### EnsurePluggableComponentsConfigExists.props
-Copies the `TestUsingPluggableComponentCombinations` configuration file from the example if it doesn't exist. Runs before each build.
+Ensures that the `TestUsingPluggableComponentCombinations` configuration file exists before a project is built. Calls `PluggableComponentsConfig.proj`.
+
+### PluggableComponentsConfig.proj
+Copies the `TestUsingPluggableComponentCombinations` configuration file from the example if it doesn't exist. This is a project file, and isn't imported: MSBuild runs its target only once per build, so projects that are built at the same time don't collide when they copy the file.
 
 ### IncludeTestConfigurationFiles.props
 Includes the `TestUsingPluggableComponentCombinations` file in the project output.

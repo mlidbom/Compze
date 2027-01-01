@@ -1,0 +1,18 @@
+<Project DefaultTargets="CreatePluggableComponentsConfig">
+	<!-- Creates TestUsingPluggableComponentCombinations from the example. Never overwrites it, because it contains a developer's own
+	     choice. Called by EnsurePluggableComponentsConfigExists.props. -->
+	<Target Name="CreatePluggableComponentsConfig">
+		<PropertyGroup>
+			<PluggableComponentsConfig>$(MSBuildThisFileDirectory)..\TestUsingPluggableComponentCombinations</PluggableComponentsConfig>
+			<PluggableComponentsExample>$(MSBuildThisFileDirectory)..\TestUsingPluggableComponentCombinations.example</PluggableComponentsExample>
+		</PropertyGroup>
+		<Copy SourceFiles="$(PluggableComponentsExample)"
+		      DestinationFiles="$(PluggableComponentsConfig)"
+		      Condition="!Exists('$(PluggableComponentsConfig)') AND Exists('$(PluggableComponentsExample)')">
+			<Output TaskParameter="CopiedFiles" ItemName="CopiedConfigFile" />
+		</Copy>
+		<Message Text="Created TestUsingPluggableComponentCombinations from example file"
+		         Condition="'@(CopiedConfigFile)' != ''"
+		         Importance="high" />
+	</Target>
+</Project>
