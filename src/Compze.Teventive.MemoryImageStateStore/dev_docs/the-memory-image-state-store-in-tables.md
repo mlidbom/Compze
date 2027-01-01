@@ -70,10 +70,10 @@ registrar.MemoryImageStateStore(store => store
 - **A deleted taggregate's row is deleted.**
 - **`Version` was added on 2027-01-01,** on the user's go on
   [Compze: persist each taggregate's version in the memory image state store](cloyt:topic?id=3fac9439e57f45dd9b205cbe94712386):
-  until then, each load restored every taggregate at version 1. Compze adds the column to a table created before, with
-  every row at version 1, until Cloyt's databases have it: the todo comments at that code say what goes then. In
-  PostgreSQL, the function `WriteMemoryImageRow` got a parameter for it, so a database used before has the function
-  without one too, which a process of the earlier version still calls until the next one takes over.
+  until then, each load restored every taggregate at version 1. Only Compze 0.126.0-alpha adds the column to a table
+  created before: once Cloyt's databases had it, the code that did so was removed, as the user asked on that topic. In
+  PostgreSQL, a database used before 0.126.0-alpha still has an overload of the function `WriteMemoryImageRow` without a
+  version, which nothing calls.
 - **A store reads only the rows of the classes it keeps:** the rows of a class it no longer keeps are left as they
   are. Two stores can't use one database, even with classes of their own: the tables' lock is one for the database.
 - **Each SQL layer contributes its schema** through its database's schema contribution, created before the database's
@@ -216,11 +216,6 @@ really an optional feature to such a tool".
     immutable, since a generated column takes only immutable functions and `convert_to` is declared stable. SQL Server
     `HASHBYTES('SHA2_256', Snapshot)`, persisted, of the UTF-16 text. MySQL `UNHEX(SHA2(Snapshot, 256))`, stored.
     The hashes differ between engines; the cache only compares a row's hash with what the same database gave before.
-  - Adding the column to an older table: PostgreSQL `ADD COLUMN IF NOT EXISTS`, SQL Server `COL_LENGTH`, both in the
-    schema's SQL. MySQL has no `IF NOT EXISTS` for columns, and a conditional in its SQL would need a procedure, so routine
-    privileges for every consumer's database user (compze-owner-rep's review, 2026-12-07), or user variables, which a
-    connection string may not allow. So its layer checks `information_schema.COLUMNS` itself, once per process, and runs
-    the `ALTER TABLE` outside any transaction, as MySQL commits the transaction an `ALTER TABLE` runs in.
 - **The load, in one read-committed transaction of its own, under the shared table lock of any load:** `ListAll` reads
   each row's id, its class's TypeId, its version and its hash; the cache's hits go to the loading threads at once; `ReadRows` reads the rows it
   missed by id (`= ANY` on PostgreSQL, lists of 1,000 parameters on SQL Server and MySQL), or `ReadAll` reads them all

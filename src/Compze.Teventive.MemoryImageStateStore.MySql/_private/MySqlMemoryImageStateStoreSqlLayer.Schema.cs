@@ -8,8 +8,6 @@ partial class MySqlMemoryImageStateStoreSqlLayer
    /// computes as it writes the row.</summary>
    const string SnapshotHashColumn = $"{Schema.SnapshotHash} BINARY(32) GENERATED ALWAYS AS (UNHEX(SHA2({Schema.Snapshot}, 256))) STORED";
 
-   const string VersionColumn = $"{Schema.Version} INT NOT NULL DEFAULT {Schema.InitialVersion}";
-
    internal static readonly string SchemaCreationSql =
       $"""
 
@@ -17,7 +15,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer
        (
            {Schema.Id}        CHAR(36)     NOT NULL,
            {Schema.TypeId} VARCHAR({Schema.TypeIdLength}) NOT NULL,
-           {VersionColumn},
+           {Schema.Version}   INT          NOT NULL DEFAULT {Schema.InitialVersion},
            {Schema.Snapshot}  LONGTEXT     NOT NULL,
            {SnapshotHashColumn},
 

@@ -89,8 +89,8 @@ interface IMemoryImageStateStoreSqlLayer
       /// moving the class leaves it as it is.</summary>
       internal const string TypeId = "TypeId"; //Not nameof so that code refactoring does not break storage
 
-      ///<summary>The column of each row's taggregate's <see cref="ITaggregate.Version"/>. A row inserted without one, as by a batch or by a<br/>
-      /// version of Compze without the column, gets <see cref="InitialVersion"/>, as does every row of a table that gets the column.</summary>
+      ///<summary>The column of each row's taggregate's <see cref="ITaggregate.Version"/>. A row inserted without one, as by a batch, gets<br/>
+      /// <see cref="InitialVersion"/>.</summary>
       internal const string Version = "Version"; //Not nameof so that code refactoring does not break storage
 
       ///<summary>The <see cref="ITaggregate.Version"/> of a taggregate that has published one tevent, the one that created it, as SQL writes it.</summary>

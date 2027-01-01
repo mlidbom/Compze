@@ -24,7 +24,6 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 
    readonly MySqlSqlLayerSchemaManager _schemaManager;
    readonly IDatabaseProcessLocks _processLocks;
-   readonly VersionColumnCreation _versionColumnCreation;
 
    internal MySqlMemoryImageStateStoreSqlLayer(IMySqlConnectionPool connectionPool, MySqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks)
    {
@@ -32,7 +31,6 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _loadConnectionPool = connectionPool.CreateDedicatedPool(IMemoryImageStateStoreSqlLayer.LoadConnectionApplicationName, maxPoolSize: 1);
       _schemaManager = schemaManager;
       _processLocks = processLocks;
-      _versionColumnCreation = new VersionColumnCreation(_loadConnectionPool);
    }
 
    public IAsyncDisposable? TryTakeTablesLock(string purpose, WaitTimeout waitTimeout, Action<Exception> onLockLost, Action<long> onOwnershipAcquired) =>
@@ -77,7 +75,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    ///<remarks>The locking read, whose locks last until the transaction ends, waits for outstanding writes and prevents changes to the rows.</remarks>
    public void ReadAll(IReadOnlyList<string> typeIds, Action<TaggregateRow> eachRow)
    {
-      EnsureSchemaInitialized();
+      _schemaManager.EnsureSchemaInitialized();
       _loadConnectionPool.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Version}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)}) FOR SHARE;"),
                                      reader => ProcessRows(reader, eachRow));
    }
@@ -85,16 +83,9 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    ///<remarks>The locking read, whose locks last until the transaction ends, waits for outstanding writes and prevents changes to the rows.</remarks>
    public IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> typeIds)
    {
-      EnsureSchemaInitialized();
+      _schemaManager.EnsureSchemaInitialized();
       return _loadConnectionPool.ReadRows(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.TypeId}, {Schema.Version}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.TypeId} IN ({TypeIdParameters(command, typeIds)}) FOR SHARE;"),
                                            reader => new ListedRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetInt32(2), new SnapshotHash(reader.GetFieldValue<byte[]>(3))));
-   }
-
-   ///<summary>Creates the schema at the first use, and adds the version's column to a table created before rows held the version.</summary>
-   void EnsureSchemaInitialized()
-   {
-      _schemaManager.EnsureSchemaInitialized();
-      _versionColumnCreation.EnsureColumnExists();
    }
 
    ///<remarks>In commands of at most <see cref="IdsPerCommand"/> ids each, so that no command's text grows with the store.</remarks>

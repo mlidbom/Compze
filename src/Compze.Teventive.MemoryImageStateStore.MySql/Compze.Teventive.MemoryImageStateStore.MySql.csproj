@@ -13,9 +13,6 @@
       <PackageReference Include="Compze.Internals.Sql.MySql" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Internals.TransactionsBX" Version="$(CompzeInternalsTransactionsBXVersion)" />
-   </ItemGroup>
-   <ItemGroup>
       <ProjectReference Include="..\Compze.Teventive.MemoryImageStateStore\Compze.Teventive.MemoryImageStateStore.csproj" />
    </ItemGroup>
 </Project>
