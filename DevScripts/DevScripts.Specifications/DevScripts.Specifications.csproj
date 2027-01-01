@@ -35,6 +35,9 @@
       <None Include="../../.github/scripts/lib/CiCoverage.ps1;../../.github/scripts/lib/CiTestJobs.ps1;../../.github/scripts/lib/GitHubReads.ps1"
             LinkBase="ScenarioRepositoryFiles/.github/scripts/lib" CopyToOutputDirectory="PreserveNewest" />
       <None Update="C-Verify-ReleaseCommit/StandInForGitHub.ps1" Link="ScenarioHarness/StandInForGitHub.ps1" CopyToOutputDirectory="PreserveNewest" />
+      <!-- The steps of CI's test jobs, by which C-Compare-CiTestTimes finds the build and the tests in a job's log. -->
+      <None Include="../../.github/actions/build-and-test/action.yml" Link="ScenarioRepositoryFiles/.github/actions/build-and-test/action.yml" CopyToOutputDirectory="PreserveNewest" />
+      <None Update="C-Compare-CiTestTimes/StandInForCiRuns.ps1" Link="ScenarioHarness/StandInForCiRuns.ps1" CopyToOutputDirectory="PreserveNewest" />
       <!-- Offline builds in the split and merge scenarios use the packages restored by this build. -->
       <None Include="../../build/CompzeRestorePackages.props" Link="ScenarioRepositoryFiles/Directory.Build.props" CopyToOutputDirectory="PreserveNewest" />
    </ItemGroup>
