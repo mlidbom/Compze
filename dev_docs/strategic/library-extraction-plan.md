@@ -20,13 +20,14 @@ have released against the new one.
 
 | Fproj | Repository | Packages | Released |
 |---|---|---|---|
-| Compze.DbPool | mlidbom/Compze.DbPool | Compze.DbPool and its SQL layers, service and client | together, at one version, tag `v<version>` |
+| Compze.DbPool | mlidbom/Compze.DbPool | Compze.DbPool, its SQL layers Compze.DbPool.MicrosoftSql, .MySql and .PostgreSql, Compze.DbPool.Service and Compze.DbPool.ServiceClient. Compze.DbPool.Sqlite is discontinued, and its last version is 0.18.1-alpha | together, at one version, tag `v<version>` |
 | Compze.Utilities | mlidbom/Compze.Utilities | release families, each at a version of its own, tag `<family>/v<version>` | per family |
 | Compze.Threading | mlidbom/Compze.Threading | Compze.Threading, Compze.Threading.Interprocess, Compze.Threading.Testing | each package at a version of its own, tag `<package id>/v<version>` |
 | Compze.Build.InternalizedSourceReferences | mlidbom/Compze.Build.InternalizedSourceReferences | Compze.Build.InternalizedSourceReferences | |
-| Compze.DependencyInjection | mlidbom/Compze.DependencyInjection | Compze.DependencyInjection, its Autofac and Microsoft adapters and their hosting adapters | as its own fproj decides |
-| Compze.TypeIdentifiers | mlidbom/Compze.TypeIdentifiers | Compze.TypeIdentifiers, its DI registration, its analyzer and code fix, the type-id interner with its SQL layers, and the interner's copies of Compze.Sql | as its own fproj decides |
-| Compze.Infrastructure | mlidbom/Compze.Infrastructure | Compze.Internals.Sql.Common and its SQL layers, Compze.Sql.MicrosoftSql, .MySql and .PostgreSql with their testing packages and Compze.Sql.Testing, Compze.Internals.Logging and its Serilog backend, Compze.Internals.Serialization | as its own fproj decides |
+| Compze.DependencyInjection | mlidbom/Compze.DependencyInjection | Compze.DependencyInjection, its adapters Compze.DependencyInjection.Autofac and .Microsoft, and for hosting Compze.DependencyInjection.Extensions.Hosting, Compze.DependencyInjection.Autofac.Extensions.Hosting and Compze.DependencyInjection.Microsoft.Extensions.Hosting | as its own fproj decides |
+| Compze.TypeIdentifiers | mlidbom/Compze.TypeIdentifiers | Compze.TypeIdentifiers with its analyzer and code fix, its DI registration Compze.TypeIdentifiers.DependencyInjection, and the type-id interner Compze.Internals.TypeIdentifiers.Interning with its SQL layers Compze.Internals.TypeIdentifiers.Interning.MicrosoftSql, .MySql and .PostgreSql | as its own fproj decides |
+| Compze.Infrastructure | mlidbom/Compze.Infrastructure | **SQL:** Compze.Internals.Sql.Common, .MicrosoftSql, .MySql, .PostgreSql and .SerializedData, Compze.Sql.MicrosoftSql, .MySql, .PostgreSql and .Testing, and Compze.Sql.MicrosoftSql.Testing, Compze.Sql.MySql.Testing and Compze.Sql.PostgreSql.Testing. **Logging:** Compze.Internals.Logging, Compze.Internals.Logging.Serilog and .Testing. **Serialization:** Compze.Internals.Serialization, Compze.Serialization.Testing and Compze.SerializedData. **The unit of work:** Compze.UnitOfWork, Compze.Internals.UnitOfWork and Compze.Internals.TransactionsBX. **What Tessaging and Teventive both build on:** Compze.Abstractions, Compze.Internals.SystemBX and Compze.Internals.Testing | as its own fproj decides |
+| Compze.Tessaging | mlidbom/Compze.Tessaging | Compze.Tessaging, Compze.Tessaging.Abstractions with its analyzers, the SQL layers Compze.Tessaging.MicrosoftSql, .MySql and .PostgreSql, Compze.Tessaging.Hosting.Testing, Compze.Hosting and Compze.Hosting.Testing | together, at one version, tag `<package id>/v<version>` |
 
 DevScripts' `Get-PackageIdsPublishedFromOtherRepositories` lists their packages, for the commands that reason about
 Compze's packages from nuget.org's side.
